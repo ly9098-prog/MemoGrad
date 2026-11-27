@@ -135,6 +135,15 @@ jobs:
           tests/integration/test_vector_content_identity.py
           --run-integration -q
 
+      - name: Verify practice timing, PostgreSQL replay and atomic rollback
+        working-directory: backend
+        env:
+          PRACTICE_TEST_POSTGRES_URL: ${{ env.DATABASE_URL }}
+        run: >-
+          python -m pytest
+          tests/integration/test_practice_submit_postgres.py
+          --run-integration -q
+
       - name: Install private process recovery test runtimes
         shell: bash
         run: |
@@ -604,6 +613,8 @@ jobs:
           node --test miniprogram/tests/test-practice-submit-entry-controller.js
           node --test miniprogram/tests/test-practice-sequential-restart-controller.js
           node --test miniprogram/tests/test-practice-answer-interaction-controller.js
+          node --test miniprogram/tests/test-practice-answer-timing.js
+          node --test miniprogram/tests/test-practice-submit-adapter-integration.js
           node --test miniprogram/tests/test-practice-question-display-controller.js
           node --test miniprogram/tests/test-practice-monotonic-clock.js
           node --test miniprogram/tests/test-practice-computed-fields-controller.js

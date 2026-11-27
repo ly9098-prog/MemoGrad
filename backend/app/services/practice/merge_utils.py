@@ -11,6 +11,7 @@ import hashlib
 import json
 import random
 
+from app.schemas.answer_timing import normalize_answer_timing
 from app.services.practice.normalization import normalize_practice_request_id
 
 
@@ -120,25 +121,9 @@ def practice_submission_fingerprint(
     batch_token: str,
 ) -> str:
     """Hash the exact immutable submission represented by one request_id."""
-    normalized_answers = []
-    for answer in answers:
-        normalized_answers.append(
-            {
-                "question_id": int(answer.get("question_id")),
-                "user_answer": str(
-                    answer.get("user_answer", answer.get("answer", "")) or ""
-                ).strip(),
-                "used_time": (
-                    None
-                    if answer.get("used_time") is None
-                    else int(answer.get("used_time"))
-                ),
-                "request_id": normalize_practice_request_id(answer.get("request_id")),
-            }
-        )
-    normalized_answers.sort(key=lambda item: item["question_id"])
+    normalized_answers = _normalize_submission_answers(answers)
     payload = {
-        "v": 3,
+        "v": 4 if any("answer_timing" in item for item in normalized_answers) else 3,
         "answers": normalized_answers,
         "skipped_question_ids": sorted(int(qid) for qid in skipped_question_ids),
         "session": {
@@ -160,3 +145,28 @@ def practice_submission_fingerprint(
         separators=(",", ":"),
     )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _normalize_submission_answers(answers: list[dict]) -> list[dict]:
+    normalized_answers = []
+    for answer in answers:
+        normalized_answers.append(
+            {
+                "question_id": int(answer.get("question_id")),
+                "user_answer": str(
+                    answer.get("user_answer", answer.get("answer", "")) or ""
+                ).strip(),
+                "used_time": (
+                    None
+                    if answer.get("used_time") is None
+                    else int(answer.get("used_time"))
+                ),
+                "request_id": normalize_practice_request_id(answer.get("request_id")),
+            }
+        )
+    for answer, normalized in zip(answers, normalized_answers, strict=True):
+        timing = normalize_answer_timing(answer.get("answer_timing"))
+        if timing is not None:
+            normalized["answer_timing"] = timing
+    normalized_answers.sort(key=lambda item: item["question_id"])
+    return normalized_answers

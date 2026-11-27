@@ -261,3 +261,22 @@ for (const restored of [false, true]) {
     assert.deepEqual(navigations, restored ? ['/pages/home/home'] : [{ delta: 1 }])
   })
 }
+
+
+test('real Page cold resume retains timing; a legacy draft leaves the whole batch untracked', async () => {
+  const subject = activePage()
+  subject.selectOption({ detail: { option: 'A' } })
+  const first = store.readPractice().answerTimingState.entries[1].first_answered_at
+  const restored = page({ resume: '1' })
+  await restored.onReady()
+  restored.selectOption({ detail: { option: 'B' } })
+  assert.equal(restored._practiceSession.answerTimingState.entries[1].first_answered_at, first)
+  assert.equal(restored._practiceSession.answerTimingState.entries[1].last_answer_seq, 2)
+  const old = store.readPractice()
+  delete old.answerTimingState
+  store.savePractice(old)
+  const legacy = page({ resume: '1' })
+  await legacy.onReady()
+  legacy.selectOption({ detail: { option: 'A' } })
+  assert.equal(legacy._practiceSession.answerTimingState, null)
+})

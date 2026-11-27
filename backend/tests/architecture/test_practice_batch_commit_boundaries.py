@@ -19,6 +19,7 @@ PERSISTENCE_IMPORTS = {
     "typing": {"Any"},
     "sqlalchemy.ext.asyncio": {"AsyncSession"},
     "app.models.practice_record": {"PracticeRecord"},
+    "app.schemas.answer_timing": {"normalize_answer_timing"},
 }
 COMMIT_IMPORTS = {
     "__future__": {"annotations"},

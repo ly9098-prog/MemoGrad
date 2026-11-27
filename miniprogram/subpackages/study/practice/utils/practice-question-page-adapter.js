@@ -1,4 +1,5 @@
 const coldResume = require('./cold-resume-controller')
+const answerTiming = require('./answer-timing-collector')
 
 function _startPracticeController(page, dependencies) {
 const { api, createStartPracticeController, getPlatform } = dependencies
@@ -172,7 +173,10 @@ isSubmitted: () => page.data.submitted || (page.data.guestMode && page.data.subm
 isSubmissionLocked: () => page._isSubmissionLocked(),
 getCurrentQuestion: () => page.data.currentQuestion,
 getAnswerMap: () => page._practiceSession.answerMap,
-setAnswerMap: map => { page._practiceSession.answerMap = map },
+setAnswerMap: map => {
+answerTiming.record(page._practiceSession.answerTimingState, page._practiceSession.answerMap, map)
+page._practiceSession.answerMap = map
+},
 getAnsweredFlags: () => page._practiceSession.answeredFlags,
 setAnsweredFlags: flags => { page._practiceSession.answeredFlags = flags; coldResume.persist(page) },
 getQuestions: () => page.data.questions,

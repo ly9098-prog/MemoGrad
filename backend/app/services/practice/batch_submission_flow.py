@@ -235,11 +235,9 @@ async def _persist_claimed_batch(
 ):
     from app.services.question_revision_service import load_revision_kp_names  # noqa: I001
     from app.services.wrong_question_service import record_wrong
-
     from app.services.practice.knowledge_session_summary import (
         persisted_knowledge_session,
     )
-
     now = utcnow()
     return await persist_claimed_practice_batch(
         request.db,
@@ -265,6 +263,11 @@ async def _persist_claimed_batch(
         entry_context=prepared.batch_payload.get("entry_context"),
         persist_records_kwargs={
             "user_id": request.user_id,
+            "practice_session_id": session_obj.id,
+            "answer_timings": {
+                int(answer["question_id"]): answer["answer_timing"]
+                for answer in request.answers if answer.get("answer_timing") is not None
+            },
             "evaluated_answers": prepared.evaluated_answers,
             "answer_request_ids": prepared.answer_request_ids,
             "mode": prepared.session_values["mode"],
