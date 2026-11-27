@@ -55,12 +55,12 @@ export function AnswerSheet({
                   onNavigate(index);
                   onClose();
                 }}
-                className={`relative grid min-h-11 place-items-center rounded-lg border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`relative grid min-h-11 place-items-center rounded-lg border text-[13px] font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   current
                     ? "border-primary bg-primary text-primary-foreground"
                     : answered
                       ? "border-primary/35 bg-accent text-accent-foreground"
-                      : "border-border bg-card text-muted-foreground hover:bg-secondary"
+                      : "border-border/70 bg-card text-muted-foreground hover:bg-secondary/60"
                 }`}
               >
                 {index + 1}
