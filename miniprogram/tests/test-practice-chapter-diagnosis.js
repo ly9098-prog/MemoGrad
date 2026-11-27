@@ -77,7 +77,11 @@ test('uses the enabled catalog, never the aggregate root, and preserves diagnost
   assert.deepEqual(options.map(item => item.subjectId), [301, 302, 303, 304])
   assert.equal(buildDiagnosisSubjectOptions([{ ...catalog[0], is_active: false }]).length, 0)
   for (const item of options) for (const icon of [item.icon, item.selectedIcon]) assert.ok(fs.existsSync(root + icon))
-  const h = harness(900)
+  const aggregate = harness(900)
+  await aggregate.page.loadKnowledgeDiagnosisSubjects()
+  assert.equal(aggregate.calls.length, 0, 'aggregate cannot silently select a child subject')
+  assert.equal(aggregate.events.length, 0)
+  const h = harness(301)
   await h.page.loadKnowledgeDiagnosisSubjects()
   assert.equal(h.page.data.knowledgeDiagnosisSubjectId, 301)
   assert.equal(h.page.data.knowledgeDiagnosis.report.accuracyText, '75%')
@@ -86,6 +90,24 @@ test('uses the enabled catalog, never the aggregate root, and preserves diagnost
   const unavailable = harness(900, [{ ...catalog[0], is_active: false }])
   await unavailable.page.loadKnowledgeDiagnosisSubjects()
   assert.equal(unavailable.calls.length, 0, 'disabled catalog cannot trigger root diagnosis')
+})
+
+test('switching to the aggregate invalidates pending diagnostic callbacks and parent selection events', async () => {
+  const h = harness(301)
+  await h.page.loadKnowledgeDiagnosisSubjects()
+  h.deferCallbacks(true)
+  await choose(h, 302)
+  h.page.data.subjectId = 900
+  h.observe()
+  const eventsBefore = h.events.length
+  h.flushCallback()
+  assert.equal(h.events.length, eventsBefore)
+  assert.equal(h.page.data.subjectId, 900)
+  assert.equal(h.page.data.knowledgeDiagnosis, null)
+  const f = fixture()
+  Object.assign(f.page.data, { selectedSubjectId: 900, selectedSubjectHasChildren: true, selectedMode: 'random' })
+  f.page.onChapterSubjectChange({ detail: { subjectId: 301, subjectName: '数据结构' } })
+  assert.equal(f.page.data.selectedSubjectId, 900, 'late component event cannot overwrite aggregate selection')
 })
 
 test('sheet selection, fast results and cached results preserve coherent content and height', async () => {
@@ -288,9 +310,11 @@ test('chapter launch uses current count, scoped random credentials and the exist
   await f.page.startChapterPractice({ detail })
   assert.equal(starts, 1, 'duplicate start is ignored')
   for (const patch of [{ started: false, guestMode: true }, { guestMode: false, selectedMode: 'smart' },
-    { selectedMode: 'sequential', selectedSubjectId: 304 }]) {
+    { selectedMode: 'sequential', selectedSubjectId: 304 },
+    { selectedSubjectId: 900, selectedSubjectHasChildren: true }]) {
     Object.assign(f.page.data, patch)
-    await f.page.startChapterPractice({ detail })
+    const attempt = patch.selectedSubjectHasChildren ? { diagnosis: { ...detail.diagnosis, subjectId: 900 } } : detail
+    await f.page.startChapterPractice({ detail: attempt })
   }
   assert.equal(starts, 1, 'guest, switched mode and stale subject are rejected')
   assert.equal(buildQuestionRequestParams({ selectedMode: 'smart' }).mode, 'smart')
@@ -313,6 +337,11 @@ test('native templates move diagnosis to sequential setup and remove it from sta
     assert.equal(nodes.some(node => node.tag === 'wx-chapter-diagnosis'), visible)
     if (visible) assert.equal(nodes.some(node => node.attr && node.attr.class && node.attr.class.includes('hero-start motion')), false)
   }
+  const aggregateNodes = render(practice, { ...base, selectedMode: 'sequential', selectedSubjectHasChildren: true, settingsExpanded: true })
+  assert.equal(aggregateNodes.some(node => node.tag === 'wx-chapter-diagnosis'), false)
+  const disabledMode = aggregateNodes.find(node => node.attr && node.attr['data-mode'] === 'sequential')
+  assert.equal(disabledMode.attr.ariaDisabled, true)
+  assert.equal(disabledMode.attr.bindtap || '', '')
   const statNodes = render(dashboard, { pageReady: true, hero: {} })
   assert.equal(statNodes.some(node => node.attr && node.attr.id === 'knowledge-diagnosis-section'), false)
   const h = harness()

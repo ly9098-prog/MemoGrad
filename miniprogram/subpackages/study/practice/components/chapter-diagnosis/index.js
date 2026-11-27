@@ -50,6 +50,7 @@ Component({
     },
     _preferredKnowledgeSubjectId() {
       const options = this.data.knowledgeDiagnosisSubjects || []
+      if (this.data.subjectId > 0 && !options.some(item => item.subjectId === Number(this.data.subjectId))) return 0
       const preferred = [this._selectedKnowledgeSubjectId, this.data.subjectId,
         this.data.knowledgeDiagnosisSubjectId].map(Number)
       return preferred.find(id => id > 0 && options.some(item => item.subjectId === id))
