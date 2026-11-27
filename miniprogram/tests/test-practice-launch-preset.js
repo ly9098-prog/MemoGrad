@@ -106,3 +106,12 @@ test('builds fast and resolved launch views with original fallback order', () =>
     expandedSubjectId: 2,
   })
 })
+
+test('resolved parent presets cannot enable sequential mode; individual subjects keep it', () => {
+  const preset = parseLaunchPreset({ subject_id: 900, mode: 'sequential' }, decode)
+  const parent = { subject_id: 900, display_name: '计算机综合', has_children: true }
+  assert.equal(resolvedLaunchPresetView(preset, parent, 'random', 5).selectedMode, 'random')
+  assert.equal(resolvedLaunchPresetView({}, parent, 'sequential', 5).selectedMode, 'random')
+  const subject = { subject_id: 301, display_name: '数据结构', has_children: false }
+  assert.equal(resolvedLaunchPresetView(preset, subject, 'random', 5).selectedMode, 'sequential')
+})

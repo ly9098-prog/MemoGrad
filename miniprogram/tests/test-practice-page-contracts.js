@@ -115,6 +115,14 @@ test('fast launch preserves overrides before callback and remembers subject afte
   assert.deepEqual(f.calls.at(-1), ['remember', 7, 'subject'])
 })
 
+test('sequential deep links wait for the catalog so aggregate eligibility is resolved first', async () => {
+  const f = fixture()
+  f.page._launchPreset = { subjectId: 900, autostart: true, mode: 'sequential' }
+  assert.equal(await f.page._applyFastLaunchPreset(), false)
+  assert.equal(f.page.data.selectedSubjectId, null)
+  assert.deepEqual(f.calls, [])
+})
+
 test('unavailable launch subject toasts only for autostart and never applies overrides', async () => {
   const f = fixture()
   f.page._launchPreset = { subjectId: 7, autostart: true }

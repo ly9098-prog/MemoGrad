@@ -110,7 +110,7 @@ test('guest questions request selected random count and preserve the guest-only 
   assert.equal(request.options.auth, 'none')
 })
 
-test('practice mode cards bind formal mode changes and lock only guest choices', () => {
+test('practice mode cards lock guest choices and aggregate sequential mode', () => {
   const template = fs.readFileSync(
     path.join(miniRoot, 'subpackages/study/practice/practice.wxml'), 'utf8')
   const cards = [...template.matchAll(/<view\s+class="mode-card\b[^>]*>/g)]
@@ -118,16 +118,16 @@ test('practice mode cards bind formal mode changes and lock only guest choices',
       [...match[0].matchAll(/([\w:-]+)="([^"]*)"/g)]
         .map(attribute => [attribute[1], attribute[2]])))
   assert.equal(cards.length, 3)
-  for (const guestMode of [false, true]) {
+  for (const [guestMode, selectedSubjectHasChildren] of [[false, false], [false, true], [true, false], [true, true]]) {
     for (const selectedMode of ['random', 'sequential', 'smart']) {
       for (const mode of ['random', 'sequential', 'smart']) {
         const card = cards.find(item => item['data-mode'] === mode)
         assert.ok(card, `missing mode card: ${mode}`)
         const rendered = Object.fromEntries(Object.entries(card).map(([key, value]) => [key,
           value.replace(/\{\{([\s\S]*?)\}\}/g, (_, expression) =>
-            String(vm.runInNewContext(expression, { guestMode, selectedMode }))),
+            String(vm.runInNewContext(expression, { guestMode, selectedMode, selectedSubjectHasChildren }))),
         ]))
-        const locked = guestMode && mode !== 'random'
+        const locked = (guestMode && mode !== 'random') || (selectedSubjectHasChildren && mode === 'sequential')
         assert.equal(rendered.bindtap, locked ? '' : 'chooseMode')
         assert.equal(rendered.class.split(/\s+/).includes('mode-card-locked'), locked)
         assert.equal(rendered.class.split(/\s+/).includes('active'),
@@ -139,7 +139,8 @@ test('practice mode cards bind formal mode changes and lock only guest choices',
   }
   const locks = [...template.matchAll(/<image\s+class="mode-lock"[^>]*>/g)]
   assert.equal(locks.length, 2)
-  assert.ok(locks.every(match => match[0].includes('wx:if="{{guestMode}}"')))
+  assert.ok(locks[0][0].includes('wx:if="{{guestMode || selectedSubjectHasChildren}}"'))
+  assert.ok(locks[1][0].includes('wx:if="{{guestMode}}"'))
 })
 
 test('guest personal routes render browse states without login redirects', () => {

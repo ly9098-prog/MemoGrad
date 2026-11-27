@@ -149,6 +149,24 @@ test('manual mode and count changes clear overrides and update computed fields',
   assert.equal(state.computedUpdates, 2)
 })
 
+test('aggregate subject disables sequential mode while each individual subject remains available', () => {
+  const { controller, state } = createHarness()
+  controller.select(408, '计算机综合')
+  const before = state.patches.length
+  controller.chooseMode(event({ mode: 'sequential' }))
+  assert.equal(state.data.selectedMode, 'random')
+  assert.equal(state.patches.length, before, 'disabled mode cannot be selected by a direct event')
+  controller.chooseMode(event({ mode: 'smart' }))
+  assert.equal(state.data.selectedMode, 'smart', 'other modes remain available')
+  controller.select(7, '数据结构')
+  controller.chooseMode(event({ mode: 'sequential' }))
+  assert.equal(state.data.selectedMode, 'sequential')
+  controller.select(408, '计算机综合')
+  assert.equal(state.data.selectedMode, 'random', 'switching to aggregate leaves the chapter mode')
+  state.callbacks.at(-1)()
+  assert.equal(state.computedUpdates, 1, 'fallback refreshes the mode label')
+})
+
 test('registered selection entries route sheet browsing and staging without committing practice configuration', () => {
   const routed = []
   const { controller, state } = createHarness({
