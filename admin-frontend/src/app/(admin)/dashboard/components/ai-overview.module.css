@@ -52,17 +52,7 @@
 .readout small { font-size: 11px; }
 .trendContext { display: grid; flex: none; gap: 4px; color: var(--dash-muted); font-size: 11px; line-height: 18px; text-align: right; }
 .trendContext strong { color: var(--dash-ink); font-size: 13px; font-weight: 500; }
-.chart { display: block; width: 100%; height: 168px; touch-action: pan-y; overflow: visible; border-radius: 4px; }
 .chartWrap { min-width: 0; }
-.axis { fill: var(--dash-faint); font-size: 12px; font-family: inherit; }
-.gridLine { stroke: var(--dash-line); stroke-dasharray: 2 6; }
-.trendArea { animation: revealArea 600ms var(--dash-ease); }
-.trendLine { fill: none; stroke: var(--ai-chart-color); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; animation: revealTrend 900ms var(--dash-ease); }
-.point { fill: var(--dash-surface); stroke: var(--ai-chart-color); stroke-width: 1.5; }
-.selectionBand { fill: var(--ai-chart-color); opacity: 0.05; }
-.selectionLine { stroke: var(--ai-chart-color); stroke-dasharray: 3 4; opacity: 0.5; }
-.selectionPoint { fill: var(--ai-chart-color); stroke: var(--dash-surface); stroke-width: 2; }
-.hitTarget { fill: transparent; cursor: crosshair; }
 .chartState { display: flex; align-items: center; justify-content: center; min-height: 168px; padding: 16px; color: var(--dash-muted); font-size: 13px; line-height: 20px; text-align: center; }
 .chartState[data-loading="true"] { background: color-mix(in srgb, var(--dash-line) 40%, transparent); border-radius: 8px; }
 .tableScroll { max-height: 540px; overflow: auto; border-radius: 8px; scrollbar-color: #a8bbcf var(--dash-record-surface); scrollbar-width: thin; }
@@ -73,9 +63,6 @@
 .tableScroll tbody tr:hover { background: var(--dash-record-surface); }
 .tableScroll tbody tr[data-selected="true"] { background: var(--dash-record-selected); color: var(--dash-ink); }
 .tableScroll tbody tr[data-selected="true"] th { font-weight: 500; }
-
-@keyframes revealTrend { from { stroke-dashoffset: 1; opacity: 0.5; } to { stroke-dashoffset: 0; opacity: 1; } }
-@keyframes revealArea { from { opacity: 0; } to { opacity: 1; } }
 
 @supports (backdrop-filter: blur(16px)) {
   .overview { background: var(--dash-ai-surface); backdrop-filter: blur(24px) saturate(110%); }

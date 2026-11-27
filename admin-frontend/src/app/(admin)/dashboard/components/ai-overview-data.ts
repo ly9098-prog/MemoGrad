@@ -1,5 +1,4 @@
 import type { AIStatsResponse, DailyTrendPoint } from "@/lib/api/types";
-import { getTrendPaths, getTrendScale } from "./trend-geometry";
 
 export type AiTrendMetric = "calls" | "tokens" | "success" | "latency";
 export type AiTrendPeriod = 7 | 30;
@@ -67,33 +66,4 @@ export function formatAiTrendValue(value: number | null, metric: AiTrendMetric):
 
 export function getAiTrendWindow(trends: DailyTrendPoint[] | undefined, period: AiTrendPeriod) {
   return (trends ?? []).slice(-period);
-}
-
-export const AI_CHART = { width: 720, height: 168, left: 62, right: 16, top: 16, bottom: 32 };
-
-export function getAiTrendGeometry(data: DailyTrendPoint[], metric: AiTrendMetric, width: number = AI_CHART.width) {
-  const values = data.map((point) => getAiTrendValue(point, metric));
-  const peak = Math.max(0, ...values.filter((value): value is number => value !== null));
-  const scale = metric === "success" ? { ceiling: 100, ticks: [0, 25, 50, 75, 100] }
-    : getTrendScale(peak, metric === "latency");
-  const { ceiling, ticks } = scale;
-  const plotWidth = Math.max(1, width - AI_CHART.left - AI_CHART.right);
-  const plotHeight = AI_CHART.height - AI_CHART.top - AI_CHART.bottom;
-  const points = values.map((value, index) => ({
-    value,
-    x: AI_CHART.left + (data.length <= 1 ? plotWidth / 2 : index * plotWidth / (data.length - 1)),
-    y: value === null ? null : AI_CHART.top + plotHeight * (1 - value / ceiling),
-  }));
-  const paths = getTrendPaths(points, AI_CHART.height - AI_CHART.bottom);
-  return { points, path: paths.line, area: paths.area, ceiling, ticks };
-}
-
-export function getAiTrendKeyboardIndex(key: string, current: number | null, length: number) {
-  if (key === "Escape") return null;
-  if (length === 0) return current;
-  if (key === "Home") return 0;
-  if (key === "End") return length - 1;
-  if (key === "ArrowLeft") return Math.max(0, (current ?? length) - 1);
-  if (key === "ArrowRight") return Math.min(length - 1, (current ?? -1) + 1);
-  return current;
 }
