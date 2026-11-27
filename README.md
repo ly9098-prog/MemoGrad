@@ -234,7 +234,7 @@ NEXT_PUBLIC_ADMIN_API_BASE_URL=http://localhost:8000/api/admin/v1
 
 ### 用户 Web
 
-用户站点与管理端共用 `admin-frontend/` 工程，提供密码、GitHub／邮箱验证码登录、账号概览与 Web 登录身份管理。默认开发地址为 `http://localhost:3002`；如需改用用户站点端口，可在同一目录运行 `npx next dev --port 3000`。
+用户站点与管理端共用 `admin-frontend/` 工程，提供账号密码、GitHub／邮箱验证码登录、账号概览与 Web 登录身份管理，并提供 Web 学习端：`/dashboard` 学习工作台、`/practice` 刷题（随机／顺序／智能、知识点专项、错题重练）、`/mistakes` 错题本（统计、筛选、详情、批量掌握与重练）、`/formulas` 公式卡与 `/knowledge-graph` 知识图谱。408 套卷、今日复习、番茄钟、导出与 AI 诊断仍仅在小程序端。默认开发地址为 `http://localhost:3002`；如需改用用户站点端口，可在同一目录运行 `npx next dev --port 3000`。
 
 本地后端需设置 `USER_WEB_BASE_URL=http://localhost:3000`、`ADMIN_WEB_BASE_URL=http://localhost:3002`，并为对应进程配置两个 Web 地址和 Admin 主机识别。GitHub 回调应为用户 Web 同源的 `/api/v1/auth/github/callback`，以便保留 host-only Cookie。生产两站共用源码但使用独立身份域；真实账号授权和收件仍需验收。
 

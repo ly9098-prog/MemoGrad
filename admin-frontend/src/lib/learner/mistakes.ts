@@ -1,0 +1,192 @@
+import type { LearnerQuery } from "@/lib/learner/api";
+import { buildPracticeHref } from "@/lib/learner/practice";
+import type {
+  WrongQuestionFilters,
+  WrongQuestionItem,
+} from "@/lib/api/learner-types";
+
+export const WRONG_QUESTION_ERROR_TYPES = [
+  { value: "concept_mistake", label: "概念错误" },
+  { value: "calculation", label: "计算错误" },
+  { value: "careless", label: "粗心" },
+  { value: "method", label: "方法错误" },
+  { value: "other", label: "其他" },
+  { value: "unknown", label: "未分类" },
+] as const;
+
+export function errorTypeLabel(value: string | null | undefined): string {
+  if (!value) return "其他";
+  return (
+    WRONG_QUESTION_ERROR_TYPES.find((item) => item.value === value)?.label ??
+    value
+  );
+}
+
+export type MasteryStatus = "mastered" | "reviewing" | "unmastered";
+
+/**
+ * 后端 `mastery_percent` 是 0–1 比例（1.0 表示完全掌握）。
+ * 统一归一为 0–100 后再展示；兼容历史上按百分数返回的来源。
+ */
+export function masteryPercentValue(value: number | null | undefined): number {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return 0;
+  const percent = numeric <= 1 ? numeric * 100 : numeric;
+  return Math.max(0, Math.min(100, percent));
+}
+
+export function masteryStatus(item: {
+  is_mastered?: boolean;
+  mastery_percent?: number;
+}): MasteryStatus {
+  if (item.is_mastered) return "mastered";
+  if (masteryPercentValue(item.mastery_percent) >= 40) return "reviewing";
+  return "unmastered";
+}
+
+export function masteryStatusLabel(status: MasteryStatus): string {
+  return {
+    mastered: "已掌握",
+    reviewing: "待巩固",
+    unmastered: "未掌握",
+  }[status];
+}
+
+export function masteryTone(
+  status: MasteryStatus,
+): "success" | "warning" | "danger" {
+  const tones = {
+    mastered: "success",
+    reviewing: "warning",
+    unmastered: "danger",
+  } as const;
+  return tones[status];
+}
+
+export function formatMasteryPercent(value: number): string {
+  return `${Math.round(masteryPercentValue(value))}%`;
+}
+
+export function formatReviewDue(
+  nextReviewAt: string | null | undefined,
+  now: number = Date.now(),
+): string {
+  if (!nextReviewAt) return "未排期";
+  const due = new Date(nextReviewAt).getTime();
+  if (!Number.isFinite(due)) return "未排期";
+  const diff = due - now;
+  if (diff <= 0) return "今日到期";
+  const days = Math.ceil(diff / (24 * 60 * 60 * 1000));
+  if (days === 1) return "明天";
+  return `${days} 天后`;
+}
+
+export function countActiveFilters(filters: WrongQuestionFilters): number {
+  return [
+    filters.subject_id,
+    filters.error_type,
+    filters.topic,
+    filters.date_from,
+    filters.date_to,
+  ].filter((value) => value !== undefined && value !== null && value !== "").length;
+}
+
+export function buildWrongQuestionQuery(
+  filters: WrongQuestionFilters,
+  page: number,
+  pageSize: number,
+): LearnerQuery {
+  return {
+    subject_id: filters.subject_id,
+    error_type: filters.error_type,
+    topic: filters.topic,
+    date_from: filters.date_from,
+    date_to: filters.date_to,
+    page: Math.max(1, page),
+    page_size: Math.max(1, pageSize),
+  };
+}
+
+export type RedoLinkResult =
+  | { href: string }
+  | { error: string };
+
+export function buildRedoHrefForItems(
+  items: WrongQuestionItem[],
+): RedoLinkResult {
+  const usable = items.filter(
+    (item) => Number.isInteger(item.question_id) && item.question_id > 0,
+  );
+  if (usable.length === 0) {
+    return { error: "所选错题缺少有效题目，无法重练" };
+  }
+  if (usable.length > 50) {
+    return { error: "一次最多重练 50 道题，请减少选择" };
+  }
+  const subjectIds = new Set(
+    usable
+      .map((item) => item.subject_id)
+      .filter((value): value is number => typeof value === "number"),
+  );
+  if (subjectIds.size === 0) {
+    return { error: "所选错题缺少科目信息，无法重练" };
+  }
+  if (subjectIds.size > 1) {
+    return { error: "跨科目错题需要按科目分批重练" };
+  }
+  const subjectId = Array.from(subjectIds)[0];
+  const questionIds = Array.from(
+    new Set(usable.map((item) => item.question_id)),
+  );
+  return {
+    href: buildPracticeHref({
+      subjectId,
+      mode: "random",
+      count: questionIds.length,
+      questionIds,
+      autostart: true,
+      returnTo: "/mistakes",
+    }),
+  };
+}
+
+export function wrongQuestionText(
+  content: Record<string, unknown> | null | undefined,
+  maxLength?: number,
+): string {
+  if (!content) return "题目内容暂不可用";
+  const record = content as Record<string, unknown>;
+  const candidates = ["stem", "text", "content_text"];
+  let text = "";
+  for (const key of candidates) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) {
+      text = value;
+      break;
+    }
+  }
+  if (!text && Array.isArray(record.segments)) {
+    text = record.segments
+      .map((segment) => {
+        if (!segment || typeof segment !== "object") return "";
+        const item = segment as Record<string, unknown>;
+        const type = String(item.type ?? "");
+        return type === "text" || type === "newline"
+          ? String(item.text ?? item.content ?? "")
+          : "";
+      })
+      .join(" ");
+  }
+  const normalized = text.replace(/\s+/g, " ").trim();
+  if (!normalized) return "题目内容暂不可用";
+  return maxLength && normalized.length > maxLength
+    ? `${normalized.slice(0, maxLength)}…`
+    : normalized;
+}
+
+export function wrongQuestionExcerpt(
+  content: Record<string, unknown> | null | undefined,
+  maxLength = 120,
+): string {
+  return wrongQuestionText(content, maxLength);
+}
