@@ -20,6 +20,7 @@ function createPracticeLifecyclePageController(page, monotonicNow) {
     show: () => { page._visible = true; controller.show() },
     hide: () => {
       page._visible = false
+      page._chapterDiagnosisEpoch = (page._chapterDiagnosisEpoch || 0) + 1
       controller.hide()
       coldResume.persist(page, monotonicNow)
     },

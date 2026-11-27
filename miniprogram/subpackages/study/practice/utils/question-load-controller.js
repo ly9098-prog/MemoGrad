@@ -12,6 +12,10 @@ async function loadImpl(options) {
     return result
   } catch (error) {
     if (!options.isPageAlive() || loadSeq !== options.getRequestSeq()) return false
+    if (error.practiceMessage) {
+      options.resetToSetup(error.practiceMessage)
+      return false
+    }
     if (error.renderFailure) {
       options.logError('首题渲染失败', error)
       options.resetToSetup('题目解析失败，可重试或返回选题')

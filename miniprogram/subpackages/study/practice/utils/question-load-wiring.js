@@ -1,4 +1,5 @@
 const coldResume = require('./cold-resume-controller')
+const { requestChapterPractice } = require('./chapter-practice-request')
 
 function createQuestionLoadWiring(page, deps) {
   return Object.assign(
@@ -23,7 +24,9 @@ function createRequestPorts(page, deps) {
       ? deps.api.get('/guest/practice/questions', {
         subject_id: params.subject_id, mode: 'random', count: params.count,
       }, { auth: 'none' })
-      : deps.api.get('/practice/questions', params),
+      : page.data.selectedMode === 'sequential'
+        ? requestChapterPractice(page, deps.api)
+        : deps.api.get('/practice/questions', params),
     logError: (...args) => console.error(...args),
     showToast: options => deps.wx.showToast(options),
   }
