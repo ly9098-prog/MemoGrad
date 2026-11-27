@@ -4,6 +4,7 @@ export const PROVIDER_LABELS: Record<string, string> = {
   email: "邮箱",
   github: "GitHub",
   wechat: "微信",
+  wechat_web: "微信",
   password: "账号密码",
 };
 
@@ -17,6 +18,7 @@ export function identityDescription(
 ) {
   if (identity.provider === "email" && email) return email;
   if (identity.provider === "wechat") return "微信小程序中的学习身份";
+  if (identity.provider === "wechat_web") return "微信登录身份，与小程序关联后共用学习账号";
   if (identity.provider === "github") return "GitHub 稳定账号";
   return identity.masked_subject;
 }

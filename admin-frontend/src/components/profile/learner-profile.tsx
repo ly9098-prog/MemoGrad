@@ -1,12 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "react";
-import { Camera, CheckCircle2, Loader2 } from "lucide-react";
+import { Camera, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { accountInitial } from "@/lib/account-format";
+import { PersonalCenterOverview, ProfileNameField } from "./personal-center";
+import { learnerIdentity } from "./personal-center-model";
+import styles from "./profile.module.css";
 import { ApiError } from "@/lib/api/errors";
 import type { LearnerUser } from "@/lib/api/types";
 import { useAuthStore } from "@/lib/auth/auth-store";
@@ -77,50 +78,43 @@ export function LearnerProfile({ user }: { user: LearnerUser }) {
 
   const avatarUrl = avatar?.preview ?? user.avatar_url;
 
+  const avatarEditor = (
+    <div className={styles.avatarEditor}>
+      <div className={styles.avatar}>
+        {avatarUrl
+          ? <Image src={avatarUrl} alt={avatar ? "待保存的头像预览" : "当前头像"} width={72} height={72} unoptimized />
+          : <span aria-hidden="true">{accountInitial(user.email, user.nickname, user.id)}</span>}
+      </div>
+      <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" aria-label="选择头像图片" className="sr-only" disabled={Boolean(busy)} onChange={selectAvatar} />
+      <Button variant="ghost" type="button" disabled={Boolean(busy)} onClick={() => fileInputRef.current?.click()} className={styles.avatarButton}>
+        <Camera aria-hidden="true" />{avatar ? "重新选择" : "更换头像"}
+      </Button>
+      {avatar ? <div className={styles.avatarActions}>
+        <Button type="button" disabled={Boolean(busy)} aria-busy={busy === "avatar"} onClick={() => void save("avatar")}>
+          {busy === "avatar" ? <Loader2 className={styles.spinner} aria-hidden="true" /> : null}保存头像
+        </Button>
+        <Button type="button" variant="ghost" disabled={Boolean(busy)} onClick={() => setAvatar(null)}>取消</Button>
+      </div> : null}
+      <p className={styles.avatarHint}>JPG、PNG 或 WebP，最大 5MB</p>
+    </div>
+  );
+
   return (
-    <section className="admin-panel rounded-2xl p-5 sm:p-6" aria-label="个人资料">
-      <div className="grid gap-7 md:grid-cols-[220px_minmax(0,1fr)] md:gap-10">
-        <div className="flex flex-col items-start gap-3">
-          <div className="relative grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-accent text-3xl font-semibold text-primary">
-            {avatarUrl
-              ? <Image src={avatarUrl} alt={avatar ? "待保存的头像预览" : "当前头像"} width={96} height={96} unoptimized className="h-full w-full object-cover" />
-              : accountInitial(user.email, user.nickname, user.id)}
+    <PersonalCenterOverview identity={learnerIdentity(user)} avatar={avatarEditor} editor={<>
+        <form onSubmit={submitNickname} className={styles.profileForm} aria-busy={Boolean(busy)}>
+          <div className={styles.formGrid}>
+            <ProfileNameField name="nickname" label="昵称" value={nickname} onChange={(value) => { setNickname(value); setError(""); setMessage(""); }}
+              disabled={Boolean(busy)} hint={`${Array.from(nickname).length} / 64 个字符`} invalid={Array.from(nickname).length > 64} />
           </div>
-          <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" aria-label="选择头像图片" className="sr-only" disabled={Boolean(busy)} onChange={selectAvatar} />
-          <Button variant="secondary" type="button" disabled={Boolean(busy)} onClick={() => fileInputRef.current?.click()}>
-            <Camera className="h-4 w-4" aria-hidden="true" />{avatar ? "重新选择" : "更换头像"}
-          </Button>
-          <p className="text-xs leading-5 text-muted-foreground">JPG、PNG 或 WebP，最大 5MB。<br />保存后自动居中裁剪为方形。</p>
-          {avatar ? (
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" disabled={Boolean(busy)} aria-busy={busy === "avatar"} onClick={() => void save("avatar")}>
-                {busy === "avatar" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}保存头像
-              </Button>
-              <Button type="button" variant="ghost" disabled={Boolean(busy)} onClick={() => setAvatar(null)}>取消</Button>
-            </div>
-          ) : null}
-        </div>
-        <form onSubmit={submitNickname} className="grid max-w-lg content-start gap-5" aria-busy={busy === "nickname"}>
-          <div className="grid gap-2">
-            <label htmlFor="profile-nickname" className="text-sm font-medium text-foreground">昵称</label>
-            <Input id="profile-nickname" name="nickname" autoComplete="nickname" value={nickname} onChange={(event) => setNickname(event.target.value)} required disabled={Boolean(busy)} placeholder="请输入昵称" aria-describedby="nickname-hint" aria-invalid={Array.from(nickname).length > 64 || undefined} />
-            <p id="nickname-hint" className="text-xs text-muted-foreground">{Array.from(nickname).length} / 64 个字符，保存后同步到当前账号。</p>
-          </div>
-          <div className="grid gap-2 text-sm">
-            <span className="font-medium text-foreground">邮箱</span>
-            <p className="break-all text-muted-foreground">{user.email ?? "尚未绑定邮箱"}</p>
-            <Link href="/account/settings?bind=email" className="w-fit text-primary underline underline-offset-4">{user.email ? "更换绑定邮箱" : "绑定邮箱"}</Link>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Button type="submit" disabled={Boolean(busy) || !nickname.trim() || nickname.trim() === (user.nickname ?? "")}>
-              {busy === "nickname" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}保存昵称
+          <div className={styles.formActions}>
+            <Button type="submit" className={styles.actionButton} disabled={Boolean(busy) || !nickname.trim() || Array.from(nickname).length > 64 || nickname.trim() === (user.nickname ?? "")}>
+              {busy === "nickname" ? <Loader2 className={styles.spinner} aria-hidden="true" /> : null}{busy === "nickname" ? "正在保存" : "保存资料"}
             </Button>
-            <Button type="button" variant="secondary" disabled={Boolean(busy)} onClick={() => { setNickname(user.nickname ?? ""); setError(""); setMessage(""); }}>重置</Button>
+            <Button type="button" variant="ghost" disabled={Boolean(busy)} onClick={() => { setNickname(user.nickname ?? ""); setError(""); setMessage(""); }}>重置</Button>
           </div>
         </form>
-      </div>
-      {error ? <p role="alert" className="mt-5 text-sm text-destructive">{error}</p> : null}
-      {message ? <p role="status" className="mt-5 flex items-center gap-2 text-sm text-success"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />{message}</p> : null}
-    </section>
+        {error ? <p role="alert" className={styles.formError}>{error}</p> : null}
+        {message ? <p role="status" className={styles.formStatus}>{message}</p> : null}
+    </>} />
   );
 }
