@@ -5,7 +5,7 @@ import { DashboardTrendChart } from "./components/dashboard-trend-chart";
 import { renderDashboardWorkbench } from "./components/dashboard-workbench";
 import { BodyPortal } from "@/components/ui/body-portal";
 import { ManagementPanel } from "@/components/admin/management-ui";
-import { LearnerComingSoon } from "@/components/learner/coming-soon";
+import { LearnerDashboard } from "@/components/learner/dashboard/learner-dashboard";
 
 type Query = {
   queryKey: unknown[]; queryFn: () => Promise<unknown>;
@@ -80,13 +80,12 @@ afterEach(() => {
 });
 
 describe("dashboard page request ownership", () => {
-  it("reserves the ordinary-user home without any Admin requests even with stale Admin permissions", () => {
+  it("renders the learner dashboard without any Admin requests even with stale Admin permissions", () => {
     h.accessMode = "user";
     h.roleName = "super_admin";
     h.permissions.push("ai_setting:read");
     const tree = DashboardPage();
-    expect(tree.type).toBe(LearnerComingSoon);
-    expect(tree.props.title).toBe("工作台");
+    expect(tree.type).toBe(LearnerDashboard);
     expect(h.queries).toHaveLength(8);
     expect(h.queries.every((query) => query.enabled === false)).toBe(true);
     expect(h.request).not.toHaveBeenCalled();

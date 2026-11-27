@@ -16,7 +16,7 @@ MemoGrad users preparing for the Chinese postgraduate entrance exam, with initia
 
 ## Product Purpose
 
-Provide a passwordless user Web entry where people can register or sign in with email verification or GitHub, bind WeChat and email identities to one ordinary-user account, review which identities are active, and safely manage email changes, unlinking, and sign-out. The first release also presents a minimal account home and a clear handoff to the existing miniprogram for the full study workspace.
+Provide a passwordless user Web entry where people can register or sign in with email verification or GitHub, bind WeChat and email identities to one ordinary-user account, review which identities are active, and safely manage email changes, unlinking, and sign-out. Beyond the account surface, the Web now includes a learning workbench (`/dashboard`), a practice flow (`/practice`: random, sequential, smart, knowledge-point focus, and wrong-question redo), and a wrong-question book (`/mistakes`: stats, filters, detail, batch mastery, and redo). The 408 exam-paper/mock-exam flow, today's review page, pomodoro, export, and AI diagnosis remain miniprogram-only.
 
 ## Positioning
 
@@ -24,7 +24,7 @@ One MemoGrad account can move across GitHub on the Web, verified email on both W
 
 ## Operating Context
 
-The Web is served from `xzshub.top`, the Admin from `admin.xzshub.top`, and the miniprogram API from `api.xzshub.top`. The browser and Admin use host-only refresh cookies and separate identity domains. The user Web calls the same FastAPI backend as the miniprogram but exposes only the first-release account surface, not the full study workspace.
+The Web is served from `xzshub.top`, the Admin from `admin.xzshub.top`, and the miniprogram API from `api.xzshub.top`. The browser and Admin use host-only refresh cookies and separate identity domains. The user Web calls the same FastAPI backend as the miniprogram and exposes the account surface plus the Web learning workspace (`/dashboard`, `/practice`, `/mistakes`, `/formulas`, `/knowledge-graph`); it does not expose the miniprogram-only exam-paper, review, pomodoro, or export flows.
 
 ## Capabilities and Constraints
 
@@ -35,12 +35,13 @@ The Web is served from `xzshub.top`, the Admin from `admin.xzshub.top`, and the 
 - Binding is allowed only from an authenticated account and is rejected when the identity belongs to another user.
 - At least one usable login identity must remain. Security-sensitive changes invalidate prior sessions.
 - Agreement and privacy acceptance are required before a new account is created, with document versions recorded.
-- No ordinary-user password, no self-service account merge, and no full Web practice/review workspace in the first release.
+- No ordinary-user password and no self-service account merge.
+- The Web learning workspace covers practice, wrong-question management, and the learning dashboard only; 408 exam papers/mock exams, today's review queue, pomodoro, export, and AI diagnosis are not part of the Web scope.
 - Product copy and flows are in Simplified Chinese.
 
 ## Brand Commitments
 
-The established product name is MemoGrad. The miniprogram uses a calm mint and deep-green study desk palette, an MG mark, restrained glass-and-water material, and plain, direct Chinese copy. The user Web's unauthenticated entry reuses the Admin sign-in atmosphere and control language, while staying deliberately minimal: a dark blue-gray surface, a single restrained glass card, one wordmark, the GitHub action, the email form, and the required agreement control. It omits in-card product logos, explanatory subtitles, mode tabs, and persistent security notes. The GitHub action uses GitHub's official unmodified white Invertocat asset. The authenticated account and settings pages keep the calmer light Mint study-desk world for continuity with the miniprogram.
+The established product name is MemoGrad. The miniprogram uses a calm mint and deep-green study desk palette, an MG mark, restrained glass-and-water material, and plain, direct Chinese copy. The user Web's unauthenticated entry reuses the Admin sign-in atmosphere and control language, while staying deliberately minimal: a dark blue-gray surface, a single restrained glass card, one wordmark, the GitHub action, the email form, and the required agreement control. It omits in-card product logos, explanatory subtitles, mode tabs, and persistent security notes. The GitHub action uses GitHub's official unmodified white Invertocat asset. The authenticated account, settings, dashboard, practice, mistakes, formulas, and knowledge-graph pages keep the calmer light Mint study-desk world for continuity with the miniprogram.
 
 ## Evidence on Hand
 
@@ -54,7 +55,7 @@ The established product name is MemoGrad. The miniprogram uses a calm mint and d
 2. Make every identity-link and security side effect explicit before it happens.
 3. Prefer recoverable, standard account controls over hidden automation or account merging.
 4. Keep browser, miniprogram, and Admin security domains visibly and technically separate.
-5. Let the account surface feel like the existing MemoGrad study desk, while leaving the study workflow itself to the miniprogram.
+5. Let the account and learning surfaces feel like the existing MemoGrad study desk; keep the deeper study ritual (exam papers, review queue, pomodoro) in the miniprogram.
 
 ## Accessibility & Inclusion
 
