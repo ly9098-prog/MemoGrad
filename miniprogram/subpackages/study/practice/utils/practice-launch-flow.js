@@ -1,7 +1,7 @@
 async function _applyFastLaunchPreset(page, dependencies) {
 const { applyLaunchOverrides, fastLaunchPresetView, launchPresetOverrides } = dependencies
 const preset = page._launchPreset
-if (!preset || !preset.subjectId || !preset.autostart) return false
+if (!preset || !preset.subjectId || !preset.autostart || preset.mode === 'sequential') return false
 const subjectName = preset.subjectName || page.data.selectedSubjectName || '专项练习'
 applyLaunchOverrides(page, launchPresetOverrides(preset))
 await new Promise(resolve => {
@@ -114,7 +114,7 @@ launchKnowledgePoint: page._launchKnowledgePoint,
 }
 
 async function startChapterPractice(page, detail) {
-if (!page._pageAlive || page.data.guestMode || page.data.selectedMode !== 'sequential' ||
+if (!page._pageAlive || page.data.guestMode || page.data.selectedSubjectHasChildren || page.data.selectedMode !== 'sequential' ||
 page.data.started || page.data.loading || page.data.submitting) return
 const diagnosis = detail && detail.diagnosis
 const primary = diagnosis && diagnosis.primary
