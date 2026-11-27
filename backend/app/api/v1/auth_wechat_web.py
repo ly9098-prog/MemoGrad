@@ -27,6 +27,7 @@ from app.schemas.user import (
     GithubStartResponse,
 )
 from app.services import (
+    admin_wechat_authorization,
     user_auth_service,
     wechat_oauth_service,
     wechat_web_identity_service,
@@ -222,6 +223,14 @@ async def wechat_callback(
     state: str | None = None,
     db: AsyncSession = Depends(get_db),
 ):
+    try:
+        bridge = await admin_wechat_authorization.callback_bridge(state, code)
+    except CacheUnavailableError:
+        return _error("wechat_failed")
+    if bridge:
+        return RedirectResponse(bridge, status_code=303, headers={
+            "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+        })
     if (
         not state
         or len(state) != 32
