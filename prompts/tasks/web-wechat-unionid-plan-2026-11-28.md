@@ -67,3 +67,4 @@
 - 仓库 `/docs/` 默认忽略，相关正文和浏览器证据为本地交付；按用户要求新建的本任务文档已单独加入 Git intent-to-add，供分支差异审阅。未提交、推送或部署。
 - 环境限制：未运行真实 PostgreSQL/Redis 组合验收；缓存测试使用进程内隔离模式，微信 HTTP 交换使用模拟响应，不能替代生产平台联调。
 - 真实平台验收待完成：开放平台资质与应用关联、网站回调、真实微信扫码/登录、跨端账号及真机验收。
+- 已完成提交和生产部署：提交 `af0039c5`，生产 `v29_wechat_union_binding` 已迁移，`WECHAT_WEB_ENABLED=false`，能力接口返回关闭。八个容器 `restart=0`，公网 API health、Admin 资料页和用户资料/安全页均 200。PostgreSQL 备份 SHA-256 `90fd87ad...a761`、Redis 备份 SHA-256 `8813a39f...124f`；回滚标签 `deploy-{app,worker,scheduler,admin,web}:before-wechat-personal-af0039c5-20261128`。按用户要求未清理 Docker 构建缓存。生产证据 `/data/backups/wechat-personal-af0039c5-20261128/`。
