@@ -1,6 +1,6 @@
 # 普通练习逐题时间与顺序采集任务计划
 
-日期：2026-11-27。原功能分支：`codex/practice-answer-trace`；共享工作区当前分支：`codex/user-web-pages`。状态：实施与隔离验收完成；已获提交及生产部署授权，发布进行中。
+日期：2026-11-27。原功能分支：`codex/practice-answer-trace`；共享工作区当前分支：`codex/user-web-pages`。状态：已提交ce45f9db并完成后端生产部署；小程序未发布。
 
 ## 目标与边界
 
@@ -74,8 +74,17 @@
 - CI增加修复后的迁移smoke回归及PostgreSQL提交集成专用步骤。详细范围与证据见 `docs/audit/PRACTICE_ANSWER_TIMING_ACCEPTANCE_2026-11-27.md`（docs被Git忽略，需另行备份）。
 
 
-## 提交与生产部署（2026-11-27，进行中）
+## 提交与生产部署（2026-11-27，后端已完成）
 
 - 用户明确授权“提交并更新部署”。当前后端/部署源码与生产基线ac769c84之间没有其他已提交差异；仅同步本任务后端运行文件，不发布并行Web页面改动。
 - 发布步骤：定向Git提交；保留旧镜像与源码；业务库备份并在临时库恢复校验；构建app/worker/scheduler；新镜像执行v28；替换三角色并reload nginx；只读核验schema、服务和公网接口。
 - 小程序现有文档采用微信开发者工具人工发布；仓库未发现miniprogram-ci发布通道。未取得平台上传/审核结果前，不宣称新采集已在已发布小程序中生效。
+
+- 功能提交：`ce45f9db feat(practice): 采集逐题作答时间与顺序并修复迁移测试`，32个文件；未推送。保留prompts任务文件与clean-wsl-memory.sh用户改动。
+- 生产1108个后端基线文件与ac769c84一致；定向同步7个运行文件。保留旧三角色镜像、源码与保护配置哈希；缓存构建app/worker/scheduler，未替换admin/web/nginx/PostgreSQL/Redis容器，仅reload nginx。
+- 业务库备份23,663,931字节，SHA256 `91862e9e9f99250119a7fc0524af13eb1cfe6f6d8137f67623bf9452b01cbf34`；临时库完整恢复成功，1327条答题记录、177个练习会话，所有FK已验证，恢复库已删除。此恢复演练使用业务备份，仅核验数量/结构，未运行测试或输出逐行数据。
+- 新镜像one-off执行v27→v28成功。线上只读核验两列均可空，session外键有效且SET NULL；1327条历史记录不回填，timing/session新列非空数均0。
+- API healthy，Worker/Scheduler running，三角色restart=0、OOM=false；7个源文件在三镜像内哈希一致；新容器启动以来日志ERROR/CRITICAL/FATAL/traceback行数均0。公网www/api health=200，未登录records=401，两站dashboard=200；readiness=ok且degraded=false。
+- 首次容器内readiness脚本省略Host触发400，补正确Host:xzshub.top后通过；这是验收请求修正，未修改服务鉴权或ALLOWED_HOSTS。
+- 生产标记ce45f9db，组件标记区分backend=ce45f9db、admin/web=ac769c8、小程序未发布。证据及回退说明：`/data/backups/practice-timing-ce45f9db-20261127/`。回退可恢复旧镜像并保留v28可空列，禁止自动覆盖业务库。
+- 小程序需微信开发者工具编译/真机及上传审核发布；现有渠道为人工发布，未获得上传发布结果。后端已可接受新字段，但现有已发布小程序不会自动开始采集；本次没有使用真实用户写入答题做验收。
