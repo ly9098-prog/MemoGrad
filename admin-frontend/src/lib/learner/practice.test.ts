@@ -1,0 +1,350 @@
+import { describe, expect, it } from "vitest";
+import type {
+  PracticeBatchSubmitResponse,
+  PracticeQuestion,
+  PracticeQuestionsResponse,
+} from "@/lib/api/learner-types";
+import {
+  buildPracticeHref,
+  buildResultRows,
+  buildResultState,
+  buildSubmitPayload,
+  clearPracticeDraft,
+  computeAccuracy,
+  createPracticeSession,
+  EmptyPracticeBatchError,
+  formatDuration,
+  initialPracticeState,
+  isQuestionAnswered,
+  loadPracticeDraft,
+  parsePracticeLaunchParams,
+  practiceReducer,
+  safeReturnTo,
+  savePracticeDraft,
+  serializeMultipleChoice,
+  toggleMultipleChoice,
+  type PracticeState,
+} from "./practice";
+
+function question(overrides: Partial<PracticeQuestion> = {}): PracticeQuestion {
+  return {
+    id: 1,
+    question_version_id: 11,
+    question_version: 1,
+    subject_id: 2,
+    subject_code: "ds",
+    subject_name: "数据结构",
+    question_type: "single_choice",
+    content: { stem: "题干" },
+    options: { A: "选项 A", B: "选项 B" },
+    knowledge_points: [],
+    difficulty: 3,
+    image_url: [],
+    ...overrides,
+  };
+}
+
+function response(questions: PracticeQuestion[]): PracticeQuestionsResponse {
+  return {
+    questions,
+    total: questions.length,
+    mode: "random",
+    trace_id: "trace-1",
+    request_id: "rec-1",
+    sequential_progress: null,
+    knowledge_scope: null,
+    batch_token: "batch-token-1234567890",
+    submission_request_id: "sub-1",
+  };
+}
+
+const CONFIG = {
+  subjectId: 2,
+  subjectName: "数据结构",
+  mode: "random" as const,
+  count: 2,
+};
+
+describe("practice helpers", () => {
+  it("serializes multiple choice answers in stable order", () => {
+    expect(serializeMultipleChoice(["b", "A", "B", "a"])).toBe("A,B");
+    expect(toggleMultipleChoice("A,B", "B")).toBe("A");
+    expect(toggleMultipleChoice("A", "B")).toBe("A,B");
+  });
+
+  it("treats every multi-blank group as required", () => {
+    const q = question({
+      question_type: "multi_blank_choice",
+      content: {
+        stem: "（①）和（②）",
+        blank_option_groups: [
+          { id: "①", options: [{ key: "A", text: "a" }, { key: "B", text: "b" }] },
+          { id: "②", options: [{ key: "A", text: "a" }, { key: "B", text: "b" }] },
+        ],
+      },
+    });
+    expect(isQuestionAnswered(q, "①:A")).toBe(false);
+    expect(isQuestionAnswered(q, "①:A;②:B")).toBe(true);
+  });
+
+  it("builds a submit payload with skipped questions and background time", () => {
+    const questions = [question({ id: 1 }), question({ id: 2 })];
+    const session = createPracticeSession(response(questions), CONFIG, 1_000);
+    session.answers = { "1": "A", "2": "B" };
+    session.usedTime = { "1": 12 };
+
+    const payload = buildSubmitPayload(session, 11_000, { "2": 7 });
+    expect(payload.answers).toEqual([
+      {
+        question_id: 1,
+        user_answer: "A",
+        used_time: 12,
+        request_id: "rec-1",
+      },
+      {
+        question_id: 2,
+        user_answer: "B",
+        used_time: 7,
+        request_id: "rec-1",
+      },
+    ]);
+    expect(payload.skipped_question_ids).toEqual([]);
+    expect(payload.session).toMatchObject({
+      request_id: "sub-1",
+      subject_id: 2,
+      mode: "random",
+      duration_sec: 10,
+      question_count: 2,
+      answered_count: 2,
+      status: "completed",
+    });
+  });
+
+  it("uses the submission id for session and the recommendation id for answers", () => {
+    const session = createPracticeSession(
+      response([question({ id: 1 })]),
+      CONFIG,
+      0,
+    );
+    expect(session.requestId).toBe("sub-1");
+    expect(session.recommendationRequestId).toBe("rec-1");
+
+    const nullRecommendation = createPracticeSession(
+      { ...response([question({ id: 1 })]), request_id: null },
+      CONFIG,
+      0,
+    );
+    expect(nullRecommendation.recommendationRequestId).toBeNull();
+    expect(
+      buildSubmitPayload(
+        { ...nullRecommendation, answers: { "1": "A" } },
+        1_000,
+      ).answers[0].request_id,
+    ).toBeNull();
+  });
+
+  it("rejects a batch without a token", () => {
+    expect(() =>
+      createPracticeSession(
+        { ...response([question({ id: 1 })]), batch_token: null },
+        CONFIG,
+        0,
+      ),
+    ).toThrow("提交凭证");
+  });
+
+  it("distinguishes an empty batch and a completed sequential cycle", () => {
+    expect(() => createPracticeSession(response([]), CONFIG, 0)).toThrow(
+      EmptyPracticeBatchError,
+    );
+    try {
+      createPracticeSession(
+        {
+          ...response([]),
+          sequential_progress: {
+            subject_id: 2,
+            total_questions: 10,
+            completed_questions: 10,
+            remaining_questions: 0,
+            cycle_completed: true,
+            next_question_id: null,
+          },
+        },
+        { ...CONFIG, mode: "sequential" },
+        0,
+      );
+    } catch (error) {
+      expect(error).toBeInstanceOf(EmptyPracticeBatchError);
+      expect((error as EmptyPracticeBatchError).cycleCompleted).toBe(true);
+      expect((error as Error).message).toContain("重新开始一轮");
+    }
+  });
+
+  it("moves through loading, answering and result phases", () => {
+    const questions = [question({ id: 1 }), question({ id: 2 })];
+    let state = practiceReducer(initialPracticeState, {
+      type: "START_LOADING",
+      config: CONFIG,
+    });
+    expect(state.phase).toBe("loading");
+
+    state = practiceReducer(state, {
+      type: "LOADED",
+      response: response(questions),
+      config: CONFIG,
+      startedAtMs: 1_000,
+    });
+    expect(state.phase).toBe("answering");
+    expect(state.session?.questions).toHaveLength(2);
+
+    state = practiceReducer(state, {
+      type: "ANSWER",
+      questionId: 1,
+      value: "A",
+    });
+    state = practiceReducer(state, {
+      type: "ADD_USED_TIME",
+      questionId: 1,
+      seconds: 8,
+    });
+    state = practiceReducer(state, {
+      type: "ADD_USED_TIME",
+      questionId: 1,
+      seconds: 5,
+    });
+    expect(state.session?.usedTime["1"]).toBe(13);
+    expect(state.session?.answers["1"]).toBe("A");
+
+    const submit: PracticeBatchSubmitResponse = {
+      results: [
+        {
+          question_id: 1,
+          is_correct: true,
+          correct_answer: "A",
+          status: "correct",
+          analysis: null,
+          knowledge_points: [],
+          is_wrong_added: false,
+          wrong_question_id: null,
+          error_diagnosis: null,
+        },
+      ],
+      total_correct: 1,
+      total_wrong: 0,
+      total_skipped: 1,
+      trace_id: "trace-1",
+      knowledge_session: null,
+    };
+    state = practiceReducer(state, {
+      type: "SUBMIT_SUCCESS",
+      response: submit,
+      finishedAtMs: 30_000,
+    });
+    expect(state.phase).toBe("result");
+    expect(state.result?.durationSec).toBe(29);
+
+    const rows = buildResultRows(state.result!);
+    expect(rows.map((row) => row.status)).toEqual(["correct", "skipped"]);
+  });
+
+  it("computes accuracy and duration safely", () => {
+    expect(computeAccuracy(1, 4)).toBe(25);
+    expect(computeAccuracy(1, 0)).toBe(0);
+    expect(formatDuration(65)).toBe("1 分 5 秒");
+    expect(formatDuration(3_665)).toBe("1 小时 1 分");
+  });
+
+  it("parses deep links and builds practice hrefs", () => {
+    const params = parsePracticeLaunchParams(
+      new URLSearchParams(
+        "subject_id=2&mode=smart&count=999&knowledge_point_id=9&include_descendants=1&question_ids=3,4,4&autostart=1",
+      ),
+    );
+    expect(params).toMatchObject({
+      subjectId: 2,
+      mode: "smart",
+      count: 50,
+      knowledgePointId: 9,
+      includeDescendants: true,
+      questionIds: [3, 4],
+      autostart: true,
+    });
+    expect(
+      buildPracticeHref({
+        subjectId: 2,
+        mode: "random",
+        questionIds: [3, 4],
+        autostart: true,
+      }),
+    ).toBe("/practice?subject_id=2&mode=random&question_ids=3%2C4&autostart=1");
+    expect(safeReturnTo("/mistakes")).toBe("/mistakes");
+    expect(safeReturnTo("//evil.example")).toBeNull();
+    expect(safeReturnTo("https://evil.example")).toBeNull();
+    expect(safeReturnTo(undefined)).toBeNull();
+  });
+
+  it("persists and expires drafts", () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key),
+    };
+    const questions = [question({ id: 1 })];
+    const state = practiceReducer(initialPracticeState, {
+      type: "LOADED",
+      response: response(questions),
+      config: CONFIG,
+      startedAtMs: 1_000,
+    });
+    const next: PracticeState = {
+      ...state,
+      session: { ...state.session!, answers: { "1": "A" } },
+    };
+
+    savePracticeDraft(7, next, storage);
+    expect(loadPracticeDraft(7, Date.now(), storage)?.session?.answers["1"]).toBe(
+      "A",
+    );
+    expect(
+      loadPracticeDraft(7, Date.now() + 25 * 60 * 60 * 1000, storage),
+    ).toBeNull();
+
+    savePracticeDraft(7, next, storage);
+    clearPracticeDraft(7, storage);
+    expect(loadPracticeDraft(7, Date.now(), storage)).toBeNull();
+  });
+
+  it("builds result rows and keeps skipped items", () => {
+    const questions = [question({ id: 1 }), question({ id: 2 })];
+    const session = createPracticeSession(response(questions), CONFIG, 0);
+    const result = buildResultState(
+      session,
+      {
+        results: [
+          {
+            question_id: 1,
+            is_correct: false,
+            correct_answer: "B",
+            status: "wrong",
+            analysis: "解析",
+            knowledge_points: [],
+            is_wrong_added: true,
+            wrong_question_id: 9,
+            error_diagnosis: null,
+          },
+        ],
+        total_correct: 0,
+        total_wrong: 1,
+        total_skipped: 1,
+        trace_id: null,
+        knowledge_session: null,
+      },
+      1_000,
+    );
+    expect(buildResultRows(result).map((row) => row.status)).toEqual([
+      "wrong",
+      "skipped",
+    ]);
+  });
+});
