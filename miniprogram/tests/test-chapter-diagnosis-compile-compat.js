@@ -1,4 +1,4 @@
-// Run: node miniprogram/tests/test-chapter-diagnosis-compile-compat.js [babelRoot] [compiledDashboard]
+// Run: node miniprogram/tests/test-chapter-diagnosis-compile-compat.js [babelRoot]
 // Reuse installed Babel tooling (or Admin's bundled Babel); no miniapp runtime dependency.
 // Default: always test source behavior; skip compilation if tools are absent. Explicit args are strict.
 const assert = require('assert')
@@ -7,7 +7,7 @@ const path = require('path')
 const vm = require('vm')
 const test = require('node:test')
 
-const filename = path.resolve(__dirname, '../subpackages/study/practice/components/chapter-diagnosis/index.js')
+const filename = path.resolve(__dirname, '../subpackages/study/practice/utils/chapter-practice-request.js')
 const babelRoot = path.resolve(process.argv[2] || path.join(__dirname, '../../admin-frontend'))
 const strictIntegration = process.argv.length > 2
 function resolveTool(name, bundledName) {
@@ -19,7 +19,7 @@ function resolveTool(name, bundledName) {
       }
     }
     const missing = new Error(`Optional Babel tool ${name} is unavailable under ${babelRoot}`)
-    missing.code = 'DASHBOARD_BABEL_UNAVAILABLE'
+    missing.code = 'CHAPTER_BABEL_UNAVAILABLE'
     throw missing
   }
 }
@@ -46,166 +46,56 @@ function loadCompiler() {
   }
 }
 
-function deferred() {
-  let resolve, reject
-  const promise = new Promise((yes, no) => { resolve = yes; reject = no })
-  return { promise, resolve, reject }
-}
-const tick = () => new Promise(resolve => setImmediate(resolve))
-const quietConsole = { log() {}, warn() {}, error() {} }
-
-function harness(code, request = deferred()) {
-  let definition
-  const calls = []
-  const patches = []
-  const runtimeModules = new Map()
-  function loadRuntime(name, parentFile) {
+function load(code) {
+  const module = { exports: {} }
+  function runtime(name) {
     let file
-    if (name.startsWith('.')) {
-      file = path.resolve(path.dirname(parentFile), name)
-      if (!path.extname(file)) file += '.js'
-    } else {
-      // The DevTools vendor copy uses the exact './arrayWithHoles' in the report.
-      const vendor = path.join(babelRoot, 'js/common/miniprogram-builder/vendor/babel_runtime',
-        name.replace(/^@babel\/runtime\//, '') + '.js')
-      if (fs.existsSync(vendor)) file = vendor
-      else {
-        try { file = require.resolve(name, { paths: [babelRoot] }) } catch (error) {
-          if (error.code !== 'MODULE_NOT_FOUND') throw error
-          file = require.resolve(`next/dist/compiled/${name}`, { paths: [babelRoot] })
-        }
-      }
+    try { file = require.resolve(name, { paths: [babelRoot] }) } catch (error) {
+      if (error.code !== 'MODULE_NOT_FOUND') throw error
+      file = require.resolve(`next/dist/compiled/${name}`, { paths: [babelRoot] })
     }
-    if (path.basename(file) === 'arrayWithHoles.js') {
-      throw new Error(`module '@babel/runtime/helpers/arrayWithHoles.js' is not defined, require args is '${name}'`)
-    }
-    if (runtimeModules.has(file)) return runtimeModules.get(file).exports
-    const module = { exports: {} }
-    runtimeModules.set(file, module)
+    if (path.basename(file) === 'arrayWithHoles.js') throw Error('arrayWithHoles.js is unavailable')
+    const child = { exports: {} }
     vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-      module, exports: module.exports, require: value => loadRuntime(value, file),
+      module: child, exports: child.exports,
+      require: dep => runtime(dep.startsWith('.')
+        ? require.resolve(dep, { paths: [path.dirname(file)] }) : dep),
     }, { filename: file })
-    return module.exports
+    return child.exports
   }
-  vm.runInNewContext(code, {
-    Component(value) { definition = { ...value, ...value.methods } }, Page(value) { definition = value },
-    require(name) {
-      const helper = name.replace(/^(?:\.\.\/)+(?=@babel\/runtime\/)/, '')
-      if (helper.startsWith('@babel/runtime/')) return loadRuntime(helper)
-      if (name === '../../../../../utils/api') {
-        return { get(url, params) { calls.push({ url, params }); return request.promise } }
-      }
-      return require(path.resolve(path.dirname(filename), name))
-    },
-    wx: {}, setTimeout, clearTimeout, console: quietConsole,
-  }, { filename })
-  assert(definition, 'component registers even when arrayWithHoles is unavailable')
-  const page = Object.assign({}, definition, {
-    data: JSON.parse(JSON.stringify(definition.data)),
-    setData(patch, callback) {
-      patches.push(patch)
-      Object.assign(this.data, patch)
-      if (callback) callback()
-    },
-  })
-  page._knowledgeDiagnosisCache = new Map()
-  page.triggerEvent = () => {}
-  page._alive = true
-  page._visible = true
-  page._knowledgeDiagnosisSeq = 1
-  return { page, request, calls, patches }
+  vm.runInNewContext(code, { module, exports: module.exports, require: runtime }, { filename })
+  return module.exports.requestChapterPractice
 }
-
-function diagnosis(id) {
-  return {
-    subject_id: id, subject_name: `学科${id}`, period_days: 30,
-    primary_recommendation: { knowledge_point_id: id * 10, title: `章节${id}` },
-    report: { session_count: 3, question_count: 8 },
-  }
-}
-function fetchDiagnosis(h, closed) {
-  return h.page._fetchKnowledgeDiagnosis(301, { knowledgeDiagnosisSubjectName: '数据结构' }, closed, 1)
-}
-
 async function checkBehavior(code) {
-  let h = harness(code)
-  let closed = deferred()
-  let pending = fetchDiagnosis(h, closed.promise)
-  assert.strictEqual(h.calls.length, 1, 'request starts while sheet exit is pending')
-  assert.strictEqual(h.calls[0].url, '/study-hub/knowledge-diagnosis')
-  assert.strictEqual(h.calls[0].params.subject_id, 301)
-  assert.strictEqual(h.calls[0].params.days, 30)
-  h.request.resolve(diagnosis(301))
-  await tick()
-  assert.strictEqual(h.page.data.knowledgeDiagnosis, null, 'fast response waits for sheet exit')
-  closed.resolve()
-  let snapshot = await pending
-  assert.strictEqual(snapshot.subjectId, 301, 'uses the API result from Promise.all, not the exit result')
-  assert.strictEqual(snapshot.report.questionCount, 8)
-  assert.strictEqual(h.page._knowledgeDiagnosisCache.get(301).snapshot, snapshot)
-  assert.strictEqual(h.page.data.knowledgeDiagnosis, snapshot)
-  assert(!h.patches.some(patch => patch.knowledgeDiagnosisLoading === true), 'fast response skips skeleton')
-
-  h = harness(code)
-  closed = deferred()
-  pending = fetchDiagnosis(h, closed.promise)
-  closed.resolve()
-  await tick()
-  assert.strictEqual(h.page.data.knowledgeDiagnosisLoading, true, 'slow response shows loading after exit')
-  h.request.resolve(diagnosis(301))
-  await pending
-  assert.strictEqual(h.page.data.knowledgeDiagnosis.subjectId, 301)
-  assert.strictEqual(h.page.data.knowledgeDiagnosisLoading, false)
-
-  h = harness(code)
-  closed = deferred()
-  pending = fetchDiagnosis(h, closed.promise)
-  h.request.reject(new Error('network'))
-  await tick()
-  assert.strictEqual(h.page.data.knowledgeDiagnosisError, '', 'fast failure also waits for exit')
-  closed.resolve()
-  assert.strictEqual(await pending, null)
-  assert.strictEqual(h.page.data.knowledgeDiagnosisError, '章节诊断暂不可用')
-  assert.strictEqual(h.page.data.knowledgeDiagnosisLoading, false)
-
-  for (const invalidate of [page => page.suspend(), page => { page._alive = false; page.suspend() }, page => { page._knowledgeDiagnosisSeq++ }]) {
-    h = harness(code)
-    closed = deferred()
-    pending = fetchDiagnosis(h, closed.promise)
-    invalidate(h.page)
-    const patchCount = h.patches.length
-    closed.resolve()
-    h.request.resolve(diagnosis(301))
-    assert.strictEqual(await pending, null)
-    assert.strictEqual(h.patches.length, patchCount, 'hidden, unloaded or superseded request cannot update page')
-    assert.strictEqual(h.page._knowledgeDiagnosisCache.size, 0)
+  const request = load(code), calls = []
+  const page = { _pageAlive: true, _visible: true, _questionsRequestSeq: 1,
+    data: { selectedSubjectId: 301, selectedMode: 'sequential', count: 20 },
+    _clearLaunchOverridesForManualConfig() {},
+    _buildQuestionRequestParams() { return { knowledge_point_id: this._launchKnowledgePointId, count: this.data.count } },
   }
-
-  h = harness(code)
-  pending = fetchDiagnosis(h, null)
-  assert.strictEqual(h.page.data.knowledgeDiagnosisLoading, true, 'initial load works without a sheet')
-  h.request.resolve(diagnosis(301))
-  snapshot = await pending
-  assert.strictEqual(snapshot.subjectId, 301)
-  assert.strictEqual(h.page.data.knowledgeDiagnosisLoading, false)
+  const api = { async get(url, params) {
+    calls.push({ url, params })
+    if (url === '/study-hub/knowledge-diagnosis') return { subject_id: 301,
+      primary_recommendation: { knowledge_point_id: 3010, route_params: { include_descendants: 1 } } }
+    return { questions: [{ id: 1 }] }
+  } }
+  const batch = await request(page, api)
+  assert.strictEqual(batch.questions[0].id, 1)
+  assert.strictEqual(calls.length, 2)
+  assert.strictEqual(calls[0].params.subject_id, 301)
+  assert.strictEqual(calls[1].params.knowledge_point_id, 3010)
+  assert.strictEqual(calls[1].params.count, 20)
+  const result = request(page, { get: async () => { throw Error('offline') } })
+  await assert.rejects(result, error => error.practiceMessage === '章节推荐暂不可用，请重试')
 }
-
-test('chapter component source: fast/slow/error/invalidated/initial diagnosis requests', () =>
+test('chapter request source executes without UI or vendor helper dependencies', () =>
   checkBehavior(fs.readFileSync(filename, 'utf8')))
-
-test('chapter component compiled: missing-helper negative control, Page loading and diagnosis requests', async t => {
+test('chapter request compiles for the WeChat runtime and preserves recommendation routing', async t => {
   let compiler
   try { compiler = loadCompiler() } catch (error) {
-    if (strictIntegration || error.code !== 'DASHBOARD_BABEL_UNAVAILABLE') throw error
-    t.skip(error.message)
-    return
+    if (strictIntegration || error.code !== 'CHAPTER_BABEL_UNAVAILABLE') throw error
+    return t.skip(error.message)
   }
-  const trigger = compiler.compile('Page({ async load(request, ready) { const [raw] = await Promise.all([request, ready]); return raw } })')
-  assert.throws(() => harness(trigger), /arrayWithHoles\.js.*is not defined/,
-    'negative control must reproduce the missing transitive helper during module loading')
-  const code = process.argv[3]
-    ? fs.readFileSync(path.resolve(process.argv[3]), 'utf8')
-    : compiler.compile(fs.readFileSync(filename, 'utf8'))
-  await checkBehavior(code)
+  await checkBehavior(compiler.compile(fs.readFileSync(filename, 'utf8')))
   t.diagnostic(`Babel ${compiler.version}`)
 })
