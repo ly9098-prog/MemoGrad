@@ -380,3 +380,16 @@ async def test_retained_session_summary_keeps_processing_and_missing_distinct(
             await api.get_practice_session_knowledge_summary(**kwargs)
         ).status == status
     get_summary.assert_awaited_once_with(setup.db, user_id=3, request_id="test-request")
+
+
+async def test_answer_timing_survives_protocol_adapter(setup):
+    from app.schemas.answer_timing import normalize_answer_timing
+    from tests.test_services.test_practice_answer_timing import timing
+
+    data = request()
+    from app.schemas.answer_timing import AnswerTiming
+
+    data.answers[0].answer_timing = AnswerTiming.model_validate(timing())
+    await call(setup, data)
+    sent = api.svc.batch_submit_answers.call_args.kwargs["answers"][0]
+    assert normalize_answer_timing(sent["answer_timing"]) == normalize_answer_timing(timing())

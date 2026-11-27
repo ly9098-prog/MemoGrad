@@ -102,3 +102,15 @@ def test_browser_email_start_requires_a_scalar_captcha_ticket():
     schema = app.openapi()["components"]["schemas"]["EmailOtpStartRequest"]
 
     assert {"email", "captcha_ticket"} <= set(schema["required"])
+
+
+def test_answer_timing_is_optional_versioned_and_strictly_scoped_to_practice():
+    schemas = app.openapi()["components"]["schemas"]
+    assert "answer_timing" in schemas["AnswerSubmit"]["properties"]
+    assert "answer_timing" not in schemas["AnswerSubmit"].get("required", [])
+    timing = schemas["AnswerTiming"]
+    assert timing["additionalProperties"] is False
+    assert timing["properties"]["version"]["const"] == 1
+    assert timing["properties"]["first_answered_at"]["format"] == "date-time"
+    assert timing["properties"]["first_answer_seq"]["exclusiveMinimum"] == 0
+    assert set(timing["properties"]["clock_status"]["enum"]) == {"client_reported", "clock_anomaly"}
