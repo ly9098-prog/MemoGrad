@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, RotateCcw, Trash2 } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Button } from "@/components/ui/button";
 import { MathFormula } from "@/components/ui/math-formula";
 import { QuestionContentRenderer } from "@/components/question-content-renderer";
 import {
@@ -86,19 +87,19 @@ export function MistakeDetailDrawer({
           </div>
         ) : (
           <div className="space-y-4">
-            <section className="rounded-xl border border-border bg-secondary/30 p-3">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+            <section className="rounded-xl border border-border/70 bg-secondary/25 p-4">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[11px] leading-4 text-muted-foreground">
                 <StatusBadge tone={masteryTone(status)} variant="compact">
                   {masteryStatusLabel(status)}
                 </StatusBadge>
-                <span>{errorTypeLabel(item.error_type)}</span>
+                <span className="font-medium text-foreground">{errorTypeLabel(item.error_type)}</span>
                 {item.subject_name ? <span>{item.subject_name}</span> : null}
-                <span>错 {item.wrong_count} 次</span>
-                <span>复习 {item.review_record_count ?? item.review_count} 次</span>
+                <span className="tabular-nums">错 {item.wrong_count} 次</span>
+                <span className="tabular-nums">复习 {item.review_record_count ?? item.review_count} 次</span>
                 <span>{formatReviewDue(item.next_review_at)}</span>
               </div>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <div className="rounded-lg border border-border bg-card px-3 py-2">
+                <div className="rounded-lg border border-border/70 bg-card px-3 py-2">
                   <p className="text-[10px] text-muted-foreground">我的答案</p>
                   <p className="mt-1 text-sm font-medium text-foreground">
                     {item.wrong_answer ? (
@@ -108,7 +109,7 @@ export function MistakeDetailDrawer({
                     )}
                   </p>
                 </div>
-                <div className="rounded-lg border border-border bg-card px-3 py-2">
+                <div className="rounded-lg border border-border/70 bg-card px-3 py-2">
                   <p className="text-[10px] text-muted-foreground">掌握度</p>
                   <p className="mt-1 text-sm font-medium tabular-nums text-foreground">
                     {formatMasteryPercent(item.mastery_percent)}
@@ -116,16 +117,14 @@ export function MistakeDetailDrawer({
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => onRedo(item)}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-primary/25 bg-accent px-3 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
+                <Button type="button" variant="secondary" size="sm" onClick={() => onRedo(item)}>
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   重练这道题
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant={item.is_mastered ? "secondary" : "success"}
+                  size="sm"
                   disabled={actionLoading}
                   onClick={() =>
                     void onAction(
@@ -133,24 +132,24 @@ export function MistakeDetailDrawer({
                       [item.id],
                     )
                   }
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                   {item.is_mastered ? "取消掌握" : "标记已掌握"}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="dangerOutline"
+                  size="sm"
                   disabled={actionLoading}
                   onClick={() => setConfirmRemove(true)}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-destructive/30 bg-card px-3 text-xs font-medium text-destructive transition-colors hover:bg-destructive-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   移出错题本
-                </button>
+                </Button>
               </div>
             </section>
 
-            <div className="space-y-4 rounded-xl border border-border bg-card px-4 py-4">
+            <div className="space-y-4 rounded-xl border border-border/70 bg-card px-4 py-4">
               <section>
                 <h3 className="text-xs font-semibold text-muted-foreground">
                   题干
@@ -256,7 +255,7 @@ export function MistakeDetailDrawer({
                       return (
                         <span
                           key={`${label}-${index}`}
-                          className="rounded-full border border-border bg-secondary/40 px-2 py-1 text-[11px] text-muted-foreground"
+                          className="rounded-md border border-border/70 bg-secondary/30 px-2 py-1 text-[11px] text-muted-foreground"
                         >
                           {label}
                         </span>

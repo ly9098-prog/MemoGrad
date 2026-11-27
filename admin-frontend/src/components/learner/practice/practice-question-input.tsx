@@ -62,8 +62,8 @@ function OptionContent({ option }: { option: NormalizedQuestionOption }) {
 
 function optionStateClass(active: boolean) {
   return active
-    ? "border-primary/45 bg-accent text-accent-foreground shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
-    : "border-border bg-card text-foreground hover:border-primary/25 hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-60";
+    ? "border-primary/45 bg-accent/55 text-accent-foreground disabled:cursor-not-allowed disabled:opacity-60"
+    : "border-border/70 bg-card text-foreground hover:border-primary/25 hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-60";
 }
 
 export function PracticeQuestionInput({
@@ -96,7 +96,7 @@ export function PracticeQuestionInput({
               ? "输入填空答案；多个空可用分号分隔"
               : "输入你的回答"
           }
-          className="mt-2 w-full resize-y rounded-xl border border-border bg-card px-3 py-2.5 text-sm leading-6 text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-2 w-full resize-y rounded-lg border border-border/70 bg-card px-3 py-2.5 text-sm leading-6 text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
         />
       </label>
     );
