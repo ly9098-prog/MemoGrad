@@ -140,3 +140,60 @@
 - 2026-11-27：完成三个页面、纯函数与测试、文档更新和本地端到端验证。
 - 2026-11-27：完成独立审查 P0–P3 修复与复验（全量 check 通过、浏览器流程复测），待提交与真实后端联调。
 - 2026-11-27：完成真实后端联调（隔离 SQLite + 测试用户），刷题/交卷/结果/错题批量/重练/return_to 全部走通；本地库迁移落后导致的交卷 500 已定位为环境问题，补列后重试成功。
+- 2026-11-27：完成第二轮 UI/UX 重构（详见下节），并在本地开发库应用 v27/v28 迁移后复测真实交卷。
+
+## UI/UX 重构（2026-11-27，第二轮）
+
+目标：修正主按钮配色、页面布局与组件搭配，工作台热力图复用管理端 3D 热力图，中文化英文变量名，原生下拉框换自定义组件，优先复用管理端组件，参考 Apple/Mercury 式安静界面但保留冰蓝主色。
+
+实施：
+
+- 抽取共享热力引擎 `src/lib/skyline.ts` + `src/components/dashboard/skyline-canvas.tsx`；管理端 `activity-skyline.tsx` 与学习端 `dashboard-heatmap.tsx` 共用同一 canvas，保留 2D/3D 切换、拖拽旋转、键盘操作、悬停预览与复位。
+- 新增 `components/learner/ui/learner-ui.tsx`（页头、面板、分段控件、空状态、链接按钮），统一复用管理端 `Button`、`MetricCard/MetricStrip`、`StatusBadge`、`Drawer`、`ConfirmDialog`、`MessageToast`、`CustomSelect`、`DateRangePicker`。
+- 移除科目代码等英文回退文案；错题卡隐藏无信息量的“其他”错因，元信息改为“科目 · 知识点”；薄弱点/最近错题不再显示“未分科”占位；任务流不再渲染空分组。
+- 趋势图折线改为线性，避免稀疏数据下 monotone 插值制造虚假曲线。
+- 修复全局未分层 `a { color: inherit }` 覆盖 Tailwind utilities 导致主按钮深色文字的问题。
+- 修复真实交卷 400：逐题 `used_time` 合计超过 `duration_sec + 5s`（客户端计时与墙钟漂移）。`buildSubmitPayload` 现在按后端契约收敛逐题用时（≤ 墙钟 + 7s）并同步 `duration_sec`（≤ 墙钟 + 2s），新增回归测试。
+
+验证：
+
+- 本地开发库原停在 `v26_user_client_boundary`（v27 两张表已存在但未打版本）；`alembic stamp v27_user_ai_policy` 后 `alembic upgrade head` 应用 v28，`practice_records` 已具备 `practice_session_id` / `answer_timing`，真实交卷成功。仅改动本地 SQLite，不涉及生产。
+- `npm run typecheck`、`npm run lint`（仅既有 `set-state-in-effect` 警告）、`npm run test`（206 文件 / 2379 项）通过；生产构建在隔离副本中通过，未干扰运行中的 dev server。
+- Playwright 真实后端复测 1280×900 与 390×844：工作台（指标、趋势、薄弱点、3D 练习地形）、刷题设置/答题/结果、错题本任务流与列表均无横向溢出，主按钮为白字冰蓝底。
+- 当前工作树同时包含其他任务改动，本轮 UI 改动尚未提交；README 的本地 Origin 说明仍为未提交状态。
+## 内容层级收敛（2026-11-27，第三轮）
+
+依据新增的内容层级规则：减少卡片堆叠，优先同色系层次、分隔线与留白；页面主体使用一个连续工作面板，只在真实交互区域或重要数据处使用容器。
+
+实施：
+
+- 新增 `LearnerSurface` / `LearnerSection` / `LearnerMetricBand`：每页一个连续白色面板，内部用 `border-border/60` 分隔线和局部浅蓝底（`#f7fbfe`–`#ffffff`）组织层级；移除 `LearnerPanel` 的边框、圆角、阴影堆叠。
+- `/dashboard`：指标带、等级进度、推荐、趋势＋薄弱点、学科＋复习风险＋错题、最近练习＋练习地形全部收进同一面板；3D 热力图所在列使用局部浅蓝底，成为页面唯一视觉重点。
+- `/practice` 设置页：左列（科目、模式）与右列（题量、知识点、本组设置）合为一个面板，右列以浅蓝底和竖向分隔线区分；错题重练提示改为面板顶部的窄条。
+- `/practice` 结果页：得分区、知识点变化、逐题解析收进一个面板；逐题结果由独立卡片改为带分隔线的平铺行，展开后的答案块去掉边框。
+- `/mistakes`：统计、筛选、任务流/全部列表收进一个面板；错题由独立卡片改为平铺行＋分隔线，分组标题使用浅色底条；批量工具栏、分页与加载骨架同步扁平化；空状态去掉虚线框。
+- 移除 `LearnerPanel` 与 `MetricStrip` 的使用；`LearnerEmpty` 不再绘制虚线边框。
+
+验证：
+
+- `tsc --noEmit`、ESLint（0 error，8 处既有 `set-state-in-effect` 警告）、`npm run test`（206 文件 / 2379 项）通过；隔离副本生产构建通过。
+- Playwright 真实后端复测 1280×900、768×1024、390×844、320×568：三页均无横向滚动；工作台、刷题设置/答题/结果、错题任务流/全部/批量操作渲染正常。
+
+## 卡片网格视觉基线（2026-11-27，第四轮）
+
+依据用户提供的三张仪表盘参考图（胶囊标签卡片仪表盘、大标题＋3D 主视觉看板、蓝调问候式仪表盘）。本轮只作用于 `/dashboard` 工作台；`/practice`、`/mistakes` 继续使用第三轮的单一连续面板，避免两种层级语言混用。
+
+实施：
+
+- 工作台改为 12 列 bento 卡片网格：模块级 `LearnerCard`（22px 圆角、白色卡面、浅蓝灰柔和阴影），卡内保持平铺行、分隔线与局部浅色底，不再嵌套卡片。
+- 页头改为问候式大标题（“{时段问候}，{昵称}”），描述为今日题量/正确率/用时摘要；移除 eyebrow。
+- 趋势卡重写：顶部 4 个大数字指标（今日做题、累计正确率、连续学习、待复习，30–32px，tabular-nums）＋等级进度条；胶囊 7/30 天分段；ghost 柱（Recharts `Bar background` 浅蓝）＋正确率渐变面积；周期对比 chip 标明比较对象。
+- 3D 练习地形成为右列通栏 hero 卡（`row-span-2`），带 2D/3D 胶囊切换与浅蓝渐变底。
+- 薄弱知识点加排名序号（01/02/03）；学科条加粗至 5px；推荐卡改为冰蓝渐变横条；其余面板统一为 `PanelCard`（`LearnerCardHeader`＋内容）。
+- `LearnerSegmented` 升级为胶囊控件：`rounded-full` 轨道、白色激活 pill、柔和阴影。
+
+验证：
+
+- `npx tsc --noEmit` 通过；ESLint 0 error（仅既有 `react-hooks/set-state-in-effect` 警告）；`npm run test` 206 文件 / 2379 项通过；隔离副本生产构建通过。
+- Playwright 1280×900 截图核对卡片网格、大数字、柱状图与 3D 地形；320/768/1280/390 视口均无横向溢出。
+- 改动仍在工作树中未提交，未触碰生产。
