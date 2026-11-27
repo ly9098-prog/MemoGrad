@@ -4,8 +4,6 @@ const {
   buildResetView,
   applyBatchCredentials,
   hasMissingBatchCredentials,
-  buildSequentialRestartView,
-  resetSequentialTiming,
   buildLoadedView,
 } = require('../subpackages/study/practice/utils/question-load-state')
 
@@ -44,26 +42,7 @@ test('applies batch credentials and detects missing submit credentials', () => {
 
 })
 
-test('builds sequential restart and successful batch views', () => {
-  const session = {
-    activeStartedMonoMs: 1,
-    startedAtMs: 2,
-    backgroundMs: 3,
-    _backgroundStartedMonoMs: 4,
-  }
-  resetSequentialTiming(session)
-  assert.deepEqual(session, {
-    activeStartedMonoMs: 0,
-    startedAtMs: 0,
-    backgroundMs: 0,
-    _backgroundStartedMonoMs: null,
-  })
-  assert.deepEqual(buildSequentialRestartView(), {
-    started: true,
-    errorText: '',
-    sequentialProgress: null,
-  })
-
+test('builds successful batch views', () => {
   const question = { id: 1 }
   const viewModel = { question, answerState: { selected: ['A'] } }
   assert.deepEqual(buildLoadedView([question], viewModel), {

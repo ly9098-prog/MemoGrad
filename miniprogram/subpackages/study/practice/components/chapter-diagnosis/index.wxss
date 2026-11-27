@@ -1,0 +1,62 @@
+@import '../../../../../styles/choice-grid-sheet.wxss';
+:host { display: block; }
+.knowledge-diagnosis-section { margin-top: 28rpx; }
+.knowledge-diagnosis-card { padding: 28rpx; border-radius: 28rpx; background: #FFFFFF; }
+.knowledge-diagnosis-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; padding-bottom: 16rpx; }
+.knowledge-diagnosis-card-title { font-size: 30rpx; font-weight: 600; color: #3A6F5B; }
+.knowledge-diagnosis-period { font-size: 22rpx; white-space: nowrap; color: #4D6358; }
+.knowledge-subject-filter { padding-top: 8rpx; }
+.knowledge-subject-entry { display: flex; align-items: center; justify-content: space-between; gap: 24rpx; width: 100%; min-height: 88rpx; box-sizing: border-box; margin: 0; padding: 12rpx 0; border: 0; border-radius: 12rpx; background: transparent; text-align: left; line-height: 1.5; }
+.knowledge-subject-label { flex-shrink: 0; color: #4D6358; font-size: 23rpx; }
+.knowledge-subject-entry-value { display: flex; align-items: center; justify-content: flex-end; gap: 12rpx; min-width: 0; color: #3A6F5B; }
+.knowledge-subject-current { overflow: hidden; font-size: 26rpx; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.knowledge-chevron { flex-shrink: 0; width: 28rpx; height: 28rpx; }
+button::after { border: 0; }
+.knowledge-subject-retry { display: inline-flex; align-items: center; justify-content: center; min-height: 88rpx; margin: 12rpx 0 0; padding: 12rpx 18rpx; border-radius: 16rpx; background: #EAF9F4; color: #3A6F5B; font-size: 24rpx; line-height: 1.5; }
+.knowledge-subject-empty { display: block; margin-top: 18rpx; color: #4D6358; font-size: 24rpx; line-height: 1.5; }
+.knowledge-diagnosis-body { position: relative; min-height: 440rpx; }
+.knowledge-diagnosis-head { display: flex; align-items: center; gap: 20rpx; padding-top: 32rpx; }
+.knowledge-diagnosis-icon { width: 112rpx; height: 112rpx; flex: 0 0 112rpx; }
+.knowledge-diagnosis-icon image { width: 100%; height: 100%; }
+.knowledge-diagnosis-divider { flex: 0 0 1rpx; height: 100rpx; background: #D8EEE6; }
+.knowledge-diagnosis-copy { flex: 1; min-width: 0; }
+.knowledge-diagnosis-label { display: block; color: #4D6358; font-size: 22rpx; line-height: 1.5; }
+.knowledge-diagnosis-title { display: block; margin-top: 8rpx; color: #23483C; font-size: 28rpx; line-height: 1.45; font-weight: 600; overflow-wrap: break-word; }
+.knowledge-diagnosis-reason { display: block; margin-top: 10rpx; color: #4D6358; font-size: 24rpx; line-height: 1.6; }
+.knowledge-diagnosis-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 28rpx; padding: 20rpx 0; background: #F3FBF8; border-radius: 20rpx; }
+.knowledge-diagnosis-metric { min-width: 0; padding: 0 6rpx; text-align: center; }
+.metric-main { display: block; color: #23483C; font-size: 28rpx; line-height: 1.3; font-weight: 600; }
+.metric-sub { display: block; margin-top: 8rpx; color: #4D6358; font-size: 22rpx; line-height: 1.4; }
+.knowledge-diagnosis-actions { display: flex; align-items: center; gap: 16rpx; margin-top: 24rpx; }
+.knowledge-diagnosis-primary, .knowledge-diagnosis-secondary { margin: 0; min-height: 88rpx; box-sizing: border-box; line-height: 1.5; }
+.knowledge-diagnosis-primary { display: flex; flex: 1; justify-content: space-between; align-items: center; gap: 12rpx; border-radius: 999rpx; background: #3A6F5B; color: #FFFFFF; font-size: 26rpx; padding: 18rpx 24rpx; }
+.knowledge-diagnosis-primary[disabled] { opacity: .5; }
+.knowledge-diagnosis-primary .knowledge-chevron { filter: brightness(0) invert(1); }
+.knowledge-diagnosis-secondary { display: flex; align-items: center; justify-content: center; padding: 16rpx 4rpx; background: transparent; color: #3A6F5B; font-size: 24rpx; }
+.knowledge-diagnosis-empty-body { padding-top: 32rpx; }
+.knowledge-diagnosis-refresh, .knowledge-diagnosis-refresh-error { display: block; margin: 0; padding: 8rpx 0; color: #4D6358; font-size: 22rpx; line-height: 1.5; }
+.knowledge-diagnosis-refresh-error { background: transparent; }
+.knowledge-diagnosis-loading-body { position: absolute; inset: 0; padding-top: 32rpx; animation: knowledge-diagnosis-loading-reveal .12s ease-out .1s both; }
+.knowledge-diagnosis-loading-head { display: flex; align-items: center; gap: 20rpx; min-height: 112rpx; margin-bottom: 28rpx; }
+.knowledge-diagnosis-loading-icon { width: 112rpx; height: 112rpx; flex-shrink: 0; border-radius: 50%; background: #F1F4F2; }
+.knowledge-diagnosis-loading-copy { flex: 1; }
+.knowledge-diagnosis-skeleton { height: 22rpx; border-radius: 8rpx; background: #E9EEEB; }
+.skeleton-title { width: 58%; height: 30rpx; margin-bottom: 20rpx; }
+.skeleton-line { width: 90%; margin-top: 12rpx; }
+.skeleton-line.short { width: 64%; }
+.knowledge-diagnosis-loading-metrics { height: 112rpx; border-radius: 20rpx; background: #F1F4F2; }
+.knowledge-diagnosis-loading-action { width: 60%; height: 88rpx; margin-top: 24rpx; border-radius: 999rpx; background: #E9EEEB; }
+.knowledge-subject-sheet.motion-sheet-panel { box-shadow: none; animation: none; }
+.knowledge-subject-sheet { --sheet-ink: #263B34; --sheet-accent: #27634B; position: relative; width: 100%; box-sizing: border-box; padding: 0 28rpx calc(32rpx + env(safe-area-inset-bottom)); background: transparent; }
+.knowledge-subject-sheet-title { color: #263B34; font-size: 36rpx; font-weight: 600; line-height: 1.2; }
+.knowledge-subject-close-icon { width: 34rpx; height: 34rpx; }
+.knowledge-subject-grid { gap: 20rpx; }
+.knowledge-subject-grid .knowledge-subject-tile { min-width: 0; flex-direction: row; align-items: center; justify-content: center; min-height: 128rpx; padding: 20rpx; border-radius: 24rpx; background: transparent; color: #263B34; line-height: normal; }
+.knowledge-subject-grid .knowledge-subject-tile.is-selected { background: #EAF9F4; color: #27634B; }
+.knowledge-subject-tile-main { justify-content: flex-start; gap: 16rpx; }
+.knowledge-subject-tile-icon { display: block; width: 48rpx; height: 48rpx; flex: 0 0 48rpx; }
+.knowledge-subject-tile-name { flex: 1; max-width: 100%; font-size: 27rpx; font-weight: 600; overflow-wrap: break-word; }
+.surface-pressed { opacity: .78; }
+@keyframes knowledge-diagnosis-loading-reveal { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .knowledge-diagnosis-loading-body { animation: none; } }
+@media (max-width: 350px) { .knowledge-diagnosis-actions { flex-direction: column; align-items: stretch; } .knowledge-subject-current { font-size: 24rpx; } }

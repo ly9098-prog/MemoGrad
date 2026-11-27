@@ -28,7 +28,7 @@
 <text class="setup-error-text">{{errorText}}</text>
 <button class="setup-error-retry" bindtap="startPractice">{{guestMode ? '重新加载科目' : '重试'}}</button>
 </view>
-<view class="setup-content" wx:if="{{!errorText}}">
+<view class="setup-content" wx:if="{{!errorText || selectedMode === 'sequential'}}">
 <view class="guest-notice" wx:if="{{guestNotice}}">{{guestNotice}}</view>
 <view class="practice-hero">
 <view class="hero-head">
@@ -56,6 +56,7 @@
 </view>
 </view>
 <button
+          wx:if="{{selectedMode !== 'sequential'}}"
           class="hero-start motion-press"
           bindtouchstart="{{press.start}}" bindtouchend="{{press.end}}" bindtouchcancel="{{press.end}}" data-motion-disabled="{{!selectedSubjectId}}"
           disabled="{{!selectedSubjectId}}"
@@ -73,6 +74,10 @@
 </view>
 </view>
 </view>
+<chapter-diagnosis wx:if="{{!guestMode && selectedMode === 'sequential'}}" id="chapterDiagnosis"
+  subject-tree="{{subjectTree}}" subject-id="{{selectedSubjectId || 0}}"
+  subjects-loading="{{subjectsLoading}}" subjects-loaded="{{subjectsLoaded}}" subjects-load-failed="{{subjectsLoadFailed}}"
+  bind:retrysubjects="loadPracticeSubjects" bind:subjectchange="onChapterSubjectChange" bind:start="startChapterPractice" />
 <view class="settings-panel" wx:if="{{settingsExpanded}}">
 <view class="panel-heading">
 <view>
@@ -98,7 +103,7 @@
 <view class="mode-card motion-list-item {{guestMode ? 'mode-card-locked' : (selectedMode==='sequential' ? 'active' : '')}}" style="animation-delay:42ms;" hover-class="{{guestMode ? '' : 'option-pressed'}}" bindtap="{{guestMode ? '' : 'chooseMode'}}" data-mode="sequential" aria-disabled="{{guestMode}}">
 <image class="mode-icon-image" src="/assets/icons/practice/list-ordered.svg" mode="aspectFit" aria-hidden="true"></image>
 <text class="mode-title">顺序推进</text>
-<text class="mode-desc">按题库顺序续刷</text>
+<text class="mode-desc">按章节诊断推进</text>
 <image class="mode-lock" wx:if="{{guestMode}}" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
 <view class="option-check" wx:if="{{!guestMode && selectedMode==='sequential'}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
 </view>
@@ -267,7 +272,7 @@
 <view class="loading-wrap {{!entryResolved || launchingPreset ? 'launch-loading' : ''}}" wx:if="{{!entryResolved || launchingPreset || (started && loading)}}">
 <loading-lottie
       wx:if="{{entryResolved}}"
-      text="{{launchingPreset ? '正在进入专项练习...' : (selectedMode==='sequential' ? '正在读取顺序进度...' : '正在生成挑战题组...')}}"
+      text="{{launchingPreset || selectedMode==='sequential' ? '正在进入专项练习...' : '正在生成挑战题组...'}}"
       size="large"
       enable-lottie="{{false}}"
     />

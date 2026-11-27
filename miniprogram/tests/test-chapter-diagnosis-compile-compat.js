@@ -1,4 +1,4 @@
-// Run: node miniprogram/tests/test-dashboard-compile-compat.js [babelRoot] [compiledDashboard]
+// Run: node miniprogram/tests/test-chapter-diagnosis-compile-compat.js [babelRoot] [compiledDashboard]
 // Reuse installed Babel tooling (or Admin's bundled Babel); no miniapp runtime dependency.
 // Default: always test source behavior; skip compilation if tools are absent. Explicit args are strict.
 const assert = require('assert')
@@ -7,7 +7,7 @@ const path = require('path')
 const vm = require('vm')
 const test = require('node:test')
 
-const filename = path.resolve(__dirname, '../pages/dashboard/dashboard.js')
+const filename = path.resolve(__dirname, '../subpackages/study/practice/components/chapter-diagnosis/index.js')
 const babelRoot = path.resolve(process.argv[2] || path.join(__dirname, '../../admin-frontend'))
 const strictIntegration = process.argv.length > 2
 function resolveTool(name, bundledName) {
@@ -88,18 +88,18 @@ function harness(code, request = deferred()) {
     return module.exports
   }
   vm.runInNewContext(code, {
-    Page(value) { definition = value },
+    Component(value) { definition = { ...value, ...value.methods } }, Page(value) { definition = value },
     require(name) {
       const helper = name.replace(/^(?:\.\.\/)+(?=@babel\/runtime\/)/, '')
       if (helper.startsWith('@babel/runtime/')) return loadRuntime(helper)
-      if (name === '../../utils/api') {
+      if (name === '../../../../../utils/api') {
         return { get(url, params) { calls.push({ url, params }); return request.promise } }
       }
       return require(path.resolve(path.dirname(filename), name))
     },
     wx: {}, setTimeout, clearTimeout, console: quietConsole,
   }, { filename })
-  assert(definition, 'dashboard registers Page even when arrayWithHoles is unavailable')
+  assert(definition, 'component registers even when arrayWithHoles is unavailable')
   const page = Object.assign({}, definition, {
     data: JSON.parse(JSON.stringify(definition.data)),
     setData(patch, callback) {
@@ -108,7 +108,8 @@ function harness(code, request = deferred()) {
       if (callback) callback()
     },
   })
-  page.onLoad({})
+  page._knowledgeDiagnosisCache = new Map()
+  page.triggerEvent = () => {}
   page._alive = true
   page._visible = true
   page._knowledgeDiagnosisSeq = 1
@@ -167,7 +168,7 @@ async function checkBehavior(code) {
   assert.strictEqual(h.page.data.knowledgeDiagnosisError, '章节诊断暂不可用')
   assert.strictEqual(h.page.data.knowledgeDiagnosisLoading, false)
 
-  for (const invalidate of [page => page.onHide(), page => page.onUnload(), page => { page._knowledgeDiagnosisSeq++ }]) {
+  for (const invalidate of [page => page.suspend(), page => { page._alive = false; page.suspend() }, page => { page._knowledgeDiagnosisSeq++ }]) {
     h = harness(code)
     closed = deferred()
     pending = fetchDiagnosis(h, closed.promise)
@@ -189,10 +190,10 @@ async function checkBehavior(code) {
   assert.strictEqual(h.page.data.knowledgeDiagnosisLoading, false)
 }
 
-test('dashboard source: fast/slow/error/invalidated/initial diagnosis requests', () =>
+test('chapter component source: fast/slow/error/invalidated/initial diagnosis requests', () =>
   checkBehavior(fs.readFileSync(filename, 'utf8')))
 
-test('dashboard compiled: missing-helper negative control, Page loading and diagnosis requests', async t => {
+test('chapter component compiled: missing-helper negative control, Page loading and diagnosis requests', async t => {
   let compiler
   try { compiler = loadCompiler() } catch (error) {
     if (strictIntegration || error.code !== 'DASHBOARD_BABEL_UNAVAILABLE') throw error

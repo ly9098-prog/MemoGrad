@@ -20,7 +20,7 @@ const baseOptions = {
   launchKnowledgePoint: '',
 }
 
-test('builds sequential, targeted, and normal question request params', () => {
+test('builds chapter, targeted, and normal question request params', () => {
   assert.deepEqual(buildQuestionRequestParams(baseOptions), {
     subject_id: 12,
     include_children: true,
@@ -38,14 +38,15 @@ test('builds sequential, targeted, and normal question request params', () => {
     ...baseOptions,
     selectedMode: 'sequential',
     selectedSubjectHasChildren: true,
+    launchAllowRepeat: true,
   }), {
     subject_id: 12,
-    include_children: false,
+    include_children: true,
     count: 8,
-    mode: 'sequential',
+    mode: 'random',
     _traceId: 'trace-1',
     exclude_answered: false,
-    use_leitner: false,
+    use_leitner: true,
     knowledge_point_id: 34,
     include_descendants: true,
   })

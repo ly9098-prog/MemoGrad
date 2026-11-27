@@ -32,9 +32,6 @@ function createHarness(overrides = {}) {
     },
     _buildQuestionRequestParams: () => ({ include_children: false }),
     _getPracticeSubjectScopeIds: () => ['12', '34'],
-    _sequentialRestartController: () => ({
-      restart: (...args) => { calls.sequentialRestart = args },
-    }),
     _warmQuestionImages: (questions, index) => { calls.warmed = { questions, index } },
     _buildQuestionViewModel: question => ({ question, optionKeys: ['A'] }),
     _setPracticeUnloadGuard: value => { calls.unloadGuard = value },
@@ -102,7 +99,6 @@ test('wiring exposes the exact question-load controller port set', () => {
     'debugAfterApi',
     'findBatchError',
     'getRequestSeq',
-    'getSelectedMode',
     'getSubjectId',
     'hasMissingBatchCredentials',
     'isLoading',
@@ -112,7 +108,6 @@ test('wiring exposes the exact question-load controller port set', () => {
     'requestQuestions',
     'resetToSetup',
     'resolveBatchErrorRecovery',
-    'restartSequential',
     'setData',
     'showNoQuestions',
     'showToast',
@@ -129,7 +124,6 @@ test('request and sequence ports delegate to the page', async () => {
   assert.equal(h.wiring.isPageAlive(), true)
   assert.equal(h.wiring.isLoading(), false)
   assert.equal(h.wiring.getSubjectId(), 12)
-  assert.equal(h.wiring.getSelectedMode(), 'random')
   assert.deepEqual(h.wiring.buildRequestParams(), { include_children: false })
   await h.wiring.requestQuestions({ include_children: false })
   assert.deepEqual(h.calls.apiGets, [{ path: '/practice/questions', params: { include_children: false } }])
