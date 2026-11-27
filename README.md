@@ -249,6 +249,17 @@ NEXT_PUBLIC_ADMIN_API_BASE_URL=http://localhost:8000/api/admin/v1
 
 > 仅限本地开发。生产环境必须禁用或替换默认管理员。
 
+开发环境还提供用户 Web 测试账号，用于本地学习端联调（无邮箱、GitHub 或微信身份）：
+
+| 字段 | 值 |
+| --- | --- |
+| 用户名 | `user` |
+| 密码 | `user` |
+
+在 `backend/` 下运行 `python scripts/seed_local_test_user.py` 创建或校验该账号（幂等）。脚本仅允许 `APP_ENV=development` 且 `DATABASE_URL` 为本地 SQLite，不会写入生产或共享库；生产注册流程仍要求至少 12 位并同时包含大小写字母和数字的密码。
+
+> 仅限本地开发。该账号不用于生产、测试服或任何共享环境。
+
 ### 微信小程序
 
 1. 安装依赖：
