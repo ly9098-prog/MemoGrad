@@ -52,6 +52,23 @@
 .verified svg { width: 15px; height: 15px; flex: none; }
 .contentColumn { min-width: 0; }
 .profileBody, .emailPane { min-width: 0; }
+.panelStack { display: grid; min-width: 0; align-items: start; overflow-anchor: none; }
+.panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity 160ms ease-out, transform 200ms cubic-bezier(.16, 1, .3, 1), visibility 0s linear 200ms;
+}
+.panel[data-active="true"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+  transition-delay: 0s;
+}
 .profileNav { display: flex; align-items: stretch; gap: 24px; min-height: 60px; border-bottom: 1px solid var(--profile-line); padding: 0 32px; }
 .profileNav a { display: inline-flex; min-height: 60px; align-items: center; gap: 8px; border-bottom: 2px solid transparent; margin-bottom: -1px; padding-inline: 2px; color: var(--muted-foreground); font-size: 13px; font-weight: 500; text-decoration: none; }
 .profileNav a[aria-current] { border-color: var(--foreground); color: var(--foreground); }
@@ -174,5 +191,8 @@
   .page :global([data-slot="button"]), .textLink, .textButton, .resendButton, .page .avatarButton { min-height: 44px; }
   .settingsSection button:not(:global([data-slot="button"])) { min-height: 44px; }
 }
-@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; }
+  .panel { transition: none; transform: none; }
+}
 @media (forced-colors: active) { .workspace, .avatar, .roleLabel { border: 1px solid CanvasText; } .profileNav a[aria-current] { border-color: LinkText; } }

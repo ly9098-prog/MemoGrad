@@ -3,7 +3,8 @@
 import { type FormEvent, useState } from "react";
 import { Loader2, LockKeyhole } from "lucide-react";
 import { SecuritySettings } from "@/components/profile/security-settings";
-import { PersonalCenter, PersonalCenterDetails, ProfileNameField, ProfileSection } from "@/components/profile/personal-center";
+import { AdminWechatBinding } from "@/components/profile/admin-wechat-binding";
+import { PersonalCenter, PersonalCenterDetails, PersonalCenterPanels, ProfileNameField, ProfileSection } from "@/components/profile/personal-center";
 import { useAdminProfileSection } from "@/components/profile/use-admin-profile-section";
 import { adminIdentity } from "@/components/profile/personal-center-model";
 import styles from "@/components/profile/profile.module.css";
@@ -105,14 +106,14 @@ export default function ProfilePage() {
   const identity = adminIdentity(user, role?.display_name);
   return (
     <PersonalCenter identity={identity} active={active}>
-      <div hidden={active !== "details"}>
+      <PersonalCenterPanels active={active} details={<>
         <PersonalCenterDetails identity={identity} editor={<ProfileForm key={user.id} user={user} />} />
-      </div>
-      <div hidden={active !== "security"}>
+        <AdminWechatBinding key={user.id} />
+      </>} security={
         <ProfileSection id="security" title="登录与安全" description="管理邮箱验证与登录密码。敏感操作需重新验证。">
           <SecuritySettings key={user.id} />
         </ProfileSection>
-      </div>
+      } />
     </PersonalCenter>
   );
 }
