@@ -84,3 +84,7 @@
 - 浏览器原有 **27 项**验收重跑通过；新增 **25 项**修复回归通过，共 **52 项**。新增检查覆盖稳定挂载、资料/安全草稿、延迟保存、前进/后退、直接 hash 进入、GitHub 验证回跳继续绑定邮箱、验证结果单次领取、OTP 请求与冷却、凭据消耗、同一身份不得自验后解绑、解绑后清除会话、微信验证回跳及两个渠道作为一种登录方式的保护，以及 1440/375/320px 布局。
 - 本地证据：`docs/frontend/evidence/personal-center-2026-11-28/review-fix-browser-results.json`；新增可重放脚本 `verify-review-fixes.cjs`，并更新 `verify-browser.cjs` 的隐藏面板验收。证据目录仍按仓库规则忽略，保留在本地。
 - 浏览器使用模拟接口；真实微信/GitHub 授权、邮件投递仍需配置对应环境后联调。未进行提交、推送或部署。
+
+### 生产部署
+
+2026-11-28 已提交 `af0039c5` 并部署到生产。app、admin、web 构建成功；`update-all` 因迁移前自检拒绝启动新 app，随后由新镜像执行 `v29_wechat_union_binding` 并干净替换 app/worker/scheduler，八容器最终均 `restart=0`。公网 API health、Admin `/profile`、用户 `/account` 与 `/account/settings` 均 200；两端构建 ID 为 `fDonuJ4ihgxGXbu3qHKP1`，两边静态资源均包含共享个人中心。部署后服务日志无 traceback/critical/fatal/nginx error。回滚标签、数据库与 Redis 备份及证据路径见 Web 微信文档的“生产部署结果”。按用户要求未清理 Docker 构建缓存；未推送远端，未发布小程序。
