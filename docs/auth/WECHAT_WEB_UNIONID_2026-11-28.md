@@ -82,6 +82,8 @@
 
 管理员关联补齐、个人中心标签过渡和诊断告警修复见 [本轮任务与验收记录](../../prompts/tasks/admin-wechat-binding-2026-11-28.md)。`af0039c5` 只完成普通用户身份绑定与共享页面，未覆盖管理员自助关联，原完成范围说明不完整。
 
+2026-11-28 04:19（CST）已发布 `31391b83`，补齐 Admin 基本资料页的关联入口、官方 OAuth 授权后预览确认及密码验证解绑，并优化基本资料/登录与安全标签过渡。没有新迁移，原 `v29` 保持；实际微信网站应用仍未配置，真实授权待平台设置后验收。公开路由诊断脚本已在新镜像和运行中容器验证；八容器 restart=0，readiness 正常，缓存未清理。备份、构建期资源压力、生产产物验证边界及回退标签均记录在上述任务文档。
+
 - [网站应用微信登录](https://developers.weixin.qq.com/doc/oplatform/Website_App/WeChat_Login/Wechat_Login.html)
 - [网站授权接口与 UnionID](https://developers.weixin.qq.com/doc/oplatform/Website_App/WeChat_Login/Authorized_Interface_Calling_UnionID.html)
 - [小程序 UnionID 机制](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/union-id.html)
