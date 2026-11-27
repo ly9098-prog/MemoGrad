@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { type ReactNode, useId } from "react";
+import { type MouseEvent, type ReactNode, useId } from "react";
 import { CheckCircle2, ShieldCheck, UserRound } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import type { PersonalCenterIdentity, ProfileDestination } from "./personal-center-model";
@@ -15,7 +15,28 @@ function ProfileLink({ target, children, className, current }: {
   current?: boolean;
 }) {
   const Component = target.navigation === "anchor" ? "a" : Link;
-  return <Component href={target.href} className={className} aria-current={current ? "page" : undefined}>{children}</Component>;
+  function navigate(event: MouseEvent<HTMLAnchorElement>) {
+    if (target.navigation !== "anchor" || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const destination = new URL(target.href, window.location.href);
+    if (destination.pathname !== window.location.pathname || !["#details", "#security"].includes(destination.hash)) return;
+    event.preventDefault();
+    if (window.location.hash === destination.hash) return;
+    window.history.pushState(window.history.state, "", destination.href);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  }
+  return <Component href={target.href} onClick={navigate} className={className} aria-current={current ? "page" : undefined}>{children}</Component>;
+}
+
+/** Overlapping grid tracks reserve the taller panel without discarding drafts. */
+export function PersonalCenterPanels({ active, details, security }: {
+  active: "details" | "security";
+  details: ReactNode;
+  security: ReactNode;
+}) {
+  return <div className={styles.panelStack}>
+    <div className={styles.panel} data-active={active === "details"} aria-hidden={active !== "details"} inert={active !== "details"}>{details}</div>
+    <div className={styles.panel} data-active={active === "security"} aria-hidden={active !== "security"} inert={active !== "security"}>{security}</div>
+  </div>;
 }
 
 export function ProfileNameField({ label, name, value, onChange, disabled, hint, invalid, maxLength, required = true }: {
