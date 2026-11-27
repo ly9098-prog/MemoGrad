@@ -91,20 +91,20 @@ describe("practice helpers", () => {
     const questions = [question({ id: 1 }), question({ id: 2 })];
     const session = createPracticeSession(response(questions), CONFIG, 1_000);
     session.answers = { "1": "A", "2": "B" };
-    session.usedTime = { "1": 12 };
+    session.usedTime = { "1": 4 };
 
-    const payload = buildSubmitPayload(session, 11_000, { "2": 7 });
+    const payload = buildSubmitPayload(session, 11_000, { "2": 3 });
     expect(payload.answers).toEqual([
       {
         question_id: 1,
         user_answer: "A",
-        used_time: 12,
+        used_time: 4,
         request_id: "rec-1",
       },
       {
         question_id: 2,
         user_answer: "B",
-        used_time: 7,
+        used_time: 3,
         request_id: "rec-1",
       },
     ]);
@@ -118,6 +118,29 @@ describe("practice helpers", () => {
       answered_count: 2,
       status: "completed",
     });
+  });
+
+  it("keeps per-question timings inside the backend duration contract", () => {
+    const questions = [question({ id: 1 }), question({ id: 2 })];
+    const session = createPracticeSession(response(questions), CONFIG, 1_000);
+    session.answers = { "1": "A", "2": "B" };
+    session.usedTime = { "1": 10, "2": 10 };
+
+    const payload = buildSubmitPayload(session, 11_000);
+    const usedTimeTotal = payload.answers.reduce(
+      (sum, answer) => sum + answer.used_time,
+      0,
+    );
+
+    expect(payload.session.duration_sec).toBeLessThanOrEqual(10 + 2);
+    expect(usedTimeTotal).toBeLessThanOrEqual(
+      payload.session.duration_sec + 5,
+    );
+    expect(
+      payload.answers.every(
+        (answer) => answer.used_time <= payload.session.duration_sec + 5,
+      ),
+    ).toBe(true);
   });
 
   it("uses the submission id for session and the recommendation id for answers", () => {

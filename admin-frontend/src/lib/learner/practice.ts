@@ -252,28 +252,57 @@ export function buildSubmitPayload(
     else skippedQuestionIds.push(question.id);
   }
 
-  const durationSec = Math.max(
+  const answers = answeredQuestions.map((question) => ({
+    question_id: question.id,
+    user_answer: session.answers[String(question.id)] ?? "",
+    used_time: Math.max(
+      0,
+      Math.round(
+        usedTimeOverrides[String(question.id)] ??
+          session.usedTime[String(question.id)] ??
+          0,
+      ),
+    ),
+    request_id: session.recommendationRequestId,
+  }));
+
+  const wallSec = Math.max(
+    0,
+    Math.floor((finishedAtMs - session.startedAtMs) / 1000),
+  );
+  const activeSec = Math.max(
     0,
     Math.round(
       (finishedAtMs - session.startedAtMs - session.backgroundMs) / 1000,
     ),
   );
 
+  // 后端契约：逐题用时合计 ≤ duration_sec + 5s，且 duration_sec 最多
+  // 比 started_at/finished_at 墙钟时长多 2s。逐题计时与墙钟的舍入漂移
+  // 可能超过这 7s 余量并导致整批提交被拒，故仅在超出时按比例收敛。
+  const maxAnswerTimeTotal = wallSec + 7;
+  const rawUsedTimeTotal = answers.reduce(
+    (sum, answer) => sum + answer.used_time,
+    0,
+  );
+  if (rawUsedTimeTotal > maxAnswerTimeTotal) {
+    const scale = maxAnswerTimeTotal / rawUsedTimeTotal;
+    for (const answer of answers) {
+      answer.used_time = Math.floor(answer.used_time * scale);
+    }
+  }
+  const usedTimeTotal = answers.reduce(
+    (sum, answer) => sum + answer.used_time,
+    0,
+  );
+  const durationSec = Math.min(
+    Math.max(activeSec, usedTimeTotal - 5),
+    wallSec + 2,
+  );
+
   return {
     batch_token: session.batchToken,
-    answers: answeredQuestions.map((question) => ({
-      question_id: question.id,
-      user_answer: session.answers[String(question.id)] ?? "",
-      used_time: Math.max(
-        0,
-        Math.round(
-          usedTimeOverrides[String(question.id)] ??
-            session.usedTime[String(question.id)] ??
-            0,
-        ),
-      ),
-      request_id: session.recommendationRequestId,
-    })),
+    answers,
     skipped_question_ids: skippedQuestionIds,
     session: {
       request_id: session.requestId,
