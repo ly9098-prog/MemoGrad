@@ -1,6 +1,0 @@
-{
-  "component": true,
-  "usingComponents": {
-    "motion-sheet": "/components/motion-sheet/index"
-  }
-}

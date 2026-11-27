@@ -56,7 +56,6 @@
 </view>
 </view>
 <button
-          wx:if="{{selectedMode !== 'sequential'}}"
           class="hero-start motion-press"
           bindtouchstart="{{press.start}}" bindtouchend="{{press.end}}" bindtouchcancel="{{press.end}}" data-motion-disabled="{{!selectedSubjectId}}"
           disabled="{{!selectedSubjectId}}"
@@ -74,10 +73,6 @@
 </view>
 </view>
 </view>
-<chapter-diagnosis wx:if="{{!guestMode && !selectedSubjectHasChildren && selectedMode === 'sequential'}}" id="chapterDiagnosis"
-  subject-tree="{{subjectTree}}" subject-id="{{selectedSubjectId || 0}}"
-  subjects-loading="{{subjectsLoading}}" subjects-loaded="{{subjectsLoaded}}" subjects-load-failed="{{subjectsLoadFailed}}"
-  bind:retrysubjects="loadPracticeSubjects" bind:subjectchange="onChapterSubjectChange" bind:start="startChapterPractice" />
 <view class="settings-panel" wx:if="{{settingsExpanded}}">
 <view class="panel-heading">
 <view>

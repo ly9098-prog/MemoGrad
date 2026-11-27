@@ -372,17 +372,7 @@ this._subjectSelectionController().setCount(e)
 },
 async startPractice() {
 if (this.data.guestMode && this.data.subjectsLoadFailed) return this.loadPracticeSubjects()
-if (this.data.selectedMode === 'sequential') {
-const diagnosis = this.selectComponent('#chapterDiagnosis')
-return diagnosis && diagnosis.startKnowledgeDiagnosisPractice()
-}
 return this._startPracticeController().start()
-},
-startChapterPractice(e) {
-return launchFlow.startChapterPractice(this, e.detail)
-},
-onChapterSubjectChange(e) {
-if (!this.data.selectedSubjectHasChildren && Number(this.data.selectedSubjectId) !== e.detail.subjectId) this._selectSubject(e.detail.subjectId, e.detail.subjectName)
 },
 _startPracticeController() {
 return questionPage._startPracticeController(this, { api, createStartPracticeController, getPlatform: () => wx })
