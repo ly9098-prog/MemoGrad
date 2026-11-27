@@ -16,5 +16,5 @@ export function flattenSubjectTree(
 }
 
 export function learnerSubjectLabel(node: LearnerSubjectNode): string {
-  return node.display_name || node.subject_name || node.subject_code || "科目";
+  return node.display_name || node.subject_name || "科目";
 }
