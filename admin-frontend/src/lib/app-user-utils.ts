@@ -14,6 +14,7 @@ export type PaginationItem = number | "ellipsis-left" | "ellipsis-right";
 
 const IDENTITY_PROVIDER_LABELS: Record<string, string> = {
   wechat: "微信",
+  wechat_web: "微信网页",
   email: "邮箱",
   github: "GitHub",
 };

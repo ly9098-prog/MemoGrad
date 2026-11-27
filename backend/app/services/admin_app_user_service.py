@@ -19,7 +19,7 @@ from app.schemas.admin_app_users import (
 from app.services.admin_audit_service import write_admin_audit
 
 USER_TYPES = ("web", "miniprogram", "both")
-WEB_IDENTITY_PROVIDERS = ("email", "github", "password")
+WEB_IDENTITY_PROVIDERS = ("email", "github", "password", "wechat_web")
 
 
 async def _ensure_super_admin(db: AsyncSession, operator: AdminPrincipal) -> None:
