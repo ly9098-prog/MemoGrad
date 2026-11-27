@@ -34,3 +34,23 @@
 - 使用项目锁定 FastAPI 0.162.5 / Starlette 1.10.0 的隔离环境，关联、普通用户微信、管理员资料、UnionID、路由检查共 71 项测试通过。原系统 FastAPI 0.111 导致无认证状态码测试为 403 而预期 401，已通过锁定版本排除环境误报。密码复核后的管理员行锁更新另作定向复验。
 - 路由检查采用 FastAPI 公共 app.openapi()["paths"]，不读取 _IncludedRouter.path；嵌套路由前缀及不访问 routes 私有对象的回归通过。失败捕获后退出码非零，不关闭正常 Sentry 监控。官方依据：https://fastapi.tiangolo.com/how-to/extending-openapi/ 。
 - 本轮未修改小程序客户端；实际微信平台授权仍受上述生产配置限制。
+
+## 生产发布与验收（2026-11-28 04:19～04:25 CST）
+
+- 代码提交：`31391b83`；生产 `.deploy-revision` 已更新。app/worker/scheduler/admin/web 完成替换，Nginx reload；PostgreSQL、Redis 和 Nginx 容器没有替换。没有执行迁移。
+- 新 app 镜像先通过公开 OpenAPI 路由检查后再替换服务。部署后通过正式诊断脚本再次列出全部 5 条管理员微信关联路径，无 `_IncludedRouter.path` 异常，Sentry 保持启用。
+- 八容器均 running、restart=0，app/PostgreSQL/Redis healthy；内部 `/health`、`/health/live`、`/health/ready` 均 200，readiness `degraded=false`。公网用户健康、Admin `/profile`、用户 `/account` 均 200。
+- 无认证访问关联状态：Admin 域 401；用户域/API 域均 404。普通微信能力仍为 `{"enabled":false}`；没有伪报扫码可用。
+- 前端生产 BUILD_ID：`A8rO_3KlE69QBKePZ1rI0`。检查部署 chunk 命中“微信小程序账号”、wechat-binding、panelStack、overflow-anchor:none。公网生产产物配合只读身份 fixture 的桌面/窄屏逐帧验证通过：实际 main 滚动容器高分别 1124px、1545px，scrollTop 45/320px，18 帧无高度或滚动跳变。此验证没有使用真实账号或完成真实微信授权。
+- 发布后 app/worker/scheduler/admin/web 日志未命中 Traceback、CRITICAL、FATAL、Unhandled、Uncaught、AttributeError、[ERROR]。
+- 受保护 `.env`、Compose、deploy.sh、Nginx 模板前后 SHA256 相同。按用户要求未清理缓存；Build Cache 从 8.288GB 增至 8.737GB，磁盘剩余约 8.2GB。
+
+发布过程限制：生产仅 3.6GiB 内存、无 swap。构建 TypeScript 阶段出现内存压力，04:12～04:16 左右多次 SSH banner/HTTPS 探测超时；当时还未执行容器替换。主机后来自行恢复，完整镜像构建成功，随后执行替换及验收。后续发布应将 Next.js 编译迁往独立构建主机或 CI，避免继续让生产服务和构建争抢内存；此次未擅自修改主机内存/swap/Compose 配置，也未停止数据库或清理构建缓存。
+
+证据与回退：
+
+- 证据目录：`/data/backups/admin-wechat-31391b83-20261128/`（备份、源码清单、构建日志、路由、页面响应、运行状态、配置哈希、镜像清单）。
+- PostgreSQL：目录内 `postgres.dump`，`pg_restore --list` 校验通过；SHA256 `86343101d9771568a3897f3deacbddd1d92243019b0d283da376ab7dd5f416f3`。
+- 旧源码：目录内 `source-before.tar.gz`，SHA256 `fd792dca8723e1da05dc354823ea31ddf80bc3bbcb1e841a936329bb862dd1b5`；新增文件列表见 release-files.txt。
+- 回退镜像标签：`deploy-{app,worker,scheduler,admin,web}:before-admin-wechat-31391b83-20261128`。无数据库迁移时可按各服务恢复镜像并 reload Nginx；不应仅改 `.deploy-revision` 伪装回退，也不应覆盖生产配置。
+- 新镜像：app `sha256:c47373045560baad0f5bec9043ed58512ed22f3d7e250070bb7e947b72db6d0b`；Admin `sha256:265b07d71401206de9fadca2e43c97e39c23ba8061de2b161ac2889e4e144828`；Web `sha256:606a47868ddd7bd24da64129b80b7b735c59b4f57f4d7a654b720da97e334fc9`。
