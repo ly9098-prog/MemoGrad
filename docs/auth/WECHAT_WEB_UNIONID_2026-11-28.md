@@ -66,7 +66,7 @@
 
 2026-11-28 03:35（Asia/Shanghai），生产由 `ce45f9db` 更新至 `af0039c5`。`v29_wechat_union_binding` 已通过新 app 镜像显式迁移，数据库 current/head 均为该版本；新映射表当前为 0 行，既有用户与学习数据未改写。`WECHAT_WEB_ENABLED` 未启用，能力接口返回 `{"enabled":false}`。
 
-`update-all` 在迁移前按启动自检拒绝启动新 app，这是预期保护。随后改用新镜像执行 `alembic upgrade head`，再干净替换 app、worker、scheduler，八个容器当前均为 `restart=0`；app、PostgreSQL、Redis healthy，scheduler 进程存活。公网 API health、Admin `/profile`、用户 `/account` 与 `/account/settings` 均返回 200，两端构建 ID 均为 `fDonuJ4ihgxGXbu3qHKP1`，路由清单大小为 3060 字节。
+上次发布中，`update-all` 在迁移前就替换了 app，启动自检因数据库版本落后拒绝启动。这是发布顺序错误，不能视为正常发布步骤。随后改用新镜像执行 `alembic upgrade head`，再替换 app、worker、scheduler，八个容器恢复为 `restart=0`；app、PostgreSQL、Redis healthy，scheduler 进程存活。公网 API health、Admin `/profile`、用户 `/account` 与 `/account/settings` 均返回 200，两端构建 ID 均为 `fDonuJ4ihgxGXbu3qHKP1`，路由清单大小为 3060 字节。后续有迁移的发布必须先构建，再用新镜像显式迁移，最后替换运行服务。
 
 备份：
 
@@ -79,6 +79,8 @@
 生产证据保存在 `/data/backups/wechat-personal-af0039c5-20261128/`。本轮未启用或验证真实微信网站应用扫码、跨端 UnionID 接续、解绑和小程序真机流程；小程序客户端未随本次部署发布。
 
 ## 官方依据
+
+管理员关联补齐、个人中心标签过渡和诊断告警修复见 [本轮任务与验收记录](../../prompts/tasks/admin-wechat-binding-2026-11-28.md)。`af0039c5` 只完成普通用户身份绑定与共享页面，未覆盖管理员自助关联，原完成范围说明不完整。
 
 - [网站应用微信登录](https://developers.weixin.qq.com/doc/oplatform/Website_App/WeChat_Login/Wechat_Login.html)
 - [网站授权接口与 UnionID](https://developers.weixin.qq.com/doc/oplatform/Website_App/WeChat_Login/Authorized_Interface_Calling_UnionID.html)
