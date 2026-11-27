@@ -293,6 +293,14 @@ def _origin_key(value: str) -> str:
 
 
 def _check_auth_delivery(errors: list[str]) -> None:
+    if settings.WECHAT_WEB_ENABLED:
+        from app.services.wechat_oauth_service import web_wechat_available
+
+        if not web_wechat_available():
+            errors.append(
+                "WECHAT_WEB_ENABLED 要求独立网站 AppID/Secret、小程序 AppID、"
+                "WECHAT_OPEN_PLATFORM_NAMESPACE、同源固定回调和 60~600 秒 state TTL"
+            )
     github_id = (settings.GITHUB_CLIENT_ID or "").strip()
     github_secret = (settings.GITHUB_CLIENT_SECRET or "").strip()
     if bool(github_id) != bool(github_secret):

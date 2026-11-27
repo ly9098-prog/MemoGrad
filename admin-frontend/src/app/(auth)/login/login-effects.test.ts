@@ -1,6 +1,7 @@
 import { isValidElement, type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import LoginPage, { loginErrorMessage } from "./page";
+import LoginPage from "./page";
+import { loginErrorMessage } from "./login-errors";
 import { EmailOtpLoginForm } from "@/components/auth/email-otp-login-form";
 import { LoginCard } from "@/components/auth/login-card";
 import { ApiError } from "@/lib/api/errors";
