@@ -1,5 +1,6 @@
 function buildQuestionRequestParams(options) {
-  const mode = options.selectedMode || 'random'
+  // “顺序推进” now launches the diagnosed chapter through the existing scoped batch API.
+  const mode = options.selectedMode === 'sequential' ? 'random' : (options.selectedMode || 'random')
   const params = {
     subject_id: options.subjectId,
     include_children: Boolean(options.selectedSubjectHasChildren && (mode === 'random' || mode === 'smart')),
@@ -7,10 +8,7 @@ function buildQuestionRequestParams(options) {
     mode,
     _traceId: options.traceId,
   }
-  if (mode === 'sequential') {
-    params.exclude_answered = false
-    params.use_leitner = false
-  } else if (options.launchQuestionIds) {
+  if (options.launchQuestionIds) {
     params.question_ids = options.launchQuestionIds
     params.exclude_answered = false
     params.use_leitner = false

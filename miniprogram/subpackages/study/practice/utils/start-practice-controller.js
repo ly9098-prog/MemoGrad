@@ -14,10 +14,6 @@ async function startImpl(options) {
     options.openSubjectSheet()
     return
   }
-  if (options.getSelectedMode() === 'sequential' && options.isSelectedSubjectHasChildren()) {
-    options.showToast({ title: '顺序练习仅支持具体科目', icon: 'none' })
-    return
-  }
   const traceId = options.createTraceId()
   options.setSubmittedResultPayload(null)
   options.resetSession()
@@ -33,7 +29,6 @@ async function startImpl(options) {
     submitted: false,
     wrongCount: 0,
     errorText: '',
-    sequentialProgress: null,
     feedbackVisible: false,
     feedbackType: '',
     feedbackTitle: '',

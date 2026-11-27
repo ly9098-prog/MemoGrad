@@ -18,7 +18,6 @@ function createRequestPorts(page, deps) {
     isLoading: () => page.data.loading,
     setData: (data, callback) => page.setData(data, callback),
     getSubjectId: () => page.data.selectedSubjectId,
-    getSelectedMode: () => page.data.selectedMode,
     buildRequestParams: () => page._buildQuestionRequestParams(),
     requestQuestions: params => page.data.guestMode
       ? deps.api.get('/guest/practice/questions', {
@@ -104,14 +103,6 @@ function createBatchPorts(page, deps) {
 
 function createSessionPorts(page, deps) {
   return {
-    restartSequential: (progress, subjectId, loadSeq) => (
-      page._sequentialRestartController().restart(
-        progress,
-        subjectId,
-        page.data.selectedSubjectName,
-        loadSeq
-      )
-    ),
     debugAfterApi: (response, questions) => {
       deps.debugLog(page._practiceSession.traceId, 'STATE_AFTER_API', {
         total: questions.length,

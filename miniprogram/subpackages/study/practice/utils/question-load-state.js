@@ -26,17 +26,6 @@ function hasMissingBatchCredentials(session, questionCount) {
   return questionCount > 0 && (!session.batchToken || !session.requestId)
 }
 
-function buildSequentialRestartView() {
-  return { started: true, errorText: '', sequentialProgress: null }
-}
-
-function resetSequentialTiming(session) {
-  session.activeStartedMonoMs = 0
-  session.startedAtMs = 0
-  session.backgroundMs = 0
-  session._backgroundStartedMonoMs = null
-}
-
 function buildLoadedView(questions, viewModelResult) {
   return {
     questions,
@@ -72,8 +61,6 @@ module.exports = {
   buildResetView,
   applyBatchCredentials,
   hasMissingBatchCredentials,
-  buildSequentialRestartView,
-  resetSequentialTiming,
   buildLoadedView,
   applyLoadedBatch,
   enterLoadedBatch,

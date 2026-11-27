@@ -13,7 +13,7 @@ const SESSION_FIELDS = [
 ]
 const VIEW_FIELDS = [
   'selectedSubjectId', 'selectedSubjectName', 'selectedSubjectHasChildren', 'expandedSubjectId',
-  'selectedMode', 'selectedModeLabel', 'count', 'countDisplay', 'sequentialProgress',
+  'selectedMode', 'selectedModeLabel', 'count', 'countDisplay',
 ]
 const LAUNCH_FIELDS = [
   '_launchPreset', '_launchKnowledgePoint', '_launchKnowledgePointId', '_launchIncludeDescendants',

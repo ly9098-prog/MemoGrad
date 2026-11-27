@@ -11,9 +11,6 @@ readPendingSubmission: () => page.data.guestMode ? null : page._readPendingSubmi
 offerPendingSubmissionRecovery: () => page._offerPendingSubmissionRecovery(),
 getSelectedSubjectId: () => page.data.selectedSubjectId,
 openSubjectSheet: () => page.openSubjectSheet(),
-getSelectedMode: () => page.data.selectedMode,
-isSelectedSubjectHasChildren: () => page.data.selectedSubjectHasChildren,
-showToast: options => getPlatform().showToast(options),
 createTraceId: () => api.createTraceId(),
 setSubmittedResultPayload: value => { page._submittedResultPayload = value },
 resetSession: () => {
@@ -128,29 +125,6 @@ monotonicNow: () => monotonicNow(),
 )
 }
 
-function _sequentialRestartController(page, dependencies) {
-const { api, buildResetView, buildSequentialRestartView, createSequentialRestartController, getConsole, getPlatform, resetSequentialTiming } = dependencies
-return page._sequentialRestart || (
-page._sequentialRestart = createSequentialRestartController({
-clearTimer: () => page._clearTimer(),
-setUnloadGuard: value => page._setPracticeUnloadGuard(value),
-setData: data => page.setData(data),
-buildResetView: () => buildResetView(),
-showRestartConfirm: options => page._showSubmitConfirm(options),
-isPageAlive: () => page._pageAlive,
-getRequestSeq: () => page._questionsRequestSeq,
-getTraceId: () => page._practiceSession.traceId,
-resetSequentialProgress: payload => api.post('/practice/sequential/reset', payload),
-logError: (...args) => getConsole().error(...args),
-showToast: options => getPlatform().showToast(options),
-getSession: () => page._practiceSession,
-resetSequentialTiming: session => resetSequentialTiming(session),
-buildSequentialRestartView: () => buildSequentialRestartView(),
-reloadQuestions: () => page._loadQuestions(),
-})
-)
-}
-
 function _selfHealController(page, dependencies) {
 const { createSelfHealController } = dependencies
 return page._selfHeal || (
@@ -229,4 +203,4 @@ function _questionLoadController(page, dependencies) {
   return page._questionLoad
 }
 
-module.exports = { _startPracticeController, _imageWarmController, _questionDisplayController, _computedFieldsController, _answerFeedbackController, _renderInvariantController, _questionTimerController, _sequentialRestartController, _selfHealController, _answerInteractionController, _submissionLockController, goQuestion, _questionLoadController }
+module.exports = { _startPracticeController, _imageWarmController, _questionDisplayController, _computedFieldsController, _answerFeedbackController, _renderInvariantController, _questionTimerController, _selfHealController, _answerInteractionController, _submissionLockController, goQuestion, _questionLoadController }

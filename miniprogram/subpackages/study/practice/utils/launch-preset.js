@@ -58,7 +58,7 @@ function launchPresetOverrides(preset) {
 
 function fastLaunchPresetView(preset, selectedMode, selectedCount) {
   return {
-    mode: preset.questionIds ? 'random' : (preset.mode || 'random'),
+    selectedMode: preset.questionIds ? 'random' : (preset.mode || 'random'),
     count: preset.questionIds
       ? preset.questionIds.split(',').length
       : (preset.count || selectedCount || 5),
@@ -71,7 +71,7 @@ function fastLaunchPresetView(preset, selectedMode, selectedCount) {
 
 function resolvedLaunchPresetView(preset, target, selectedMode, selectedCount) {
   return {
-    mode: preset.questionIds ? 'random' : (preset.mode || selectedMode || 'random'),
+    selectedMode: preset.questionIds ? 'random' : (preset.mode || selectedMode || 'random'),
     count: preset.questionIds
       ? preset.questionIds.split(',').length
       : (preset.count || selectedCount || 5),
