@@ -102,6 +102,21 @@ def test_v14_to_head_preserves_existing_schema_data(tmp_path):
     with sqlite3.connect(db_path) as connection:
         connection.executescript(
             """
+            PRAGMA foreign_keys = ON;
+            INSERT INTO users(id, openid) VALUES (999, 'migration-fixture-user');
+            INSERT INTO subjects(id, code, name, path)
+            VALUES (999, 'migration-fixture', 'Migration fixture', 'migration-fixture');
+            INSERT INTO knowledge_points(id, subject_id, name, normalized_name)
+            VALUES (999, 999, 'Migration point', 'migration-point');
+            INSERT INTO questions(
+                id, subject_id, question_type, content, answer, difficulty,
+                review_status, is_active
+            ) VALUES (999, 999, 'single_choice', '{}', 'A', 3, 'approved', 1);
+            INSERT INTO formula_categories(id, node_type, code, name)
+            VALUES (999, 'chapter', 'migration-fixture', 'Migration fixture');
+            INSERT INTO formula_cards(id, category_id, title, formula_blocks)
+            VALUES (999, 999, 'Migration fixture', '[]');
+
             CREATE TABLE ai_feedback_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL,
@@ -113,7 +128,7 @@ def test_v14_to_head_preserves_existing_schema_data(tmp_path):
             );
             CREATE INDEX ix_ai_feedback_logs_user_id ON ai_feedback_logs(user_id);
             INSERT INTO ai_feedback_logs(user_id, source, feedback_type, detail)
-            VALUES (77, 'dashboard', 'incorrect', 'preserve me');
+            VALUES (999, 'dashboard', 'incorrect', 'preserve me');
 
             CREATE TABLE worker_credentials (
                 id VARCHAR(64) PRIMARY KEY,
@@ -146,6 +161,7 @@ def test_v14_to_head_preserves_existing_schema_data(tmp_path):
             ) VALUES (991, 999, 999, 50, 'normal', 0, 0, 0, 0, 0, 0, 0);
             """
         )
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
 
     result = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"],
@@ -157,6 +173,19 @@ def test_v14_to_head_preserves_existing_schema_data(tmp_path):
     assert result.returncode == 0, result.stderr
 
     with sqlite3.connect(db_path) as connection:
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+        assert connection.execute(
+            "SELECT user_id, detail FROM ai_feedback_logs"
+        ).fetchone() == (999, "preserve me")
+        assert connection.execute(
+            "SELECT formula_card_id, spec_json FROM formula_graph_specs WHERE id = 991"
+        ).fetchone() == (999, "{}")
+        assert connection.execute(
+            "SELECT user_id, knowledge_point_id FROM user_knowledge_adaptive_state WHERE id = 991"
+        ).fetchone() == (999, 999)
+        assert connection.execute(
+            "SELECT user_id, question_id FROM user_question_difficulty_state WHERE id = 991"
+        ).fetchone() == (999, 999)
         assert connection.execute("SELECT COUNT(*) FROM ai_feedback_logs").fetchone()[0] == 1
         assert connection.execute("SELECT COUNT(*) FROM formula_graph_specs").fetchone()[0] == 1
         assert connection.execute("SELECT COUNT(*) FROM user_knowledge_adaptive_state").fetchone()[0] == 1

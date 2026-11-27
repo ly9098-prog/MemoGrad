@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -78,6 +79,11 @@ class PracticeRecord(Base):
     projection_state: Mapped[str] = mapped_column(
         String(20), nullable=False, default="pending"
     )
+
+    practice_session_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("practice_sessions.id", ondelete="SET NULL"), nullable=True
+    )
+    answer_timing: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
 
     # Session type is meaningful per answer and is used by behavior analytics.
     mode: Mapped[str | None] = mapped_column(String(16), nullable=True)

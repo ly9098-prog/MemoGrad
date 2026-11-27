@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.practice_record import PracticeRecord
+from app.schemas.answer_timing import normalize_answer_timing
 
 
 @dataclass(slots=True)
@@ -28,6 +29,8 @@ def _build_practice_record(
     used_time: int | None,
     mode: str,
     now: datetime,
+    practice_session_id: int | None = None,
+    answer_timing: dict | None = None,
 ) -> PracticeRecord:
     return PracticeRecord(
         user_id=user_id,
@@ -41,6 +44,8 @@ def _build_practice_record(
         answered_at=now,
         mode=mode,
         projection_state="pending",
+        practice_session_id=practice_session_id,
+        answer_timing=normalize_answer_timing(answer_timing),
     )
 
 
@@ -51,6 +56,8 @@ async def _stage_practice_batch_records(
     evaluated_answers: list[tuple[Any, bool, str, int | None]],
     mode: str,
     now: datetime,
+    practice_session_id: int | None = None,
+    answer_timings: dict[int, dict] | None = None,
 ) -> list[tuple[Any, Any, bool, str, int | None]]:
     records: list[tuple[Any, Any, bool, str, int | None]] = []
     for q, is_correct, user_answer, used_time in evaluated_answers:
@@ -62,6 +69,8 @@ async def _stage_practice_batch_records(
             used_time=used_time,
             mode=mode,
             now=now,
+            practice_session_id=practice_session_id,
+            answer_timing=answer_timings.get(int(q.id)) if answer_timings else None,
         )
         db.add(record)
         records.append((record, q, is_correct, user_answer, used_time))
@@ -111,6 +120,8 @@ async def persist_practice_batch_records(
     record_wrong: Callable[..., Awaitable[Any]],
     create_outbox: Callable[..., Awaitable[Any]],
     persist_wrong_answer: Callable[..., Awaitable[dict]],
+    practice_session_id: int | None = None,
+    answer_timings: dict[int, dict] | None = None,
 ) -> PersistedPracticeBatch:
     records = await _stage_practice_batch_records(
         db,
@@ -118,6 +129,8 @@ async def persist_practice_batch_records(
         evaluated_answers=evaluated_answers,
         mode=mode,
         now=now,
+        practice_session_id=practice_session_id,
+        answer_timings=answer_timings,
     )
 
     prewarm_wrong_questions: list[Any] = []

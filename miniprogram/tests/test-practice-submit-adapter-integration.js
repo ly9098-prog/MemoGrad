@@ -8,6 +8,7 @@ const { buildSubmitAnswers, buildSubmitSession } = require('../subpackages/study
 const { buildSubmitPayload, isDeterministicReject, resolveRejectMessage } = require('../subpackages/study/practice/utils/submit-payload-builder')
 const { buildSubmissionSnapshot } = require('../subpackages/study/practice/utils/submission-snapshot-builder')
 const { buildRecoveryQuestions } = require('../subpackages/study/practice/utils/recovery-questions-builder')
+const timingCollector = require('../subpackages/study/practice/utils/answer-timing-collector')
 const { classifyAnswers } = require('../subpackages/study/practice/utils/answer-classification')
 
 async function verifySubmitRetry(firstError, loginDecision) {
@@ -44,6 +45,8 @@ async function verifySubmitRetry(firstError, loginDecision) {
       } }
     },
   }
+  page._practiceSession.answerTimingState = timingCollector.create()
+  timingCollector.record(page._practiceSession.answerTimingState, {}, { 1: 'A' })
   const api = {
     now: () => wallMs,
     async post(url, payload) {
@@ -86,6 +89,7 @@ async function verifySubmitRetry(firstError, loginDecision) {
   assert.equal(posted[0].session.request_id, 'fixed-request')
   assert.equal(posted[0].batch_token, 'fixed-batch')
   assert.equal(posted[0].answers[0].user_answer, 'A')
+  assert.equal(posted[0].answers[0].answer_timing.first_answer_seq, 1)
   assert.deepEqual(posted[0].skipped_question_ids, [2])
   assert.equal(loginPrompts.length, firstError.code === 'AUTH_REQUIRED' ? 1 : 0)
   assert.equal(posted.length, 1)

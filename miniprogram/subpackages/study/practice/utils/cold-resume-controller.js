@@ -1,3 +1,4 @@
+const answerTiming = require('./answer-timing-collector')
 const store = require('../../../../utils/launch-session-store')
 const storage = require('../../../../utils/storage-core')
 const { buildRecoveryQuestions } = require('./recovery-questions-builder')
@@ -8,7 +9,7 @@ const { recordResumeEvent } = require('../../../../utils/launch-resume-diagnosti
 const SESSION_FIELDS = [
   'traceId', 'requestId', 'recommendationRequestId', 'batchToken', 'batchMode',
   'knowledgeScope', 'startedAtMs', 'answerMap', 'answeredFlags', 'questionTimeMap',
-  'comboCount', 'correctCount', 'expiresAt',
+  'comboCount', 'correctCount', 'expiresAt', 'answerTimingState',
 ]
 const VIEW_FIELDS = [
   'selectedSubjectId', 'selectedSubjectName', 'selectedSubjectHasChildren', 'expandedSubjectId',
@@ -112,6 +113,7 @@ function applySnapshot(page, snapshot, clock) {
   page._resetSession()
   const session = page._practiceSession
   Object.assign(session, pick(snapshot, SESSION_FIELDS))
+  session.answerTimingState = page.data.guestMode ? null : answerTiming.restore(snapshot.answerTimingState, snapshot.answerMap)
   session.answerMap = { ...snapshot.answerMap }
   session.questionTimeMap = { ...snapshot.questionTimeMap }
   session.answeredFlags = adapter.buildAnsweredFlags(snapshot.questions, session.answerMap, 'id')
