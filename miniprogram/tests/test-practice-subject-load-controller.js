@@ -52,6 +52,7 @@ test('loads, normalizes, initializes defaults and applies launch autostart', asy
   await controller.load({})
 
   assert.deepEqual(calls.map(call => call[0]), [
+    'setData',
     'fetch',
     'filter',
     'normalize',
@@ -69,6 +70,7 @@ test('preserve selection keeps the existing subject and skips autostart when req
   await controller.load({ preserveSelection: true, skipAutostart: true })
 
   assert.deepEqual(calls.map(call => call[0]), [
+    'setData',
     'fetch',
     'filter',
     'normalize',
@@ -82,6 +84,7 @@ test('does not autostart when the launch preset cannot be applied', async () => 
   await controller.load({})
 
   assert.deepEqual(calls.map(call => call[0]), [
+    'setData',
     'fetch',
     'filter',
     'normalize',
@@ -95,11 +98,11 @@ test('network failures are logged and surfaced unless silent', async () => {
   const failure = new Error('offline')
   const loud = createHarness({ fetchError: failure })
   await loud.controller.load({})
-  assert.deepEqual(loud.calls.map(call => call[0]), ['fetch', 'error', 'toast'])
+  assert.deepEqual(loud.calls.map(call => call[0]), ['setData', 'fetch', 'setData', 'error', 'toast'])
 
   const silent = createHarness({ fetchError: failure })
   await silent.controller.load({ silent: true })
-  assert.deepEqual(silent.calls.map(call => call[0]), ['fetch', 'error'])
+  assert.deepEqual(silent.calls.map(call => call[0]), ['setData', 'fetch', 'setData', 'error'])
 })
 
 test('page adapter preserves request sequencing and selected subject wiring', async () => {
@@ -131,10 +134,11 @@ test('page adapter preserves request sequencing and selected subject wiring', as
   assert.deepEqual(calls.map(call => call[0]), [
     'setData',
     'setData',
+    'setData',
     'preset',
     'start',
   ])
-  assert.deepEqual(calls[1][1], {
+  assert.deepEqual(calls[2][1], {
     selectedSubjectName: '数据结构',
     selectedSubjectHasChildren: false,
     expandedSubjectId: 7,
@@ -179,4 +183,33 @@ test('registered practice page wires its imported subject filter into the loader
   assert.equal(page.data.subjectTree, rawTree)
   assert.equal(page._subjectsRequestSeq, 1)
   assert.deepEqual(calls.map(call => call[0]), ['filter', 'default'])
+})
+
+test('only the newest catalog request can settle loading, failure or available subjects', async () => {
+  for (const outcome of ['late-failure', 'late-success', 'detached']) {
+    let seq = 0, alive = true
+    const pending = [], state = {}
+    const controller = createPracticeSubjectLoadController({
+      nextRequestSeq: () => ++seq,
+      isCurrent: current => alive && current === seq,
+      fetchSubjects: () => new Promise((resolve, reject) => pending.push({ resolve, reject })),
+      filterSubjectTree: value => value, normalizeSubjectTree: value => value,
+      setData: patch => Object.assign(state, patch),
+      initDefaultSubject() {}, applyLaunchPreset: async () => false,
+      logError() {}, showToast() {},
+    })
+    const first = controller.load({})
+    assert.equal(state.subjectsLoading, true)
+    const second = controller.load({})
+    pending[1].resolve([{ subject_id: 304 }]); await second
+    const latest = { ...state }
+    if (outcome === 'detached') alive = false
+    if (outcome === 'late-failure') pending[0].reject(Error('old failure'))
+    else pending[0].resolve([{ subject_id: 301 }])
+    await first
+    assert.deepEqual(state, latest)
+    assert.equal(state.subjectsLoaded, true)
+    assert.equal(state.subjectsLoadFailed, false)
+    assert.equal(state.subjectsLoading, false)
+  }
 })

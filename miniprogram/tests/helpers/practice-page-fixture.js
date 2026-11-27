@@ -16,7 +16,6 @@ const FACTORIES = {
   "./utils/start-practice-controller": "createStartPracticeController",
   "./utils/image-warm-controller": "createImageWarmController",
   "./utils/submission-lock-controller": "createSubmissionLockController",
-  "./utils/sequential-restart-controller": "createSequentialRestartController",
   "./utils/answer-interaction-controller": "createPracticeAnswerInteractionController",
   "./utils/question-display-controller": "createPracticeQuestionDisplayController",
   "./utils/computed-fields-controller": "createComputedFieldsController",

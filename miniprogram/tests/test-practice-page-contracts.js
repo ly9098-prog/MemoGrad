@@ -7,7 +7,7 @@ const GETTERS = [
   '_launchReturnController', '_exitGuardController', '_exitRequestController', '_pausedConfirmController',
   '_startPracticeController', '_imageWarmController', '_questionDisplayController',
   '_computedFieldsController', '_answerFeedbackController', '_renderInvariantController',
-  '_questionTimerController', '_sequentialRestartController', '_selfHealController',
+  '_questionTimerController', '_selfHealController',
   '_answerInteractionController', '_submissionLockController', '_pendingSubmissionController',
   '_submittedResultController', '_submitFlowController', '_submitSuccessController',
   '_submitErrorController', '_submitEntryController',
