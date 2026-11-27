@@ -88,6 +88,14 @@ class Settings(BaseSettings):
     # WeChat (jscode2session)
     WECHAT_APP_ID: str = ""
     WECHAT_APP_SECRET: str = ""
+    # Website AppID is distinct from the miniprogram AppID. The namespace is a
+    # stable operator-chosen identifier for their shared Open Platform account.
+    WECHAT_WEB_ENABLED: bool = False
+    WECHAT_WEB_APP_ID: str = ""
+    WECHAT_WEB_APP_SECRET: str = ""
+    WECHAT_OPEN_PLATFORM_NAMESPACE: str = ""
+    WECHAT_WEB_CALLBACK_URL: str = "http://localhost:3000/api/v1/auth/wechat/callback"
+    WECHAT_WEB_STATE_TTL_SEC: int = 300
 
     # Browser-facing origins and GitHub OAuth. Callback URLs must be exact
     # reviewed allow-list entries; no request parameter can override them.

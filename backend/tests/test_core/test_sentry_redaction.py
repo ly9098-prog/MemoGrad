@@ -58,6 +58,18 @@ def test_sentry_breadcrumb_redacts_sensitive_data():
     }
 
 
+def test_sentry_scrubs_wechat_provider_query_in_breadcrumbs_and_transaction_spans():
+    url = "https://api.weixin.qq.com/sns/oauth2/access_token?secret=private-secret&code=private-code"
+    event = {"spans": [{"description": f"GET {url}", "data": {"url": url}}]}
+    breadcrumb = {"message": url, "data": {"url": url}}
+    redacted_event = _redact_sentry_event(event, {})
+    redacted_breadcrumb = _redact_sentry_breadcrumb(breadcrumb, {})
+    for result in (redacted_event, redacted_breadcrumb):
+        assert "private-secret" not in str(result)
+        assert "private-code" not in str(result)
+        assert "[REDACTED]" in str(result)
+
+
 @pytest.mark.parametrize(
     "app_env",
     ["development", "dev", "local", "test", "testing", "TEST", " test "],
