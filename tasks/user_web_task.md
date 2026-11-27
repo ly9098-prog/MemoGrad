@@ -105,6 +105,25 @@
   - 320×568、390×844、768×1024、1280×720 均无横向溢出；测试路径无 console error。
 - 未验证：真实用户账号与真实后端联调、真实数据量下的分页/性能、生产构建部署、移动端真机与微信生态内浏览器。
 
+## 真实后端联调（2026-11-27，本地隔离环境）
+
+环境：工作树后端 uvicorn（`127.0.0.1:8000`，`USER_WEB_BASE_URL=http://localhost:3002`，隔离 SQLite 副本，测试用户 id 703）+ Next dev（3002）。浏览器未使用请求拦截，所有数据经真实前端代码路径发往真实后端。登录页表单未实际提交：本地后端配置了真实 SMTP（避免发信）、GitHub OAuth 与滑块验证码本地未配置，测试会话由后端认证代码直接签发到隔离库；登录页/captcha 流程仍仅由此前的 fixture 测试覆盖。
+
+实测请求与结果（状态码取自后端访问日志）：
+
+| 步骤 | 真实请求 | 结果 |
+|---|---|---|
+| 工作台 | `GET /stats/dashboard-v2`、`/stats/trends?days=365`、`/stats/dashboard-insights`、`/practice/records`、`/wrong-questions` | 全部 200，卡片正常渲染 |
+| 刷题设置→取题 | `GET /practice/subjects`、`GET /practice/questions`（随机 5 题） | 200 |
+| 交卷 | `POST /practice/batch-submit` | 首次 500：隔离库停在 alembic v26，`practice_records` 缺 `practice_session_id`/`answer_timing`（工作树 head 为 v28，属另一任务迁移）；手工补列后同一载荷重试 200 |
+| 结果 | 结果页 + `GET /practice/session/knowledge-summary?request_id=practice_86ef...` | 20%（答对 1 / 答错 4 / 跳过 0），摘要 200 |
+| 错题本 | `GET /wrong-questions/stats`、`/task-flow`、`/wrong-questions?page=1&page_size=20`、`/wrong-questions/293` | 全部 200，4 条错题、掌握 20%，详情抽屉正常 |
+| 批量掌握 | `POST /wrong-questions/batch`（mark_mastered × 4） | 200，UI 提示“已更新 4 条”，列表与统计随即刷新 200 |
+| 错题重练 | 点击“重练这道错题” → `GET /practice/questions?subject_id=7&count=1&mode=random&question_ids=227` | 200，自动开局进入第 1 题 |
+| 返回错题本 | 答题页“退出”→确认 → `return_to=/mistakes` | 进入 `/mistakes` |
+
+浏览器 console 检查 0 error（仅 2 条 info）。未测试：真实登录表单/验证码、`remove_from_book`（破坏性，未执行）、生产环境与生产账号、真实数据量分页性能。
+
 ## 独立审查与修复（2026-11-27）
 
 独立 code-reviewer 审查后按 P0–P3 全部处理，关键修复：
@@ -120,3 +139,4 @@
 - 2026-11-27：创建任务文件，按已批准计划开始实施。
 - 2026-11-27：完成三个页面、纯函数与测试、文档更新和本地端到端验证。
 - 2026-11-27：完成独立审查 P0–P3 修复与复验（全量 check 通过、浏览器流程复测），待提交与真实后端联调。
+- 2026-11-27：完成真实后端联调（隔离 SQLite + 测试用户），刷题/交卷/结果/错题批量/重练/return_to 全部走通；本地库迁移落后导致的交卷 500 已定位为环境问题，补列后重试成功。
