@@ -725,3 +725,25 @@ class TestBatchSubmitErrorMapping:
         response = self._submit(monkeypatch, ValueError("invalid payload"))
         assert response.status_code == 400
         assert response.json()["error"]["code"] == "PRACTICE_PAYLOAD_INVALID"
+
+
+def test_invalid_answer_timing_is_http_422_before_service(monkeypatch):
+    from tests.test_services.test_practice_answer_timing import timing
+
+    submit = AsyncMock()
+    monkeypatch.setattr(practice_router.svc, "batch_submit_answers", submit)
+    _setup_deps({})
+    try:
+        response = client.post("/api/v1/practice/batch-submit", json={
+            "batch_token": "synthetic-test-batch-token",
+            "answers": [{"question_id": 1, "user_answer": "A",
+                         "answer_timing": timing(first_answer_seq=0)}],
+            "skipped_question_ids": [],
+            "session": {"request_id": "request-1", "subject_id": 2, "mode": "random",
+                        "started_at": "2026-11-27T00:00:00Z", "finished_at": "2026-11-27T00:00:02Z",
+                        "duration_sec": 2, "question_count": 1, "answered_count": 1},
+        })
+        assert response.status_code == 422
+        submit.assert_not_awaited()
+    finally:
+        _cleanup_deps()

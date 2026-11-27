@@ -1,4 +1,5 @@
 const coldResume = require('./cold-resume-controller')
+const answerTiming = require('./answer-timing-collector')
 
 function onLoad(page, options, dependencies) {
 const { resetRenderGuard, setRenderGuardPage } = dependencies
@@ -81,6 +82,7 @@ page._practiceSession = {
 traceId: '',
 safeModeActive: false,
 answerMap: {},
+answerTimingState: page.data.guestMode ? null : answerTiming.create(),
 answeredFlags: {},
 correctCount: 0,
 comboCount: 0,

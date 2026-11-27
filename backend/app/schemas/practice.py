@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import ConfigDict, Field
 
+from app.schemas.answer_timing import AnswerTiming
 from app.schemas.base import BaseModel
 
 PracticeMode = Literal["random", "smart", "similar", "sequential"]
@@ -72,6 +73,7 @@ class SequentialPracticeResetResponse(BaseModel):
 
 
 class AnswerSubmit(BaseModel):
+    answer_timing: AnswerTiming | None = None
     question_id: int = Field(gt=0)
     user_answer: str = Field(max_length=4096)
     used_time: int | None = Field(default=None, ge=0, le=6 * 60 * 60)

@@ -1,4 +1,5 @@
 const coldResume = require('./cold-resume-controller')
+const answerTiming = require('./answer-timing-collector')
 
 function _pendingSubmissionController(page, dependencies) {
 const { PRACTICE_PENDING_SUBMISSION_TTL_MS, createPendingSubmissionController, getConsole, getDate, getPlatform } = dependencies
@@ -157,6 +158,7 @@ buildRequestId: () => 'req_' + getDate().now() + '_' + getMath().random().toStri
 setRequestId: requestId => { page._practiceSession.requestId = requestId },
 buildSubmitAnswers,
 getQuestionTimeMap: () => page._practiceSession.questionTimeMap,
+getAnswerTimings: () => answerTiming.exportTimings(page._practiceSession.answerTimingState),
 getRecommendationRequestId: () => page._practiceSession.recommendationRequestId,
 buildSubmitSession,
 getBatchMode: () => page._practiceSession.batchMode,

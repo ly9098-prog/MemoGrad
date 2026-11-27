@@ -81,7 +81,7 @@ function moduleViolations(source, name) {
       const resumeImport = node.text === 'require' && ts.isCallExpression(parent) &&
         parent.expression === node && parent.arguments.length === 1 &&
         ts.isStringLiteral(parent.arguments[0]) &&
-        parent.arguments[0].text === './cold-resume-controller' &&
+        ['./cold-resume-controller', './answer-timing-collector'].includes(parent.arguments[0].text) &&
         ['practice-lifecycle-flow', 'practice-question-page-adapter', 'practice-submit-page-adapter']
           .includes(name)
       const propertyName = (ts.isPropertyAccessExpression(parent) && parent.name === node) ||
