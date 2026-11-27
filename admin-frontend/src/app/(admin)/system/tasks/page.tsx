@@ -1,18 +1,9 @@
 "use client";
 
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Cell, Pie, PieChart, Tooltip } from "recharts";
+import { ChartLine, type ChartLineSeries } from "@/components/charts/chart-line";
 import {
   Activity,
   AlertTriangle,
@@ -260,6 +251,13 @@ type PendingOperation =
   | { kind: "run-scheduled"; task: ScheduledSystemTask }
   | { kind: "cancel-async"; task: AsyncTaskSummary };
 
+const TASK_TREND_SERIES: ChartLineSeries[] = [
+  { key: "created", label: "创建", color: "#5b7b9a", width: 2, area: true },
+  { key: "published", label: "发布", color: "#6b9b6b", width: 1.8 },
+  { key: "failed", label: "失败", color: "#c96565", width: 1.8 },
+  { key: "projection_receipts", label: "答题投影回执", color: "#c49a6b", width: 1.8 },
+];
+
 function TaskTrendChart({ data }: { data: Array<{
   date: string;
   label: string;
@@ -268,93 +266,17 @@ function TaskTrendChart({ data }: { data: Array<{
   failed: number;
   projection_receipts: number;
 }> }) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
-
-  useEffect(() => {
-    const element = containerRef.current;
-    if (!element) return;
-
-    let frame = 0;
-    const measure = () => {
-      window.cancelAnimationFrame(frame);
-      frame = window.requestAnimationFrame(() => {
-        const rect = element.getBoundingClientRect();
-        const width = Math.floor(rect.width);
-        const height = Math.floor(rect.height);
-        if (width <= 0 || height <= 0) return;
-        setSize((current) =>
-          current.width === width && current.height === height ? current : { width, height },
-        );
-      });
-    };
-
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    window.addEventListener("resize", measure);
-
-    return () => {
-      window.cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, []);
-
   return (
-    <div ref={containerRef} className="h-[150px] min-h-[150px] w-full min-w-0 overflow-hidden">
-      {size.width > 0 && size.height > 0 ? (
-        <AreaChart
-          width={size.width}
-          height={size.height}
-          data={data}
-          margin={{ top: 8, right: 8, left: -26, bottom: 0 }}
-        >
-          <defs>
-            <linearGradient id="taskCreated" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#5b7b9a" stopOpacity={0.22} />
-              <stop offset="95%" stopColor="#5b7b9a" stopOpacity={0.01} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid stroke="rgba(91,123,154,0.10)" strokeDasharray="3 4" vertical={false} />
-          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 9, fill: "#8192a3" }} />
-          <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 9, fill: "#8192a3" }} width={32} />
-          <Tooltip content={<TrendTooltip />} />
-          <Area type="monotone" dataKey="created" name="创建" stroke="#5b7b9a" fill="url(#taskCreated)" strokeWidth={2} dot={false} />
-          <Area type="monotone" dataKey="published" name="发布" stroke="#6b9b6b" fill="transparent" strokeWidth={1.8} dot={false} />
-          <Area type="monotone" dataKey="failed" name="失败" stroke="#c96565" fill="transparent" strokeWidth={1.8} dot={false} />
-          <Area type="monotone" dataKey="projection_receipts" name="答题投影回执" stroke="#c49a6b" fill="transparent" strokeWidth={1.8} dot={false} />
-        </AreaChart>
-      ) : (
-        <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground/70">图表加载中…</div>
-      )}
-    </div>
-  );
-}
-
-function TrendTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: Array<{ name?: string; value?: number; color?: string }>;
-  label?: string;
-}) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="rounded-xl border border-border bg-card/95 px-3 py-2 shadow-lg">
-      <p className="mb-1.5 text-xs font-semibold text-foreground">{label}</p>
-      {payload.map((entry) => (
-        <div key={entry.name} className="flex items-center justify-between gap-4 text-[11px] leading-5 text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <i className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />
-            {entry.name}
-          </span>
-          <b className="font-mono text-foreground">{entry.value ?? 0}</b>
-        </div>
-      ))}
-    </div>
+    <ChartLine
+      data={data}
+      index="label"
+      series={TASK_TREND_SERIES}
+      height={124}
+      yTicks={3}
+      labelSize={10}
+      showPoints="none"
+      ariaLabel="任务执行趋势图，使用左右方向键查看每日数据"
+    />
   );
 }
 

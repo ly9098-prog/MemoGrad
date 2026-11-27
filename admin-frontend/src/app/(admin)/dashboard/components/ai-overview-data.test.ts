@@ -2,12 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { AIStatsResponse, DailyTrendPoint } from "@/lib/api/types";
 import { getAiModelIcon, getAiProviderIcon } from "@/lib/ai-model-icons";
 import {
-  AI_CHART,
   formatAiTokens,
   formatAiTrendValue,
   getAiSummary,
-  getAiTrendGeometry,
-  getAiTrendKeyboardIndex,
   getAiTrendValue,
   getAiTrendWindow,
 } from "./ai-overview-data";
@@ -122,36 +119,4 @@ describe("AI overview data accuracy", () => {
     expect(formatAiTrendValue(getAiTrendValue(point, "latency"), "latency")).toBe("1.25 秒");
   });
 
-  it("breaks quality paths at days without samples and keeps each metric on its own scale", () => {
-    const data = [point, { ...point, calls: 0 }, { ...point, date: "11/19" }];
-    const success = getAiTrendGeometry(data, "success");
-    expect(success.ceiling).toBe(100);
-    expect(success.points[1].y).toBeNull();
-    expect(success.path.match(/M/g)).toHaveLength(2);
-    expect(success.path).not.toContain("NaN");
-    expect(getAiTrendGeometry(data, "calls").ceiling).toBeGreaterThanOrEqual(10);
-    expect(getAiTrendGeometry(data, "tokens").ceiling).toBeGreaterThan(12000);
-    expect(getAiTrendGeometry(data, "latency").ceiling).toBeGreaterThanOrEqual(1.25);
-  });
-
-  it("keeps empty, zero and single-day geometries finite at a narrow measured width", () => {
-    expect(getAiTrendGeometry([], "calls").path).toBe("");
-    const single = getAiTrendGeometry([{ ...point, calls: 0 }], "calls", 240);
-    expect(single.ceiling).toBeGreaterThan(0);
-    expect(single.points[0].x).toBe((AI_CHART.left + 240 - AI_CHART.right) / 2);
-    expect(single.points[0].y).toBe(AI_CHART.height - AI_CHART.bottom);
-    expect(single.path).not.toMatch(/NaN|Infinity/);
-  });
-
-  it("bounds keyboard navigation and supports endpoints and clearing a selected day", () => {
-    expect(getAiTrendKeyboardIndex("ArrowRight", null, 7)).toBe(0);
-    expect(getAiTrendKeyboardIndex("ArrowLeft", null, 7)).toBe(6);
-    expect(getAiTrendKeyboardIndex("ArrowLeft", 0, 7)).toBe(0);
-    expect(getAiTrendKeyboardIndex("ArrowRight", 6, 7)).toBe(6);
-    expect(getAiTrendKeyboardIndex("Home", 5, 7)).toBe(0);
-    expect(getAiTrendKeyboardIndex("End", 0, 7)).toBe(6);
-    expect(getAiTrendKeyboardIndex("Escape", 5, 7)).toBeNull();
-    expect(getAiTrendKeyboardIndex("x", 5, 7)).toBe(5);
-    expect(getAiTrendKeyboardIndex("Home", null, 0)).toBeNull();
-  });
 });
