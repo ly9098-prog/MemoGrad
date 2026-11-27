@@ -74,7 +74,7 @@
 </view>
 </view>
 </view>
-<chapter-diagnosis wx:if="{{!guestMode && selectedMode === 'sequential'}}" id="chapterDiagnosis"
+<chapter-diagnosis wx:if="{{!guestMode && !selectedSubjectHasChildren && selectedMode === 'sequential'}}" id="chapterDiagnosis"
   subject-tree="{{subjectTree}}" subject-id="{{selectedSubjectId || 0}}"
   subjects-loading="{{subjectsLoading}}" subjects-loaded="{{subjectsLoaded}}" subjects-load-failed="{{subjectsLoadFailed}}"
   bind:retrysubjects="loadPracticeSubjects" bind:subjectchange="onChapterSubjectChange" bind:start="startChapterPractice" />
@@ -100,12 +100,12 @@
 <text class="mode-desc">综合查漏</text>
 <view class="option-check" wx:if="{{selectedMode==='random'}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
 </view>
-<view class="mode-card motion-list-item {{guestMode ? 'mode-card-locked' : (selectedMode==='sequential' ? 'active' : '')}}" style="animation-delay:42ms;" hover-class="{{guestMode ? '' : 'option-pressed'}}" bindtap="{{guestMode ? '' : 'chooseMode'}}" data-mode="sequential" aria-disabled="{{guestMode}}">
+<view class="mode-card motion-list-item {{guestMode || selectedSubjectHasChildren ? 'mode-card-locked' : (selectedMode==='sequential' ? 'active' : '')}}" style="animation-delay:42ms;" hover-class="{{guestMode || selectedSubjectHasChildren ? '' : 'option-pressed'}}" bindtap="{{guestMode || selectedSubjectHasChildren ? '' : 'chooseMode'}}" data-mode="sequential" aria-disabled="{{guestMode || selectedSubjectHasChildren}}">
 <image class="mode-icon-image" src="/assets/icons/practice/list-ordered.svg" mode="aspectFit" aria-hidden="true"></image>
 <text class="mode-title">顺序推进</text>
-<text class="mode-desc">按章节诊断推进</text>
-<image class="mode-lock" wx:if="{{guestMode}}" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
-<view class="option-check" wx:if="{{!guestMode && selectedMode==='sequential'}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
+<text class="mode-desc">{{selectedSubjectHasChildren ? '请先选择单门学科' : '按章节诊断推进'}}</text>
+<image class="mode-lock" wx:if="{{guestMode || selectedSubjectHasChildren}}" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
+<view class="option-check" wx:if="{{!guestMode && !selectedSubjectHasChildren && selectedMode==='sequential'}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
 </view>
 <view class="mode-card motion-list-item {{guestMode ? 'mode-card-locked' : (selectedMode==='smart' ? 'active' : '')}}" style="animation-delay:84ms;" hover-class="{{guestMode ? '' : 'option-pressed'}}" bindtap="{{guestMode ? '' : 'chooseMode'}}" data-mode="smart" aria-disabled="{{guestMode}}">
 <image class="mode-icon-image" src="/assets/icons/practice/target.svg" mode="aspectFit" aria-hidden="true"></image>

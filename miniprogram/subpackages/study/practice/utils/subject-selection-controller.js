@@ -26,13 +26,14 @@ function select(options, subjectId, subjectName, expandedSubjectId, hasChildren)
     selectedSubjectName: subjectName,
     selectedSubjectHasChildren: resolvedHasChildren,
   }
+  if (resolvedHasChildren && options.getSelectedMode() === 'sequential') patch.selectedMode = 'random'
   if (expandedSubjectId != null) {
     patch.expandedSubjectId = Number(expandedSubjectId)
   } else if (resolvedHasChildren) {
     patch.expandedSubjectId = id
   }
   options.queueRememberSubject(id, subjectName)
-  options.setData(patch)
+  options.setData(patch, patch.selectedMode ? options.updateComputedFields : undefined)
 }
 
 function chooseRecent(options, event) {
@@ -86,6 +87,7 @@ function chooseChild(options, event) {
 function chooseMode(options, event) {
   const mode = dataset(event).mode
   if (options.isGuest && options.isGuest() && mode !== 'random') return
+  if (mode === 'sequential' && options.subjectHasChildren(options.getSelectedSubjectId())) return
   if (String(options.getSelectedMode() || '') !== String(mode || '')) {
     options.clearLaunchOverrides()
   }

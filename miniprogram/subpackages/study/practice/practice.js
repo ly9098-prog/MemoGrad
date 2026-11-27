@@ -382,7 +382,7 @@ startChapterPractice(e) {
 return launchFlow.startChapterPractice(this, e.detail)
 },
 onChapterSubjectChange(e) {
-if (Number(this.data.selectedSubjectId) !== e.detail.subjectId) this._selectSubject(e.detail.subjectId, e.detail.subjectName)
+if (!this.data.selectedSubjectHasChildren && Number(this.data.selectedSubjectId) !== e.detail.subjectId) this._selectSubject(e.detail.subjectId, e.detail.subjectName)
 },
 _startPracticeController() {
 return questionPage._startPracticeController(this, { api, createStartPracticeController, getPlatform: () => wx })

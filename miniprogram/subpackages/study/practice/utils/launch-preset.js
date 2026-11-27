@@ -70,8 +70,9 @@ function fastLaunchPresetView(preset, selectedMode, selectedCount) {
 }
 
 function resolvedLaunchPresetView(preset, target, selectedMode, selectedCount) {
+  const mode = preset.questionIds ? 'random' : (preset.mode || selectedMode || 'random')
   return {
-    selectedMode: preset.questionIds ? 'random' : (preset.mode || selectedMode || 'random'),
+    selectedMode: mode === 'sequential' && target.has_children ? 'random' : mode,
     count: preset.questionIds
       ? preset.questionIds.split(',').length
       : (preset.count || selectedCount || 5),
