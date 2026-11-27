@@ -57,13 +57,8 @@ const {
   buildResetView,
   applyBatchCredentials,
   hasMissingBatchCredentials,
-  buildSequentialRestartView,
-  resetSequentialTiming,
   buildLoadedView,
 } = require('./utils/question-load-state')
-const {
-  createSequentialRestartController,
-} = require('./utils/sequential-restart-controller')
 const {
   createPracticeAnswerInteractionController,
 } = require('./utils/answer-interaction-controller')
@@ -154,7 +149,7 @@ _lastSubjectOptionTap: null,
 data: {
 guestMode: false,
 guestNotice: '',
-subjectsLoadFailed: false,
+subjectsLoadFailed: false, subjectsLoading: false, subjectsLoaded: false,
 textAnswer: '',
 needsTextAnswer: false,
 subjectTree: [],
@@ -181,7 +176,6 @@ submitting: false,
 practiceExitGuardVisible: false,
 progressPercent: 0,
 errorText: '',
-sequentialProgress: null,
 questions: [],
 currentIndex: 0,
 totalQuestions: 0,
@@ -252,7 +246,7 @@ async onReady() {
 return lifecycleFlow.onReady(this, { config, getConsole: () => console, getDate: () => Date })
 },
 async loadPracticeSubjects(options = {}) {
-  return this._practiceSubjectLoadController().load(options)
+  return this._practiceSubjectLoadController().load(options.type ? { preserveSelection: true, skipAutostart: true } : options)
 },
 _practiceSubjectLoadController() {
   return this._practiceSubjectLoadControllerInstance || (
@@ -378,7 +372,17 @@ this._subjectSelectionController().setCount(e)
 },
 async startPractice() {
 if (this.data.guestMode && this.data.subjectsLoadFailed) return this.loadPracticeSubjects()
+if (this.data.selectedMode === 'sequential') {
+const diagnosis = this.selectComponent('#chapterDiagnosis')
+return diagnosis && diagnosis.startKnowledgeDiagnosisPractice()
+}
 return this._startPracticeController().start()
+},
+startChapterPractice(e) {
+return launchFlow.startChapterPractice(this, e.detail)
+},
+onChapterSubjectChange(e) {
+if (Number(this.data.selectedSubjectId) !== e.detail.subjectId) this._selectSubject(e.detail.subjectId, e.detail.subjectName)
 },
 _startPracticeController() {
 return questionPage._startPracticeController(this, { api, createStartPracticeController, getPlatform: () => wx })
@@ -425,7 +429,6 @@ return exitPage._exitGuardController(this, { createExitGuardController, getClear
       getPlatform: () => wx,
     })
   },
-
   _buildQuestionRequestParams() {
 return launchFlow._buildQuestionRequestParams(this, { buildQuestionRequestParams })
 },
@@ -482,9 +485,6 @@ return questionPage._renderInvariantController(this, { createRenderInvariantCont
 },
 _questionTimerController() {
 return questionPage._questionTimerController(this, { createQuestionTimerController, monotonicNow })
-},
-_sequentialRestartController() {
-return questionPage._sequentialRestartController(this, { api, buildResetView, buildSequentialRestartView, createSequentialRestartController, getConsole: () => console, getPlatform: () => wx, resetSequentialTiming })
 },
 _selfHealController() {
 return questionPage._selfHealController(this, { createSelfHealController })

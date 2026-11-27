@@ -87,7 +87,7 @@ test('targeted question IDs clear knowledge-point launch constraints', () => {
 test('builds fast and resolved launch views with original fallback order', () => {
   const fastPreset = parseLaunchPreset({ subject_id: 12 }, decode)
   assert.deepEqual(fastLaunchPresetView(fastPreset, 'smart', 20), {
-    mode: 'random',
+    selectedMode: 'random',
     count: 20,
     selectedSubjectId: 12,
     selectedSubjectName: '专项练习',
@@ -98,7 +98,7 @@ test('builds fast and resolved launch views with original fallback order', () =>
   const resolvedPreset = parseLaunchPreset({ question_ids: '9,8' }, decode)
   const target = { subject_id: 12, display_name: '数据结构', has_children: true, parent_subject_id: 2 }
   assert.deepEqual(resolvedLaunchPresetView(resolvedPreset, target, 'sequential', 20), {
-    mode: 'random',
+    selectedMode: 'random',
     count: 2,
     selectedSubjectId: 12,
     selectedSubjectName: '数据结构',

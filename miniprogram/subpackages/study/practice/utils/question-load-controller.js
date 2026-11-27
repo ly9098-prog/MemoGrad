@@ -32,29 +32,14 @@ async function loadQuestions(options, loadSeq) {
     return false
   }
 
-  const mode = options.getSelectedMode() || 'random'
   const params = options.buildRequestParams()
+  const mode = params.mode || 'random'
   const response = await options.requestQuestions(params)
   if (!options.isPageAlive() || loadSeq !== options.getRequestSeq()) return false
 
   if (!acceptQuestionResponse(options, response)) return false
 
   const questions = options.applyAnsweredFlags(response)
-  const sequentialProgress = mode === 'sequential'
-    ? (response.sequential_progress || null)
-    : null
-  options.setData({ sequentialProgress })
-
-  if (
-    mode === 'sequential' &&
-    questions.length === 0 &&
-    sequentialProgress &&
-    sequentialProgress.cycle_completed
-  ) {
-    await options.restartSequential(sequentialProgress, subjectId, loadSeq)
-    return false
-  }
-
   applyLoadedBatch(options, response, questions, mode)
   const viewModelResult = renderFirstQuestion(options, questions)
   enterLoadedBatch(options, questions, viewModelResult)

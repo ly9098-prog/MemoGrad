@@ -611,7 +611,9 @@ jobs:
           node --test miniprogram/tests/test-practice-submit-result-payload.js
           node --test miniprogram/tests/test-practice-submit-error-controller.js
           node --test miniprogram/tests/test-practice-submit-entry-controller.js
-          node --test miniprogram/tests/test-practice-sequential-restart-controller.js
+          node --test miniprogram/tests/test-practice-chapter-diagnosis.js
+          node --test miniprogram/tests/test-chapter-diagnosis-compile-compat.js
+          node --test miniprogram/tests/test-practice-subject-load-controller.js
           node --test miniprogram/tests/test-practice-answer-interaction-controller.js
           node --test miniprogram/tests/test-practice-answer-timing.js
           node --test miniprogram/tests/test-practice-submit-adapter-integration.js

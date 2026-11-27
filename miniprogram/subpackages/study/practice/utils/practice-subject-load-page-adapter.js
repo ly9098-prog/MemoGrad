@@ -10,13 +10,13 @@ function createPracticeSubjectLoadPageController(page, dependencies) {
     isCurrent: requestSeq => page._pageAlive && requestSeq === page._subjectsRequestSeq,
     fetchSubjects: async () => {
       if (!page.data.guestMode) return api.get('/practice/subjects')
-      page.setData({ subjectsLoadFailed: false, errorText: '' })
       const response = await api.get('/guest/practice/subjects', {}, { auth: 'none' })
       return response && response.items || []
     },
     filterSubjectTree,
     normalizeSubjectTree,
-    setData: patch => page.setData(patch),
+    setData: patch => page.setData(page.data.guestMode && 'subjectsLoadFailed' in patch
+      ? { ...patch, errorText: patch.subjectsLoadFailed ? '加载科目失败，请重试' : '' } : patch),
     getSelectedSubjectId: () => page.data.selectedSubjectId,
     preserveSelectedSubject: subjectTree => {
       const available = page._flattenSelectableSubjects(subjectTree || [])
@@ -37,12 +37,7 @@ function createPracticeSubjectLoadPageController(page, dependencies) {
     ),
     startPractice: () => page.startPractice(),
     logError: (message, error) => console.error(message, error),
-    showToast: options => {
-      if (page.data.guestMode) {
-        page.setData({ subjectsLoadFailed: true, errorText: '加载科目失败，请重试' })
-      }
-      dependencies.wx.showToast(options)
-    },
+    showToast: options => dependencies.wx.showToast(options),
   })
 }
 

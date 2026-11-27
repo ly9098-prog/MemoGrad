@@ -2,7 +2,6 @@ const digitRevealGate = require('../../utils/digit-reveal-gate')
 const api = require('../../utils/api')
 const model = require('./dashboard.model')
 const charts = require('./dashboard.charts')
-const { buildDiagnosisSubjectOptions } = require('./dashboard.diagnosis')
 const { getChinaDate, parseServerUtc } = require('../../utils/china-time')
 const errorDiagnosis = require('./utils/error-diagnosis')
 const { studyStrategy } = require('../../utils/storage')
@@ -11,21 +10,9 @@ const numberReveal = require('../../utils/number-reveal')
 const DASHBOARD_AI_HTTP_TIMEOUT_MS = 55000
 const DASHBOARD_AI_SUCCESS_COOLDOWN_MS = 60000
 const DASHBOARD_AI_FALLBACK_COOLDOWN_MS = 15000
-const KNOWLEDGE_SUBJECT_SHEET_EXIT_MS = 180
 
 function clampPct(value) {
   return Math.max(0, Math.min(100, Math.round(Number(value) || 0)))
-}
-
-function nullablePct(value) {
-  if (value == null || !Number.isFinite(Number(value))) return null
-  return clampPct(value)
-}
-
-function ratioPct(value) {
-  if (value == null || !Number.isFinite(Number(value))) return 0
-  const number = Number(value)
-  return clampPct(Math.abs(number) <= 1 ? number * 100 : number)
 }
 
 function normalizeSubjectAnalysis(raw) {
@@ -57,41 +44,6 @@ function buildChoiceBudgetWithFallback(subjects, fallbackStats) {
     if (!primaryCodes.has(code)) filledItems.push(item)
   })
   return studyStrategy.buildChoiceLossBudget(filledItems)
-}
-
-function buildKnowledgeDiagnosisSnapshot(raw) {
-  if (!raw || typeof raw !== 'object') return null
-  const recommendations = Array.isArray(raw.recommendations) ? raw.recommendations : []
-  const primaryRaw = raw.primary_recommendation || recommendations[0] || null
-  const report = raw.report || {}
-  const primary = primaryRaw ? {
-    knowledgePointId: Number(primaryRaw.knowledge_point_id) || 0,
-    knowledgePointName: String(primaryRaw.knowledge_point_name || ''),
-    title: String(primaryRaw.title || primaryRaw.knowledge_point_name || '章节专项'),
-    reason: String(primaryRaw.reason || ''),
-    actionLabel: String(primaryRaw.action_label || '开始章节专项'),
-    masteryText: nullablePct(primaryRaw.mastery_score) == null ? '待建立' : `${nullablePct(primaryRaw.mastery_score)}%`,
-    coverageText: `${ratioPct(primaryRaw.coverage_ratio)}%`,
-    weakCount: Math.max(0, Number(primaryRaw.weak_knowledge_points) || 0),
-    trainableCount: Math.max(0, Number(primaryRaw.trainable_knowledge_points) || 0),
-    routeParams: primaryRaw.route_params && typeof primaryRaw.route_params === 'object' ? primaryRaw.route_params : {},
-  } : null
-  const accuracy = report.accuracy == null ? null : ratioPct(report.accuracy)
-  return {
-    subjectId: Number(raw.subject_id) || 0,
-    subjectName: String(raw.subject_name || ''),
-    periodDays: Number(raw.period_days || report.period_days) || 30,
-    primary,
-    report: {
-      sessionCount: Math.max(0, Number(report.session_count) || 0),
-      questionCount: Math.max(0, Number(report.question_count) || 0),
-      accuracyText: accuracy == null ? '--' : `${accuracy}%`,
-      practicedChapterCount: Math.max(0, Number(report.practiced_chapter_count) || 0),
-      servedKnowledgePointCount: Math.max(0, Number(report.served_knowledge_point_count) || 0),
-      coverageText: `${ratioPct(report.current_coverage_ratio)}%`,
-      weakCount: Math.max(0, Number(report.current_weak_knowledge_points) || 0),
-    },
-  }
 }
 
 const buildSpeedMetrics = (speed) => {
@@ -314,20 +266,6 @@ Page({
     errorDiagnosisChanges: [],
     errorDiagnosisTopKnowledge: null,
 
-    // Knowledge hierarchy diagnosis (uses the existing learning-report page).
-    knowledgeDiagnosisLoading: false,
-    knowledgeDiagnosisError: '',
-    knowledgeDiagnosis: null,
-    knowledgeDiagnosisSubjectId: 0,
-    knowledgeDiagnosisSubjectName: '',
-    knowledgeDiagnosisBodyHeight: 0,
-    knowledgeSubjectSheetVisible: false,
-    knowledgeSubjectSheetClosing: false,
-    knowledgeSubjectSheetSelectedId: 0,
-    knowledgeDiagnosisSubjects: [],
-    knowledgeDiagnosisSubjectsLoading: false,
-    knowledgeDiagnosisSubjectsError: '',
-    knowledgeDiagnosisSubjectsLoaded: false,
   },
 
   _alive: false,
@@ -355,11 +293,6 @@ Page({
   _insightsError: null,
   _insightSeq: 0,
   _errorDiagnosisSeq: 0,
-  _knowledgeDiagnosisSeq: 0,
-  _knowledgeDiagnosisLoadedAt: 0,
-  _knowledgeSubjectsSeq: 0,
-  _selectedKnowledgeSubjectId: 0,
-  _chapterPracticeNavigationPending: false,
   _insightRetryTimer: null,
   _insightKickoffTimer: null,
 
@@ -368,12 +301,6 @@ Page({
     if (this._guestMode) this.setData({
       guestMode: true, initialLoading: false, error: null, pageReady: true, hero: null,
     })
-    this._focusSubjectId = Math.max(0, Number(options && options.focus_subject_id) || 0)
-    this._focusDiagnosisOnLoad = String((options && options.section) || '') === 'knowledge_diagnosis'
-    this._selectedKnowledgeSubjectId = 0
-    this._diagnosisAutoScrolled = false
-    this._chapterPracticeNavigationPending = false
-    this._knowledgeDiagnosisCache = new Map()
   },
 
   goBack() {
@@ -389,8 +316,6 @@ Page({
     this._alive = true
     this._visible = true
     digitRevealGate.resume(this)
-    this._chapterPracticeNavigationPending = false
-    this.loadKnowledgeDiagnosisSubjects()
 
     var forceRefresh = this._forceRefreshOnNextShow
     this._forceRefreshOnNextShow = false
@@ -428,9 +353,6 @@ Page({
     this._yearlySeq++
     this._insightSeq++
     this._errorDiagnosisSeq++
-    this._knowledgeDiagnosisSeq++
-    this._knowledgeSubjectsSeq++
-    this._cancelKnowledgeSubjectSheetClose()
     this._loadPromise = null  // 页面隐藏后使当前加载失效，允许下一次 onShow 发起新请求
     clearTimeout(this._insightRetryTimer)
     this._insightRetryTimer = null
@@ -456,10 +378,6 @@ Page({
       pendingTrendDays: null,
       _activeTabDays: this.data.trendDays,
       yearlyLoading: false,
-      knowledgeDiagnosisLoading: false,
-      knowledgeDiagnosisSubjectsLoading: false,
-      knowledgeSubjectSheetVisible: false,
-      knowledgeSubjectSheetClosing: false,
     })
   },
 
@@ -472,9 +390,6 @@ Page({
     this._yearlySeq++
     this._insightSeq++
     this._errorDiagnosisSeq++
-    this._knowledgeDiagnosisSeq++
-    this._knowledgeSubjectsSeq++
-    this._cancelKnowledgeSubjectSheetClose()
     this._loadPromise = null
     clearTimeout(this._insightRetryTimer)
     this._insightRetryTimer = null
@@ -647,243 +562,6 @@ Page({
         label: item.label || errorDiagnosis.labelOf(item.type),
         deltaText: Number(item.delta || 0) > 0 ? `较上期 +${item.delta}` : `较上期 ${item.delta}`,
       }))
-  },
-
-  _preferredKnowledgeSubjectId(subjects = this.data.subjects) {
-    const options = this.data.knowledgeDiagnosisSubjects || []
-    const preferred = [
-      this._selectedKnowledgeSubjectId,
-      this._focusSubjectId,
-      subjects && subjects.focusItem && subjects.focusItem.subjectId,
-      this.data.knowledgeDiagnosisSubjectId,
-    ].map(Number)
-    return preferred.find(id => id > 0 && (!options.length || options.some(item => item.subjectId === id)))
-      || (options[0] && options[0].subjectId) || 0
-  },
-
-  async loadKnowledgeDiagnosisSubjects() {
-    if (!this._alive || !this._visible || this.data.knowledgeDiagnosisSubjectsLoading) return
-    if (this.data.knowledgeDiagnosisSubjectsLoaded) {
-      return this.loadKnowledgeDiagnosis(this._preferredKnowledgeSubjectId())
-    }
-    const seq = ++this._knowledgeSubjectsSeq
-    this.setData({ knowledgeDiagnosisSubjectsLoading: true, knowledgeDiagnosisSubjectsError: '' })
-    try {
-      const raw = await api.get('/practice/subjects')
-      if (!this._alive || !this._visible || seq !== this._knowledgeSubjectsSeq) return
-      this.setData({
-        knowledgeDiagnosisSubjects: buildDiagnosisSubjectOptions(raw),
-        knowledgeDiagnosisSubjectsLoading: false,
-        knowledgeDiagnosisSubjectsLoaded: true,
-        knowledgeDiagnosisSubjectsError: '',
-      })
-      if (this.data.knowledgeDiagnosisSubjects.length) {
-        return this.loadKnowledgeDiagnosis(this._preferredKnowledgeSubjectId())
-      }
-    } catch (e) {
-      if (!this._alive || !this._visible || seq !== this._knowledgeSubjectsSeq) return
-      this.setData({ knowledgeDiagnosisSubjectsLoading: false, knowledgeDiagnosisSubjectsError: '学科加载失败，请重试' })
-    }
-  },
-
-  openKnowledgeSubjectSheet() {
-    if (!this._alive || !this._visible || this.data.knowledgeSubjectSheetClosing || !this.data.knowledgeDiagnosisSubjects.length) return
-    this._reserveKnowledgeDiagnosisHeight()
-    this.setData({
-      knowledgeSubjectSheetVisible: true,
-      knowledgeSubjectSheetSelectedId: this.data.knowledgeDiagnosisSubjectId,
-    })
-  },
-
-  _reserveKnowledgeDiagnosisHeight() {
-    if (typeof this.createSelectorQuery !== 'function') return
-    this.createSelectorQuery().select('.knowledge-diagnosis-body').boundingClientRect(rect => {
-      if (!this._alive || !this._visible || !rect) return
-      const height = Math.ceil(rect.height)
-      if (height > this.data.knowledgeDiagnosisBodyHeight) {
-        this.setData({ knowledgeDiagnosisBodyHeight: height })
-      }
-    }).exec()
-  },
-
-  closeKnowledgeSubjectSheet(event) {
-    if (event && event.detail && event.detail.completed) {
-      this.setData({ knowledgeSubjectSheetVisible: false, knowledgeSubjectSheetClosing: false })
-      this._cancelKnowledgeSubjectSheetClose()
-      return Promise.resolve()
-    }
-    if (this._knowledgeSubjectSheetClosePromise) return this._knowledgeSubjectSheetClosePromise
-    if (!this.data.knowledgeSubjectSheetVisible) return Promise.resolve()
-    this.setData({ knowledgeSubjectSheetClosing: true })
-    this._knowledgeSubjectSheetClosePromise = new Promise(resolve => {
-      this._resolveKnowledgeSubjectSheetClose = resolve
-      this._knowledgeSubjectSheetCloseTimer = setTimeout(() => {
-        if (this._alive && this._visible) {
-          this.setData({ knowledgeSubjectSheetVisible: false, knowledgeSubjectSheetClosing: false })
-        }
-        this._cancelKnowledgeSubjectSheetClose()
-      }, KNOWLEDGE_SUBJECT_SHEET_EXIT_MS)
-    })
-    return this._knowledgeSubjectSheetClosePromise
-  },
-
-  _cancelKnowledgeSubjectSheetClose() {
-    clearTimeout(this._knowledgeSubjectSheetCloseTimer)
-    this._knowledgeSubjectSheetCloseTimer = null
-    const resolve = this._resolveKnowledgeSubjectSheetClose
-    this._resolveKnowledgeSubjectSheetClose = null
-    this._knowledgeSubjectSheetClosePromise = null
-    if (resolve) resolve()
-  },
-
-  preventKnowledgeSubjectSheetScroll() {},
-
-  selectKnowledgeDiagnosisSubject(e) {
-    if (!this._alive || !this._visible || this.data.knowledgeSubjectSheetClosing) return
-    const id = Number(e.currentTarget.dataset.subjectId)
-    if (!(this.data.knowledgeDiagnosisSubjects || []).some(item => item.subjectId === id)) return
-    if (id === this.data.knowledgeDiagnosisSubjectId) return this.closeKnowledgeSubjectSheet()
-    this._selectedKnowledgeSubjectId = id
-    this.setData({ knowledgeSubjectSheetSelectedId: id })
-    return this.loadKnowledgeDiagnosis(id, { closeSheet: true })
-  },
-
-  async loadKnowledgeDiagnosis(subjectId, options = {}) {
-    const id = Math.max(0, Number(subjectId) || 0)
-    if (!id || !this._alive || !this._visible) return null
-    const subject = this.data.knowledgeDiagnosisSubjects.find(item => item.subjectId === id)
-    const subjectName = subject ? subject.name : ''
-    const selection = { knowledgeDiagnosisSubjectName: subjectName }
-    const sheetClosed = options.closeSheet && this.data.knowledgeSubjectSheetVisible
-      ? this.closeKnowledgeSubjectSheet() : null
-    const force = Boolean(options && options.force)
-    if (!force && this.data.knowledgeDiagnosisLoading && this.data.knowledgeDiagnosisSubjectId === id) {
-      this.setData(selection)
-      return null
-    }
-    const cached = this._knowledgeDiagnosisCache.get(id)
-    // A cached selection must also invalidate any other subject's pending response.
-    const seq = ++this._knowledgeDiagnosisSeq
-    if (!force && cached && Date.now() - cached.loadedAt < 30000) {
-      const cachedResult = await this._applyCachedKnowledgeDiagnosis(cached, id, selection, sheetClosed, seq)
-      if (cachedResult !== null) return cachedResult
-    }
-    return this._fetchKnowledgeDiagnosis(id, selection, sheetClosed, seq)
-  },
-
-  async _applyCachedKnowledgeDiagnosis(cached, id, selection, sheetClosed, seq) {
-    if (sheetClosed) await sheetClosed
-    if (!this._alive || !this._visible || seq !== this._knowledgeDiagnosisSeq) return null
-    this.setData({
-      ...selection,
-      knowledgeDiagnosisLoading: false,
-      knowledgeDiagnosisError: '',
-      knowledgeDiagnosisSubjectId: id,
-      knowledgeDiagnosis: cached.snapshot,
-    }, () => this._reserveKnowledgeDiagnosisHeight())
-    return cached.snapshot
-  },
-
-  async _fetchKnowledgeDiagnosis(id, selection, sheetClosed, seq) {
-    const keepCurrent = this.data.knowledgeDiagnosisSubjectId === id && this.data.knowledgeDiagnosis
-    try {
-      let settled = false
-      const request = api.get('/study-hub/knowledge-diagnosis', { subject_id: id, days: 30 }).then(
-        raw => { settled = true; return raw },
-        error => { settled = true; throw error },
-      )
-      const showLoading = () => {
-        if (settled || !this._alive || !this._visible || seq !== this._knowledgeDiagnosisSeq) return
-        this.setData({
-          ...selection,
-          knowledgeDiagnosisLoading: true,
-          knowledgeDiagnosisError: '',
-          knowledgeDiagnosisSubjectId: id,
-          knowledgeDiagnosis: keepCurrent || null,
-        })
-      }
-      // Fetch during the exit; fast results replace the card without a skeleton frame.
-      const ready = sheetClosed ? sheetClosed.then(showLoading) : showLoading()
-      // Promise.all returns an array; indexing avoids DevTools' slicedToArray helper chain.
-      const results = await Promise.all([request, ready])
-      const raw = results[0]
-      if (!this._alive || !this._visible || seq !== this._knowledgeDiagnosisSeq) return null
-      const snapshot = buildKnowledgeDiagnosisSnapshot(raw)
-      this._knowledgeDiagnosisLoadedAt = Date.now()
-      this._knowledgeDiagnosisCache.set(id, { snapshot, loadedAt: this._knowledgeDiagnosisLoadedAt })
-      this._commitKnowledgeDiagnosis(snapshot, id, selection, seq)
-      return snapshot
-    } catch (e) {
-      if (sheetClosed) await sheetClosed
-      if (!this._alive || !this._visible || seq !== this._knowledgeDiagnosisSeq) return null
-      console.warn('[dashboard] knowledge diagnosis load failed', e)
-      this.setData({
-        ...selection,
-        knowledgeDiagnosisSubjectId: id,
-        knowledgeDiagnosis: keepCurrent || null,
-        knowledgeDiagnosisLoading: false,
-        knowledgeDiagnosisError: '章节诊断暂不可用',
-      })
-      return null
-    }
-  },
-
-  _commitKnowledgeDiagnosis(snapshot, id, selection, seq) {
-    this.setData({
-      ...selection,
-      knowledgeDiagnosisLoading: false,
-      knowledgeDiagnosisError: '',
-      knowledgeDiagnosis: snapshot,
-      knowledgeDiagnosisSubjectId: id,
-    }, () => {
-      this._reserveKnowledgeDiagnosisHeight()
-      if (this._focusDiagnosisOnLoad && !this._diagnosisAutoScrolled && typeof wx.pageScrollTo === 'function') {
-        this._diagnosisAutoScrolled = true
-        const scroll = () => {
-          if (this._alive && this._visible && seq === this._knowledgeDiagnosisSeq) {
-            wx.pageScrollTo({ selector: '#knowledge-diagnosis-section', duration: 180 })
-          }
-        }
-        if (typeof wx.nextTick === 'function') wx.nextTick(scroll)
-        else setTimeout(scroll, 0)
-      }
-    })
-  },
-
-  retryKnowledgeDiagnosis() {
-    const id = this._preferredKnowledgeSubjectId()
-    return this.loadKnowledgeDiagnosis(id, { force: true })
-  },
-
-  startKnowledgeDiagnosisPractice() {
-    if (this._chapterPracticeNavigationPending || this.data.knowledgeDiagnosisLoading) return
-    const diagnosis = this.data.knowledgeDiagnosis
-    const item = diagnosis && diagnosis.primary
-    if (!item || !diagnosis.subjectId || !item.knowledgePointId) return
-    const routeParams = item.routeParams || {}
-    const count = Math.max(1, Math.min(50, Number(routeParams.count) || 10))
-    const includeDescendants = Number(routeParams.include_descendants) === 1 || routeParams.include_descendants === true
-    const returnTo = encodeURIComponent(`/pages/dashboard/dashboard?focus_subject_id=${diagnosis.subjectId}&section=knowledge_diagnosis`)
-    const subjectName = encodeURIComponent(diagnosis.subjectName || '章节专项')
-    const url = `/subpackages/study/practice/practice?subject_id=${diagnosis.subjectId}&subject_name=${subjectName}&mode=random&count=${count}&knowledge_point_id=${item.knowledgePointId}&include_descendants=${includeDescendants ? 1 : 0}&include_children=1&allow_repeat=1&autostart=1&source=knowledge_diagnosis&return_to=${returnTo}`
-    this._chapterPracticeNavigationPending = true
-    this._forceRefreshOnNextShow = true
-    wx.navigateTo({
-      url,
-      fail: () => {
-        this._chapterPracticeNavigationPending = false
-        this._forceRefreshOnNextShow = false
-        wx.showToast({ title: '专项练习打开失败，请重试', icon: 'none' })
-      },
-    })
-  },
-
-  openKnowledgeDiagnosisMap() {
-    if (this.data.knowledgeDiagnosisLoading) return
-    const diagnosis = this.data.knowledgeDiagnosis
-    const subjectId = Number(diagnosis && diagnosis.subjectId) || Number(this.data.knowledgeDiagnosisSubjectId) || 0
-    if (!subjectId) return
-    this.goTo(`/subpackages/knowledge/knowledge-subject/index?subject_id=${subjectId}`)
   },
 
   async loadInsights(retryCount = 0, requestSeq = null) {
@@ -1132,10 +810,6 @@ Page({
   _afterDashboardCommit(models, mode, canRedrawTrend) {
     if (!this._alive) return
     const { subjects, trend } = models
-    const diagnosisSubjectId = this._preferredKnowledgeSubjectId(subjects)
-    if (diagnosisSubjectId) {
-      this.loadKnowledgeDiagnosis(diagnosisSubjectId, { force: mode !== 'initial' })
-    }
     // The redesigned dashboard uses a single primary chart to keep the page calm and focused.
     if (trend && canRedrawTrend) {
       this._trendTimer = setTimeout(() => {

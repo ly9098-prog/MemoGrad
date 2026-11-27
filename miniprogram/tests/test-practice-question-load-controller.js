@@ -34,7 +34,6 @@ function harness(overrides = {}) {
     isLoading: () => state.loading,
     setData: view => { state.views.push(view); Object.assign(state, view) },
     getSubjectId: () => state.subjectId,
-    getSelectedMode: () => state.selectedMode,
     buildRequestParams: () => ({ include_children: false }),
     requestQuestions: async params => { state.requestParams = params; return state.response },
     validateKnowledgeScope: () => null,
@@ -42,7 +41,6 @@ function harness(overrides = {}) {
     findBatchError: () => null,
     resolveBatchErrorRecovery: () => null,
     applyAnsweredFlags: res => res.questions,
-    restartSequential: async () => { state.restarted = true },
     debugAfterApi: () => { state.debugged = true },
     applyBatchCredentials: (res, mode) => {
       state.credentials = { res, mode }
@@ -131,16 +129,7 @@ test('keeps the original first-question render failure recovery', async () => {
   assert.deepEqual(h.state.toasts, [])
 })
 
-test('delegates sequential completion and empty batches', async () => {
-  const sequential = harness()
-  sequential.state.selectedMode = 'sequential'
-  sequential.state.response = {
-    questions: [],
-    sequential_progress: { cycle_completed: true },
-  }
-  assert.equal(await sequential.controller.load(), false)
-  assert.equal(sequential.state.restarted, true)
-
+test('handles empty batches without a progress reset', async () => {
   const empty = harness()
   empty.state.response = { questions: [] }
   assert.equal(await empty.controller.load(), true)
@@ -186,10 +175,10 @@ test('valid batch ports keep their exact order and object identities', async () 
   })
   assert.equal(await h.controller.load(), true)
   assert.deepEqual(h.names(), [
-    'nextRequestSeq', 'isLoading', 'setData', 'getSubjectId', 'getSelectedMode',
+    'nextRequestSeq', 'isLoading', 'setData', 'getSubjectId',
     'buildRequestParams', 'requestQuestions', 'isPageAlive', 'getRequestSeq', 'validateKnowledgeScope',
     'applyKnowledgeScope', 'findBatchError', 'resolveBatchErrorRecovery',
-    'applyAnsweredFlags', 'setData', 'debugAfterApi', 'applyBatchCredentials',
+    'applyAnsweredFlags', 'debugAfterApi', 'applyBatchCredentials',
     'hasMissingBatchCredentials', 'warmQuestionImages', 'buildFirstViewModel',
     'buildLoadedView', 'setData', 'startLoadedSession', 'checkRenderInvariant',
   ])
@@ -258,7 +247,7 @@ test('render failure happens after credentials and warming with no loaded view o
   assert.equal(h.args('logError')[1].message, '_buildQuestionViewModel returned null')
   assert.equal(h.args('logError')[1].renderFailure, true)
   assert.equal(h.state.sessionStarted, undefined)
-  assert.equal(h.state.views.length, 2)
+  assert.equal(h.state.views.length, 1)
   assert.deepEqual(h.state.toasts, [])
 })
 
@@ -293,54 +282,6 @@ test('dead and stale rejected requests leave recovery state untouched', async ()
   }
 })
 
-test('sequential restart waits for completion with the original progress, subject and sequence', async () => {
-  let finishRestart
-  const h = tracedHarness({
-    restartSequential: () => new Promise(resolve => { finishRestart = resolve }),
-  })
-  const progress = { cycle_completed: true }
-  h.state.selectedMode = 'sequential'
-  h.state.response = { questions: [], sequential_progress: progress }
-  let settled = false
-  const pending = h.controller.load().then(result => { settled = true; return result })
-  await Promise.resolve()
-  assert.equal(settled, false)
-  assert.deepEqual(h.args('restartSequential'), [progress, 12, 1])
-  assert.equal(h.args('restartSequential')[0], progress)
-  assert.equal(h.state.views.at(-1).sequentialProgress, progress)
-  assert.equal(h.names().includes('debugAfterApi'), false)
-  finishRestart()
-  assert.equal(await pending, false)
-})
-
-test('sequential restart rejection follows ordinary load recovery with the same error', async () => {
-  const error = new Error('restart failed')
-  const h = tracedHarness({ restartSequential: async () => { throw error } })
-  h.state.selectedMode = 'sequential'
-  h.state.response = { questions: [], sequential_progress: { cycle_completed: true } }
-  assert.equal(await h.controller.load(), false)
-  assert.equal(h.args('logError')[1], error)
-  assert.equal(h.state.reset, '加载题目失败，请重试或返回重新选择科目')
-  assert.deepEqual(h.state.toasts, [{ title: '加载题目失败', icon: 'none' }])
-})
-
-test('request captures its mode and subject before awaiting and skips an existing loading patch', async () => {
-  const h = tracedHarness()
-  h.state.loading = true
-  h.state.selectedMode = 'sequential'
-  const progress = { cycle_completed: true }
-  h.state.response = { questions: [], sequential_progress: progress }
-  h.options.requestQuestions = async () => {
-    h.state.subjectId = 99
-    h.state.selectedMode = 'random'
-    return h.state.response
-  }
-  assert.equal(await h.controller.load(), false)
-  assert.deepEqual(h.state.views, [{ sequentialProgress: progress }])
-  assert.equal(h.args('restartSequential')[0], progress)
-  assert.deepEqual(h.args('restartSequential').slice(1), [12, 1])
-})
-
 test('nonsequential progress is ignored and empty batches use the current subject', async () => {
   const h = tracedHarness()
   h.state.selectedMode = ''
@@ -350,7 +291,7 @@ test('nonsequential progress is ignored and empty batches use the current subjec
     return h.state.response
   }
   assert.equal(await h.controller.load(), true)
-  assert.equal(h.state.views[1].sequentialProgress, null)
+  assert.equal(Object.hasOwn(h.state, 'sequentialProgress'), false)
   assert.equal(h.args('applyBatchCredentials')[1], 'random')
   assert.equal(h.names().includes('restartSequential'), false)
   assert.equal(h.names().includes('buildFirstViewModel'), false)

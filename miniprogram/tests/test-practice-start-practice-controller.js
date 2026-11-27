@@ -65,7 +65,6 @@ test('starts a new practice and delegates loading', async () => {
     submitted: false,
     wrongCount: 0,
     errorText: '',
-    sequentialProgress: null,
     feedbackVisible: false,
     feedbackType: '',
     feedbackTitle: '',
@@ -119,17 +118,5 @@ test('opens the subject sheet when no subject is selected', async () => {
   await controller.start()
 
   assert.equal(state.sheetOpened, 1)
-  assert.equal(state.loads, 0)
-})
-
-test('rejects sequential mode for a parent subject', async () => {
-  const { controller, state } = createHarness()
-  state.selectedMode = 'sequential'
-  state.selectedSubjectHasChildren = true
-
-  await controller.start()
-
-  assert.deepEqual(state.toasts, [{ title: '顺序练习仅支持具体科目', icon: 'none' }])
-  assert.equal(state.sessionReset, false)
   assert.equal(state.loads, 0)
 })
