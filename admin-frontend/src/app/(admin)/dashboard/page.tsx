@@ -17,7 +17,7 @@ import { hasPermission } from "@/lib/permissions/permissions";
 import { chinaDateString } from "@/lib/time";
 import { ManagementPage, ManagementPanel } from "@/components/admin/management-ui";
 import { renderDashboardWorkbench } from "./components/dashboard-workbench";
-import { LearnerComingSoon } from "@/components/learner/coming-soon";
+import { LearnerDashboard } from "@/components/learner/dashboard/learner-dashboard";
 
 type Period = "7d" | "30d";
 
@@ -147,7 +147,7 @@ export default function DashboardPage() {
   };
 
   if (accessMode === "user") {
-    return <LearnerComingSoon title="工作台" />;
+    return <LearnerDashboard />;
   }
 
   if (isAuthenticated && !isBootstrapping && !canReadDashboard) {
