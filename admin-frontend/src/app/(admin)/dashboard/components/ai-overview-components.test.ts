@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement } from "react";
 import type { AIStatsResponse, DailyTrendPoint } from "@/lib/api/types";
+import { ChartLine } from "@/components/charts/chart-line";
 import { DashboardAiOverview } from "./dashboard-ai-overview";
 import { AiStatCards } from "./ai-stat-cards";
 import { AiTrendChart } from "./ai-trend-chart";
@@ -126,13 +127,37 @@ describe("dashboard AI overview presentation", () => {
     expect(dates[0]).toBe("10/19");
   });
 
-  it("switches one metric at a time while keeping an accessible four-unit data table", () => {
+  it("hands the selected metric and window to the shared chart", () => {
+    let tree = renderChart();
+    let chart = elements(tree, (element) => element.type === ChartLine)[0];
+    expect(chart).toBeDefined();
+    expect(chart.props.data).toHaveLength(7);
+    expect((chart.props.series as Array<{ label: string; color: string }>)[0]).toMatchObject({
+      label: "调用",
+      color: "var(--dash-chart-users)",
+    });
+    expect(chart.props.ariaDescribedBy).toBe("dashboard-ai-trend-hint");
+    expect(chart.props.liveReadout).toBe(false);
+    expect((chart.props.theme as { accent: string }).accent).toBe("var(--dash-chart-users)");
+
+    click(tree, "30 天");
+    tree = renderChart();
+    chart = elements(tree, (element) => element.type === ChartLine)[0];
+    expect(chart.props.data).toHaveLength(30);
+    expect(chart.props.onActiveIndexChange).toBeTypeOf("function");
+    expect(elements(tree, (element) => element.type === "table")).toHaveLength(1);
+  });
+
+  it("switches one metric at a time while keeping the accessible four-unit data table", () => {
     for (const label of ["Token", "成功率", "耗时", "调用"]) {
       let tree = renderChart();
       click(tree, label);
       tree = renderChart();
-      expect(elements(tree, (element) => element.type === "path" && element.props.pathLength === 1)).toHaveLength(1);
-      expect(elements(tree, (element) => element.type === "path" && typeof element.props.fill === "string")).toHaveLength(1);
+      const chart = elements(tree, (element) => element.type === ChartLine)[0];
+      expect((chart.props.series as Array<{ label: string }>)[0].label).toBe(label);
+      expect((chart.props.theme as { accent: string }).accent).toBe(
+        (chart.props.series as Array<{ color: string }>)[0].color,
+      );
       const selected = elements(tree, (element) => element.type === "button" && element.props["aria-pressed"] === true);
       expect(selected.map(text)).toEqual([label, "7 天"]);
       expect(elements(tree, (element) => element.type === "table")).toHaveLength(1);
@@ -140,101 +165,25 @@ describe("dashboard AI overview presentation", () => {
     }
   });
 
-  it("selects daily numbers by keyboard and clears them with Escape without scrolling at endpoints", () => {
+  it("updates the readout from the shared chart's active index and clears it back to the latest day", () => {
     let tree = renderChart();
-    const press = (key: string) => {
-      const chart = elements(tree, (element) => element.type === "svg")[0];
-      const preventDefault = vi.fn();
-      (chart.props.onKeyDown as (event: unknown) => void)({ key, preventDefault });
-      expect(preventDefault).toHaveBeenCalledOnce();
-      tree = renderChart();
-    };
-    press("Home");
-    expect(text(elements(tree, (element) => element.props["aria-live"] === "polite")[0])).toContain(trends[23].date);
-    press("ArrowLeft");
-    expect(h.states[2]).toBe(0);
-    press("End");
-    expect(text(elements(tree, (element) => element.props["aria-live"] === "polite")[0])).toContain(trends[29].date);
-    press("Escape");
-    expect(h.states[2]).toBeNull();
-  });
+    const chart = elements(tree, (element) => element.type === ChartLine)[0];
+    const setActive = chart.props.onActiveIndexChange as (index: number | null) => void;
 
-  it("supports a touch click on any chart day without pointer capture or a drag requirement", () => {
-    let tree = renderChart();
-    const chart = elements(tree, (element) => element.type === "svg")[0];
-    (chart.props.onClick as (event: unknown) => void)({
-      clientX: 720,
-      currentTarget: { getBoundingClientRect: () => ({ left: 0, width: 720 }) },
-    });
+    setActive(6);
     tree = renderChart();
-    expect(h.states[2]).toBe(6);
     expect(text(elements(tree, (element) => element.props["aria-live"] === "polite")[0])).toContain("30 次");
-  });
 
-  it("settles rapid mouse previews and lets clicks override a pending preview immediately", () => {
-    vi.useFakeTimers();
-    try {
-      const chart = elements(renderChart(), (element) => element.type === "svg")[0];
-      const pointer = (clientX: number) => ({
-        pointerType: "mouse",
-        clientX,
-        currentTarget: { getBoundingClientRect: () => ({ left: 0, width: 720 }) },
-      });
-      const move = chart.props.onPointerMove as (event: unknown) => void;
-      move(pointer(62));
-      vi.advanceTimersByTime(60);
-      move(pointer(720));
-      vi.advanceTimersByTime(99);
-      expect(h.states[2]).toBeNull();
-      vi.advanceTimersByTime(1);
-      expect(h.states[2]).toBe(6);
-
-      move(pointer(62));
-      (chart.props.onPointerLeave as () => void)();
-      vi.advanceTimersByTime(100);
-      expect(h.states[2]).toBe(6);
-
-      move(pointer(720));
-      (chart.props.onClick as (event: unknown) => void)(pointer(62));
-      expect(h.states[2]).toBe(0);
-      vi.advanceTimersByTime(100);
-      expect(h.states[2]).toBe(0);
-    } finally {
-      vi.clearAllTimers();
-      vi.useRealTimers();
-    }
-  });
-
-  it("reschedules the same hovered day after new trend data cancels a pending preview", () => {
-    vi.useFakeTimers();
-    try {
-      const chart = elements(renderChart(), (element) => element.type === "svg")[0];
-      const cleanup = h.effects.at(-1)!() as () => void;
-      const pointer = {
-        pointerType: "mouse", clientX: 720,
-        currentTarget: { getBoundingClientRect: () => ({ left: 0, width: 720 }) },
-      };
-      (chart.props.onPointerMove as (event: unknown) => void)(pointer);
-      vi.advanceTimersByTime(60);
-      cleanup();
-      h.index = 0;
-      h.refIndex = 0;
-      const updated = AiTrendChart({ trends: trends.map((point) => ({ ...point, calls: point.calls + 1 })), loading: false });
-      const updatedChart = elements(updated, (element) => element.type === "svg")[0];
-      (updatedChart.props.onPointerMove as (event: unknown) => void)(pointer);
-      vi.advanceTimersByTime(100);
-      expect(h.states[2]).toBe(6);
-    } finally {
-      vi.clearAllTimers();
-      vi.useRealTimers();
-    }
+    setActive(null);
+    tree = renderChart();
+    expect(text(elements(tree, (element) => element.props["aria-live"] === "polite")[0])).toContain(trends[29].date);
   });
 
   it("states the missing quality sample when every day has zero calls", () => {
-    h.states = ["success", 7, null, 240];
+    h.states = ["success", 7, null, false];
     const tree = AiTrendChart({ trends: trends.map((point) => ({ ...point, calls: 0 })), loading: false });
     expect(text(tree)).toContain("所选周期暂无可计算成功率的调用样本");
-    expect(elements(tree, (element) => element.type === "svg")).toEqual([]);
+    expect(elements(tree, (element) => element.type === ChartLine)).toEqual([]);
     expect(elements(tree, (element) => element.type === "table")).toHaveLength(1);
   });
 });
