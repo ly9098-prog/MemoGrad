@@ -8,10 +8,13 @@ function buildSubmissionSnapshot(options) {
   return {
     requestId: options.requestId,
     traceId: options.traceId || '',
-    answers: options.answers,
+    answers: Object.freeze(JSON.parse(JSON.stringify(options.answers)).map(answer => {
+      if (answer.answer_timing) Object.freeze(answer.answer_timing)
+      return Object.freeze(answer)
+    })),
     skippedQuestionIds: options.skippedQuestionIds.slice(),
     partialQuestionIds: options.partialQuestionIds.slice(),
-    session: options.session,
+    session: Object.freeze({ ...options.session }),
     duration: options.duration,
     total: options.total,
     unanswered: options.unanswered,

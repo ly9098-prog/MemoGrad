@@ -15,6 +15,8 @@ function buildSubmitAnswers(options) {
 
   return completedQuestions.map(function(q) {
     return {
+      ...(options.answerTimings && options.answerTimings[String(q.id)]
+        ? { answer_timing: { ...options.answerTimings[String(q.id)] } } : {}),
       question_id: q.id,
       user_answer: answerMap[String(q.id)] || '',
       used_time: questionTimeMap[String(q.id)] || 0,

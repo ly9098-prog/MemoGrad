@@ -46,6 +46,7 @@ function fixture(sourcePath = process.env.PRACTICE_PAGE_SOURCE) {
     '../utils/stem-render': { setRenderGuardPage: name => calls.push(['guard', name]), resetRenderGuard: () => calls.push(['resetGuard']) },
     '../utils/question-runner-adapter': {}, '../utils/question-image-cache': {},
   }
+  stubs['./answer-timing-collector'] = { create: () => null, record() {}, exportTimings: () => ({}) }
   const platform = new Proxy({}, { get: (object, key) => key in object ? object[key] : (...args) => { calls.push([key, ...args]); return undefined } })
   const context = vm.createContext({ Page: value => { definition = value }, wx: platform,
     console: { warn: (...args) => calls.push(['warn', ...args]), error: (...args) => calls.push(['error', ...args]), log: (...args) => calls.push(['log', ...args]) },

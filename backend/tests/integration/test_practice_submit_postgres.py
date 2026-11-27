@@ -150,6 +150,14 @@ def _submission(
             "user_answer": "A",
             "used_time": 1,
             "request_id": None,
+            "answer_timing": {
+                "version": 1,
+                "first_answered_at": "2026-11-27T00:00:00Z",
+                "last_answered_at": "2026-11-27T00:00:01Z",
+                "first_answer_seq": question_id,
+                "last_answer_seq": question_id + len(question_ids),
+                "clock_status": "client_reported",
+            },
         }
         for question_id in question_ids
     ]
@@ -313,6 +321,35 @@ async def _count_rows(factory) -> dict[str, int]:
         "records": int(records or 0),
         "outbox": int(outbox or 0),
     }
+
+
+def test_timing_persistence_replay_and_metadata_conflict(monkeypatch):
+    async def _case(factory):
+        from app.schemas.answer_timing import normalize_answer_timing
+
+        await _seed(factory, question_count=2)
+        _, session_meta, answers, batch_token = _submission(
+            request_id=f"pg-timing-{uuid.uuid4().hex}", question_ids=[1, 2],
+        )
+        payload = dict(session_meta=session_meta, answers=answers,
+                       batch_token=batch_token, monkeypatch=monkeypatch,
+                       materialize_outbox=True)
+        first = await _submit_from_payload(factory, **payload)
+        assert await _submit_from_payload(factory, **payload) == first
+        async with factory() as db:
+            session = (await db.scalars(select(PracticeSession))).one()
+            records = list(await db.scalars(select(PracticeRecord).order_by(PracticeRecord.id)))
+            assert {row.practice_session_id for row in records} == {session.id}
+            assert [row.answer_timing for row in records] == [
+                normalize_answer_timing(answer["answer_timing"]) for answer in answers
+            ]
+            assert records[0].answered_at == records[1].answered_at
+        answers[0]["answer_timing"]["last_answer_seq"] += 1
+        with pytest.raises(practice_service.PracticeSubmissionConflictError):
+            await _submit_from_payload(factory, **payload)
+        assert await _count_rows(factory) == {"sessions": 1, "records": 2, "outbox": 2}
+
+    _run_case(_case)
 
 
 def test_concurrent_same_request_has_one_winner(monkeypatch):

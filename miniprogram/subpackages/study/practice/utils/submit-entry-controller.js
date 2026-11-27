@@ -55,6 +55,7 @@ function buildSubmissionContext(options, questions, classification, total) {
     completedQuestions: classification.completedQuestions,
     answerMap,
     questionTimeMap: options.getQuestionTimeMap(),
+    answerTimings: options.getAnswerTimings ? options.getAnswerTimings() : {},
     recommendationRequestId: options.getRecommendationRequestId() || null,
   })
   const session = options.buildSubmitSession({

@@ -917,3 +917,77 @@ class TestChinaDateAggregation:
         assert [item["answer_count"] for item in trend["items"]] == [0, 1, 1]
         assert [item["accuracy"] for item in trend["items"]] == [0.0, 100.0, 0.0]
         assert [item["answer_count"] for item in other["items"]] == [0, 0, 1]
+
+
+class TestAnswerTimingPersistence:
+    @pytest.mark.asyncio
+    async def test_timing_session_link_and_canonical_replay(self, isolated_db):
+        from sqlalchemy import func, select
+
+        from app.models.practice_record import PracticeRecord
+        from app.models.practice_session import PracticeSession
+        from app.models.task_outbox import TaskOutbox
+        from app.schemas.answer_timing import normalize_answer_timing
+        from app.services import practice_service as svc
+        from tests.test_services.test_practice_answer_timing import timing
+
+        uid, _, _, payload = await _seed_submission(isolated_db, ("A", "B"))
+        payload["answers"][0]["answer_timing"] = timing()
+        from app.core.time_utils import utcnow
+
+        payload["answers"][0]["used_time"] = 40
+        before = utcnow()
+        responses = []
+        for _ in range(2):
+            async with isolated_db.async_session() as db:
+                responses.append(await svc.batch_submit_answers(db, uid, **payload))
+        assert responses[0] == responses[1]
+        async with isolated_db.async_session() as db:
+            session = (await db.scalars(select(PracticeSession))).one()
+            rows = list(await db.scalars(select(PracticeRecord).order_by(PracticeRecord.id)))
+            assert len(rows) == 2
+            assert {row.practice_session_id for row in rows} == {session.id}
+            assert rows[0].answer_timing == normalize_answer_timing(timing())
+            assert rows[1].answer_timing is None
+            assert rows[0].answered_at == rows[1].answered_at
+            assert before <= rows[0].answered_at <= utcnow()
+            assert rows[0].used_time == 40
+            assert await db.scalar(select(func.count()).select_from(TaskOutbox)) == 2
+        payload["answers"][0]["answer_timing"]["last_answer_seq"] = 3
+        async with isolated_db.async_session() as db:
+            with pytest.raises(svc.PracticeSubmissionConflictError):
+                await svc.batch_submit_answers(db, uid, **payload)
+
+    @pytest.mark.asyncio
+    async def test_outbox_failure_rolls_back_timing_and_whole_session(self, isolated_db, monkeypatch):
+        from app.services import practice_service as svc
+        from app.services.practice import batch_submission_flow as flow
+        from tests.test_services.test_practice_answer_timing import timing
+
+        uid, _, _, payload = await _seed_submission(isolated_db)
+        payload["answers"][0]["answer_timing"] = timing()
+        original = flow.persist_practice_batch_records
+
+        async def fail_after_real_persistence(db, **kwargs):
+            persisted = await original(db, **kwargs)
+            assert persisted.records[0][0].answer_timing is not None
+            assert persisted.records[0][0].practice_session_id is not None
+            raise RuntimeError("after outbox")
+
+        monkeypatch.setattr(flow, "persist_practice_batch_records", fail_after_real_persistence)
+        async with isolated_db.async_session() as db:
+            with pytest.raises(RuntimeError, match="after outbox"):
+                await svc.batch_submit_answers(db, uid, **payload)
+        await _assert_no_submission(isolated_db)
+
+    @pytest.mark.asyncio
+    async def test_invalid_timing_fails_before_claim(self, isolated_db):
+        from app.services import practice_service as svc
+        from tests.test_services.test_practice_answer_timing import timing
+
+        uid, _, _, payload = await _seed_submission(isolated_db)
+        payload["answers"][0]["answer_timing"] = timing(first_answer_seq=0)
+        async with isolated_db.async_session() as db:
+            with pytest.raises(ValueError):
+                await svc.batch_submit_answers(db, uid, **payload)
+        await _assert_no_submission(isolated_db)
