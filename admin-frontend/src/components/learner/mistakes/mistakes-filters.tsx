@@ -9,6 +9,12 @@ import {
   WRONG_QUESTION_ERROR_TYPES,
   countActiveFilters,
 } from "@/lib/learner/mistakes";
+import { Button } from "@/components/ui/button";
+import { CustomSelect } from "@/components/ui/custom-select";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+
+const FIELD_CLASS =
+  "mt-1.5 h-10 w-full rounded-lg border border-border bg-card px-2.5 text-xs text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function MistakesFilters({
   filters,
@@ -35,75 +41,76 @@ export function MistakesFilters({
   };
 
   return (
-    <section className="rounded-[18px] border border-border bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
-          <SlidersHorizontal className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          筛选
-          {activeCount > 0 ? (
-            <span className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-medium text-accent-foreground">
-              {activeCount}
-            </span>
-          ) : null}
-        </h2>
+    <section className="border-t border-border/60 px-5 py-4 sm:px-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="flex flex-wrap items-baseline gap-2 text-[13px] font-semibold text-foreground">
+            筛选
+            {activeCount > 0 ? (
+              <span className="text-[11px] font-normal tabular-nums text-primary">{activeCount} 项生效</span>
+            ) : (
+              <span className="text-[11px] font-normal text-muted-foreground">按科目、错因、知识点与日期缩小范围</span>
+            )}
+          </h2>
+        </div>
         {activeCount > 0 ? (
-          <button
-            type="button"
-            onClick={onReset}
-            className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-[11px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
+          <Button type="button" variant="ghost" size="sm" className="whitespace-nowrap" onClick={onReset}>
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
-            重置筛选
-          </button>
-        ) : null}
+            重置
+          </Button>
+        ) : (
+          <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground/70" aria-hidden="true" />
+        )}
       </div>
-
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <label className="text-[11px] text-muted-foreground">
+        <label className="block text-[11px] text-muted-foreground">
           科目
-          <select
-            value={filters.subject_id ?? ""}
-            onChange={(event) => {
-              const value = Number(event.target.value);
+          <CustomSelect
+            className="mt-1.5"
+            value={filters.subject_id != null ? String(filters.subject_id) : ""}
+            onChange={(value) => {
+              const next = Number(value);
               onChange({
                 ...filters,
-                subject_id: Number.isInteger(value) && value > 0 ? value : undefined,
+                subject_id: Number.isInteger(next) && next > 0 ? next : undefined,
               });
             }}
-            className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-card px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="">全部科目</option>
-            {subjects.map(({ node, depth }) => (
-              <option key={node.subject_id} value={node.subject_id}>
-                {"— ".repeat(Math.min(depth, 2))}
-                {learnerSubjectLabel(node)}
-              </option>
-            ))}
-          </select>
+            placeholder="全部科目"
+            aria-label="筛选科目"
+            options={[
+              { value: "", label: "全部科目" },
+              ...subjects.map(({ node, depth }) => ({
+                value: String(node.subject_id),
+                label: `${"— ".repeat(Math.min(depth, 2))}${learnerSubjectLabel(node)}`,
+              })),
+            ]}
+          />
         </label>
 
-        <label className="text-[11px] text-muted-foreground">
+        <label className="block text-[11px] text-muted-foreground">
           错因
-          <select
+          <CustomSelect
+            className="mt-1.5"
             value={filters.error_type ?? ""}
-            onChange={(event) =>
+            onChange={(value) =>
               onChange({
                 ...filters,
-                error_type: event.target.value || undefined,
+                error_type: value || undefined,
               })
             }
-            className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-card px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="">全部错因</option>
-            {WRONG_QUESTION_ERROR_TYPES.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+            placeholder="全部错因"
+            aria-label="筛选错因"
+            options={[
+              { value: "", label: "全部错因" },
+              ...WRONG_QUESTION_ERROR_TYPES.map((item) => ({
+                value: item.value,
+                label: item.label,
+              })),
+            ]}
+          />
         </label>
 
-        <label className="text-[11px] text-muted-foreground">
+        <label className="block text-[11px] text-muted-foreground">
           知识点
           <input
             type="text"
@@ -114,39 +121,27 @@ export function MistakesFilters({
               if (event.key === "Enter") event.currentTarget.blur();
             }}
             placeholder="输入后回车筛选"
-            className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-card px-2.5 text-xs text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={`${FIELD_CLASS} placeholder:text-muted-foreground/60`}
           />
         </label>
 
-        <label className="text-[11px] text-muted-foreground">
-          加入日期起
-          <input
-            type="date"
-            value={filters.date_from ?? ""}
-            onChange={(event) =>
+        <div className="block text-[11px] text-muted-foreground sm:col-span-2">
+          加入日期
+          <DateRangePicker
+            className="mt-1.5 w-full sm:w-full"
+            dateLabel="错题加入日期"
+            from={filters.date_from ?? ""}
+            to={filters.date_to ?? ""}
+            placeholder="全部日期"
+            onChange={(range) =>
               onChange({
                 ...filters,
-                date_from: event.target.value || undefined,
+                date_from: range.from || undefined,
+                date_to: range.to || undefined,
               })
             }
-            className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-card px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
-        </label>
-
-        <label className="text-[11px] text-muted-foreground">
-          加入日期止
-          <input
-            type="date"
-            value={filters.date_to ?? ""}
-            onChange={(event) =>
-              onChange({
-                ...filters,
-                date_to: event.target.value || undefined,
-              })
-            }
-            className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-card px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </label>
+        </div>
       </div>
     </section>
   );
