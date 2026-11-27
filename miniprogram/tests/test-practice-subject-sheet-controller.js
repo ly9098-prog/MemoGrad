@@ -548,7 +548,7 @@ test('compiled sheet retains circular/one-page behavior, enabled grids, draft co
       assert.equal(byClass(activeCount, 'setting-check-icon').length, 1)
       assert.equal(activeMode.attr.bindtap, 'chooseMode')
       assert.equal(activeCount.attr.bindtap, 'setCount')
-      assert.equal(byClass(settings, 'hero-chevron-image').length, selectedMode === 'sequential' ? 1 : 2,
+      assert.equal(byClass(settings, 'hero-chevron-image').length, 2,
         'chapter mode starts from its diagnosis action instead of the generic hero button')
       assert.ok(byClass(settings, 'hero-chevron-image').every(icon => icon.attr.src === '/assets/icons/mobile-controls/chevron-right.svg'))
       assert.equal(byClass(settings, 'config-chevron')[0].attr.src, '/assets/icons/mobile-controls/chevron-down.svg')

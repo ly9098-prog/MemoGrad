@@ -113,25 +113,8 @@ launchKnowledgePoint: page._launchKnowledgePoint,
 })
 }
 
-async function startChapterPractice(page, detail) {
-if (!page._pageAlive || page.data.guestMode || page.data.selectedSubjectHasChildren || page.data.selectedMode !== 'sequential' ||
-page.data.started || page.data.loading || page.data.submitting) return
-const diagnosis = detail && detail.diagnosis
-const primary = diagnosis && diagnosis.primary
-if (!primary || !Number.isInteger(diagnosis.subjectId) || diagnosis.subjectId <= 0 ||
-!Number.isInteger(primary.knowledgePointId) || primary.knowledgePointId <= 0 ||
-diagnosis.subjectId !== Number(page.data.selectedSubjectId)) return
-page._clearLaunchOverridesForManualConfig()
-page._launchKnowledgePointId = primary.knowledgePointId
-const params = primary.routeParams || {}
-page._launchIncludeDescendants = params.include_descendants === true || Number(params.include_descendants) === 1
-page._launchAllowRepeat = true
-page._launchSource = 'knowledge_diagnosis'
-return page._startPracticeController().start()
-}
-
 function toggleSettings(page) {
 page.setData({ settingsExpanded: !page.data.settingsExpanded })
 }
 
-module.exports = { _applyFastLaunchPreset, _applyLaunchPreset, initDefaultSubject, _clearLaunchOverridesForManualConfig, _buildQuestionRequestParams, startChapterPractice, toggleSettings }
+module.exports = { _applyFastLaunchPreset, _applyLaunchPreset, initDefaultSubject, _clearLaunchOverridesForManualConfig, _buildQuestionRequestParams, toggleSettings }
