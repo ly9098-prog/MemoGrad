@@ -1,0 +1,82 @@
+{
+  "checked_at": "2026-11-28T16:06:31.848890+08:00",
+  "containers": {
+    "app": {
+      "image": "sha256:f22a717d7cced4f7ffcf2f0fb42bb9ccce6566b5b7b324021249b9a7fd7b5fd3",
+      "running": true,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    },
+    "worker": {
+      "image": "sha256:86bcd419baafff3297a9edd5aeb972aede4823e2feac06992a472e2de52c8680",
+      "running": true,
+      "restart_count": 0,
+      "oom_killed": false
+    },
+    "scheduler": {
+      "image": "sha256:47126c54ae19c0fffdc8df07e8e8944f7b6dc9a94b8f8481b60d33b26769aa4c",
+      "running": true,
+      "restart_count": 0,
+      "oom_killed": false
+    },
+    "admin": {
+      "image": "sha256:511cc138e6576b4cc14062519af2f2e3b5d316673e792c880568d09f26940176",
+      "running": true,
+      "restart_count": 0,
+      "oom_killed": false
+    },
+    "web": {
+      "image": "sha256:0ec6016fd28c5218e6bd9ae3cf7d3ab6c677352650ee703da655560f8e3ec9a3",
+      "running": true,
+      "restart_count": 0,
+      "oom_killed": false
+    },
+    "nginx": {
+      "image": "sha256:516475cc129da42866742567714ddc681e5eed7b9ee0b9e9c015e464b4221a00",
+      "running": true,
+      "restart_count": 0,
+      "oom_killed": false
+    },
+    "postgres": {
+      "image": "sha256:a20a57d7aa5217a6af0a391ccf69f4a8512406d6c14be08132f801468cc3cc62",
+      "running": true,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    },
+    "redis": {
+      "image": "sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2",
+      "running": true,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    }
+  },
+  "log_error_matches": {
+    "app": 0,
+    "worker": 0,
+    "scheduler": 0,
+    "admin": 0,
+    "web": 0
+  },
+  "protected_hashes": {
+    "backend/.env": "ea09515210675891c476481199be5d4819e5a344fc5cd129fffeb2f10374f064",
+    "deploy/docker-compose.prod.yml": "b2243fc3066eb3cd51a44765e4048039616643f1472294909e0a90a9ef460b3b",
+    "deploy/scripts/deploy.sh": "73ce106d87a2a8ed80fb8056c315f3a93f0315ff9765bea06bb036ee0a1cc3f0",
+    "deploy/nginx/nginx.conf.template": "9a491d53564160ca3f1cfd3add71fcd359cd2f0adaa10b3c2aa2506195e795ef"
+  },
+  "database": [
+    "v30_admin_mini_binding",
+    "0",
+    "f|3",
+    "p|1",
+    "u|1",
+    "admin_mini_binding_requests_code_digest_key",
+    "admin_mini_binding_requests_pkey",
+    "ix_admin_mini_binding_owner_state"
+  ],
+  "rollback_script_syntax": "passed",
+  "build_cache_cleaned": false,
+  "production_revision": "21e78da8"
+}

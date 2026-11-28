@@ -1,6 +1,6 @@
 # 管理员 Web 与小程序学习账号双端确认
 
-日期：2026-11-28，Asia/Shanghai。本轮是用户指定的新方案重新实施；本地实现与生产发布分开验收。实现及审查修复已提交为 `21e78da8`。生产发布在前端构建阶段因主机无响应中断，尚未执行生产迁移或替换业务容器，新开关保持关闭，详情见下方发布记录。
+日期：2026-11-28，Asia/Shanghai。本轮是用户指定的新方案重新实施；本地实现与生产发布分开验收。实现及审查修复已提交为 `21e78da8`，SSH 恢复后于当天 16:06 完成 Web/后端生产发布及验收，数据库为唯一 head `v30_admin_mini_binding`。小程序正式版尚未发布验收，两个新开关继续关闭；真实微信双端绑定仍待验收。下方保留此前中断历史及恢复发布证据。
 
 ## 流程与边界
 
@@ -44,7 +44,7 @@ Web 控制器位于 `admin-frontend/src/components/profile/use-admin-mini-bindin
 2. 在开发者工具和真实微信体验版验收未登录恢复、明确拒绝、双端确认、撤销、冲突、到期、重新登录角色更新及窄屏界面。小程序个人主体码 API 未经账号能力实测，本次 `qr_code=null`，完整流程使用手动短码；不宣称扫码可用。
 3. 发布含新确认页的小程序正式版本，核验正式页面路径可达与请求 API 域名。完成正式版闭环后，再在后端启用 `ADMIN_MINI_BINDING_ENABLED=true` 和 `ADMIN_MINI_BINDING_CLIENT_READY=true`。无需设置 `WECHAT_WEB_ENABLED=true`，但现有小程序 AppID/Secret 必须有效。
 4. 回退先关闭两个开关，保留学习身份、正式关联和审计。优先回退应用镜像，保留 v30 请求表；若需要降级迁移，确认备份后回到 v29，仅丢弃本轮短时请求，学习用户、微信身份、UnionID 映射及正式关系不受影响。
-5. 不清理 Docker、Next 或 npm 构建缓存。本轮未变更生产环境、未发布小程序；真实微信、PostgreSQL/Redis 组合验收不由模拟数据替代。
+5. 不清理 Docker、Next 或 npm 构建缓存。Web/后端已发布，未发布小程序；恢复库真实 PostgreSQL 迁移回环及生产 PostgreSQL/Redis 就绪检查通过，真实微信绑定、并发锁及完整跨存储业务流程仍需单独验收，不由模拟数据替代。
 
 ## 本地验证记录
 
@@ -56,12 +56,23 @@ Web 控制器位于 `admin-frontend/src/components/profile/use-admin-mini-bindin
 - 小程序决策在取得请求锁后、锁定调用者学习账号前核对固定目标，其他学习用户直接返回 409，不再产生固定用户 → 另一用户的交叉锁顺序。同意和拒绝均受此约束。已在线核对 [PostgreSQL 15 显式锁文档](https://www.postgresql.org/docs/15/explicit-locking.html) 关于统一多对象加锁顺序的说明；本轮以调用链守卫验证错误目标不会获取第二个用户锁，未替代真实 PostgreSQL 并发测试。
 - 小程序返回前台时合并状态补读；旧查询、同意/拒绝或微信登录回调结束后只补发一次查询，恢复当前状态与倒计时，不重放一次性微信 code。卸载后取消补读，补读失败保留显式重试入口。
 - 修复前新增的 10 个后端回归和 4 个小程序生命周期场景均复现失败；修复后后端绑定专项 41 项、OAuth/路由/注销/依赖方向回归 59 项通过。小程序专项 15 项，登录恢复、API 合约/依赖、包体及页面预算检查另 67 项通过。首页此前新增入口造成的 3 行预算超限通过整理简短状态对象修正，未提高预算。
-- Ruff 检查与格式检查、修改业务模块 300/50 预算、JS 语法及 `git diff --check` 通过。未提交、部署、启用生产开关或清理构建缓存；真实微信与 PostgreSQL/Redis 组合验收仍待完成。
+- Ruff 检查与格式检查、修改业务模块 300/50 预算、JS 语法及 `git diff --check` 通过。此处为代码审查完成时的历史记录；后续提交及生产发布见下文，生产开关未启用、构建缓存未清理。
 
-## 生产发布中断记录（2026-11-28，Asia/Shanghai）
+## 生产发布中断历史（2026-11-28，Asia/Shanghai；已恢复发布）
 
 - 用户授权提交并更新生产。实现提交 `21e78da8`；发布前生产 revision 为 `31391b83`，schema 为 `v29_wechat_union_binding`，八个业务容器正常，主机 3.6 GiB 内存、无 swap、可用约 1.2 GiB，磁盘剩余 8.2 GiB。
 - 已备份 PostgreSQL、Redis、变更前源码、配置摘要和五个应用镜像。证据目录 `/data/backups/admin-mini-21e78da8-20261128/`；PostgreSQL SHA256 `cd97a2e4dc19c278e6a11708f74d7b118da29df593559fe920b8ff16012984ca`，Redis SHA256 `7164482cec92dfe1dd178473d7717a31f88a2c089ee5f888f03cdff448d9e5f6`。完整 PostgreSQL 备份已恢复至独立库 `adminmini_restore_21e78da8`，v29、13 个用户、13 个身份及 1 个关联可读。
 - 只同步本次 18 个运行/迁移/Compose 文件；未覆盖生产 `.env`、证书或密钥。配置解析确认两个新开关均为 false。后端三个镜像构建完成；前端最后可见日志为编译成功、开始 TypeScript 检查。
 - 随后 SSH 连接中断；多次重连均在 banner exchange 超时，公网 health 在 TLS 握手超时，通用外网探测正常。疑似构建资源压力，尚未取得主机日志确认。不能将本轮报告为部署成功。生产数据库迁移、业务容器替换、Nginx reload 和 `.deploy-revision` 更新尚未执行；未清理任何构建缓存。
 - 需通过云控制台恢复主机访问并检查本次构建进程和资源状态，优先恢复旧版服务。后续构建应限制资源或在服务器外完成；再执行静态资源保留、恢复库迁移演练、显式生产迁移及容器更新、健康与配置验收。旧镜像标签为 `deploy-{app,worker,scheduler,admin,web}:before-adminmini-21e78da8-20261128`。本地状态证据：`docs/auth/evidence/admin-mini-release-2026-11-28/status.json`。
+
+## SSH 恢复后生产发布验收（2026-11-28 16:06，Asia/Shanghai）
+
+- 用户告知 SSH 已恢复后继续原授权发布。主机重启后旧版服务与公网健康恢复；未取得上次失联的确定原因，不将旧 OOM 日志当作本次失联证据。复用已完成的三个后端镜像，前端使用 `pa-rounded-bounded` 构建器，硬限 1.75 GiB、Node 堆 768 MiB，执行 `next build --webpack` 成功。两个站点复用同一构建产物，BUILD_ID 为 `PJ3P1Co_IJDjiszAXJyFR`。仅在证据目录生成临时 Dockerfile，仓库 Dockerfile 未变更；未清理构建缓存。
+- 恢复库 `adminmini_restore_21e78da8` 完成 v29 → v30 → v29 → v30，87 张既有表逐表行数与内容 SHA256 全部保持。随后用新 app 镜像显式升级生产到唯一 head `v30_admin_mini_binding`；13 个用户、13 个身份及 1 个既有正式绑定的行数与内容摘要保持。新表三条外键、主键、短码唯一约束及 owner/state 索引核对通过，当前请求表为 0 行。
+- 18 个发布文件与本地提交 SHA256 一致；三个后端镜像内 14 个发布文件逐一匹配。两个前端均有 46 条页面路由，同源 API 配置通过。生产 `.env`、deploy.sh 和 Nginx 模板摘要保持不变；Compose 与本次提交一致，现有 `GUNICORN_WORKERS=1` 保持。
+- 保留旧静态资源后以 `up -d --no-deps --no-build app worker scheduler admin web` 替换五个应用容器，Nginx 语法检查及 reload 通过。未重建 PostgreSQL/Redis，未执行 compose down 或删除卷。八个业务容器运行正常、restart=0，app/PostgreSQL/Redis healthy，五个应用启动日志未发现 Traceback、AttributeError、ModuleNotFoundError、FATAL、CRITICAL 或 OOM。
+- 运行服务验收：`/health/live`、`/health/ready` 均 200，公网 API health 为 ok；Admin 绑定状态 200、enabled=false 且 no-store，关闭时发起请求返回预期 503；小程序 lookup/decision 无认证或使用 Admin token 均 401；网站微信能力仍为 false。验证使用仅进程内保留的 90 秒 Admin token，未输出或保存 token，未创建绑定请求或修改正式关系。
+- 公网 Admin `/profile`、`/login` 和用户 `/account`、`/security`、`/account/login` 均 200。两站各 172 个旧静态文件全部 HTTP 200 且 SHA256 与备份一致；页面引用的新版静态资源 Admin 27 个、用户端 26 个全部 200。
+- 全部验收通过后更新生产 `.deploy-revision=21e78da8`。最终镜像 ID、配置摘要、接口、迁移和静态资源结果已保存到本地 `docs/auth/evidence/admin-mini-release-2026-11-28/`，服务器完整证据及备份保留在 `/data/backups/admin-mini-21e78da8-20261128/`。回退脚本 `rollback.sh` 已做语法检查，使用保留旧镜像恢复应用并保留兼容的 v30 表；未实际执行回退。
+- 当前交付范围是 Web/后端更新。`ADMIN_MINI_BINDING_ENABLED=false`、`ADMIN_MINI_BINDING_CLIENT_READY=false`，小程序正式版确认页及真实微信双端闭环仍待发布验收；个人中心保留入口并显示暂未开放，不能宣称真实微信绑定已可使用。隔离恢复库保留，未删除备份、用户数据或构建缓存。

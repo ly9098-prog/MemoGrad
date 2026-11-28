@@ -1,0 +1,12 @@
+time="2026-11-28T16:03:29+08:00" level=warning msg="volume \"deploy_question_assets_data\" already exists but was not created by Docker Compose. Use `external: true` to use an existing volume"
+ Container deploy-app-run-5853a2036a6c Creating
+ Container deploy-app-run-5853a2036a6c Created
+PRODUCTION_BEFORE {"app_user_admin_bindings": {"count": 1, "sha256": "a3f27f902519c4fe65515d03b795f0b05ed4e406426e0de273a22e84c0235bbc"}, "user_auth_identities": {"count": 13, "sha256": "71cec702cbdfde69518783a63bbf915f3bde497f6c1eb2f015331c6f2a0757dc"}, "users": {"count": 13, "sha256": "0b09d9270bc9ecbfb189df5fba03ee14ffad5f52a841ae561659ef581a7fc4cd"}}
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade v29_wechat_union_binding -> v30_admin_mini_binding, Persist administrator/miniprogram two-party association requests.
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+v30_admin_mini_binding (head)
+v30_admin_mini_binding (head)
+PRODUCTION_MIGRATION_OK {"app_user_admin_bindings": {"count": 1, "sha256": "a3f27f902519c4fe65515d03b795f0b05ed4e406426e0de273a22e84c0235bbc"}, "user_auth_identities": {"count": 13, "sha256": "71cec702cbdfde69518783a63bbf915f3bde497f6c1eb2f015331c6f2a0757dc"}, "users": {"count": 13, "sha256": "0b09d9270bc9ecbfb189df5fba03ee14ffad5f52a841ae561659ef581a7fc4cd"}}
