@@ -24,6 +24,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "user.security.password_reset_failed": "用户重置密码失败",
   "user_security.detail_view": "查看用户安全事件",
   "learning.practice_records.view": "查看用户答题记录",
+  "learning.practice_groups.view": "查看用户答题分组",
   "learning.practice_record.view": "查看单次答题明细",
   "learning.wrong_questions.view": "查看用户错题集",
   "learning.reviews.view": "查看用户复习记录",

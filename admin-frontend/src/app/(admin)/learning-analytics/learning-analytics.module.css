@@ -726,6 +726,166 @@
   flex-direction: column;
 }
 
+.practiceGroupList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.practiceGroup {
+  border-bottom: 1px solid var(--learn-line);
+}
+
+.practiceGroup:last-child {
+  border-bottom: 0;
+}
+
+.practiceGroupToggle {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto 1.25rem;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 12px 2px;
+  color: var(--learn-ink);
+  text-align: left;
+  transition: background-color 180ms var(--learn-ease);
+}
+
+.practiceGroupToggle:hover {
+  background: #ffffff9c;
+}
+
+.practiceGroupIndex {
+  color: var(--learn-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.practiceGroupMain {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.practiceGroupTitle {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.practiceGroupSub {
+  overflow: hidden;
+  color: var(--learn-muted);
+  font-size: 11px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.practiceGroupStats {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--learn-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.practiceGroupStats strong {
+  color: var(--learn-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.practiceGroupStats [data-tone="danger"] strong {
+  color: var(--learn-danger);
+}
+
+.practiceGroupChevron {
+  color: var(--learn-muted);
+  transition: transform 180ms var(--learn-ease);
+}
+
+.practiceGroupChevron[data-expanded="true"] {
+  transform: rotate(90deg);
+}
+
+.practiceGroupBody {
+  padding: 4px 0 12px 50px;
+}
+
+.groupRecordList {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--learn-line-strong);
+  padding-left: 18px;
+}
+
+.groupRecordList .record:first-child {
+  padding-top: 12px;
+}
+
+.clickableRecord {
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 180ms var(--learn-ease);
+}
+
+.clickableRecord:hover {
+  background: #ffffff9c;
+}
+
+.clickableRecord:focus-visible {
+  outline: 2px solid var(--learn-blue);
+  outline-offset: 3px;
+}
+
+.recordTools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.recordDetailHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--learn-blue);
+  white-space: nowrap;
+}
+
+.clickableTableRow {
+  cursor: pointer;
+  transition: background-color 180ms var(--learn-ease);
+}
+
+.clickableTableRow:hover {
+  background: #ffffff9c;
+}
+
+.tableDetailButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  color: var(--learn-blue);
+  font-size: 11px;
+}
+
+.compactReviewActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
 .record {
   padding: 16px 2px 18px;
   border-bottom: 1px solid var(--learn-line);
@@ -891,6 +1051,13 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+}
+
+.reviewTopActions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
 }
 
 .compactReviewQuestion {
@@ -1154,6 +1321,35 @@
   }
 
   .recordFoot > .recordAction {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .practiceGroupToggle {
+    grid-template-columns: 1.75rem minmax(0, 1fr) 1rem;
+    gap: 10px;
+  }
+
+  .practiceGroupStats {
+    grid-column: 2 / 4;
+    justify-content: flex-start;
+    margin-top: 2px;
+  }
+
+  .practiceGroupChevron {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .practiceGroupBody {
+    padding-left: 0;
+  }
+
+  .groupRecordList {
+    padding-left: 12px;
+  }
+
+  .recordTools {
     width: 100%;
     margin-left: 0;
   }

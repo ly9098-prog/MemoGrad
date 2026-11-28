@@ -5,11 +5,34 @@ export type LearningDateRange = {
   to: string;
 };
 
+export type LearningDatePreset = {
+  label: string;
+  from: string;
+  to: string;
+};
+
 export function defaultLearningDateRange(nowMs = Date.now()): LearningDateRange {
   return {
     from: chinaDateString(-29, nowMs),
     to: chinaDateString(0, nowMs),
   };
+}
+
+export function learningDatePresets(nowMs = Date.now()): LearningDatePreset[] {
+  const today = chinaDateString(0, nowMs);
+  return [
+    { label: "今日", from: today, to: today },
+    {
+      label: "近七日",
+      from: chinaDateString(-6, nowMs),
+      to: today,
+    },
+    {
+      label: "近30日",
+      from: chinaDateString(-29, nowMs),
+      to: today,
+    },
+  ];
 }
 
 export function learningRangeQuery(range: LearningDateRange) {
@@ -56,22 +79,64 @@ export function learningPracticeQuery({
   };
 }
 
+export function learningPracticeGroupsQuery({
+  page,
+  pageSize,
+  range,
+  subjectId,
+  mode,
+  correctness,
+}: {
+  page: number;
+  pageSize: number;
+  range: LearningDateRange;
+  subjectId: string;
+  mode: string;
+  correctness: string;
+}) {
+  return {
+    ...learningPracticeQuery({
+      page,
+      pageSize,
+      range,
+      subjectId,
+      mode,
+      correctness,
+    }),
+  };
+}
+
+export function learningPracticeGroupRecordsQuery(groupKey: string) {
+  return {
+    page: 1,
+    page_size: 100,
+    group_key: groupKey,
+  };
+}
+
 export function learningWrongQuery({
   page,
   pageSize,
   status,
   subjectId,
+  range,
+  frequency,
 }: {
   page: number;
   pageSize: number;
   status: string;
   subjectId: string;
+  range?: LearningDateRange;
+  frequency?: string;
 }) {
   return {
     page,
     page_size: pageSize,
     wrong_status: status,
     subject_id: positiveLearningId(subjectId),
+    date_from: range?.from || undefined,
+    date_to: range?.to || undefined,
+    frequency: frequency && frequency !== "all" ? frequency : undefined,
   };
 }
 

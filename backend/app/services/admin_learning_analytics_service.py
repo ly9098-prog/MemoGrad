@@ -7,6 +7,7 @@ from app.services.admin_learning_analytics_common import (
 from app.services.admin_learning_analytics_overview import get_learning_overview
 from app.services.admin_learning_analytics_records import (
     get_practice_record,
+    list_practice_groups,
     list_practice_records,
     list_wrong_questions,
 )
@@ -23,6 +24,7 @@ __all__ = [
     "get_practice_record",
     "list_learning_subjects",
     "list_learning_users",
+    "list_practice_groups",
     "list_practice_records",
     "list_wrong_questions",
     "normalize_learning_range",

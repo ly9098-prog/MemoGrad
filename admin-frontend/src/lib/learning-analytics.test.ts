@@ -4,8 +4,11 @@ import {
   formatDuration,
   formatPercent,
   learningClientLabel,
+  learningDatePresets,
   learningDateRangeLabel,
   learningErrorTypeLabel,
+  learningPracticeGroupRecordsQuery,
+  learningPracticeGroupsQuery,
   learningPracticeModeLabel,
   learningPracticeQuery,
   learningProjectionStateLabel,
@@ -17,7 +20,8 @@ import {
 
 describe("learning analytics formatting", () => {
   it("uses an inclusive 30-day China calendar window", () => {
-    const range = defaultLearningDateRange(Date.parse("2026-11-28T04:00:00Z"));
+    const now = Date.parse("2026-11-28T04:00:00Z");
+    const range = defaultLearningDateRange(now);
     expect(range).toEqual({ from: "2026-10-30", to: "2026-11-28" });
     expect(learningRangeQuery(range)).toEqual({
       from: "2026-10-29T16:00:00.000Z",
@@ -25,6 +29,11 @@ describe("learning analytics formatting", () => {
     });
     expect(learningDateRangeLabel(range)).toBe("2026-10-30 至 2026-11-28");
     expect(learningDateRangeLabel({ from: "", to: "" })).toBe("最近 30 天（默认）");
+    expect(learningDatePresets(now)).toEqual([
+      { label: "今日", from: "2026-11-28", to: "2026-11-28" },
+      { label: "近七日", from: "2026-11-22", to: "2026-11-28" },
+      { label: "近30日", from: "2026-10-30", to: "2026-11-28" },
+    ]);
   });
 
   it("keeps missing percentages and valid zero durations distinct", () => {
@@ -80,11 +89,35 @@ describe("learning analytics formatting", () => {
       pageSize: 20,
       status: "removed",
       subjectId: "9",
+      range: { from: "2026-11-01", to: "2026-11-28" },
+      frequency: "high",
     })).toEqual({
       page: 1,
       page_size: 20,
       wrong_status: "removed",
       subject_id: 9,
+      date_from: "2026-11-01",
+      date_to: "2026-11-28",
+      frequency: "high",
+    });
+    expect(learningPracticeGroupsQuery({
+      page: 1,
+      pageSize: 20,
+      range,
+      subjectId: "7",
+      mode: "random",
+      correctness: "correct",
+    })).toMatchObject({
+      page: 1,
+      page_size: 20,
+      subject_id: 7,
+      mode: "random",
+      is_correct: true,
+    });
+    expect(learningPracticeGroupRecordsQuery("session:12")).toEqual({
+      page: 1,
+      page_size: 100,
+      group_key: "session:12",
     });
   });
 });

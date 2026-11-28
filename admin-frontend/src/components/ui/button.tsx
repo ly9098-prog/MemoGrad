@@ -38,9 +38,18 @@ export const buttonVariants = cva(
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
   VariantProps<typeof buttonVariants> & {
     children?: ReactNode;
+    /** Disable pointer press scaling for controls whose bounds anchor a portal. */
+    disablePressMotion?: boolean;
   };
 
-export function Button({ className, variant, size, children, ...props }: ButtonProps) {
+export function Button({
+  className,
+  variant,
+  size,
+  children,
+  disablePressMotion = false,
+  ...props
+}: ButtonProps) {
   return (
     <button
       data-slot="button"
@@ -48,17 +57,19 @@ export function Button({ className, variant, size, children, ...props }: ButtonP
       data-size={size ?? "md"}
       className={cn(buttonVariants({ variant, size }), className)}
       {...props}
-      {...springPressHandlers({
-        onPointerDown: props.onPointerDown,
-        onPointerUp: props.onPointerUp,
-        onPointerCancel: props.onPointerCancel,
-        onPointerLeave: props.onPointerLeave,
-        onLostPointerCapture: props.onLostPointerCapture,
-        onKeyDown: props.onKeyDown,
-        onKeyUp: props.onKeyUp,
-        onBlur: props.onBlur,
-        onClickCapture: props.onClickCapture,
-      })}
+      {...(disablePressMotion
+        ? {}
+        : springPressHandlers({
+            onPointerDown: props.onPointerDown,
+            onPointerUp: props.onPointerUp,
+            onPointerCancel: props.onPointerCancel,
+            onPointerLeave: props.onPointerLeave,
+            onLostPointerCapture: props.onLostPointerCapture,
+            onKeyDown: props.onKeyDown,
+            onKeyUp: props.onKeyUp,
+            onBlur: props.onBlur,
+            onClickCapture: props.onClickCapture,
+          }))}
     >
       {children}
     </button>
