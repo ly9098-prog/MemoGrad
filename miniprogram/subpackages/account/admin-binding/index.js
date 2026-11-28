@@ -18,7 +18,7 @@ function safeMessage(error) {
   if (status === 403) return '当前微信与学习账号不一致，请重新登录'
   if (status === 409) {
     const message = api.getErrorMessage(error)
-    const allowed = ['Web 有未结束的练习或计时，请先完成或结束后再关联', 'Web 答题记录正在同步，请稍后再关联',
+    const allowed = ['账号的 AI 诊断正在生成，请完成后再关联', 'Web 有未结束的练习或计时，请先完成或结束后再关联', 'Web 答题记录正在同步，请稍后再关联',
       '小程序记录正在同步，请稍后再关联', '请更新小程序后再确认用户账号关联', '请更新小程序并阅读账号统一说明后再确认', '两端已有同类登录方式或重叠的学习状态，不能覆盖，请先核对账号',
       'Web 账号有暂不支持迁移的数据或任务，请联系支持处理后再关联', 'Web 安全验证已失效，请重新发起关联']
     return allowed.includes(message) ? message : '关联请求已变化，请核对 Web 状态，必要时重新生成关联码'

@@ -207,36 +207,40 @@ async def decide(db, user_id, locator, code, agree, payload):
         await db.commit()
         return view(row)
     counts = await merge.plan(db, source.id, target.id)
-    try:
-        if source.id != target.id:
-            await merge.apply(db, source, target, counts)
-        row.user_id = target.id
-        row.mini_context = {
-            "account": {"id": target.id, "nickname": target.nickname or "学习账号"},
-            "identity_id": identity.id,
-            "migrated": counts,
-            "consent_version": "2026-11-29",
-        }
-        # Strict revocation fails closed; a DB failure can invalidate sessions but
-        # never partially transfer data or leave an old session usable.
-        for owner_id in sorted(owners):
-            await db.execute(
-                update(RefreshToken)
-                .where(
-                    RefreshToken.user_id == owner_id, RefreshToken.revoked_at.is_(None)
+    async with merge.quiet_diagnosis(owners):
+        try:
+            if source.id != target.id:
+                await merge.apply(db, source, target, counts)
+            row.user_id = target.id
+            row.mini_context = {
+                "account": {"id": target.id, "nickname": target.nickname or "学习账号"},
+                "identity_id": identity.id,
+                "migrated": counts,
+                "consent_version": "2026-11-29",
+            }
+            # Strict revocation fails closed; a DB failure can invalidate sessions but
+            # never partially transfer data or leave an old session usable.
+            for owner_id in sorted(owners):
+                await db.execute(
+                    update(RefreshToken)
+                    .where(
+                        RefreshToken.user_id == owner_id,
+                        RefreshToken.revoked_at.is_(None),
+                    )
+                    .values(revoked_at=utcnow())
                 )
-                .values(revoked_at=utcnow())
-            )
-            await set_user_nbf(owner_id)
-        if row.expires_at <= utcnow():
-            raise HTTPException(409, "关联请求已过期，请重新发起")
-        row.state, row.bound_at = "bound", utcnow()
-        await db.commit()
-    except IntegrityError as error:
-        await db.rollback()
-        raise HTTPException(
-            409, "数据状态发生冲突，账号未统一，请重新核对后发起"
-        ) from error
+                await set_user_nbf(owner_id)
+            if row.expires_at <= utcnow():
+                raise HTTPException(409, "关联请求已过期，请重新发起")
+            for owner_id in owners:
+                await cache.delete_strict(f"ai_diagnosis_job:v1:{owner_id}")
+            row.state, row.bound_at = "bound", utcnow()
+            await db.commit()
+        except IntegrityError as error:
+            await db.rollback()
+            raise HTTPException(
+                409, "数据状态发生冲突，账号未统一，请重新核对后发起"
+            ) from error
     # Invalidate after the database commit, so a fresh login cannot repopulate
     # the cache from the pre-merge transaction while the owner locks are held.
     for owner_id in owners:
