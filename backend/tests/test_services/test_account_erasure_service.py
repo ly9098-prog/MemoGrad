@@ -345,7 +345,11 @@ async def test_deletion_request_tombstones_openid_and_revokes_sessions(factory, 
         )
         uid = user.id
 
-        response = await auth_api.request_deletion(db=db, current_user=user)
+        response = await auth_api.request_deletion(
+            request=None,
+            db=db,
+            current_user=user,
+        )
 
         assert response.deleted_at > 0
         row = (await db.execute(select(User).where(User.id == uid))).scalar_one()

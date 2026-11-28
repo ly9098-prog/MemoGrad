@@ -15,6 +15,7 @@ from app.core.security import (
     set_user_nbf,
 )
 from app.core.time_utils import normalize_to_naive_utc, utcnow_aware
+from app.core.user_security_actions import UserSecurityAction
 from app.models.user import User
 from app.schemas.user import (
     DeletionResponse,
@@ -31,6 +32,11 @@ from app.services import (
     user_service,
 )
 from app.services.user_activity_service import record_user_activity
+from app.services.user_security_event_service import (
+    record_user_security_event,
+    record_user_security_event_once,
+    record_user_security_event_safely,
+)
 
 router = APIRouter(prefix=f"{API_V1_PREFIX}")
 MAX_AVATAR_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -64,6 +70,18 @@ async def login(
             detail="Authentication service temporarily unavailable",
         ) from exc
     if failures >= settings.USER_LOGIN_MAX_FAILURES:
+        await record_user_security_event_once(
+            throttle_key=rate_key,
+            ttl_sec=settings.USER_LOGIN_WINDOW_SEC,
+            action=UserSecurityAction.AUTH_BLOCKED,
+            actor_type="anonymous",
+            status="blocked",
+            severity="important",
+            client_source="miniprogram",
+            auth_provider="wechat",
+            reason_code="login_rate_limited",
+            request=request,
+        )
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="登录尝试过于频繁，请稍后重试",
@@ -73,6 +91,16 @@ async def login(
     try:
         token, expires_at, user = await user_service.wechat_login(db, data.code)
     except ValueError as e:
+        await record_user_security_event_safely(
+            action=UserSecurityAction.AUTH_FAILED,
+            actor_type="anonymous",
+            status="failed",
+            severity="normal",
+            client_source="miniprogram",
+            auth_provider="wechat",
+            reason_code="invalid_wechat_code",
+            request=request,
+        )
         try:
             await cache.increment_strict(rate_key, ttl=settings.USER_LOGIN_WINDOW_SEC)
         except CacheUnavailableError as cache_exc:
@@ -90,9 +118,27 @@ async def login(
             detail="Authentication service temporarily unavailable",
         ) from exc
 
-    refresh_token = await token_service.create_refresh_token(db, user.id)
-    await user_auth_service.record_consents(db, user.id, consent)
+    refresh_token = await token_service.stage_refresh_token(db, user.id)
+    await user_auth_service.record_consents(db, user.id, consent, commit=False)
     user_response = await user_service.get_user_response(db, user)
+    user_id = user.id
+    user_label = user.nickname
+    await record_user_security_event(
+        db,
+        action=UserSecurityAction.SESSION_ISSUED,
+        actor_type="user",
+        actor_user_id=user_id,
+        actor_label=user_label,
+        target_user_id=user_id,
+        target_label=user_label,
+        client_source="miniprogram",
+        auth_provider="wechat",
+        severity="low",
+        status="success",
+        request=request,
+        commit=False,
+    )
+    await db.commit()
     await record_user_activity(db, user, "miniprogram")
 
     return TokenResponse(
@@ -104,7 +150,11 @@ async def login(
 
 
 @router.post("/auth/refresh", response_model=TokenResponse)
-async def refresh(data: RefreshRequest, db: AsyncSession = Depends(get_db)):
+async def refresh(
+    data: RefreshRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
     token_record = await token_service.verify_refresh_token(db, data.refresh_token)
     if not token_record:
         raise HTTPException(status_code=401, detail="刷新令牌无效或已过期")
@@ -126,7 +176,8 @@ async def refresh(data: RefreshRequest, db: AsyncSession = Depends(get_db)):
     # the session then predates the logout and must not mint a fresh credential.
     nbf_before = await read_user_nbf(user.id)
 
-    # Rotate atomically: every refresh token can be consumed only once.
+    # Stage the rotation so it commits with the success event below. A failure
+    # before commit leaves the old token usable instead of stranding the client.
     try:
         new_refresh_token = await token_service.rotate_refresh_token(db, token_record)
     except ValueError:
@@ -145,6 +196,24 @@ async def refresh(data: RefreshRequest, db: AsyncSession = Depends(get_db)):
         user.id, expected_nbf=nbf_before
     )
     user_response = await user_service.get_user_response(db, user)
+    user_id = user.id
+    user_label = user.nickname
+    await record_user_security_event(
+        db,
+        action=UserSecurityAction.SESSION_REFRESHED,
+        actor_type="user",
+        actor_user_id=user_id,
+        actor_label=user_label,
+        target_user_id=user_id,
+        target_label=user_label,
+        client_source="miniprogram",
+        auth_provider="refresh",
+        severity="low",
+        status="success",
+        request=request,
+        commit=False,
+    )
+    await db.commit()
     await record_user_activity(db, user, "miniprogram")
 
     return TokenResponse(
@@ -210,6 +279,7 @@ async def upload_my_avatar(
 
 @router.post("/auth/logout", status_code=200)
 async def logout(
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -217,6 +287,21 @@ async def logout(
 
     The frontend should also clear local auth state after this call.
     """
+    await record_user_security_event(
+        db,
+        action=UserSecurityAction.SESSION_LOGOUT,
+        actor_type="user",
+        actor_user_id=current_user.id,
+        actor_label=current_user.nickname,
+        target_user_id=current_user.id,
+        target_label=current_user.nickname,
+        client_source="miniprogram",
+        auth_provider="session",
+        severity="low",
+        status="success",
+        request=request,
+        commit=False,
+    )
     await token_service.revoke_all_user_tokens(db, current_user.id)
     await set_user_nbf(current_user.id)
     return {"message": "已退出登录"}
@@ -224,6 +309,7 @@ async def logout(
 
 @router.post("/users/me/deletion-request", response_model=DeletionResponse)
 async def request_deletion(
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -252,6 +338,8 @@ async def request_deletion(
         raise HTTPException(status_code=400, detail="账号已注销")
 
     now = utcnow_aware()
+    user_id = current_user.id
+    user_label = current_user.nickname
     previous_avatar_url = current_user.avatar_url
     account_erasure_service.tombstone_cancelled_user(current_user)
     if not current_user.is_banned:
@@ -259,6 +347,21 @@ async def request_deletion(
 
         await tombstone_user_identities(db, current_user.id)
     current_user.deleted_at = normalize_to_naive_utc(now)
+    await record_user_security_event(
+        db,
+        action=UserSecurityAction.ACCOUNT_DELETION_REQUESTED,
+        actor_type="user",
+        actor_user_id=user_id,
+        actor_label=user_label,
+        target_user_id=user_id,
+        target_label=user_label,
+        client_source="miniprogram",
+        auth_provider="session",
+        severity="important",
+        status="success",
+        request=request,
+        commit=False,
+    )
     await db.commit()
 
     # Profile media is account-scoped.  Remove it after the database state is

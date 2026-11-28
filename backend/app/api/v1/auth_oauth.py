@@ -15,6 +15,7 @@ from app.core.security import (
     issue_user_token,
     read_user_nbf,
 )
+from app.core.user_security_actions import UserSecurityAction
 from app.core.user_web_auth import (
     USER_REFRESH_COOKIE_KEY,
     _secure,
@@ -35,6 +36,10 @@ from app.services import (
     user_service,
 )
 from app.services.user_activity_service import record_user_activity
+from app.services.user_security_event_service import (
+    record_user_security_event,
+    record_user_security_event_safely,
+)
 
 router = APIRouter(prefix=API_V1_PREFIX)
 _STATE_COOKIE = "github_oauth_state"
@@ -188,6 +193,16 @@ async def github_callback(
     if not state or not hmac.compare_digest(
         state, request.cookies.get(_STATE_COOKIE, "")
     ):
+        await record_user_security_event_safely(
+            action=UserSecurityAction.AUTH_FAILED,
+            actor_type="anonymous",
+            status="failed",
+            severity="normal",
+            client_source="web",
+            auth_provider="github",
+            reason_code="oauth_state_invalid",
+            request=request,
+        )
         return _redirect_error("github_failed")
     mode = None
     try:
@@ -199,12 +214,32 @@ async def github_callback(
             code, code_verifier=str(context["code_verifier"])
         )
     except github_oauth_service.GithubOAuthError:
+        await record_user_security_event_safely(
+            action=UserSecurityAction.AUTH_FAILED,
+            actor_type="anonymous",
+            status="failed",
+            severity="normal",
+            client_source="web",
+            auth_provider="github",
+            reason_code="oauth_exchange_failed",
+            request=request,
+        )
         return _redirect_error("github_failed", mode)
     try:
         user, identity = await github_identity_service.resolve_github_identity(
             db, context, data
         )
     except github_identity_service.GithubIdentityError as exc:
+        await record_user_security_event_safely(
+            action=UserSecurityAction.AUTH_FAILED,
+            actor_type="anonymous",
+            status="failed",
+            severity="normal",
+            client_source="web",
+            auth_provider="github",
+            reason_code="identity_resolution_failed",
+            request=request,
+        )
         return _redirect_error(str(exc), mode)
     step_up = context.get("mode") == "step_up"
     target = _safe_return_to(str(context.get("return_to") or "/"))
@@ -225,7 +260,13 @@ async def github_callback(
             max_age=300,
         )
     else:
-        await user_auth_service.issue_web_session(db, user, response, request)
+        await user_auth_service.issue_web_session(
+            db,
+            user,
+            response,
+            request,
+            auth_provider="github",
+        )
     return response
 
 
@@ -238,18 +279,60 @@ async def refresh_web_session(
     enforce_trusted_browser_origin(request, settings.USER_WEB_BASE_URL)
     raw = request.cookies.get(USER_REFRESH_COOKIE_KEY)
     if not raw:
+        await record_user_security_event_safely(
+            action=UserSecurityAction.SESSION_REFRESH_FAILED,
+            actor_type="anonymous",
+            status="failed",
+            severity="low",
+            client_source="web",
+            auth_provider="refresh",
+            reason_code="cookie_missing",
+            request=request,
+        )
         raise HTTPException(status_code=401, detail="登录状态已失效")
     token_record = await token_service.verify_refresh_token(db, raw)
     if token_record is None:
+        await record_user_security_event_safely(
+            action=UserSecurityAction.SESSION_REFRESH_FAILED,
+            actor_type="anonymous",
+            status="failed",
+            severity="low",
+            client_source="web",
+            auth_provider="refresh",
+            reason_code="token_invalid",
+            request=request,
+        )
         delete_user_refresh_cookie(response, request)
         raise HTTPException(status_code=401, detail="登录状态已失效")
     user = await db.get(User, token_record.user_id)
     if user is None:
+        await record_user_security_event_safely(
+            action=UserSecurityAction.SESSION_REFRESH_FAILED,
+            actor_type="anonymous",
+            status="failed",
+            severity="low",
+            client_source="web",
+            auth_provider="refresh",
+            reason_code="user_missing",
+            request=request,
+        )
         delete_user_refresh_cookie(response, request)
         raise HTTPException(status_code=401, detail="登录状态已失效")
     try:
         await identity_service.validate_identity_user(user)
     except identity_service.IdentityUnavailableError as exc:
+        await record_user_security_event_safely(
+            action=UserSecurityAction.SESSION_REFRESH_FAILED,
+            actor_type="user",
+            actor_user_id=user.id,
+            target_user_id=user.id,
+            status="failed",
+            severity="normal",
+            client_source="web",
+            auth_provider="refresh",
+            reason_code="account_unavailable",
+            request=request,
+        )
         await token_service.revoke_all_user_tokens(db, user.id)
         delete_user_refresh_cookie(response, request)
         raise HTTPException(status_code=401, detail=str(exc)) from exc
@@ -257,13 +340,53 @@ async def refresh_web_session(
     try:
         new_refresh_token = await token_service.rotate_refresh_token(db, token_record)
     except ValueError as exc:
+        await record_user_security_event_safely(
+            action=UserSecurityAction.SESSION_REFRESH_FAILED,
+            actor_type="user",
+            actor_user_id=user.id,
+            target_user_id=user.id,
+            status="failed",
+            severity="normal",
+            client_source="web",
+            auth_provider="refresh",
+            reason_code="token_reused",
+            request=request,
+        )
         raise HTTPException(status_code=401, detail="登录状态已失效") from exc
     if await read_user_nbf(user.id) != nbf_before:
+        await record_user_security_event_safely(
+            action=UserSecurityAction.SESSION_REFRESH_FAILED,
+            actor_type="user",
+            actor_user_id=user.id,
+            target_user_id=user.id,
+            status="blocked",
+            severity="important",
+            client_source="web",
+            auth_provider="refresh",
+            reason_code="session_invalidated",
+            request=request,
+        )
         await token_service.revoke_all_user_tokens(db, user.id)
         delete_user_refresh_cookie(response, request)
         raise HTTPException(status_code=401, detail="会话已失效，请重新登录")
     access_token, expires_at = await issue_user_token(user.id, expected_nbf=nbf_before)
     user_response = await user_service.get_user_response(db, user)
+    await record_user_security_event(
+        db,
+        action=UserSecurityAction.SESSION_REFRESHED,
+        actor_type="user",
+        actor_user_id=user.id,
+        actor_label=user.nickname,
+        target_user_id=user.id,
+        target_label=user.nickname,
+        client_source="web",
+        auth_provider="refresh",
+        severity="low",
+        status="success",
+        request=request,
+        commit=False,
+    )
+    await db.commit()
     await record_user_activity(db, user, "web")
     from app.core.user_web_auth import set_user_refresh_cookie
 
@@ -287,6 +410,19 @@ async def logout_web_session(
     if raw:
         token_record = await token_service.verify_refresh_token(db, raw)
         if token_record:
+            await record_user_security_event(
+                db,
+                action=UserSecurityAction.SESSION_LOGOUT,
+                actor_type="user",
+                actor_user_id=token_record.user_id,
+                target_user_id=token_record.user_id,
+                client_source="web",
+                auth_provider="refresh",
+                severity="low",
+                status="success",
+                request=request,
+                commit=False,
+            )
             await user_auth_service.invalidate_user_sessions(db, token_record.user_id)
     delete_user_refresh_cookie(response, request)
     return {"status": "ok"}

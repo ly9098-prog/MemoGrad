@@ -340,6 +340,7 @@
   min-width: 0;
   min-height: 0;
   flex: 1;
+  overflow-x: clip;
   overflow-y: auto;
   margin: 0;
   border: 0;

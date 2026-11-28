@@ -16,8 +16,9 @@ from __future__ import annotations
 import hashlib
 import inspect
 import json
+from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Iterable
+from typing import Any, Iterable
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,6 +31,31 @@ from app.models.question import Question
 from app.models.question_knowledge_point import QuestionKnowledgePoint
 from app.models.syllabus import SyllabusKnowledgePoint
 from app.services import syllabus_service
+
+
+@dataclass(frozen=True)
+class QuestionRevisionView:
+    """Typed immutable revision projection shared by learning read models."""
+
+    question_id: int
+    question_version_id: int
+    version: int
+    subject_id: int | None
+    subject_ref: Subject | None
+    question_type: str
+    content: Any
+    options: Any
+    answer: Any
+    analysis: Any
+    difficulty: int
+    image_url: Any
+    is_active: bool
+    source: Any
+    source_type: Any
+    source_file: Any
+    raw_content: Any
+    year: Any
+    state_hash: Any
 
 
 def _canonical_state_payload(
@@ -368,7 +394,7 @@ async def require_current_question_revisions(
 async def load_revision_views(
     db: AsyncSession,
     revision_ids: Iterable[int],
-) -> dict[int, SimpleNamespace]:
+) -> dict[int, QuestionRevisionView]:
     """Load immutable revision views keyed by revision id."""
     ids = list(dict.fromkeys(int(v) for v in revision_ids if v))
     if not ids:
@@ -378,10 +404,9 @@ async def load_revision_views(
         .outerjoin(Subject, Subject.id == QuestionVersion.subject_id)
         .where(QuestionVersion.id.in_(ids))
     )
-    result: dict[int, SimpleNamespace] = {}
+    result: dict[int, QuestionRevisionView] = {}
     for revision, subject in rows.all():
-        result[int(revision.id)] = SimpleNamespace(
-            id=int(revision.question_id),
+        result[int(revision.id)] = QuestionRevisionView(
             question_id=int(revision.question_id),
             question_version_id=int(revision.id),
             version=int(revision.version),
