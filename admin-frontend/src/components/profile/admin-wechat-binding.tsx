@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SliderCaptcha } from "@/components/security/slider-captcha";
 import { ProfileRow, ProfileRows, ProfileSection } from "./personal-center";
@@ -13,6 +14,7 @@ export function AdminWechatBinding() {
   const [editing, setEditing] = useState(false);
   const [password, setPassword] = useState("");
   const [copied, setCopied] = useState(false);
+  const triggerRef = useRef<HTMLSpanElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
   const waiting = activeRequest(pending);
   const confirmed = pending?.state === "mini_confirmed";
@@ -43,8 +45,8 @@ export function AdminWechatBinding() {
       {!status ? <p className={styles.paneDescription} role="status">正在读取关联状态…</p> : <>
         <ProfileRows><ProfileRow label="关联状态"><div className={styles.valueWithAction}>
           <span>{status.account ? `${status.account.nickname} · 学习账号 #${status.account.id}` : "尚未关联微信小程序账号"}</span>
-          {!waiting && !editing ? <Button type="button" variant="secondary" disabled={busy || (!status.account && !status.enabled)}
-            onClick={() => { setEditing(true); setCopied(false); }}>{status.account ? "解除关联" : "绑定微信"}</Button> : null}
+          <span ref={triggerRef}>{!waiting && (!editing || !status.account) ? <Button type="button" variant="secondary" disabled={busy || (!status.account && !status.enabled)}
+            onClick={() => { setEditing(true); setCopied(false); }}>{status.account ? "解除关联" : "绑定微信"}</Button> : null}</span>
         </div></ProfileRow></ProfileRows>
         {!status.enabled ? <p className={styles.paneDescription}>小程序关联确认暂未开放，支持此功能的版本发布后即可使用。已有的关联仍可解除。</p> : null}
         <p className={styles.paneDescription}>关联本人的学习账号，即可在小程序使用当前管理员权限，学习记录保留。</p>
@@ -72,11 +74,15 @@ export function AdminWechatBinding() {
         {pending?.state === "cancelled" || pending?.state === "expired" ? <p className={styles.formStatus} role="status">
           {pending.state === "expired" ? "请求已过期" : "本次请求已取消"}，可重新滑块验证生成关联码。
         </p> : null}
-        {editing && !waiting && !status.account ? <div className={styles.bindingRequest}>
-          <p className={styles.paneDescription}>完成滑块验证，即可生成 5 分钟内有效的关联码</p>
-          <SliderCaptcha purpose="bindmini" email="" scope="admin" endpointBase="/auth/wechat-binding/captcha/slider"
-            onVerified={(ticket) => void verified(ticket)} onCancel={() => setEditing(false)} />
-        </div> : null}
+        <Dialog open={editing && !waiting && !status.account} onOpenChange={setEditing}>
+          <DialogContent className={styles.bindingCaptchaDialog} overlayClassName={styles.bindingCaptchaOverlay} showCloseButton={false}
+            onCloseAutoFocus={(event) => { event.preventDefault(); triggerRef.current?.querySelector("button")?.focus(); }}>
+            <DialogTitle className="sr-only">完成安全验证</DialogTitle>
+            <DialogDescription className="sr-only">拖动滑块完成验证，即可生成 5 分钟内有效的关联码。</DialogDescription>
+            <SliderCaptcha purpose="bindmini" email="" scope="admin" endpointBase="/auth/wechat-binding/captcha/slider"
+              onVerified={(ticket) => void verified(ticket)} onCancel={() => setEditing(false)} />
+          </DialogContent>
+        </Dialog>
         {editing && !waiting && status.account ? <form onSubmit={submit} className={styles.securityForm}>
           <p className={styles.paneDescription}>解除后，小程序不再通过此关联获得管理员身份。微信登录、账号和学习记录会保留。</p>
           <label htmlFor="admin-mini-password">当前管理端密码

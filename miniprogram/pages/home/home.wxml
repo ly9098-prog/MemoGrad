@@ -282,6 +282,13 @@
 
   <motion-sheet show="{{showProfileSheet}}" label="编辑个人档案" corner-radius="{{28}}" background="#F7FAF8" layer="{{999}}" safe-area="{{false}}" dismissible="{{!profileSaving}}" bind:close="closeProfileSheet">
     <view class="profile-editor motion-sheet-panel" catchtap="noop">
+      <block wx:if="{{profileSessionExpired}}">
+        <text class="profile-editor-title">登录已失效</text>
+        <text class="profile-editor-caption" role="status">当前会话无法继续使用，请重新微信登录。账号与学习记录保留。</text>
+        <button class="profile-editor-apply" bindtap="reloginProfileSheet">重新登录并返回首页</button>
+        <button class="profile-editor-link-button" size="mini" bindtap="closeProfileSheet">暂不登录</button>
+      </block>
+      <block wx:else>
       <view class="profile-editor-head">
         <button class="profile-editor-avatar" size="mini" bindtap="chooseProfileAvatar" aria-label="从相册更换头像">
           <image wx:if="{{profileAvatarPreview}}" src="{{profileAvatarPreview}}" mode="aspectFill" />
@@ -304,6 +311,7 @@
         <button class="profile-editor-link-button" size="mini" bindtap="{{profileBindingError ? 'loadProfileBinding' : 'openAdminBinding'}}" disabled="{{profileSaving || (!profileBinding && !profileBindingError) || (profileBinding && (profileBinding.bound || !profileBinding.enabled))}}">{{profileBindingError ? '重试' : profileBinding && profileBinding.bound ? '已关联' : profileBinding && !profileBinding.enabled ? '未开放' : '关联'}}</button>
       </view>
       <button class="profile-editor-apply" bindtap="finishProfileEditing" disabled="{{profileSaving}}" loading="{{profileSaving}}">{{profileSaveState === 'error' ? '重试并应用' : '完成并应用'}}</button>
+      </block>
     </view>
   </motion-sheet>
 

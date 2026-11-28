@@ -228,3 +228,20 @@
   gap: 8px 16px;
   overflow-wrap: anywhere;
 }
+
+/* Matches the existing sign-in captcha dialog; Radix supplies modal focus and dismissal. */
+.bindingCaptchaDialog {
+  width: calc(100% - 32px);
+  max-width: 344px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+  color-scheme: light;
+}
+.bindingCaptchaOverlay {
+  background: rgb(3 10 16 / 88%);
+  -webkit-backdrop-filter: blur(16px) saturate(88%);
+  backdrop-filter: blur(16px) saturate(88%);
+}

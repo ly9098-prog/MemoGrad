@@ -1,0 +1,14 @@
+npm notice run admin-frontend@0.1.0 test
+npm notice run vitest run src/components/profile/personal-center.test.ts src/components/security/slider-captcha-geometry.test.ts
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /home/lmh/.codex/worktrees/web-wechat-unionid/postgraduate-ai/admin-frontend
+
+
+ Test Files  2 passed (2)
+      Tests  12 passed (12)
+   Start at  00:00:17
+   Duration  880ms (transform 385ms, setup 0ms, import 692ms, tests 79ms, environment 0ms)
+

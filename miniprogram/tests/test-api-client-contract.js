@@ -830,3 +830,23 @@ test('cancelling login before wx.login finishes does not create or persist a ses
     wx.login = originalLogin
   }
 })
+
+
+test('revoked refresh ends proactive renewal immediately without sleep or protected request', async () => {
+  reset(authed({ token_expires_at: Math.floor(Date.now() / 1000) + 60 }), {
+    routes: { 'POST /auth/refresh': { statusCode: 401, data: {}, header: {} } },
+  })
+  const originalSetTimeout = global.setTimeout
+  const delays = []
+  global.setTimeout = (callback, delay, ...args) => {
+    if (delay !== 1500) return originalSetTimeout(callback, delay, ...args)
+    delays.push(delay); callback(...args); return 0
+  }
+  try {
+    await assert.rejects(api.get('/auth/admin-binding/current'), error => error.code === 'AUTH_REQUIRED')
+    assert.deepEqual(delays, [])
+    assert.deepEqual(calls.requests.map(call => call.url), ['/auth/refresh'])
+    assert.equal(memory.has('token'), false)
+    assert.equal(calls.relaunches.length, 0)
+  } finally { global.setTimeout = originalSetTimeout }
+})
