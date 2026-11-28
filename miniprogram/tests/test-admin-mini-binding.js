@@ -396,3 +396,48 @@ test('automatic role renewal cannot overwrite the session with a different WeCha
   await assert.rejects(() => target.exports.wechatLogin({ expectedUserId: 7 }), /学习账号不一致/)
   assert.equal(writes, 0)
 })
+
+test('six-cell code confirms in one explicit action and updates the original session', async () => {
+  const f = fixture({ post: async (url, data) => url.endsWith('/lookup') ? structuredClone(preview)
+    : { ...structuredClone(preview), state: 'bound', status_token: 'b'.repeat(64) } })
+  f.page.onShow()
+  f.page.onCodeInput({ detail: { value: 'ab23cd' } })
+  assert.equal(f.page.data.codeReady, true)
+  assert.equal(f.page.data.codeSlots.join(''), 'AB23CD')
+  await Promise.all([f.page.bind(), f.page.bind()])
+  assert.equal(f.calls.filter(c => c.url.endsWith('/lookup')).length, 1)
+  assert.equal(f.calls.filter(c => c.url.endsWith('/decision')).length, 1)
+  assert.equal(f.page.data.request.state, 'bound')
+  assert.equal(f.page.data.sessionUpdated, true)
+  assert.equal(f.renewals, 1)
+  assert.equal(f.polls.size, 0)
+  f.page.onUnload()
+})
+
+test('opening a new short-code redirect only previews, without auto consent', async () => {
+  const f = fixture({}, { request: 'AB23CD' })
+  f.page.onShow()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(f.calls[0].data.locator, 'AB23CD')
+  assert.equal(f.wxLogins, 0)
+  f.page.onUnload()
+})
+
+test('direct confirmation completed in background resumes bound state and role update', async () => {
+  let complete
+  const f = fixture({ post: async (url) => url.endsWith('/lookup') ? structuredClone(preview)
+    : new Promise(resolve => { complete = resolve }) })
+  f.page.onShow()
+  f.page.onCodeInput({ detail: { value: 'AB23CD' } })
+  const operation = f.page.bind()
+  while (!complete) await new Promise(resolve => setImmediate(resolve))
+  f.page.onHide()
+  complete({ ...structuredClone(preview), state: 'bound', status_token: 'b'.repeat(64) })
+  await operation
+  assert.equal(f.renewals, 0)
+  f.page.onShow()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(f.page.data.request.state, 'bound')
+  assert.equal(f.renewals, 1)
+  f.page.onUnload()
+})
