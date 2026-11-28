@@ -1,0 +1,17 @@
+{
+  "destination": "D:\\workspace\\postgraduate-ai\\miniprogram",
+  "files": [
+    {
+      "file": "miniprogram/pages/home/home.wxml",
+      "sha256": "daed50a6812ca198eba87ba16ada7948df733135321f2f431f439ec2e35eb1b6",
+      "match": true
+    },
+    {
+      "file": "miniprogram/pages/home/profile-sheet.wxss",
+      "sha256": "1f076a61e0efe56f140c8236ce4825960633aaf8926885cc75c9edcb1bf1239f",
+      "match": true
+    }
+  ],
+  "deleted": false,
+  "baseline_conflicts": false
+}
