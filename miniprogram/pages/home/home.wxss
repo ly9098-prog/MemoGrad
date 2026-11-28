@@ -3276,3 +3276,14 @@ page { background: #FAFCFB; }
   max-height: calc(90vh - 28px);
   border-radius: 0; box-shadow: none; transform: none; animation: none;
 }
+.profile-admin-binding {
+  margin: 28rpx 0 0;
+  padding: 22rpx 16rpx;
+  min-height: 88rpx;
+  border-top: 1rpx solid #dce3dc;
+  border-radius: 0;
+  background: transparent;
+  color: #245744;
+  font-size: 28rpx;
+  line-height: 1.5;
+}

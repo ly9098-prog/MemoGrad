@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.log_context import get_trace_headers
 from app.core.security import issue_user_token
+from app.core.wechat_redaction import install_wechat_http_redaction
 from app.models.admin import AdminUser, Permission, Role, RolePermission
 from app.models.app_user_admin_binding import AppUserAdminBinding
 from app.models.user import User
@@ -37,7 +38,7 @@ def _dev_openid(code: str) -> str:
     return "dev_" + hashlib.md5(code.encode()).hexdigest()[:16]
 
 
-async def _resolve_wechat_openid(code: str) -> str:
+async def _resolve_wechat_session(code: str) -> dict[str, str]:
     code = code.strip()
     if not code:
         raise ValueError("微信登录凭证不能为空")
@@ -51,6 +52,7 @@ async def _resolve_wechat_openid(code: str) -> str:
     )
 
     if has_app_id and has_app_secret:
+        install_wechat_http_redaction()
         # 生产环境：调用微信 jscode2session
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
@@ -69,14 +71,24 @@ async def _resolve_wechat_openid(code: str) -> str:
         except (httpx.HTTPError, ValueError) as exc:
             raise ValueError("微信登录服务暂时不可用") from exc
 
-        if "openid" not in data:
+        if (
+            not isinstance(data, dict) or data.get("errcode")
+            or not isinstance(data.get("openid"), str) or not data["openid"].strip()
+        ):
             raise ValueError("微信登录凭证无效")
-        return str(data["openid"])
+        return {
+            "openid": data["openid"],
+            "unionid": data.get("unionid") if isinstance(data.get("unionid"), str) else "",
+        }
     if settings.APP_ENV.lower() in LOCAL_APP_ENVS:
         # 开发环境：从 code 派生 openid
-        return _dev_openid(code)
+        return {"openid": _dev_openid(code), "unionid": ""}
     # 生产环境禁止回退到可预测的开发身份。
     raise ValueError("微信登录服务未配置")
+
+
+async def _resolve_wechat_openid(code: str) -> str:
+    return (await _resolve_wechat_session(code))["openid"]
 
 
 async def resolve_wechat_subject(code: str) -> str:
@@ -86,7 +98,21 @@ async def resolve_wechat_subject(code: str) -> str:
 async def resolve_wechat_identity(
     db: AsyncSession, code: str, *, allow_register: bool = True
 ) -> tuple[User, UserAuthIdentity]:
-    openid = await _resolve_wechat_openid(code)
+    profile = await _resolve_wechat_session(code)
+    openid = profile["openid"]
+    if profile.get("unionid") and settings.WECHAT_OPEN_PLATFORM_NAMESPACE.strip():
+        from app.services.wechat_union_service import resolve_verified_wechat
+
+        return await resolve_verified_wechat(
+            db, provider="wechat", app_id=identity_service.wechat_namespace(),
+            openid=openid, unionid=profile["unionid"], allow_register=allow_register,
+        )
+    return await _resolve_openid_identity(db, openid, allow_register=allow_register)
+
+
+async def _resolve_openid_identity(
+    db: AsyncSession, openid: str, *, allow_register: bool
+) -> tuple[User, UserAuthIdentity]:
     namespace = identity_service.wechat_namespace()
     identity, user = await identity_service.find_identity_user(
         db, provider="wechat", namespace=namespace, subject=openid

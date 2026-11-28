@@ -352,7 +352,7 @@ git status --short
 
 ### 11.1 已落地实现
 
-- 独立 `user_security_events` 模型、schema、查询服务和 Alembic `v29_audit_learning_analytics`；actor/target 外键为 `SET NULL`，包含枚举约束及时间、目标用户、操作者、动作组合索引。索引经 PostgreSQL 16.2 `EXPLAIN (ANALYZE, BUFFERS)` 收敛，未保留低基数单列索引和组合索引冗余前缀。
+- 独立 `user_security_events` 模型、schema、查询服务和 Alembic `v31_audit_learning_analytics`；actor/target 外键为 `SET NULL`，包含枚举约束及时间、目标用户、操作者、动作组合索引。迁移接在生产 `v30_admin_mini_binding` 之后；索引经 PostgreSQL 16.2 `EXPLAIN (ANALYZE, BUFFERS)` 收敛，未保留低基数单列索引和组合索引冗余前缀。
 - 新增 `user-security:read`、`learning:read`、`learning:detail`；迁移只授予 `super_admin`，默认 `admin` 权限集合未扩大。
 - `/audit-logs` 三标签：管理操作、系统事件（`system.*`）、用户安全。用户安全标签独立鉴权、独立请求，无权限不渲染也不发请求；标签、筛选、分页写 URL。
 - 普通用户微信、邮箱 OTP、账号密码和 GitHub 登录，Web refresh/退出，邮箱绑定/换绑/解绑，改密/重置及限流拦截接入安全事件。失败/拒绝事件使用隔离 session；成功身份变更事件与业务会话提交；限流事件按窗口去重；detail 做敏感字段净化。
@@ -363,13 +363,13 @@ git status --short
 
 ### 11.2 验证证据
 
-- SQLite 隔离库：空库 `upgrade head`、`downgrade v28_practice_answer_timing`、再次 `upgrade head` 成功，head 为 `v29_audit_learning_analytics`。
-- 后端上一轮定向组合 155 项通过，覆盖新增安全/学情 API、Admin 认证/审计、普通用户认证会话与身份流、用户/Admin 边界、App 用户和路由完整性；新增安全/学情 API 测试现为 5 项并已加入 `.github/workflows/ci.yml` 固定清单。
+- SQLite 隔离库：从生产对应版本 `v30_admin_mini_binding` 升级到 `v31_audit_learning_analytics`，降级回 `v30_admin_mini_binding` 后再次升级成功。
+- 合并生产 v30 基线后的后端联合回归 156 项通过、1 项 PostgreSQL 专属用例跳过，覆盖 v30→v31 迁移、管理员微信关联、UnionID、认证会话、安全/学情 API、用户/Admin 边界与路由完整性。
 - 变更 Python 文件严格 Ruff 与 `compileall` 通过。
-- 管理端 `npm run typecheck` 通过；lint 0 error；Vitest 209 个文件、2389 项通过；Next.js 生产构建成功并生成 `/learning-analytics` 与动态用户详情路由。
+- 管理端 `npm run check` 通过：typecheck、lint 0 error、213 个 Vitest 文件/2411 项测试、Next.js 生产构建，并生成 `/learning-analytics` 与动态用户详情路由。
 - Playwright 真实浏览器验证管理员登录、审计三标签与安全详情、学情列表/概览/答题详情/错题/复习、`/app-users` 跳转、390×844 窄屏，以及仅 `audit:read`、仅 `learning:read` 两条权限缺省路径；最终控制台 0 error。
 - 浏览器截图：`/tmp/postgraduate-ai-audit-mobile.png`（390×844）、`/tmp/postgraduate-ai-learning-desktop-fixed.png`（1280×800）。
-- 隔离 PostgreSQL 16.2 + pgvector 0.8.0 完成空库 `upgrade head`、`downgrade v28_practice_answer_timing`、再次 `upgrade head`，最终 head 为 `v29_audit_learning_analytics`。使用 1000 users、5 万 `practice_records`、5 万 `user_security_events`、5 千错题及 5 千复习/历史记录执行服务读取。稳定状态下，目标用户安全查询计划约 0.091 ms（`target_created`），关键词约 2.759 ms、状态筛选约 0.114 ms（时间索引）；服务层用户学情列表约 12.75 ms，安全事件列表约 1.309 ms。5 万安全事件表约 16 MB，主键与 4 个索引约 6.1 MB。
+- 隔离 PostgreSQL 16.2 + pgvector 0.8.0 完成空库 `upgrade head`，最终 head 为 `v31_audit_learning_analytics`。使用 1000 users、5 万 `practice_records`、5 万 `user_security_events`、5 千错题及 5 千复习/历史记录执行服务读取。稳定状态下，目标用户安全查询计划约 0.091 ms（`target_created`），关键词约 2.759 ms、状态筛选约 0.114 ms（时间索引）；服务层用户学情列表约 12.75 ms，安全事件列表约 1.309 ms。5 万安全事件表约 16 MB，主键与 4 个索引约 6.1 MB。
 - 隔离 Redis 7.2.5 使用 64 个并发进程验证跨进程原子限额：账户上限 31、IP 上限 19 的同一请求中恰好放行 19 次，两个 Redis 计数均为 19；同一安全事件窗口由 64 个并发进程竞争时仅 1 次返回写入、数据库仅 1 行。
 
 ### 11.3 环境与部署边界
@@ -390,7 +390,7 @@ git status --short
 - 审计页按日志域过滤动作并清理跨域筛选；补齐管理员/资源 ID、操作者/目标用户、来源、认证方式和请求关联标识筛选，用户安全 API 增加 `request_id` 精确过滤。
 - 学情详情接入科目、模式和正误筛选，错题接入科目筛选；原 281 行面板模块拆分为概览、答题、错题、复习、共享状态模块，空态复用管理端共享组件。
 - 测试矩阵补齐版本 ID 分离、权限隔离、日期半开区间、科目/模式/错题状态、请求关联、审计失败闭环、会话原子性和限流事件单写。
-- 复验结果：后端上一轮相关组合 204 项通过；本轮审查修复后的关联组合 68 项、扩展认证与导出回归 159 项通过。管理端 `npm run check` 通过，210 个 Vitest 文件/2396 项测试通过并完成生产构建；Python `compileall`、变更文件 Ruff 与 `git diff --check` 通过。
+- 复验结果：合并生产 v30 基线后的后端联合回归 156 项通过、1 项跳过；管理端 `npm run check` 通过，213 个 Vitest 文件/2411 项测试通过并完成生产构建；Python `compileall`、变更文件 Ruff 与 `git diff --check` 通过。
 
 ### 11.5 学情分析 UI/UX 优化（2026-11-28）
 
@@ -416,7 +416,7 @@ git status --short
 
 验收：
 
-- 管理端 `npm run check` 通过：TypeScript、ESLint 0 error（81 条既有 warning）、211 个文件/2401 项测试和 Next.js 生产构建。
+- 管理端 `npm run check` 通过：TypeScript、ESLint 0 error（81 条既有 warning）、213 个文件/2411 项测试和 Next.js 生产构建。
 - Playwright fixture 覆盖 1440px 与 390px 的列表、四个详情视图。四个窄屏视图的 `main.scrollWidth === main.clientWidth === 384`，页面错误和控制台错误均为 0。
 - 图表鼠标选择、方向键、Home、End、Escape 与 Tabs 键盘操作通过；`prefers-reduced-motion: reduce` 下刷新图标无动画；进度条角色数量、可见原始英文状态均为 0。
 - Impeccable 检测器返回空结果；`git diff --check` 通过。
