@@ -1,0 +1,36 @@
+{
+  "binding_tests": {
+    "command": "node --test miniprogram/tests/test-admin-mini-binding.js",
+    "passed": 25,
+    "failed": 0
+  },
+  "layouts": 27,
+  "horizontal_overflow": false,
+  "card_action_overlap": false,
+  "short_viewport": "Normal document scrolling when content exceeds available height; no fixed overlay",
+  "page_json": "valid",
+  "git_diff_check": "passed",
+  "detector": {
+    "command": "impeccable detect miniprogram/subpackages/account/admin-binding/index.wxml miniprogram/subpackages/account/admin-binding/index.wxss",
+    "exit_code": 0,
+    "stdout": ""
+  },
+  "runtime": "DOM adapter only; no WeChat developer tool or physical device verification",
+  "server_release": "Not needed: miniprogram markup, styles and page background only",
+  "cache_cleanup": false,
+  "baseline_revision": "2412f71d63b717092b68672cee58c6596f229673",
+  "source_sha256": {
+    "miniprogram/subpackages/account/admin-binding/index.wxss": "d6b8b5991a2621b86815a6c482ded4b1a5fcf12736db997ff40d0f6d93661905",
+    "miniprogram/subpackages/account/admin-binding/index.wxml": "949dc39cd6897114185223522496846b9ec0d82218ae61c570ee0a3036ea3e31",
+    "miniprogram/subpackages/account/admin-binding/index.js": "a7a932919972716c0aa95802a9589ee6508a2a768605b6af5f652e204ede5422",
+    "miniprogram/subpackages/account/admin-binding/index.json": "25bf2e231e1d0937d0cb10de387d019d00c75c60c2b7ffe682eea79cba3b179b"
+  },
+  "completed_at": "2026-11-28T22:56:08.796765+08:00",
+  "visual_review": {
+    "disposition": "ship",
+    "reviewer": "Dalton",
+    "scope": "reference fidelity and DOM visual layouts only",
+    "screenshots_inspected": 12,
+    "required_captures_valid": 7
+  }
+}
