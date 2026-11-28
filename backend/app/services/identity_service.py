@@ -1,4 +1,4 @@
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +15,7 @@ from app.services.identity_tombstone_service import (
     identity_subject_digest,
     is_tombstoned,
 )
+from app.services.user_row_lock_service import lock_user_row
 
 
 class IdentityConflictError(ValueError):
@@ -53,14 +54,7 @@ async def _lock_user(
     db: AsyncSession, user_id: int, *, require_active: bool = True
 ) -> User:
     """Serialize identity mutations on one owner, including on SQLite."""
-    await db.execute(
-        update(User)
-        .where(User.id == user_id)
-        .values(lifecycle_status=User.lifecycle_status)
-    )
-    user = await db.scalar(
-        select(User).where(User.id == user_id).execution_options(populate_existing=True)
-    )
+    user = await lock_user_row(db, user_id)
     if user is None:
         raise IdentityUnavailableError("账号不存在")
     return await validate_identity_user(user) if require_active else user
