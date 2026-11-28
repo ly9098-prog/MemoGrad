@@ -43,7 +43,9 @@ async def list_app_users(
     created_to: datetime | None = None,
 ) -> tuple[list[User], int]:
     user_type = user_type if user_type in USER_TYPES else None
-    conditions = []
+    # A merged owner remains for audit history; its identities and learning data
+    # now belong to the primary account. Apply this to both rows and total.
+    conditions = [User.lifecycle_status != "merged"]
     if keyword:
         pattern = f"%{keyword}%"
         identity_match = (
