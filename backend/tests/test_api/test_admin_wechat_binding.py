@@ -36,6 +36,7 @@ from app.models.app_user_admin_binding import AppUserAdminBinding
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
 from app.models.user_auth import UserAuthIdentity
+from app.services import admin_wechat_binding_service as binding
 from app.services import user_service
 
 PATH = "/api/admin/v1/auth/wechat-binding"
@@ -118,6 +119,7 @@ async def flow(tmp_path, monkeypatch):
             domain="admin.test",
             path="/api/admin/v1/auth",
         )
+        client._binding_factory = factory
         yield client, factory, admin, user
     await engine.dispose()
 
@@ -126,10 +128,19 @@ def mini_headers(user):
     return {"Authorization": f"Bearer {create_token(user.id)[0]}"}
 
 
-async def start(client):
+async def start(client, *, direct=False):
     result = await client.post(f"{PATH}/start", json=await slider_ticket(client))
     assert result.status_code == 200, result.text
-    return result.json()
+    row = result.json()
+    if not direct:
+        # Pre-release requests retain their original two-sided consent contract.
+        async with client._binding_factory() as db:
+            saved = await db.get(AdminMiniBindingRequest, row["request_id"])
+            saved.admin_context = {
+                k: v for k, v in saved.admin_context.items() if k != "completion_mode"
+            }
+            await db.commit()
+    return row
 
 
 async def slider_ticket(client, headers=None):
@@ -810,6 +821,12 @@ async def test_crossed_fixed_targets_are_rejected_before_locking_callers(
     )
     assert started.status_code == 200, started.text
     second = started.json()
+    async with factory() as db:
+        saved = await db.get(AdminMiniBindingRequest, second["request_id"])
+        saved.admin_context = {
+            k: v for k, v in saved.admin_context.items() if k != "completion_mode"
+        }
+        await db.commit()
     assert (await confirm(client, other_user, second, code="wrong")).status_code == 200
 
     async def unexpected_caller_lock(*args, **kwargs):
@@ -832,3 +849,195 @@ async def test_crossed_fixed_targets_are_rejected_before_locking_callers(
     assert (
         await count(factory, AppUserAdminBinding) == await count(factory, AuditLog) == 0
     )
+
+
+@pytest.mark.asyncio
+async def test_new_six_character_code_completes_in_mini_without_web_step(flow):
+    client, factory, admin, user = flow
+    row = await start(client, direct=True)
+    assert len(row["code"]) == 6 and set(row["code"]) <= set(
+        "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+    )
+    headers = mini_headers(user)
+    current = await client.get(f"{MINI}/current", headers=headers)
+    assert current.json()["bound"] is False
+    preview = await client.post(
+        f"{MINI}/lookup", json={"locator": row["code"]}, headers=headers
+    )
+    assert preview.status_code == 200 and await count(factory, AppUserAdminBinding) == 0
+    result = await client.post(
+        f"{MINI}/decision",
+        json={"locator": row["code"], "code": "wx-fixture", "agree": True},
+        headers=headers,
+    )
+    assert result.status_code == 200, result.text
+    assert result.json()["state"] == "bound"
+    assert (
+        await count(factory, AppUserAdminBinding) == await count(factory, AuditLog) == 1
+    )
+    assert (await client.get(PATH)).json()["account"]["id"] == user.id
+    assert (await client.get(f"{PATH}/requests/{row['request_id']}")).json()[
+        "state"
+    ] == "bound"
+    status = await client.post(
+        f"{MINI}/status",
+        json={
+            "request_id": row["request_id"],
+            "status_token": result.json()["status_token"],
+        },
+    )
+    assert status.json()["state"] == "bound"
+    assert (await client.get(f"{MINI}/current", headers=headers)).status_code == 401
+    # Advance JWT iat beyond NBF without waiting in real time.
+    async with factory() as db:
+        saved = await db.get(AdminMiniBindingRequest, row["request_id"])
+        assert saved.state == "bound" and saved.user_id == user.id
+        assert (await db.scalar(select(RefreshToken))).revoked_at is not None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "change", ["disabled", "credential", "role", "expired", "wechat", "cancelled"]
+)
+async def test_direct_confirmation_rejects_changed_authority(flow, change):
+    client, factory, admin, user = flow
+    row = await start(client, direct=True)
+    async with factory() as db:
+        owner = await db.get(AdminUser, admin.id)
+        request = await db.get(AdminMiniBindingRequest, row["request_id"])
+        if change == "disabled":
+            owner.is_active = False
+        if change == "credential":
+            owner.password_hash = hash_admin_password("OtherPassword123!")
+        if change == "role":
+            role = Role(name="other", display_name="其他")
+            db.add(role)
+            await db.flush()
+            owner.role_id = role.id
+        if change == "expired":
+            request.expires_at = utcnow() - timedelta(seconds=1)
+        if change == "cancelled":
+            request.state = "cancelled"
+        await db.commit()
+    result = await confirm(
+        client, user, row, code="wrong" if change == "wechat" else "wx-fixture"
+    )
+    assert result.status_code in {403, 409}
+    assert (
+        await count(factory, AppUserAdminBinding) == await count(factory, AuditLog) == 0
+    )
+
+
+@pytest.mark.asyncio
+async def test_direct_cache_failure_does_not_commit_relationship(flow, monkeypatch):
+    client, factory, _, user = flow
+    row = await start(client, direct=True)
+
+    async def unavailable(*args):
+        raise CacheUnavailableError("fixture")
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(
+            "app.services.admin_wechat_binding_service.set_user_nbf", unavailable
+        )
+        assert (await confirm(client, user, row)).status_code == 503
+    assert (
+        await count(factory, AppUserAdminBinding) == await count(factory, AuditLog) == 0
+    )
+    async with factory() as db:
+        assert (
+            await db.get(AdminMiniBindingRequest, row["request_id"])
+        ).state == "pending"
+        assert (await db.scalar(select(RefreshToken))).revoked_at is None
+    assert (await confirm(client, user, row)).json()["state"] == "bound"
+
+
+@pytest.mark.asyncio
+async def test_direct_expiry_during_commit_rolls_back(flow, monkeypatch):
+    client, factory, _, user = flow
+    row = await start(client, direct=True)
+    original = binding.bind_verified_account
+
+    async def expire_while_binding(db, *args):
+        result = await original(db, *args)
+        request = await db.get(AdminMiniBindingRequest, row["request_id"])
+        request.expires_at = utcnow() - timedelta(seconds=1)
+        return result
+
+    monkeypatch.setattr(binding, "bind_verified_account", expire_while_binding)
+    assert (await confirm(client, user, row)).status_code == 409
+    assert (
+        await count(factory, AppUserAdminBinding) == await count(factory, AuditLog) == 0
+    )
+
+
+@pytest.mark.asyncio
+async def test_current_binding_state_is_owned_and_not_inferred_from_role(flow):
+    client, factory, admin, user = flow
+    headers = mini_headers(user)
+    assert (await client.get(f"{MINI}/current")).status_code == 401
+    async with factory() as db:
+        db.add(
+            AppUserAdminBinding(
+                user_id=user.id, admin_user_id=admin.id, created_by=admin.id
+            )
+        )
+        owner = await db.get(AdminUser, admin.id)
+        owner.is_active = False
+        await db.commit()
+    result = await client.get(f"{MINI}/current", headers=headers)
+    assert result.status_code == 200
+    assert result.json()["bound"] is True and result.json()["active"] is False
+    assert result.json()["admin"]["username"] == admin.username
+    assert result.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.asyncio
+async def test_direct_database_commit_failure_rolls_back_all_mutations(
+    flow, monkeypatch
+):
+    from sqlalchemy.exc import SQLAlchemyError
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    client, factory, _, user = flow
+    row = await start(client, direct=True)
+    original = AsyncSession.commit
+
+    async def failing(session):
+        if any(
+            isinstance(item, AdminMiniBindingRequest) and item.state == "bound"
+            for item in session.dirty
+        ):
+            raise SQLAlchemyError("fixture")
+        await original(session)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(AsyncSession, "commit", failing)
+        with pytest.raises(SQLAlchemyError):
+            await confirm(client, user, row)
+    assert (
+        await count(factory, AppUserAdminBinding) == await count(factory, AuditLog) == 0
+    )
+    async with factory() as db:
+        assert (
+            await db.get(AdminMiniBindingRequest, row["request_id"])
+        ).state == "pending"
+        assert (await db.scalar(select(RefreshToken))).revoked_at is None
+
+
+@pytest.mark.asyncio
+async def test_six_character_collision_retries_without_overwriting_request(
+    flow, monkeypatch
+):
+    from app.services import admin_mini_binding_service as state_flow
+
+    client, factory, _, _ = flow
+    first = await start(client, direct=True)
+    candidates = iter(first["code"] + "Z" * 6)
+    monkeypatch.setattr(state_flow.secrets, "choice", lambda _: next(candidates))
+    second = await start(client, direct=True)
+    assert second["code"] == "Z" * 6 and first["request_id"] != second["request_id"]
+    async with factory() as db:
+        assert (
+            await db.get(AdminMiniBindingRequest, first["request_id"])
+        ).state == "cancelled"

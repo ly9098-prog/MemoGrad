@@ -1,43 +1,35 @@
 <view class="binding-page">
-  <view class="binding-progress" aria-label="关联进度">
-    <text class="binding-step {{!request ? 'binding-step-current' : ''}}">输入关联码</text>
-    <view class="binding-step-line"></view>
-    <text class="binding-step {{request && request.state === 'pending' ? 'binding-step-current' : ''}}">核对账号</text>
-    <view class="binding-step-line"></view>
-    <text class="binding-step {{request && request.state !== 'pending' ? 'binding-step-current' : ''}}">完成关联</text>
-  </view>
-  <text class="binding-title">{{!request ? '关联管理账号' : request.state === 'pending' ? '确认是你的账号' : request.state === 'mini_confirmed' ? '等待 Web 确认' : request.state === 'bound' ? '账号已关联' : request.state === 'expired' ? '关联码已过期' : '本次关联已取消'}}</text>
-  <text class="binding-intro">{{!request ? '将学习账号与你的 Web 管理账号关联' : request.state === 'mini_confirmed' ? '回到发起关联的 Web 页面，确认此学习账号' : request.state === 'bound' ? '管理权限已关联，原学习记录保留' : request.state === 'pending' ? '关联后，可在小程序使用下方管理员权限' : '未新增关联，可在 Web 获取新的关联码'}}</text>
-
-  <view wx:if="{{!request}}" class="binding-entry">
-    <label for="binding-code" class="binding-label">Web 关联码</label>
-    <input id="binding-code" class="binding-input" value="{{code}}" bindinput="onCodeInput" maxlength="14" placeholder="输入 10 位关联码" placeholder-class="binding-placeholder" disabled="{{busy}}" confirm-type="done" bindconfirm="lookup" />
-    <text class="binding-note">Web 个人中心 → 绑定微信 → 滑块验证后获取</text>
-    <button wx:if="{{!needsLogin}}" class="binding-primary" bindtap="lookup" disabled="{{busy || !code}}" loading="{{busy}}">{{busy ? '正在核对' : loggedIn ? '下一步' : '微信登录并继续'}}</button>
-  </view>
-
-  <view wx:else class="binding-details">
-    <view class="binding-account">
-      <view class="binding-account-mark">我</view>
-      <view class="binding-account-info"><text class="binding-label">你的小程序账号</text><text class="binding-name">{{request.account.nickname}}</text><text class="binding-meta">学习账号 #{{request.account.id}}</text></view>
+  <view class="binding-center">
+    <view class="binding-devices" aria-hidden="true">
+      <view class="binding-device"><image src="/assets/icons/account-link/desktop.svg" /></view>
+      <image class="binding-link" src="/assets/icons/account-link/link.svg" />
+      <view class="binding-device binding-device-mini"><image src="/assets/icons/account-link/phone.svg" /></view>
     </view>
-    <view class="binding-connection"><view class="binding-connection-line"></view><text>{{request.state === 'bound' ? '已关联' : '关联至'}}</text></view>
-    <view class="binding-account">
-      <view class="binding-account-mark binding-account-mark-admin">Web</view>
-      <view class="binding-account-info"><text class="binding-label">Web 管理账号</text><text class="binding-name">{{request.admin.name}}</text><text class="binding-meta">{{request.admin.username}} · {{request.admin.role}}</text></view>
-    </view>
-    <view wx:if="{{request.state === 'pending' || request.state === 'mini_confirmed'}}" class="binding-status" role="status">
-      <view class="binding-status-dot"></view><text>{{request.state === 'pending' ? '请确认两个账号均为本人使用' : syncError ? '网络暂不可用，正在自动重试' : '正在自动同步 Web 确认结果'}}</text><text class="binding-countdown">{{remaining}}</text>
-    </view>
-    <button wx:if="{{request.state === 'pending' && !needsLogin}}" class="binding-primary" bindtap="agree" disabled="{{busy || remaining === '已到期'}}" loading="{{busy}}">确认关联</button>
-    <button wx:if="{{request.state === 'pending' || request.state === 'mini_confirmed'}}" class="binding-text-button" bindtap="reject" disabled="{{busy}}">{{request.state === 'mini_confirmed' ? '取消本次关联' : '不是我的账号'}}</button>
-    <block wx:if="{{request.state === 'bound'}}">
-      <text class="binding-session-note" role="status">{{syncingSession ? '正在更新当前角色与权限' : sessionUpdated ? '角色与权限已更新，无需再次登录' : '请重新登录，以更新当前角色与权限'}}</text>
-      <button wx:if="{{!needsLogin}}" class="binding-primary" bindtap="goHome" disabled="{{syncingSession}}" loading="{{syncingSession}}">返回首页</button>
+    <text class="binding-title">{{!request ? '输入 Web 关联码' : request.state === 'bound' ? 'Web 账号已关联' : request.state === 'pending' ? '确认绑定此账号' : request.state === 'mini_confirmed' ? '等待原 Web 确认' : request.state === 'expired' ? '关联码已过期' : '本次关联已取消'}}</text>
+    <block wx:if="{{!request}}">
+      <text class="binding-caption">请输入电脑端显示的 6 位关联码</text>
+      <view class="binding-code-group {{codeSlots.length > 6 ? 'binding-code-legacy' : ''}}" bindtap="focusCode">
+        <view wx:for="{{codeSlots}}" wx:key="index" class="binding-code-cell {{codeFocus && (index === code.length || (code.length === codeSlots.length && index === code.length - 1)) ? 'is-focused' : ''}}">{{item}}</view>
+        <input class="binding-code-input" aria-label="Web 关联码" value="{{code}}" focus="{{codeFocus}}" maxlength="14" type="text" disabled="{{busy}}" confirm-type="done" adjust-position="true" cursor-spacing="48" bindinput="onCodeInput" bindfocus="onCodeFocus" bindblur="onCodeBlur" bindconfirm="bind" />
+      </view>
     </block>
-    <button wx:if="{{request.state === 'cancelled' || request.state === 'expired' || (request.state === 'pending' && remaining === '已到期')}}" class="binding-primary" bindtap="reset">输入新的关联码</button>
+    <view wx:elif="{{request.account}}" class="binding-account-summary">
+      <text class="binding-account-name">{{request.account.nickname}}</text>
+      <text wx:if="{{request.admin}}" class="binding-caption">{{request.admin.name}} · {{request.admin.role}}</text>
+      <text wx:if="{{request.state === 'pending'}}" class="binding-caption">请确认该 Web 管理账号为本人使用</text>
+    </view>
+    <text wx:if="{{request && request.state === 'mini_confirmed'}}" class="binding-caption">这是旧版请求，请在原 Web 页面完成确认</text>
+    <text wx:if="{{request && request.state === 'bound'}}" class="binding-caption" role="status">{{syncingSession ? '正在更新角色与权限' : sessionUpdated ? '已更新权限，学习记录保留' : '请重新登录以更新权限'}}</text>
+    <text wx:if="{{error}}" class="binding-error" role="alert">{{error}}</text>
+    <text wx:if="{{syncError}}" class="binding-caption" role="status">网络暂不可用，正在自动重试</text>
+    <text wx:if="{{request && (request.state === 'pending' || request.state === 'mini_confirmed')}}" class="binding-countdown">{{remaining}}</text>
   </view>
-  <text wx:if="{{error}}" class="binding-error" role="alert">{{error}}</text>
-  <button wx:if="{{needsLogin}}" class="binding-primary" bindtap="relogin" disabled="{{busy}}" loading="{{busy}}">重新登录并返回首页</button>
-  <text class="binding-footer">一对一关联 · 学习记录保留</text>
+  <view class="binding-actions">
+    <button wx:if="{{needsLogin}}" class="binding-primary" bindtap="relogin" disabled="{{busy}}" loading="{{busy}}">重新登录并返回首页</button>
+    <button wx:elif="{{!request}}" class="binding-primary" bindtap="bind" disabled="{{busy || !codeReady}}" loading="{{busy}}">{{busy ? '正在绑定' : loggedIn ? '确认绑定' : '微信登录并继续'}}</button>
+    <button wx:elif="{{request.state === 'pending' && remaining !== '已到期'}}" class="binding-primary" bindtap="agree" disabled="{{busy}}" loading="{{busy}}">确认绑定</button>
+    <button wx:elif="{{request.state === 'bound'}}" class="binding-primary" bindtap="goHome" disabled="{{syncingSession}}" loading="{{syncingSession}}">返回首页</button>
+    <button wx:elif="{{request.state !== 'mini_confirmed'}}" class="binding-primary" bindtap="reset">输入新的关联码</button>
+    <button wx:if="{{request && (request.state === 'pending' || request.state === 'mini_confirmed')}}" class="binding-secondary" bindtap="reject" disabled="{{busy}}">取消关联</button>
+  </view>
 </view>

@@ -280,103 +280,30 @@
 
   <view class="safe-bottom"></view>
 
-  <motion-sheet show="{{showProfileSheet}}" label="设置头像和昵称" background="#FBFCF8" layer="{{999}}" safe-area="{{false}}" dismissible="{{!profileSaving}}" bind:close="closeProfileSheet">
-    <view class="profile-sheet profile-minimal-sheet profile-native-sheet motion-sheet-panel" catchtap="noop">
-
-      <view class="profile-sheet-head profile-minimal-head">
-        <view class="profile-minimal-heading">
-          <text class="profile-sheet-kicker">WECHAT PROFILE</text>
-          <text class="profile-sheet-title">设置头像和昵称</text>
-          <text class="profile-sheet-desc">仅在你主动设置时使用，修改后自动保存。</text>
-        </view>
-        <view class="profile-sheet-close" catchtap="closeProfileSheet" hover-class="profile-sheet-close-pressed" aria-label="关闭">×</view>
+  <motion-sheet show="{{showProfileSheet}}" label="编辑个人档案" corner-radius="{{28}}" background="#F7FAF8" layer="{{999}}" safe-area="{{false}}" dismissible="{{!profileSaving}}" bind:close="closeProfileSheet">
+    <view class="profile-editor motion-sheet-panel" catchtap="noop">
+      <view class="profile-editor-head">
+        <button class="profile-editor-avatar" bindtap="chooseProfileAvatar" aria-label="从相册更换头像">
+          <image wx:if="{{profileAvatarPreview}}" src="{{profileAvatarPreview}}" mode="aspectFill" />
+          <view wx:else class="profile-editor-initial">{{userInitial}}</view>
+          <view class="profile-editor-avatar-mark"><image src="/assets/icons/account-link/edit.svg" /></view>
+        </button>
+        <view class="profile-editor-heading"><text class="profile-editor-title">编辑个人档案</text><text class="profile-editor-caption {{profileSaveState === 'error' ? 'is-error' : ''}}" role="status">{{profileSaving ? '正在保存' : profileSaveState === 'error' ? '保存失败，请重试' : profileSaveState === 'saved' ? '修改已保存' : '点击头像切换 · 自动保存'}}</text></view>
+        <button class="profile-editor-close" bindtap="closeProfileSheet" disabled="{{profileSaving}}" aria-label="关闭"><image src="/assets/icons/account-link/close.svg" /></button>
       </view>
-
-      <view class="profile-native-grid">
-        <view
-          class="profile-native-card profile-native-avatar-card"
-          bindtap="chooseProfileAvatar"
-          hover-class="profile-native-card-pressed"
-          hover-stay-time="90"
-          role="button"
-          aria-label="{{profileAvatarPreview ? '从相册更换头像' : '从相册选择头像'}}"
-        >
-          <view class="profile-native-icon profile-native-avatar-icon">
-            <image
-              wx:if="{{profileAvatarPreview}}"
-              class="profile-native-avatar-image"
-              src="{{profileAvatarPreview}}"
-              mode="aspectFill"
-            />
-            <view wx:else class="profile-native-avatar-placeholder">
-              <view class="profile-native-person-head"></view>
-              <view class="profile-native-person-body"></view>
-            </view>
-            <view class="profile-native-avatar-badge">{{profileAvatarPreview ? '换' : '+'}}</view>
-          </view>
-          <text class="profile-native-title">{{profileAvatarPreview ? '更换头像' : '选择头像'}}</text>
-          <text class="profile-native-subtitle">点击头像直接打开相册</text>
-        </view>
-
-        <view class="profile-native-divider" aria-hidden="true"></view>
-
-        <view class="profile-native-card profile-native-nickname-card">
-          <view class="profile-native-icon profile-native-nickname-icon">Aa</view>
-          <text class="profile-native-title">{{profileNickname ? '更换微信昵称' : '选择微信昵称'}}</text>
-
-          <input
-            wx:if="{{!isDevtools}}"
-            id="profileNicknameNativeInput"
-            class="profile-native-nickname-input"
-            type="nickname"
-            name="nickname"
-            placeholder="选择或输入昵称"
-            placeholder-class="profile-native-nickname-placeholder"
-            maxlength="32"
-            adjust-position="true"
-            cursor-spacing="16"
-            bindinput="onProfileNicknameInput"
-            bindchange="onProfileNicknameChange"
-            bindblur="onProfileNicknameBlur"
-            bindconfirm="onProfileNicknameConfirm"
-            confirm-type="done"
-          />
-
-          <input
-            wx:else
-            id="profileNicknameNativeInput"
-            class="profile-native-nickname-input"
-            type="text"
-            name="nickname"
-            placeholder="输入昵称"
-            placeholder-class="profile-native-nickname-placeholder"
-            maxlength="32"
-            adjust-position="true"
-            cursor-spacing="16"
-            bindinput="onProfileNicknameInput"
-            bindchange="onProfileNicknameChange"
-            bindblur="onProfileNicknameBlur"
-            bindconfirm="onProfileNicknameConfirm"
-            confirm-type="done"
-          />
-
-          <text class="profile-native-helper">
-            {{isDevtools ? '开发者工具仅支持手动输入' : '点击输入框后可使用微信昵称或自定义'}}
-          </text>
+      <view class="profile-editor-nickname">
+        <view class="profile-editor-label-row"><label for="profileNicknameNativeInput">显示昵称</label><text>{{profileNicknameCount}}/20</text></view>
+        <view class="profile-editor-input-row">
+          <input id="profileNicknameNativeInput" class="profile-editor-input" type="{{isDevtools ? 'text' : 'nickname'}}" name="nickname" value="{{profileNickname}}" focus="{{profileNicknameFocus}}" maxlength="20" placeholder="填写昵称" placeholder-class="profile-editor-placeholder" adjust-position="true" cursor-spacing="24" bindinput="onProfileNicknameInput" bindfocus="onProfileNicknameFocus" bindchange="onProfileNicknameChange" bindblur="onProfileNicknameBlur" bindconfirm="onProfileNicknameConfirm" confirm-type="done" />
+          <button class="profile-editor-nickname-button" bindtap="focusWechatNickname">微信昵称</button>
         </view>
       </view>
-
-      <view class="profile-native-status {{profileSaving || profileSaveState === 'saving' ? 'is-saving' : ''}} {{profileSaveState === 'saved' ? 'is-saved' : ''}} {{profileSaveState === 'error' ? 'is-error' : ''}}">
-        <view class="profile-native-status-dot"></view>
-        <text wx:if="{{profileSaving || profileSaveState === 'saving'}}">正在保存…</text>
-        <text wx:elif="{{profileSaveState === 'saved'}}">已保存，可继续修改</text>
-        <text wx:elif="{{profileSaveState === 'error'}}">保存失败，请重试</text>
-        <text wx:elif="{{profileAvatarPreview && profileNickname}}">资料已设置，点击任一项即可修改</text>
-        <text wx:elif="{{profileAvatarPreview}}">头像已设置，选择昵称后自动保存</text>
-        <text wx:elif="{{profileNickname}}">昵称已设置，选择头像后自动保存</text>
-        <text wx:else>头像和昵称完成后自动保存</text>
+      <view class="profile-editor-authorization">
+        <view class="profile-editor-light {{profileBinding && profileBinding.bound && profileBinding.active ? 'is-connected' : ''}}" aria-hidden="true"></view>
+        <view class="profile-editor-authorization-copy"><text class="profile-editor-label">Web 管理端授权</text><text class="profile-editor-caption">{{profileBindingError ? '状态读取失败，请重试' : !profileBinding ? '正在读取授权状态' : profileBinding.bound ? profileBinding.active ? '已关联 · ' + profileBinding.admin.name : '已关联 · 管理账号已停用' : '未连接 · 点击授权关联'}}</text></view>
+        <button class="profile-editor-link-button" bindtap="{{profileBindingError ? 'loadProfileBinding' : 'openAdminBinding'}}" disabled="{{profileSaving || (!profileBinding && !profileBindingError) || (profileBinding && (profileBinding.bound || !profileBinding.enabled))}}">{{profileBindingError ? '重试' : profileBinding && profileBinding.bound ? '已关联' : profileBinding && !profileBinding.enabled ? '未开放' : '关联'}}</button>
       </view>
-      <button class="profile-admin-binding" bindtap="openAdminBinding" disabled="{{profileSaving}}">关联 Web 管理账号</button>
+      <button class="profile-editor-apply" bindtap="finishProfileEditing" disabled="{{profileSaving}}" loading="{{profileSaving}}">{{profileSaveState === 'error' ? '重试并应用' : '完成并应用'}}</button>
     </view>
   </motion-sheet>
 

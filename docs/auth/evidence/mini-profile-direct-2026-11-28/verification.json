@@ -1,0 +1,20 @@
+{
+  "backend_binding": 55,
+  "backend_slider_router_sentry_dependencies": 54,
+  "backend_passes_are_batched": true,
+  "miniprogram_related": 173,
+  "shared_drawer_contract": 6,
+  "unrelated_baseline_failure": "see preexisting-test.json",
+  "frontend_files": 209,
+  "frontend_tests": 2393,
+  "typecheck": true,
+  "targeted_eslint": true,
+  "webpack_build": true,
+  "detector": [],
+  "visual_review": {
+    "disposition": "ship",
+    "scope": "DOM-adapter static visual only, not native runtime",
+    "documenter": "No changes; existing product world retained"
+  },
+  "real_wechat_verified": false
+}
