@@ -1,0 +1,115 @@
+{
+  "verified_at": "2026-11-28T20:30:34.948686+00:00",
+  "revision": "4ab5077d",
+  "schema": "v32_user_mini_binding (head)",
+  "global_revision_preserved": "4b525475",
+  "source_paths_checked": 1803,
+  "runtime_paths_preserved": 983,
+  "source_files": {
+    "backend/app/api/v1/auth_password.py": "fc9accb7f5883b62a0dcd00c8717713ce7caa2da590ad8beb9a14f40bce4cf0b",
+    "backend/app/services/admin_app_user_service.py": "16b430a49005dfb78f7d5c10491543a2b226b2ab0c34aaa33230a658b44cce76",
+    "backend/app/services/identity_service.py": "5a3bae326a3f88d2c75fa67c7eceecdd96add463c0e45aa5fddbbd46bbcfa529",
+    "backend/app/services/user_password_service.py": "62544943522514cf6e10b023f4fbdef668915fa64f654457f1de226233cf7d3e",
+    "backend/scripts/backfill_user_nicknames.py": "fcce4a6fd411021d6cc4e56c11ad932d1fe19e60be66814aea3e1059ddf75bdf",
+    "backend/app/services/user_row_lock_service.py": "cc4d12568ef909e08ff0ab37b9b0e886bfa397a0357a89d2345cc156e7b4a672"
+  },
+  "containers": {
+    "app": {
+      "image": "sha256:b0994fd7a2913aba34aea2bd6b3abb3b73f3e6a586aca15d88d22fcf6e3a52f0",
+      "running": true,
+      "health": "healthy",
+      "restarts": 0
+    },
+    "worker": {
+      "image": "sha256:b0994fd7a2913aba34aea2bd6b3abb3b73f3e6a586aca15d88d22fcf6e3a52f0",
+      "running": true,
+      "health": null,
+      "restarts": 0
+    },
+    "scheduler": {
+      "image": "sha256:b0994fd7a2913aba34aea2bd6b3abb3b73f3e6a586aca15d88d22fcf6e3a52f0",
+      "running": true,
+      "health": null,
+      "restarts": 0
+    },
+    "admin": {
+      "image": "sha256:ff7d36869413ad6eec63ecf53894b415459543e1e0eaab91aa33699463e1bf35",
+      "running": true,
+      "health": null,
+      "restarts": 0
+    },
+    "web": {
+      "image": "sha256:ff7d36869413ad6eec63ecf53894b415459543e1e0eaab91aa33699463e1bf35",
+      "running": true,
+      "health": null,
+      "restarts": 0
+    },
+    "nginx": {
+      "image": "sha256:516475cc129da42866742567714ddc681e5eed7b9ee0b9e9c015e464b4221a00",
+      "running": true,
+      "health": null,
+      "restarts": 0
+    },
+    "postgres": {
+      "image": "sha256:a20a57d7aa5217a6af0a391ccf69f4a8512406d6c14be08132f801468cc3cc62",
+      "running": true,
+      "health": "healthy",
+      "restarts": 0
+    },
+    "redis": {
+      "image": "sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2",
+      "running": true,
+      "health": "healthy",
+      "restarts": 0
+    }
+  },
+  "public": {
+    "https://api.xzshub.top/health": 200,
+    "https://admin.xzshub.top/app-users": 200,
+    "https://xzshub.top/account/settings": 200,
+    "https://api.xzshub.top/api/v1/auth/mini-binding": 401,
+    "https://api.xzshub.top/api/v1/auth/admin-binding/current": 401
+  },
+  "database": {
+    "list_total": 14,
+    "listed": 14,
+    "user_types": {
+      "web": 4,
+      "miniprogram": 10,
+      "both": 0,
+      "unknown": 0
+    },
+    "source_merged_rows": 0,
+    "backfill_rows_verified": 10,
+    "list_serializer_and_filters_verified": true
+  },
+  "nickname_backfill": {
+    "executed_this_release": false,
+    "prior_result": {
+      "preview": {
+        "eligible": 10,
+        "updated": 0
+      },
+      "applied": {
+        "eligible": 10,
+        "updated": 10
+      },
+      "after": {
+        "eligible": 0,
+        "updated": 0
+      },
+      "backup_rows": 10,
+      "backup_permissions": "0600",
+      "database_backup_bytes": 23712462
+    }
+  },
+  "isolated_postgres_locks": "POSTGRES_LIFECYCLE_LOCKS_OK merge_first_blocks_stale_admin_write ban_first_blocks_merge lock_preserves_updated_at isolated_database_only",
+  "isolated_postgres_flow": "POSTGRES_ACCOUNT_FLOW_OK source_archived primary_id_preserved identities_and_data_moved sessions_revoked receipt_read_only isolated_database_only",
+  "isolated_postgres_nicknames": "POSTGRES_NICKNAMES_OK registration_three_providers preview_apply_idempotency archived_deleted_skipped custom_preserved guarded_rollback concurrent_profile_edit_preserved isolated_database_only",
+  "independent_features_preserved": true,
+  "frontend_containers_preserved": true,
+  "cache_cleanup": false,
+  "real_user_account_merge_performed": false,
+  "backup": "/data/backups/app-users-review-20261129",
+  "rollback": "rollback-production.sh; keep merged write guards and user data; optional guarded field-only restore"
+}
