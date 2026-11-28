@@ -21,7 +21,7 @@ from app.core.runtime_paths import API_ADMIN_V1_PREFIX
 from app.core.time_utils import unix_timestamp, utcnow
 from app.models.admin import AdminUser, Permission, Role, RolePermission
 
-admin_security = HTTPBearer()
+admin_security = HTTPBearer(auto_error=False)
 optional_admin_security = HTTPBearer(auto_error=False)
 # bcrypt rounds=12/prefix=2b 与旧 passlib 默认一致，存量 $2b$ 哈希可直接验证
 password_context = PasswordHash((BcryptHasher(),))
@@ -477,11 +477,17 @@ async def resolve_admin_token(
 
 
 async def _resolve_current_admin(
-    credentials: HTTPAuthorizationCredentials = Depends(admin_security),
+    credentials: HTTPAuthorizationCredentials | None = Depends(admin_security),
     db: AsyncSession = Depends(get_db),
     *,
     allow_restricted: bool,
 ) -> AdminPrincipal:
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     try:
         return await resolve_admin_token(
             credentials.credentials,
@@ -512,14 +518,14 @@ async def _resolve_current_admin(
 
 
 async def get_current_admin(
-    credentials: HTTPAuthorizationCredentials = Depends(admin_security),
+    credentials: HTTPAuthorizationCredentials | None = Depends(admin_security),
     db: AsyncSession = Depends(get_db),
 ) -> AdminPrincipal:
     return await _resolve_current_admin(credentials, db, allow_restricted=False)
 
 
 async def get_current_admin_any_scope(
-    credentials: HTTPAuthorizationCredentials = Depends(admin_security),
+    credentials: HTTPAuthorizationCredentials | None = Depends(admin_security),
     db: AsyncSession = Depends(get_db),
 ) -> AdminPrincipal:
     return await _resolve_current_admin(credentials, db, allow_restricted=True)

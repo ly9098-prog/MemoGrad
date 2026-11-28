@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.email_address import normalize_email
 from app.core.runtime_paths import API_V1_PREFIX
+from app.core.user_security_actions import UserSecurityAction
 from app.models.user import User
 from app.models.user_auth import UserAuthIdentity
 from app.schemas.captcha import (
@@ -27,6 +28,9 @@ from app.services import (
     identity_service,
     slider_captcha_service,
     user_auth_service,
+)
+from app.services.user_security_event_service import (
+    record_user_security_event_safely,
 )
 
 router = APIRouter(prefix=API_V1_PREFIX)
@@ -140,8 +144,28 @@ async def start_email_login(
             },
         )
     except slider_captcha_service.SliderCaptchaError as exc:
+        await record_user_security_event_safely(
+            action=UserSecurityAction.AUTH_BLOCKED,
+            actor_type="anonymous",
+            status="blocked",
+            severity="normal",
+            client_source="web",
+            auth_provider="email",
+            reason_code="captcha_rejected",
+            request=request,
+        )
         _raise_slider_captcha(exc)
     except email_otp_service.OtpError as exc:
+        await record_user_security_event_safely(
+            action=UserSecurityAction.AUTH_BLOCKED,
+            actor_type="anonymous",
+            status="blocked",
+            severity="normal",
+            client_source="web",
+            auth_provider="email",
+            reason_code="otp_start_rejected",
+            request=request,
+        )
         _raise_otp(exc)
     return OtpStartResponse(
         challenge_id=issued.challenge_id,
@@ -169,6 +193,16 @@ async def verify_email_login(
             client="web",
         )
     except email_otp_service.OtpError as exc:
+        await record_user_security_event_safely(
+            action=UserSecurityAction.AUTH_FAILED,
+            actor_type="anonymous",
+            status="failed",
+            severity="normal",
+            client_source="web",
+            auth_provider="email",
+            reason_code="otp_rejected",
+            request=request,
+        )
         _raise_otp(exc)
     email = str(challenge["email"])
     user_id = challenge.get("user_id")
@@ -178,12 +212,42 @@ async def verify_email_login(
                 db, provider="email", namespace="user", subject=email
             )
         except identity_service.IdentityUnavailableError as exc:
+            await record_user_security_event_safely(
+                action=UserSecurityAction.AUTH_FAILED,
+                actor_type="anonymous",
+                status="failed",
+                severity="normal",
+                client_source="web",
+                auth_provider="email",
+                reason_code="account_unavailable",
+                request=request,
+            )
             raise HTTPException(status_code=401, detail=str(exc)) from exc
         if identity is None or user is None or user.id != int(user_id):
+            await record_user_security_event_safely(
+                action=UserSecurityAction.AUTH_FAILED,
+                actor_type="anonymous",
+                status="failed",
+                severity="normal",
+                client_source="web",
+                auth_provider="email",
+                reason_code="identity_changed",
+                request=request,
+            )
             raise HTTPException(status_code=401, detail="账号不存在")
         try:
             await identity_service.validate_identity_user(user)
         except identity_service.IdentityUnavailableError as exc:
+            await record_user_security_event_safely(
+                action=UserSecurityAction.AUTH_FAILED,
+                actor_type="anonymous",
+                status="failed",
+                severity="normal",
+                client_source="web",
+                auth_provider="email",
+                reason_code="account_unavailable",
+                request=request,
+            )
             raise HTTPException(status_code=401, detail=str(exc)) from exc
     else:
         try:
@@ -198,12 +262,27 @@ async def verify_email_login(
         except identity_service.IdentityUnavailableError as exc:
             raise HTTPException(status_code=401, detail=str(exc)) from exc
         except identity_service.IdentityConflictError as exc:
+            await record_user_security_event_safely(
+                action=UserSecurityAction.AUTH_FAILED,
+                actor_type="anonymous",
+                status="failed",
+                severity="normal",
+                client_source="web",
+                auth_provider="email",
+                reason_code="identity_conflict",
+                request=request,
+            )
             raise HTTPException(status_code=409, detail=str(exc)) from exc
     consent = challenge.get("metadata", {}).get("consent", {})
     if isinstance(consent, dict) and consent:
         await user_auth_service.record_consents(db, user.id, consent)
     return await user_auth_service.issue_session(
-        db, user, client="web", response=response, request=request
+        db,
+        user,
+        client="web",
+        response=response,
+        request=request,
+        auth_provider="email",
     )
 
 

@@ -20,6 +20,7 @@ import {
   BookOpen,
   BookMarked,
   PencilLine,
+  GraduationCap,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import type { PermissionKey } from "@/lib/permissions/permissions";
@@ -29,6 +30,8 @@ export type AdminRoute = {
   label: string;
   description: string;
   permission?: PermissionKey;
+  /** Show the route when any one of these permissions is granted. */
+  anyPermission?: PermissionKey[];
   /** Restrict this route to the built-in super_admin role regardless of granted permissions. */
   superAdminOnly?: boolean;
   icon: ComponentType<{ className?: string }>;
@@ -112,6 +115,14 @@ const appUsersRoute: AdminRoute = {
   icon: Users,
 };
 
+const learningAnalyticsRoute: AdminRoute = {
+  href: "/learning-analytics",
+  label: "学情分析",
+  description: "答题、错题与复习诊断",
+  permission: "learning:read",
+  icon: GraduationCap,
+};
+
 const adminUsersRoute: AdminRoute = {
   href: "/admin-users",
   label: "管理员",
@@ -192,7 +203,7 @@ const auditLogsRoute: AdminRoute = {
   href: "/audit-logs",
   label: "审计日志",
   description: "操作追踪",
-  permission: "audit:read",
+  anyPermission: ["audit:read", "user-security:read"],
   icon: History,
 };
 
@@ -289,6 +300,7 @@ const accountRoute: AdminRoute = {
 export const adminRoutes: AdminRoute[] = [
   dashboardRoute,
   appUsersRoute,
+  learningAnalyticsRoute,
   adminUsersRoute,
   securityRoute,
   subjectsRoute,
@@ -330,7 +342,7 @@ export const adminNavigation: AdminNavigationItem[] = [
     label: "角色管理",
     description: "用户、账号与权限",
     icon: UserCog,
-    children: [appUsersRoute, adminUsersRoute, rolesRoute],
+    children: [appUsersRoute, learningAnalyticsRoute, adminUsersRoute, rolesRoute],
   },
   {
     type: "group",

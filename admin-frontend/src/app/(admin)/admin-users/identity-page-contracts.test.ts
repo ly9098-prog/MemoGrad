@@ -366,12 +366,15 @@ describe("role and audit page contracts", () => {
 
   it.each([20, 50])("uses audit aliases, page size %s and committed keyword rather than input draft", async (pageSize) => {
     h.states = [{ keyword: "draft", debouncedKeyword: "committed", severity: "critical",
-      status: "failed", action: "role.update_permissions", resourceType: "role", dateFrom: "", dateTo: "" }, 3, pageSize, null];
+      status: "failed", action: "role.update_permissions", resourceType: "role", operatorId: "",
+      resourceId: "", actorUserId: "", targetUserId: "", clientSource: "", authProvider: "",
+      requestId: "", dateFrom: "", dateTo: "" }, 3, pageSize, null];
     AuditLogsPage();
     await h.queries[0].queryFn();
     expect(h.toQuery).toHaveBeenCalledWith({
       page: 3, pageSize, severity: "critical", status: "failed",
       action: "role.update_permissions", resourceType: "role", keyword: "committed",
+      category: "management",
     });
     expect(h.request).toHaveBeenCalledWith("/audit-logs?fixture");
   });
@@ -384,5 +387,54 @@ describe("role and audit page contracts", () => {
     expect(h.queries[1].enabled).toBe(true);
     await h.queries[1].queryFn();
     expect(h.request).toHaveBeenCalledWith("/audit-logs/17");
+  });
+
+  it("sends exact user-security filters through the dedicated endpoint", async () => {
+    h.auth.permissions = ["user-security:read"];
+    h.states = [{
+      keyword: "", debouncedKeyword: "", severity: "important", status: "failed",
+      action: "user.auth.failed", resourceType: "", operatorId: "", resourceId: "",
+      actorUserId: "12", targetUserId: "34", clientSource: "web", authProvider: "email",
+      requestId: "req-1", dateFrom: "", dateTo: "",
+    }, 2, 50, null, "user-security"];
+    AuditLogsPage();
+    const securityQuery = h.queries[1];
+    expect(securityQuery.enabled).toBe(true);
+    await securityQuery.queryFn();
+    expect(h.toQuery).toHaveBeenCalledWith({
+      page: 2,
+      page_size: 50,
+      severity: "important",
+      status: "failed",
+      action: "user.auth.failed",
+      keyword: "",
+      actor_user_id: 12,
+      target_user_id: 34,
+      client_source: "web",
+      auth_provider: "email",
+      request_id: "req-1",
+    });
+    expect(h.request).toHaveBeenCalledWith("/user-security-events?fixture");
+  });
+
+  it("drops management-only filters when permissions resolve to user security", async () => {
+    h.auth.permissions = ["user-security:read"];
+    h.states = [{
+      keyword: "", debouncedKeyword: "", severity: "", status: "failed",
+      action: "question.update", resourceType: "question", operatorId: "9", resourceId: "13",
+      actorUserId: "12", targetUserId: "", clientSource: "", authProvider: "",
+      requestId: "", dateFrom: "", dateTo: "",
+    }, 1, 20, null, "management"];
+    AuditLogsPage();
+    await h.queries[1].queryFn();
+    expect(h.toQuery).toHaveBeenCalledWith({
+      page: 1,
+      page_size: 20,
+      severity: "",
+      status: "failed",
+      action: "",
+      keyword: "",
+      actor_user_id: 12,
+    });
   });
 });

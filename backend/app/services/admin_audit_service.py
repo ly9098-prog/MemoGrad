@@ -164,6 +164,7 @@ async def list_admin_audit_logs(
     created_from: datetime | None = None,
     created_to: datetime | None = None,
     keyword: str | None = None,
+    category: str | None = None,
 ) -> tuple[list[AuditLog], int]:
     start, end_exclusive = _normalize_audit_range(created_from, created_to)
     conditions = [AuditLog.created_at >= start, AuditLog.created_at < end_exclusive]
@@ -183,6 +184,12 @@ async def list_admin_audit_logs(
         conditions.append(AuditLog.severity == severity)
     if log_status:
         conditions.append(AuditLog.status == log_status)
+    if category == "system":
+        conditions.append(AuditLog.action.like("system.%"))
+    elif category == "management":
+        conditions.append(~AuditLog.action.like("system.%"))
+    elif category is not None:
+        raise ValueError("无效的审计日志分类")
     if keyword:
         pattern = f"%{keyword}%"
         conditions.append(
