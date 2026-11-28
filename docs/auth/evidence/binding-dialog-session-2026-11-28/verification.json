@@ -1,0 +1,29 @@
+{
+  "web_browser_checks": 18,
+  "browser_page_errors": [],
+  "browser_backend": "fixture; real Radix/GoCaptcha local Next components",
+  "miniprogram_tests": 133,
+  "web_component_tests": 12,
+  "typecheck": "passed",
+  "targeted_eslint": "passed",
+  "mini_layouts": 6,
+  "mini_renderer": "DOM adapter with known WeChat native button default width CSS; not native runtime",
+  "real_wechat_flow_verified": false,
+  "detector": {
+    "exit_code": 0,
+    "stdout": ""
+  },
+  "windows_runtime_files_synced": 4,
+  "cache_cleanup": false,
+  "session_behavior": "Terminal refresh401 clears credentials and stops retries; profile switches to explicit login/cancel, no automatic login",
+  "source_sha256": {
+    "miniprogram/utils/api-auth.js": "99e94b642a353b2163f10f5d956a7a0b23c5d25ea61e01d18f23f1dfa7fa0916",
+    "miniprogram/pages/home/utils/profile-sheet-controller.js": "8d200bd7ba5ffe8585c945353dac5b25e92b398a39f713d3e9c1d7cc603df9af"
+  },
+  "visual_review": {
+    "disposition": "ship",
+    "reviewer": "Kepler",
+    "required_captures_valid": 4,
+    "scope": "Web local Next real components/API fixture and Mini DOM visuals"
+  }
+}
