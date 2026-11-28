@@ -6,18 +6,12 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.admin_security import AdminPrincipal
+from app.core.log_context import log_event
 from app.core.secret_crypto import sanitise_dict
 from app.core.time_utils import utcnow
 from app.models.admin import AuditLog
 
 logger = logging.getLogger(__name__)
-
-try:
-    from app.core.log_context import log_event
-except ImportError:  # pragma: no cover
-
-    def log_event(_lg, _ev, **_kw):  # type: ignore[misc]
-        pass
 
 
 def _sanitize_detail(detail: dict | None) -> dict | None:
@@ -103,25 +97,20 @@ async def write_failed_admin_audit_safely(
     """
     from app.core.database import async_session
 
-    detail = _sanitize_detail(detail)
-
     try:
         async with async_session() as fail_db:
-            audit_log = AuditLog(
-                operator_id=operator.id if operator else None,
-                operator_name=operator.username if operator else None,
-                action=action,
-                resource_type=resource_type,
-                resource_id=str(resource_id) if resource_id is not None else None,
+            audit_log = await write_admin_audit(
+                fail_db,
+                operator,
+                action,
+                resource_type,
+                resource_id,
                 severity=severity,
                 detail=detail,
-                ip=request.client.host if request and request.client else None,
-                user_agent=request.headers.get("user-agent") if request else None,
+                request=request,
                 status="failed",
                 error_message=error_message,
-                created_at=utcnow(),
             )
-            fail_db.add(audit_log)
             await fail_db.commit()
             await fail_db.refresh(audit_log)
             return audit_log
