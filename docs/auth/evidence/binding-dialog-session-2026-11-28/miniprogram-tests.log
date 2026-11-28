@@ -1,0 +1,808 @@
+TAP version 13
+# Subtest: opening an opaque request and logging in never sends consent
+ok 1 - opening an opaque request and logging in never sends consent
+  ---
+  duration_ms: 22.24254
+  type: 'test'
+  ...
+# Subtest: short code survives explicit login and restored cold launch
+ok 2 - short code survives explicit login and restored cold launch
+  ---
+  duration_ms: 9.697214
+  type: 'test'
+  ...
+# Subtest: one explicit confirmation sends exactly one fresh wx proof without automatic replay
+ok 3 - one explicit confirmation sends exactly one fresh wx proof without automatic replay
+  ---
+  duration_ms: 3.558552
+  type: 'test'
+  ...
+# Subtest: hidden page ignores late responses and cannot complete consent
+ok 4 - hidden page ignores late responses and cannot complete consent
+  ---
+  duration_ms: 5.013409
+  type: 'test'
+  ...
+# Subtest: request failures are recoverable without echoing raw backend detail
+ok 5 - request failures are recoverable without echoing raw backend detail
+  ---
+  duration_ms: 1.732916
+  type: 'test'
+  ...
+# Subtest: HTTP 401 never replays confirmation and only learner 401 clears auth
+ok 6 - HTTP 401 never replays confirmation and only learner 401 clears auth
+  ---
+  duration_ms: 4.034014
+  type: 'test'
+  ...
+# Subtest: HTTP 409 never replays confirmation and only learner 401 clears auth
+ok 7 - HTTP 409 never replays confirmation and only learner 401 clears auth
+  ---
+  duration_ms: 2.112162
+  type: 'test'
+  ...
+# Subtest: HTTP 503 never replays confirmation and only learner 401 clears auth
+ok 8 - HTTP 503 never replays confirmation and only learner 401 clears auth
+  ---
+  duration_ms: 1.99044
+  type: 'test'
+  ...
+# Subtest: explicit re-login replaces the stack and returns home rather than the binding page
+ok 9 - explicit re-login replaces the stack and returns home rather than the binding page
+  ---
+  duration_ms: 14.391497
+  type: 'test'
+  ...
+# Subtest: quick hide/show during lookup reads fresh state once and resumes countdown
+ok 10 - quick hide/show during lookup reads fresh state once and resumes countdown
+  ---
+  duration_ms: 3.472923
+  type: 'test'
+  ...
+# Subtest: quick hide/show during consent recovers state without replay
+ok 11 - quick hide/show during consent recovers state without replay
+  ---
+  duration_ms: 7.144413
+  type: 'test'
+  ...
+# Subtest: quick hide/show during rejection recovers state without replay
+ok 12 - quick hide/show during rejection recovers state without replay
+  ---
+  duration_ms: 4.949055
+  type: 'test'
+  ...
+# Subtest: hide/show while wx.login is pending reloads without sending stale consent
+ok 13 - hide/show while wx.login is pending reloads without sending stale consent
+  ---
+  duration_ms: 2.120948
+  type: 'test'
+  ...
+# Subtest: unload cancels a queued foreground recovery
+ok 14 - unload cancels a queued foreground recovery
+  ---
+  duration_ms: 2.032566
+  type: 'test'
+  ...
+# Subtest: a failed foreground recovery stops and permits an explicit retry
+ok 15 - a failed foreground recovery stops and permits an explicit retry
+  ---
+  duration_ms: 6.263348
+  type: 'test'
+  ...
+# Subtest: Web completion is polled without bearer auth and updates the original account session
+ok 16 - Web completion is polled without bearer auth and updates the original account session
+  ---
+  duration_ms: 3.600679
+  type: 'test'
+  ...
+# Subtest: background status polling pauses, foreground reads immediately, transient errors back off
+ok 17 - background status polling pauses, foreground reads immediately, transient errors back off
+  ---
+  duration_ms: 6.933038
+  type: 'test'
+  ...
+# Subtest: failed post-binding session update offers home login without restoring a completed request
+ok 18 - failed post-binding session update offers home login without restoring a completed request
+  ---
+  duration_ms: 2.78598
+  type: 'test'
+  ...
+# Subtest: safe lookup retries once with the refreshed token after an access-token 401
+ok 19 - safe lookup retries once with the refreshed token after an access-token 401
+  ---
+  duration_ms: 2.337722
+  type: 'test'
+  ...
+# Subtest: a decision response arriving while hidden keeps only its read receipt for foreground recovery
+ok 20 - a decision response arriving while hidden keeps only its read receipt for foreground recovery
+  ---
+  duration_ms: 8.964335
+  type: 'test'
+  ...
+# Subtest: session renewal interrupted by hide/show resumes once without repeating consent
+ok 21 - session renewal interrupted by hide/show resumes once without repeating consent
+  ---
+  duration_ms: 8.372124
+  type: 'test'
+  ...
+# Subtest: automatic role renewal cannot overwrite the session with a different WeChat account
+ok 22 - automatic role renewal cannot overwrite the session with a different WeChat account
+  ---
+  duration_ms: 2.40324
+  type: 'test'
+  ...
+# Subtest: six-cell code confirms in one explicit action and updates the original session
+ok 23 - six-cell code confirms in one explicit action and updates the original session
+  ---
+  duration_ms: 3.204179
+  type: 'test'
+  ...
+# Subtest: opening a new short-code redirect only previews, without auto consent
+ok 24 - opening a new short-code redirect only previews, without auto consent
+  ---
+  duration_ms: 6.441593
+  type: 'test'
+  ...
+# Subtest: direct confirmation completed in background resumes bound state and role update
+ok 25 - direct confirmation completed in background resumes bound state and role update
+  ---
+  duration_ms: 6.904036
+  type: 'test'
+  ...
+# Subtest: api client modules keep their budgets and declared dependency graph
+ok 26 - api client modules keep their budgets and declared dependency graph
+  ---
+  duration_ms: 92.050922
+  type: 'test'
+  ...
+# Subtest: only the facade composes the client and nothing reaches back into it
+ok 27 - only the facade composes the client and nothing reaches back into it
+  ---
+  duration_ms: 0.414494
+  type: 'test'
+  ...
+# Subtest: facade re-exports the same functions the submodules own
+ok 28 - facade re-exports the same functions the submodules own
+  ---
+  duration_ms: 9.13644
+  type: 'test'
+  ...
+# Subtest: api client gate rejects module length
+ok 29 - api client gate rejects module length
+  ---
+  duration_ms: 6.595388
+  type: 'test'
+  ...
+# Subtest: api client gate rejects nested function
+ok 30 - api client gate rejects nested function
+  ---
+  duration_ms: 3.211906
+  type: 'test'
+  ...
+# Subtest: api client gate rejects page import
+ok 31 - api client gate rejects page import
+  ---
+  duration_ms: 1.001412
+  type: 'test'
+  ...
+# Subtest: api client gate rejects subpackage import
+ok 32 - api client gate rejects subpackage import
+  ---
+  duration_ms: 0.568288
+  type: 'test'
+  ...
+# Subtest: api client gate rejects third party import
+ok 33 - api client gate rejects third party import
+  ---
+  duration_ms: 0.663656
+  type: 'test'
+  ...
+# Subtest: api client gate rejects parent escape
+ok 34 - api client gate rejects parent escape
+  ---
+  duration_ms: 0.996437
+  type: 'test'
+  ...
+# Subtest: api client gate rejects dynamic require
+ok 35 - api client gate rejects dynamic require
+  ---
+  duration_ms: 1.237132
+  type: 'test'
+  ...
+# Subtest: api client gate rejects dynamic import
+ok 36 - api client gate rejects dynamic import
+  ---
+  duration_ms: 0.689165
+  type: 'test'
+  ...
+# Subtest: api client gate rejects TypeScript
+ok 37 - api client gate rejects TypeScript
+  ---
+  duration_ms: 1.54398
+  type: 'test'
+  ...
+# Subtest: api client gate rejects an undeclared or cyclic dependency
+ok 38 - api client gate rejects an undeclared or cyclic dependency
+  ---
+  duration_ms: 0.860001
+  type: 'test'
+  ...
+# Subtest: api client inspection never executes module statements
+ok 39 - api client inspection never executes module statements
+  ---
+  duration_ms: 0.451011
+  type: 'test'
+  ...
+# Subtest: api client exports keep their names and order
+ok 40 - api client exports keep their names and order
+  ---
+  duration_ms: 4.126206
+  type: 'test'
+  ...
+# Subtest: anonymous 401 never refreshes or clears an existing account session
+ok 41 - anonymous 401 never refreshes or clears an existing account session
+  ---
+  duration_ms: 2.175353
+  type: 'test'
+  ...
+# Subtest: optional authentication is restricted to public reads
+ok 42 - optional authentication is restricted to public reads
+  ---
+  duration_ms: 0.840737
+  type: 'test'
+  ...
+# Subtest: optional read network failure after refresh never clears the session
+ok 43 - optional read network failure after refresh never clears the session
+  ---
+  duration_ms: 1.340861
+  type: 'test'
+  ...
+# Subtest: ApiError keeps message, code, status and correlation fallbacks
+ok 44 - ApiError keeps message, code, status and correlation fallbacks
+  ---
+  duration_ms: 0.420527
+  type: 'test'
+  ...
+# Subtest: correlation ids and expiry normalization keep their shapes
+ok 45 - correlation ids and expiry normalization keep their shapes
+  ---
+  duration_ms: 1.080902
+  type: 'test'
+  ...
+# Subtest: request keeps auth headers, trace propagation and 401 retry order
+ok 46 - request keeps auth headers, trace propagation and 401 retry order
+  ---
+  duration_ms: 1.025863
+  type: 'test'
+  ...
+# Subtest: request maps errors and never forces a login redirect
+ok 47 - request maps errors and never forces a login redirect
+  ---
+  duration_ms: 2.46516
+  type: 'test'
+  ...
+# Subtest: account changes clear previous-account local derived caches
+ok 48 - account changes clear previous-account local derived caches
+  ---
+  duration_ms: 1.315987
+  type: 'test'
+  ...
+# Subtest: account switch remains isolated after an auth-cleared previous owner
+ok 49 - account switch remains isolated after an auth-cleared previous owner
+  ---
+  duration_ms: 1.376001
+  type: 'test'
+  ...
+# Subtest: refresh cannot silently switch the local account identity
+ok 50 - refresh cannot silently switch the local account identity
+  ---
+  duration_ms: 0.685567
+  type: 'test'
+  ...
+# Subtest: owner fingerprint requires a stable identifier
+ok 51 - owner fingerprint requires a stable identifier
+  ---
+  duration_ms: 0.493032
+  type: 'test'
+  ...
+# Subtest: anonymous and optional reads work without a session
+ok 52 - anonymous and optional reads work without a session
+  ---
+  duration_ms: 0.690224
+  type: 'test'
+  ...
+# Subtest: request preserves only the structured availability detail for disabled AI
+ok 53 - request preserves only the structured availability detail for disabled AI
+  ---
+  duration_ms: 0.689165
+  type: 'test'
+  ...
+# Subtest: request does not promote unrelated detail.code into a client error code
+ok 54 - request does not promote unrelated detail.code into a client error code
+  ---
+  duration_ms: 0.419045
+  type: 'test'
+  ...
+# Subtest: proactive refresh keeps its threshold, dedup and login bypass rules
+ok 55 - proactive refresh keeps its threshold, dedup and login bypass rules
+  ---
+  duration_ms: 2.509933
+  type: 'test'
+  ...
+# Subtest: uploadFile keeps multipart headers and maps HTTP/network errors
+ok 56 - uploadFile keeps multipart headers and maps HTTP/network errors
+  ---
+  duration_ms: 1.580709
+  type: 'test'
+  ...
+# Subtest: upload 401 retries once with the same trace and a fresh request id
+ok 57 - upload 401 retries once with the same trace and a fresh request id
+  ---
+  duration_ms: 0.791096
+  type: 'test'
+  ...
+# Subtest: HTTP second 401 is returned as an error without another refresh
+ok 58 - HTTP second 401 is returned as an error without another refresh
+  ---
+  duration_ms: 0.700174
+  type: 'test'
+  ...
+# Subtest: proactive refresh retries one network failure then blocks the HTTP request
+ok 59 - proactive refresh retries one network failure then blocks the HTTP request
+  ---
+  duration_ms: 0.708852
+  type: 'test'
+  ...
+# Subtest: server clock offset applies to now() from body samples
+ok 60 - server clock offset applies to now() from body samples
+  ---
+  duration_ms: 0.757436
+  type: 'test'
+  ...
+# Subtest: expired clock sample accepts Date header fallback without server_now
+ok 61 - expired clock sample accepts Date header fallback without server_now
+  ---
+  duration_ms: 0.375331
+  type: 'test'
+  ...
+# Subtest: WeChat login persists the complete session after the code exchange
+ok 62 - WeChat login persists the complete session after the code exchange
+  ---
+  duration_ms: 0.559504
+  type: 'test'
+  ...
+# Subtest: failed session persistence rolls back all four auth keys
+ok 63 - failed session persistence rolls back all four auth keys
+  ---
+  duration_ms: 1.105353
+  type: 'test'
+  ...
+# Subtest: profile uploads avatar before nickname and retains the uploaded URL
+ok 64 - profile uploads avatar before nickname and retains the uploaded URL
+  ---
+  duration_ms: 0.909961
+  type: 'test'
+  ...
+# Subtest: avatar failure stops profile update and keeps the cached user
+ok 65 - avatar failure stops profile update and keeps the cached user
+  ---
+  duration_ms: 0.480543
+  type: 'test'
+  ...
+# Subtest: logout waits for the revoke attempt then clears session even on network failure
+ok 66 - logout waits for the revoke attempt then clears session even on network failure
+  ---
+  duration_ms: 53.218352
+  type: 'test'
+  ...
+# Subtest: older consent cannot preselect the new agreement or bypass login confirmation
+ok 67 - older consent cannot preselect the new agreement or bypass login confirmation
+  ---
+  duration_ms: 7.213849
+  type: 'test'
+  ...
+# Subtest: consent records require current versions of both agreements
+ok 68 - consent records require current versions of both agreements
+  ---
+  duration_ms: 0.362736
+  type: 'test'
+  ...
+# Subtest: login page rolls authentication back when consent persistence fails
+ok 69 - login page rolls authentication back when consent persistence fails
+  ---
+  duration_ms: 1.440779
+  type: 'test'
+  ...
+# Subtest: late login completion commits consent before the destroyed page returns
+ok 70 - late login completion commits consent before the destroyed page returns
+  ---
+  duration_ms: 1.136472
+  type: 'test'
+  ...
+# Subtest: cancelling login before wx.login finishes does not create or persist a session
+ok 71 - cancelling login before wx.login finishes does not create or persist a session
+  ---
+  duration_ms: 1.321491
+  type: 'test'
+  ...
+# Subtest: revoked refresh ends proactive renewal immediately without sleep or protected request
+ok 72 - revoked refresh ends proactive renewal immediately without sleep or protected request
+  ---
+  duration_ms: 0.650108
+  type: 'test'
+  ...
+# Subtest: guest home closes the bubble at six seconds and keeps entry attention for exactly fifteen seconds
+ok 73 - guest home closes the bubble at six seconds and keeps entry attention for exactly fifteen seconds
+  ---
+  duration_ms: 12.283779
+  type: 'test'
+  ...
+# Subtest: the guide is once per launch across repeated shows and recreated home pages
+ok 74 - the guide is once per launch across repeated shows and recreated home pages
+  ---
+  duration_ms: 6.701976
+  type: 'test'
+  ...
+# Subtest: authenticated home never shows or consumes the first guest hint
+ok 75 - authenticated home never shows or consumes the first guest hint
+  ---
+  duration_ms: 2.995767
+  type: 'test'
+  ...
+# Subtest: openProfileSheet dismisses the hint before using the existing login path
+ok 76 - openProfileSheet dismisses the hint before using the existing login path
+  ---
+  duration_ms: 2.83975
+  type: 'test'
+  ...
+# Subtest: openLoginGuide dismisses the hint before using the existing login path
+ok 77 - openLoginGuide dismisses the hint before using the existing login path
+  ---
+  duration_ms: 2.871292
+  type: 'test'
+  ...
+# Subtest: onHide removes key listeners and invalidates pending layouts without a state write
+ok 78 - onHide removes key listeners and invalidates pending layouts without a state write
+  ---
+  duration_ms: 6.448156
+  type: 'test'
+  ...
+# Subtest: onUnload removes key listeners and invalidates pending layouts without a state write
+ok 79 - onUnload removes key listeners and invalidates pending layouts without a state write
+  ---
+  duration_ms: 2.59768
+  type: 'test'
+  ...
+# Subtest: a late session validation cannot show the hint after leaving home
+ok 80 - a late session validation cannot show the hint after leaving home
+  ---
+  duration_ms: 3.077693
+  type: 'test'
+  ...
+# Subtest: the hint stays anchored to the guest profile control and respects reduced motion
+ok 81 - the hint stays anchored to the guest profile control and respects reduced motion
+  ---
+  duration_ms: 3.315212
+  type: 'test'
+  ...
+# Subtest: closing never navigates and persists across new launches and account session cleanup
+ok 82 - closing never navigates and persists across new launches and account session cleanup
+  ---
+  duration_ms: 7.723181
+  type: 'test'
+  ...
+# Subtest: Escape closes without login, other keys do not hijack normal keyboard navigation
+ok 83 - Escape closes without login, other keys do not hijack normal keyboard navigation
+  ---
+  duration_ms: 2.208483
+  type: 'test'
+  ...
+# Subtest: mobile hosts without keyboard APIs retain both touch actions
+ok 84 - mobile hosts without keyboard APIs retain both touch actions
+  ---
+  duration_ms: 1.992345
+  type: 'test'
+  ...
+# Subtest: resize updates measured placement and late queries cannot reopen a closed guide
+ok 85 - resize updates measured placement and late queries cannot reopen a closed guide
+  ---
+  duration_ms: 1.7453
+  type: 'test'
+  ...
+# Subtest: resize measures only after navigation renders, and skips a hidden or closed guide
+ok 86 - resize measures only after navigation renders, and skips a hidden or closed guide
+  ---
+  duration_ms: 1.606641
+  type: 'test'
+  ...
+# Subtest: only a measured guest guide becomes visible or accepts a login click
+ok 87 - only a measured guest guide becomes visible or accepts a login click
+  ---
+  duration_ms: 2.557564
+  type: 'test'
+  ...
+# Subtest: unmeasurable or unsafe placements stay hidden: {"noMeasurement":true}
+ok 88 - unmeasurable or unsafe placements stay hidden: {"noMeasurement":true}
+  ---
+  duration_ms: 9.117917
+  type: 'test'
+  ...
+# Subtest: unmeasurable or unsafe placements stay hidden: {"noViewport":true}
+ok 89 - unmeasurable or unsafe placements stay hidden: {"noViewport":true}
+  ---
+  duration_ms: 4.311754
+  type: 'test'
+  ...
+# Subtest: unmeasurable or unsafe placements stay hidden: {"noRects":true}
+ok 90 - unmeasurable or unsafe placements stay hidden: {"noRects":true}
+  ---
+  duration_ms: 5.494376
+  type: 'test'
+  ...
+# Subtest: unmeasurable or unsafe placements stay hidden: {"height":160}
+ok 91 - unmeasurable or unsafe placements stay hidden: {"height":160}
+  ---
+  duration_ms: 2.740043
+  type: 'test'
+  ...
+# Subtest: unmeasurable or unsafe placements stay hidden: {"menu":{"left":200,"top":40,"width":100,"height":140}}
+ok 92 - unmeasurable or unsafe placements stay hidden: {"menu":{"left":200,"top":40,"width":100,"height":140}}
+  ---
+  duration_ms: 1.582296
+  type: 'test'
+  ...
+# Subtest: outside taps dismiss without login or changing the explicit-close preference
+ok 93 - outside taps dismiss without login or changing the explicit-close preference
+  ---
+  duration_ms: 2.757613
+  type: 'test'
+  ...
+# Subtest: scrolling away and back before six seconds does not dismiss the anchored guide
+ok 94 - scrolling away and back before six seconds does not dismiss the anchored guide
+  ---
+  duration_ms: 2.593869
+  type: 'test'
+  ...
+# Subtest: the six second countdown starts after measurement and resize never restarts it
+ok 95 - the six second countdown starts after measurement and resize never restarts it
+  ---
+  duration_ms: 1.742759
+  type: 'test'
+  ...
+# Subtest: onHide clears an active countdown without later state writes
+ok 96 - onHide clears an active countdown without later state writes
+  ---
+  duration_ms: 2.143282
+  type: 'test'
+  ...
+# Subtest: onUnload clears an active countdown without later state writes
+ok 97 - onUnload clears an active countdown without later state writes
+  ---
+  duration_ms: 2.416048
+  type: 'test'
+  ...
+# Subtest: closeLoginGuide clears an active countdown without later state writes
+ok 98 - closeLoginGuide clears an active countdown without later state writes
+  ---
+  duration_ms: 2.153548
+  type: 'test'
+  ...
+# Subtest: openLoginGuide clears an active countdown without later state writes
+ok 99 - openLoginGuide clears an active countdown without later state writes
+  ---
+  duration_ms: 12.618466
+  type: 'test'
+  ...
+# Subtest: dismissLoginGuideFromPage clears an active countdown without later state writes
+ok 100 - dismissLoginGuideFromPage clears an active countdown without later state writes
+  ---
+  duration_ms: 7.549275
+  type: 'test'
+  ...
+# Subtest: onHide cancels entry attention just before fifteen seconds after the bubble has expired
+ok 101 - onHide cancels entry attention just before fifteen seconds after the bubble has expired
+  ---
+  duration_ms: 1.773349
+  type: 'test'
+  ...
+# Subtest: onUnload cancels entry attention just before fifteen seconds after the bubble has expired
+ok 102 - onUnload cancels entry attention just before fifteen seconds after the bubble has expired
+  ---
+  duration_ms: 1.663904
+  type: 'test'
+  ...
+# Subtest: closeLoginGuide cancels entry attention just before fifteen seconds after the bubble has expired
+ok 103 - closeLoginGuide cancels entry attention just before fifteen seconds after the bubble has expired
+  ---
+  duration_ms: 2.362066
+  type: 'test'
+  ...
+# Subtest: openProfileSheet cancels entry attention just before fifteen seconds after the bubble has expired
+ok 104 - openProfileSheet cancels entry attention just before fifteen seconds after the bubble has expired
+  ---
+  duration_ms: 2.24881
+  type: 'test'
+  ...
+# Subtest: dismissLoginGuideFromPage cancels entry attention just before fifteen seconds after the bubble has expired
+ok 105 - dismissLoginGuideFromPage cancels entry attention just before fifteen seconds after the bubble has expired
+  ---
+  duration_ms: 2.672725
+  type: 'test'
+  ...
+# Subtest: resize after the bubble expires preserves the original fifteen second entry deadline
+ok 106 - resize after the bubble expires preserves the original fifteen second entry deadline
+  ---
+  duration_ms: 2.540629
+  type: 'test'
+  ...
+# Subtest: intrinsic overlay widths stay within 16px screen edges with anchor-relative arrows
+ok 107 - intrinsic overlay widths stay within 16px screen edges with anchor-relative arrows
+  ---
+  duration_ms: 1.7435
+  type: 'test'
+  ...
+# Subtest: clamping cannot sacrifice arrow alignment or overflow a native menu or viewport
+ok 108 - clamping cannot sacrifice arrow alignment or overflow a native menu or viewport
+  ---
+  duration_ms: 1.364993
+  type: 'test'
+  ...
+# Subtest: Dock morphs shrink to an 8px point at the subject entry centre, regardless of entry width
+ok 109 - Dock morphs shrink to an 8px point at the subject entry centre, regardless of entry width
+  ---
+  duration_ms: 13.536153
+  type: 'test'
+  ...
+# Subtest: ordinary anchored sheets retain their measured capsule and missing Dock anchors slide normally
+ok 110 - ordinary anchored sheets retain their measured capsule and missing Dock anchors slide normally
+  ---
+  duration_ms: 3.265569
+  type: 'test'
+  ...
+# Subtest: show=false retains the mounted panel until its automatic physical exit completes
+ok 111 - show=false retains the mounted panel until its automatic physical exit completes
+  ---
+  duration_ms: 2.51459
+  type: 'test'
+  ...
+# Subtest: a missing native completion still releases the hit layer within one finite timeout
+ok 112 - a missing native completion still releases the hit layer within one finite timeout
+  ---
+  duration_ms: 3.552096
+  type: 'test'
+  ...
+# Subtest: business closure during a user exit never reopens a toggle-based picker
+ok 113 - business closure during a user exit never reopens a toggle-based picker
+  ---
+  duration_ms: 2.576405
+  type: 'test'
+  ...
+# Subtest: reopening reverses the current trajectory and rejects the former close completion
+ok 114 - reopening reverses the current trajectory and rejects the former close completion
+  ---
+  duration_ms: 2.019547
+  type: 'test'
+  ...
+# Subtest: hide and restore cancel the deadline and invalidate delayed bridge messages
+ok 115 - hide and restore cancel the deadline and invalidate delayed bridge messages
+  ---
+  duration_ms: 6.603433
+  type: 'test'
+  ...
+# Subtest: saving guards both mask requests and late drag completions
+ok 116 - saving guards both mask requests and late drag completions
+  ---
+  duration_ms: 1.784992
+  type: 'test'
+  ...
+# Subtest: detaching clears a pending exit without issuing state updates or business events
+ok 117 - detaching clears a pending exit without issuing state updates or business events
+  ---
+  duration_ms: 1.380448
+  type: 'test'
+  ...
+# Subtest: resizing during dismissal completes the active close instead of stranding a stale timeout
+ok 118 - resizing during dismissal completes the active close instead of stranding a stale timeout
+  ---
+  duration_ms: 1.882583
+  type: 'test'
+  ...
+# Subtest: reopening while a fresh measurement is pending restarts measurement rather than resuming an inactive command
+ok 119 - reopening while a fresh measurement is pending restarts measurement rather than resuming an inactive command
+  ---
+  duration_ms: 1.850617
+  type: 'test'
+  ...
+# Subtest: enabling a save lock withdraws a pending user dismissal and rejects its old completion
+ok 120 - enabling a save lock withdraws a pending user dismissal and rejects its old completion
+  ---
+  duration_ms: 1.640511
+  type: 'test'
+  ...
+# Subtest: a save lock restores the panel when a finished gesture is still waiting on the bridge
+ok 121 - a save lock restores the panel when a finished gesture is still waiting on the bridge
+  ---
+  duration_ms: 9.450168
+  type: 'test'
+  ...
+# Subtest: a fast save completion continues restoring a drawer from its middle anchor
+ok 122 - a fast save completion continues restoring a drawer from its middle anchor
+  ---
+  duration_ms: 5.944222
+  type: 'test'
+  ...
+# Subtest: wrong-detail diagnosis stays open through a failed request and can retry
+ok 123 - wrong-detail diagnosis stays open through a failed request and can retry
+  ---
+  duration_ms: 4.055713
+  type: 'test'
+  ...
+# Subtest: wrong-detail remove confirmation stays open through a failed request and can retry
+ok 124 - wrong-detail remove confirmation stays open through a failed request and can retry
+  ---
+  duration_ms: 2.729882
+  type: 'test'
+  ...
+# Subtest: done submits the current native-input draft before closing the sheet
+ok 125 - done submits the current native-input draft before closing the sheet
+  ---
+  duration_ms: 11.501788
+  type: 'test'
+  ...
+# Subtest: save failure keeps the edited draft and sheet available for retry
+ok 126 - save failure keeps the edited draft and sheet available for retry
+  ---
+  duration_ms: 4.48312
+  type: 'test'
+  ...
+# Subtest: empty nickname is rejected and Unicode count follows user characters
+ok 127 - empty nickname is rejected and Unicode count follows user characters
+  ---
+  duration_ms: 3.75839
+  type: 'test'
+  ...
+# Subtest: Web authorization comes from the real relation, not is_admin
+ok 128 - Web authorization comes from the real relation, not is_admin
+  ---
+  duration_ms: 13.184955
+  type: 'test'
+  ...
+# Subtest: late authorization response cannot update a closed sheet
+ok 129 - late authorization response cannot update a closed sheet
+  ---
+  duration_ms: 3.741984
+  type: 'test'
+  ...
+# Subtest: revoked session becomes an explicit login state and cannot retry or save
+ok 130 - revoked session becomes an explicit login state and cannot retry or save
+  ---
+  duration_ms: 4.913279
+  type: 'test'
+  ...
+# Subtest: no stored session never calls protected current and login remains cancellable
+ok 131 - no stored session never calls protected current and login remains cancellable
+  ---
+  duration_ms: 3.320822
+  type: 'test'
+  ...
+# Subtest: a network failure keeps the profile draft and retry can recover
+ok 132 - a network failure keeps the profile draft and retry can recover
+  ---
+  duration_ms: 3.93653
+  type: 'test'
+  ...
+# Subtest: late terminal auth error after closing cannot reopen the sheet or erase UI
+ok 133 - late terminal auth error after closing cannot reopen the sheet or erase UI
+  ---
+  duration_ms: 3.683662
+  type: 'test'
+  ...
+1..133
+# tests 133
+# suites 0
+# pass 133
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 572.749748

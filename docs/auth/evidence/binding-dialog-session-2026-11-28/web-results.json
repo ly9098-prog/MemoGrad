@@ -1,0 +1,79 @@
+{
+  "fixture": true,
+  "realWechat": false,
+  "results": [
+    {
+      "name": "遮罩弹窗通过portal固定定位 1280",
+      "pass": true
+    },
+    {
+      "name": "弹窗位于视口中央 1280",
+      "pass": true
+    },
+    {
+      "name": "遮罩覆盖完整视口 1280",
+      "pass": true
+    },
+    {
+      "name": "焦点进入弹窗 1280",
+      "pass": true
+    },
+    {
+      "name": "无横向溢出 1280",
+      "pass": true
+    },
+    {
+      "name": "Escape关闭且焦点回入口 1280",
+      "pass": true
+    },
+    {
+      "name": "遮罩弹窗通过portal固定定位 320",
+      "pass": true
+    },
+    {
+      "name": "弹窗位于视口中央 320",
+      "pass": true
+    },
+    {
+      "name": "遮罩覆盖完整视口 320",
+      "pass": true
+    },
+    {
+      "name": "焦点进入弹窗 320",
+      "pass": true
+    },
+    {
+      "name": "无横向溢出 320",
+      "pass": true
+    },
+    {
+      "name": "Escape关闭且焦点回入口 320",
+      "pass": true
+    },
+    {
+      "name": "取消验证码没有发码",
+      "pass": true
+    },
+    {
+      "name": "取消验证关闭弹窗",
+      "pass": true
+    },
+    {
+      "name": "发码仅提交绑定滑块票据",
+      "pass": true
+    },
+    {
+      "name": "验证完成关闭弹窗",
+      "pass": true
+    },
+    {
+      "name": "验证后显示六位关联码",
+      "pass": true
+    },
+    {
+      "name": "无浏览器脚本错误",
+      "pass": true
+    }
+  ],
+  "errors": []
+}

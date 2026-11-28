@@ -142,7 +142,9 @@ async function ensureValidToken(traceId = '') {
     try {
       await _refreshing
       return true
-    } catch {
+    } catch (error) {
+      // A revoked refresh token cannot recover by retrying; keep network retries only.
+      if (error && (error.code === 'AUTH_REQUIRED' || error.statusCode === 401)) return false
       if (attempt === 0) {
         await new Promise(r => setTimeout(r, 1500))
         continue
