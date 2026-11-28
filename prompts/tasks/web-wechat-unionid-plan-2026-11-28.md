@@ -178,3 +178,13 @@
 已在线读取官方依据（均 HTTP 200）：[微信登录流程](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/login.html)、[wx.login](https://developers.weixin.qq.com/miniprogram/dev/api/open-api/login/wx.login.html)、[WeUI](https://weui.io/)、[设备码授权轮询与终态](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code)。采用短码输入、清晰账号核对、自动轮询和终态停止的交互原则；不将本项目业务关联协议称为微信原生绑定 API。Unslop 参考来自 Damir Sokolovsky（[@heydamir](https://x.com/heydamir)），CC BY 4.0。
 
 试用修复本地验证：绑定专项 43 项、滑块/完整路由/Sentry/依赖方向 54 项通过（锁定 FastAPI/Starlette，SQLite 和模拟微信）；小程序 80 项通过，其中本页控制器、自动续签、只读轮询、原账号更新与前后台恢复 22 项。Web 209 文件/2393 项、typecheck、相关 ESLint、webpack build 通过。首次完整路由测试因本地未设置可写 staging 目录在收集时停止，配置隔离临时目录后 54 项通过，未更改生产路径。新服务及路由 300/50 预算、Ruff 和 diff check 通过。浏览器真实滑块拖动、无密码票据提交、短码不落地、隐藏暂停与最终完成等 8 项检查通过；Mini 375/320px 四种状态布局无溢出。Impeccable detector 为 `[]`。证据保留于 `docs/auth/evidence/admin-mini-ux-2026-11-28/`，Mini 布局证据为 DOM 适配渲染，不替代真机。
+
+### 试用修复交付记录（2026-11-28 21:10，Asia/Shanghai）
+
+- 修复提交 `0fec3fcd` 已部署 Web/后端，Windows `D:\workspace\postgraduate-ai\miniprogram` 的五个运行文件已同步并逐一校验 SHA256；开发者工具重新编译或新的预览/体验版可连接生产 API 验收，未代发布小程序正式版。
+- 仅同步十个后端/Web 文件；五个应用服务已替换，八个业务容器运行正常且 restart=0，app/数据库/Redis healthy，Nginx 检查重载通过。真实服务滑块挑战、状态接口、无效票据及只读凭证拒绝行为通过；未用验证脚本创建绑定请求或写入关联。
+- 生产同期有独立学习分析发布 `7a79807e` 及 v31 迁移。本轮最终核验发现与旧 v30 预期不符后停止写标记，再验证另一发布三个后端容器共 24 个文件摘要、两站额外路由均保留。最终 schema 为 `v31_audit_learning_analytics`，本轮无迁移；全局 `.deploy-revision` 保留 `7a79807e`，本轮 `0fec3fcd` 的精确镜像及文件匹配证据单独记录，不能将生产当作只包含本分支。
+- 两站 BUILD_ID `_Km913j1AHZ1RH7wYbzMa`；各 172 个旧静态资源公网 200 且摘要一致，新页面引用的 27/26 个资源均 200。后端六个运行文件与本次提交一致。
+- 生产两个绑定开关保持 true，`.env`、Compose、部署脚本及 Nginx 配置与本轮发布前一致，`GUNICORN_WORKERS=1`。未清理构建缓存，未删除卷或备份。新备份仅验证 dump 目录可读，本轮不声称再次完成全量恢复。
+- 完整备份与证据在 `/data/backups/admin-mini-ux-0fec3fcd-20261128/`；回退脚本语法检查通过，并增加独立发布标记变更时拒绝还原的守卫，避免整组旧镜像覆盖另一项发布。未执行回退。
+- 本地交付证据在 `docs/auth/evidence/admin-mini-ux-2026-11-28/`，详见最终验收 JSON、运行接口日志、公网静态结果及 Windows 同步记录；临时浏览器和验证服务已关闭。真实微信双端确认、自动更新角色和重新登录回首页仍由用户使用新版开发/体验版复测，不用 fixture 或布局截图替代该验收。
