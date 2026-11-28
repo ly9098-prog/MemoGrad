@@ -212,6 +212,12 @@ Page({
     })
   },
 
+  openAdminBinding() {
+    if (this.data.profileSaving) return
+    this.closeProfileSheet()
+    wx.navigateTo({ url: '/subpackages/account/admin-binding/index' })
+  },
+
   _ensureWechatProfilePrivacyAuthorized() {
     if (this.data.isDevtools || typeof wx.requirePrivacyAuthorize !== 'function') {
       return Promise.resolve(true)
@@ -280,11 +286,7 @@ Page({
     this._profileAutoSaveTimer = null
     this._profileSavedHintTimer = null
     try { wx.hideKeyboard && wx.hideKeyboard() } catch (_) {}
-    this.setData({
-      showProfileSheet: false,
-      profileAvatarPath: '',
-      profileSaveState: '',
-    })
+    this.setData({ showProfileSheet: false, profileAvatarPath: '', profileSaveState: '' })
   },
 
   noop() {},

@@ -1,0 +1,65 @@
+"""User-domain mini confirmation. This router has no Admin-token issuer."""
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.cache import CacheUnavailableError
+from app.core.database import get_db
+from app.core.runtime_paths import API_V1_PREFIX
+from app.core.security import authenticate_user_token, security
+from app.schemas.admin_wechat_binding import (
+    BindingRequestView,
+    MiniBindingDecision,
+    MiniBindingLookup,
+    MiniBindingPreview,
+)
+from app.services import admin_mini_binding_service as flow
+from app.services import mini_binding_consent_service as consent
+from app.services.admin_wechat_authorization import AdminBindingSessionInvalid
+from app.services.identity_service import IdentityUnavailableError
+
+
+async def context(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        yield
+    except AdminBindingSessionInvalid as error:
+        raise HTTPException(409, "管理端关联授权已失效，请在 Web 重新发起") from error
+    except CacheUnavailableError as error:
+        raise HTTPException(503, "账号关联服务暂不可用，请稍后重试") from error
+    except IdentityUnavailableError as error:
+        raise HTTPException(409, str(error)) from error
+
+
+router = APIRouter(
+    prefix=f"{API_V1_PREFIX}/auth/admin-binding",
+    tags=["Mini Admin binding"],
+    dependencies=[Depends(context)],
+)
+
+
+@router.post("/lookup", response_model=MiniBindingPreview)
+async def lookup(
+    data: MiniBindingLookup,
+    request: Request,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: AsyncSession = Depends(get_db),
+):
+    user, _ = await authenticate_user_token(credentials.credentials, db)
+    await flow.rate_limit(request, "lookup", f"user:{user.id}", data.locator)
+    return await consent.preview(db, user, data.locator)
+
+
+@router.post("/decision", response_model=BindingRequestView)
+async def decision(
+    data: MiniBindingDecision,
+    request: Request,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: AsyncSession = Depends(get_db),
+):
+    user, payload = await authenticate_user_token(credentials.credentials, db)
+    await flow.rate_limit(request, "decision", f"user:{user.id}", data.locator)
+    return await consent.decide(
+        db, user.id, data.locator, data.code, data.agree, payload
+    )

@@ -176,7 +176,7 @@ async function request(method, url, data = {}, options = {}) {
     ? _anonymousHeader(_buildHeader(traceId, requestId))
     : _buildHeader(traceId, requestId)
   let attempt = await _attemptRequest(method, url, payload, header, timeout, traceId, requestId, options)
-  if (attempt.res.statusCode === 401 && authMode !== AUTH_NONE) {
+  if (attempt.res.statusCode === 401 && authMode !== AUTH_NONE && options.retryUnauthorized !== false) {
     const context = { method, url, payload, header, timeout, traceId, options }
     attempt = authMode === AUTH_REQUIRED
       ? await _retryAfterUnauthorized(context, requestId)
