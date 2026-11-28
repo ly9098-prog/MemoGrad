@@ -24,7 +24,7 @@
       </block>
       <view wx:elif="{{request.account}}" class="binding-account-summary">
         <text class="binding-account-name">{{request.account.nickname}}</text>
-        <text wx:if="{{request.admin}}" class="binding-caption">{{request.admin.name}} · {{request.admin.role}}</text>
+        <text wx:if="{{request.admin}}" class="binding-caption">{{request.admin.name}}{{request.admin.role && request.admin.role !== request.admin.name ? ' · ' + request.admin.role : ''}}</text>
         <text wx:if="{{request.state === 'pending'}}" class="binding-caption">请确认该 Web 管理账号为本人使用</text>
       </view>
       <text wx:if="{{request && request.state === 'mini_confirmed'}}" class="binding-caption">这是旧版请求，请在原 Web 页面完成确认</text>
