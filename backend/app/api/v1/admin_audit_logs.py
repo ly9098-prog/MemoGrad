@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.admin_security import require_permissions
 from app.core.database import get_db
 from app.core.runtime_paths import API_ADMIN_V1_PREFIX
+from app.core.sql_like import escape_like
 from app.core.time_utils import normalize_to_naive_utc
 from app.models.admin import AuditLog
 from app.schemas.admin_audit import AdminAuditLogDetail, AdminAuditLogListItem
@@ -59,6 +60,9 @@ async def list_audit_logs(
     created_from: datetime | None = Query(default=None, alias="from"),
     created_to: datetime | None = Query(default=None, alias="to"),
     keyword: str | None = Query(default=None),
+    category: str | None = Query(
+        default=None, pattern="^(management|system)$"
+    ),
     _=Depends(require_permissions("audit:read")),
     db: AsyncSession = Depends(get_db),
 ):
@@ -68,10 +72,7 @@ async def list_audit_logs(
         norm_to = normalize_to_naive_utc(created_to) if created_to else None
 
         # Sanitize keyword
-        safe_keyword = keyword.strip()[:200] if keyword else None
-        # Escape LIKE special chars
-        if safe_keyword:
-            safe_keyword = safe_keyword.replace("%", "\\%").replace("_", "\\_")
+        safe_keyword = escape_like(keyword.strip()[:200]) if keyword else None
 
         logs, total = await list_admin_audit_logs(
             db,
@@ -86,6 +87,7 @@ async def list_audit_logs(
             created_from=norm_from,
             created_to=norm_to,
             keyword=safe_keyword,
+            category=category,
         )
     except ValueError as exc:
         raise HTTPException(

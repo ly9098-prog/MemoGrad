@@ -22,12 +22,19 @@ def _hash_token(raw: str) -> str:
 
 async def create_refresh_token(db: AsyncSession, user_id: int) -> str:
     """Create a new refresh token for user. Returns the raw token (only time it's available)."""
+    raw = await stage_refresh_token(db, user_id)
+    await db.commit()
+    return raw
+
+
+async def stage_refresh_token(db: AsyncSession, user_id: int) -> str:
+    """Add a refresh token to the caller transaction and return its raw value."""
     raw = _generate_raw_token()
     token_hash = _hash_token(raw)
     expires_at = utcnow() + timedelta(days=REFRESH_TOKEN_DAYS)
     token = RefreshToken(user_id=user_id, token_hash=token_hash, expires_at=expires_at)
     db.add(token)
-    await db.commit()
+    await db.flush()
     return raw
 
 
@@ -55,7 +62,7 @@ async def verify_refresh_token(db: AsyncSession, raw_token: str) -> RefreshToken
 
 
 async def rotate_refresh_token(db: AsyncSession, current_token: RefreshToken) -> str:
-    """Atomically consume the current token and issue a replacement."""
+    """Consume the current token and stage its replacement in the caller transaction."""
     now = utcnow()
     consumed = await db.execute(
         update(RefreshToken)
@@ -80,7 +87,7 @@ async def rotate_refresh_token(db: AsyncSession, current_token: RefreshToken) ->
         expires_at=expires_at,
     )
     db.add(new_token)
-    await db.commit()
+    await db.flush()
     return raw
 
 

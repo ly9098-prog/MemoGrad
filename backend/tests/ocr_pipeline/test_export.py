@@ -6,6 +6,7 @@ task lifecycle, idempotency, error handling, and edge cases.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -32,7 +33,7 @@ from app.services.export.service import (
     _sanitize_filename,
 )
 from app.services.export.snapshot_service import create_snapshot
-from app.services.export.sorter import sort_questions
+from app.services.export.sorter import _sort_key, sort_questions
 from app.services.export.space_allocator import get_answer_space_mm
 
 # ═══════════════════════════════════════════════════
@@ -234,6 +235,16 @@ class TestSorter:
         r1 = await sort_questions(mock_db, 1, ids, ExportSortBy.RANDOM)
         assert len(r1) == len(ids)
         assert set(r1) == set(ids)
+
+    def test_original_order_uses_question_id_not_revision_id(self):
+        wrong_question = SimpleNamespace(id=77)
+        revision = SimpleNamespace(question_id=42)
+
+        assert _sort_key(
+            ExportSortBy.ORIGINAL,
+            wrong_question,
+            revision,
+        ) == (42,)
 
 
 # ═══════════════════════════════════════════════════

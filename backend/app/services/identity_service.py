@@ -213,6 +213,7 @@ async def unbind_identity(
     user_id: int,
     identity_id: int,
     retained_identity_id: int | None = None,
+    commit: bool = True,
 ) -> None:
     await _lock_user(db, user_id)
     count = await db.scalar(
@@ -246,11 +247,19 @@ async def unbind_identity(
         user = await db.get(User, user_id)
         user.openid = None
     await db.delete(identity)
-    await db.commit()
+    if commit:
+        await db.commit()
+    else:
+        await db.flush()
 
 
 async def replace_email_identity(
-    db: AsyncSession, *, user_id: int, old_email: str | None, new_email: str
+    db: AsyncSession,
+    *,
+    user_id: int,
+    old_email: str | None,
+    new_email: str,
+    commit: bool = True,
 ) -> UserAuthIdentity:
     await _lock_user(db, user_id)
     existing, _owner = await find_identity_user(
@@ -275,7 +284,10 @@ async def replace_email_identity(
     identity.verified_at = utcnow()
     identity.updated_at = utcnow()
     try:
-        await db.commit()
+        if commit:
+            await db.commit()
+        else:
+            await db.flush()
     except IntegrityError as exc:
         await db.rollback()
         raise IdentityConflictError("该邮箱已绑定到其他账号") from exc

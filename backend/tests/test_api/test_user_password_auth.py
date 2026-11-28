@@ -5,12 +5,14 @@ import httpx
 import pytest
 import pytest_asyncio
 from fastapi import FastAPI
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.api.v1 import auth_password
 from app.core.cache import cache
 from app.core.config import settings
 from app.core.database import Base, get_db
+from app.models.user_security_event import UserSecurityEvent
 from app.services import (
     email_otp_service,
     slider_captcha_service,
@@ -43,6 +45,7 @@ async def password_client(tmp_path, monkeypatch):
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
     factory = async_sessionmaker(engine, expire_on_commit=False)
+    monkeypatch.setattr("app.core.database.async_session", factory)
 
     async def database():
         async with factory() as session:
@@ -59,6 +62,14 @@ async def password_client(tmp_path, monkeypatch):
         yield client, factory
     await engine.dispose()
     cache._local.clear()
+
+
+async def security_event_actions(factory, *, status: str | None = None):
+    async with factory() as db:
+        query = select(UserSecurityEvent.action).order_by(UserSecurityEvent.id)
+        if status is not None:
+            query = query.where(UserSecurityEvent.status == status)
+        return list((await db.scalars(query)).all())
 
 
 def registration_payload(
@@ -129,6 +140,9 @@ async def test_password_registration_verifies_email_and_logs_in(password_client)
         },
     )
     assert email_login.status_code == 200
+    assert (await security_event_actions(_factory, status="success")).count(
+        "user.session.issued"
+    ) == 3
 
 
 @pytest.mark.asyncio
@@ -168,6 +182,9 @@ async def test_password_login_rejects_wrong_password_without_exposing_account_st
     )
     assert wrong.status_code == unknown.status_code == 401
     assert wrong.json()["detail"] == unknown.json()["detail"] == "账号或密码错误"
+    assert (await security_event_actions(_factory, status="failed")).count(
+        "user.auth.failed"
+    ) == 2
 
 
 @pytest.mark.asyncio
@@ -303,6 +320,9 @@ async def test_password_login_rate_limits_repeated_failures(password_client):
     )
     assert locked.status_code == 429
     assert locked.headers["retry-after"] == str(settings.USER_LOGIN_WINDOW_SEC)
+    assert "user.auth.blocked" in await security_event_actions(
+        _factory, status="blocked"
+    )
 
 
 @pytest.mark.asyncio
@@ -580,6 +600,19 @@ async def test_user_password_reset_requires_step_up(password_client):
         headers=headers,
     )
     assert missing.status_code == 422
+
+    rejected = await client.post(
+        "/api/v1/auth/password/reset",
+        json={
+            "step_up_token": "x" * 32,
+            "new_password": "2026#Test" + "Reset",
+        },
+        headers=headers,
+    )
+    assert rejected.status_code == 401
+    assert "user.security.password_reset_failed" in await security_event_actions(
+        _factory, status="failed"
+    )
 
     reset = await client.post(
         "/api/v1/auth/password/reset",

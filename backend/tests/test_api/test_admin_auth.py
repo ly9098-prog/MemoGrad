@@ -778,7 +778,12 @@ def test_login_failures_do_not_globally_lock_the_account(monkeypatch):
             "build_admin_login_response",
             AsyncMock(return_value=(token, "refresh", user, _role(), ["dashboard:read"])),
         )
-        other_source = TestClient(app, client=("198.51.100.7", 50000))
+        class SourceOverride:
+            async def __call__(self, scope, receive, send):
+                scope = {**scope, "client": ("198.51.100.7", 50000)}
+                await app(scope, receive, send)
+
+        other_source = TestClient(SourceOverride())
         allowed = other_source.post(
             "/api/admin/v1/auth/login",
             json={"username": "admin", "password": "right"},

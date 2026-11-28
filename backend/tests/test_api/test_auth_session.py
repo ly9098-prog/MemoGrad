@@ -14,6 +14,7 @@ from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -22,6 +23,7 @@ from app.core.database import Base, get_db
 from app.core.security import decode_token
 from app.main import app
 from app.models.user import User
+from app.models.user_security_event import UserSecurityEvent
 
 client = TestClient(app)
 
@@ -68,6 +70,22 @@ def _login(code=None):
 
 def _auth_header(token):
     return {"Authorization": f"Bearer {token}"}
+
+
+def _security_actions(factory, user_id):
+    async def load():
+        async with factory() as db:
+            return list(
+                (
+                    await db.execute(
+                        select(UserSecurityEvent.action)
+                        .where(UserSecurityEvent.target_user_id == user_id)
+                        .order_by(UserSecurityEvent.id)
+                    )
+                ).scalars()
+            )
+
+    return asyncio.run(load())
 
 
 def test_login_and_refresh_record_miniprogram_activity(isolated_database):
@@ -119,7 +137,7 @@ def test_wechat_login_requires_current_consent_versions():
     assert resp.status_code == 422
 
 
-def test_logout_revokes_token():
+def test_logout_revokes_token(isolated_database):
     """POST /auth/logout should succeed and revoke refresh tokens."""
     token, refresh_token = _login()
 
@@ -130,9 +148,12 @@ def test_logout_revokes_token():
 
     response = client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_token})
     assert response.status_code == 401
+    assert "user.session.logout" in _security_actions(
+        isolated_database, decode_token(token)
+    )
 
 
-def test_deletion_soft_deletes_user():
+def test_deletion_soft_deletes_user(isolated_database):
     """POST /users/me/deletion-request should soft-delete and reject subsequent requests."""
     token, _ = _login()
 
@@ -146,6 +167,9 @@ def test_deletion_soft_deletes_user():
     # Subsequent requests with same token should be rejected
     resp = client.get("/api/v1/users/me", headers=_auth_header(token))
     assert resp.status_code == 401
+    assert "user.account.deletion_requested" in _security_actions(
+        isolated_database, decode_token(token)
+    )
 
 
 def test_deletion_idempotent():
