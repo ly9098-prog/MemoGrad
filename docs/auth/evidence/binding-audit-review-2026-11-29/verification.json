@@ -1,0 +1,21 @@
+{
+  "date": "2026-11-29",
+  "scope": "binding and shared admin audit paths",
+  "regression_tests": 261,
+  "regression_passed": 261,
+  "pre_fix_boundary_tests": {
+    "failed": 6,
+    "passed": 4
+  },
+  "pre_fix_status_race": "reproduced",
+  "postgres_before": {
+    "raw_sqlstate": "22001",
+    "orm_autoflush_sqlstate": "22001",
+    "temporary_table_only": true
+  },
+  "ruff": "passed",
+  "production": "pending",
+  "windows_sync": "not needed; no mini changes",
+  "graph_generation": "2026-11-23T07:55:22Z",
+  "graph_limit": "new binding files not indexed; read current source"
+}
