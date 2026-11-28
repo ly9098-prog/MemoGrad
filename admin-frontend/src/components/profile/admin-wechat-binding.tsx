@@ -2,9 +2,8 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { SliderCaptcha } from "@/components/security/slider-captcha";
+import { MiniBindingCaptchaDialog } from "./mini-binding-captcha-dialog";
 import { ProfileRow, ProfileRows, ProfileSection } from "./personal-center";
 import { activeRequest, useAdminMiniBinding } from "./use-admin-mini-binding";
 import styles from "./profile.module.css";
@@ -53,7 +52,7 @@ export function AdminWechatBinding() {
         {waiting ? <div className={styles.bindingRequest}>
           <p role="status">{confirmed ? "小程序已同意，请核对学习账号" : "等待小程序确认"}</p>
           {!confirmed && pending?.code ? <>
-            <p className={styles.paneDescription}>打开小程序，点击首页头像 →「关联 Web 管理账号」，输入关联码并确认，即可完成绑定：</p>
+            <p className={styles.paneDescription}>打开小程序，点击首页头像 →「关联 Web 账号」，输入关联码并确认，即可完成绑定：</p>
             <div className={styles.bindingCodeRow}>
               <output aria-label="一次性关联码" className={styles.bindingCode}>{pending.code.replace(/-/g, "")}</output>
               <Button type="button" variant="secondary" onClick={() => void copyCode()}>{copied ? "已复制" : "复制关联码"}</Button>
@@ -74,15 +73,9 @@ export function AdminWechatBinding() {
         {pending?.state === "cancelled" || pending?.state === "expired" ? <p className={styles.formStatus} role="status">
           {pending.state === "expired" ? "请求已过期" : "本次请求已取消"}，可重新滑块验证生成关联码。
         </p> : null}
-        <Dialog open={editing && !waiting && !status.account} onOpenChange={setEditing}>
-          <DialogContent className={styles.bindingCaptchaDialog} overlayClassName={styles.bindingCaptchaOverlay} showCloseButton={false}
-            onCloseAutoFocus={(event) => { event.preventDefault(); triggerRef.current?.querySelector("button")?.focus(); }}>
-            <DialogTitle className="sr-only">完成安全验证</DialogTitle>
-            <DialogDescription className="sr-only">拖动滑块完成验证，即可生成 5 分钟内有效的关联码。</DialogDescription>
-            <SliderCaptcha purpose="bindmini" email="" scope="admin" endpointBase="/auth/wechat-binding/captcha/slider"
-              onVerified={(ticket) => void verified(ticket)} onCancel={() => setEditing(false)} />
-          </DialogContent>
-        </Dialog>
+        <MiniBindingCaptchaDialog open={editing && !waiting && !status.account} onOpenChange={setEditing}
+          scope="admin" endpointBase="/auth/wechat-binding/captcha/slider" onVerified={(ticket) => void verified(ticket)}
+          onCloseAutoFocus={(event) => { event.preventDefault(); triggerRef.current?.querySelector("button")?.focus(); }} />
         {editing && !waiting && status.account ? <form onSubmit={submit} className={styles.securityForm}>
           <p className={styles.paneDescription}>解除后，小程序不再通过此关联获得管理员身份。微信登录、账号和学习记录会保留。</p>
           <label htmlFor="admin-mini-password">当前管理端密码

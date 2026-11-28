@@ -1,0 +1,263 @@
+"""Both owners must authenticate; code/receipts alone can never sign anyone in."""
+
+import hashlib
+import hmac
+import secrets
+from datetime import timedelta
+from time import time
+
+from fastapi import HTTPException
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+
+from app.core.cache import cache
+from app.core.config import settings
+from app.core.security import read_user_nbf, set_user_nbf
+from app.core.time_utils import utcnow
+from app.core.user_web_auth import USER_REFRESH_COOKIE_KEY
+from app.models.refresh_token import RefreshToken
+from app.models.user_auth import UserAuthIdentity
+from app.models.user_mini_binding_request import (
+    UserMiniBindingRequest as BindingRequest,
+)
+from app.services import admin_mini_binding_service as shared
+from app.services import (
+    identity_service,
+    token_service,
+    user_auth_service,
+    user_service,
+)
+from app.services import user_account_merge_service as merge
+from app.services.mini_binding_identity_service import mini_identity
+
+CONSENT = "以本小程序账号保留学习记录，将 Web 登录方式和可迁移记录统一到此账号。原 Web 账号将停用，两端需重新登录；解绑不会恢复原账号。"
+
+
+def available():
+    return bool(
+        settings.USER_MINI_BINDING_ENABLED
+        and settings.USER_MINI_BINDING_CLIENT_READY
+        and settings.WECHAT_APP_ID.strip()
+        and settings.WECHAT_APP_SECRET.strip()
+    )
+
+
+def require_available():
+    if not available():
+        raise HTTPException(503, "用户端小程序关联暂未开放")
+
+
+def digest(value):
+    return hmac.new(
+        settings.APP_SECRET.encode(), f"user-mini:{value}".encode(), hashlib.sha256
+    ).hexdigest()
+
+
+def code_digest(code):
+    return digest(code.replace("-", "").replace(" ", "").upper())
+
+
+def receipt(row, side):
+    return digest(f"result:{side}:{row.id}:{row.expires_at.isoformat()}")
+
+
+def view(row):
+    return {**shared.summary(row), "kind": "user", "consent": CONSENT}
+
+
+async def find(db, locator):
+    condition = (
+        BindingRequest.id == locator
+        if len(locator) == 32
+        else BindingRequest.code_digest == code_digest(locator)
+    )
+    return await db.scalar(select(BindingRequest).where(condition))
+
+
+async def validate_web(db, row):
+    context = row.web_context
+    source = await identity_service._lock_user(db, row.web_user_id)
+    if not identity_service.user_is_usable(source):
+        raise HTTPException(409, "Web 账号状态已变化，请重新发起")
+    identity = await db.get(
+        UserAuthIdentity, context["identity_id"], populate_existing=True
+    )
+    refresh = await db.scalar(
+        select(RefreshToken)
+        .where(RefreshToken.token_hash == context["refresh_hash"])
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if (
+        not identity
+        or identity.user_id != source.id
+        or identity.verified_at is None
+        or refresh is None
+        or refresh.user_id != source.id
+        or refresh.revoked_at is not None
+        or refresh.expires_at <= utcnow()
+        or context["access_exp"] <= time()
+        or await read_user_nbf(source.id) != context["nbf"]
+    ):
+        raise HTTPException(409, "Web 安全验证已失效，请重新发起关联")
+    return source
+
+
+async def create(db, user, payload, request, step_up_token):
+    require_available()
+    user = await identity_service._lock_user(db, user.id)
+    if not identity_service.user_is_usable(user):
+        raise HTTPException(409, "账号当前不可关联")
+    proof = await user_auth_service.consume_step_up_token(step_up_token, user.id)
+    identity = await db.get(UserAuthIdentity, proof, populate_existing=True)
+    if (
+        not identity
+        or identity.user_id != user.id
+        or identity.verified_at is None
+        or identity.provider not in {"email", "github", "password"}
+    ):
+        raise HTTPException(409, "请先验证当前 Web 邮箱或 GitHub 身份")
+    raw = request.cookies.get(USER_REFRESH_COOKIE_KEY, "")
+    refresh = await token_service.verify_refresh_token(db, raw) if raw else None
+    marker = await read_user_nbf(user.id)
+    if (
+        not refresh
+        or refresh.user_id != user.id
+        or (marker and payload["iat"] < marker)
+        or payload["exp"] <= time()
+    ):
+        raise HTTPException(401, "Web 登录已失效，请重新登录")
+    await db.execute(
+        update(BindingRequest)
+        .where(
+            BindingRequest.web_user_id == user.id,
+            BindingRequest.state.in_(shared.ACTIVE),
+        )
+        .values(state="cancelled")
+    )
+    code = await shared.unique_code(db)
+    now = utcnow()
+    row = BindingRequest(
+        id=secrets.token_hex(16),
+        code_digest=code_digest(code),
+        web_user_id=user.id,
+        web_context={
+            "identity_id": proof,
+            "refresh_hash": refresh.token_hash,
+            "nbf": marker,
+            "access_exp": payload["exp"],
+            "name": user.nickname or "Web 用户",
+            "consent_version": "2026-11-29",
+        },
+        state="pending",
+        created_at=now,
+        expires_at=now + timedelta(minutes=5),
+    )
+    db.add(row)
+    await db.commit()
+    return {**view(row), "code": code, "status_token": receipt(row, "web")}
+
+
+async def preview(db, user, locator):
+    require_available()
+    await mini_identity(db, user)
+    row = await find(db, locator)
+    if not row or row.state != "pending" or row.expires_at <= utcnow():
+        raise HTTPException(409, "关联码无效或已过期，请在 Web 重新生成")
+    await validate_web(db, row)
+    counts = await merge.plan(db, row.web_user_id, user.id)
+    # Release locks with request dependency; never reserve a mini owner at preview.
+    return {
+        **view(row),
+        "account": {"id": user.id, "nickname": user.nickname or "学习账号"},
+        "web_user": {"name": row.web_context["name"]},
+        "migration_records": sum(counts.values()),
+    }
+
+
+async def decide(db, user_id, locator, code, agree, payload):
+    require_available()
+    subject = await user_service.resolve_wechat_subject(code)
+    candidate = await find(db, locator)
+    if candidate is None:
+        raise HTTPException(409, "关联码无效或已过期")
+    # Global user lock order, before request locks, also matches erasure.
+    owners = {}
+    for owner_id in sorted({candidate.web_user_id, user_id}):
+        owner = await identity_service._lock_user(db, owner_id)
+        if not identity_service.user_is_usable(owner):
+            raise HTTPException(409, "账号状态已变化，请重新发起")
+        owners[owner_id] = owner
+    row = await db.scalar(
+        select(BindingRequest)
+        .where(BindingRequest.id == candidate.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if row.state != "pending" or row.expires_at <= utcnow():
+        raise HTTPException(409, "关联请求已取消、完成或过期")
+    target = owners[user_id]
+    identity = await mini_identity(db, target, subject=subject)
+    marker = await read_user_nbf(user_id)
+    if payload["exp"] <= time() or (marker and payload["iat"] < marker):
+        raise HTTPException(401, "小程序会话已失效，请重新登录")
+    source = await validate_web(db, row)
+    if not agree:
+        row.state = "cancelled"
+        await db.commit()
+        return view(row)
+    counts = await merge.plan(db, source.id, target.id)
+    try:
+        if source.id != target.id:
+            await merge.apply(db, source, target, counts)
+        row.user_id = target.id
+        row.mini_context = {
+            "account": {"id": target.id, "nickname": target.nickname or "学习账号"},
+            "identity_id": identity.id,
+            "migrated": counts,
+            "consent_version": "2026-11-29",
+        }
+        # Strict revocation fails closed; a DB failure can invalidate sessions but
+        # never partially transfer data or leave an old session usable.
+        for owner_id in sorted(owners):
+            await db.execute(
+                update(RefreshToken)
+                .where(
+                    RefreshToken.user_id == owner_id, RefreshToken.revoked_at.is_(None)
+                )
+                .values(revoked_at=utcnow())
+            )
+            await set_user_nbf(owner_id)
+        if row.expires_at <= utcnow():
+            raise HTTPException(409, "关联请求已过期，请重新发起")
+        row.state, row.bound_at = "bound", utcnow()
+        await db.commit()
+    except IntegrityError as error:
+        await db.rollback()
+        raise HTTPException(
+            409, "数据状态发生冲突，账号未统一，请重新核对后发起"
+        ) from error
+    # Invalidate after the database commit, so a fresh login cannot repopulate
+    # the cache from the pre-merge transaction while the owner locks are held.
+    for owner_id in owners:
+        for pattern in (
+            f"stats:*:{owner_id}*",
+            f"practice:stats:{owner_id}:*",
+            f"review:*:{owner_id}*",
+        ):
+            await cache.delete(pattern)
+    return {**view(row), "status_token": receipt(row, "mini")}
+
+
+async def read(db, request_id, token, side):
+    row = await db.get(BindingRequest, request_id)
+    if (
+        row is None
+        or not hmac.compare_digest(receipt(row, side), token)
+        or utcnow() > row.expires_at + timedelta(seconds=60)
+    ):
+        raise HTTPException(404, "关联结果已失效，请重新登录查看账号")
+    result = view(row)
+    if result["state"] == "pending" and row.expires_at <= utcnow():
+        result["state"] = "expired"
+    return result

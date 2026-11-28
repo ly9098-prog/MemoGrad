@@ -79,7 +79,9 @@ function readUrlToast(): AuthToastState | null {
   cachedSearch = search;
   const params = new URLSearchParams(search);
   let notice: { message: string; tone: AuthToastTone } | null = null;
-  if (params.has("email_changed")) {
+  if (params.get("linked") === "miniprogram") {
+    notice = { message: "小程序账号已关联，请使用原 Web 登录方式重新登录，学习记录已统一。", tone: "success" };
+  } else if (params.has("email_changed")) {
     notice = {
       message: "邮箱已更换，请使用新的登录方式重新登录。",
       tone: "info",

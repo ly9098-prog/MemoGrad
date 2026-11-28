@@ -11,6 +11,7 @@ from app.core.runtime_paths import API_V1_PREFIX
 from app.core.security import authenticate_user_token, security
 from app.models.admin import AdminUser, Role
 from app.models.app_user_admin_binding import AppUserAdminBinding
+from app.models.user_auth import UserAuthIdentity
 from app.schemas.admin_wechat_binding import (
     MiniBindingCurrent,
     MiniBindingDecision,
@@ -23,6 +24,7 @@ from app.schemas.admin_wechat_binding import (
 from app.services import admin_mini_binding_service as flow
 from app.services import mini_binding_consent_service as consent
 from app.services import mini_binding_status_service as result_status
+from app.services import user_mini_binding_service as user_flow
 from app.services.admin_wechat_authorization import AdminBindingSessionInvalid, digest
 from app.services.identity_service import IdentityUnavailableError
 
@@ -71,6 +73,8 @@ async def current(
             "role": role.display_name,
         }
     return {
+        "user_binding_enabled": user_flow.available(),
+        "user_bound": bool(await db.scalar(select(UserAuthIdentity.id).where(UserAuthIdentity.user_id == user.id, UserAuthIdentity.provider.in_(("email", "github", "password")), UserAuthIdentity.verified_at.isnot(None)).limit(1))),
         "enabled": flow.available(),
         "bound": bool(relation),
         "active": bool(relation and relation[0].is_active),
@@ -87,6 +91,10 @@ async def lookup(
 ):
     user, _ = await authenticate_user_token(credentials.credentials, db)
     await flow.rate_limit(request, "lookup", f"user:{user.id}", data.locator)
+    if await user_flow.find(db, data.locator):
+        if not data.supports_user_unification:
+            raise HTTPException(409, "请更新小程序后再确认用户账号关联")
+        return await user_flow.preview(db, user, data.locator)
     return await consent.preview(db, user, data.locator)
 
 
@@ -98,6 +106,8 @@ async def status(
 ):
     # Deliberately no user bearer: completing binding revokes that session.
     await flow.rate_limit(request, "status", f"receipt:{digest(data.status_token)}")
+    if await user_flow.find(db, data.request_id):
+        return await user_flow.read(db, data.request_id, data.status_token, "mini")
     return await result_status.read(db, data.request_id, data.status_token)
 
 
@@ -110,6 +120,10 @@ async def decision(
 ):
     user, payload = await authenticate_user_token(credentials.credentials, db)
     await flow.rate_limit(request, "decision", f"user:{user.id}", data.locator)
+    if await user_flow.find(db, data.locator):
+        if not data.supports_user_unification or (data.agree and data.consent_version != "2026-11-29"):
+            raise HTTPException(409, "请更新小程序并阅读账号统一说明后再确认")
+        return await user_flow.decide(db, user.id, data.locator, data.code, data.agree, payload)
     return await consent.decide(
         db, user.id, data.locator, data.code, data.agree, payload, request
     )
