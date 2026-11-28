@@ -1,0 +1,112 @@
+{
+  "checked_at": "2026-11-28T18:17:46.896195+00:00",
+  "revision": "ab4ecf31",
+  "global_revision": "4b525475",
+  "schema": "v31_audit_learning_analytics (head)",
+  "migration_executed": false,
+  "cache_cleanup": false,
+  "source_paths_checked": 1645,
+  "runtime_paths_checked": {
+    "app": 978,
+    "worker": 978,
+    "scheduler": 978
+  },
+  "unrelated_source_and_config_preserved": true,
+  "runtime_configuration_preserved": true,
+  "production_category_filter_preserved": true,
+  "containers": {
+    "app": {
+      "image": "sha256:00f3318a6235f866d036fede0edafa6db7a805aa92bc34964e7ccc3c82474d86",
+      "running": true,
+      "restart_count": 0,
+      "health": "healthy",
+      "replaced": true
+    },
+    "worker": {
+      "image": "sha256:00f3318a6235f866d036fede0edafa6db7a805aa92bc34964e7ccc3c82474d86",
+      "running": true,
+      "restart_count": 0,
+      "health": null,
+      "replaced": true
+    },
+    "scheduler": {
+      "image": "sha256:00f3318a6235f866d036fede0edafa6db7a805aa92bc34964e7ccc3c82474d86",
+      "running": true,
+      "restart_count": 0,
+      "health": null,
+      "replaced": true
+    },
+    "admin": {
+      "image": "sha256:e871f8831e555daed7a26887ab888e01e9ab126dacbf44cf61f1e83ca6403548",
+      "running": true,
+      "restart_count": 0,
+      "health": null,
+      "replaced": false
+    },
+    "web": {
+      "image": "sha256:e871f8831e555daed7a26887ab888e01e9ab126dacbf44cf61f1e83ca6403548",
+      "running": true,
+      "restart_count": 0,
+      "health": null,
+      "replaced": false
+    },
+    "nginx": {
+      "image": "sha256:516475cc129da42866742567714ddc681e5eed7b9ee0b9e9c015e464b4221a00",
+      "running": true,
+      "restart_count": 0,
+      "health": null,
+      "replaced": false
+    },
+    "postgres": {
+      "image": "sha256:a20a57d7aa5217a6af0a391ccf69f4a8512406d6c14be08132f801468cc3cc62",
+      "running": true,
+      "restart_count": 0,
+      "health": "healthy",
+      "replaced": false
+    },
+    "redis": {
+      "image": "sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2",
+      "running": true,
+      "restart_count": 0,
+      "health": "healthy",
+      "replaced": false
+    }
+  },
+  "postgres": {
+    "expect_old_failure": false,
+    "raw_sql_overflow": "22001",
+    "orm_roundtrips": 7,
+    "unicode_characters_not_bytes": true,
+    "formula_shared_writer": true,
+    "failed_independent_writer": true,
+    "business_tables_written": false
+  },
+  "runtime": {
+    "/health/live": 200,
+    "/health/ready": 200,
+    "authenticated_captcha_image": 200,
+    "authenticated_mini_current": 200,
+    "authenticated_status": 200,
+    "binding_enabled": true,
+    "binding_requests_or_relations_written": false,
+    "checked_at": "2026-11-29T02:17:45.365743+08:00",
+    "invalid_read_receipt_rejected": 404,
+    "invalid_ticket_rejected": 400,
+    "legacy_password_body_rejected": 422,
+    "mini_current_bound": false,
+    "real_wechat_flow_verified": false,
+    "six_character_code_generator": true
+  },
+  "public": {
+    "https://api.xzshub.top/health": 200,
+    "https://admin.xzshub.top/profile": 200,
+    "https://admin.xzshub.top/login": 200,
+    "https://www.xzshub.top/account": 200,
+    "https://www.xzshub.top/security": 200,
+    "https://www.xzshub.top/account/login": 200
+  },
+  "startup_logs": "no critical exception patterns since switch",
+  "rollback_script_syntax_checked": true,
+  "rollback_executed": false,
+  "backup": "/data/backups/binding-audit-review-20261129"
+}
