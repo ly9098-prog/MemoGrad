@@ -1,0 +1,47 @@
+{
+  "renderer": "Current WXML/WXSS via DOM adapter with WeChat default button width selector; not real WeChat runtime",
+  "results": [
+    {
+      "name": "expired-session",
+      "width": 320,
+      "overflow": false,
+      "text": "  \n    \n      \n        登录已失效\n        当前会话无法继续使用，请重新微信登录。账号与学习记录保留。\n        重新登录并返回首页\n        暂不登录\n      \n      \n    \n  ",
+      "loginButtons": 0
+    },
+    {
+      "name": "normal-profile",
+      "width": 320,
+      "overflow": false,
+      "text": "  \n    \n      \n      \n      \n        \n          \n          辰\n          \n        \n        编辑个人档案点击头像切换 · 自动保存\n        \n      \n      \n        显示昵称1/20\n        \n          \n          微信昵称\n        \n      \n      \n        \n        Web 管理端授权未连接 · 点击授权关联\n        关联\n      \n      完成并应用\n      \n    \n  ",
+      "loginButtons": 0
+    },
+    {
+      "name": "expired-session",
+      "width": 375,
+      "overflow": false,
+      "text": "  \n    \n      \n        登录已失效\n        当前会话无法继续使用，请重新微信登录。账号与学习记录保留。\n        重新登录并返回首页\n        暂不登录\n      \n      \n    \n  ",
+      "loginButtons": 0
+    },
+    {
+      "name": "normal-profile",
+      "width": 375,
+      "overflow": false,
+      "text": "  \n    \n      \n      \n      \n        \n          \n          辰\n          \n        \n        编辑个人档案点击头像切换 · 自动保存\n        \n      \n      \n        显示昵称1/20\n        \n          \n          微信昵称\n        \n      \n      \n        \n        Web 管理端授权未连接 · 点击授权关联\n        关联\n      \n      完成并应用\n      \n    \n  ",
+      "loginButtons": 0
+    },
+    {
+      "name": "expired-session",
+      "width": 430,
+      "overflow": false,
+      "text": "  \n    \n      \n        登录已失效\n        当前会话无法继续使用，请重新微信登录。账号与学习记录保留。\n        重新登录并返回首页\n        暂不登录\n      \n      \n    \n  ",
+      "loginButtons": 0
+    },
+    {
+      "name": "normal-profile",
+      "width": 430,
+      "overflow": false,
+      "text": "  \n    \n      \n      \n      \n        \n          \n          辰\n          \n        \n        编辑个人档案点击头像切换 · 自动保存\n        \n      \n      \n        显示昵称1/20\n        \n          \n          微信昵称\n        \n      \n      \n        \n        Web 管理端授权未连接 · 点击授权关联\n        关联\n      \n      完成并应用\n      \n    \n  ",
+      "loginButtons": 0
+    }
+  ]
+}

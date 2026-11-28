@@ -186,7 +186,7 @@ Page({
 
   async openProfileSheet() {
     this._dismissLoginGuide()
-    if (!this._authed) {
+    if (!this._authed || !auth.isLoggedIn()) {
       this.openLoginFromHome()
       return
     }

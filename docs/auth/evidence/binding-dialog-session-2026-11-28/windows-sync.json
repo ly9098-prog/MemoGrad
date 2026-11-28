@@ -1,0 +1,27 @@
+{
+  "destination": "D:\\workspace\\postgraduate-ai\\miniprogram",
+  "files": [
+    {
+      "file": "miniprogram/pages/home/home.js",
+      "sha256": "8fef5693bf60de9a5e697fe6da4ff81135fd2d8dfc5ffc7ffeb9db985b764203",
+      "match": true
+    },
+    {
+      "file": "miniprogram/pages/home/home.wxml",
+      "sha256": "f05efeda6ea067cd6343c05b37b325ec5b3da3a6368e24d3718398bc0307202e",
+      "match": true
+    },
+    {
+      "file": "miniprogram/pages/home/utils/profile-sheet-controller.js",
+      "sha256": "8d200bd7ba5ffe8585c945353dac5b25e92b398a39f713d3e9c1d7cc603df9af",
+      "match": true
+    },
+    {
+      "file": "miniprogram/utils/api-auth.js",
+      "sha256": "99e94b642a353b2163f10f5d956a7a0b23c5d25ea61e01d18f23f1dfa7fa0916",
+      "match": true
+    }
+  ],
+  "deleted": false,
+  "independent_edits_found": false
+}
