@@ -238,7 +238,7 @@ NEXT_PUBLIC_ADMIN_API_BASE_URL=http://localhost:8000/api/admin/v1
 
 本地后端的 `USER_WEB_BASE_URL` / `ADMIN_WEB_BASE_URL` 必须与浏览器实际访问的 Origin 完全一致；不一致时登录接口返回 403（页面显示“没有权限执行此操作”）。默认 `npm run dev` 运行在 `http://localhost:3002`，若用户端与 Admin 共用该地址，两者都设为 `http://localhost:3002`；若另起 `npx next dev --port 3000` 作为用户站点，则设 `USER_WEB_BASE_URL=http://localhost:3000`、`ADMIN_WEB_BASE_URL=http://localhost:3002`，并为对应进程配置 Web 地址和 Admin 主机识别。GitHub 回调应为用户 Web 同源的 `/api/v1/auth/github/callback`，以便保留 host-only Cookie。生产两站共用源码但使用独立身份域；真实账号授权和收件仍需验收。
 
-小程序只提供微信一键登录，不提供邮箱登录或账号绑定。身份管理入口统一放在 Web；微信绑定方式待定，当前不开放。
+小程序使用微信一键登录，身份管理由 Web 发起。用户可在「个人中心 → 登录与安全」验证已有邮箱或 GitHub，获取关联码后在小程序确认账号统一；以原小程序学习账号为主，冲突数据不覆盖。由独立 `USER_MINI_BINDING_ENABLED` / `USER_MINI_BINDING_CLIENT_READY` 开关控制，不依赖微信网站 OAuth。
 
 开发环境会初始化本地管理员：
 
