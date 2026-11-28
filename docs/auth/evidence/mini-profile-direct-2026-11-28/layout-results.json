@@ -1,0 +1,101 @@
+{
+  "renderer": "Current WXML/WXSS via DOM adapter; not WeChat runtime",
+  "results": [
+    {
+      "name": "binding-entry",
+      "width": 375,
+      "overflow": false,
+      "codeCells": 6,
+      "primary": "确认绑定",
+      "blankRatio": 0.1206896551724138
+    },
+    {
+      "name": "binding-filled",
+      "width": 375,
+      "overflow": false,
+      "codeCells": 6,
+      "primary": "确认绑定",
+      "blankRatio": 0.1206896551724138
+    },
+    {
+      "name": "binding-error",
+      "width": 375,
+      "overflow": false,
+      "codeCells": 6,
+      "primary": "确认绑定",
+      "blankRatio": 0.1478987068965517
+    },
+    {
+      "name": "binding-bound",
+      "width": 375,
+      "overflow": false,
+      "codeCells": 0,
+      "primary": "返回首页",
+      "blankRatio": 0.21205357142857142
+    },
+    {
+      "name": "profile",
+      "width": 375,
+      "overflow": false,
+      "codeCells": 0,
+      "primary": "完成并应用",
+      "blankRatio": 0
+    },
+    {
+      "name": "profile-bound",
+      "width": 375,
+      "overflow": false,
+      "codeCells": 0,
+      "primary": "完成并应用",
+      "blankRatio": 0
+    },
+    {
+      "name": "binding-entry",
+      "width": 320,
+      "overflow": false,
+      "codeCells": 6,
+      "primary": "确认绑定",
+      "blankRatio": 0.10292872536945813
+    },
+    {
+      "name": "binding-filled",
+      "width": 320,
+      "overflow": false,
+      "codeCells": 6,
+      "primary": "确认绑定",
+      "blankRatio": 0.10292872536945813
+    },
+    {
+      "name": "binding-error",
+      "width": 320,
+      "overflow": false,
+      "codeCells": 6,
+      "primary": "确认绑定",
+      "blankRatio": 0.1261545566502463
+    },
+    {
+      "name": "binding-bound",
+      "width": 320,
+      "overflow": false,
+      "codeCells": 0,
+      "primary": "返回首页",
+      "blankRatio": 0.18089978448275862
+    },
+    {
+      "name": "profile",
+      "width": 320,
+      "overflow": false,
+      "codeCells": 0,
+      "primary": "完成并应用",
+      "blankRatio": 0
+    },
+    {
+      "name": "profile-bound",
+      "width": 320,
+      "overflow": false,
+      "codeCells": 0,
+      "primary": "完成并应用",
+      "blankRatio": 0
+    }
+  ]
+}

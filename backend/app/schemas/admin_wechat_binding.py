@@ -38,7 +38,7 @@ class MiniBindingStatusView(BaseModel):
 
 class MiniBindingLookup(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    locator: str = Field(min_length=10, max_length=32, pattern=r"^[A-Za-z0-9 -]+$")
+    locator: str = Field(min_length=6, max_length=32, pattern=r"^[A-Za-z0-9 -]+$")
 
 
 class MiniBindingDecision(MiniBindingLookup):
@@ -78,6 +78,13 @@ class MiniAdminPreview(BaseModel):
 class MiniBindingPreview(BindingRequestView):
     admin: MiniAdminPreview
     status_token: str | None = None
+
+
+class MiniBindingCurrent(BaseModel):
+    enabled: bool
+    bound: bool
+    active: bool
+    admin: MiniAdminPreview | None
 
 
 class MiniBindingDecisionView(BindingRequestView):

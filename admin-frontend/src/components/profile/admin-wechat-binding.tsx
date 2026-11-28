@@ -51,9 +51,9 @@ export function AdminWechatBinding() {
         {waiting ? <div className={styles.bindingRequest}>
           <p role="status">{confirmed ? "小程序已同意，请核对学习账号" : "等待小程序确认"}</p>
           {!confirmed && pending?.code ? <>
-            <p className={styles.paneDescription}>打开小程序，点击首页头像 →「关联 Web 管理账号」，输入关联码：</p>
+            <p className={styles.paneDescription}>打开小程序，点击首页头像 →「关联 Web 管理账号」，输入关联码并确认，即可完成绑定：</p>
             <div className={styles.bindingCodeRow}>
-              <output aria-label="一次性关联码" className={styles.bindingCode}>{pending.code.slice(0, 5)} {pending.code.slice(5)}</output>
+              <output aria-label="一次性关联码" className={styles.bindingCode}>{pending.code.replace(/-/g, "")}</output>
               <Button type="button" variant="secondary" onClick={() => void copyCode()}>{copied ? "已复制" : "复制关联码"}</Button>
             </div>
           </> : null}
@@ -63,7 +63,7 @@ export function AdminWechatBinding() {
           </p> : null}
           <p className={styles.paneDescription}>{remaining > 0
             ? `剩余 ${Math.floor(remaining / 60)} 分 ${String(remaining % 60).padStart(2, "0")} 秒`
-            : "请求已到期，请取消后重新生成"}。小程序结果将自动同步。</p>
+            : "请求已到期，请取消后重新生成"}。请仅在本人的小程序中输入此码，确认后立即关联。</p>
           <div className={styles.formActions}>
             {confirmed ? <Button type="button" disabled={busy || remaining === 0} onClick={() => void act("complete")}>确认关联此账号</Button> : null}
             <Button type="button" variant="secondary" disabled={busy} onClick={() => void act("cancel")}>取消本次请求</Button>

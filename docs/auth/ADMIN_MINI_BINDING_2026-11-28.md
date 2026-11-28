@@ -4,7 +4,11 @@
 
 ## 流程与边界
 
-Web 个人中心完成滑块验证后，生成 5 分钟请求与 10 位短码（按用户试用反馈替换此前当前密码验证；自助解绑仍要求密码）。滑块票据绑定当前管理员 access 会话、专用用途及 IP，只能消费一次；它不签发登录凭据，原管理 access/refresh 会话检查继续保留。小程序首页头像资料面板提供「关联 Web 管理账号」，输入短码后以现有微信登录恢复原请求，展示双方账号与管理员角色。点击「确认关联」即明确同意，不再重复勾选；调用新的 `wx.login`，后端使用现有 `code2Session` 验证对应 AppID/OpenID 的已验证微信身份。小程序同意只固定学习用户；原管理 access/refresh 会话核对账号并最终确认后才写正式关系。
+Web 个人中心完成滑块验证后，生成 5 分钟请求与 6 位易辨字母数字码；自助解绑仍要求密码。滑块票据绑定当前管理员 access 会话、专用用途及 IP，只能消费一次。新请求在原管理会话快照内保存 completion_mode=mini，发码即授权此码对应的小程序确认完成关联；仍复核管理 access/refresh 撤销、截止时间和权限快照，不签发管理登录凭据。
+
+小程序首页头像资料弹层提供「Web 管理端授权」状态与入口。输入关联码后，用户显式点击「确认绑定」，前端安全读取请求并调用新的 wx.login；后端用 code2Session 验证当前学习用户对应 AppID/OpenID 的已验证微信身份，复用原事务完成关系、审计、学习 refresh 撤销和 bound，不再要求返回 Web 最后确认。单纯输入、打开页面或恢复登录都不会自动同意。小程序自动更新原学习用户的会话与角色，Web 轮询自动显示结果。
+
+发布前未标记 completion_mode 的旧请求维持原双端确认契约，仍支持旧10位码与32位请求ID，不将旧授权静默扩大。新六格支持键盘输入与粘贴；输入旧10位码时显示兼容布局。关联码只存 HMAC，不持久化明文。
 
 不需要网站应用、UnionID、超级管理员代绑或数据库操作。不合并/迁移学习数据，不注册新管理账号，不签发 Admin JWT，不新增小程序邮箱/GitHub 登录。普通用户网站 OAuth/UnionID 与原能力开关保留。个人中心继续复用现有布局，原标签平滑过渡保留。
 
@@ -12,7 +16,7 @@ Web 个人中心完成滑块验证后，生成 5 分钟请求与 10 位短码（
 
 ## 状态、事务与会话
 
-`admin_mini_binding_requests` 保存高熵请求 ID、短码 HMAC 摘要、原管理会话摘要、有效期、确认身份及账号快照。短码明文只在生成响应中返回，不持久存储到前端或服务端。状态为 `pending → mini_confirmed → bound`，活跃请求可取消或过期；重新生成会取消同一管理员旧活跃请求。
+`admin_mini_binding_requests` 保存高熵请求 ID、短码 HMAC 摘要、原管理会话摘要、有效期、确认身份及账号快照。短码明文只在生成响应中返回，不持久存储到前端或服务端。新请求在小程序单次明确确认事务中完成 `pending → bound`（事务内经过 mini_confirmed），旧请求保持 `pending → mini_confirmed → bound`；活跃请求可取消或过期；重新生成会取消同一管理员旧活跃请求。
 
 同一管理账号的请求变更先锁管理用户；目标已固定时，按学习用户、请求、关联记录的顺序加锁，与既有注销清理的 user → request 顺序一致，避免注销与最终确认互相等待。未固定目标的请求没有学习用户外键归属，首次确认在管理用户序列化下锁定目标后提交。兼容 SQLite 和 PostgreSQL，既有 `app_user_admin_bindings` 的双向唯一约束继续兜底。一对一关联、成功审计、学习 refresh 撤销和请求 `bound` 在同一数据库事务提交。完成响应丢失后，原管理会话可再次完成或查询，返回同一结果而不重复写审计。
 
@@ -29,10 +33,11 @@ Redis NBF 更新先于 DB commit，Redis 故障拒绝并回滚 DB。两者不是
 | Admin | `GET /api/admin/v1/auth/wechat-binding` | 能力、当前正式关联及原会话活跃请求 |
 | Admin | `POST .../start` | 消费当前会话的滑块票据并生成请求/短码 |
 | Admin | `GET .../requests/{request_id}` | 原管理会话查询 |
-| Admin | `POST .../complete` / `POST .../cancel` | 最终确认 / 取消 |
+| Admin | `POST .../complete` / `POST .../cancel` | 兼容旧请求最终确认 / 取消 |
 | Admin | `DELETE /api/admin/v1/auth/wechat-binding` | 当前密码验证并自助解绑 |
 | User | `POST /api/v1/auth/admin-binding/lookup` | 已登录学习用户查看脱敏请求；终态仅固定用户可读 |
-| User | `POST /api/v1/auth/admin-binding/decision` | 一次性微信 code + 明确同意/拒绝 |
+| User | `POST /api/v1/auth/admin-binding/decision` | 一次性微信 code + 明确同意后直接绑定新请求 / 拒绝 |
+| User | `GET /api/v1/auth/admin-binding/current` | 当前学习用户的真实 Web 关联、管理账号与可用状态；no-store |
 
 2026-11-28 试用修订：Admin `POST .../captcha/slider/start` 和 `.../verify` 复用现有滑块组件与挑战服务，`POST .../start` 改收 `captcha_ticket`，不再接收密码。Mini decision/preview 对已确认的本人请求提供 `status_token`；`POST /api/v1/auth/admin-binding/status` 以 request_id 与只读凭证返回 state/expires_at，不需要旧学习 bearer，也不返回账号或授予权限。
 
@@ -106,3 +111,13 @@ Web 控制器位于 `admin-frontend/src/components/profile/use-admin-mini-bindin
 - Windows `D:\workspace\postgraduate-ai\miniprogram` 已定点同步关联页 JS/JSON/WXML/WXSS 和 `utils/auth.js`，五个文件 SHA256 与当前分支一致，无删除、无覆盖其他文件。保持 `LOCAL_DEBUG=false`。重新编译开发者工具项目或生成新的预览/体验版后连接生产 API；小程序正式版未代为发布。
 - 本地验证：后端绑定专项 43 项，滑块/路由/Sentry/依赖方向 54 项，小程序相关 80 项，Web 209 文件/2393 项通过；类型检查、相关 lint、生产构建与预算检查通过。浏览器滑块与流程模拟 8 项通过，Mini 四种状态在 375/320px 的适配布局无溢出。真实微信输入短码、Web 确认、小程序自动更新角色和重新登录首页仍需用户在新版客户端复测。
 - 结构化发布证据：`docs/auth/evidence/admin-mini-ux-2026-11-28/final-verification.json`、`public-verification.json`、`runtime-smoke.log`、`backups.sha256` 与 `windows-sync.json`。验证浏览器及本地临时服务已关闭，代码与交付记录提交在当前任务分支，未推送。
+
+
+## 资料弹层与直接绑定重构（2026-11-28）
+
+- 用户指定方案 C 浅色磨砂个人档案弹层：横向头像与标题、昵称20字计数、原生微信昵称填写入口、真实 Web 授权状态灯与文字、完成并应用。保留相册、隐私授权、自动保存及保存期间新草稿保护，删除原两列旧样式。保存状态放在标题下固定行，避免状态出现时面板高度弹跳。
+- 方案1关联页采用 #F7FAF8、rgba(255,255,255,.85)、#1B4D3E，双端线性图标与六格居中，无步骤条或底部说明。一个真实原生输入驱动六格，支持聚焦、删除、粘贴、错误、按钮禁用和键盘完成。新请求一次明确确认完成，无需返回Web；旧请求显示兼容提示。
+- 六位码保持足够大的字母数字空间，lookup、decision 均按账号/IP限流，逐码碰撞重选，数据库唯一约束冲突安全拒绝；现有并发、身份隔离、一对一、角色快照和提交前重验证保持。无新数据库迁移。
+- 微信昵称使用用户主动选择的原生 nickname 填写能力，不能静默读取；「微信昵称」按钮聚焦原生输入并保留宿主建议。开发者工具只能手工输入，不能当作真实微信昵称填写验收。
+- 图谱generation为2026-11-23T07:55:22Z，缺失/变化文件通过当前源码核查。官方 input、头像昵称能力与登录文档均在线HTTP200。Unslop依据为Damir Sokolovsky（@heydamir），CC BY 4.0。
+- 本轮截图是当前WXML/WXSS的DOM适配布局，320/375px共12种组合无溢出；独立impeccable_finish_reviewer给出ship，仅覆盖所提供静态视觉，不认证微信原生键盘、昵称推荐与真实授权运行。无全站视觉世界变更，未新增虚构的全站设计规范。
