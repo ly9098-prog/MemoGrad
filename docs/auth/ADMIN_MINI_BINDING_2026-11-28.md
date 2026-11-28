@@ -1,6 +1,6 @@
 # 管理员 Web 与小程序学习账号双端确认
 
-日期：2026-11-28，Asia/Shanghai。本轮是用户指定的新方案重新实施；本地实现与生产发布分开验收。实现及审查修复已提交为 `21e78da8`，SSH 恢复后于当天 16:06 完成 Web/后端生产发布及验收，数据库为唯一 head `v30_admin_mini_binding`。小程序正式版尚未发布验收，两个新开关继续关闭；真实微信双端绑定仍待验收。下方保留此前中断历史及恢复发布证据。
+日期：2026-11-28，Asia/Shanghai。本轮是用户指定的新方案重新实施；本地实现与生产发布分开验收。实现及审查修复已提交为 `21e78da8`，SSH 恢复后于当天 16:06 完成 Web/后端生产发布及验收，数据库为唯一 head `v30_admin_mini_binding`。随后用户要求开放生产验收，16:12 已验证两个新开关为 true，生产入口可用；小程序使用当前分支开发版/体验版连接生产 API 验收，不再等待正式版发布后才启用。真实微信闭环仍待用户操作验收。下方保留此前中断、恢复发布及关闭开关时的历史证据。
 
 ## 流程与边界
 
@@ -41,8 +41,8 @@ Web 控制器位于 `admin-frontend/src/components/profile/use-admin-mini-bindin
 ## 分阶段发布与回退
 
 1. 生产授权后备份 PostgreSQL 与 Redis，记录当前镜像版本；保持两个新开关关闭，先部署后端/Web 并迁移唯一 head `v30_admin_mini_binding`。迁移从 v29 仅新增请求表，不回填、删除或合并用户。
-2. 在开发者工具和真实微信体验版验收未登录恢复、明确拒绝、双端确认、撤销、冲突、到期、重新登录角色更新及窄屏界面。小程序个人主体码 API 未经账号能力实测，本次 `qr_code=null`，完整流程使用手动短码；不宣称扫码可用。
-3. 发布含新确认页的小程序正式版本，核验正式页面路径可达与请求 API 域名。完成正式版闭环后，再在后端启用 `ADMIN_MINI_BINDING_ENABLED=true` 和 `ADMIN_MINI_BINDING_CLIENT_READY=true`。无需设置 `WECHAT_WEB_ENABLED=true`，但现有小程序 AppID/Secret 必须有效。
+2. 为支持生产验收，先在后端启用 `ADMIN_MINI_BINDING_ENABLED=true` 和 `ADMIN_MINI_BINDING_CLIENT_READY=true`，使用含确认页的开发版/体验版连接生产 API；CLIENT_READY 表示本轮验收客户端已具备代码，不作为正式版发布证明。在开发者工具和真实微信体验版验收未登录恢复、明确拒绝、双端确认、撤销、冲突、到期、重新登录角色更新及窄屏界面。小程序个人主体码 API 未经账号能力实测，本次 `qr_code=null`，完整流程使用手动短码；不宣称扫码可用。
+3. 验收通过后发布含新确认页的小程序正式版本，核验正式页面路径可达与请求 API 域名。无需设置 `WECHAT_WEB_ENABLED=true`，但现有小程序 AppID/Secret 必须有效。此发布顺序按用户最新要求修正，取代此前“正式版发布验收后才开放入口”的循环前置条件。
 4. 回退先关闭两个开关，保留学习身份、正式关联和审计。优先回退应用镜像，保留 v30 请求表；若需要降级迁移，确认备份后回到 v29，仅丢弃本轮短时请求，学习用户、微信身份、UnionID 映射及正式关系不受影响。
 5. 不清理 Docker、Next 或 npm 构建缓存。Web/后端已发布，未发布小程序；恢复库真实 PostgreSQL 迁移回环及生产 PostgreSQL/Redis 就绪检查通过，真实微信绑定、并发锁及完整跨存储业务流程仍需单独验收，不由模拟数据替代。
 
@@ -56,7 +56,7 @@ Web 控制器位于 `admin-frontend/src/components/profile/use-admin-mini-bindin
 - 小程序决策在取得请求锁后、锁定调用者学习账号前核对固定目标，其他学习用户直接返回 409，不再产生固定用户 → 另一用户的交叉锁顺序。同意和拒绝均受此约束。已在线核对 [PostgreSQL 15 显式锁文档](https://www.postgresql.org/docs/15/explicit-locking.html) 关于统一多对象加锁顺序的说明；本轮以调用链守卫验证错误目标不会获取第二个用户锁，未替代真实 PostgreSQL 并发测试。
 - 小程序返回前台时合并状态补读；旧查询、同意/拒绝或微信登录回调结束后只补发一次查询，恢复当前状态与倒计时，不重放一次性微信 code。卸载后取消补读，补读失败保留显式重试入口。
 - 修复前新增的 10 个后端回归和 4 个小程序生命周期场景均复现失败；修复后后端绑定专项 41 项、OAuth/路由/注销/依赖方向回归 59 项通过。小程序专项 15 项，登录恢复、API 合约/依赖、包体及页面预算检查另 67 项通过。首页此前新增入口造成的 3 行预算超限通过整理简短状态对象修正，未提高预算。
-- Ruff 检查与格式检查、修改业务模块 300/50 预算、JS 语法及 `git diff --check` 通过。此处为代码审查完成时的历史记录；后续提交及生产发布见下文，生产开关未启用、构建缓存未清理。
+- Ruff 检查与格式检查、修改业务模块 300/50 预算、JS 语法及 `git diff --check` 通过。此处为代码审查完成时的历史记录；后续提交、生产发布及验收开放见下文，构建缓存未清理。
 
 ## 生产发布中断历史（2026-11-28，Asia/Shanghai；已恢复发布）
 
@@ -76,3 +76,11 @@ Web 控制器位于 `admin-frontend/src/components/profile/use-admin-mini-bindin
 - 公网 Admin `/profile`、`/login` 和用户 `/account`、`/security`、`/account/login` 均 200。两站各 172 个旧静态文件全部 HTTP 200 且 SHA256 与备份一致；页面引用的新版静态资源 Admin 27 个、用户端 26 个全部 200。
 - 全部验收通过后更新生产 `.deploy-revision=21e78da8`。最终镜像 ID、配置摘要、接口、迁移和静态资源结果已保存到本地 `docs/auth/evidence/admin-mini-release-2026-11-28/`，服务器完整证据及备份保留在 `/data/backups/admin-mini-21e78da8-20261128/`。回退脚本 `rollback.sh` 已做语法检查，使用保留旧镜像恢复应用并保留兼容的 v30 表；未实际执行回退。
 - 当前交付范围是 Web/后端更新。`ADMIN_MINI_BINDING_ENABLED=false`、`ADMIN_MINI_BINDING_CLIENT_READY=false`，小程序正式版确认页及真实微信双端闭环仍待发布验收；个人中心保留入口并显示暂未开放，不能宣称真实微信绑定已可使用。隔离恢复库保留，未删除备份、用户数据或构建缓存。
+
+## 按用户要求开放生产验收（2026-11-28 16:12，Asia/Shanghai）
+
+- 用户指出入口关闭无法在生产验收，现修正发布顺序：先用新版小程序开发版/体验版验收生产后端，验收通过后再发布正式版。上节 16:06 的关闭状态及对应验证是历史，不是当前状态。
+- 已将生产 `.env` 的 `ADMIN_MINI_BINDING_ENABLED`、`ADMIN_MINI_BINDING_CLIENT_READY` 定点设为 true。修改前私有备份仅保存在服务器 `/data/backups/admin-mini-21e78da8-20261128/production-acceptance/env-before`，未下载或入库；完整 Compose 配置比较确认只有 app 的这两个变量改变，其他配置保持。只用已有镜像重新创建 app 并重载 Nginx，未重新构建镜像或清理缓存。
+- 使用仅进程内的 90 秒 Admin token 访问真实公网 `https://admin.xzshub.top/api/admin/v1/auth/wechat-binding`，返回 200、enabled=true、Cache-Control=no-store。live/ready、公网 health 及 Admin profile 均 200；普通用户网站微信能力仍 false，八个业务容器运行正常、restart=0。未代替用户生成绑定请求、输入密码或写入正式关系。
+- 验收入口：刷新管理端 `/profile` →「登录与安全」→「微信小程序账号」→「绑定微信」，输入当前管理员密码生成 5 分钟短码。微信开发者工具导入当前 worktree 的 `miniprogram/`（AppID `wx013724bc2f592940`），保持 `LOCAL_DEBUG=false`；当前配置开发/体验/正式均走 `https://api.xzshub.top/api/v1`。打开新版小程序首页头像面板 →「关联 Web 管理账号」，输入短码并明确同意，返回原 Web 页面核对学习账号并最终确认。真机使用此代码的预览/体验版；旧正式版没有新确认页。
+- 开关开放不等于真实微信流程已验收，也不等于小程序正式版已发布。后续仍需真实微信确认、角色更新、取消/到期/解绑及并发业务验收。结构化证据为同目录 `gate-change.json`、`verification.json`；初次发布的 `final-verification.json` 中旧 `.env` 摘要仍保留为历史，最新两项配置变更摘要见 `gate-change.json`。
