@@ -2,11 +2,11 @@
 
 > 创建日期：2026-11-28（Asia/Shanghai）
 >
-> 状态：P0–P5 的本地实现、隔离 PostgreSQL/Redis 环境验证和权威文档同步已完成；目标生产 PostgreSQL 15、实际部署与生产迁移仍未执行。
+> 状态：P0–P5、生产 `v30 → v31` 迁移、全量发布和生产验收已完成；运行代码对应 `7a79807e`。
 >
-> 工作分支：`codex/audit-learning-plan`；基线：`main` / `920b5571`。
+> 工作分支：`codex/audit-learning-plan`；生产基线：`21e78da8`；部署整合提交：`7a79807e`。
 >
-> 本次授权：在独立工作树与分支中完成本计划 P0–P5 的本地代码、迁移、测试、浏览器验收和文档同步，并保持 `docs/` 与根 `AGENTS.md` 在工作树内。生产发布、生产迁移、真实用户数据处理和提交/推送仍未授权。
+> 本次授权：完成本地实现、代码审查修复、提交及生产部署。生产发布使用 `deploy.sh update-all`，迁移使用新镜像显式执行；未推送远端、未发布小程序、未改动真实用户学习数据。
 
 ## 1. 目标与交付范围
 
@@ -252,7 +252,7 @@ URL 保存标签、已提交筛选与分页；切换标签重置不兼容字段�
 | P2：审计页完善 | 新增用户安全 API；实现三个标签、筛选、详情、URL 状态；保持旧入口兼容 | 身份、来源、目标正确；旧记录可查；跨身份、无权限和敏感信息测试通过 |
 | P3：学情查询后端 | 用户定位与批量统计、概览、答题、错题、复习 API；复用版本渲染所需数据；敏感读取审计 | 口径与合成 fixture 一致；记录归属校验、查询上限、日期/版本/投影边界和 N+1 检查通过 |
 | P4：学情管理页面 | 列表、四类详情、用户管理跳转；权限、加载、空态、错误、移动窄屏和历史缺失呈现 | 真实浏览器完成核心路径；无答案越权；图表与表格口径一致；无自动写学习状态 |
-| P5：联合验收与交付 | 合约生成校验、回归、真实测试 PostgreSQL、查询计划与容量基线、文档同步、发布与回退操作稿 | 必要自动化与环境验收通过；未运行项说明原因；生产发布仍未执行 |
+| P5：联合验收与交付 | 合约生成校验、回归、真实测试 PostgreSQL、查询计划与容量基线、文档同步、发布与回退操作稿 | 必要自动化与环境验收通过；生产备份、迁移、发布和验收已完成 |
 | P6：后续增强 | 知识点诊断、题目质量、导出、告警及归档 | 在首期验收后按新的具体任务实施，不作为首期完成的隐含门槛 |
 
 依赖顺序：`P0 → P1 → P2`，`P0 + P1 的权限/读取审计基础 → P3 → P4`，最后汇合到 P5。页面可在合约冻结后并行开发，但不得用静态假数据验收真实接口。存在未消除疑点时按项目规则使用可用的其他模型独立挑错；同一模型自检不能冒充交叉审查。
@@ -372,11 +372,14 @@ git status --short
 - 隔离 PostgreSQL 16.2 + pgvector 0.8.0 完成空库 `upgrade head`，最终 head 为 `v31_audit_learning_analytics`。使用 1000 users、5 万 `practice_records`、5 万 `user_security_events`、5 千错题及 5 千复习/历史记录执行服务读取。稳定状态下，目标用户安全查询计划约 0.091 ms（`target_created`），关键词约 2.759 ms、状态筛选约 0.114 ms（时间索引）；服务层用户学情列表约 12.75 ms，安全事件列表约 1.309 ms。5 万安全事件表约 16 MB，主键与 4 个索引约 6.1 MB。
 - 隔离 Redis 7.2.5 使用 64 个并发进程验证跨进程原子限额：账户上限 31、IP 上限 19 的同一请求中恰好放行 19 次，两个 Redis 计数均为 19；同一安全事件窗口由 64 个并发进程竞争时仅 1 次返回写入、数据库仅 1 行。
 
-### 11.3 环境与部署边界
+### 11.3 生产环境与部署结果
 
-- 上述 PostgreSQL/Redis 证据来自隔离服务和合成数据，未使用目标生产 PostgreSQL 15、实际生产数据分布或生产缓存。PG16.2 结果不能替代目标 PG15 的发布前迁移与查询计划复验。
-- 未使用生产凭据、生产用户数据或真实身份供应商完成认证回归。
-- 未执行生产备份、迁移、部署、发布后验证或回退演练。
+- 生产已从 `v30_admin_mini_binding` 升级到 `v31_audit_learning_analytics`，使用 `7a79807e` 的新后端镜像显式迁移后，通过 `deploy.sh update-all` 替换 app、worker、scheduler、admin、web 并重建 nginx。
+- 发布前 PostgreSQL 备份 22.6 MB、SHA-256 `3767e12e3b25c17a1cb803c92098fc219b9a6e5689c5270b0c3e98f24dd46c83`，1061 个 TOC；Redis 备份 SHA-256 `088f4776ff0eafc4344900de3d3dd39d90aa56f9d588cc740a502e4c178d7ebd`。备份在临时 PostgreSQL 17 完整恢复，保留 14 用户、3403 题、1342 条答题、816 条管理审计和 2 条管理员小程序关联请求。
+- 八个业务容器 running、`restart=0`，app/postgres/redis healthy；公网 API health/live 和内部 readiness 均为 200，Admin `/learning-analytics`、`/audit-logs` 与用户 `/dashboard` 均为 200，未认证学习/安全 API 均返回 401。
+- 生产 `user_security_events` 已创建，三项新权限仅授予 `super_admin`；匿名 Web refresh 探针返回 401，并写入 `user.session.refresh_failed / failed / cookie_missing` 安全事件。
+- 受保护 `.env`、Compose、部署脚本、Redis 备份脚本和 Nginx 模板哈希保持不变；app/worker/scheduler 关键源码哈希与本地一致，Admin/Web BUILD_ID 均为 `0B0UInJxcRlofR8SCN_U_`。
+- 证据目录：`/data/backups/audit-learning-v31-7a79807e-20261128-204106/`；回退标签：`deploy-{app,worker,scheduler,admin,web}:before-audit-learning-v31-7a79807e-20261128-204106`。
 - P6 的题目质量分析、知识点诊断、异步导出、告警和归档仍为后续增强。
 
 权威交付记录见 `docs/admin/AUDIT_LEARNING_ANALYTICS_2026-11-28.md`，API、数据、权限和兼容边界已同步到 `docs/admin/`、`docs/architecture/`、`docs/project/CHANGELOG.md` 与 `docs/INDEX.md`。
@@ -422,7 +425,7 @@ git status --short
 - Impeccable 检测器返回空结果；`git diff --check` 通过。
 - 截图：`/tmp/learning-ux-list-after.png`、`/tmp/learning-ux-detail-after.png`、`/tmp/learning-ux-practice-after.png`、`/tmp/learning-ux-wrong-after.png`、`/tmp/learning-ux-reviews-after.png`，以及 `/tmp/learning-ux-*-mobile-*.png`。
 
-本阶段未引入新依赖、未改变后端接口或数据库结构，未提交、未推送、未部署。
+本阶段未引入新依赖；随后已随整体功能提交并部署。远端推送和小程序发布仍未执行。
 
 ## 12. 任务完成清单
 
@@ -443,7 +446,7 @@ git status --short
 - [x] P5 本地范围：联合回归、真实浏览器、SQLite 迁移往返与权威文档更新。
 - [x] P5 隔离环境补充：PostgreSQL 16.2 迁移往返、查询计划、容量基线与 Redis 多进程限流/事件聚合。
 - [x] 学情分析 UI/UX：联网调研、响应式列表/图表/台账、键盘 Tabs、移动端溢出修复及桌面/窄屏浏览器验收。
-- [ ] 如另行授权：目标 PostgreSQL 15 的发布前复验、生产备份、迁移、发布、验证与回退准备。
+- [x] 生产 PostgreSQL 15 备份、`v30 → v31` 迁移、全量发布、验收和回退镜像准备。
 - [ ] 如另立增强任务：P6 题目质量、诊断、导出、告警与归档。
 
 首期完成的判据是 P0–P5 的必交付全部具备代码、测试及真实环境边界说明。计划文档完成、页面静态完成、测试替身通过均不能单独视为业务功能交付。
