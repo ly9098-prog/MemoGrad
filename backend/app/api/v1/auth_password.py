@@ -341,7 +341,6 @@ async def verify_password_registration(
         user, _identity = await user_password_service.create_password_account(
             db,
             username=username,
-            display_name=display_username,
             email=str(challenge["email"]),
             password_hash=password_hash,
             consent_versions={str(key): str(value) for key, value in consent.items()},
