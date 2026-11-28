@@ -180,6 +180,27 @@ async def ready(client, user):
     return row
 
 
+@pytest.mark.asyncio
+async def test_status_reads_account_after_waiting_for_binding_completion(flow, monkeypatch):
+    from app.services import admin_mini_binding_service as binding_flow
+
+    client, factory, _, user = flow
+    await ready(client, user)
+    original = binding_flow.owner_request
+
+    async def complete_while_waiting(db, principal, request, request_id):
+        row = await original(db, principal, request, request_id)
+        await binding_flow.complete(db, principal, request, row)
+        return row
+
+    monkeypatch.setattr(binding_flow, "owner_request", complete_while_waiting)
+    result = await client.get(PATH)
+    assert result.status_code == 200, result.text
+    assert result.json()["request"]["state"] == "bound"
+    assert result.json()["account"]["id"] == user.id
+    assert await count(factory, AuditLog) == 1
+
+
 async def count(factory, model):
     async with factory() as db:
         return await db.scalar(select(func.count()).select_from(model))
@@ -852,7 +873,8 @@ async def test_crossed_fixed_targets_are_rejected_before_locking_callers(
 
 
 @pytest.mark.asyncio
-async def test_new_six_character_code_completes_in_mini_without_web_step(flow):
+@pytest.mark.parametrize("agent", ["test-client", "MicroMessenger/" + "x" * 1000])
+async def test_new_six_character_code_completes_in_mini_without_web_step(flow, agent):
     client, factory, admin, user = flow
     row = await start(client, direct=True)
     assert len(row["code"]) == 6 and set(row["code"]) <= set(
@@ -868,7 +890,7 @@ async def test_new_six_character_code_completes_in_mini_without_web_step(flow):
     result = await client.post(
         f"{MINI}/decision",
         json={"locator": row["code"], "code": "wx-fixture", "agree": True},
-        headers=headers,
+        headers={**headers, "User-Agent": agent},
     )
     assert result.status_code == 200, result.text
     assert result.json()["state"] == "bound"
@@ -893,6 +915,7 @@ async def test_new_six_character_code_completes_in_mini_without_web_step(flow):
         saved = await db.get(AdminMiniBindingRequest, row["request_id"])
         assert saved.state == "bound" and saved.user_id == user.id
         assert (await db.scalar(select(RefreshToken))).revoked_at is not None
+        assert (await db.scalar(select(AuditLog))).user_agent == agent[:256]
 
 
 @pytest.mark.asyncio

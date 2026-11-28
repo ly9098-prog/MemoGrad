@@ -14,7 +14,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.core.orm_base import Base
 
@@ -145,6 +145,13 @@ class AuditLog(Base):
     )
 
     operator: Mapped[AdminUser | None] = relationship(back_populates="audit_logs")
+
+    @validates("user_agent")
+    def _bound_user_agent(self, _key: str, value: str | None) -> str | None:
+        # Request headers are untrusted and WeChat UAs can exceed this column.
+        # Centralize the boundary for every ORM writer, including failed audits.
+        limit = self.__table__.c.user_agent.type.length
+        return value[:limit] if value is not None else None
 
 
 class Subject(Base):
