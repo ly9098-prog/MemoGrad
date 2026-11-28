@@ -1,6 +1,7 @@
 import json
 import re
-from datetime import timedelta
+import sqlite3
+from datetime import datetime, timedelta
 
 import pytest
 import pytest_asyncio
@@ -12,6 +13,7 @@ from app.core.time_utils import utcnow
 from app.core.user_nickname import nickname_or_default
 from app.models.user import User
 from app.services import identity_service
+from scripts import backfill_user_nicknames as nickname_backfill
 from scripts.backfill_user_nicknames import backfill, restore
 
 
@@ -133,3 +135,49 @@ async def test_restore_skips_later_profile_edits_even_with_same_nickname(db, tmp
     assert await restore(db, path) == {"restored": 3, "skipped": 2}
     assert await restore(db, path) == {"restored": 0, "skipped": 5}
     assert await backfill(db) == {"eligible": 3, "updated": 0}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "field", ["nickname", "lifecycle_status", "deleted_at", "updated_at"]
+)
+async def test_backfill_rechecks_fields_at_write_when_row_locks_are_unsupported(
+    db, tmp_path, monkeypatch, field
+):
+    user = User(nickname="初始值")
+    db.add(user)
+    await db.commit()
+    await db.execute(update(User).where(User.id == user.id).values(nickname=None))
+    await db.commit()
+    original_save = nickname_backfill._save_backup
+    new_value = {
+        "nickname": "用户刚设置的昵称",
+        "lifecycle_status": "merged",
+        "deleted_at": utcnow().isoformat(" "),
+        "updated_at": (utcnow() + timedelta(seconds=1)).isoformat(" "),
+    }[field]
+
+    def save_then_edit(path, rows):
+        original_save(path, rows)
+        # SQLite ignores FOR UPDATE. Reproduce a real second connection committing
+        # after the locking read and before the backfill UPDATE, without timing.
+        with sqlite3.connect(db.bind.url.database, timeout=1) as writer:
+            value = (
+                (
+                    datetime.fromisoformat(rows[0]["updated_at"])
+                    + timedelta(microseconds=1)
+                ).isoformat(" ")
+                if field == "updated_at"
+                else new_value
+            )
+            writer.execute(
+                f"UPDATE users SET {field} = ? WHERE id = ?", (value, user.id)
+            )
+
+    monkeypatch.setattr(nickname_backfill, "_save_backup", save_then_edit)
+    path = tmp_path / "concurrent.json"
+    assert await backfill(db, backup_file=path) == {"eligible": 1, "updated": 0}
+    nickname = await db.scalar(select(User.nickname).where(User.id == user.id))
+    assert nickname == (new_value if field == "nickname" else None)
+    await db.rollback()
+    assert await restore(db, path) == {"restored": 0, "skipped": 1}

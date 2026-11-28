@@ -81,7 +81,10 @@ def registration_payload(
 
 
 @pytest.mark.asyncio
-async def test_password_registration_verifies_email_and_logs_in(password_client):
+@pytest.mark.parametrize("legacy_challenge", [False, True])
+async def test_password_registration_verifies_email_and_logs_in(
+    password_client, monkeypatch, legacy_challenge
+):
     client, _factory = password_client
     started = await client.post(
         "/api/v1/auth/password/register/start",
@@ -93,9 +96,20 @@ async def test_password_registration_verifies_email_and_logs_in(password_client)
         email_otp_service._challenge_key(started.json()["challenge_id"])
     )
     assert challenge["metadata"]["username"] == "study-user"
+    assert "username_display" not in challenge["metadata"]
     serialized = json.dumps(challenge)
     assert TEST_PASSWORD not in serialized
     assert challenge["metadata"]["password_hash"].startswith("$2")
+
+    if legacy_challenge:
+        consume_otp = email_otp_service.consume_otp
+
+        async def consume_legacy(**kwargs):
+            result = await consume_otp(**kwargs)
+            result["metadata"]["username_display"] = "study-user"
+            return result
+
+        monkeypatch.setattr(email_otp_service, "consume_otp", consume_legacy)
 
     verified = await client.post(
         "/api/v1/auth/password/register/verify",
