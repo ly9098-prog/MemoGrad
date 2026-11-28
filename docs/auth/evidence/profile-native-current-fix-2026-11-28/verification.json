@@ -13,5 +13,8 @@
   "independent_visual_review": "ship",
   "real_wechat_verified": false,
   "windows_sync": "two files; SHA256 matches",
-  "diff_check": "passed"
+  "diff_check": "passed",
+  "production": "production-verification.json",
+  "production_authenticated_current_status": 200,
+  "production_unauthenticated_current_status": 401
 }
