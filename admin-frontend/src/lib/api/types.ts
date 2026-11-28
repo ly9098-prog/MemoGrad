@@ -686,6 +686,7 @@ export type AIStatsResponse = {
 
 export type AuditSeverity = "critical" | "important" | "normal" | "low";
 export type AuditStatus = "success" | "failed";
+export type UserSecurityEventStatus = "success" | "failed" | "blocked";
 
 type DetailSummary = {
   id?: number;
@@ -737,6 +738,192 @@ export type AuditLogDetail = AuditLogListItem & {
   detail: Record<string, unknown> | null;
   user_agent: string | null;
   question_detail: QuestionAuditDetail | null;
+};
+
+export type UserSecurityEvent = {
+  id: number;
+  actor_type: "user" | "anonymous" | "system";
+  actor_user_id: number | null;
+  actor_label: string | null;
+  target_user_id: number | null;
+  target_label: string | null;
+  action: string;
+  severity: AuditSeverity;
+  status: UserSecurityEventStatus;
+  client_source: string | null;
+  auth_provider: string | null;
+  reason_code: string | null;
+  request_id: string | null;
+  ip: string | null;
+  occurred_at: string;
+  created_at: string;
+  error_message: string | null;
+  detail_summary: string | null;
+};
+
+export type UserSecurityEventDetail = UserSecurityEvent & {
+  user_agent: string | null;
+  detail: Record<string, unknown> | null;
+};
+
+export type LearningQuestionSnapshot = {
+  available: boolean;
+  question_id: number;
+  question_version_id: number | null;
+  version: number | null;
+  subject_name: string | null;
+  question_type: string | null;
+  content: Record<string, unknown> | unknown[] | string | null;
+  content_text: string | null;
+  options: QuestionOptionsValue;
+  answer: string | null;
+  analysis: string | null;
+  difficulty: number | null;
+  image_url: unknown[] | null;
+  source: string | null;
+};
+
+export type LearningUser = {
+  user_id: number;
+  nickname: string | null;
+  avatar_url: string | null;
+  is_banned: boolean;
+  lifecycle_status: string;
+  registration_source: string | null;
+  last_active_client: string | null;
+  last_active_at: string | null;
+  practice_count: number;
+  unique_question_count: number;
+  correct_count: number;
+  accuracy: number;
+  valid_duration_samples: number;
+  valid_duration_sec: number;
+  active_days: number;
+  recent_answered_at: string | null;
+  current_unmastered_wrong_count: number;
+  current_due_review_count: number;
+};
+
+export type LearningSubjectOption = {
+  id: number;
+  name: string;
+};
+
+export type LearningRange = {
+  start: string;
+  end: string;
+  timezone: string;
+};
+
+export type LearningDailyPoint = {
+  date: string;
+  answered: number;
+  correct: number;
+  accuracy: number;
+};
+
+export type LearningSubjectPoint = {
+  subject_id: number | null;
+  subject_name: string;
+  answered: number;
+  correct: number;
+  accuracy: number;
+};
+
+export type LearningOverview = {
+  user_id: number;
+  nickname: string | null;
+  avatar_url: string | null;
+  is_banned: boolean;
+  lifecycle_status: string;
+  range: LearningRange;
+  practice_count: number;
+  unique_question_count: number;
+  correct_count: number;
+  wrong_count: number;
+  accuracy: number;
+  valid_duration_samples: number;
+  valid_duration_sec: number;
+  duration_sample_rate: number;
+  active_days: number;
+  recent_answered_at: string | null;
+  current_unmastered_wrong_count: number;
+  current_due_review_count: number;
+  daily: LearningDailyPoint[];
+  subjects: LearningSubjectPoint[];
+  generated_at: string;
+};
+
+export type LearningPracticeRecord = {
+  id: number;
+  answered_at: string;
+  subject_id: number;
+  question_type: string;
+  user_answer: string;
+  is_correct: boolean;
+  used_time: number | null;
+  mode: string | null;
+  projection_state: string;
+  practice_session_id: number | null;
+  question: LearningQuestionSnapshot;
+};
+
+export type LearningPracticeRecordDetail = LearningPracticeRecord & {
+  answer_timing: Record<string, unknown> | null;
+};
+
+export type LearningWrongQuestion = {
+  id: number;
+  question_id: number;
+  question_version_id: number;
+  wrong_answer: string | null;
+  error_type: string;
+  review_count: number;
+  last_review_at: string | null;
+  mastered: boolean;
+  mastered_at: string | null;
+  is_active: boolean;
+  removed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  wrong_attempt_count: number;
+  question: LearningQuestionSnapshot;
+};
+
+export type LearningReviewSchedule = {
+  id: number;
+  next_review_at: string | null;
+  last_reviewed_at: string | null;
+  interval: number;
+  repetitions: number;
+  ease_factor: number;
+  mastered: boolean;
+  is_active: boolean;
+  occurrence_seq: number;
+  overdue: boolean;
+  question: LearningQuestionSnapshot;
+};
+
+export type LearningReviewHistory = {
+  id: number;
+  reviewed_at: string;
+  user_answer: string | null;
+  is_correct: boolean | null;
+  rating: number;
+  mastery_percent: number | null;
+  mastered: boolean | null;
+  next_review_at: string | null;
+  question: LearningQuestionSnapshot;
+};
+
+export type LearningReviews = {
+  user_id: number;
+  schedule_total: number;
+  due_count: number;
+  overdue_count: number;
+  schedules: LearningReviewSchedule[];
+  history: LearningReviewHistory[];
+  generated_at: string;
 };
 
 export type AdminAiModelConfig = {

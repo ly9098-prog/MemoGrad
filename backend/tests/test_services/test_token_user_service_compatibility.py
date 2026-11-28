@@ -96,15 +96,26 @@ async def test_login_protocol_preserves_rate_clear_token_and_profile_order(monke
         calls.append(("profile", actual.id))
         return UserResponse(id=actual.id)
 
-    async def record_consents(db, user_id, versions):
-        calls.append(("consent", user_id, versions))
+    async def record_consents(db, user_id, versions, *, commit=True):
+        calls.append(("consent", user_id, versions, commit))
+
+    async def record_event(_db, **kwargs):
+        calls.append(("event", kwargs["action"]))
+
+    async def record_activity(_db, _user, client):
+        calls.append(("activity", client))
+
+    async def commit():
+        calls.append(("commit",))
 
     monkeypatch.setattr(routes.cache, "get_strict", AsyncMock(return_value=0))
     monkeypatch.setattr(routes.cache, "delete_strict", clear)
     monkeypatch.setattr(user_service, "wechat_login", login)
-    monkeypatch.setattr(token_service, "create_refresh_token", refresh)
+    monkeypatch.setattr(token_service, "stage_refresh_token", refresh)
     monkeypatch.setattr(user_service, "get_user_response", profile)
     monkeypatch.setattr(user_auth_service, "record_consents", record_consents)
+    monkeypatch.setattr(routes, "record_user_security_event", record_event)
+    monkeypatch.setattr(routes, "record_user_activity", record_activity)
     actual = await routes.login(
         WechatLogin(
             code="test-code",
@@ -113,13 +124,23 @@ async def test_login_protocol_preserves_rate_clear_token_and_profile_order(monke
             privacy_version="2026-11-20",
         ),
         SimpleNamespace(client=SimpleNamespace(host="127.0.0.1")),
-        object(),
+        SimpleNamespace(commit=commit),
     )
-    assert [item[0] for item in calls] == ["login", "clear", "refresh", "consent", "profile"]
+    assert [item[0] for item in calls] == [
+        "login",
+        "clear",
+        "refresh",
+        "consent",
+        "profile",
+        "event",
+        "commit",
+        "activity",
+    ]
     assert calls[3][2] == {
         "user_agreement": "2026-11-20",
         "privacy_policy": "2026-11-20",
     }
+    assert calls[3][3] is False
     assert actual.access_token == "access-test"
     assert actual.refresh_token == "r" * 32
     assert actual.user.id == 17
@@ -139,7 +160,8 @@ async def test_refresh_checks_account_before_consuming_token(
     if user_state == "banned":
         user.is_banned = True
     db = SimpleNamespace(
-        execute=AsyncMock(return_value=SimpleNamespace(scalar_one_or_none=lambda: user))
+        execute=AsyncMock(return_value=SimpleNamespace(scalar_one_or_none=lambda: user)),
+        commit=AsyncMock(),
     )
     monkeypatch.setattr(
         token_service,
@@ -151,7 +173,7 @@ async def test_refresh_checks_account_before_consuming_token(
     monkeypatch.setattr(token_service, "rotate_refresh_token", rotate)
     monkeypatch.setattr(token_service, "revoke_all_user_tokens", revoke)
     with pytest.raises(HTTPException) as failure:
-        await routes.refresh(RefreshRequest(refresh_token="r" * 32), db)
+        await routes.refresh(RefreshRequest(refresh_token="r" * 32), None, db)
     assert failure.value.status_code == status
     rotate.assert_not_awaited()
     assert revoke.await_count == int(revoked)
@@ -163,13 +185,28 @@ async def test_refresh_consumes_before_issuing_access_token(monkeypatch):
     user = _user()
     record = SimpleNamespace(user_id=17)
     db = SimpleNamespace(
-        execute=AsyncMock(return_value=SimpleNamespace(scalar_one_or_none=lambda: user))
+        execute=AsyncMock(return_value=SimpleNamespace(scalar_one_or_none=lambda: user)),
+        commit=AsyncMock(),
     )
 
     async def rotate(actual_db, actual_record):
         assert actual_db is db and actual_record is record
         calls.append("rotate")
         return "new-refresh"
+
+    async def record_event(_db, **kwargs):
+        calls.append("event")
+        assert kwargs["action"] == "user.session.refreshed"
+        assert kwargs["commit"] is False
+
+    async def commit():
+        calls.append("commit")
+
+    async def activity(_db, _user, client):
+        calls.append("activity")
+        assert client == "miniprogram"
+
+    db.commit = commit
 
     async def issue(user_id, *, expected_nbf=None):
         assert expected_nbf is None
@@ -186,9 +223,54 @@ async def test_refresh_consumes_before_issuing_access_token(monkeypatch):
     monkeypatch.setattr(token_service, "rotate_refresh_token", rotate)
     monkeypatch.setattr(routes, "issue_user_token", issue)
     monkeypatch.setattr(user_service, "get_user_response", profile)
-    actual = await routes.refresh(RefreshRequest(refresh_token="r" * 32), db)
-    assert calls == ["rotate", "issue", "profile"]
+    monkeypatch.setattr(routes, "record_user_security_event", record_event)
+    monkeypatch.setattr(routes, "record_user_activity", activity)
+    actual = await routes.refresh(RefreshRequest(refresh_token="r" * 32), None, db)
+    assert calls == ["rotate", "issue", "profile", "event", "commit", "activity"]
     assert (actual.access_token, actual.refresh_token) == ("new-access", "new-refresh")
+
+
+@pytest.mark.asyncio
+async def test_refresh_does_not_revoke_old_token_when_success_event_fails(monkeypatch):
+    user = _user()
+    record = SimpleNamespace(user_id=17, token_hash="old-hash")
+    calls = []
+    db = SimpleNamespace(
+        execute=AsyncMock(return_value=SimpleNamespace(scalar_one_or_none=lambda: user)),
+    )
+
+    async def rotate(actual_db, actual_record):
+        assert actual_db is db and actual_record is record
+        calls.append("rotate")
+        return "new-refresh"
+
+    async def fail_event(*_args, **_kwargs):
+        calls.append("event")
+        raise RuntimeError("event store unavailable")
+
+    async def commit():
+        calls.append("commit")
+
+    db.commit = commit
+    monkeypatch.setattr(
+        token_service, "verify_refresh_token", AsyncMock(return_value=record)
+    )
+    monkeypatch.setattr(token_service, "rotate_refresh_token", rotate)
+    monkeypatch.setattr(
+        routes, "issue_user_token", AsyncMock(return_value=("access", 456))
+    )
+    monkeypatch.setattr(
+        user_service,
+        "get_user_response",
+        AsyncMock(return_value=UserResponse(id=user.id)),
+    )
+    monkeypatch.setattr(routes, "record_user_security_event", fail_event)
+    monkeypatch.setattr(routes, "record_user_activity", AsyncMock())
+
+    with pytest.raises(RuntimeError, match="event store unavailable"):
+        await routes.refresh(RefreshRequest(refresh_token="r" * 32), None, db)
+
+    assert calls == ["rotate", "event"]
 
 
 @pytest.mark.asyncio
@@ -355,7 +437,15 @@ async def test_logout_revocation_precedes_access_invalidation(monkeypatch):
     async def invalidate(user_id):
         calls.append(("access-invalidate", user_id))
 
+    async def record_event(_db, **kwargs):
+        calls.append(("security-event", kwargs["action"]))
+
     monkeypatch.setattr(token_service, "revoke_all_user_tokens", revoke)
     monkeypatch.setattr(routes, "set_user_nbf", invalidate)
-    assert await routes.logout(object(), _user()) == {"message": "已退出登录"}
-    assert calls == [("refresh-revoke", 17), ("access-invalidate", 17)]
+    monkeypatch.setattr(routes, "record_user_security_event", record_event)
+    assert await routes.logout(None, object(), _user()) == {"message": "已退出登录"}
+    assert calls == [
+        ("security-event", "user.session.logout"),
+        ("refresh-revoke", 17),
+        ("access-invalidate", 17),
+    ]

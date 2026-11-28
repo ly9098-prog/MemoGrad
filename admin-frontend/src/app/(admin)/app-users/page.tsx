@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Ban,
@@ -8,6 +9,7 @@ import {
   Download,
   Eye,
   Gauge,
+  GraduationCap,
   ListFilter,
   Monitor,
   RefreshCw,
@@ -34,7 +36,7 @@ import {
 } from "@/components/admin/directory-controls";
 import { StatusBadge } from "@/components/status-badge";
 import { useStaggeredEntrance } from "@/components/motion/staggered-entrance";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CustomCheckbox } from "@/components/ui/custom-checkbox";
@@ -267,6 +269,7 @@ export default function AppUsersPage() {
     role?.name === "super_admin" &&
     permissions.includes("ai_setting:read") &&
     permissions.includes("ai_setting:write");
+  const canViewLearning = permissions.includes("learning:read");
 
   const today = chinaDateString();
   const isBanned = statusToQueryValue(status);
@@ -1255,23 +1258,33 @@ export default function AppUsersPage() {
                       </StatusBadge>
                     </div>
                   </div>
-                  <Button
-                    variant={detailUser.is_banned ? "secondary" : "dangerOutline"}
-                    size="sm"
-                    className="self-start sm:ml-auto"
-                    disabled={actionMutation.isPending}
-                    onClick={() => {
-                      setDetailState(null);
-                      openSingleAction(detailUser);
-                    }}
-                  >
-                    {detailUser.is_banned ? (
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                    ) : (
-                      <Ban className="h-3.5 w-3.5" />
-                    )}
-                    {detailUser.is_banned ? "解封此用户" : "封禁此用户"}
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2 self-start sm:ml-auto">
+                    {canViewLearning ? (
+                      <Link
+                        href={`/learning-analytics/users/${detailUser.id}`}
+                        className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "gap-1.5")}
+                      >
+                        <GraduationCap className="h-3.5 w-3.5" />
+                        查看学情
+                      </Link>
+                    ) : null}
+                    <Button
+                      variant={detailUser.is_banned ? "secondary" : "dangerOutline"}
+                      size="sm"
+                      disabled={actionMutation.isPending}
+                      onClick={() => {
+                        setDetailState(null);
+                        openSingleAction(detailUser);
+                      }}
+                    >
+                      {detailUser.is_banned ? (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      ) : (
+                        <Ban className="h-3.5 w-3.5" />
+                      )}
+                      {detailUser.is_banned ? "解封此用户" : "封禁此用户"}
+                    </Button>
+                  </div>
                 </div>
               </div>
 
