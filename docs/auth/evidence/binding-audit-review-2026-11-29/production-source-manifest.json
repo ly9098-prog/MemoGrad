@@ -1,0 +1,6 @@
+{
+  "backend/app/models/admin.py": "300e59c2065c198b6b30ddc4e35e87b57aea3c3e25f0bcdd3e98f3b9f38c7798",
+  "backend/app/services/admin_audit_service.py": "346315a91303c633356babf77355bd89f5721b87123dd6c2d24e5e0d8ad44438",
+  "backend/app/api/v1/admin_formulas.py": "3839e84822cc8a445e64056510bdba3fba221fec61ce82a9f5ef5a50d99c12bb",
+  "backend/app/api/v1/admin_wechat_binding.py": "0ded25d7767a1f5d57762614edf1cb6d2fbaaada81839f0001ccadfa108c3ae5"
+}
