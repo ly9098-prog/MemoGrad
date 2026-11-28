@@ -361,3 +361,36 @@ async def test_identity_policy_and_question_conflicts_cannot_overwrite_data(
     async with factory() as db:
         assert (await db.get(UserAuthIdentity, email.id)).user_id == web.id
         assert (await db.get(User, web.id)).lifecycle_status == "active"
+
+
+@pytest.mark.asyncio
+async def test_diagnosis_leases_block_merge_then_clear_old_analysis_and_release(
+    binding,
+):
+    _, factory, web, mini, email = binding
+    row = (await start(binding)).json()
+    lease = f"ai_diagnosis_job_lease:v1:{mini.id}"
+    await cache.acquire_lock_strict(lease, "fixture-running", ttl=90)
+    response = await decide(binding, row)
+    assert response.status_code == 409 and "AI 诊断" in response.text
+    async with factory() as db:
+        assert (await db.get(UserAuthIdentity, email.id)).user_id == web.id
+    # The failed attempt releases only its own source lease, never the running job.
+    assert await cache.acquire_lock_strict(
+        f"ai_diagnosis_job_lease:v1:{web.id}", "check", ttl=90
+    )
+    await cache.release_lock(f"ai_diagnosis_job_lease:v1:{web.id}", "check")
+    await cache.release_lock(lease, "fixture-running")
+    for user in (web, mini):
+        await cache.set(
+            f"ai_diagnosis_job:v1:{user.id}",
+            {"data": {"status": "ready", "summary": "old"}},
+            ttl=600,
+        )
+    assert (await decide(binding, row)).status_code == 200
+    for user in (web, mini):
+        assert await cache.get_strict(f"ai_diagnosis_job:v1:{user.id}") is None
+        assert await cache.acquire_lock_strict(
+            f"ai_diagnosis_job_lease:v1:{user.id}", "after", ttl=90
+        )
+        await cache.release_lock(f"ai_diagnosis_job_lease:v1:{user.id}", "after")
