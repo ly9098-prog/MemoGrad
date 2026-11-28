@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.time_utils import utcnow
+from app.core.user_nickname import nickname_or_default
 from app.models.user import User
 from app.models.user_auth import (
     UserAuthIdentity,
@@ -122,7 +123,7 @@ async def authenticate_identity(
         raise IdentityUnavailableError("身份尚未绑定账号")
 
     user = User(
-        nickname=display_name,
+        nickname=nickname_or_default(display_name),
         lifecycle_status="active",
         registration_source=registration_source,
     )

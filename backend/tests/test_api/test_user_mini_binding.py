@@ -24,6 +24,11 @@ from app.models.user_recommend_preference import UserRecommendPreference
 from app.services import slider_captcha_service as captcha
 from app.services import token_service, user_auth_service, user_service
 from app.services import user_mini_binding_service as flow
+from app.services.admin_app_user_service import (
+    get_user_type,
+    list_app_users,
+    load_user_identities_by_user,
+)
 
 WEB = "/api/v1/auth/mini-binding"
 MINI = "/api/v1/auth/admin-binding"
@@ -162,6 +167,17 @@ async def test_merge_preserves_mini_id_and_transfers_existing_data_and_login(bin
         )
         request = await db.get(UserMiniBindingRequest, row["request_id"])
         assert request.mini_context["migrated"]["user_recommend_preference"] == 1
+        # The admin list, total and type filters must show one dual-client owner.
+        users, total = await list_app_users(db, 1, 20)
+        assert total == 1 and [u.id for u in users] == [mini.id]
+        identities = await load_user_identities_by_user(db, [mini.id])
+        assert get_user_type(identities[mini.id]) == "both"
+        users, total = await list_app_users(db, 1, 20, user_type="both")
+        assert total == 1 and [u.id for u in users] == [mini.id]
+        for kind in ("web", "miniprogram"):
+            assert await list_app_users(db, 1, 20, user_type=kind) == ([], 0)
+        assert await list_app_users(db, 1, 20, keyword="Web本人") == ([], 0)
+        assert await list_app_users(db, 1, 20, keyword="owner@example.com") == (users, 1)
     assert await read_user_nbf(web.id) and await read_user_nbf(mini.id)
     # Deliberately revoked bearer remains irrelevant to read-only result.
     result = await client.post(

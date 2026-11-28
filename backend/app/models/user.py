@@ -12,6 +12,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.orm_base import Base
+from app.core.user_nickname import generate_default_nickname
 
 
 class User(Base):
@@ -38,7 +39,9 @@ class User(Base):
     openid: Mapped[str | None] = mapped_column(
         String(64), unique=True, nullable=True, index=True
     )
-    nickname: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    nickname: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, default=generate_default_nickname
+    )
     avatar_url: Mapped[str | None] = mapped_column(String(256), nullable=True)
     is_banned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     banned_reason: Mapped[str | None] = mapped_column(String(256), nullable=True)
