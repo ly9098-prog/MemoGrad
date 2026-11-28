@@ -1,0 +1,920 @@
+{
+  "renderer": "Current WXML/WXSS via DOM adapter with WeChat default button width selector; not real WeChat runtime",
+  "results": [
+    {
+      "name": "unbound",
+      "width": 320,
+      "overflow": false,
+      "avatar": {
+        "x": 13.640625,
+        "y": 518.15625,
+        "width": 47.78125,
+        "height": 47.78125,
+        "right": 61.421875,
+        "bottom": 565.9375
+      },
+      "heading": {
+        "x": 68.234375,
+        "y": 522.765625,
+        "width": 193.78125,
+        "height": 38.5625,
+        "right": 262.015625,
+        "bottom": 561.328125
+      },
+      "title": {
+        "x": 68.234375,
+        "y": 522.765625,
+        "width": 193.78125,
+        "height": 20.484375,
+        "right": 262.015625,
+        "bottom": 543.25
+      },
+      "close": {
+        "x": 268.828125,
+        "y": 523.28125,
+        "width": 37.53125,
+        "height": 37.53125,
+        "right": 306.359375,
+        "bottom": 560.8125
+      },
+      "apply": {
+        "x": 13.640625,
+        "y": 750.578125,
+        "width": 292.71875,
+        "height": 44.359375,
+        "right": 306.359375,
+        "bottom": 794.9375
+      },
+      "panel": {
+        "x": 0,
+        "y": 511.34375,
+        "width": 320,
+        "height": 300.65625,
+        "right": 320,
+        "bottom": 812
+      },
+      "nickname": {
+        "x": 230.015625,
+        "y": 611.265625,
+        "width": 63.40625,
+        "height": 39.15625,
+        "right": 293.421875,
+        "bottom": 650.421875
+      }
+    },
+    {
+      "name": "failure",
+      "width": 320,
+      "overflow": false,
+      "avatar": {
+        "x": 13.640625,
+        "y": 518.15625,
+        "width": 47.78125,
+        "height": 47.78125,
+        "right": 61.421875,
+        "bottom": 565.9375
+      },
+      "heading": {
+        "x": 68.234375,
+        "y": 522.765625,
+        "width": 193.78125,
+        "height": 38.5625,
+        "right": 262.015625,
+        "bottom": 561.328125
+      },
+      "title": {
+        "x": 68.234375,
+        "y": 522.765625,
+        "width": 193.78125,
+        "height": 20.484375,
+        "right": 262.015625,
+        "bottom": 543.25
+      },
+      "close": {
+        "x": 268.828125,
+        "y": 523.28125,
+        "width": 37.53125,
+        "height": 37.53125,
+        "right": 306.359375,
+        "bottom": 560.8125
+      },
+      "apply": {
+        "x": 13.640625,
+        "y": 750.578125,
+        "width": 292.71875,
+        "height": 44.359375,
+        "right": 306.359375,
+        "bottom": 794.9375
+      },
+      "panel": {
+        "x": 0,
+        "y": 511.34375,
+        "width": 320,
+        "height": 300.65625,
+        "right": 320,
+        "bottom": 812
+      },
+      "nickname": {
+        "x": 230.015625,
+        "y": 611.265625,
+        "width": 63.40625,
+        "height": 39.15625,
+        "right": 293.421875,
+        "bottom": 650.421875
+      }
+    },
+    {
+      "name": "bound",
+      "width": 320,
+      "overflow": false,
+      "avatar": {
+        "x": 13.640625,
+        "y": 518.15625,
+        "width": 47.78125,
+        "height": 47.78125,
+        "right": 61.421875,
+        "bottom": 565.9375
+      },
+      "heading": {
+        "x": 68.234375,
+        "y": 522.765625,
+        "width": 193.78125,
+        "height": 38.5625,
+        "right": 262.015625,
+        "bottom": 561.328125
+      },
+      "title": {
+        "x": 68.234375,
+        "y": 522.765625,
+        "width": 193.78125,
+        "height": 20.484375,
+        "right": 262.015625,
+        "bottom": 543.25
+      },
+      "close": {
+        "x": 268.828125,
+        "y": 523.28125,
+        "width": 37.53125,
+        "height": 37.53125,
+        "right": 306.359375,
+        "bottom": 560.8125
+      },
+      "apply": {
+        "x": 13.640625,
+        "y": 750.578125,
+        "width": 292.71875,
+        "height": 44.359375,
+        "right": 306.359375,
+        "bottom": 794.9375
+      },
+      "panel": {
+        "x": 0,
+        "y": 511.34375,
+        "width": 320,
+        "height": 300.65625,
+        "right": 320,
+        "bottom": 812
+      },
+      "nickname": {
+        "x": 230.015625,
+        "y": 611.265625,
+        "width": 63.40625,
+        "height": 39.15625,
+        "right": 293.421875,
+        "bottom": 650.421875
+      }
+    },
+    {
+      "name": "loading",
+      "width": 320,
+      "overflow": false,
+      "avatar": {
+        "x": 13.640625,
+        "y": 518.15625,
+        "width": 47.78125,
+        "height": 47.78125,
+        "right": 61.421875,
+        "bottom": 565.9375
+      },
+      "heading": {
+        "x": 68.234375,
+        "y": 522.765625,
+        "width": 193.78125,
+        "height": 38.5625,
+        "right": 262.015625,
+        "bottom": 561.328125
+      },
+      "title": {
+        "x": 68.234375,
+        "y": 522.765625,
+        "width": 193.78125,
+        "height": 20.484375,
+        "right": 262.015625,
+        "bottom": 543.25
+      },
+      "close": {
+        "x": 268.828125,
+        "y": 523.28125,
+        "width": 37.53125,
+        "height": 37.53125,
+        "right": 306.359375,
+        "bottom": 560.8125
+      },
+      "apply": {
+        "x": 13.640625,
+        "y": 750.578125,
+        "width": 292.71875,
+        "height": 44.359375,
+        "right": 306.359375,
+        "bottom": 794.9375
+      },
+      "panel": {
+        "x": 0,
+        "y": 511.34375,
+        "width": 320,
+        "height": 300.65625,
+        "right": 320,
+        "bottom": 812
+      },
+      "nickname": {
+        "x": 230.015625,
+        "y": 611.265625,
+        "width": 63.40625,
+        "height": 39.15625,
+        "right": 293.421875,
+        "bottom": 650.421875
+      }
+    },
+    {
+      "name": "baseline",
+      "width": 320,
+      "overflow": false,
+      "avatar": {
+        "x": 13.640625,
+        "y": 360.15625,
+        "width": 184,
+        "height": 47.78125,
+        "right": 197.640625,
+        "bottom": 407.9375
+      },
+      "heading": {
+        "x": 204.453125,
+        "y": 231.6875,
+        "width": 0,
+        "height": 304.734375,
+        "right": 204.453125,
+        "bottom": 536.421875
+      },
+      "title": {
+        "x": 204.453125,
+        "y": 231.6875,
+        "width": 0,
+        "height": 122.90625,
+        "right": 204.453125,
+        "bottom": 354.59375
+      },
+      "close": {
+        "x": 211.265625,
+        "y": 365.28125,
+        "width": 184,
+        "height": 37.53125,
+        "right": 395.265625,
+        "bottom": 402.8125
+      },
+      "apply": {
+        "x": 13.640625,
+        "y": 750.578125,
+        "width": 184,
+        "height": 44.359375,
+        "right": 197.640625,
+        "bottom": 794.9375
+      },
+      "panel": {
+        "x": 0,
+        "y": 224.875,
+        "width": 320,
+        "height": 587.125,
+        "right": 320,
+        "bottom": 812
+      },
+      "nickname": {
+        "x": 109.421875,
+        "y": 581.75,
+        "width": 184,
+        "height": 37.53125,
+        "right": 293.421875,
+        "bottom": 619.28125
+      }
+    },
+    {
+      "name": "unbound",
+      "width": 375,
+      "overflow": false,
+      "avatar": {
+        "x": 20,
+        "y": 468.8125,
+        "width": 56,
+        "height": 56,
+        "right": 76,
+        "bottom": 524.8125
+      },
+      "heading": {
+        "x": 88,
+        "y": 473.46875,
+        "width": 211,
+        "height": 46.6875,
+        "right": 299,
+        "bottom": 520.15625
+      },
+      "title": {
+        "x": 88,
+        "y": 473.46875,
+        "width": 211,
+        "height": 25.5,
+        "right": 299,
+        "bottom": 498.96875
+      },
+      "close": {
+        "x": 311,
+        "y": 474.8125,
+        "width": 44,
+        "height": 44,
+        "right": 355,
+        "bottom": 518.8125
+      },
+      "apply": {
+        "x": 20,
+        "y": 740,
+        "width": 335,
+        "height": 52,
+        "right": 355,
+        "bottom": 792
+      },
+      "panel": {
+        "x": 0,
+        "y": 460.8125,
+        "width": 375,
+        "height": 351.1875,
+        "right": 375,
+        "bottom": 812
+      },
+      "nickname": {
+        "x": 266,
+        "y": 577.8125,
+        "width": 74,
+        "height": 45.59375,
+        "right": 340,
+        "bottom": 623.40625
+      }
+    },
+    {
+      "name": "failure",
+      "width": 375,
+      "overflow": false,
+      "avatar": {
+        "x": 20,
+        "y": 468.8125,
+        "width": 56,
+        "height": 56,
+        "right": 76,
+        "bottom": 524.8125
+      },
+      "heading": {
+        "x": 88,
+        "y": 473.46875,
+        "width": 211,
+        "height": 46.6875,
+        "right": 299,
+        "bottom": 520.15625
+      },
+      "title": {
+        "x": 88,
+        "y": 473.46875,
+        "width": 211,
+        "height": 25.5,
+        "right": 299,
+        "bottom": 498.96875
+      },
+      "close": {
+        "x": 311,
+        "y": 474.8125,
+        "width": 44,
+        "height": 44,
+        "right": 355,
+        "bottom": 518.8125
+      },
+      "apply": {
+        "x": 20,
+        "y": 740,
+        "width": 335,
+        "height": 52,
+        "right": 355,
+        "bottom": 792
+      },
+      "panel": {
+        "x": 0,
+        "y": 460.8125,
+        "width": 375,
+        "height": 351.1875,
+        "right": 375,
+        "bottom": 812
+      },
+      "nickname": {
+        "x": 266,
+        "y": 577.8125,
+        "width": 74,
+        "height": 45.59375,
+        "right": 340,
+        "bottom": 623.40625
+      }
+    },
+    {
+      "name": "bound",
+      "width": 375,
+      "overflow": false,
+      "avatar": {
+        "x": 20,
+        "y": 468.8125,
+        "width": 56,
+        "height": 56,
+        "right": 76,
+        "bottom": 524.8125
+      },
+      "heading": {
+        "x": 88,
+        "y": 473.46875,
+        "width": 211,
+        "height": 46.6875,
+        "right": 299,
+        "bottom": 520.15625
+      },
+      "title": {
+        "x": 88,
+        "y": 473.46875,
+        "width": 211,
+        "height": 25.5,
+        "right": 299,
+        "bottom": 498.96875
+      },
+      "close": {
+        "x": 311,
+        "y": 474.8125,
+        "width": 44,
+        "height": 44,
+        "right": 355,
+        "bottom": 518.8125
+      },
+      "apply": {
+        "x": 20,
+        "y": 740,
+        "width": 335,
+        "height": 52,
+        "right": 355,
+        "bottom": 792
+      },
+      "panel": {
+        "x": 0,
+        "y": 460.8125,
+        "width": 375,
+        "height": 351.1875,
+        "right": 375,
+        "bottom": 812
+      },
+      "nickname": {
+        "x": 266,
+        "y": 577.8125,
+        "width": 74,
+        "height": 45.59375,
+        "right": 340,
+        "bottom": 623.40625
+      }
+    },
+    {
+      "name": "loading",
+      "width": 375,
+      "overflow": false,
+      "avatar": {
+        "x": 20,
+        "y": 468.8125,
+        "width": 56,
+        "height": 56,
+        "right": 76,
+        "bottom": 524.8125
+      },
+      "heading": {
+        "x": 88,
+        "y": 473.46875,
+        "width": 211,
+        "height": 46.6875,
+        "right": 299,
+        "bottom": 520.15625
+      },
+      "title": {
+        "x": 88,
+        "y": 473.46875,
+        "width": 211,
+        "height": 25.5,
+        "right": 299,
+        "bottom": 498.96875
+      },
+      "close": {
+        "x": 311,
+        "y": 474.8125,
+        "width": 44,
+        "height": 44,
+        "right": 355,
+        "bottom": 518.8125
+      },
+      "apply": {
+        "x": 20,
+        "y": 740,
+        "width": 335,
+        "height": 52,
+        "right": 355,
+        "bottom": 792
+      },
+      "panel": {
+        "x": 0,
+        "y": 460.8125,
+        "width": 375,
+        "height": 351.1875,
+        "right": 375,
+        "bottom": 812
+      },
+      "nickname": {
+        "x": 266,
+        "y": 577.8125,
+        "width": 74,
+        "height": 45.59375,
+        "right": 340,
+        "bottom": 623.40625
+      }
+    },
+    {
+      "name": "baseline",
+      "width": 375,
+      "overflow": false,
+      "avatar": {
+        "x": 20,
+        "y": 278.59375,
+        "width": 184,
+        "height": 56,
+        "right": 204,
+        "bottom": 334.59375
+      },
+      "heading": {
+        "x": 216,
+        "y": 123.5625,
+        "width": 0,
+        "height": 366.0625,
+        "right": 216,
+        "bottom": 489.625
+      },
+      "title": {
+        "x": 216,
+        "y": 123.5625,
+        "width": 0,
+        "height": 153,
+        "right": 216,
+        "bottom": 276.5625
+      },
+      "close": {
+        "x": 228,
+        "y": 284.59375,
+        "width": 184,
+        "height": 44,
+        "right": 412,
+        "bottom": 328.59375
+      },
+      "apply": {
+        "x": 20,
+        "y": 740,
+        "width": 184,
+        "height": 52,
+        "right": 204,
+        "bottom": 792
+      },
+      "panel": {
+        "x": 0,
+        "y": 115.5625,
+        "width": 375,
+        "height": 696.4375,
+        "right": 375,
+        "bottom": 812
+      },
+      "nickname": {
+        "x": 156,
+        "y": 542.625,
+        "width": 184,
+        "height": 44,
+        "right": 340,
+        "bottom": 586.625
+      }
+    },
+    {
+      "name": "unbound",
+      "width": 430,
+      "overflow": false,
+      "avatar": {
+        "x": 22.921875,
+        "y": 419.71875,
+        "width": 64.203125,
+        "height": 64.203125,
+        "right": 87.125,
+        "bottom": 483.921875
+      },
+      "heading": {
+        "x": 100.875,
+        "y": 425.046875,
+        "width": 242,
+        "height": 53.546875,
+        "right": 342.875,
+        "bottom": 478.59375
+      },
+      "title": {
+        "x": 100.875,
+        "y": 425.046875,
+        "width": 242,
+        "height": 29.25,
+        "right": 342.875,
+        "bottom": 454.296875
+      },
+      "close": {
+        "x": 356.625,
+        "y": 426.59375,
+        "width": 50.453125,
+        "height": 50.453125,
+        "right": 407.078125,
+        "bottom": 477.046875
+      },
+      "apply": {
+        "x": 22.921875,
+        "y": 729.453125,
+        "width": 384.15625,
+        "height": 59.625,
+        "right": 407.078125,
+        "bottom": 789.078125
+      },
+      "panel": {
+        "x": 0,
+        "y": 410.546875,
+        "width": 430,
+        "height": 401.453125,
+        "right": 430,
+        "bottom": 812
+      },
+      "nickname": {
+        "x": 305.53125,
+        "y": 544.53125,
+        "width": 84.5,
+        "height": 52,
+        "right": 390.03125,
+        "bottom": 596.53125
+      }
+    },
+    {
+      "name": "failure",
+      "width": 430,
+      "overflow": false,
+      "avatar": {
+        "x": 22.921875,
+        "y": 419.71875,
+        "width": 64.203125,
+        "height": 64.203125,
+        "right": 87.125,
+        "bottom": 483.921875
+      },
+      "heading": {
+        "x": 100.875,
+        "y": 425.046875,
+        "width": 242,
+        "height": 53.546875,
+        "right": 342.875,
+        "bottom": 478.59375
+      },
+      "title": {
+        "x": 100.875,
+        "y": 425.046875,
+        "width": 242,
+        "height": 29.25,
+        "right": 342.875,
+        "bottom": 454.296875
+      },
+      "close": {
+        "x": 356.625,
+        "y": 426.59375,
+        "width": 50.453125,
+        "height": 50.453125,
+        "right": 407.078125,
+        "bottom": 477.046875
+      },
+      "apply": {
+        "x": 22.921875,
+        "y": 729.453125,
+        "width": 384.15625,
+        "height": 59.625,
+        "right": 407.078125,
+        "bottom": 789.078125
+      },
+      "panel": {
+        "x": 0,
+        "y": 410.546875,
+        "width": 430,
+        "height": 401.453125,
+        "right": 430,
+        "bottom": 812
+      },
+      "nickname": {
+        "x": 305.53125,
+        "y": 544.53125,
+        "width": 84.5,
+        "height": 52,
+        "right": 390.03125,
+        "bottom": 596.53125
+      }
+    },
+    {
+      "name": "bound",
+      "width": 430,
+      "overflow": false,
+      "avatar": {
+        "x": 22.921875,
+        "y": 419.71875,
+        "width": 64.203125,
+        "height": 64.203125,
+        "right": 87.125,
+        "bottom": 483.921875
+      },
+      "heading": {
+        "x": 100.875,
+        "y": 425.046875,
+        "width": 242,
+        "height": 53.546875,
+        "right": 342.875,
+        "bottom": 478.59375
+      },
+      "title": {
+        "x": 100.875,
+        "y": 425.046875,
+        "width": 242,
+        "height": 29.25,
+        "right": 342.875,
+        "bottom": 454.296875
+      },
+      "close": {
+        "x": 356.625,
+        "y": 426.59375,
+        "width": 50.453125,
+        "height": 50.453125,
+        "right": 407.078125,
+        "bottom": 477.046875
+      },
+      "apply": {
+        "x": 22.921875,
+        "y": 729.453125,
+        "width": 384.15625,
+        "height": 59.625,
+        "right": 407.078125,
+        "bottom": 789.078125
+      },
+      "panel": {
+        "x": 0,
+        "y": 410.546875,
+        "width": 430,
+        "height": 401.453125,
+        "right": 430,
+        "bottom": 812
+      },
+      "nickname": {
+        "x": 305.53125,
+        "y": 544.53125,
+        "width": 84.5,
+        "height": 52,
+        "right": 390.03125,
+        "bottom": 596.53125
+      }
+    },
+    {
+      "name": "loading",
+      "width": 430,
+      "overflow": false,
+      "avatar": {
+        "x": 22.921875,
+        "y": 419.71875,
+        "width": 64.203125,
+        "height": 64.203125,
+        "right": 87.125,
+        "bottom": 483.921875
+      },
+      "heading": {
+        "x": 100.875,
+        "y": 425.046875,
+        "width": 242,
+        "height": 53.546875,
+        "right": 342.875,
+        "bottom": 478.59375
+      },
+      "title": {
+        "x": 100.875,
+        "y": 425.046875,
+        "width": 242,
+        "height": 29.25,
+        "right": 342.875,
+        "bottom": 454.296875
+      },
+      "close": {
+        "x": 356.625,
+        "y": 426.59375,
+        "width": 50.453125,
+        "height": 50.453125,
+        "right": 407.078125,
+        "bottom": 477.046875
+      },
+      "apply": {
+        "x": 22.921875,
+        "y": 729.453125,
+        "width": 384.15625,
+        "height": 59.625,
+        "right": 407.078125,
+        "bottom": 789.078125
+      },
+      "panel": {
+        "x": 0,
+        "y": 410.546875,
+        "width": 430,
+        "height": 401.453125,
+        "right": 430,
+        "bottom": 812
+      },
+      "nickname": {
+        "x": 305.53125,
+        "y": 544.53125,
+        "width": 84.5,
+        "height": 52,
+        "right": 390.03125,
+        "bottom": 596.53125
+      }
+    },
+    {
+      "name": "baseline",
+      "width": 430,
+      "overflow": false,
+      "avatar": {
+        "x": 22.921875,
+        "y": 225.015625,
+        "width": 184,
+        "height": 64.203125,
+        "right": 206.921875,
+        "bottom": 289.21875
+      },
+      "heading": {
+        "x": 220.671875,
+        "y": 47.140625,
+        "width": 0,
+        "height": 419.953125,
+        "right": 220.671875,
+        "bottom": 467.09375
+      },
+      "title": {
+        "x": 220.671875,
+        "y": 47.140625,
+        "width": 0,
+        "height": 175.5,
+        "right": 220.671875,
+        "bottom": 222.640625
+      },
+      "close": {
+        "x": 234.421875,
+        "y": 231.890625,
+        "width": 184,
+        "height": 50.453125,
+        "right": 418.421875,
+        "bottom": 282.34375
+      },
+      "apply": {
+        "x": 22.921875,
+        "y": 729.453125,
+        "width": 184,
+        "height": 59.625,
+        "right": 206.921875,
+        "bottom": 789.078125
+      },
+      "panel": {
+        "x": 0,
+        "y": 37.96875,
+        "width": 430,
+        "height": 774.03125,
+        "right": 430,
+        "bottom": 812
+      },
+      "nickname": {
+        "x": 206.03125,
+        "y": 527.703125,
+        "width": 184,
+        "height": 50.453125,
+        "right": 390.03125,
+        "bottom": 578.15625
+      }
+    }
+  ]
+}

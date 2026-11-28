@@ -1,0 +1,14 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /home/lmh/.codex/worktrees/web-wechat-unionid/postgraduate-ai/backend
+configfile: pytest.ini (WARNING: ignoring pytest config in pyproject.toml!)
+plugins: asyncio-1.3.0, anyio-4.16.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 82 items
+
+tests/test_api/test_admin_wechat_binding.py ............................ [ 34%]
+...........................                                              [ 67%]
+tests/test_services/test_slider_captcha_service.py ............          [ 81%]
+tests/test_core/test_sentry_redaction.py ...............                 [100%]
+
+======================== 82 passed in 152.13s (0:02:32) ========================
