@@ -27,6 +27,7 @@ import { EmailOtpLoginForm } from "@/components/auth/email-otp-login-form";
 import { LoginCard } from "@/components/auth/login-card";
 import { ResendCodeButton } from "@/components/auth/resend-code-button";
 import { GithubMark } from "@/components/icons/github-mark";
+import { WechatMark } from "@/components/icons/wechat-mark";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogClose, DialogContent, DialogDescription,
@@ -44,6 +45,7 @@ import type {
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { safeLearnerNext } from "@/lib/auth/learner-next";
 import { useAuthBootstrap } from "@/lib/auth/use-auth-bootstrap";
+import { useWechatWebEnabled, WECHAT_AUTH_ERRORS } from "@/lib/auth/wechat-web";
 import styles from "../../login/login.module.css";
 
 const USER_AGREEMENT_VERSION =
@@ -52,6 +54,7 @@ const PRIVACY_POLICY_VERSION =
   process.env.NEXT_PUBLIC_PRIVACY_POLICY_VERSION || "2026-11-20";
 
 const AUTH_ERRORS: Record<string, string> = {
+  ...WECHAT_AUTH_ERRORS,
   github_cancelled: "GitHub 授权已取消",
   github_failed: "GitHub 登录未能完成，请重试",
   account_unavailable: "该身份关联的账号当前不可用",
@@ -101,7 +104,7 @@ function serverUrlToast(): AuthToastState | null {
 }
 
 type LoginMode = "password" | "email";
-type PendingAction = "password" | "register" | "github";
+type PendingAction = "password" | "register" | "github" | "wechat";
 
 function messageFor(error: unknown, mode: LoginMode = "password") {
   if (error instanceof ApiError) {
@@ -120,6 +123,7 @@ function messageFor(error: unknown, mode: LoginMode = "password") {
 export default function LearnerLoginPage() {
   const router = useRouter();
   const accessMode = useAuthStore((state) => state.accessMode);
+  const wechatEnabled = useWechatWebEnabled(accessMode !== "admin");
   const acceptLearnerLogin = useAuthStore((state) => state.acceptLearnerLogin);
   const consentRef = useRef<HTMLInputElement>(null);
   const loginFinishingRef = useRef(false);
@@ -388,6 +392,31 @@ export default function LearnerLoginPage() {
     if (busy) return;
     if (!requireConsent(() => void runGithubStart())) return;
     await runGithubStart();
+  }
+
+  async function runWechatStart() {
+    begin("wechat");
+    try {
+      const response = await apiRequest<GithubStartResponse>("/auth/wechat/start", {
+        method: "POST", scope: "user", skipRefresh: true, exposeErrorDetail: true,
+        body: JSON.stringify({
+          accepted_terms: true,
+          agreement_version: USER_AGREEMENT_VERSION,
+          privacy_version: PRIVACY_POLICY_VERSION,
+          return_to: safeLearnerNext(new URLSearchParams(window.location.search).get("next")),
+        }),
+      });
+      window.location.assign(response.authorization_url);
+    } catch (submitError) {
+      showToast(messageFor(submitError), "danger");
+      finish();
+    }
+  }
+
+  async function startWechat() {
+    if (busy || !wechatEnabled) return;
+    if (!requireConsent(() => void runWechatStart())) return;
+    await runWechatStart();
   }
 
   const disabled = busy || captchaOpen || emailBusy || finishing;
@@ -711,7 +740,7 @@ export default function LearnerLoginPage() {
               <>
                 <div className={styles.divider}>
                   <span />
-                  <p>或使用 GitHub</p>
+                  <p>{wechatEnabled ? "或使用第三方账号" : "或使用 GitHub"}</p>
                   <span />
                 </div>
                 <button
@@ -727,6 +756,14 @@ export default function LearnerLoginPage() {
                     <><GithubMark /><span>使用 GitHub 登录</span></>
                   )}
                 </button>
+                {wechatEnabled ? (
+                  <button type="button" className={styles.githubButton} disabled={disabled}
+                    aria-busy={pending === "wechat"} onClick={() => void startWechat()}>
+                    {pending === "wechat"
+                      ? <><Loader2 className={styles.spinner} aria-hidden="true" /><span>正在前往微信</span></>
+                      : <><WechatMark /><span>使用微信登录</span></>}
+                  </button>
+                ) : null}
               </>
             )}
 

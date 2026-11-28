@@ -42,6 +42,24 @@ class UserAuthIdentity(Base):
     )
 
 
+class UserWechatUnionBinding(Base):
+    """A verified cross-app owner, never a standalone login method."""
+
+    __tablename__ = "user_wechat_union_bindings"
+    __table_args__ = (
+        UniqueConstraint("namespace", "unionid", name="uq_wechat_union_subject"),
+        UniqueConstraint("user_id", "namespace", name="uq_wechat_union_owner"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    namespace: Mapped[str] = mapped_column(String(96), nullable=False)
+    unionid: Mapped[str] = mapped_column(String(256), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 class UserIdentityTombstone(Base):
     __tablename__ = "user_identity_tombstones"
     __table_args__ = (
