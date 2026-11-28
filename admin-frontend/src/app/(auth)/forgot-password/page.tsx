@@ -24,7 +24,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { apiRequest } from "@/lib/api/client";
 import { isPasswordReady } from "@/lib/admin-user-utils";
-import { loginErrorMessage } from "@/app/(auth)/login/page";
+import { loginErrorMessage } from "@/app/(auth)/login/login-errors";
 import styles from "@/app/(auth)/login/login.module.css";
 
 type OtpStartResponse = {

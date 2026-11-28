@@ -9,6 +9,7 @@
 import logging
 
 from app.core.config import settings
+from app.core.wechat_redaction import redact_wechat_telemetry
 
 logger = logging.getLogger("postgraduate-ai.sentry")
 _DISABLED_APP_ENVS = frozenset({"development", "dev", "local", "test", "testing"})
@@ -39,6 +40,7 @@ def resolve_sentry_options(
 
 def _redact_sentry_event(event, _hint):
     """Remove request and log-context fields that can carry learner data."""
+    redact_wechat_telemetry(event)
     request = event.get("request")
     if isinstance(request, dict):
         request.pop("cookies", None)
@@ -63,6 +65,7 @@ def _redact_sentry_event(event, _hint):
 
 
 def _redact_sentry_breadcrumb(breadcrumb, _hint):
+    redact_wechat_telemetry(breadcrumb)
     data = breadcrumb.get("data")
     if isinstance(data, dict):
         for key in list(data):
@@ -112,6 +115,7 @@ def init_sentry():
             profiles_sample_rate=profiles_sample_rate,
             send_default_pii=False,
             before_send=_redact_sentry_event,
+            before_send_transaction=_redact_sentry_event,
             before_breadcrumb=_redact_sentry_breadcrumb,
             integrations=[
                 FastApiIntegration(),

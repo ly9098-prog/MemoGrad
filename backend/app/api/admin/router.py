@@ -33,11 +33,13 @@ from app.api.v1.admin_user_security_events import (
 from app.api.v1.admin_users import router as admin_users_router
 from app.api.v1.admin_vector_config import router as admin_vector_config_router
 from app.api.v1.admin_watermark_rules import router as admin_watermark_rules_router
+from app.api.v1.admin_wechat_binding import router as admin_wechat_binding_router
 
 admin_api_router = APIRouter()
 
 admin_api_router.include_router(admin_auth_router)
 admin_api_router.include_router(admin_auth_email_router)
+admin_api_router.include_router(admin_wechat_binding_router)
 admin_api_router.include_router(admin_ai_settings_router)
 admin_api_router.include_router(admin_app_users_router)
 admin_api_router.include_router(admin_audit_logs_router)

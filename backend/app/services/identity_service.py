@@ -1,11 +1,15 @@
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.time_utils import utcnow
 from app.models.user import User
-from app.models.user_auth import UserAuthIdentity, UserIdentityTombstone
+from app.models.user_auth import (
+    UserAuthIdentity,
+    UserIdentityTombstone,
+    UserWechatUnionBinding,
+)
 from app.services.identity_tombstone_service import (
     identity_subject_digest,
     is_tombstoned,
@@ -216,12 +220,15 @@ async def unbind_identity(
     commit: bool = True,
 ) -> None:
     await _lock_user(db, user_id)
-    count = await db.scalar(
-        select(func.count())
-        .select_from(UserAuthIdentity)
-        .where(UserAuthIdentity.user_id == user_id)
-    )
-    if int(count or 0) <= 1:
+    identities = await list_user_identities(db, user_id)
+    identity = next((item for item in identities if item.id == identity_id), None)
+    if identity is None:
+        raise IdentityUnavailableError("登录身份不存在")
+    wechat = identity.provider in {"wechat", "wechat_web"}
+    removed = [item for item in identities if item.id == identity_id or (
+        wechat and item.provider in {"wechat", "wechat_web"}
+    )]
+    if len(removed) == len(identities):
         raise IdentityConflictError("至少需要保留一种登录方式")
     if retained_identity_id is not None:
         retained = await db.scalar(
@@ -231,22 +238,18 @@ async def unbind_identity(
                 UserAuthIdentity.verified_at.isnot(None),
             )
         )
-        if retained is None or retained.id == identity_id:
+        if retained is None or retained.id in {item.id for item in removed}:
             raise IdentityConflictError("请先验证准备保留的登录方式")
-    identity = await db.scalar(
-        select(UserAuthIdentity)
-        .where(
-            UserAuthIdentity.id == identity_id,
-            UserAuthIdentity.user_id == user_id,
-        )
-        .with_for_update()
-    )
-    if identity is None:
-        raise IdentityUnavailableError("登录身份不存在")
-    if identity.provider == "wechat":
+    if wechat:
         user = await db.get(User, user_id)
         user.openid = None
-    await db.delete(identity)
+        await db.execute(
+            delete(UserWechatUnionBinding).where(
+                UserWechatUnionBinding.user_id == user_id
+            )
+        )
+    for item in removed:
+        await db.delete(item)
     if commit:
         await db.commit()
     else:
@@ -297,6 +300,18 @@ async def replace_email_identity(
 async def tombstone_user_identities(db: AsyncSession, user_id: int) -> None:
     await _lock_user(db, user_id, require_active=False)
     identities = await list_user_identities(db, user_id)
+    bindings = list((await db.scalars(select(UserWechatUnionBinding).where(
+        UserWechatUnionBinding.user_id == user_id
+    ))).all())
+    for binding in bindings:
+        if not await is_tombstoned(db, "wechat_union", binding.namespace, binding.unionid):
+            db.add(UserIdentityTombstone(
+                provider="wechat_union", namespace=binding.namespace,
+                subject_digest=identity_subject_digest(
+                    "wechat_union", binding.namespace, binding.unionid
+                ),
+            ))
+        await db.delete(binding)
     for identity in identities:
         existing = await db.scalar(
             select(UserIdentityTombstone).where(

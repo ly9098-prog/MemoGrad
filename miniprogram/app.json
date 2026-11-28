@@ -13,6 +13,12 @@
   },
   "subPackages": [
     {
+      "root": "subpackages/account",
+      "name": "account",
+      "independent": false,
+      "pages": ["admin-binding/index"]
+    },
+    {
       "root": "pages/agreement",
       "name": "agreement",
       "independent": false,
