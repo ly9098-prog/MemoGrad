@@ -161,3 +161,20 @@
 - 生产 `.env` 修改前已私有备份，完整 Compose 对比只有 app 的两项开关变更。只重建 API 容器并 reload Nginx，未构建镜像或清理缓存。认证公网状态接口 200、enabled=true、no-store；live/ready/公网 health、Admin profile 正常，八个容器 restart=0，普通用户网站微信开关仍关闭。
 - 操作顺序：Web `/profile` 的「登录与安全」→「绑定微信」→ 输入当前密码获取短码；导入当前 worktree 的 `miniprogram/`，保持 `LOCAL_DEBUG=false`，新版小程序首页头像 →「关联 Web 管理账号」输入短码并同意；回原 Web 页面最终确认。小程序已配置生产 API，可在开发者工具或真机预览/体验版验收，旧正式版不含新增确认页。
 - 配置变更和验收证据：`docs/auth/evidence/admin-mini-release-2026-11-28/gate-change.json`、`verification.json`。未代用户执行真实绑定；微信闭环、权限更新、撤销与解绑仍待用户验收。初次发布记录及其配置摘要保留为历史。
+
+### 生产试用问题修复计划（2026-11-28）
+
+用户反馈六项：lookup 401、生成码改滑块、减少重复操作、重构关联页、重新登录返回首页、Web 确认后小程序自动更新。先记录计划再实施：
+
+1. lookup 属可安全重读请求，恢复过期 access token 的自动续签；一次性微信决策仍不自动重放。新增仅本次请求可用的短期只读状态凭证，解决绑定撤销旧学习会话后仍能读取最终结果的问题，不用放宽用户认证。
+2. 复用现有 SliderCaptcha 和后端挑战/单次票据服务；新增绑定用途，票据绑定当前 Admin 会话及 IP。生成码不再索取密码，解绑仍保留密码。不得以滑块作为新的登录凭据或跳过原 Web 会话校验。
+3. 明确的「确认关联」按钮承担同意动作，删除重复勾选；保留双方账号展示与原 Web 最终确认。小程序前台退避轮询、隐藏暂停、终态停止，成功后尝试更新原学习账号会话及角色，失败提供返回首页登录恢复。
+4. 重新登录使用 replace 导航和明确首页目标；初次未登录进入关联流程的登录仍可恢复待办，完成后的登录不能再恢复绑定页。
+5. 页面继承现有薄荷/深绿体系，用输入、账号核对、等待 Web、成功四种状态渐进展示；一个主要操作，取消降为文字操作，错误就近展示，加入清楚的状态与倒计时。不上装饰插图或额外步骤。
+6. 验证覆盖过期令牌重读、不重放 wx code、票据用途/会话/重放隔离、完成后旧会话失效仍自动同步、前后台生命周期、登录返回首页及窄屏视觉；随后同步 Windows，并按现有授权更新 Web/后端生产，不清构建缓存。
+
+设计方向（impeccable / unslop）：产品是帮助学习用户关联本人的 Web 管理账号；气质为安静、可信、直接；视觉沿用学习桌面的现有绿色与中性底色；重点是关联码与双方真实账号；识别细节是连接双方账号的简洁状态线，仅用颜色和文字反馈状态。属于现有产品 Operate 界面的局部重构，不更换全站视觉系统。
+
+已在线读取官方依据（均 HTTP 200）：[微信登录流程](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/login.html)、[wx.login](https://developers.weixin.qq.com/miniprogram/dev/api/open-api/login/wx.login.html)、[WeUI](https://weui.io/)、[设备码授权轮询与终态](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code)。采用短码输入、清晰账号核对、自动轮询和终态停止的交互原则；不将本项目业务关联协议称为微信原生绑定 API。Unslop 参考来自 Damir Sokolovsky（[@heydamir](https://x.com/heydamir)），CC BY 4.0。
+
+试用修复本地验证：绑定专项 43 项、滑块/完整路由/Sentry/依赖方向 54 项通过（锁定 FastAPI/Starlette，SQLite 和模拟微信）；小程序 80 项通过，其中本页控制器、自动续签、只读轮询、原账号更新与前后台恢复 22 项。Web 209 文件/2393 项、typecheck、相关 ESLint、webpack build 通过。首次完整路由测试因本地未设置可写 staging 目录在收集时停止，配置隔离临时目录后 54 项通过，未更改生产路径。新服务及路由 300/50 预算、Ruff 和 diff check 通过。浏览器真实滑块拖动、无密码票据提交、短码不落地、隐藏暂停与最终完成等 8 项检查通过；Mini 375/320px 四种状态布局无溢出。Impeccable detector 为 `[]`。证据保留于 `docs/auth/evidence/admin-mini-ux-2026-11-28/`，Mini 布局证据为 DOM 适配渲染，不替代真机。

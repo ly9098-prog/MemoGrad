@@ -35,7 +35,8 @@ export type SliderCaptchaPurpose =
   | "login"
   | "register"
   | "activate"
-  | "recover";
+  | "recover"
+  | "bindmini";
 
 type SliderCaptchaProps = {
   onVerified: (ticket: string) => void;
@@ -43,6 +44,7 @@ type SliderCaptchaProps = {
   purpose: SliderCaptchaPurpose;
   email: string;
   scope?: ApiScope;
+  endpointBase?: string;
 };
 
 const EMPTY_SLIDE_DATA = {
@@ -80,6 +82,7 @@ export function SliderCaptcha({
   purpose,
   email,
   scope = "admin",
+  endpointBase = "/auth/captcha/slider",
 }: SliderCaptchaProps) {
   const [challenge, setChallenge] = useState<SlideChallenge | null>(null);
   const [ready, setReady] = useState(false);
@@ -127,7 +130,7 @@ export function SliderCaptcha({
     setFeedback((current) => (current === "expired" ? current : null));
     try {
       const next = await apiRequest<SlideChallenge>(
-        "/auth/captcha/slider/start",
+        `${endpointBase}/start`,
         {
           method: "POST",
           scope,
@@ -155,7 +158,7 @@ export function SliderCaptcha({
       }
       throw loadError;
     }
-  }, [email, purpose, scope]);
+  }, [email, purpose, scope, endpointBase]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -218,7 +221,7 @@ export function SliderCaptcha({
       setFeedback("verifying");
       try {
         const response = await apiRequest<SlideTicket>(
-          "/auth/captcha/slider/verify",
+          `${endpointBase}/verify`,
           {
             method: "POST",
             scope,
@@ -260,7 +263,7 @@ export function SliderCaptcha({
         setFeedback("failed");
       }
     },
-    [onVerified, refresh, resetTrajectory, scaleX, scaleY, scope],
+    [onVerified, refresh, resetTrajectory, scaleX, scaleY, scope, endpointBase],
   );
 
   const handleConfirm = useCallback(

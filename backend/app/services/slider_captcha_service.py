@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 DOMAINS = {"user", "admin"}
 DOMAIN_PURPOSES: dict[str, frozenset[str]] = {
     "user": frozenset({"login", "register"}),
-    "admin": frozenset({"login", "activate", "recover"}),
+    "admin": frozenset({"login", "activate", "recover", "bindmini"}),
 }
 
 IMAGE_WIDTH = 300

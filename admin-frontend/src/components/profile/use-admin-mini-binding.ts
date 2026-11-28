@@ -81,7 +81,7 @@ export function useAdminMiniBinding() {
     return () => clearInterval(timer);
   }, [active]);
 
-  const act = useCallback(async (action: "start" | "complete" | "cancel" | "unlink", password = "") => {
+  const act = useCallback(async (action: "start" | "complete" | "cancel" | "unlink", proof = "") => {
     if (inFlight.current) return false;
     inFlight.current = true;
     const controller = new AbortController(); mutation.current = controller;
@@ -89,8 +89,8 @@ export function useAdminMiniBinding() {
     try {
       const row = await apiRequest<BindingRequest>(action === "unlink" ? API : `${API}/${action}`, {
         ...options, method: action === "unlink" ? "DELETE" : "POST", signal: controller.signal,
-        body: JSON.stringify(action === "start" || action === "unlink"
-          ? { current_password: password } : { request_id: id }),
+        body: JSON.stringify(action === "start" ? { captcha_ticket: proof }
+          : action === "unlink" ? { current_password: proof } : { request_id: id }),
       });
       if (controller.signal.aborted) return false;
       if (action === "unlink") {
@@ -100,7 +100,7 @@ export function useAdminMiniBinding() {
         setPending(row); setNow(Date.now());
         if (row.state === "bound") {
           setStatus((previous) => previous && ({ ...previous, account: row.account }));
-          setNotice("关联成功，请在小程序重新登录以更新角色。");
+          setNotice("关联成功，小程序将自动同步结果与角色。");
         }
       }
       return true;

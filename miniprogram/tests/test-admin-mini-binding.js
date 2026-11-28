@@ -10,24 +10,30 @@ const preview = { request_id: id, state: 'pending', expires_at: new Date(Date.no
 
 function fixture(options = {}, query = {}) {
   let definition, loggedIn = options.loggedIn !== false
-  const calls = [], logins = [], timers = new Map()
+  const calls = [], logins = [], timers = new Map(), polls = new Map()
+  let nextTimer = 0, renewals = 0, homes = 0
   const api = { now: () => Date.now(), getErrorMessage: () => '请重试',
     post: async (url, data, requestOptions) => {
       calls.push({ url, data, requestOptions })
       if (options.post) return options.post(url, data, requestOptions)
-      return url.endsWith('/lookup') ? structuredClone(preview) : { state: data.agree ? 'mini_confirmed' : 'cancelled' }
+      if (url.endsWith('/lookup')) return structuredClone(preview)
+      if (url.endsWith('/status')) return { ...structuredClone(preview), state: 'mini_confirmed' }
+      return { request_id: id, expires_at: preview.expires_at, state: data.agree ? 'mini_confirmed' : 'cancelled', status_token: data.agree ? 'b'.repeat(64) : null }
     } }
-  const mocks = { '../../../utils/api': api, '../../../utils/auth': { isLoggedIn: () => loggedIn, logout: async () => { loggedIn = false } },
-    '../../../utils/login-gate': { openLogin: opts => logins.push(opts) } }
+  const mocks = { '../../../utils/api': api, '../../../utils/auth': { isLoggedIn: () => loggedIn, logout: async () => { loggedIn = false },
+    wechatLogin: async opts => { renewals++; return options.renew ? options.renew(opts) : { id: 7, role: 'editor' } } },
+    '../../../utils/login-gate': { openLogin: opts => logins.push(opts), goHome: () => homes++ } }
   let wxLogins = 0
   vm.runInNewContext(source, { require: name => mocks[name], Page: value => { definition = value },
     wx: { login: async () => { wxLogins++; return options.login ? options.login() : { code: 'one-use' } } },
-    setInterval: fn => { const key = timers.size + 1; timers.set(key, fn); return key }, clearInterval: key => timers.delete(key),
+    setInterval: fn => { const key = ++nextTimer; timers.set(key, fn); return key }, clearInterval: key => timers.delete(key),
+    setTimeout: (fn, delay) => { const key = ++nextTimer; polls.set(key, { fn, delay }); return key }, clearTimeout: key => polls.delete(key),
     Date, console,
   })
   const page = { ...definition, data: structuredClone(definition.data), setData(patch) { Object.assign(this.data, patch) } }
   page.onLoad(query)
-  return { page, calls, logins, timers, setLoggedIn: value => { loggedIn = value }, get wxLogins() { return wxLogins } }
+  return { page, calls, logins, timers, polls, setLoggedIn: value => { loggedIn = value },
+    get renewals() { return renewals }, get homes() { return homes }, get wxLogins() { return wxLogins } }
 }
 
 test('opening an opaque request and logging in never sends consent', async () => {
@@ -37,7 +43,6 @@ test('opening an opaque request and logging in never sends consent', async () =>
   assert.equal(f.calls.length, 1)
   assert.equal(f.calls[0].url, '/auth/admin-binding/lookup')
   assert.equal(f.wxLogins, 0)
-  await f.page.agree()
   assert.equal(f.calls.length, 1)
   f.page.onUnload()
   assert.equal(f.timers.size, 0)
@@ -58,11 +63,10 @@ test('short code survives explicit login and restored cold launch', async () => 
   f.page.onUnload(); restored.page.onUnload()
 })
 
-test('consent requires checkbox and sends exactly one fresh wx proof without automatic replay', async () => {
+test('one explicit confirmation sends exactly one fresh wx proof without automatic replay', async () => {
   const f = fixture({}, { request: id })
   f.page.onShow()
   await new Promise(resolve => setImmediate(resolve))
-  f.page.onAcknowledge({ detail: { value: ['self'] } })
   await Promise.all([f.page.agree(), f.page.agree()])
   assert.equal(f.wxLogins, 1)
   const decisions = f.calls.filter(call => call.url.endsWith('/decision'))
@@ -71,7 +75,7 @@ test('consent requires checkbox and sends exactly one fresh wx proof without aut
   assert.equal(decisions[0].data.code, 'one-use')
   assert.equal(decisions[0].requestOptions.retryUnauthorized, false)
   assert.equal(f.page.data.request.state, 'mini_confirmed')
-  assert.match(f.page.data.result, /Web/)
+  assert.equal(f.polls.size, 1)
   await f.page.reject()
   assert.equal(f.page.data.request.state, 'cancelled')
   f.page.onUnload()
@@ -126,14 +130,14 @@ for (const statusCode of [401, 409, 503]) {
   })
 }
 
-test('a mismatched WeChat identity offers explicit re-login and preserves the locator', async () => {
+test('explicit re-login replaces the stack and returns home rather than the binding page', async () => {
   const f = fixture({ post: async () => { throw { statusCode: 403 } } }, { request: id })
   f.page.onShow()
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(f.page.data.needsLogin, true)
   await f.page.relogin()
-  assert.equal(f.page.data.loggedIn, false)
-  assert.match(f.logins[0].redirect, new RegExp('request=' + id + '$'))
+  assert.equal(f.logins[0].redirect, '/pages/home/home')
+  assert.equal(f.logins[0].replace, true)
   assert.equal(f.wxLogins, 0)
   f.page.onUnload()
 })
@@ -167,7 +171,6 @@ for (const agree of [true, false]) {
       : new Promise(resolve => { finish = resolve }) }, { request: id })
     f.page.onShow()
     await new Promise(resolve => setImmediate(resolve))
-    f.page.onAcknowledge({ detail: { value: ['self'] } })
     const deciding = f.page.decide(agree)
     await new Promise(resolve => setImmediate(resolve))
     f.page.onHide(); f.page.onShow()
@@ -190,7 +193,6 @@ test('hide/show while wx.login is pending reloads without sending stale consent'
   const f = fixture({ login: () => new Promise(resolve => { finish = resolve }) }, { request: id })
   f.page.onShow()
   await new Promise(resolve => setImmediate(resolve))
-  f.page.onAcknowledge({ detail: { value: ['self'] } })
   const deciding = f.page.agree()
   f.page.onHide(); f.page.onShow()
   finish({ code: 'discarded-one-use' })
@@ -198,7 +200,6 @@ test('hide/show while wx.login is pending reloads without sending stale consent'
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(f.calls.length, 2)
   assert.ok(f.calls.every(call => call.url.endsWith('/lookup')))
-  assert.equal(f.page.data.acknowledged, false)
   assert.equal(f.page.data.busy, false)
   assert.equal(f.timers.size, 1)
   f.page.onUnload()
@@ -238,4 +239,160 @@ test('a failed foreground recovery stops and permits an explicit retry', async (
   assert.equal(f.page.data.error, '')
   assert.equal(f.timers.size, 1)
   f.page.onUnload()
+})
+
+test('Web completion is polled without bearer auth and updates the original account session', async () => {
+  let state = 'mini_confirmed', renewalOptions
+  const f = fixture({ post: async (url) => {
+    if (url.endsWith('/lookup')) return structuredClone(preview)
+    if (url.endsWith('/decision')) return { ...structuredClone(preview), state, status_token: 'c'.repeat(64) }
+    return { request_id: id, state, expires_at: preview.expires_at }
+  }, renew: async opts => { renewalOptions = opts; return { id: 7, role: 'editor' } } }, { request: id })
+  f.page.onShow()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(f.calls[0].requestOptions, undefined)
+  await f.page.agree()
+  assert.equal(f.polls.size, 1)
+  state = 'bound'
+  const poll = [...f.polls.values()][0]
+  poll.fn()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(f.page.data.request.state, 'bound')
+  assert.equal(f.page.data.sessionUpdated, true)
+  const request = f.calls.find(call => call.url.endsWith('/status'))
+  assert.equal(request.requestOptions.auth, 'none')
+  assert.equal(request.data.status_token, 'c'.repeat(64))
+  assert.equal(f.renewals, 1)
+  assert.equal(renewalOptions.expectedUserId, 7)
+  assert.equal(renewalOptions.shouldCommit(), true)
+  assert.equal(f.polls.size, 0)
+  assert.equal(f.timers.size, 0)
+  f.page.goHome()
+  assert.equal(f.homes, 1)
+  f.page.onUnload()
+  assert.equal(renewalOptions.shouldCommit(), false)
+})
+
+test('background status polling pauses, foreground reads immediately, transient errors back off', async () => {
+  let fail = true
+  const f = fixture({ post: async url => {
+    if (url.endsWith('/status')) {
+      if (fail) throw { statusCode: 503 }
+      return { request_id: id, state: 'cancelled', expires_at: preview.expires_at }
+    }
+    return { ...structuredClone(preview), state: 'mini_confirmed', status_token: 'd'.repeat(64) }
+  } }, { request: id })
+  f.page.onShow()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(f.polls.size, 1)
+  f.page.onHide()
+  assert.equal(f.polls.size, 0)
+  f.page.onShow()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(f.page.data.syncError, true)
+  assert.equal([...f.polls.values()][0].delay, 4000)
+  fail = false
+  ;[...f.polls.values()][0].fn()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(f.page.data.request.state, 'cancelled')
+  assert.equal(f.polls.size, 0)
+  f.page.onUnload()
+})
+
+test('failed post-binding session update offers home login without restoring a completed request', async () => {
+  const f = fixture({ post: async () => ({ ...structuredClone(preview), state: 'bound' }),
+    renew: async () => { throw new Error('offline') } }, { request: id })
+  f.page.onShow()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(f.page.data.needsLogin, true)
+  await f.page.relogin()
+  assert.equal(f.logins[0].redirect, '/pages/home/home')
+  assert.equal(f.logins[0].replace, true)
+  assert.equal(f.polls.size, 0)
+  f.page.onUnload()
+})
+
+test('safe lookup retries once with the refreshed token after an access-token 401', async () => {
+  const requestSource = fs.readFileSync(path.join(__dirname, '../utils/api-request.js'), 'utf8')
+  const { ApiError, safeHttpMessage, extractErrorCode } = require('../utils/api-error')
+  const sent = []
+  let refreshes = 0, clears = 0
+  const modules = {
+    './api-error': { ApiError, safeHttpMessage, extractErrorCode, getResponseHeader: () => '', safeErrorMeta: () => ({}), summarizeResponseData: () => ({}) },
+    './api-correlation': { generateCorrelationId: () => 'req_fixture', normalizeCorrelationId: () => 'tr_fixture', extractTraceId: () => '', stripTraceId: value => value },
+    './api-transport': { rawRequest: async (method, url, data, header) => {
+      sent.push({ method, url, data, header: { ...header } })
+      return { statusCode: sent.length === 1 ? 401 : 200, data: preview, header: {} }
+    } },
+    './api-clock': { updateServerClock() {} },
+    './api-auth': { ensureValidToken: async () => true, buildHeader: () => ({ Authorization: 'Bearer old' }), skipProactiveRefresh: () => false,
+      forceRefreshToken: async () => { refreshes++; return 'fresh' }, clearAuthAndRedirect: () => { clears++ } },
+    './debug': { debugLog() {}, saveDebugSnapshot() {} },
+  }
+  const target = { exports: {} }
+  vm.runInNewContext(requestSource, { require: name => modules[name], module: target, Date, wx: { showToast() {} } })
+  const result = await target.exports.request('POST', '/auth/admin-binding/lookup', { locator: id })
+  assert.equal(result.request_id, id)
+  assert.equal(refreshes, 1)
+  assert.equal(clears, 0)
+  assert.equal(sent.length, 2)
+  assert.equal(sent[0].header.Authorization, 'Bearer old')
+  assert.equal(sent[1].header.Authorization, 'Bearer fresh')
+})
+
+test('a decision response arriving while hidden keeps only its read receipt for foreground recovery', async () => {
+  let finish
+  const f = fixture({ post: async url => {
+    if (url.endsWith('/lookup')) return structuredClone(preview)
+    if (url.endsWith('/decision')) return new Promise(resolve => { finish = resolve })
+    return { request_id: id, state: 'bound', expires_at: preview.expires_at }
+  } }, { request: id })
+  f.page.onShow()
+  await new Promise(resolve => setImmediate(resolve))
+  const decision = f.page.agree()
+  await new Promise(resolve => setImmediate(resolve))
+  f.page.onHide()
+  finish({ request_id: id, state: 'mini_confirmed', status_token: 'a'.repeat(64) })
+  await decision
+  f.setLoggedIn(false)
+  f.page.onShow()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(f.page.data.request.state, 'bound')
+  assert.equal(f.page.data.sessionUpdated, true)
+  assert.equal(f.calls.filter(call => call.url.endsWith('/lookup')).length, 1)
+  assert.equal(f.calls.filter(call => call.url.endsWith('/decision')).length, 1)
+  f.page.onUnload()
+})
+
+test('session renewal interrupted by hide/show resumes once without repeating consent', async () => {
+  let finish, attempts = 0
+  const f = fixture({ post: async () => ({ ...structuredClone(preview), state: 'bound' }),
+    renew: async opts => {
+      attempts++
+      if (attempts === 1) return new Promise(resolve => { finish = () => resolve(opts.shouldCommit() ? { id: 7 } : null) })
+      return { id: 7 }
+    } }, { request: id })
+  f.page.onShow()
+  await new Promise(resolve => setImmediate(resolve))
+  f.page.onHide(); f.page.onShow()
+  finish()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(attempts, 2)
+  assert.equal(f.page.data.sessionUpdated, true)
+  assert.equal(f.calls.filter(call => call.url.endsWith('/decision')).length, 0)
+  f.page.onUnload()
+})
+
+test('automatic role renewal cannot overwrite the session with a different WeChat account', async () => {
+  const authSource = fs.readFileSync(path.join(__dirname, '../utils/auth.js'), 'utf8')
+  let writes = 0
+  const mocks = {
+    './api': { post: async () => ({ user: { id: 8, nickname: '另一账号' }, access_token: 'different' }) },
+    './storage': { KEYS: {}, setStrict: () => writes++, get: () => null },
+    '../config': {}, './privacy': {},
+  }
+  const target = { exports: {} }
+  vm.runInNewContext(authSource, { require: name => mocks[name], module: target, wx: { login: async () => ({ code: 'fresh' }) } })
+  await assert.rejects(() => target.exports.wechatLogin({ expectedUserId: 7 }), /学习账号不一致/)
+  assert.equal(writes, 0)
 })
