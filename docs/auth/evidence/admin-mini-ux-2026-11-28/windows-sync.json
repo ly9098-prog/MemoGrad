@@ -1,0 +1,13 @@
+{
+  "destination": "D:\\workspace\\postgraduate-ai\\miniprogram",
+  "runtime_files": [
+    "miniprogram/subpackages/account/admin-binding/index.js",
+    "miniprogram/subpackages/account/admin-binding/index.json",
+    "miniprogram/subpackages/account/admin-binding/index.wxml",
+    "miniprogram/subpackages/account/admin-binding/index.wxss",
+    "miniprogram/utils/auth.js"
+  ],
+  "sha256_all_equal": true,
+  "independent_files_backed_up": [],
+  "deleted_files": false
+}

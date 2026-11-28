@@ -1,0 +1,21 @@
+{
+  "checked_at": "2026-11-28T21:03:08.711321+08:00",
+  "pages": {
+    "https://admin.xzshub.top/profile": 200,
+    "https://admin.xzshub.top/login": 200,
+    "https://xzshub.top/account": 200,
+    "https://xzshub.top/security": 200,
+    "https://xzshub.top/account/login": 200
+  },
+  "static": {
+    "admin": {
+      "old_files_200_sha256_equal": 172,
+      "current_files_200": 27
+    },
+    "web": {
+      "old_files_200_sha256_equal": 172,
+      "current_files_200": 26
+    }
+  },
+  "api_health": "ok"
+}
