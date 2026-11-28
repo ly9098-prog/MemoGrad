@@ -1,0 +1,18 @@
+page { background: #f4f4ee; color: #243d32; }
+.binding-page { padding: 48rpx 36rpx calc(48rpx + env(safe-area-inset-bottom)); }
+.binding-title { display: block; font-size: 42rpx; font-weight: 600; line-height: 1.35; }
+.binding-intro { display: block; margin-top: 20rpx; color: #506158; line-height: 1.7; }
+.binding-entry, .binding-details { margin-top: 48rpx; }
+.binding-input { margin-top: 16rpx; padding: 24rpx; height: 96rpx; border: 1rpx solid #a8b7ad; border-radius: 12rpx; background: #fff; font-size: 34rpx; }
+.binding-note { display: block; margin: 20rpx 0 28rpx; font-size: 26rpx; color: #506158; line-height: 1.65; }
+.binding-row { display: flex; justify-content: space-between; gap: 24rpx; padding: 26rpx 0; border-bottom: 1rpx solid #dce3dc; }
+.binding-row > text:first-child { flex-shrink: 0; color: #506158; }
+.binding-value { text-align: right; overflow-wrap: anywhere; word-break: break-all; }
+.binding-notice { display: block; margin-top: 28rpx; line-height: 1.75; }
+.binding-consent { display: flex; align-items: flex-start; gap: 12rpx; margin-block: 28rpx; line-height: 1.65; }
+.binding-primary, .binding-secondary { min-height: 96rpx; margin: 24rpx 0 0; padding: 26rpx 20rpx; border-radius: 12rpx; font-size: 28rpx; line-height: 1.5; }
+.binding-primary { color: #fff; background: #245744; }
+.binding-secondary { color: #245744; background: #e5ebe3; }
+.binding-primary[disabled], .binding-secondary[disabled] { color: #56635c; background: #e1e6df; }
+.binding-result { display: block; margin-top: 28rpx; font-weight: 500; line-height: 1.7; }
+.binding-error { display: block; margin-top: 28rpx; color: #9c3328; line-height: 1.7; }

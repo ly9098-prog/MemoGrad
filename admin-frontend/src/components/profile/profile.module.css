@@ -196,3 +196,28 @@
   .panel { transition: none; transform: none; }
 }
 @media (forced-colors: active) { .workspace, .avatar, .roleLabel { border: 1px solid CanvasText; } .profileNav a[aria-current] { border-color: LinkText; } }
+.bindingRequest {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+  padding-block: 16px;
+  border-block: 1px solid var(--border);
+}
+
+.bindingCode {
+  width: fit-content;
+  max-width: 100%;
+  font-family: var(--font-mono), monospace;
+  font-size: clamp(1.2rem, 4vw, 1.75rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .08em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.bindingTarget {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  overflow-wrap: anywhere;
+}

@@ -91,6 +91,9 @@ class Settings(BaseSettings):
     # Website AppID is distinct from the miniprogram AppID. The namespace is a
     # stable operator-chosen identifier for their shared Open Platform account.
     WECHAT_WEB_ENABLED: bool = False
+    # Enable only after the miniprogram confirmation page is published/verified.
+    ADMIN_MINI_BINDING_ENABLED: bool = False
+    ADMIN_MINI_BINDING_CLIENT_READY: bool = False
     WECHAT_WEB_APP_ID: str = ""
     WECHAT_WEB_APP_SECRET: str = ""
     WECHAT_OPEN_PLATFORM_NAMESPACE: str = ""
