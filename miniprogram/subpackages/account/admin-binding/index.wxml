@@ -1,28 +1,38 @@
 <view class="binding-page">
+  <view class="binding-status {{request && request.state === 'bound' ? 'is-bound' : ''}}" role="status">
+    <view class="binding-status-label">
+      <view class="binding-status-dot" aria-hidden="true"></view>
+      <text>{{!request ? '待绑定' : request.state === 'bound' ? '已关联' : request.state === 'pending' ? '待确认' : request.state === 'mini_confirmed' ? '待 Web 确认' : request.state === 'expired' ? '已过期' : '已取消'}} · Web 管理端</text>
+    </view>
+    <text class="binding-status-note">{{!request || request.state === 'pending' || request.state === 'mini_confirmed' ? '单次有效' : request.state === 'bound' ? '已生效' : '已失效'}}</text>
+  </view>
   <view class="binding-center">
-    <view class="binding-devices" aria-hidden="true">
-      <view class="binding-device"><image src="/assets/icons/account-link/desktop.svg" /></view>
-      <image class="binding-link" src="/assets/icons/account-link/link.svg" />
-      <view class="binding-device binding-device-mini"><image src="/assets/icons/account-link/phone.svg" /></view>
-    </view>
-    <text class="binding-title">{{!request ? '输入 Web 关联码' : request.state === 'bound' ? 'Web 账号已关联' : request.state === 'pending' ? '确认绑定此账号' : request.state === 'mini_confirmed' ? '等待原 Web 确认' : request.state === 'expired' ? '关联码已过期' : '本次关联已取消'}}</text>
-    <block wx:if="{{!request}}">
-      <text class="binding-caption">请输入电脑端显示的 6 位关联码</text>
-      <view class="binding-code-group {{codeSlots.length > 6 ? 'binding-code-legacy' : ''}}" bindtap="focusCode">
-        <view wx:for="{{codeSlots}}" wx:key="index" class="binding-code-cell {{codeFocus && (index === code.length || (code.length === codeSlots.length && index === code.length - 1)) ? 'is-focused' : ''}}">{{item}}</view>
-        <input class="binding-code-input" aria-label="Web 关联码" value="{{code}}" focus="{{codeFocus}}" maxlength="14" type="text" disabled="{{busy}}" confirm-type="done" adjust-position="true" cursor-spacing="48" bindinput="onCodeInput" bindfocus="onCodeFocus" bindblur="onCodeBlur" bindconfirm="bind" />
+    <view class="binding-card">
+      <view class="binding-card-decoration" aria-hidden="true"><view></view><view></view><view></view></view>
+      <view class="binding-devices" aria-hidden="true">
+        <view class="binding-device"><image src="/assets/icons/account-link/desktop.svg" /></view>
+        <image class="binding-link" src="/assets/icons/account-link/link.svg" />
+        <view class="binding-device binding-device-mini"><image src="/assets/icons/account-link/phone.svg" /></view>
       </view>
-    </block>
-    <view wx:elif="{{request.account}}" class="binding-account-summary">
-      <text class="binding-account-name">{{request.account.nickname}}</text>
-      <text wx:if="{{request.admin}}" class="binding-caption">{{request.admin.name}} · {{request.admin.role}}</text>
-      <text wx:if="{{request.state === 'pending'}}" class="binding-caption">请确认该 Web 管理账号为本人使用</text>
+      <text class="binding-title">{{!request ? '输入 Web 关联码' : request.state === 'bound' ? 'Web 账号已关联' : request.state === 'pending' ? '确认绑定此账号' : request.state === 'mini_confirmed' ? '等待原 Web 确认' : request.state === 'expired' ? '关联码已过期' : '本次关联已取消'}}</text>
+      <block wx:if="{{!request}}">
+        <text class="binding-caption">请输入电脑端显示的 6 位关联码</text>
+        <view class="binding-code-group {{codeSlots.length > 6 ? 'binding-code-legacy' : ''}}" bindtap="focusCode">
+          <view wx:for="{{codeSlots}}" wx:key="index" class="binding-code-cell {{codeFocus && (index === code.length || (code.length === codeSlots.length && index === code.length - 1)) ? 'is-focused' : ''}}">{{item}}</view>
+          <input class="binding-code-input" aria-label="Web 关联码" value="{{code}}" focus="{{codeFocus}}" maxlength="14" type="text" disabled="{{busy}}" confirm-type="done" adjust-position="true" cursor-spacing="48" bindinput="onCodeInput" bindfocus="onCodeFocus" bindblur="onCodeBlur" bindconfirm="bind" />
+        </view>
+      </block>
+      <view wx:elif="{{request.account}}" class="binding-account-summary">
+        <text class="binding-account-name">{{request.account.nickname}}</text>
+        <text wx:if="{{request.admin}}" class="binding-caption">{{request.admin.name}} · {{request.admin.role}}</text>
+        <text wx:if="{{request.state === 'pending'}}" class="binding-caption">请确认该 Web 管理账号为本人使用</text>
+      </view>
+      <text wx:if="{{request && request.state === 'mini_confirmed'}}" class="binding-caption">这是旧版请求，请在原 Web 页面完成确认</text>
+      <text wx:if="{{request && request.state === 'bound'}}" class="binding-caption" role="status">{{syncingSession ? '正在更新角色与权限' : sessionUpdated ? '已更新权限，学习记录保留' : '请重新登录以更新权限'}}</text>
+      <text wx:if="{{error}}" class="binding-error" role="alert">{{error}}</text>
+      <text wx:if="{{syncError}}" class="binding-caption" role="status">网络暂不可用，正在自动重试</text>
+      <text wx:if="{{request && (request.state === 'pending' || request.state === 'mini_confirmed')}}" class="binding-countdown">{{remaining}}</text>
     </view>
-    <text wx:if="{{request && request.state === 'mini_confirmed'}}" class="binding-caption">这是旧版请求，请在原 Web 页面完成确认</text>
-    <text wx:if="{{request && request.state === 'bound'}}" class="binding-caption" role="status">{{syncingSession ? '正在更新角色与权限' : sessionUpdated ? '已更新权限，学习记录保留' : '请重新登录以更新权限'}}</text>
-    <text wx:if="{{error}}" class="binding-error" role="alert">{{error}}</text>
-    <text wx:if="{{syncError}}" class="binding-caption" role="status">网络暂不可用，正在自动重试</text>
-    <text wx:if="{{request && (request.state === 'pending' || request.state === 'mini_confirmed')}}" class="binding-countdown">{{remaining}}</text>
   </view>
   <view class="binding-actions">
     <button wx:if="{{needsLogin}}" class="binding-primary" bindtap="relogin" disabled="{{busy}}" loading="{{busy}}">重新登录并返回首页</button>

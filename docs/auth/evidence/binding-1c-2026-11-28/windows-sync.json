@@ -1,0 +1,29 @@
+{
+  "destination": "/mnt/d/workspace/postgraduate-ai/miniprogram",
+  "windows_destination": "D:\\workspace\\postgraduate-ai\\miniprogram",
+  "baseline": "HEAD before this change",
+  "files": [
+    {
+      "file": "subpackages/account/admin-binding/index.wxml",
+      "before_sha256": "c2f9ea2691552d03a5880d541715d3bcbb0b342d18c4ef78d9b48a3959cff9d0",
+      "sha256": "949dc39cd6897114185223522496846b9ec0d82218ae61c570ee0a3036ea3e31",
+      "target_sha256": "949dc39cd6897114185223522496846b9ec0d82218ae61c570ee0a3036ea3e31",
+      "match": true
+    },
+    {
+      "file": "subpackages/account/admin-binding/index.wxss",
+      "before_sha256": "7a9effdf628ab2ac3e350ae4989d413c616d3ba440f985e9576c1cfa549f6dc8",
+      "sha256": "d6b8b5991a2621b86815a6c482ded4b1a5fcf12736db997ff40d0f6d93661905",
+      "target_sha256": "d6b8b5991a2621b86815a6c482ded4b1a5fcf12736db997ff40d0f6d93661905",
+      "match": true
+    },
+    {
+      "file": "subpackages/account/admin-binding/index.json",
+      "before_sha256": "daa031b56fc2915e37ebf41572229b53661b6e71dff575cd8e41a3d1fa0cae25",
+      "sha256": "25bf2e231e1d0937d0cb10de387d019d00c75c60c2b7ffe682eea79cba3b179b",
+      "target_sha256": "25bf2e231e1d0937d0cb10de387d019d00c75c60c2b7ffe682eea79cba3b179b",
+      "match": true
+    }
+  ],
+  "deleted": []
+}
