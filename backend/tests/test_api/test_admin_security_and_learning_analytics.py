@@ -15,6 +15,7 @@ from app.core.time_utils import utcnow
 from app.main import app
 from app.models.admin import AdminUser, QuestionVersion, Subject
 from app.models.practice_record import PracticeRecord
+from app.models.practice_session import PracticeSession
 from app.models.question import Question
 from app.models.refresh_token import RefreshToken
 from app.models.review_scheduler import ReviewRecord, ReviewSchedule
@@ -294,9 +295,7 @@ def test_learning_routes_keep_metrics_and_historical_question_version(
     assert body["valid_duration_sec"] == 42
     assert body["subjects"][0]["subject_name"] == "数据结构"
 
-    records = client.get(
-        "/api/admin/v1/learning-analytics/users/1/practice-records"
-    )
+    records = client.get("/api/admin/v1/learning-analytics/users/1/practice-records")
     assert records.status_code == 200
     record = records.json()["items"][0]
     assert record["user_answer"] == "B"
@@ -314,9 +313,7 @@ def test_learning_routes_keep_metrics_and_historical_question_version(
     assert record_detail.json()["question"]["analysis"] == "栈遵循后进先出。"
     assert record_detail.json()["answer_timing"] == {"source": "test"}
 
-    wrong = client.get(
-        "/api/admin/v1/learning-analytics/users/1/wrong-questions"
-    )
+    wrong = client.get("/api/admin/v1/learning-analytics/users/1/wrong-questions")
     assert wrong.status_code == 200
     assert wrong.json()["items"][0]["wrong_attempt_count"] == 1
     assert wrong.json()["items"][0]["question"]["question_version_id"] == 101
@@ -325,7 +322,9 @@ def test_learning_routes_keep_metrics_and_historical_question_version(
     assert reviews.status_code == 200
     assert reviews.json()["schedule_total"] == 2
     assert reviews.json()["due_count"] == 1
-    assert {item["question"]["question_version_id"] for item in reviews.json()["schedules"]} == {101, 102}
+    assert {
+        item["question"]["question_version_id"] for item in reviews.json()["schedules"]
+    } == {101, 102}
     assert any(item["next_review_at"] is None for item in reviews.json()["schedules"])
     assert reviews.json()["history"][0]["rating"] == 4
 
@@ -339,9 +338,83 @@ def test_learning_filters_are_applied_server_side(learning_api):
 
     wrong_url = "/api/admin/v1/learning-analytics/users/1/wrong-questions"
     assert client.get(wrong_url, params={"wrong_status": "all"}).json()["total"] == 1
-    assert client.get(wrong_url, params={"wrong_status": "removed"}).json()["total"] == 0
+    assert (
+        client.get(wrong_url, params={"wrong_status": "removed"}).json()["total"] == 0
+    )
     assert client.get(wrong_url, params={"subject_id": 1}).json()["total"] == 1
     assert client.get(wrong_url, params={"subject_id": 99}).json()["total"] == 0
+
+
+def test_practice_groups_use_sessions_and_drill_down_to_answers(learning_api):
+    import asyncio
+
+    async def link_session():
+        async with learning_api() as db:
+            record = await db.get(PracticeRecord, 1)
+            session = PracticeSession(
+                user_id=1,
+                subject_id=1,
+                request_id="practice-group-test",
+                mode="random",
+                started_at=record.answered_at - timedelta(minutes=2),
+                finished_at=record.answered_at,
+                duration_sec=120,
+                question_count=10,
+                answered_count=1,
+                correct_count=0,
+                wrong_count=1,
+                status="completed",
+            )
+            db.add(session)
+            await db.flush()
+            record.practice_session_id = session.id
+            await db.commit()
+            return session.id
+
+    session_id = asyncio.run(link_session())
+    groups = client.get("/api/admin/v1/learning-analytics/users/1/practice-groups")
+    assert groups.status_code == 200
+    assert groups.json()["total"] == 1
+    group = groups.json()["items"][0]
+    assert group["practice_session_id"] == session_id
+    assert group["question_count"] == 10
+    assert group["answered_count"] == 1
+    assert group["wrong_count"] == 1
+    assert group["group_key"] == f"session:{session_id}"
+
+    records = client.get(
+        "/api/admin/v1/learning-analytics/users/1/practice-records",
+        params={"group_key": group["group_key"]},
+    )
+    assert records.status_code == 200
+    assert records.json()["total"] == 1
+    assert records.json()["items"][0]["practice_session_id"] == session_id
+
+    wrong_only = client.get(
+        "/api/admin/v1/learning-analytics/users/1/practice-groups",
+        params={"is_correct": "false"},
+    )
+    assert wrong_only.status_code == 200
+    assert wrong_only.json()["total"] == 1
+
+
+def test_legacy_practice_rows_are_grouped_by_submission(learning_api):
+    groups = client.get(
+        "/api/admin/v1/learning-analytics/users/1/practice-groups"
+    )
+    assert groups.status_code == 200
+    group = groups.json()["items"][0]
+    assert group["practice_session_id"] is None
+    assert group["group_key"].startswith("legacy:")
+    assert group["question_count"] == 1
+
+    records = client.get(
+        "/api/admin/v1/learning-analytics/users/1/practice-records",
+        params={"group_key": group["group_key"]},
+    )
+    assert records.status_code == 200
+    assert records.json()["total"] == 1
+    assert records.json()["items"][0]["id"] == 1
 
 
 def test_learning_date_window_is_semi_open(learning_api):
@@ -371,10 +444,25 @@ def test_learning_date_window_is_semi_open(learning_api):
 
 
 def test_practice_detail_is_scoped_to_the_requested_user(learning_api):
-    denied = client.get(
-        "/api/admin/v1/learning-analytics/users/2/practice-records/1"
-    )
+    denied = client.get("/api/admin/v1/learning-analytics/users/2/practice-records/1")
     assert denied.status_code == 404
+
+
+def test_wrong_question_frequency_and_date_filters(learning_api):
+    url = "/api/admin/v1/learning-analytics/users/1/wrong-questions"
+    assert client.get(url, params={"frequency": "low"}).json()["total"] == 1
+    assert client.get(url, params={"frequency": "high"}).json()["total"] == 0
+    assert client.get(url, params={"date_from": "2099-01-01"}).json()["total"] == 0
+    reversed_dates = client.get(
+        url,
+        params={"date_from": "2026-11-29", "date_to": "2026-11-28"},
+    )
+    assert reversed_dates.status_code == 422
+    invalid = client.get(
+        url,
+        params={"frequency": "unexpected"},
+    )
+    assert invalid.status_code == 422
 
 
 def test_security_events_and_sensitive_detail_read_are_audited(
@@ -443,10 +531,13 @@ def test_security_events_and_sensitive_detail_read_are_audited(
     assert exact_request.status_code == 200
     assert exact_request.json()["total"] == 1
     assert exact_request.json()["items"][0]["action"] == "user.auth.failed"
-    assert client.get(
-        "/api/admin/v1/user-security-events",
-        params={"actor_user_id": 1, "client_source": "miniprogram"},
-    ).json()["total"] == 1
+    assert (
+        client.get(
+            "/api/admin/v1/user-security-events",
+            params={"actor_user_id": 1, "client_source": "miniprogram"},
+        ).json()["total"]
+        == 1
+    )
     literal_wildcard = client.get(
         "/api/admin/v1/user-security-events", params={"keyword": "%"}
     )
@@ -482,10 +573,16 @@ def test_learning_and_security_permissions_are_separate(learning_api, monkeypatc
         return {"learning:read"}
 
     monkeypatch.setattr(admin_security, "_get_permission_names", learning_only)
-    assert client.get("/api/admin/v1/learning-analytics/users/1/overview").status_code == 200
-    assert client.get(
-        "/api/admin/v1/learning-analytics/users/1/practice-records"
-    ).status_code == 403
+    assert (
+        client.get("/api/admin/v1/learning-analytics/users/1/overview").status_code
+        == 200
+    )
+    assert (
+        client.get(
+            "/api/admin/v1/learning-analytics/users/1/practice-records"
+        ).status_code
+        == 403
+    )
     assert client.get("/api/admin/v1/user-security-events").status_code == 403
 
     async def security_only(_db, _role_id):

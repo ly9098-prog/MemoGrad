@@ -8,11 +8,15 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { MessageToast } from "@/components/ui/message-toast";
 import { apiRequest, toQuery } from "@/lib/api/client";
 import type {
   LearningOverview,
+  LearningPracticeGroup,
   LearningPracticeRecord,
   LearningPracticeRecordDetail,
+  LearningReviewHistory,
+  LearningReviewSchedule,
   LearningReviews,
   LearningSubjectOption,
   LearningWrongQuestion,
@@ -21,8 +25,13 @@ import type {
 import { useAuthStore } from "@/lib/auth/auth-store";
 import {
   defaultLearningDateRange,
+  formatLearningTimestamp,
   learningDateRangeLabel,
-  learningPracticeQuery,
+  learningDatePresets,
+  learningErrorTypeLabel,
+  learningPracticeGroupRecordsQuery,
+  learningPracticeGroupsQuery,
+  learningQuestionVersionLabel,
   learningRangeQuery,
   learningWrongQuery,
   positiveLearningId,
@@ -35,10 +44,11 @@ import {
   LearningLoading,
   LearningPagination,
 } from "../../components/learning-detail-states";
+import { LearningItemDetailDrawer } from "../../components/learning-item-detail-drawer";
 import { LearningOverviewPanel } from "../../components/learning-overview-panel";
 import {
+  LearningPracticeGroups,
   LearningPracticeRecordDrawer,
-  LearningPracticeRecords,
 } from "../../components/learning-practice-panel";
 import { LearningReviewsPanel } from "../../components/learning-reviews-panel";
 import {
@@ -48,6 +58,9 @@ import {
 import { LearningWrongQuestions } from "../../components/learning-wrong-panel";
 
 type LearningTab = "overview" | "practice" | "wrong" | "reviews";
+type ReviewDetail =
+  | { kind: "schedule"; item: LearningReviewSchedule }
+  | { kind: "history"; item: LearningReviewHistory };
 
 const TABS: Array<{ value: LearningTab; label: string }> = [
   { value: "overview", label: "学习概览" },
@@ -80,11 +93,19 @@ export default function LearningUserPage() {
   const [range, setRange] = useState(defaultRange);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+  const [wrongRange, setWrongRange] = useState({ from: "", to: "" });
   const [wrongStatus, setWrongStatus] = useState("active");
+  const [wrongFrequency, setWrongFrequency] = useState("all");
   const [correctFilter, setCorrectFilter] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [modeFilter, setModeFilter] = useState("");
+  const [expandedGroupKey, setExpandedGroupKey] = useState<string | null>(null);
   const [practiceDetailId, setPracticeDetailId] = useState<number | null>(null);
+  const [wrongDetail, setWrongDetail] = useState<LearningWrongQuestion | null>(
+    null,
+  );
+  const [reviewDetail, setReviewDetail] = useState<ReviewDetail | null>(null);
+  const [copyMessage, setCopyMessage] = useState<string | null>(null);
   const permissions = useAuthStore((state) => state.permissions);
   const canReadLearning = hasPermission(permissions, "learning:read");
   const canReadDetail =
@@ -96,6 +117,11 @@ export default function LearningUserPage() {
     : "overview";
   const rangeQuery = learningRangeQuery(range);
   const rangeLabel = learningDateRangeLabel(range);
+  const datePresets = useMemo(() => learningDatePresets(), []);
+  const wrongRangeLabel =
+    wrongRange.from || wrongRange.to
+      ? learningDateRangeLabel(wrongRange)
+      : "全部日期";
   const scopedRangeQuery = {
     ...rangeQuery,
     subject_id: positiveLearningId(subjectId),
@@ -105,15 +131,23 @@ export default function LearningUserPage() {
       modeFilter ||
       correctFilter ||
       wrongStatus !== "active" ||
+      wrongFrequency !== "all" ||
+      Boolean(wrongRange.from || wrongRange.to) ||
       range.from !== defaultRange.from ||
       range.to !== defaultRange.to,
   );
   const resetFilters = () => {
     setRange(defaultRange);
+    setWrongRange({ from: "", to: "" });
     setSubjectId("");
     setModeFilter("");
     setCorrectFilter("");
     setWrongStatus("active");
+    setWrongFrequency("all");
+    setExpandedGroupKey(null);
+    setPracticeDetailId(null);
+    setWrongDetail(null);
+    setReviewDetail(null);
     setPage(1);
   };
 
@@ -136,7 +170,7 @@ export default function LearningUserPage() {
     retry: 1,
   });
 
-  const practiceParams = learningPracticeQuery({
+  const practiceGroupParams = learningPracticeGroupsQuery({
     page,
     pageSize,
     range,
@@ -144,14 +178,39 @@ export default function LearningUserPage() {
     mode: modeFilter,
     correctness: correctFilter,
   });
-  const practice = useQuery({
-    queryKey: ["learning-analytics", "practice", userId, practiceParams],
+  const practiceGroups = useQuery({
+    queryKey: [
+      "learning-analytics",
+      "practice-groups",
+      userId,
+      practiceGroupParams,
+    ],
     queryFn: () =>
-      apiRequest<PaginatedResponse<LearningPracticeRecord>>(
-        `/learning-analytics/users/${userId}/practice-records${toQuery(practiceParams)}`,
+      apiRequest<PaginatedResponse<LearningPracticeGroup>>(
+        `/learning-analytics/users/${userId}/practice-groups${toQuery(practiceGroupParams)}`,
       ),
     enabled: validUserId && canReadDetail && activeTab === "practice",
     placeholderData: keepPreviousData,
+    retry: 1,
+  });
+  const groupRecords = useQuery({
+    queryKey: [
+      "learning-analytics",
+      "practice-group-records",
+      userId,
+      expandedGroupKey,
+    ],
+    queryFn: () =>
+      apiRequest<PaginatedResponse<LearningPracticeRecord>>(
+        `/learning-analytics/users/${userId}/practice-records${toQuery(
+          learningPracticeGroupRecordsQuery(expandedGroupKey ?? ""),
+        )}`,
+      ),
+    enabled:
+      validUserId &&
+      canReadDetail &&
+      activeTab === "practice" &&
+      expandedGroupKey !== null,
     retry: 1,
   });
 
@@ -160,6 +219,8 @@ export default function LearningUserPage() {
     pageSize,
     status: wrongStatus,
     subjectId,
+    range: wrongRange,
+    frequency: wrongFrequency,
   });
   const wrong = useQuery({
     queryKey: ["learning-analytics", "wrong", userId, wrongParams],
@@ -191,14 +252,117 @@ export default function LearningUserPage() {
 
   const activeQuery =
     activeTab === "practice"
-      ? practice
+      ? practiceGroups
       : activeTab === "wrong"
         ? wrong
         : activeTab === "reviews"
           ? reviews
           : overview;
+  const refreshActiveData = () => {
+    void activeQuery.refetch();
+    if (activeTab === "practice" && expandedGroupKey !== null) {
+      void groupRecords.refetch();
+    }
+  };
+  const isRefreshing =
+    activeQuery.isFetching ||
+    (activeTab === "practice" &&
+      expandedGroupKey !== null &&
+      groupRecords.isFetching);
   const overviewData = overview.data;
   const statusTone = overviewData?.is_banned ? "danger" : "success";
+  const wrongDetailFacts = wrongDetail
+    ? [
+        {
+          label: "状态",
+          value: !wrongDetail.is_active
+            ? "已移除"
+            : wrongDetail.mastered
+              ? "已掌握"
+              : "未掌握",
+        },
+        {
+          label: "科目",
+          value: wrongDetail.question.subject_name || "科目未记录",
+        },
+        { label: "错误答案", value: wrongDetail.wrong_answer || "未记录" },
+        {
+          label: "累计答错",
+          value: `${wrongDetail.wrong_attempt_count} 次`,
+        },
+        { label: "复习次数", value: `${wrongDetail.review_count} 次` },
+        { label: "错因", value: learningErrorTypeLabel(wrongDetail.error_type) },
+        {
+          label: "加入错题集",
+          value: formatLearningTimestamp(wrongDetail.created_at),
+        },
+        {
+          label: "最近更新",
+          value: formatLearningTimestamp(wrongDetail.updated_at),
+        },
+      ]
+    : [];
+  const reviewDetailItem = reviewDetail?.item;
+  const reviewDetailFacts = reviewDetail
+    ? reviewDetail.kind === "schedule"
+      ? [
+          {
+            label: "状态",
+            value: reviewDetail.item.overdue ? "已逾期" : "待复习",
+          },
+          {
+            label: "下次复习",
+            value: formatLearningTimestamp(reviewDetail.item.next_review_at),
+          },
+          {
+            label: "复习间隔",
+            value: `${reviewDetail.item.interval} 天`,
+          },
+          {
+            label: "连续记住",
+            value: `${reviewDetail.item.repetitions} 次`,
+          },
+          {
+            label: "难度系数",
+            value: reviewDetail.item.ease_factor.toFixed(2),
+          },
+          {
+            label: "题目版本",
+            value: learningQuestionVersionLabel(reviewDetail.item.question.version),
+          },
+        ]
+      : [
+          {
+            label: "复习时间",
+            value: formatLearningTimestamp(reviewDetail.item.reviewed_at),
+          },
+          {
+            label: "作答结果",
+            value:
+              reviewDetail.item.is_correct == null
+                ? "未知"
+                : reviewDetail.item.is_correct
+                  ? "正确"
+                  : "错误",
+          },
+          { label: "评分", value: `${reviewDetail.item.rating} / 5` },
+          {
+            label: "掌握度",
+            value:
+              reviewDetail.item.mastery_percent == null
+                ? "—"
+                : `${reviewDetail.item.mastery_percent}%`,
+          },
+          {
+            label: "下次复习",
+            value: formatLearningTimestamp(reviewDetail.item.next_review_at),
+          },
+          {
+            label: "题目版本",
+            value: learningQuestionVersionLabel(reviewDetail.item.question.version),
+          },
+        ]
+    : [];
 
   if (!canReadLearning) {
     return (
@@ -232,6 +396,8 @@ export default function LearningUserPage() {
             <span>用户 #{validUserId ? userId : "—"}</span>
             {activeTab === "overview" || activeTab === "practice" ? (
               <span>{rangeLabel}</span>
+            ) : activeTab === "wrong" ? (
+              <span>{wrongRangeLabel}</span>
             ) : (
               <span>当前状态</span>
             )}
@@ -244,13 +410,13 @@ export default function LearningUserPage() {
           <Button
             variant="secondary"
             size="sm"
-            disabled={activeQuery.isFetching}
-            onClick={() => activeQuery.refetch()}
+            disabled={isRefreshing}
+            onClick={refreshActiveData}
           >
             <RefreshCw
               className={cn(
                 "h-4 w-4",
-                activeQuery.isFetching &&
+                isRefreshing &&
                   "animate-spin motion-reduce:animate-none",
               )}
             />
@@ -269,7 +435,10 @@ export default function LearningUserPage() {
             onChange={(value) => {
               setTab(value);
               setPage(1);
+              setExpandedGroupKey(null);
               setPracticeDetailId(null);
+              setWrongDetail(null);
+              setReviewDetail(null);
             }}
             label="学情详情分类"
             idPrefix={TAB_PREFIX}
@@ -285,8 +454,24 @@ export default function LearningUserPage() {
                     to={range.to}
                     dateLabel="学习日期"
                     placeholder="最近 30 天"
+                    presets={datePresets}
                     onChange={({ from, to }) => {
                       setRange({ from, to });
+                      setPage(1);
+                      setExpandedGroupKey(null);
+                    }}
+                    className="w-full sm:w-[245px]"
+                  />
+                ) : null}
+                {activeTab === "wrong" ? (
+                  <DateRangePicker
+                    from={wrongRange.from}
+                    to={wrongRange.to}
+                    dateLabel="错题加入日期"
+                    placeholder="全部日期"
+                    presets={datePresets}
+                    onChange={(value) => {
+                      setWrongRange(value);
                       setPage(1);
                     }}
                     className="w-full sm:w-[245px]"
@@ -298,6 +483,7 @@ export default function LearningUserPage() {
                   onChange={(value) => {
                     setSubjectId(value);
                     setPage(1);
+                    setExpandedGroupKey(null);
                   }}
                   options={[
                     { value: "", label: "全部科目" },
@@ -316,6 +502,7 @@ export default function LearningUserPage() {
                       onChange={(value) => {
                         setModeFilter(value);
                         setPage(1);
+                        setExpandedGroupKey(null);
                       }}
                       options={PRACTICE_MODE_OPTIONS}
                       className="h-10 w-full bg-card text-xs sm:w-36"
@@ -326,6 +513,7 @@ export default function LearningUserPage() {
                       onChange={(value) => {
                         setCorrectFilter(value);
                         setPage(1);
+                        setExpandedGroupKey(null);
                       }}
                       options={[
                         { value: "", label: "全部结果" },
@@ -349,6 +537,22 @@ export default function LearningUserPage() {
                       { value: "mastered", label: "已掌握" },
                       { value: "removed", label: "已移除" },
                       { value: "all", label: "全部状态" },
+                    ]}
+                    className="h-10 w-full bg-card text-xs sm:w-32"
+                  />
+                ) : null}
+                {activeTab === "wrong" ? (
+                  <CustomSelect
+                    aria-label="错题频次筛选"
+                    value={wrongFrequency}
+                    onChange={(value) => {
+                      setWrongFrequency(value);
+                      setPage(1);
+                    }}
+                    options={[
+                      { value: "all", label: "全部频次" },
+                      { value: "high", label: "高频易错（≥3次）" },
+                      { value: "low", label: "低频错题" },
                     ]}
                     className="h-10 w-full bg-card text-xs sm:w-32"
                   />
@@ -386,20 +590,42 @@ export default function LearningUserPage() {
                 <LearningLoading />
               ) : null}
               {activeTab === "practice" ? (
-                <LearningPracticeRecords
-                  data={practice.data}
-                  loading={practice.isLoading}
+                <LearningPracticeGroups
+                  data={practiceGroups.data}
+                  loading={practiceGroups.isLoading}
+                  expandedGroupKey={expandedGroupKey}
+                  records={groupRecords.data}
+                  recordsLoading={groupRecords.isFetching}
+                  recordsError={groupRecords.error}
+                  onToggle={(groupKey) =>
+                    setExpandedGroupKey((current) =>
+                      current === groupKey ? null : groupKey,
+                    )
+                  }
+                  onRetryRecords={() => groupRecords.refetch()}
                   onOpenDetail={setPracticeDetailId}
+                  onCopyMessage={setCopyMessage}
                 />
               ) : null}
               {activeTab === "wrong" ? (
                 <LearningWrongQuestions
                   data={wrong.data}
                   loading={wrong.isLoading}
+                  onOpenDetail={setWrongDetail}
+                  onCopyMessage={setCopyMessage}
                 />
               ) : null}
               {activeTab === "reviews" && reviews.data ? (
-                <LearningReviewsPanel data={reviews.data} />
+                <LearningReviewsPanel
+                  data={reviews.data}
+                  onOpenSchedule={(item) =>
+                    setReviewDetail({ kind: "schedule", item })
+                  }
+                  onOpenHistory={(item) =>
+                    setReviewDetail({ kind: "history", item })
+                  }
+                  onCopyMessage={setCopyMessage}
+                />
               ) : null}
               {activeTab === "reviews" && reviews.isLoading ? (
                 <LearningLoading />
@@ -412,7 +638,7 @@ export default function LearningUserPage() {
                   page={page}
                   totalPages={
                     (activeTab === "practice"
-                      ? practice.data?.total_pages
+                      ? practiceGroups.data?.total_pages
                       : wrong.data?.total_pages) ?? 1
                   }
                   pageSize={pageSize}
@@ -422,6 +648,7 @@ export default function LearningUserPage() {
                     setPageSize(size);
                     setPage(1);
                   }}
+                  unit={activeTab === "practice" ? "组" : "条"}
                 />
               </div>
             ) : null}
@@ -438,6 +665,27 @@ export default function LearningUserPage() {
             error={practiceDetail.error}
             onClose={() => setPracticeDetailId(null)}
             onRetry={() => practiceDetail.refetch()}
+            onCopyMessage={setCopyMessage}
+          />
+          <LearningItemDetailDrawer
+            open={wrongDetail !== null}
+            title="错题详情"
+            question={wrongDetail?.question}
+            facts={wrongDetailFacts}
+            onClose={() => setWrongDetail(null)}
+            onCopyMessage={setCopyMessage}
+          />
+          <LearningItemDetailDrawer
+            open={reviewDetail !== null}
+            title={reviewDetail?.kind === "schedule" ? "复习计划详情" : "复习历史详情"}
+            question={reviewDetailItem?.question}
+            facts={reviewDetailFacts}
+            onClose={() => setReviewDetail(null)}
+            onCopyMessage={setCopyMessage}
+          />
+          <MessageToast
+            message={copyMessage}
+            onClose={() => setCopyMessage(null)}
           />
         </>
       )}

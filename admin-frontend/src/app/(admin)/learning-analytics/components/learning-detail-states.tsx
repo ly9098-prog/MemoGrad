@@ -57,6 +57,7 @@ export function LearningPagination({
   disabled,
   onPageChange,
   onPageSizeChange,
+  unit = "条",
 }: {
   page: number;
   totalPages: number;
@@ -64,6 +65,7 @@ export function LearningPagination({
   disabled: boolean;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
+  unit?: string;
 }) {
   const pages = Math.max(1, totalPages);
   return (
@@ -74,7 +76,10 @@ export function LearningPagination({
           aria-label="每页显示条数"
           value={String(pageSize)}
           onChange={(value) => onPageSizeChange(Number(value))}
-          options={[10, 20, 50, 100].map((size) => ({ value: String(size), label: `${size} 条` }))}
+          options={[10, 20, 50, 100].map((size) => ({
+            value: String(size),
+            label: `${size} ${unit}`,
+          }))}
           clearable={false}
           className="h-8 w-28 bg-card text-xs"
         />
