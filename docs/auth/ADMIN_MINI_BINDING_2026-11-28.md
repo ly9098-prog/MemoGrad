@@ -4,7 +4,7 @@
 
 ## 流程与边界
 
-Web 个人中心验证当前管理密码后，生成 5 分钟请求与 10 位短码。小程序首页头像资料面板提供「关联 Web 管理账号」，输入短码后以现有微信登录恢复原请求，展示双方账号与管理员角色。明确同意时重新调用 `wx.login`，后端使用现有 `code2Session` 验证对应 AppID/OpenID 的已验证微信身份。小程序同意只固定学习用户；原管理 access/refresh 会话核对账号并最终确认后才写正式关系。
+Web 个人中心完成滑块验证后，生成 5 分钟请求与 10 位短码（按用户试用反馈替换此前当前密码验证；自助解绑仍要求密码）。滑块票据绑定当前管理员 access 会话、专用用途及 IP，只能消费一次；它不签发登录凭据，原管理 access/refresh 会话检查继续保留。小程序首页头像资料面板提供「关联 Web 管理账号」，输入短码后以现有微信登录恢复原请求，展示双方账号与管理员角色。点击「确认关联」即明确同意，不再重复勾选；调用新的 `wx.login`，后端使用现有 `code2Session` 验证对应 AppID/OpenID 的已验证微信身份。小程序同意只固定学习用户；原管理 access/refresh 会话核对账号并最终确认后才写正式关系。
 
 不需要网站应用、UnionID、超级管理员代绑或数据库操作。不合并/迁移学习数据，不注册新管理账号，不签发 Admin JWT，不新增小程序邮箱/GitHub 登录。普通用户网站 OAuth/UnionID 与原能力开关保留。个人中心继续复用现有布局，原标签平滑过渡保留。
 
@@ -27,12 +27,14 @@ Redis NBF 更新先于 DB commit，Redis 故障拒绝并回滚 DB。两者不是
 | 身份域 | 接口 | 行为 |
 | --- | --- | --- |
 | Admin | `GET /api/admin/v1/auth/wechat-binding` | 能力、当前正式关联及原会话活跃请求 |
-| Admin | `POST .../start` | 当前密码验证并生成请求/短码 |
+| Admin | `POST .../start` | 消费当前会话的滑块票据并生成请求/短码 |
 | Admin | `GET .../requests/{request_id}` | 原管理会话查询 |
 | Admin | `POST .../complete` / `POST .../cancel` | 最终确认 / 取消 |
 | Admin | `DELETE /api/admin/v1/auth/wechat-binding` | 当前密码验证并自助解绑 |
 | User | `POST /api/v1/auth/admin-binding/lookup` | 已登录学习用户查看脱敏请求；终态仅固定用户可读 |
 | User | `POST /api/v1/auth/admin-binding/decision` | 一次性微信 code + 明确同意/拒绝 |
+
+2026-11-28 试用修订：Admin `POST .../captcha/slider/start` 和 `.../verify` 复用现有滑块组件与挑战服务，`POST .../start` 改收 `captcha_ticket`，不再接收密码。Mini decision/preview 对已确认的本人请求提供 `status_token`；`POST /api/v1/auth/admin-binding/status` 以 request_id 与只读凭证返回 state/expires_at，不需要旧学习 bearer，也不返回账号或授予权限。
 
 旧管理员 `/callback`、`/preview` 及普通用户 OAuth callback 内的管理员桥接已移除。不能将旧 OAuth proof 用于新 `/complete`。
 
@@ -84,3 +86,11 @@ Web 控制器位于 `admin-frontend/src/components/profile/use-admin-mini-bindin
 - 使用仅进程内的 90 秒 Admin token 访问真实公网 `https://admin.xzshub.top/api/admin/v1/auth/wechat-binding`，返回 200、enabled=true、Cache-Control=no-store。live/ready、公网 health 及 Admin profile 均 200；普通用户网站微信能力仍 false，八个业务容器运行正常、restart=0。未代替用户生成绑定请求、输入密码或写入正式关系。
 - 验收入口：刷新管理端 `/profile` →「登录与安全」→「微信小程序账号」→「绑定微信」，输入当前管理员密码生成 5 分钟短码。微信开发者工具导入当前 worktree 的 `miniprogram/`（AppID `wx013724bc2f592940`），保持 `LOCAL_DEBUG=false`；当前配置开发/体验/正式均走 `https://api.xzshub.top/api/v1`。打开新版小程序首页头像面板 →「关联 Web 管理账号」，输入短码并明确同意，返回原 Web 页面核对学习账号并最终确认。真机使用此代码的预览/体验版；旧正式版没有新确认页。
 - 开关开放不等于真实微信流程已验收，也不等于小程序正式版已发布。后续仍需真实微信确认、角色更新、取消/到期/解绑及并发业务验收。结构化证据为同目录 `gate-change.json`、`verification.json`；初次发布的 `final-verification.json` 中旧 `.env` 摘要仍保留为历史，最新两项配置变更摘要见 `gate-change.json`。
+
+## 生产试用反馈修复（2026-11-28）
+
+- lookup 允许安全的 401 自动续签重读，一次性微信 code 决策继续禁止重放。未放宽后端学习身份认证；不能刷新的会话仍要求登录。
+- 小程序同意后持有仅该请求可用的 HMAC 只读凭证，有效至请求到期后 60 秒，不落地存储、不用于任何写操作或登录。前台每 2 秒读取状态，网络错误退避到最多 8 秒，隐藏暂停、恢复立即补读、终态与卸载停止。此通道在绑定撤销旧学习会话后仍能读取最终结果；错误凭证不能耗尽合法凭证的账号限额。
+- 读取 bound 后用新的 wx.login 更新同一学习用户的会话及角色；提交前检查预期 user ID，不能因当前微信身份变化而覆盖为另一账号。后台/卸载响应不提交，回前台可补做一次更新；失败保留「重新登录并返回首页」。重新登录 replace 当前页面栈，明确首页目标，不再跳回已完成的关联页。
+- 页面继承原绿色体系，以渐进状态、双方账号连接关系、就近错误与倒计时组织内容。去掉重复同意勾选、手动结果刷新和生成码密码表单；保留小程序明确确认及原 Web 的最终账号核对。短码分组显示并可一键复制。
+- 官方调研及修复计划在任务文档「生产试用问题修复计划」；Web 真实组件与模拟 API、Mini 控制器 VM 和 WXML/WXSS DOM 适配布局的证据在 `docs/auth/evidence/admin-mini-ux-2026-11-28/`。适配渲染截图不是微信开发者工具/真机截图，模拟 API 也不是生产微信授权结果。

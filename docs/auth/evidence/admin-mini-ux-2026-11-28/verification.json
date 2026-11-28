@@ -1,0 +1,39 @@
+{
+  "backend_binding": {
+    "passed": 43,
+    "runtime": "locked FastAPI 0.162.5, Starlette 1.10.0, SQLite, local cache and mocked WeChat"
+  },
+  "backend_slider_router_sentry_dependencies": {
+    "passed": 54
+  },
+  "miniprogram": {
+    "passed": 80
+  },
+  "frontend": {
+    "files": 209,
+    "passed": 2393,
+    "typecheck": true,
+    "targeted_eslint": true,
+    "webpack_build": true
+  },
+  "design_detector": [],
+  "real_wechat_acceptance": false,
+  "research": [
+    {
+      "url": "https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/login.html",
+      "http_status": 200
+    },
+    {
+      "url": "https://developers.weixin.qq.com/miniprogram/dev/api/open-api/login/wx.login.html",
+      "http_status": 200
+    },
+    {
+      "url": "https://weui.io/",
+      "http_status": 200
+    },
+    {
+      "url": "https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code",
+      "http_status": 200
+    }
+  ]
+}

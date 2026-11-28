@@ -127,9 +127,31 @@ def mini_headers(user):
 
 
 async def start(client):
-    result = await client.post(f"{PATH}/start", json=BODY)
+    result = await client.post(f"{PATH}/start", json=await slider_ticket(client))
     assert result.status_code == 200, result.text
     return result.json()
+
+
+async def slider_ticket(client, headers=None):
+    challenge = await client.post(f"{PATH}/captcha/slider/start", headers=headers)
+    assert challenge.status_code == 200, challenge.text
+    challenge_id = challenge.json()["captcha_id"]
+    saved = await cache.get_strict(f"auth:slider:challenge:{challenge_id}")
+    verified = await client.post(
+        f"{PATH}/captcha/slider/verify",
+        headers=headers,
+        json={
+            "captcha_id": challenge_id,
+            "x": saved["target_x"],
+            "y": saved["target_y"],
+            "trajectory": [
+                {"x": saved["thumb_x"], "y": saved["thumb_y"], "t": 0},
+                {"x": saved["target_x"], "y": saved["target_y"], "t": 300},
+            ],
+        },
+    )
+    assert verified.status_code == 200, verified.text
+    return {"captcha_ticket": verified.json()["ticket"]}
 
 
 async def confirm(client, user, row, *, agree=True, code="wx-fixture"):
@@ -150,6 +172,63 @@ async def ready(client, user):
 async def count(factory, model):
     async with factory() as db:
         return await db.scalar(select(func.count()).select_from(model))
+
+
+@pytest.mark.asyncio
+async def test_slider_ticket_is_required_one_use_and_bound_to_admin_session(flow):
+    client, _, admin, _ = flow
+    assert (await client.post(f"{PATH}/start", json=BODY)).status_code == 422
+    ticket = await slider_ticket(client)
+    other_headers = {"Authorization": f"Bearer {create_admin_token(admin)}"}
+    assert (
+        await client.post(f"{PATH}/start", json=ticket, headers=other_headers)
+    ).status_code == 400
+    assert (await client.post(f"{PATH}/start", json=ticket)).status_code == 200
+    assert (await client.post(f"{PATH}/start", json=ticket)).status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_status_receipt_observes_bound_after_old_user_session_is_revoked(flow):
+    client, factory, _, user = flow
+    row = await start(client)
+    assert (
+        await client.post(
+            f"{MINI}/status",
+            json={"request_id": row["request_id"], "status_token": "0" * 64},
+        )
+    ).status_code == 404
+    old_headers = mini_headers(user)
+    consent = (await confirm(client, user, row)).json()
+    body = {"request_id": row["request_id"], "status_token": consent["status_token"]}
+    assert (
+        await client.post(f"{MINI}/status", json=body, headers={"Authorization": ""})
+    ).json()["state"] == "mini_confirmed"
+    assert (
+        await client.post(f"{PATH}/complete", json={"request_id": row["request_id"]})
+    ).status_code == 200
+    assert (
+        await client.post(
+            f"{MINI}/lookup", json={"locator": row["request_id"]}, headers=old_headers
+        )
+    ).status_code == 401
+    result = await client.post(
+        f"{MINI}/status", json=body, headers={"Authorization": ""}
+    )
+    assert result.status_code == 200 and result.json()["state"] == "bound"
+    assert set(result.json()) == {"request_id", "state", "expires_at"}
+    assert result.headers["cache-control"] == "no-store"
+    assert (
+        await client.post(
+            f"{MINI}/decision",
+            json={"locator": row["request_id"], "code": "wx-fixture", "agree": True},
+            headers={"Authorization": f"Bearer {body['status_token']}"},
+        )
+    ).status_code == 401
+    async with factory() as db:
+        saved = await db.get(AdminMiniBindingRequest, row["request_id"])
+        saved.expires_at = utcnow() - timedelta(minutes=2)
+        await db.commit()
+    assert (await client.post(f"{MINI}/status", json=body)).status_code == 404
 
 
 @pytest.mark.asyncio
@@ -394,11 +473,13 @@ async def test_concurrent_completion_returns_same_result_once(flow):
 async def test_gates_origin_auth_and_rate_limits(flow, monkeypatch):
     client, _, _, user = flow
     assert (
-        await client.post(f"{PATH}/start", json={"current_password": "wrong"})
+        await client.post(f"{PATH}/start", json={"captcha_ticket": "0" * 32})
     ).status_code == 400
     assert (
         await client.post(
-            f"{PATH}/start", json=BODY, headers={"Origin": "http://evil.test"}
+            f"{PATH}/start",
+            json={"captcha_ticket": "0" * 32},
+            headers={"Origin": "http://evil.test"},
         )
     ).status_code == 403
     row = await start(client)
@@ -438,7 +519,9 @@ async def test_gates_origin_auth_and_rate_limits(flow, monkeypatch):
     assert failures[-1].status_code == 429
     monkeypatch.setattr(settings, "ADMIN_MINI_BINDING_CLIENT_READY", False)
     assert (await client.get(PATH)).json()["enabled"] is False
-    assert (await client.post(f"{PATH}/start", json=BODY)).status_code == 503
+    assert (
+        await client.post(f"{PATH}/start", json={"captcha_ticket": "0" * 32})
+    ).status_code == 503
 
 
 @pytest.mark.asyncio
@@ -485,7 +568,9 @@ async def test_two_admin_requests_racing_for_same_learning_user(flow):
         "Authorization": f"Bearer {create_admin_token(other)}",
         "Cookie": f"{REFRESH_COOKIE_KEY}={create_admin_refresh_token(other)}",
     }
-    started = await client.post(f"{PATH}/start", json=BODY, headers=headers)
+    started = await client.post(
+        f"{PATH}/start", json=await slider_ticket(client, headers), headers=headers
+    )
     assert started.status_code == 200, started.text
     other_row = started.json()
     assert (await confirm(client, user, other_row)).status_code == 200
@@ -720,7 +805,9 @@ async def test_crossed_fixed_targets_are_rejected_before_locking_callers(
         "Authorization": f"Bearer {create_admin_token(other_admin)}",
         "Cookie": f"{REFRESH_COOKIE_KEY}={create_admin_refresh_token(other_admin)}",
     }
-    started = await client.post(f"{PATH}/start", json=BODY, headers=headers)
+    started = await client.post(
+        f"{PATH}/start", json=await slider_ticket(client, headers), headers=headers
+    )
     assert started.status_code == 200, started.text
     second = started.json()
     assert (await confirm(client, other_user, second, code="wrong")).status_code == 200
