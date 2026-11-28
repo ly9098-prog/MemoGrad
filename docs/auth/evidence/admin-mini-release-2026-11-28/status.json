@@ -1,0 +1,31 @@
+{
+  "revision": "21e78da8",
+  "status": "interrupted_before_migration_and_container_replacement",
+  "production_previous_revision": "31391b83",
+  "production_previous_schema": "v29_wechat_union_binding",
+  "backup_directory": "/data/backups/admin-mini-21e78da8-20261128",
+  "postgres_backup_sha256": "cd97a2e4dc19c278e6a11708f74d7b118da29df593559fe920b8ff16012984ca",
+  "redis_backup_sha256": "7164482cec92dfe1dd178473d7717a31f88a2c089ee5f888f03cdff448d9e5f6",
+  "postgres_full_restore_verified": true,
+  "restored_database": "adminmini_restore_21e78da8",
+  "restored_counts": {"users": 13, "user_auth_identities": 13, "app_user_admin_bindings": 1},
+  "backend_build": "passed",
+  "frontend_build_last_observed": "compiled successfully; Running TypeScript",
+  "ssh": "banner exchange timeout",
+  "public_health": "TLS handshake timeout",
+  "general_external_network": "HTTP 200 from postgresql.org",
+  "production_migration_executed": false,
+  "production_containers_replaced": false,
+  "production_binding_gates_enabled": false,
+  "build_cache_cleaned": false,
+  "remaining": [
+    "Restore host access through cloud console and inspect resource pressure/build process",
+    "Verify original application health and container restart counts",
+    "Finish frontend build with constrained resources or build off-server",
+    "Prepare static retention images and rollback script",
+    "Run v29/v30 migration roundtrip against isolated restored database",
+    "Explicitly migrate production to v30 and replace five application containers",
+    "Reload nginx and verify health, routes, gates, static resources and protected configuration hashes",
+    "Update .deploy-revision only after successful verification"
+  ]
+}
