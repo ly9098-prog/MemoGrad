@@ -56,6 +56,7 @@ from app.models.import_pipeline import ImportPipeline, ImportPipelineChunk  # no
 from app.models.knowledge_edge import KnowledgeEdge  # noqa: F401
 from app.models.knowledge_point import KnowledgePoint  # noqa: F401
 from app.models.ocr_job import OCRJob  # noqa: F401
+from app.models.admin_mini_binding_request import AdminMiniBindingRequest  # noqa: F401
 from app.models.pomodoro import (  # noqa: F401
     PomodoroPauseInterval,
     PomodoroSession,

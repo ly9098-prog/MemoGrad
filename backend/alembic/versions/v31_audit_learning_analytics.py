@@ -4,8 +4,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "v29_audit_learning_analytics"
-down_revision = "v28_practice_answer_timing"
+revision = "v31_audit_learning_analytics"
+down_revision = "v30_admin_mini_binding"
 branch_labels = None
 depends_on = None
 
