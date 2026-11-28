@@ -213,7 +213,7 @@ async def start_password_registration(
 ):
     enforce_trusted_browser_origin(request, settings.USER_WEB_BASE_URL)
     try:
-        display_username, username = user_password_service.normalize_username(
+        _, username = user_password_service.normalize_username(
             data.username
         )
         email = normalize_email(data.email)
@@ -271,7 +271,6 @@ async def start_password_registration(
             metadata={
                 "operation": "password_register",
                 "username": username,
-                "username_display": display_username,
                 "password_hash": password_hash,
                 "consent": consent,
                 "client": "web",
@@ -317,12 +316,10 @@ async def verify_password_registration(
     ):
         raise HTTPException(status_code=422, detail="注册验证信息无效")
     username = str(metadata.get("username") or "")
-    display_username = str(metadata.get("username_display") or "")
     password_hash = str(metadata.get("password_hash") or "")
     consent = metadata.get("consent")
     if (
         not username
-        or not display_username
         or not password_hash
         or not isinstance(consent, dict)
     ):

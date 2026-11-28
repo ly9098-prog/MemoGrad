@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.email_address import normalize_email
 from app.core.time_utils import utcnow
-from app.core.user_nickname import nickname_or_default
 from app.models.user import User
 from app.models.user_auth import UserAuthIdentity, UserConsentAcceptance
 from app.models.user_password import UserPasswordCredential
@@ -278,14 +277,12 @@ async def create_password_account(
     db: AsyncSession,
     *,
     username: str,
-    display_name: str | None = None,
     email: str,
     password_hash: str,
     consent_versions: dict[str, str],
     registration_source: str | None = None,
 ) -> tuple[User, UserAuthIdentity]:
     user = User(
-        nickname=nickname_or_default(display_name),
         lifecycle_status="active",
         registration_source=registration_source,
     )
