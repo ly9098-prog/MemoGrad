@@ -65,7 +65,9 @@ async def flow(tmp_path, monkeypatch):
         "GITHUB_OAUTH_CALLBACK_URL",
         "http://user.test/api/v1/auth/github/callback",
     )
-    monkeypatch.setattr(email_otp_service.secrets, "randbelow", lambda _: 123456)
+    monkeypatch.setattr(
+        email_otp_service.secrets, "randbelow", lambda bound: 123456 % bound
+    )
 
     async def deliver(**kwargs):
         return None
