@@ -1,0 +1,26 @@
+{
+  "revision": "2b2c6206",
+  "source_files": {
+    "backend/app/services/user_account_merge_service.py": "88cca5793214359c8a8217b930df479caccea4d395be11656e8a4301c95799b1",
+    "backend/app/services/user_mini_binding_service.py": "0841eae5e845ca76d40303810aacb78a41f71dc875282b994e37baf65665b834"
+  },
+  "postgres_flow": "POSTGRES_ACCOUNT_FLOW_OK source_archived primary_id_preserved identities_and_data_moved sessions_revoked receipt_read_only isolated_database_only",
+  "build_cache_cleanup": false,
+  "containers": {
+    "app": {
+      "image": "sha256:a5657861312eec4e97298b84ecfe27cc5e3feb2f61272da4f86b6abd95369557",
+      "restarts": 0,
+      "health": "healthy"
+    },
+    "worker": {
+      "image": "sha256:a5657861312eec4e97298b84ecfe27cc5e3feb2f61272da4f86b6abd95369557",
+      "restarts": 0,
+      "health": null
+    },
+    "scheduler": {
+      "image": "sha256:a5657861312eec4e97298b84ecfe27cc5e3feb2f61272da4f86b6abd95369557",
+      "restarts": 0,
+      "health": null
+    }
+  }
+}
