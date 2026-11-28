@@ -2,13 +2,17 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import CacheUnavailableError
 from app.core.database import get_db
 from app.core.runtime_paths import API_V1_PREFIX
 from app.core.security import authenticate_user_token, security
+from app.models.admin import AdminUser, Role
+from app.models.app_user_admin_binding import AppUserAdminBinding
 from app.schemas.admin_wechat_binding import (
+    MiniBindingCurrent,
     MiniBindingDecision,
     MiniBindingDecisionView,
     MiniBindingLookup,
@@ -40,6 +44,38 @@ router = APIRouter(
     tags=["Mini Admin binding"],
     dependencies=[Depends(context)],
 )
+
+
+@router.get("/current", response_model=MiniBindingCurrent)
+async def current(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: AsyncSession = Depends(get_db),
+):
+    user, _ = await authenticate_user_token(credentials.credentials, db)
+    relation = (
+        await db.execute(
+            select(AdminUser, Role)
+            .join(
+                AppUserAdminBinding, AppUserAdminBinding.admin_user_id == AdminUser.id
+            )
+            .join(Role, Role.id == AdminUser.role_id)
+            .where(AppUserAdminBinding.user_id == user.id)
+        )
+    ).first()
+    admin = None
+    if relation:
+        owner, role = relation
+        admin = {
+            "name": owner.display_name or owner.username,
+            "username": owner.username,
+            "role": role.display_name,
+        }
+    return {
+        "enabled": flow.available(),
+        "bound": bool(relation),
+        "active": bool(relation and relation[0].is_active),
+        "admin": admin,
+    }
 
 
 @router.post("/lookup", response_model=MiniBindingPreview)
@@ -75,5 +111,5 @@ async def decision(
     user, payload = await authenticate_user_token(credentials.credentials, db)
     await flow.rate_limit(request, "decision", f"user:{user.id}", data.locator)
     return await consent.decide(
-        db, user.id, data.locator, data.code, data.agree, payload
+        db, user.id, data.locator, data.code, data.agree, payload, request
     )

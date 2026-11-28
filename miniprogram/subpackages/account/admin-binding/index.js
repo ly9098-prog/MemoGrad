@@ -8,7 +8,7 @@ const active = row => row && ['pending', 'mini_confirmed'].includes(row.state)
 function locatorFrom(options) {
   try {
     const raw = decodeURIComponent(String(options.request || options.scene || ''))
-    return /^[a-f0-9]{32}$/.test(raw) || /^[2-9A-HJ-NP-Z]{10}$/.test(raw) ? raw : ''
+    return /^[a-f0-9]{32}$/.test(raw) || /^[2-9A-HJ-NP-Z]{6}$|^[2-9A-HJ-NP-Z]{10}$/.test(raw) ? raw : ''
   } catch (_) { return '' }
 }
 
@@ -23,20 +23,23 @@ function safeMessage(error) {
 
 Page({
   data: { code: '', request: null, loggedIn: false, needsLogin: false, busy: false,
+    codeSlots: ['', '', '', '', '', ''], codeFocus: false, codeReady: false,
     error: '', remaining: '', sessionUpdated: false, syncingSession: false, syncError: false },
   onLoad(options = {}) { this._locator = locatorFrom(options); this._generation = 0; this._destroyed = false },
   onShow() {
     this._alive = true
+    if (this._deferredRequest) { this._setRequest(this._deferredRequest); this._deferredRequest = null }
     this.setData({ loggedIn: auth.isLoggedIn() })
     this._resumePending = true
     this._resumeLookup()
   },
   onHide() { this._alive = false; this._generation++; this._stopTimers() },
-  onUnload() { this.onHide(); this._destroyed = true; this._resumePending = false; this._receipt = null },
+  onUnload() { this.onHide(); this._destroyed = true; this._resumePending = false; this._receipt = null; this._deferredRequest = null },
   _stopTimers() { clearInterval(this._timer); clearTimeout(this._pollTimer) },
   _resumeLookup() {
     if (!this._alive || this._busy || this._renewing || !this._resumePending) return
     this._resumePending = false
+    if (this._deferredRequest) { this._setRequest(this._deferredRequest); this._deferredRequest = null }
     if (this._receipt && active(this.data.request)) void this._readStatus()
     else if (this.data.request && this.data.request.state === 'bound') void this._renewSession()
     else if (this._locator && auth.isLoggedIn()) void this.lookup()
@@ -61,7 +64,19 @@ Page({
   },
   onCodeInput(event) {
     this._locator = ''
-    this.setData({ code: String(event.detail.value || '').replace(/[-\s]/g, '').toUpperCase(), error: '' })
+    const code = String(event.detail.value || '').replace(/[-\s]/g, '').toUpperCase().slice(0, 10)
+    this.setData({ code, codeSlots: Array.from({ length: code.length > 6 ? 10 : 6 }, (_, i) => code[i] || ''),
+      codeReady: /^[2-9A-HJ-NP-Z]{6}$|^[2-9A-HJ-NP-Z]{10}$/.test(code), error: '' })
+    return code
+  },
+  onCodeFocus() { this.setData({ codeFocus: true }) },
+  onCodeBlur() { this.setData({ codeFocus: false }) },
+  focusCode() { this.setData({ codeFocus: true }) },
+  async bind() {
+    if (this._busy || !this._alive) return
+    const generation = this._generation
+    await this.lookup()
+    if (this._alive && generation === this._generation && this.data.request && this.data.request.state === 'pending' && !this.data.error) await this.agree()
   },
   login() {
     if (this.data.needsLogin || (this.data.request && this.data.request.state === 'bound')) {
@@ -83,8 +98,8 @@ Page({
   async lookup() {
     if (this._busy) return
     const locator = this._locator || this.data.code.replace(/[-\s]/g, '').toUpperCase()
-    if (!/^[a-f0-9]{32}$/.test(locator) && !/^[2-9A-HJ-NP-Z]{10}$/.test(locator)) {
-      this.setData({ error: '请输入 Web 显示的 10 位关联码' }); return
+    if (!/^[a-f0-9]{32}$/.test(locator) && !/^[2-9A-HJ-NP-Z]{6}$|^[2-9A-HJ-NP-Z]{10}$/.test(locator)) {
+      this.setData({ error: '请输入 Web 显示的 6 位关联码（也支持旧版 10 位码）' }); return
     }
     this._locator = locator
     if (!auth.isLoggedIn()) { this.login(); return }
@@ -135,7 +150,7 @@ Page({
   async agree() { return this.decide(true) },
   async reject() { return this.decide(false) },
   async decide(agree) {
-    if (this._busy || !active(this.data.request) || this.data.remaining === '已到期') return
+    if (!this._alive || this._busy || !active(this.data.request) || this.data.remaining === '已到期') return
     if (!auth.isLoggedIn()) { this.login(); return }
     this._busy = true
     const generation = this._generation
@@ -146,8 +161,10 @@ Page({
       if (!login.code) throw new Error('微信验证失败，请重试')
       const result = await api.post(`${API}/decision`, { locator: this._locator, code: login.code, agree }, { retryUnauthorized: false })
       if (!this._destroyed && result.status_token) this._receipt = { request_id: result.request_id, status_token: result.status_token }
+      if (!this._destroyed && (!this._alive || generation !== this._generation)) this._deferredRequest = { ...this.data.request, ...result }
       if (!this._alive || generation !== this._generation) return
       this._setRequest({ ...this.data.request, ...result })
+      if (result.state === 'bound') await this._renewSession()
     } catch (error) {
       if (this._alive && generation === this._generation) this._showError(error)
     } finally { this._finishOperation() }
@@ -176,6 +193,7 @@ Page({
   },
   reset() {
     this._stopTimers(); this._receipt = null; this._locator = ''; this._pollDelay = 2000
-    this.setData({ request: null, code: '', error: '', needsLogin: false, syncError: false, sessionUpdated: false })
+    this.setData({ request: null, code: '', codeSlots: ['', '', '', '', '', ''], codeReady: false,
+      error: '', needsLogin: false, syncError: false, sessionUpdated: false })
   },
 })

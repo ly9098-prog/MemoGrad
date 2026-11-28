@@ -1,4 +1,5 @@
 const auth = require('../../utils/auth')
+const { profileSheetMethods } = require('./utils/profile-sheet-controller')
 const {
   TODAY_GOAL_TOTAL,
   clearGrowthLifecycleTimers,
@@ -10,6 +11,7 @@ Page({
   ...growthPageMethods,
   ...homeCanvasMethods,
   ...guestLoginGuideMethods,
+  ...profileSheetMethods,
   _growthApi: null,
   data: {
     guestMode: true,
@@ -17,7 +19,7 @@ Page({
     displayName: '研究生',
     userInitial: '研',
     showProfileSheet: false,
-    profileNickname: '',
+    profileNickname: '', profileNicknameCount: 0, profileNicknameFocus: false, profileBinding: null, profileBindingError: false,
     profileAvatarPreview: '',
     profileAvatarPath: '',
     profileSaving: false,
@@ -203,13 +205,7 @@ Page({
     this._profileAutoSaveTimer = null
     this._profileSavedHintTimer = null
     this._profileNicknameDraftRaw = ''
-    this.setData({
-      showProfileSheet: true,
-      profileNickname: this._getProfileNickname(user),
-      profileAvatarPreview: this._getProfileAvatar(user),
-      profileAvatarPath: '',
-      profileSaveState: '',
-    })
+    this._prepareProfileSheet(user)
   },
 
   openAdminBinding() {
@@ -443,13 +439,17 @@ Page({
   // disappear on some real devices.
   onProfileNicknameInput(e) {
     const detail = (e && e.detail) || {}
-    this._profileNicknameDraftRaw = typeof detail.value === 'string' ? detail.value : ''
+    this._profileNicknameDirty = true
+    this._profileNicknameDraftRaw = Array.from(String(detail.value || '')).slice(0, 20).join('')
+    this.setData({ profileNicknameCount: Array.from(this._profileNicknameDraftRaw).length })
+    return this._profileNicknameDraftRaw
   },
 
   _commitProfileNicknameCandidate(rawValue, { scheduleSave = true } = {}) {
     const value = this._normalizeProfileNickname(rawValue)
     if (!value) return false
 
+    this._profileNicknameDirty = false
     const previousDraft = this._normalizeProfileNickname(this.data.profileNickname)
     if (value !== previousDraft) this._profileDraftVersion++
 
@@ -457,7 +457,7 @@ Page({
     this._profileSavedHintTimer = null
     this._profileNicknameDraftRaw = ''
     this.setData({
-      profileNickname: value,
+      profileNickname: value, profileNicknameCount: Array.from(value).length,
       profileSaveState: value !== this._getProfileNickname(this.data.user) ? 'pending' : '',
     }, () => {
       if (scheduleSave) this._scheduleProfileSaveIfReady('nickname')
@@ -481,6 +481,7 @@ Page({
   },
 
   onProfileNicknameBlur(e) {
+    this.setData({ profileNicknameFocus: false })
     const detail = (e && e.detail) || {}
     const rawValue = typeof detail.value === 'string' && detail.value
       ? detail.value
@@ -779,8 +780,7 @@ Page({
     clearGrowthLifecycleTimers(this)
 
     // 系统头像面板、相册或其他原生 UI 都可能触发页面 hide。
-    // 这里不能 setData 清理资料弹层，否则会在开放能力回调前重建节点。
-    this._profileNicknameDraftRaw = ''
+    // 保留输入草稿，不在原生开放能力回调前重建节点。
   },
 
   onUnload() {
