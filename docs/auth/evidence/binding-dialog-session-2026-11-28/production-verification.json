@@ -1,0 +1,117 @@
+{
+  "containers": {
+    "app": {
+      "image": "sha256:02bb31d12713bbc0af39a27e46c7915fc29a737ad7a6553a07aba8ebccf01770",
+      "running": true,
+      "restart_count": 0,
+      "health": "healthy"
+    },
+    "worker": {
+      "image": "sha256:02bb31d12713bbc0af39a27e46c7915fc29a737ad7a6553a07aba8ebccf01770",
+      "running": true,
+      "restart_count": 0,
+      "health": null
+    },
+    "scheduler": {
+      "image": "sha256:02bb31d12713bbc0af39a27e46c7915fc29a737ad7a6553a07aba8ebccf01770",
+      "running": true,
+      "restart_count": 0,
+      "health": null
+    },
+    "admin": {
+      "image": "sha256:e871f8831e555daed7a26887ab888e01e9ab126dacbf44cf61f1e83ca6403548",
+      "running": true,
+      "restart_count": 0,
+      "health": null
+    },
+    "web": {
+      "image": "sha256:e871f8831e555daed7a26887ab888e01e9ab126dacbf44cf61f1e83ca6403548",
+      "running": true,
+      "restart_count": 0,
+      "health": null
+    },
+    "nginx": {
+      "image": "sha256:516475cc129da42866742567714ddc681e5eed7b9ee0b9e9c015e464b4221a00",
+      "running": true,
+      "restart_count": 0,
+      "health": null
+    },
+    "postgres": {
+      "image": "sha256:a20a57d7aa5217a6af0a391ccf69f4a8512406d6c14be08132f801468cc3cc62",
+      "running": true,
+      "restart_count": 0,
+      "health": "healthy"
+    },
+    "redis": {
+      "image": "sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2",
+      "running": true,
+      "restart_count": 0,
+      "health": "healthy"
+    }
+  },
+  "frontend": {
+    "admin": {
+      "build_id": "D6ATtpCJk9H43AmusYrYl",
+      "route_count": 48,
+      "previous_route_count": 48,
+      "previous_routes_preserved": true
+    },
+    "web": {
+      "build_id": "D6ATtpCJk9H43AmusYrYl",
+      "route_count": 48,
+      "previous_route_count": 48,
+      "previous_routes_preserved": true
+    }
+  },
+  "schema": "v31_audit_learning_analytics (head)",
+  "global_revision": "4b525475",
+  "web_source_files_updated": 2,
+  "backend_containers_unchanged": true,
+  "unrelated_source_and_protected_hashes_preserved": true,
+  "baseline_source_paths_checked": 1646,
+  "cache_cleanup": false,
+  "migration_executed": false,
+  "runtime": {
+    "/health/live": 200,
+    "/health/ready": 200,
+    "authenticated_captcha_image": 200,
+    "authenticated_mini_current": 200,
+    "authenticated_status": 200,
+    "binding_enabled": true,
+    "binding_requests_or_relations_written": false,
+    "checked_at": "2026-11-29T00:29:07.274823+08:00",
+    "invalid_read_receipt_rejected": 404,
+    "invalid_ticket_rejected": 400,
+    "legacy_password_body_rejected": 422,
+    "mini_current_bound": false,
+    "real_wechat_flow_verified": false,
+    "six_character_code_generator": true
+  },
+  "public": {
+    "checked_at": "2026-11-29T00:29:08.991023+08:00",
+    "pages": {
+      "https://admin.xzshub.top/profile": 200,
+      "https://admin.xzshub.top/login": 200,
+      "https://xzshub.top/account": 200,
+      "https://xzshub.top/security": 200,
+      "https://xzshub.top/account/login": 200
+    },
+    "static": {
+      "admin": {
+        "old_files_200_sha256_equal": 368,
+        "current_files_200": 26
+      },
+      "web": {
+        "old_files_200_sha256_equal": 368,
+        "current_files_200": 26
+      }
+    },
+    "api_health": "ok"
+  },
+  "logs_since_web_release": "2026-11-28T16:27:34.483475002Z",
+  "release_logs": "no critical exception patterns",
+  "unchanged_backend_historical_logs_not_used_as_release_failure": true,
+  "binding_release_history_preserved": true,
+  "binding_manifest_extended_with_current_web_hashes": true,
+  "code_revision": "31591f5c"
+}
