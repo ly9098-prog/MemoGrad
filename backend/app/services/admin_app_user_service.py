@@ -17,9 +17,19 @@ from app.schemas.admin_app_users import (
     AdminAppUserUpdateRequest,
 )
 from app.services.admin_audit_service import write_admin_audit
+from app.services.user_row_lock_service import lock_user_row
 
 USER_TYPES = ("web", "miniprogram", "both")
 WEB_IDENTITY_PROVIDERS = ("email", "github", "password", "wechat_web")
+
+
+async def _lock_managed_user(db: AsyncSession, user_id: int) -> User:
+    user = await lock_user_row(db, user_id)
+    if user is None:
+        raise ValueError("用户不存在")
+    if user.lifecycle_status != "active" or user.deleted_at is not None:
+        raise ValueError("用户已统一或注销，不能修改历史记录")
+    return user
 
 
 async def _ensure_super_admin(db: AsyncSession, operator: AdminPrincipal) -> None:
@@ -227,9 +237,7 @@ async def update_app_user(
     operator: AdminPrincipal,
     request: Request | None = None,
 ) -> User:
-    user = await db.get(User, user_id)
-    if not user:
-        raise ValueError("用户不存在")
+    user = await _lock_managed_user(db, user_id)
 
     before = {"nickname": user.nickname}
     update_data = data.model_dump(exclude_unset=True)
@@ -256,9 +264,7 @@ async def ban_app_user(
     operator: AdminPrincipal,
     request: Request | None = None,
 ) -> User:
-    user = await db.get(User, user_id)
-    if not user:
-        raise ValueError("用户不存在")
+    user = await _lock_managed_user(db, user_id)
 
     before = {
         "is_banned": user.is_banned,
@@ -296,9 +302,7 @@ async def unban_app_user(
     operator: AdminPrincipal,
     request: Request | None = None,
 ) -> User:
-    user = await db.get(User, user_id)
-    if not user:
-        raise ValueError("用户不存在")
+    user = await _lock_managed_user(db, user_id)
 
     before = {
         "is_banned": user.is_banned,
@@ -339,9 +343,7 @@ async def bind_app_user_admin(
 ):
     await _ensure_super_admin(db, operator)
 
-    user = await db.get(User, user_id)
-    if not user:
-        raise ValueError("用户不存在")
+    user = await _lock_managed_user(db, user_id)
     admin_user = await db.get(AdminUser, admin_user_id)
     if not admin_user or not admin_user.is_active:
         raise ValueError("管理员不存在或已停用")
@@ -384,9 +386,7 @@ async def unbind_app_user_admin(
 ) -> None:
     await _ensure_super_admin(db, operator)
 
-    user = await db.get(User, user_id)
-    if not user:
-        raise ValueError("用户不存在")
+    user = await _lock_managed_user(db, user_id)
     binding = await db.scalar(
         select(AppUserAdminBinding).where(AppUserAdminBinding.user_id == user_id)
     )

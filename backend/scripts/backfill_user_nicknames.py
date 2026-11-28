@@ -12,7 +12,7 @@ import os
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import select, update
+from sqlalchemy import String, cast, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.time_utils import utcnow
@@ -21,6 +21,45 @@ from app.models.user import User
 
 _ACTIVE = (User.lifecycle_status == "active", User.deleted_at.is_(None))
 _BATCH = 500
+
+
+def _time(value: str | None) -> datetime | None:
+    return datetime.fromisoformat(value) if value else None
+
+
+async def _replace_if_unchanged(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    expected_nickname: str | None,
+    expected_updated_at: datetime | None,
+    nickname: str | None,
+    updated_at: datetime | None,
+) -> int:
+    timestamp_matches = User.updated_at == expected_updated_at
+    if (
+        db.get_bind().dialect.name == "sqlite"
+        and expected_updated_at is not None
+        and expected_updated_at.microsecond == 0
+    ):
+        # SQLite CURRENT_TIMESTAMP omits .000000, whereas bound DateTime values
+        # include it. Accept that exact equivalent without losing microseconds.
+        timestamp_matches = or_(
+            timestamp_matches,
+            cast(User.updated_at, String) == expected_updated_at.isoformat(" "),
+        )
+    result = await db.execute(
+        update(User)
+        .where(
+            *_ACTIVE,
+            User.id == user_id,
+            User.nickname == expected_nickname,
+            timestamp_matches,
+        )
+        .values(nickname=nickname, updated_at=updated_at)
+        .execution_options(synchronize_session=False)
+    )
+    return result.rowcount
 
 
 async def _missing_ids(db: AsyncSession) -> list[int]:
@@ -86,10 +125,17 @@ async def backfill(
             for user in users
         ]
         _save_backup(backup_file, rows)
-        for user, row in zip(users, rows, strict=True):
-            user.nickname = row["new_nickname"]
-            user.updated_at = written_at
-    return {"eligible": len(ids), "updated": len(rows)}
+        updated = 0
+        for row in rows:
+            updated += await _replace_if_unchanged(
+                db,
+                user_id=row["id"],
+                expected_nickname=row["nickname"],
+                expected_updated_at=_time(row["updated_at"]),
+                nickname=row["new_nickname"],
+                updated_at=written_at,
+            )
+    return {"eligible": len(ids), "updated": updated}
 
 
 async def restore(db: AsyncSession, backup_file: Path) -> dict[str, int]:
@@ -99,24 +145,14 @@ async def restore(db: AsyncSession, backup_file: Path) -> dict[str, int]:
     restored = 0
     async with db.begin():
         for row in backup["rows"]:
-            result = await db.execute(
-                update(User)
-                .where(
-                    *_ACTIVE,
-                    User.id == row["id"],
-                    User.nickname == row["new_nickname"],
-                    User.updated_at == datetime.fromisoformat(row["written_at"]),
-                )
-                .values(
-                    nickname=row["nickname"],
-                    updated_at=(
-                        datetime.fromisoformat(row["updated_at"])
-                        if row["updated_at"]
-                        else None
-                    ),
-                )
+            restored += await _replace_if_unchanged(
+                db,
+                user_id=row["id"],
+                expected_nickname=row["new_nickname"],
+                expected_updated_at=datetime.fromisoformat(row["written_at"]),
+                nickname=row["nickname"],
+                updated_at=_time(row["updated_at"]),
             )
-            restored += result.rowcount
     return {"restored": restored, "skipped": len(backup["rows"]) - restored}
 
 
