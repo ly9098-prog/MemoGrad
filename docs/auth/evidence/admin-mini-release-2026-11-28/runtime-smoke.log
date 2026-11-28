@@ -1,0 +1,11 @@
+2026-11-28 16:05:00 | INFO    | postgraduate-ai.sentry | trace=- req=- user=- admin=- pipeline=- stage=- event=- | Sentry initialized: env=production, traces_sample_rate=0.1, profiles_sample_rate=0.05
+2026-11-28 16:05:03 | INFO    | httpx | trace=- req=- user=- admin=- pipeline=- stage=- event=- | HTTP Request: GET http://127.0.0.1:8000/health/live "HTTP/1.1 200 OK"
+2026-11-28 16:05:03 | INFO    | httpx | trace=- req=- user=- admin=- pipeline=- stage=- event=- | HTTP Request: GET http://127.0.0.1:8000/health/ready "HTTP/1.1 200 OK"
+2026-11-28 16:05:03 | INFO    | httpx | trace=- req=- user=- admin=- pipeline=- stage=- event=- | HTTP Request: GET http://127.0.0.1:8000/api/admin/v1/auth/wechat-binding "HTTP/1.1 200 OK"
+2026-11-28 16:05:04 | INFO    | httpx | trace=- req=- user=- admin=- pipeline=- stage=- event=- | HTTP Request: POST http://127.0.0.1:8000/api/admin/v1/auth/wechat-binding/start "HTTP/1.1 503 Service Unavailable"
+2026-11-28 16:05:04 | INFO    | httpx | trace=- req=- user=- admin=- pipeline=- stage=- event=- | HTTP Request: POST http://127.0.0.1:8000/api/v1/auth/admin-binding/lookup "HTTP/1.1 401 Unauthorized"
+2026-11-28 16:05:04 | INFO    | httpx | trace=- req=- user=- admin=- pipeline=- stage=- event=- | HTTP Request: POST http://127.0.0.1:8000/api/v1/auth/admin-binding/lookup "HTTP/1.1 401 Unauthorized"
+2026-11-28 16:05:04 | INFO    | httpx | trace=- req=- user=- admin=- pipeline=- stage=- event=- | HTTP Request: POST http://127.0.0.1:8000/api/v1/auth/admin-binding/decision "HTTP/1.1 401 Unauthorized"
+2026-11-28 16:05:04 | INFO    | httpx | trace=- req=- user=- admin=- pipeline=- stage=- event=- | HTTP Request: POST http://127.0.0.1:8000/api/v1/auth/admin-binding/decision "HTTP/1.1 401 Unauthorized"
+2026-11-28 16:05:04 | INFO    | httpx | trace=- req=- user=- admin=- pipeline=- stage=- event=- | HTTP Request: GET http://127.0.0.1:8000/api/v1/auth/wechat/capabilities "HTTP/1.1 200 OK"
+RUNTIME_SMOKE_OK {"/health/live": 200, "/health/ready": 200, "admin_status": {"enabled": false, "no_store": true, "status": 200}, "decision": {"admin_token": 401, "anonymous": 401}, "disabled_start": 503, "lookup": {"admin_token": 401, "anonymous": 401}, "openapi_required_routes": 5, "request_rows": 0, "website_wechat": {"enabled": false, "status": 200}}
