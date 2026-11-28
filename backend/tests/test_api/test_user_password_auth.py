@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 
 import httpx
 import pytest
@@ -28,7 +29,9 @@ async def password_client(tmp_path, monkeypatch):
     monkeypatch.setattr(cache, "_enabled", False)
     cache._local.clear()
     monkeypatch.setattr(settings, "USER_WEB_BASE_URL", "http://user.test")
-    monkeypatch.setattr(email_otp_service.secrets, "randbelow", lambda _: 123456)
+    monkeypatch.setattr(
+        email_otp_service.secrets, "randbelow", lambda bound: 123456 % bound
+    )
 
     async def deliver(**kwargs):
         return None
@@ -103,7 +106,7 @@ async def test_password_registration_verifies_email_and_logs_in(password_client)
         },
     )
     assert verified.status_code == 200, verified.json()
-    assert verified.json()["user"]["nickname"] == "study-user"
+    assert re.fullmatch(r"用户[1-9]\d{3}", verified.json()["user"]["nickname"])
     assert {
         identity["provider"] for identity in verified.json()["user"]["identities"]
     } == {"email", "password"}
@@ -119,6 +122,7 @@ async def test_password_registration_verifies_email_and_logs_in(password_client)
     )
     assert logged_in.status_code == 200, logged_in.json()
     assert logged_in.json()["user"]["id"] == verified.json()["user"]["id"]
+    assert logged_in.json()["user"]["nickname"] == verified.json()["user"]["nickname"]
 
     email_login = await client.post(
         "/api/v1/auth/password/login",
