@@ -1,18 +1,23 @@
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.admin import QuestionVersion
+from app.core.time_utils import study_day_utc_range
+from app.models.admin import QuestionVersion, Subject
 from app.models.practice_record import PracticeRecord
+from app.models.practice_session import PracticeSession
 from app.models.wrong_question import WrongQuestion
 from app.schemas.admin_learning_analytics import (
     LearningQuestionSnapshot,
+    PracticeGroupListItem,
     PracticeRecordDetail,
     PracticeRecordListItem,
     WrongQuestionListItem,
 )
 from app.services.admin_learning_analytics_common import (
+    parse_practice_group_key,
+    practice_group_key,
     practice_window,
     require_learning_user,
 )
@@ -67,12 +72,16 @@ async def list_practice_records(
     subject_id: int | None = None,
     is_correct: bool | None = None,
     mode: str | None = None,
+    group_key: str | None = None,
 ) -> tuple[list[PracticeRecordListItem], int]:
     await require_learning_user(db, user_id)
     conditions = [
         PracticeRecord.user_id == user_id,
-        *practice_window(start, end, subject_id),
     ]
+    if group_key:
+        conditions.extend(_practice_group_conditions(group_key))
+    else:
+        conditions.extend(practice_window(start, end, subject_id))
     if is_correct is not None:
         conditions.append(PracticeRecord.is_correct.is_(is_correct))
     if mode:
@@ -95,6 +104,162 @@ async def list_practice_records(
         db, [record.question_version_id for record in records]
     )
     return [_practice_record_item(record, revisions) for record in records], total
+
+
+def _practice_group_conditions(group_key: str) -> list:
+    parsed = parse_practice_group_key(group_key)
+    conditions: list = []
+    if "practice_session_id" in parsed:
+        conditions.append(
+            PracticeRecord.practice_session_id == parsed["practice_session_id"]
+        )
+        return conditions
+    conditions.extend(
+        [
+            PracticeRecord.practice_session_id.is_(None),
+            PracticeRecord.answered_at == parsed["answered_at"],
+            PracticeRecord.subject_id == parsed["subject_id"],
+        ]
+    )
+    mode = parsed.get("mode")
+    if mode is None:
+        conditions.append(PracticeRecord.mode.is_(None))
+    else:
+        conditions.append(PracticeRecord.mode == mode)
+    return conditions
+
+
+async def list_practice_groups(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    page: int,
+    page_size: int,
+    start: datetime,
+    end: datetime,
+    subject_id: int | None = None,
+    is_correct: bool | None = None,
+    mode: str | None = None,
+) -> tuple[list[PracticeGroupListItem], int]:
+    """Group answer rows by their submitted practice batch.
+
+    New submissions have a ``practice_session_id``.  Legacy rows are grouped
+    by the exact submission timestamp plus subject/mode so historical data
+    remains visible without pretending separate batches are one session.
+    """
+    await require_learning_user(db, user_id)
+    conditions = [
+        PracticeRecord.user_id == user_id,
+        *practice_window(start, end, subject_id),
+    ]
+    if is_correct is not None:
+        conditions.append(PracticeRecord.is_correct.is_(is_correct))
+    if mode:
+        conditions.append(PracticeRecord.mode == mode)
+
+    legacy_group_time = case(
+        (PracticeRecord.practice_session_id.is_(None), PracticeRecord.answered_at),
+        else_=None,
+    )
+    grouped = (
+        select(
+            PracticeRecord.practice_session_id.label("practice_session_id"),
+            legacy_group_time.label("legacy_answered_at"),
+            PracticeRecord.subject_id,
+            Subject.name.label("subject_name"),
+            func.min(PracticeRecord.answered_at).label("first_answered_at"),
+            func.max(PracticeRecord.answered_at).label("last_answered_at"),
+            func.max(PracticeRecord.mode).label("record_mode"),
+            PracticeSession.started_at,
+            PracticeSession.finished_at,
+            PracticeSession.duration_sec.label("session_duration_sec"),
+            PracticeSession.mode.label("session_mode"),
+            func.coalesce(
+                PracticeSession.question_count,
+                func.count(PracticeRecord.id),
+            ).label("question_count"),
+            func.count(PracticeRecord.id).label("answered_count"),
+            func.coalesce(
+                func.sum(case((PracticeRecord.is_correct.is_(True), 1), else_=0)),
+                0,
+            ).label("correct_count"),
+            func.coalesce(
+                func.sum(case((PracticeRecord.is_correct.is_(False), 1), else_=0)),
+                0,
+            ).label("wrong_count"),
+            func.coalesce(
+                func.sum(PracticeRecord.used_time),
+                0,
+            ).label("used_time_sum"),
+        )
+        .select_from(PracticeRecord)
+        .outerjoin(
+            PracticeSession,
+            PracticeSession.id == PracticeRecord.practice_session_id,
+        )
+        .outerjoin(Subject, Subject.id == PracticeRecord.subject_id)
+        .where(*conditions)
+        .group_by(
+            PracticeRecord.practice_session_id,
+            legacy_group_time,
+            PracticeRecord.subject_id,
+            Subject.name,
+            PracticeSession.started_at,
+            PracticeSession.finished_at,
+            PracticeSession.duration_sec,
+            PracticeSession.mode,
+            PracticeSession.question_count,
+        )
+        .subquery()
+    )
+    total = int(await db.scalar(select(func.count()).select_from(grouped)) or 0)
+    rows = (
+        await db.execute(
+            select(grouped)
+            .order_by(
+                grouped.c.last_answered_at.desc(),
+                grouped.c.practice_session_id.desc(),
+            )
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+    ).all()
+
+    items: list[PracticeGroupListItem] = []
+    for row in rows:
+        session_id = row.practice_session_id
+        row_mode = row.session_mode or row.record_mode
+        answered_at = row.legacy_answered_at or row.first_answered_at
+        answered = int(row.answered_count or 0)
+        correct = int(row.correct_count or 0)
+        duration = row.session_duration_sec
+        if duration is None:
+            duration = int(row.used_time_sum or 0)
+        items.append(
+            PracticeGroupListItem(
+                group_key=practice_group_key(
+                    practice_session_id=session_id,
+                    answered_at=answered_at,
+                    subject_id=int(row.subject_id),
+                    mode=row_mode,
+                ),
+                practice_session_id=session_id,
+                subject_id=int(row.subject_id),
+                subject_name=row.subject_name,
+                mode=row_mode,
+                first_answered_at=row.first_answered_at,
+                last_answered_at=row.last_answered_at,
+                started_at=row.started_at,
+                finished_at=row.finished_at,
+                duration_sec=duration,
+                question_count=int(row.question_count or answered),
+                answered_count=answered,
+                correct_count=correct,
+                wrong_count=int(row.wrong_count or 0),
+                accuracy=(round(correct / answered, 4) if answered else 0.0),
+            )
+        )
+    return items, total
 
 
 def _practice_record_item(
@@ -155,6 +320,9 @@ async def list_wrong_questions(
     page_size: int,
     wrong_status: str,
     subject_id: int | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    frequency: str | None = None,
 ) -> tuple[list[WrongQuestionListItem], int]:
     await require_learning_user(db, user_id)
     conditions = [WrongQuestion.user_id == user_id]
@@ -166,6 +334,14 @@ async def list_wrong_questions(
                 )
             )
         )
+    if date_from is not None:
+        conditions.append(WrongQuestion.created_at >= study_day_utc_range(date_from)[0])
+    if date_to is not None:
+        conditions.append(WrongQuestion.created_at < study_day_utc_range(date_to)[1])
+    if frequency == "high":
+        conditions.append(WrongQuestion.review_count >= 3)
+    elif frequency == "low":
+        conditions.append(WrongQuestion.review_count < 3)
     if wrong_status == "active":
         conditions.extend(
             [WrongQuestion.is_active.is_(True), WrongQuestion.mastered.is_(False)]
@@ -190,9 +366,7 @@ async def list_wrong_questions(
         .limit(page_size)
     )
     rows = list(result.scalars().all())
-    revisions = await load_revision_views(
-        db, [row.question_version_id for row in rows]
-    )
+    revisions = await load_revision_views(db, [row.question_version_id for row in rows])
     counts_by_question: dict[int, int] = {}
     if rows:
         version_ids = [row.question_version_id for row in rows]

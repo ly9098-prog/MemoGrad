@@ -868,6 +868,24 @@ export type LearningPracticeRecord = {
   question: LearningQuestionSnapshot;
 };
 
+export type LearningPracticeGroup = {
+  group_key: string;
+  practice_session_id: number | null;
+  subject_id: number;
+  subject_name: string | null;
+  mode: string | null;
+  first_answered_at: string;
+  last_answered_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  duration_sec: number | null;
+  question_count: number;
+  answered_count: number;
+  correct_count: number;
+  wrong_count: number;
+  accuracy: number;
+};
+
 export type LearningPracticeRecordDetail = LearningPracticeRecord & {
   answer_timing: Record<string, unknown> | null;
 };
