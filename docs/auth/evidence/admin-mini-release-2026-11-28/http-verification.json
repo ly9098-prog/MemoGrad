@@ -1,0 +1,33 @@
+{
+  "checked_at": "2026-11-28T16:04:58.216394+08:00",
+  "pages": {
+    "https://admin.xzshub.top/profile": 200,
+    "https://admin.xzshub.top/login": 200,
+    "https://xzshub.top/account": 200,
+    "https://xzshub.top/security": 200,
+    "https://xzshub.top/account/login": 200
+  },
+  "old_static": {
+    "admin": {
+      "count": 172,
+      "all_http_200_and_sha256_equal": true
+    },
+    "web": {
+      "count": 172,
+      "all_http_200_and_sha256_equal": true
+    }
+  },
+  "current_static": {
+    "admin": {
+      "count": 27,
+      "all_http_200": true
+    },
+    "web": {
+      "count": 26,
+      "all_http_200": true
+    }
+  },
+  "api_health": {
+    "status": "ok"
+  }
+}
