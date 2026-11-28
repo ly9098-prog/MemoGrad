@@ -1,12 +1,19 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
+import { QuestionCopyControl } from "@/components/questions/question-copy-control";
 import { StatusBadge } from "@/components/status-badge";
-import type { LearningReviews } from "@/lib/api/types";
+import type {
+  LearningReviewHistory,
+  LearningReviewSchedule,
+  LearningReviews,
+} from "@/lib/api/types";
 import {
   formatLearningTimestamp,
   learningQuestionVersionLabel,
 } from "@/lib/learning-analytics";
 import styles from "../learning-analytics.module.css";
+import { cn } from "@/lib/utils";
 import { LearningEmpty } from "./learning-detail-states";
 import { LearningQuestion } from "./learning-question";
 
@@ -35,7 +42,17 @@ function ReviewMetric({
   );
 }
 
-export function LearningReviewsPanel({ data }: { data: LearningReviews }) {
+export function LearningReviewsPanel({
+  data,
+  onOpenSchedule,
+  onOpenHistory,
+  onCopyMessage,
+}: {
+  data: LearningReviews;
+  onOpenSchedule: (item: LearningReviewSchedule) => void;
+  onOpenHistory: (item: LearningReviewHistory) => void;
+  onCopyMessage: (message: string) => void;
+}) {
   return (
     <div className={styles.reviewSections}>
       <div className={styles.reviewMetrics}>
@@ -68,7 +85,11 @@ export function LearningReviewsPanel({ data }: { data: LearningReviews }) {
         {data.schedules.length ? (
           <div className={styles.recordList}>
             {data.schedules.map((item) => (
-              <article key={item.id} className={styles.record}>
+              <article
+                key={item.id}
+                className={cn(styles.record, styles.clickableRecord)}
+                onClick={() => onOpenSchedule(item)}
+              >
                 <div className={styles.recordMeta}>
                   <StatusBadge
                     tone={item.overdue ? "danger" : "neutral"}
@@ -82,8 +103,25 @@ export function LearningReviewsPanel({ data }: { data: LearningReviews }) {
                   <span className={styles.recordEnd}>
                     {learningQuestionVersionLabel(item.question.version)}
                   </span>
+                  <QuestionCopyControl
+                    question={item.question}
+                    onMessage={onCopyMessage}
+                  />
                 </div>
                 <LearningQuestion question={item.question} showAnswer={false} />
+                <div className={styles.recordFoot}>
+                  <button
+                    type="button"
+                    className={styles.tableDetailButton}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onOpenSchedule(item);
+                    }}
+                  >
+                    查看详情
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
               </article>
             ))}
           </div>
@@ -103,7 +141,11 @@ export function LearningReviewsPanel({ data }: { data: LearningReviews }) {
           <>
             <ol className={`${styles.compactList} sm:hidden`}>
               {data.history.map((item) => (
-                <li key={item.id} className={styles.compactReviewRow}>
+                <li
+                  key={item.id}
+                  className={cn(styles.compactReviewRow, styles.clickableRecord)}
+                  onClick={() => onOpenHistory(item)}
+                >
                   <div className={styles.compactReviewTop}>
                     <div className="min-w-0">
                       <p className={styles.compactReviewQuestion}>
@@ -113,22 +155,28 @@ export function LearningReviewsPanel({ data }: { data: LearningReviews }) {
                         {formatLearningTimestamp(item.reviewed_at)} · 评分 {item.rating} / 5
                       </p>
                     </div>
-                    <StatusBadge
-                      tone={
-                        item.is_correct == null
-                          ? "neutral"
+                    <span className={styles.reviewTopActions}>
+                      <QuestionCopyControl
+                        question={item.question}
+                        onMessage={onCopyMessage}
+                      />
+                      <StatusBadge
+                        tone={
+                          item.is_correct == null
+                            ? "neutral"
+                            : item.is_correct
+                              ? "success"
+                              : "danger"
+                        }
+                        variant="compact"
+                      >
+                        {item.is_correct == null
+                          ? "未知"
                           : item.is_correct
-                            ? "success"
-                            : "danger"
-                      }
-                      variant="compact"
-                    >
-                      {item.is_correct == null
-                        ? "未知"
-                        : item.is_correct
-                          ? "正确"
-                          : "错误"}
-                    </StatusBadge>
+                            ? "正确"
+                            : "错误"}
+                      </StatusBadge>
+                    </span>
                   </div>
                   <dl className={styles.compactReviewStats}>
                     <div>
@@ -144,6 +192,19 @@ export function LearningReviewsPanel({ data }: { data: LearningReviews }) {
                       <dd>{formatLearningTimestamp(item.next_review_at)}</dd>
                     </div>
                   </dl>
+                  <div className={styles.compactReviewActions}>
+                    <button
+                      type="button"
+                      className={styles.tableDetailButton}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onOpenHistory(item);
+                      }}
+                    >
+                      查看详情
+                      <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
                 </li>
               ))}
             </ol>
@@ -154,7 +215,7 @@ export function LearningReviewsPanel({ data }: { data: LearningReviews }) {
                 </caption>
                 <thead>
                   <tr>
-                    {["时间", "题目", "结果", "评分", "掌握度", "下次复习"].map(
+                    {["时间", "题目", "结果", "评分", "掌握度", "下次复习", "操作"].map(
                       (label) => (
                         <th key={label} scope="col">
                           {label}
@@ -165,9 +226,19 @@ export function LearningReviewsPanel({ data }: { data: LearningReviews }) {
                 </thead>
                 <tbody>
                   {data.history.map((item) => (
-                    <tr key={item.id}>
+                    <tr
+                      key={item.id}
+                      className={styles.clickableTableRow}
+                      onClick={() => onOpenHistory(item)}
+                    >
                       <td className="whitespace-nowrap">
-                        {formatLearningTimestamp(item.reviewed_at)}
+                        <div className={styles.recordTools}>
+                          <span>{formatLearningTimestamp(item.reviewed_at)}</span>
+                          <QuestionCopyControl
+                            question={item.question}
+                            onMessage={onCopyMessage}
+                          />
+                        </div>
                       </td>
                       <td className="max-w-[320px]">
                         <span className="line-clamp-2">
@@ -190,6 +261,24 @@ export function LearningReviewsPanel({ data }: { data: LearningReviews }) {
                       </td>
                       <td className="whitespace-nowrap">
                         {formatLearningTimestamp(item.next_review_at)}
+                      </td>
+                      <td>
+                        <div className={styles.recordTools}>
+                          <button
+                            type="button"
+                            className={styles.tableDetailButton}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onOpenHistory(item);
+                            }}
+                          >
+                            详情
+                            <ChevronRight
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

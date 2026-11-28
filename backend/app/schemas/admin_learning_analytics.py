@@ -105,6 +105,24 @@ class PracticeRecordDetail(PracticeRecordListItem):
     answer_timing: dict | None = None
 
 
+class PracticeGroupListItem(BaseModel):
+    group_key: str
+    practice_session_id: int | None = None
+    subject_id: int
+    subject_name: str | None = None
+    mode: str | None = None
+    first_answered_at: datetime
+    last_answered_at: datetime
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    duration_sec: int | None = None
+    question_count: int
+    answered_count: int
+    correct_count: int
+    wrong_count: int
+    accuracy: float
+
+
 class WrongQuestionListItem(BaseModel):
     id: int
     question_id: int
