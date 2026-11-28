@@ -1,0 +1,10 @@
+{
+  "tests": {
+    "verify-locks": "POSTGRES_LIFECYCLE_LOCKS_OK merge_first_blocks_stale_admin_write ban_first_blocks_merge lock_preserves_updated_at isolated_database_only",
+    "verify-postgres-flow": "POSTGRES_ACCOUNT_FLOW_OK source_archived primary_id_preserved identities_and_data_moved sessions_revoked receipt_read_only isolated_database_only",
+    "verify-postgres-nicknames": "POSTGRES_NICKNAMES_OK registration_three_providers preview_apply_idempotency archived_deleted_skipped custom_preserved guarded_rollback concurrent_profile_edit_preserved isolated_database_only"
+  },
+  "isolated_database": "app_users_verify_20261129",
+  "production_source_and_container_unchanged": true,
+  "cache_cleanup": false
+}

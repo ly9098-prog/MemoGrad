@@ -32,4 +32,8 @@
 - [SQLAlchemy SQLite 方言与事务说明](https://docs.sqlalchemy.org/en/20/dialects/sqlite.html)
 - [PostgreSQL 显式锁与行锁](https://www.postgresql.org/docs/current/explicit-locking.html)
 
-候选镜像基于实际生产镜像加六个增量源码文件构建，保留独立功能与构建缓存。生产发布结果在最终验收后补记。
+候选镜像基于实际生产镜像加六个增量源码文件构建，保留独立功能与构建缓存。代码 4ab5077d 已发布到生产 app/worker/scheduler，镜像 sha256:b0994fd7a2913aba34aea2bd6b3abb3b73f3e6a586aca15d88d22fcf6e3a52f0。8 个业务容器运行、重启次数均为 0，API/PostgreSQL/Redis 健康。核对 1,803 个源码/配置路径、983 个旧运行文件与六个增量文件，保留原运行配置与独立审计/学情功能，前端容器不变，schema 仍为 v32。
+
+生产数据库只读复核列表、筛选、序列化与此前补齐的 10 行昵称；未再次执行补齐，未代真实用户执行合并。公开健康检查、/app-users 与用户个人中心均 200，匿名关联 API 401 为预期。服务器私有备份 /data/backups/app-users-review-20261129/（整库备份 23,712,646 字节，另含旧源码、镜像和回退守卫）。rollback-production.sh 已检查语法，未在生产执行回退。
+
+证据：[生产验证](evidence/app-users-review-2026-11-29/production-verification.json)、[独立 PostgreSQL 验证](evidence/app-users-review-2026-11-29/isolated-postgres-verification.json)。
