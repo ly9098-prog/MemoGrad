@@ -1,0 +1,17 @@
+{
+  "changed_at": "2026-11-28T16:11:51.522613+08:00",
+  "reason": "User requested production acceptance before official miniprogram release; current development/trial code uses production API.",
+  "gates": {
+    "ADMIN_MINI_BINDING_ENABLED": true,
+    "ADMIN_MINI_BINDING_CLIENT_READY": true
+  },
+  "other_compose_configuration_unchanged": true,
+  "env_before_sha256": "ea09515210675891c476481199be5d4819e5a344fc5cd129fffeb2f10374f064",
+  "env_after_sha256": "222a57a1721e1ab029c038ae6f5b49e965aac25c36a2f5b209506b842e675724",
+  "private_env_backup": "/data/backups/admin-mini-21e78da8-20261128/production-acceptance/env-before",
+  "only_app_recreated": true,
+  "images_rebuilt": false,
+  "build_cache_cleaned": false,
+  "official_miniprogram_release_verified": false,
+  "real_wechat_acceptance": "pending user acceptance with development or trial miniprogram"
+}

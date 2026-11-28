@@ -1,7 +1,7 @@
 {
   "revision": "21e78da8",
-  "status": "web_backend_deployed_verified_mini_release_pending",
-  "verified_at": "2026-11-28T16:06:31+08:00",
+  "status": "production_binding_enabled_for_development_trial_acceptance",
+  "verified_at": "2026-11-28T16:12:31+08:00",
   "production_revision": "21e78da8",
   "production_schema": "v30_admin_mini_binding",
   "production_previous_revision": "31391b83",
@@ -27,11 +27,15 @@
   "business_container_restart_counts": 0,
   "old_static_files_verified_per_site": 172,
   "protected_configuration_hashes_verified": true,
-  "production_binding_gates_enabled": false,
+  "production_binding_gates_enabled": true,
+  "acceptance_client": "Current worktree miniprogram development/trial build, LOCAL_DEBUG=false, production API",
+  "gate_change_evidence": "gate-change.json",
+  "latest_verification_evidence": "verification.json",
+  "official_miniprogram_release_verified": false,
   "build_cache_cleaned": false,
   "remaining": [
-    "Publish and verify the miniprogram confirmation page in the official release",
-    "Verify real WeChat two-party binding and concurrency/business behavior with PostgreSQL/Redis",
-    "Enable both independent binding gates only after the required miniprogram acceptance"
+    "User acceptance of real WeChat two-party binding with the development/trial client against production",
+    "Verify role updates, cancellation, expiry, unlink and concurrency/business behavior with PostgreSQL/Redis",
+    "Publish and verify the miniprogram confirmation page in the official release after acceptance"
   ]
 }
