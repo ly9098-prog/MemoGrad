@@ -25,5 +25,6 @@
     "reviewer": "Kepler",
     "required_captures_valid": 4,
     "scope": "Web local Next real components/API fixture and Mini DOM visuals"
-  }
+  },
+  "production": "production-verification.json"
 }
