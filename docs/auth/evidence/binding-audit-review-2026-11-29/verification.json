@@ -14,8 +14,20 @@
     "temporary_table_only": true
   },
   "ruff": "passed",
-  "production": "pending",
+  "production": "deployed and verified",
   "windows_sync": "not needed; no mini changes",
   "graph_generation": "2026-11-23T07:55:22Z",
-  "graph_limit": "new binding files not indexed; read current source"
+  "graph_limit": "new binding files not indexed; read current source",
+  "implementation_commit": "ab4ecf31",
+  "postgres_after": {
+    "expect_old_failure": false,
+    "raw_sql_overflow": "22001",
+    "orm_roundtrips": 7,
+    "unicode_characters_not_bytes": true,
+    "formula_shared_writer": true,
+    "failed_independent_writer": true,
+    "business_tables_written": false
+  },
+  "production_evidence": "production-verification.json",
+  "post_smoke_log_check": "passed"
 }
