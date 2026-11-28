@@ -1,7 +1,7 @@
-"""Admin self-service association; never issues Admin credentials via WeChat."""
+"""Admin self-service association. Website OAuth is not an ownership proof."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import RedirectResponse
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.admin_security import AdminPrincipal, get_current_admin
@@ -9,16 +9,17 @@ from app.core.browser_origin import enforce_trusted_browser_origin
 from app.core.cache import CacheUnavailableError
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.user_web_auth import _secure
+from app.models.admin_mini_binding_request import AdminMiniBindingRequest
 from app.schemas.admin_wechat_binding import (
     AdminBindingPassword,
-    AdminBindingProof,
+    AdminBindingRequest,
     AdminWechatBindingStatus,
-    BoundLearningAccount,
+    BindingRequestView,
+    BindingStartView,
 )
+from app.services import admin_mini_binding_service as flow
 from app.services import admin_wechat_authorization as authorization
 from app.services import admin_wechat_binding_service as binding
-from app.services import wechat_oauth_service
 from app.services.identity_service import IdentityUnavailableError
 
 router = APIRouter(prefix=authorization.PATH, tags=["Admin WeChat binding"])
@@ -35,114 +36,98 @@ async def binding_context(request: Request, response: Response):
         raise HTTPException(409, str(error)) from error
 
 
-@router.get(
-    "", response_model=AdminWechatBindingStatus, dependencies=[Depends(binding_context)]
-)
+router.dependencies.append(Depends(binding_context))
+
+
+@router.get("", response_model=AdminWechatBindingStatus)
 async def status(
+    request: Request,
     principal: AdminPrincipal = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    await flow.rate_limit(request, "poll", f"admin:{principal.id}")
     user = await binding.bound_account(db, principal.id)
+    row = await db.scalar(
+        select(AdminMiniBindingRequest)
+        .where(
+            AdminMiniBindingRequest.admin_user_id == principal.id,
+            AdminMiniBindingRequest.state.in_(flow.ACTIVE),
+        )
+        .order_by(AdminMiniBindingRequest.created_at.desc())
+        .limit(1)
+    )
+    pending = None
+    if row and row.admin_context["admin_jti"] == principal.token_payload["jti"]:
+        try:
+            row = await flow.owner_request(db, principal, request, row.id)
+            pending = flow.summary(row)
+        except HTTPException as error:
+            if error.status_code != 401:
+                raise
     return {
-        "enabled": wechat_oauth_service.web_wechat_available(),
+        "enabled": flow.available(),
         "account": binding.account_summary(user) if user else None,
+        "request": pending,
     }
 
 
-@router.post("/start", dependencies=[Depends(binding_context)])
+@router.post("/start", response_model=BindingStartView)
 async def start(
     data: AdminBindingPassword,
     request: Request,
-    response: Response,
     principal: AdminPrincipal = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    flow.require_available()
+    await flow.rate_limit(request, "start", f"admin:{principal.id}")
     await binding.verify_password(principal, data.current_password)
-    if await binding.bound_account(db, principal.id):
-        raise HTTPException(409, "请先解除当前关联")
-    try:
-        url, state = await authorization.start(principal, request)
-    except wechat_oauth_service.WechatOAuthError as error:
-        raise HTTPException(503, "微信网站授权尚未开放，请联系平台管理员") from error
-    response.set_cookie(
-        authorization.COOKIE,
-        state,
-        httponly=True,
-        secure=_secure(request),
-        samesite="lax",
-        path=authorization.PATH,
-        max_age=settings.WECHAT_WEB_STATE_TTL_SEC,
-    )
-    return {"authorization_url": url}
+    return await flow.create(db, principal, request)
 
 
-@router.get("/callback")
-async def callback(
-    request: Request,
-    state: str | None = None,
-    code: str | None = None,
-    db: AsyncSession = Depends(get_db),
-):
-    try:
-        proof = await authorization.authorize_callback(db, request, state, code)
-        fragment = f"wechat-binding={proof}"
-    except (
-        HTTPException,
-        wechat_oauth_service.WechatOAuthError,
-        CacheUnavailableError,
-    ):
-        fragment = "wechat-binding-error"
-    response = RedirectResponse(
-        f"{settings.ADMIN_WEB_BASE_URL.rstrip('/')}/profile#{fragment}",
-        status_code=303,
-        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
-    )
-    response.delete_cookie(authorization.COOKIE, path=authorization.PATH)
-    return response
-
-
-@router.post(
-    "/preview",
-    response_model=BoundLearningAccount,
-    dependencies=[Depends(binding_context)],
-)
-async def preview(
-    data: AdminBindingProof,
+@router.get("/requests/{request_id}", response_model=BindingRequestView)
+async def poll(
+    request_id: str,
     request: Request,
     principal: AdminPrincipal = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    context = await authorization.pending_context(db, principal, request, data.proof)
-    user = await binding.verified_learning_account(db, context["unionid"])
-    return binding.account_summary(user)
+    await flow.rate_limit(request, "poll", f"admin:{principal.id}", request_id)
+    row = await flow.owner_request(db, principal, request, request_id)
+    return flow.summary(row)
 
 
-@router.post(
-    "/complete",
-    response_model=BoundLearningAccount,
-    dependencies=[Depends(binding_context)],
-)
+@router.post("/complete", response_model=BindingRequestView)
 async def complete(
-    data: AdminBindingProof,
+    data: AdminBindingRequest,
     request: Request,
     principal: AdminPrincipal = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    context = await authorization.pending_context(
-        db, principal, request, data.proof, consume=True
-    )
-    user = await binding.bind_verified_account(
-        db, principal, context["unionid"], request
-    )
-    return binding.account_summary(user)
+    flow.require_available()
+    await flow.rate_limit(request, "complete", f"admin:{principal.id}", data.request_id)
+    row = await flow.owner_request(db, principal, request, data.request_id)
+    return await flow.complete(db, principal, request, row)
 
 
-@router.delete("", status_code=204, dependencies=[Depends(binding_context)])
+@router.post("/cancel", response_model=BindingRequestView)
+async def cancel(
+    data: AdminBindingRequest,
+    request: Request,
+    principal: AdminPrincipal = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    await flow.rate_limit(request, "cancel", f"admin:{principal.id}", data.request_id)
+    row = await flow.owner_request(db, principal, request, data.request_id)
+    return await flow.cancel(db, row)
+
+
+@router.delete("", status_code=204)
 async def unlink(
     data: AdminBindingPassword,
     request: Request,
     principal: AdminPrincipal = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    await flow.rate_limit(request, "unlink", f"admin:{principal.id}")
     await binding.verify_password(principal, data.current_password)
     await binding.unbind_account(db, principal, request)

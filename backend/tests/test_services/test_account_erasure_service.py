@@ -92,6 +92,21 @@ async def test_sweep_purges_cancelled_user_data_and_marks_erased(factory, monkey
             last_active_at=utcnow(),
         )
         other = await _seed_user(db, "wx-keep")
+        from app.models.admin import AdminUser, Role
+        from app.models.admin_mini_binding_request import AdminMiniBindingRequest
+
+        role = Role(name="binding-editor", display_name="Editor")
+        db.add(role)
+        await db.flush()
+        admin = AdminUser(username="binding-editor", role_id=role.id, password_hash="fixture")
+        db.add(admin)
+        await db.flush()
+        db.add(AdminMiniBindingRequest(
+            id="a" * 32, code_digest="b" * 64, admin_user_id=admin.id,
+            admin_context={}, state="mini_confirmed", user_id=user.id,
+            mini_context={"account": {"id": user.id, "nickname": "snapshot"}},
+            created_at=utcnow(), expires_at=utcnow() + timedelta(minutes=5),
+        ))
         db.add(ExportTask(user_id=user.id, status="completed", range_type="all", title="t", export_date="2026-01-01", file_name="a.docx", file_key="exports/a.docx"))
         await db.commit()
 
@@ -101,6 +116,7 @@ async def test_sweep_purges_cancelled_user_data_and_marks_erased(factory, monkey
         assert await _count(db, AiChat, user.id) == 0
         assert await _count(db, RefreshToken, user.id) == 0
         assert await _count(db, ExportTask, user.id) == 0
+        assert await _count(db, AdminMiniBindingRequest, user.id) == 0
         assert await _count(db, AiChat, other.id) == 1
         storage.delete.assert_awaited_once_with("exports/a.docx")
         refreshed = (await db.execute(select(User).where(User.id == user.id))).scalar_one()

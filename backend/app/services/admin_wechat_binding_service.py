@@ -7,14 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.admin_security import AdminPrincipal, verify_admin_password
 from app.core.cache import cache
-from app.core.config import settings
 from app.core.security import set_user_nbf
 from app.core.time_utils import utcnow
-from app.models.admin import AdminUser
+from app.models.admin_mini_binding_request import AdminMiniBindingRequest
 from app.models.app_user_admin_binding import AppUserAdminBinding
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
-from app.models.user_auth import UserAuthIdentity, UserWechatUnionBinding
+from app.services import admin_wechat_authorization as authorization
 from app.services import identity_service
 from app.services.admin_audit_service import write_admin_audit
 
@@ -44,37 +43,14 @@ async def bound_account(db: AsyncSession, admin_id: int) -> User | None:
     )
 
 
-async def verified_learning_account(db: AsyncSession, unionid: str) -> User:
-    user_id = await db.scalar(
-        select(UserWechatUnionBinding.user_id).where(
-            UserWechatUnionBinding.namespace
-            == settings.WECHAT_OPEN_PLATFORM_NAMESPACE.strip(),
-            UserWechatUnionBinding.unionid == unionid,
-        )
-    )
-    if user_id is None:
-        raise HTTPException(409, "请先在小程序使用微信重新登录，再返回管理端绑定")
-    user = await identity_service._lock_user(db, user_id)
-    mini_identity = await db.scalar(
-        select(UserAuthIdentity.id).where(
-            UserAuthIdentity.user_id == user.id,
-            UserAuthIdentity.provider == "wechat",
-            UserAuthIdentity.namespace == settings.WECHAT_APP_ID,
-            UserAuthIdentity.verified_at.isnot(None),
-        )
-    )
-    if mini_identity is None:
-        raise HTTPException(409, "该微信尚未关联小程序学习账号，请先登录小程序")
-    return user
-
-
-async def _commit_binding(
+async def record_binding_change(
     db: AsyncSession,
     principal: AdminPrincipal,
     user: User,
     request: Request,
     *,
     action: str,
+    request_id: str | None = None,
 ) -> None:
     await write_admin_audit(
         db,
@@ -83,7 +59,7 @@ async def _commit_binding(
         "app_user",
         user.id,
         severity="critical",
-        detail={"admin_user_id": principal.id},
+        detail={"admin_user_id": principal.id, "request_id": request_id},
         request=request,
     )
     await db.execute(
@@ -92,17 +68,16 @@ async def _commit_binding(
         .values(revoked_at=utcnow())
     )
     await set_user_nbf(user.id)
-    await db.commit()
 
 
 async def bind_verified_account(
     db: AsyncSession,
     principal: AdminPrincipal,
-    unionid: str,
+    user: User,
     request: Request,
+    request_id: str,
 ) -> User:
     try:
-        user = await verified_learning_account(db, unionid)
         existing = await db.scalar(
             select(AppUserAdminBinding).where(
                 or_(
@@ -121,7 +96,9 @@ async def bind_verified_account(
             )
         )
         await db.flush()
-        await _commit_binding(db, principal, user, request, action="bind")
+        await record_binding_change(
+            db, principal, user, request, action="bind", request_id=request_id
+        )
         return user
     except IntegrityError as error:
         await db.rollback()
@@ -134,18 +111,8 @@ async def unbind_account(
     request: Request,
 ) -> None:
     credential = principal.user.password_hash
-    admin = await db.scalar(
-        select(AdminUser)
-        .where(AdminUser.id == principal.id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    if (
-        admin is None
-        or not admin.is_active
-        or admin.must_change_password
-        or admin.password_hash != credential
-    ):
+    admin = await authorization.lock_admin(db, principal.id)
+    if admin.password_hash != credential:
         raise HTTPException(409, "管理员状态已变化，请重新验证")
     binding = await db.scalar(
         select(AppUserAdminBinding).where(
@@ -169,4 +136,13 @@ async def unbind_account(
     if binding is None:
         raise HTTPException(409, "关联已变化，请刷新后重试")
     await db.delete(binding)
-    await _commit_binding(db, principal, user, request, action="unbind")
+    await db.execute(
+        update(AdminMiniBindingRequest)
+        .where(
+            AdminMiniBindingRequest.admin_user_id == principal.id,
+            AdminMiniBindingRequest.state.in_(["pending", "mini_confirmed"]),
+        )
+        .values(state="cancelled")
+    )
+    await record_binding_change(db, principal, user, request, action="unbind")
+    await db.commit()
