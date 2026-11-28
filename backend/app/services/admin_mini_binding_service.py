@@ -7,6 +7,7 @@ from datetime import timedelta
 
 from fastapi import HTTPException, Request
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.admin_security import AdminPrincipal
@@ -55,7 +56,7 @@ async def rate_limit(
     request: Request, action: str, actor: str, locator: str = ""
 ) -> None:
     ip = authorization.digest(request.client.host if request.client else "unknown")
-    quota = 5 if action in {"start", "lookup"} else 40
+    quota = 5 if action in {"start", "lookup", "decision"} else 40
     limits = [
         (f"admin-mini:{action}:ip:{ip}", quota * 4, 60),
         (f"admin-mini:{action}:actor:{actor}", quota, 60),
@@ -102,7 +103,8 @@ async def create(db: AsyncSession, principal: AdminPrincipal, request: Request) 
         )
         .values(state="cancelled")
     )
-    code = "".join(secrets.choice(ALPHABET) for _ in range(10))
+    code = await unique_code(db)
+    context["completion_mode"] = "mini"
     now = utcnow()
     row = BindingRequest(
         id=secrets.token_hex(16),
@@ -114,8 +116,24 @@ async def create(db: AsyncSession, principal: AdminPrincipal, request: Request) 
         expires_at=now + timedelta(seconds=authorization.TTL),
     )
     db.add(row)
-    await db.commit()
-    return {**summary(row), "code": f"{code[:5]}-{code[5:]}", "qr_code": None}
+    try:
+        await db.commit()
+    except IntegrityError as error:
+        await db.rollback()
+        raise HTTPException(409, "关联码生成冲突，请重新滑块验证") from error
+    return {**summary(row), "code": code, "qr_code": None}
+
+
+async def unique_code(db: AsyncSession) -> str:
+    for _ in range(8):
+        code = "".join(secrets.choice(ALPHABET) for _ in range(6))
+        if not await db.scalar(
+            select(BindingRequest.id).where(
+                BindingRequest.code_digest == code_digest(code)
+            )
+        ):
+            return code
+    raise HTTPException(503, "关联码暂不可用，请稍后重试")
 
 
 async def owner_request(
@@ -197,6 +215,14 @@ async def cancel(db: AsyncSession, row: BindingRequest) -> dict:
 async def complete(
     db: AsyncSession, principal: AdminPrincipal, request: Request, row: BindingRequest
 ) -> dict:
+    await authorization.validate_context(db, row.admin_context, request, principal)
+    return await finalize(db, principal, request, row)
+
+
+async def finalize(
+    db: AsyncSession, principal: AdminPrincipal, request: Request, row: BindingRequest
+) -> dict:
+    """Shared atomic completion after the caller has verified its consent path."""
     if row.state == "bound":
         return summary(row)
     if row.state != "mini_confirmed" or row.user_id is None:
@@ -207,7 +233,7 @@ async def complete(
         raise HTTPException(409, "关联请求已过期，请重新发起")
     await binding.bind_verified_account(db, principal, user, request, row.id)
     # User lock/cache I/O can wait. Recheck admission immediately before commit.
-    await authorization.validate_context(db, row.admin_context, request, principal)
+    await authorization.validate_admin(db, row.admin_context)
     if row.expires_at <= utcnow():
         raise HTTPException(409, "关联请求已过期，请重新发起")
     row.state = "bound"

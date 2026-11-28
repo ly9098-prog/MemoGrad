@@ -76,6 +76,7 @@ function launch(memory = new Map(), options = {}) {
     './utils/growth-page-controller': { TODAY_GOAL_TOTAL: 30, GOAL_OPTIONS: [], clearGrowthLifecycleTimers: () => {}, growthPageMethods },
     './utils/home-canvas': { homeCanvasMethods: {} },
     './utils/guest-login-guide': exported.exports,
+    './utils/profile-sheet-controller': { profileSheetMethods: {} },
   }
   function page() {
     let definition

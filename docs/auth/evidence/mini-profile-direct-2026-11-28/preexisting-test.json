@@ -1,0 +1,21 @@
+{
+  "test": "learning report subject tiles and AI teacher actions keep visible gutters",
+  "failure": "Expected one dashboard drawer with label 选择学科, found zero",
+  "unchanged_files": [
+    {
+      "path": "miniprogram/pages/dashboard/dashboard.wxml",
+      "unchanged_from_HEAD": true,
+      "sha256": "158638c3268ba97f359d85f9a120b64b71da92d8a3b2444d344729b1fe332da5"
+    },
+    {
+      "path": "miniprogram/pages/dashboard/dashboard.wxss",
+      "unchanged_from_HEAD": true,
+      "sha256": "8d6e6fc073e22648e13e86e29f7afb4e0ff9bc4635dfff9cf65875b8fb276236"
+    },
+    {
+      "path": "miniprogram/tests/test-motion-sheet-surfaces.js",
+      "unchanged_from_HEAD": true,
+      "sha256": "7042367cb7a2b8121e1f6fa28db9e07a7ba70b4862d16b1fabb50357b8d4b922"
+    }
+  ]
+}

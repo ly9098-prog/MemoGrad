@@ -1,6 +1,7 @@
 Component({
   options: { styleIsolation: 'apply-shared' },
   properties: {
+    cornerRadius: { type: Number, value: 24 },
     show: { type: Boolean, value: false },
     closing: { type: Boolean, value: false },
     anchor: { type: String, value: '' },
@@ -94,7 +95,7 @@ Component({
           } : anchored ? origin : { ...panel, top: panel.top + panel.height }
           this.setData({ measuring: false, command: {
             active: true, close: this.properties.closing, id: seq, panel,
-            origin: start, dock,
+            origin: start, dock, cornerRadius: Math.max(0, Math.min(48, Number(this.properties.cornerRadius) || 24)),
             fade: this.properties.contentMotion === 'fade', anchored, immediate,
             dismissible: this.properties.dismissible,
           } })

@@ -1,0 +1,98 @@
+{
+  "destination": "D:\\workspace\\postgraduate-ai\\miniprogram",
+  "files": [
+    {
+      "path": "miniprogram/components/motion-sheet/index.js",
+      "status": "baseline",
+      "sha256": "832b77c2e3b4ed3c97ade7de5bd60717a2104df6b6cc5287b676e25c2c45e974"
+    },
+    {
+      "path": "miniprogram/components/motion-sheet/index.wxml",
+      "status": "baseline",
+      "sha256": "0e0dfc4c6f2b5da80ce98d33c357e09e87a20636d6eac8f24b430527ec137484"
+    },
+    {
+      "path": "miniprogram/components/motion-sheet/index.wxss",
+      "status": "baseline",
+      "sha256": "aafa20278c9dd971ef8ffc1e65bc42e3b205ce9313fbbd8d82c9974838ee7b01"
+    },
+    {
+      "path": "miniprogram/components/motion-sheet/sheet-motion.wxs",
+      "status": "baseline",
+      "sha256": "8c84c6b66a7324ec5978c0a8aa4a0ae7d065dfc46df8b56e6203469c9ba1ccba"
+    },
+    {
+      "path": "miniprogram/pages/home/home.js",
+      "status": "baseline",
+      "sha256": "e7e96489a97eb57b8c1b9b71d623cad5de565bd589312608794e25e50f8764e6"
+    },
+    {
+      "path": "miniprogram/pages/home/home.wxml",
+      "status": "baseline",
+      "sha256": "f5b64433ba460a19a2d77cdf04a23c7486596eea00260dc45c686f0f97a50bd4"
+    },
+    {
+      "path": "miniprogram/pages/home/home.wxss",
+      "status": "baseline",
+      "sha256": "e51c5a65c7586f1c911836e61160ddd5001cb2cafa7c8512e31682c4e59e9a4c"
+    },
+    {
+      "path": "miniprogram/subpackages/account/admin-binding/index.js",
+      "status": "baseline",
+      "sha256": "a7a932919972716c0aa95802a9589ee6508a2a768605b6af5f652e204ede5422"
+    },
+    {
+      "path": "miniprogram/subpackages/account/admin-binding/index.json",
+      "status": "baseline",
+      "sha256": "daa031b56fc2915e37ebf41572229b53661b6e71dff575cd8e41a3d1fa0cae25"
+    },
+    {
+      "path": "miniprogram/subpackages/account/admin-binding/index.wxml",
+      "status": "baseline",
+      "sha256": "c2f9ea2691552d03a5880d541715d3bcbb0b342d18c4ef78d9b48a3959cff9d0"
+    },
+    {
+      "path": "miniprogram/subpackages/account/admin-binding/index.wxss",
+      "status": "baseline",
+      "sha256": "7a9effdf628ab2ac3e350ae4989d413c616d3ba440f985e9576c1cfa549f6dc8"
+    },
+    {
+      "path": "miniprogram/pages/home/profile-sheet.wxss",
+      "status": "new",
+      "sha256": "4a833883117c086468fee6946ad9056a2200ef186560c9cb21e75bcb4932248f"
+    },
+    {
+      "path": "miniprogram/pages/home/utils/profile-sheet-controller.js",
+      "status": "new",
+      "sha256": "92385303188606af56fc23b1d97e6581ceb7d4450faab29212c47f1adfa3b820"
+    },
+    {
+      "path": "miniprogram/assets/icons/account-link/desktop.svg",
+      "status": "new",
+      "sha256": "c51f6150dab02d240e5e4cab56891e74b2d1b9accdc072e2930a87ae47888a43"
+    },
+    {
+      "path": "miniprogram/assets/icons/account-link/link.svg",
+      "status": "new",
+      "sha256": "3067247b64eacf2be81710829b728705303c1ddeca6400b9bdd676c79fd5b829"
+    },
+    {
+      "path": "miniprogram/assets/icons/account-link/phone.svg",
+      "status": "new",
+      "sha256": "74c18d2bdcc9b88dbeae5004e71ce3ab7e79fb78ac8fde2f64df7bcd093ec855"
+    },
+    {
+      "path": "miniprogram/assets/icons/account-link/edit.svg",
+      "status": "new",
+      "sha256": "2570f0a0ccaabcab631615bda7fbcdbf8ed4200f70df6d65e7698429a0bf5285"
+    },
+    {
+      "path": "miniprogram/assets/icons/account-link/close.svg",
+      "status": "new",
+      "sha256": "b10136f92e9d25478ae8a0965e212cbf547ea2a880dd51596573465aa8a83cbb"
+    }
+  ],
+  "sha256_all_equal": true,
+  "deleted_files": false,
+  "independent_files_overwritten": false
+}

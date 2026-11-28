@@ -2,10 +2,11 @@
 
 from time import time
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.admin_security import AdminPrincipal
 from app.core.security import read_user_nbf
 from app.core.time_utils import utcnow
 from app.models.admin import AdminUser, Role
@@ -44,7 +45,13 @@ async def preview(db: AsyncSession, user: User, locator: str) -> dict:
 
 
 async def decide(
-    db: AsyncSession, user_id: int, locator: str, code: str, agree: bool, payload: dict
+    db: AsyncSession,
+    user_id: int,
+    locator: str,
+    code: str,
+    agree: bool,
+    payload: dict,
+    request: Request | None = None,
 ) -> dict:
     flow.require_available()
     # Exchange before acquiring DB locks; never create/merge a learning user here.
@@ -61,15 +68,8 @@ async def decide(
     identity = await mini_identity(db, user, subject=subject)
     if not agree:
         return await flow.cancel(db, row)
-    conflict = await db.scalar(
-        select(AppUserAdminBinding.id).where(
-            (AppUserAdminBinding.user_id == user.id)
-            | (AppUserAdminBinding.admin_user_id == row.admin_user_id)
-        )
-    )
-    if conflict is not None:
-        raise HTTPException(409, "管理账号或学习账号已有绑定，请先解除原关联")
-    await authorization.validate_admin(db, row.admin_context)
+    await ensure_unbound(db, user.id, row.admin_user_id)
+    admin = await authorization.validate_admin(db, row.admin_context)
     if row.expires_at <= utcnow():
         raise HTTPException(409, "关联请求已过期，请在 Web 重新生成")
     row.user_id, row.identity_id = user.id, identity.id
@@ -81,5 +81,22 @@ async def decide(
         "account": binding.account_summary(user),
     }
     row.state, row.confirmed_at = "mini_confirmed", utcnow()
-    await db.commit()
+    if row.admin_context.get("completion_mode") == "mini":
+        if request is None:
+            raise HTTPException(400, "缺少关联请求上下文")
+        principal = AdminPrincipal(admin, {"jti": row.admin_context["admin_jti"]})
+        await flow.finalize(db, principal, request, row)
+    else:
+        await db.commit()
     return {**flow.summary(row), "status_token": receipt(row)}
+
+
+async def ensure_unbound(db: AsyncSession, user_id: int, admin_id: int) -> None:
+    conflict = await db.scalar(
+        select(AppUserAdminBinding.id).where(
+            (AppUserAdminBinding.user_id == user_id)
+            | (AppUserAdminBinding.admin_user_id == admin_id)
+        )
+    )
+    if conflict is not None:
+        raise HTTPException(409, "管理账号或学习账号已有绑定，请先解除原关联")
