@@ -4,6 +4,9 @@ The caller locks both Users in ID order. No deletes, overwrite or heuristic
 identity matching: unsupported ownership or overlapping state aborts the merge.
 """
 
+import secrets
+from contextlib import asynccontextmanager
+
 from fastapi import HTTPException
 from sqlalchemy import (
     PrimaryKeyConstraint,
@@ -14,6 +17,7 @@ from sqlalchemy import (
     update,
 )
 
+from app.core.cache import cache
 from app.core.orm_base import Base
 
 # Security/audit/consent history remains attributed to the original actor.
@@ -193,3 +197,24 @@ async def apply(db, source, target, counts: dict[str, int]) -> None:
     # Explicit mapping is retained in the durable request. Source login methods
     # move with their identity IDs, retaining password credential foreign keys.
     await db.flush()
+
+
+@asynccontextmanager
+async def quiet_diagnosis(user_ids):
+    """Share the diagnosis producer's lease; prevent pre-merge results publishing.
+
+    Acquire while the User rows are locked. The diagnosis publisher takes that
+    same User lock before publishing and checks its lease token atomically.
+    """
+    leases = []
+    try:
+        for user_id in sorted(user_ids):
+            key = f"ai_diagnosis_job_lease:v1:{user_id}"
+            token = "account-unify:" + secrets.token_hex(16)
+            if not await cache.acquire_lock_strict(key, token, ttl=90):
+                conflict("账号的 AI 诊断正在生成，请完成后再关联")
+            leases.append((key, token))
+        yield
+    finally:
+        for key, token in reversed(leases):
+            await cache.release_lock(key, token)

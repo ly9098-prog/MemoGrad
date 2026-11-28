@@ -1,0 +1,94 @@
+{
+  "verified_at": "2026-11-28T19:31:19.159048+00:00",
+  "revision": "b2a62e60",
+  "global_revision_preserved": "4b525475",
+  "schema": "v32_user_mini_binding (head)",
+  "flags": {
+    "USER_MINI_BINDING_ENABLED": true,
+    "USER_MINI_BINDING_CLIENT_READY": true,
+    "ADMIN_MINI_BINDING_ENABLED": true,
+    "ADMIN_MINI_BINDING_CLIENT_READY": true,
+    "WECHAT_WEB_ENABLED": false
+  },
+  "containers": {
+    "app": {
+      "image": "sha256:95b311c2755a552c93c424e5fed8bb4119dc44b8b50c10d5437cd3bc0b12c6ba",
+      "running": true,
+      "health": "healthy",
+      "restarts": 0
+    },
+    "worker": {
+      "image": "sha256:95b311c2755a552c93c424e5fed8bb4119dc44b8b50c10d5437cd3bc0b12c6ba",
+      "running": true,
+      "health": null,
+      "restarts": 0
+    },
+    "scheduler": {
+      "image": "sha256:95b311c2755a552c93c424e5fed8bb4119dc44b8b50c10d5437cd3bc0b12c6ba",
+      "running": true,
+      "health": null,
+      "restarts": 0
+    },
+    "admin": {
+      "image": "sha256:ff7d36869413ad6eec63ecf53894b415459543e1e0eaab91aa33699463e1bf35",
+      "running": true,
+      "health": null,
+      "restarts": 0
+    },
+    "web": {
+      "image": "sha256:ff7d36869413ad6eec63ecf53894b415459543e1e0eaab91aa33699463e1bf35",
+      "running": true,
+      "health": null,
+      "restarts": 0
+    },
+    "nginx": {
+      "image": "sha256:516475cc129da42866742567714ddc681e5eed7b9ee0b9e9c015e464b4221a00",
+      "running": true,
+      "health": null,
+      "restarts": 0
+    },
+    "postgres": {
+      "image": "sha256:a20a57d7aa5217a6af0a391ccf69f4a8512406d6c14be08132f801468cc3cc62",
+      "running": true,
+      "health": "healthy",
+      "restarts": 0
+    },
+    "redis": {
+      "image": "sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2",
+      "running": true,
+      "health": "healthy",
+      "restarts": 0
+    }
+  },
+  "frontend": {
+    "admin": {
+      "build_id": "ETFaNNf80rtmEDu1cwxVW",
+      "routes": 48,
+      "old_routes_preserved": true
+    },
+    "web": {
+      "build_id": "ETFaNNf80rtmEDu1cwxVW",
+      "routes": 48,
+      "old_routes_preserved": true
+    }
+  },
+  "public": {
+    "https://api.xzshub.top/health": 200,
+    "https://api.xzshub.top/api/v1/auth/mini-binding": 401,
+    "https://api.xzshub.top/api/v1/auth/admin-binding/current": 401,
+    "https://admin.xzshub.top/profile": 200,
+    "https://xzshub.top/account/settings": 200,
+    "https://xzshub.top/account/login?linked=miniprogram": 200
+  },
+  "source_paths_checked": 1795,
+  "runtime_paths_preserved": 978,
+  "independent_features_preserved": true,
+  "old_static_assets_preserved": true,
+  "database_backup_bytes": 23694815,
+  "build_cache_cleanup": false,
+  "real_wechat_account_merge_performed": false,
+  "isolated_postgres_flow": "POSTGRES_ACCOUNT_FLOW_OK source_archived primary_id_preserved identities_and_data_moved sessions_revoked receipt_read_only isolated_database_only",
+  "isolated_postgres_guard": "POSTGRES_UNIFICATION_GUARD_OK existing_writer_serialized late_write_rejected original_mini_id_preserved",
+  "backup": "/data/backups/user-mini-binding-20261129",
+  "rollback": "rollback.sh; retain v32 and merged-account write guards; do not restore database"
+}
