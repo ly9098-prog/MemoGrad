@@ -44,3 +44,5 @@ Web 浏览器使用真实页面和模拟 API：1280/360 两种屏宽、遮罩弹
 补充审查：使用 AI 诊断现有生产者租约，在用户锁内阻止正在生成的诊断参与迁移，并在提交前清除两端独立诊断结果；避免旧分析在迁移后重新发布。新增该并发边界测试，普通用户 19 项全部通过。
 
 Windows 的 `D:\workspace\postgraduate-ai\miniprogram` 已同步最新客户端。微信开发者工具仍需重新编译；微信体验版／正式版的上传和审核并未由本轮自动执行。旧客户端遇到普通用户关联码会要求更新，不能跳过统一说明。
+
+增量修复 `2b2c6206` 已部署 app／worker／scheduler，后端镜像 `sha256:a5657861312eec4e97298b84ecfe27cc5e3feb2f61272da4f86b6abd95369557`，零重启、API 健康。独立 PostgreSQL 完整账号统一流程再次通过；前端、数据库和缓存容器保持主发布镜像，20 个增量源文件与发布清单哈希全部一致，公开健康检查和双端个人中心均 200。证据为 `diagnosis-production-verification.json`；回退脚本 `/data/backups/user-mini-diagnosis-20261129/rollback-diagnosis.sh` 已检查语法，尚未执行。
