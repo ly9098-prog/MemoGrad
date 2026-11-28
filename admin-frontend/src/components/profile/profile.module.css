@@ -215,6 +215,13 @@
   user-select: all;
 }
 
+.bindingCodeRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
 .bindingTarget {
   display: flex;
   flex-wrap: wrap;

@@ -1,0 +1,39 @@
+{
+  "fixture": true,
+  "realWechat": false,
+  "results": [
+    {
+      "name": "generating a code does not ask for a password",
+      "pass": true
+    },
+    {
+      "name": "start sends slider ticket and no password",
+      "pass": true
+    },
+    {
+      "name": "code is grouped for reading",
+      "pass": true
+    },
+    {
+      "name": "code is not persisted",
+      "pass": true
+    },
+    {
+      "name": "pending 320 has no overflow",
+      "pass": true
+    },
+    {
+      "name": "pending 1280 has no overflow",
+      "pass": true
+    },
+    {
+      "name": "hidden Web pauses polling",
+      "pass": true
+    },
+    {
+      "name": "no browser page errors",
+      "pass": true
+    }
+  ],
+  "errors": []
+}

@@ -9,14 +9,17 @@ from app.core.database import get_db
 from app.core.runtime_paths import API_V1_PREFIX
 from app.core.security import authenticate_user_token, security
 from app.schemas.admin_wechat_binding import (
-    BindingRequestView,
     MiniBindingDecision,
+    MiniBindingDecisionView,
     MiniBindingLookup,
     MiniBindingPreview,
+    MiniBindingStatusRequest,
+    MiniBindingStatusView,
 )
 from app.services import admin_mini_binding_service as flow
 from app.services import mini_binding_consent_service as consent
-from app.services.admin_wechat_authorization import AdminBindingSessionInvalid
+from app.services import mini_binding_status_service as result_status
+from app.services.admin_wechat_authorization import AdminBindingSessionInvalid, digest
 from app.services.identity_service import IdentityUnavailableError
 
 
@@ -51,7 +54,18 @@ async def lookup(
     return await consent.preview(db, user, data.locator)
 
 
-@router.post("/decision", response_model=BindingRequestView)
+@router.post("/status", response_model=MiniBindingStatusView)
+async def status(
+    data: MiniBindingStatusRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    # Deliberately no user bearer: completing binding revokes that session.
+    await flow.rate_limit(request, "status", f"receipt:{digest(data.status_token)}")
+    return await result_status.read(db, data.request_id, data.status_token)
+
+
+@router.post("/decision", response_model=MiniBindingDecisionView)
 async def decision(
     data: MiniBindingDecision,
     request: Request,

@@ -1,0 +1,45 @@
+{
+  "renderer": "Current WXML/WXSS rendered through DOM adapter; not WeChat runtime",
+  "results": [
+    {
+      "state": "entry",
+      "width": 375,
+      "overflow": false
+    },
+    {
+      "state": "pending",
+      "width": 375,
+      "overflow": false
+    },
+    {
+      "state": "mini_confirmed",
+      "width": 375,
+      "overflow": false
+    },
+    {
+      "state": "bound",
+      "width": 375,
+      "overflow": false
+    },
+    {
+      "state": "entry",
+      "width": 320,
+      "overflow": false
+    },
+    {
+      "state": "pending",
+      "width": 320,
+      "overflow": false
+    },
+    {
+      "state": "mini_confirmed",
+      "width": 320,
+      "overflow": false
+    },
+    {
+      "state": "bound",
+      "width": 320,
+      "overflow": false
+    }
+  ]
+}

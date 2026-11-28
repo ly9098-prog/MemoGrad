@@ -1,9 +1,12 @@
 """Admin self-service association. Website OAuth is not an ownership proof."""
 
+from dataclasses import asdict
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.v1.auth_otp_support import _ip, _raise_slider_captcha
 from app.core.admin_security import AdminPrincipal, get_current_admin
 from app.core.browser_origin import enforce_trusted_browser_origin
 from app.core.cache import CacheUnavailableError
@@ -13,13 +16,20 @@ from app.models.admin_mini_binding_request import AdminMiniBindingRequest
 from app.schemas.admin_wechat_binding import (
     AdminBindingPassword,
     AdminBindingRequest,
+    AdminBindingStart,
     AdminWechatBindingStatus,
     BindingRequestView,
     BindingStartView,
 )
+from app.schemas.captcha import (
+    SliderCaptchaStartResponse,
+    SliderCaptchaVerifyRequest,
+    SliderCaptchaVerifyResponse,
+)
 from app.services import admin_mini_binding_service as flow
 from app.services import admin_wechat_authorization as authorization
 from app.services import admin_wechat_binding_service as binding
+from app.services import slider_captcha_service as captcha
 from app.services.identity_service import IdentityUnavailableError
 
 router = APIRouter(prefix=authorization.PATH, tags=["Admin WeChat binding"])
@@ -73,15 +83,69 @@ async def status(
 
 @router.post("/start", response_model=BindingStartView)
 async def start(
-    data: AdminBindingPassword,
+    data: AdminBindingStart,
     request: Request,
     principal: AdminPrincipal = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
 ):
     flow.require_available()
     await flow.rate_limit(request, "start", f"admin:{principal.id}")
-    await binding.verify_password(principal, data.current_password)
+    try:
+        await captcha.consume_ticket(
+            ticket=data.captcha_ticket,
+            domain="admin",
+            purpose="bindmini",
+            email=captcha_subject(principal),
+            client_ip=_ip(request),
+        )
+    except captcha.SliderCaptchaError as error:
+        _raise_slider_captcha(error)
     return await flow.create(db, principal, request)
+
+
+def captcha_subject(principal: AdminPrincipal) -> str:
+    # Adapter to the existing captcha subject field; never a user's email.
+    session = authorization.digest(f"{principal.id}:{principal.token_payload['jti']}")
+    return f"{session}@admin-binding.invalid"
+
+
+@router.post("/captcha/slider/start", response_model=SliderCaptchaStartResponse)
+async def start_captcha(
+    request: Request,
+    principal: AdminPrincipal = Depends(get_current_admin),
+):
+    flow.require_available()
+    try:
+        challenge = await captcha.issue_challenge(
+            domain="admin",
+            purpose="bindmini",
+            email=captcha_subject(principal),
+            client_ip=_ip(request),
+        )
+    except captcha.SliderCaptchaError as error:
+        _raise_slider_captcha(error)
+    return asdict(challenge)
+
+
+@router.post("/captcha/slider/verify", response_model=SliderCaptchaVerifyResponse)
+async def verify_captcha(
+    data: SliderCaptchaVerifyRequest,
+    request: Request,
+    principal: AdminPrincipal = Depends(get_current_admin),
+):
+    flow.require_available()
+    try:
+        ticket = await captcha.verify_challenge(
+            captcha_id=data.captcha_id,
+            x=data.x,
+            y=data.y,
+            trajectory=[point.model_dump() for point in data.trajectory],
+            domain="admin",
+            client_ip=_ip(request),
+        )
+    except captcha.SliderCaptchaError as error:
+        _raise_slider_captcha(error)
+    return asdict(ticket)
 
 
 @router.get("/requests/{request_id}", response_model=BindingRequestView)

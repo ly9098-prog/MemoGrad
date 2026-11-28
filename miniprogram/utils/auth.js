@@ -105,6 +105,9 @@ async function wechatLogin(options = {}) {
   })
   if (options.shouldCommit && !options.shouldCommit()) return null
   const user = normalizeUser(data.user)
+  if (options.expectedUserId != null && String(user.id) !== String(options.expectedUserId)) {
+    throw new Error('当前微信与关联学习账号不一致，请返回首页重新登录')
+  }
   saveAuthSession(data, user)
   return user
 }
