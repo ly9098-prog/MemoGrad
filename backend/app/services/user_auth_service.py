@@ -6,12 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.cache import CacheUnavailableError, cache
 from app.core.config import settings
 from app.core.security import create_user_step_up_token, issue_user_token, read_user_nbf
+from app.core.user_security_actions import UserSecurityAction
 from app.core.user_web_auth import set_user_refresh_cookie
 from app.models.user import User
 from app.models.user_auth import UserConsentAcceptance
 from app.schemas.user import TokenResponse, WebTokenResponse
 from app.services import email_otp_service, token_service, user_service
 from app.services.user_activity_service import record_user_activity
+from app.services.user_security_event_service import record_user_security_event
 
 
 async def authorize_email_change(
@@ -58,7 +60,11 @@ def validate_registration_consent(
 
 
 async def record_consents(
-    db: AsyncSession, user_id: int, versions: dict[str, str]
+    db: AsyncSession,
+    user_id: int,
+    versions: dict[str, str],
+    *,
+    commit: bool = True,
 ) -> None:
     existing = await db.execute(
         select(
@@ -91,13 +97,36 @@ async def record_consents(
                 is None
             ):
                 raise
-    await db.commit()
+    if commit:
+        await db.commit()
 
 
-async def issue_miniprogram_session(db: AsyncSession, user: User) -> TokenResponse:
+async def issue_miniprogram_session(
+    db: AsyncSession,
+    user: User,
+    *,
+    auth_provider: str = "unknown",
+) -> TokenResponse:
     access_token, expires_at = await issue_user_token(user.id)
-    refresh_token = await token_service.create_refresh_token(db, user.id)
+    refresh_token = await token_service.stage_refresh_token(db, user.id)
     user_response = await user_service.get_user_response(db, user)
+    user_id = user.id
+    user_label = user.nickname
+    await record_user_security_event(
+        db,
+        action=UserSecurityAction.SESSION_ISSUED,
+        actor_type="user",
+        actor_user_id=user_id,
+        actor_label=user_label,
+        target_user_id=user_id,
+        target_label=user_label,
+        client_source="miniprogram",
+        auth_provider=auth_provider,
+        severity="low",
+        status="success",
+        commit=False,
+    )
+    await db.commit()
     await record_user_activity(db, user, "miniprogram")
     return TokenResponse(
         access_token=access_token,
@@ -112,10 +141,29 @@ async def issue_web_session(
     user: User,
     response: Response,
     request: Request | None = None,
+    auth_provider: str = "unknown",
 ) -> WebTokenResponse:
     access_token, expires_at = await issue_user_token(user.id)
-    refresh_token = await token_service.create_refresh_token(db, user.id)
+    refresh_token = await token_service.stage_refresh_token(db, user.id)
     user_response = await user_service.get_user_response(db, user)
+    user_id = user.id
+    user_label = user.nickname
+    await record_user_security_event(
+        db,
+        action=UserSecurityAction.SESSION_ISSUED,
+        actor_type="user",
+        actor_user_id=user_id,
+        actor_label=user_label,
+        target_user_id=user_id,
+        target_label=user_label,
+        client_source="web",
+        auth_provider=auth_provider,
+        severity="low",
+        status="success",
+        request=request,
+        commit=False,
+    )
+    await db.commit()
     await record_user_activity(db, user, "web")
     set_user_refresh_cookie(response, refresh_token, request)
     return WebTokenResponse(
@@ -132,10 +180,19 @@ async def issue_session(
     client: str,
     response: Response,
     request: Request | None = None,
+    auth_provider: str = "unknown",
 ) -> TokenResponse | WebTokenResponse:
     if client == "web":
-        return await issue_web_session(db, user, response, request)
-    return await issue_miniprogram_session(db, user)
+        return await issue_web_session(
+            db,
+            user,
+            response,
+            request,
+            auth_provider=auth_provider,
+        )
+    return await issue_miniprogram_session(
+        db, user, auth_provider=auth_provider
+    )
 
 
 async def issue_step_up_token(user_id: int, identity_id: int) -> str:

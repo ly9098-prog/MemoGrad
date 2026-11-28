@@ -270,6 +270,27 @@ ADMIN_PERMISSION_DEFINITIONS: tuple[dict[str, str], ...] = (
         "description": "查看审计日志",
     },
     {
+        "name": "user-security:read",
+        "resource": "user-security",
+        "action": "read",
+        "category": "audit",
+        "description": "查看普通用户安全事件",
+    },
+    {
+        "name": "learning:read",
+        "resource": "learning",
+        "action": "read",
+        "category": "app_user",
+        "description": "查看普通用户学情概览",
+    },
+    {
+        "name": "learning:detail",
+        "resource": "learning",
+        "action": "detail",
+        "category": "app_user",
+        "description": "查看普通用户答题、错题与复习明细",
+    },
+    {
         "name": "sync:write",
         "resource": "sync",
         "action": "write",

@@ -24,7 +24,12 @@ function canViewRoute(
   isSuperAdmin: boolean,
 ) {
   if (route.superAdminOnly && !isSuperAdmin) return false;
-  return isSuperAdmin || hasPermission(permissions, route.permission);
+  if (route.anyPermission) {
+    return isSuperAdmin
+      || route.anyPermission.some((permission) => hasPermission(permissions, permission));
+  }
+  return isSuperAdmin
+    || hasPermission(permissions, route.permission);
 }
 
 function filterNavigation(
