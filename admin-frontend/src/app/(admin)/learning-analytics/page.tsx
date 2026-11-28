@@ -26,6 +26,7 @@ import {
   defaultLearningDateRange,
   formatDuration,
   learningDateRangeLabel,
+  learningDatePresets,
   learningRangeQuery,
 } from "@/lib/learning-analytics";
 import { hasPermission } from "@/lib/permissions/permissions";
@@ -71,6 +72,7 @@ function PageMetric({
 
 export default function LearningAnalyticsPage() {
   const defaultRange = useMemo(() => defaultLearningDateRange(), []);
+  const datePresets = useMemo(() => learningDatePresets(), []);
   const [range, setRange] = useState(defaultRange);
   const [keyword, setKeyword] = useState("");
   const [committedKeyword, setCommittedKeyword] = useState("");
@@ -248,6 +250,7 @@ export default function LearningAnalyticsPage() {
               to={range.to}
               dateLabel="学习日期"
               placeholder="最近 30 天"
+              presets={datePresets}
               onChange={({ from, to }) => {
                 setRange({ from, to });
                 setPage(1);

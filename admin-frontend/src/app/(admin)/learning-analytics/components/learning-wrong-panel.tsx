@@ -1,5 +1,7 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
+import { QuestionCopyControl } from "@/components/questions/question-copy-control";
 import { StatusBadge } from "@/components/status-badge";
 import type {
   LearningWrongQuestion,
@@ -11,6 +13,7 @@ import {
   learningQuestionVersionLabel,
 } from "@/lib/learning-analytics";
 import { getQuestionTypeShortLabel } from "@/lib/question-types";
+import { cn } from "@/lib/utils";
 import styles from "../learning-analytics.module.css";
 import { LearningEmpty, LearningLoading } from "./learning-detail-states";
 import { LearningQuestion } from "./learning-question";
@@ -18,9 +21,13 @@ import { LearningQuestion } from "./learning-question";
 export function LearningWrongQuestions({
   data,
   loading,
+  onOpenDetail,
+  onCopyMessage,
 }: {
   data?: PaginatedResponse<LearningWrongQuestion>;
   loading: boolean;
+  onOpenDetail: (item: LearningWrongQuestion) => void;
+  onCopyMessage: (message: string) => void;
 }) {
   if (loading && !data) return <LearningLoading />;
   if (!data?.items.length) return <LearningEmpty text="当前筛选下没有错题" />;
@@ -34,7 +41,11 @@ export function LearningWrongQuestions({
       </div>
       <div className={styles.recordList}>
         {data.items.map((item) => (
-          <article key={item.id} className={styles.record}>
+          <article
+            key={item.id}
+            className={cn(styles.record, styles.clickableRecord)}
+            onClick={() => onOpenDetail(item)}
+          >
             <div className={styles.recordMeta}>
               <StatusBadge
                 tone={
@@ -69,6 +80,23 @@ export function LearningWrongQuestions({
               {item.mastered_at ? (
                 <span>掌握于 {formatLearningTimestamp(item.mastered_at)}</span>
               ) : null}
+              <span className={styles.recordTools}>
+                <QuestionCopyControl
+                  question={item.question}
+                  onMessage={onCopyMessage}
+                />
+                <button
+                  type="button"
+                  className={styles.tableDetailButton}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onOpenDetail(item);
+                  }}
+                >
+                  查看详情
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </span>
             </div>
           </article>
         ))}

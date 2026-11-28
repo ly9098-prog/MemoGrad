@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,6 +11,7 @@ from app.schemas.admin_learning_analytics import (
     LearningReviewResponse,
     LearningSubjectOption,
     LearningUserListItem,
+    PracticeGroupListItem,
     PracticeRecordDetail,
     PracticeRecordListItem,
     WrongQuestionListItem,
@@ -23,6 +24,7 @@ from app.services.admin_learning_analytics_service import (
     get_practice_record,
     list_learning_subjects,
     list_learning_users,
+    list_practice_groups,
     list_practice_records,
     list_wrong_questions,
     normalize_learning_range,
@@ -146,6 +148,7 @@ async def practice_records(
     subject_id: int | None = Query(default=None, ge=1),
     is_correct: bool | None = None,
     mode: str | None = Query(default=None, max_length=16),
+    group_key: str | None = Query(default=None, min_length=1, max_length=120),
     current_admin: AdminPrincipal = _DETAIL,
     db: AsyncSession = Depends(get_db),
 ):
@@ -161,6 +164,7 @@ async def practice_records(
             subject_id=subject_id,
             is_correct=is_correct,
             mode=mode,
+            group_key=group_key,
         )
         await _record_detail_read(
             db,
@@ -168,6 +172,51 @@ async def practice_records(
             request,
             user_id=user_id,
             resource="practice_records",
+        )
+        return paginated_response(items, total, page, page_size)
+    except ValueError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+
+
+@router.get(
+    "/users/{user_id}/practice-groups",
+    response_model=PaginatedResponse[PracticeGroupListItem],
+)
+async def practice_groups(
+    user_id: int,
+    request: Request,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    created_from: datetime | None = Query(default=None, alias="from"),
+    created_to: datetime | None = Query(default=None, alias="to"),
+    subject_id: int | None = Query(default=None, ge=1),
+    is_correct: bool | None = None,
+    mode: str | None = Query(default=None, max_length=16),
+    current_admin: AdminPrincipal = _DETAIL,
+    db: AsyncSession = Depends(get_db),
+):
+    start, end = _learning_range(created_from, created_to)
+    try:
+        items, total = await list_practice_groups(
+            db,
+            user_id=user_id,
+            page=page,
+            page_size=page_size,
+            start=start,
+            end=end,
+            subject_id=subject_id,
+            is_correct=is_correct,
+            mode=mode,
+        )
+        await _record_detail_read(
+            db,
+            current_admin,
+            request,
+            user_id=user_id,
+            resource="practice_groups",
         )
         return paginated_response(items, total, page, page_size)
     except ValueError as exc:
@@ -189,9 +238,7 @@ async def practice_record_detail(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        result = await get_practice_record(
-            db, user_id=user_id, record_id=record_id
-        )
+        result = await get_practice_record(db, user_id=user_id, record_id=record_id)
         await _record_detail_read(
             db,
             current_admin,
@@ -221,9 +268,17 @@ async def wrong_questions(
         default="active", pattern="^(active|mastered|removed|all)$"
     ),
     subject_id: int | None = Query(default=None, ge=1),
+    date_from: date | None = Query(default=None),
+    date_to: date | None = Query(default=None),
+    frequency: str | None = Query(default=None, pattern="^(high|low)$"),
     current_admin: AdminPrincipal = _DETAIL,
     db: AsyncSession = Depends(get_db),
 ):
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="开始日期不能晚于结束日期",
+        )
     try:
         items, total = await list_wrong_questions(
             db,
@@ -232,6 +287,9 @@ async def wrong_questions(
             page_size=page_size,
             wrong_status=wrong_status,
             subject_id=subject_id,
+            date_from=date_from,
+            date_to=date_to,
+            frequency=frequency,
         )
         await _record_detail_read(
             db,
