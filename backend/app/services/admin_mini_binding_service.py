@@ -125,14 +125,19 @@ async def create(db: AsyncSession, principal: AdminPrincipal, request: Request) 
 
 
 async def unique_code(db: AsyncSession) -> str:
+    from app.services import user_mini_binding_service as user_flow
+
     for _ in range(8):
         code = "".join(secrets.choice(ALPHABET) for _ in range(6))
         if not await db.scalar(
             select(BindingRequest.id).where(
                 BindingRequest.code_digest == code_digest(code)
             )
-        ):
-            return code
+        ) and not await user_flow.find(db, code):
+            if await cache.acquire_lock_strict(
+                f"mini-code:reserved:{code_digest(code)}", "1", ttl=360
+            ):
+                return code
     raise HTTPException(503, "关联码暂不可用，请稍后重试")
 
 

@@ -43,6 +43,8 @@ async def validate_identity_user(user: User) -> User:
         raise IdentityUnavailableError("账号已注销")
     if user.is_banned:
         raise IdentityUnavailableError("账号已封禁")
+    if lifecycle != "active":
+        raise IdentityUnavailableError("账号已统一，请使用原登录方式重新登录")
     return user
 
 

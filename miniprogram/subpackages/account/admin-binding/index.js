@@ -16,7 +16,13 @@ function safeMessage(error) {
   const status = Number(error && error.statusCode)
   if (status === 401) return '登录已过期，请重新登录后再关联'
   if (status === 403) return '当前微信与学习账号不一致，请重新登录'
-  if (status === 409) return '关联请求已变化，请核对 Web 状态，必要时重新生成关联码'
+  if (status === 409) {
+    const message = api.getErrorMessage(error)
+    const allowed = ['Web 有未结束的练习或计时，请先完成或结束后再关联', 'Web 答题记录正在同步，请稍后再关联',
+      '小程序记录正在同步，请稍后再关联', '请更新小程序后再确认用户账号关联', '请更新小程序并阅读账号统一说明后再确认', '两端已有同类登录方式或重叠的学习状态，不能覆盖，请先核对账号',
+      'Web 账号有暂不支持迁移的数据或任务，请联系支持处理后再关联', 'Web 安全验证已失效，请重新发起关联']
+    return allowed.includes(message) ? message : '关联请求已变化，请核对 Web 状态，必要时重新生成关联码'
+  }
   if (status === 503) return '关联服务暂不可用，请稍后重试'
   return api.getErrorMessage(error)
 }
@@ -56,6 +62,7 @@ Page({
     const { status_token: _receiptToken, ...view } = row
     if (!view.account && this.data.request) view.account = this.data.request.account
     if (!view.admin && this.data.request) view.admin = this.data.request.admin
+    if (!view.web_user && this.data.request) view.web_user = this.data.request.web_user
     this._locator = row.request_id
     this.setData({ request: view, code: '', error: '', needsLogin: false, syncError: false })
     clearInterval(this._timer)
@@ -76,7 +83,7 @@ Page({
     if (this._busy || !this._alive) return
     const generation = this._generation
     await this.lookup()
-    if (this._alive && generation === this._generation && this.data.request && this.data.request.state === 'pending' && !this.data.error) await this.agree()
+    if (this._alive && generation === this._generation && this.data.request && this.data.request.state === 'pending' && this.data.request.kind !== 'user' && !this.data.error) await this.agree()
   },
   login() {
     if (this.data.needsLogin || (this.data.request && this.data.request.state === 'bound')) {
@@ -107,7 +114,7 @@ Page({
     const generation = this._generation
     this.setData({ busy: true, error: '' })
     try {
-      const request = await api.post(`${API}/lookup`, { locator })
+      const request = await api.post(`${API}/lookup`, { locator, supports_user_unification: true })
       if (!this._alive || generation !== this._generation) return
       this._setRequest(request)
       if (request.state === 'bound') await this._renewSession()
@@ -159,7 +166,8 @@ Page({
       const login = await wx.login()
       if (!this._alive || generation !== this._generation) return
       if (!login.code) throw new Error('微信验证失败，请重试')
-      const result = await api.post(`${API}/decision`, { locator: this._locator, code: login.code, agree }, { retryUnauthorized: false })
+      const result = await api.post(`${API}/decision`, { locator: this._locator, code: login.code, agree, supports_user_unification: true,
+        ...(this.data.request.kind === 'user' ? { consent_version: '2026-11-29' } : {}) }, { retryUnauthorized: false })
       if (!this._destroyed && result.status_token) this._receipt = { request_id: result.request_id, status_token: result.status_token }
       if (!this._destroyed && (!this._alive || generation !== this._generation)) this._deferredRequest = { ...this.data.request, ...result }
       if (!this._alive || generation !== this._generation) return

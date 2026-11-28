@@ -50,7 +50,7 @@ def test_request_migration_preserves_accounts_identities_and_associations(tmp_pa
     migrate("upgrade", "head")
     with sqlite3.connect(path) as db:
         assert db.execute("SELECT version_num FROM alembic_version").fetchall() == [
-            ("v30_admin_mini_binding",)
+            ("v32_user_mini_binding",)
         ]
         assert db.execute(
             "SELECT name FROM sqlite_master WHERE name='admin_mini_binding_requests'"

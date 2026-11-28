@@ -31,15 +31,15 @@ beforeEach(() => {
 });
 
 describe("Web identity management", () => {
-  it("keeps WeChat binding disabled until server capability is confirmed", () => {
+  it("uses the shared mini association surface independently of website OAuth", () => {
     const markup = renderToStaticMarkup(createElement(AccountSettingsPage));
 
     expect(markup).toContain("绑定邮箱");
     expect(markup).toContain("绑定 GitHub");
-    expect(markup).toContain("绑定微信账号");
-    expect(markup).toContain("微信网页绑定暂未开放");
-    expect(markup).toMatch(/<button[^>]*disabled[^>]*>绑定微信账号<\/button>/);
-    expect(markup).not.toMatch(/绑定码|小程序确认/);
+    expect(markup).toContain("微信小程序账号");
+    expect(markup).toContain("网页与小程序使用同一份学习记录");
+    expect(markup).toContain("正在读取关联状态");
+    expect(markup).not.toContain("微信网页绑定暂未开放");
   });
 
   it("groups both WeChat channels and prevents removing the only login method", () => {

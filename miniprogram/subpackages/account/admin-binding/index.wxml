@@ -2,7 +2,7 @@
   <view class="binding-status {{request && request.state === 'bound' ? 'is-bound' : ''}}" role="status">
     <view class="binding-status-label">
       <view class="binding-status-dot" aria-hidden="true"></view>
-      <text>{{!request ? '待绑定' : request.state === 'bound' ? '已关联' : request.state === 'pending' ? '待确认' : request.state === 'mini_confirmed' ? '待 Web 确认' : request.state === 'expired' ? '已过期' : '已取消'}} · Web 管理端</text>
+      <text>{{!request ? '待绑定' : request.state === 'bound' ? '已关联' : request.state === 'pending' ? '待确认' : request.state === 'mini_confirmed' ? '待 Web 确认' : request.state === 'expired' ? '已过期' : '已取消'}} · {{request && request.kind === 'user' ? 'Web 用户端' : 'Web 账号'}}</text>
     </view>
     <text class="binding-status-note">{{!request || request.state === 'pending' || request.state === 'mini_confirmed' ? '单次有效' : request.state === 'bound' ? '已生效' : '已失效'}}</text>
   </view>
@@ -25,10 +25,12 @@
       <view wx:elif="{{request.account}}" class="binding-account-summary">
         <text class="binding-account-name">{{request.account.nickname}}</text>
         <text wx:if="{{request.admin}}" class="binding-caption">{{request.admin.name}}{{request.admin.role && request.admin.role !== request.admin.name ? ' · ' + request.admin.role : ''}}</text>
-        <text wx:if="{{request.state === 'pending'}}" class="binding-caption">请确认该 Web 管理账号为本人使用</text>
+        <text wx:if="{{request.web_user}}" class="binding-caption">Web 账号：{{request.web_user.name}}</text>
+        <text wx:if="{{request.state === 'pending' && request.kind !== 'user'}}" class="binding-caption">请确认该 Web 管理账号为本人使用</text>
+        <text wx:if="{{request.state === 'pending' && request.kind === 'user'}}" class="binding-caption">{{request.consent}}</text>
       </view>
       <text wx:if="{{request && request.state === 'mini_confirmed'}}" class="binding-caption">这是旧版请求，请在原 Web 页面完成确认</text>
-      <text wx:if="{{request && request.state === 'bound'}}" class="binding-caption" role="status">{{syncingSession ? '正在更新角色与权限' : sessionUpdated ? '已更新权限，学习记录保留' : '请重新登录以更新权限'}}</text>
+      <text wx:if="{{request && request.state === 'bound'}}" class="binding-caption" role="status">{{syncingSession ? '正在同步账号' : sessionUpdated ? '账号已同步，学习记录保留' : '请重新登录以同步账号'}}</text>
       <text wx:if="{{error}}" class="binding-error" role="alert">{{error}}</text>
       <text wx:if="{{syncError}}" class="binding-caption" role="status">网络暂不可用，正在自动重试</text>
       <text wx:if="{{request && (request.state === 'pending' || request.state === 'mini_confirmed')}}" class="binding-countdown">{{remaining}}</text>
@@ -36,8 +38,8 @@
   </view>
   <view class="binding-actions">
     <button wx:if="{{needsLogin}}" class="binding-primary" bindtap="relogin" disabled="{{busy}}" loading="{{busy}}">重新登录并返回首页</button>
-    <button wx:elif="{{!request}}" class="binding-primary" bindtap="bind" disabled="{{busy || !codeReady}}" loading="{{busy}}">{{busy ? '正在绑定' : loggedIn ? '确认绑定' : '微信登录并继续'}}</button>
-    <button wx:elif="{{request.state === 'pending' && remaining !== '已到期'}}" class="binding-primary" bindtap="agree" disabled="{{busy}}" loading="{{busy}}">确认绑定</button>
+    <button wx:elif="{{!request}}" class="binding-primary" bindtap="bind" disabled="{{busy || !codeReady}}" loading="{{busy}}">{{busy ? '正在核对' : loggedIn ? '核对并关联' : '微信登录并继续'}}</button>
+    <button wx:elif="{{request.state === 'pending' && remaining !== '已到期'}}" class="binding-primary" bindtap="agree" disabled="{{busy}}" loading="{{busy}}">{{request.kind === 'user' ? '同意统一账号并关联' : '确认绑定'}}</button>
     <button wx:elif="{{request.state === 'bound'}}" class="binding-primary" bindtap="goHome" disabled="{{syncingSession}}" loading="{{syncingSession}}">返回首页</button>
     <button wx:elif="{{request.state !== 'mini_confirmed'}}" class="binding-primary" bindtap="reset">输入新的关联码</button>
     <button wx:if="{{request && (request.state === 'pending' || request.state === 'mini_confirmed')}}" class="binding-secondary" bindtap="reject" disabled="{{busy}}">取消关联</button>

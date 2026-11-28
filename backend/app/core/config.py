@@ -92,6 +92,8 @@ class Settings(BaseSettings):
     # stable operator-chosen identifier for their shared Open Platform account.
     WECHAT_WEB_ENABLED: bool = False
     # Enable only after the miniprogram confirmation page is published/verified.
+    USER_MINI_BINDING_ENABLED: bool = False
+    USER_MINI_BINDING_CLIENT_READY: bool = False
     ADMIN_MINI_BINDING_ENABLED: bool = False
     ADMIN_MINI_BINDING_CLIENT_READY: bool = False
     WECHAT_WEB_APP_ID: str = ""

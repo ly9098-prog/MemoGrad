@@ -6,6 +6,7 @@ import { GithubMark } from "@/components/icons/github-mark";
 import { Input } from "@/components/ui/input";
 import { OtpInput } from "@/components/ui/otp-input";
 import { identityDescription, providerLabel } from "@/lib/account-format";
+import { UserMiniBinding } from "./user-mini-binding";
 import { PersonalCenter } from "./personal-center";
 import { learnerIdentity } from "./personal-center-model";
 import type { AccountSettingsController } from "./use-account-settings-controller";
@@ -158,6 +159,8 @@ export function AccountSettingsView({
             ) : (
               <form className="mt-3 space-y-3" onSubmit={verifyEmailStepUp}>
                 <OtpInput
+                  ariaLabel="当前邮箱验证码"
+                  theme="light"
                   id="step-up-code"
                   name="step-up-code"
                   value={stepUpCode}
@@ -208,16 +211,7 @@ export function AccountSettingsView({
                 </Button>
               ) : null}
             </div> : null}
-              {!wechatIdentity ? (
-              <div className="mt-4 border-t border-border pt-4">
-                <h3 className="flex items-center gap-2 text-sm font-medium"><MessageCircle className="h-4 w-4 text-muted-foreground" aria-hidden="true" />绑定微信账号</h3>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    {wechatEnabled ? "使用微信官方授权绑定。已有小程序学习记录？请先在小程序重新登录一次，再返回此处绑定；其他账号的记录不会自动合并。" : "微信网页绑定暂未开放，其他登录方式可正常使用。"}
-                  </p>
-                  <Button className="mt-3" type="button" variant="secondary" disabled={busy || !wechatEnabled}
-                    onClick={() => void startWechatAction("link")}>绑定微信账号</Button>
-              </div>
-            ) : null}
+            {!wechatIdentity ? <UserMiniBinding stepUpToken={stepUpToken} /> : null}
           </section>
 
           <section className={styles.settingsSection}>

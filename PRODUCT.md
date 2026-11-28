@@ -60,3 +60,7 @@ The established product name is MemoGrad. The miniprogram uses a calm mint and d
 ## Accessibility & Inclusion
 
 All interactive controls must be keyboard reachable and have visible focus states. Status cannot rely on color alone. Forms provide explicit labels, actionable errors, reduced-motion support, and mobile layouts suitable for one-handed use.
+
+## 2026-11-29：普通用户小程序关联
+
+允许用户在 Web 发起、验证已有身份并明确同意，在小程序证明微信身份后统一账号。以小程序原用户 ID 为主，迁移安全且不冲突的 Web 登录方式和学习记录；冲突、未知数据或在途任务阻止整次操作。禁止按邮箱等线索静默合并，不提供覆盖式合并。完成后旧会话撤销，Web 重新登录；解绑不恢复原 Web 账号。此显式流程替代历史“无自助合并”范围，管理账号关联仍是独立权限映射。
