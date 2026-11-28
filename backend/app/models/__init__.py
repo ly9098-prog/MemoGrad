@@ -116,6 +116,8 @@ from app.models.watermark_rule import WatermarkRule  # noqa: F401
 from app.models.worker_credential import WorkerCredential  # noqa: F401
 from app.models.wrong_question import WrongQuestion  # noqa: F401
 
+from app.models.user_mini_binding_request import UserMiniBindingRequest  # noqa: F401
+
 # Apply legacy-compatible names and register intentionally retained performance
 # indexes after every table has been loaded.
 from app.models.schema_contract import register_schema_contract

@@ -441,3 +441,22 @@ test('direct confirmation completed in background resumes bound state and role u
   assert.equal(f.renewals, 1)
   f.page.onUnload()
 })
+
+test('ordinary user preview requires explicit account unification consent before fresh WeChat proof', async () => {
+  const f = fixture({ post: async (url, data) => {
+    if (url.endsWith('/lookup')) return { ...structuredClone(preview), admin: null, kind: 'user', web_user: { name: 'Web用户' }, consent: '统一账号说明' }
+    return { ...structuredClone(preview), admin: null, kind: 'user', state: 'bound', status_token: 'c'.repeat(64) }
+  } })
+  f.page.onShow()
+  f.page.onCodeInput({ detail: { value: '234ABC' } })
+  await f.page.bind()
+  assert.equal(f.calls.length, 1)
+  assert.equal(f.wxLogins, 0)
+  assert.equal(f.page.data.request.kind, 'user')
+  await f.page.agree()
+  assert.equal(f.wxLogins, 1)
+  assert.equal(f.calls.filter(call => call.url.endsWith('/decision')).length, 1)
+  assert.equal(f.page.data.request.web_user.name, 'Web用户')
+  assert.equal(f.page.data.sessionUpdated, true)
+  f.page.onUnload()
+})

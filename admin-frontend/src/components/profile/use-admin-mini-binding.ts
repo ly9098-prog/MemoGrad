@@ -1,22 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 
 export type LearningAccount = { id: number; nickname: string };
 export type BindingRequest = {
   request_id: string; state: "pending" | "mini_confirmed" | "bound" | "cancelled" | "expired";
-  expires_at: string; account: LearningAccount | null; code?: string;
+  expires_at: string; status_token?: string; account: LearningAccount | null; code?: string;
 };
 type Status = { enabled: boolean; account: LearningAccount | null; request: BindingRequest | null };
-const API = "/auth/wechat-binding";
-const options = { scope: "admin", exposeErrorDetail: true, skipRefresh: true } as const;
+type BindingConfig = { api: string; scope: "admin" | "user"; receiptPolling?: boolean };
+const ADMIN: BindingConfig = { api: "/auth/wechat-binding", scope: "admin" };
+export const USER_MINI_BINDING: BindingConfig = { api: "/auth/mini-binding", scope: "user", receiptPolling: true };
 const message = (error: unknown) => error instanceof Error ? error.message : "操作未完成，请重试";
 export const activeRequest = (row: BindingRequest | null) => row?.state === "pending" || row?.state === "mini_confirmed";
 
 /** Credentials/code stay in component memory; polling belongs to this domain. */
-export function useAdminMiniBinding() {
+export function useMiniBinding(config: BindingConfig = ADMIN) {
+  const API = config.api;
+  const options = useMemo(() => ({ scope: config.scope, exposeErrorDetail: true, skipRefresh: true } as const), [config.scope]);
   const [status, setStatus] = useState<Status | null>(null);
   const [pending, setPending] = useState<BindingRequest | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,10 +38,11 @@ export function useAdminMiniBinding() {
       setStatus(result); setPending(result.request); setNow(Date.now());
     }).catch((cause) => { if (!controller.signal.aborted) setError(message(cause)); });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, API, options]);
 
   const id = pending?.request_id;
   const expiresAt = pending?.expires_at;
+  const statusToken = pending?.status_token;
   const active = activeRequest(pending);
   useEffect(() => {
     if (!id || !active || busy) return;
@@ -51,9 +55,10 @@ export function useAdminMiniBinding() {
       const controller = new AbortController();
       current = controller;
       try {
-        const row = await apiRequest<BindingRequest>(`${API}/requests/${id}`, { ...options, signal: controller.signal });
+        const row = await apiRequest<BindingRequest>(config.receiptPolling ? `${API}/status` : `${API}/requests/${id}`, { ...options, signal: controller.signal,
+          ...(config.receiptPolling ? { method: "POST", body: JSON.stringify({ request_id: id, status_token: statusToken }) } : {}) });
         if (stopped || controller.signal.aborted) return;
-        setPending((previous) => ({ ...row, code: previous?.code }));
+        setPending((previous) => ({ ...row, code: previous?.code, status_token: previous?.status_token }));
         if (row.state === "bound") setStatus((previous) => previous && ({ ...previous, account: row.account }));
         setError("");
         if (!activeRequest(row)) return;
@@ -73,7 +78,7 @@ export function useAdminMiniBinding() {
     timer = setTimeout(poll, delay);
     document.addEventListener("visibilitychange", visibility);
     return () => { stopped = true; clearTimeout(timer); current?.abort(); document.removeEventListener("visibilitychange", visibility); };
-  }, [id, expiresAt, active, busy]);
+  }, [id, expiresAt, active, busy, API, options, config.receiptPolling, statusToken]);
 
   useEffect(() => {
     if (!active) return;
@@ -81,7 +86,7 @@ export function useAdminMiniBinding() {
     return () => clearInterval(timer);
   }, [active]);
 
-  const act = useCallback(async (action: "start" | "complete" | "cancel" | "unlink", proof = "") => {
+  const act = useCallback(async (action: "start" | "complete" | "cancel" | "unlink", proof = "", startData: Record<string, unknown> = {}) => {
     if (inFlight.current) return false;
     inFlight.current = true;
     const controller = new AbortController(); mutation.current = controller;
@@ -89,7 +94,7 @@ export function useAdminMiniBinding() {
     try {
       const row = await apiRequest<BindingRequest>(action === "unlink" ? API : `${API}/${action}`, {
         ...options, method: action === "unlink" ? "DELETE" : "POST", signal: controller.signal,
-        body: JSON.stringify(action === "start" ? { captcha_ticket: proof }
+        body: JSON.stringify(action === "start" ? { captcha_ticket: proof, ...startData }
           : action === "unlink" ? { current_password: proof } : { request_id: id }),
       });
       if (controller.signal.aborted) return false;
@@ -111,9 +116,11 @@ export function useAdminMiniBinding() {
       inFlight.current = false;
       if (!controller.signal.aborted) setBusy(false);
     }
-  }, [id]);
+  }, [id, API, options]);
 
   const remaining = pending ? Math.max(0, Math.ceil((Date.parse(pending.expires_at) - now) / 1000)) : 0;
   return { status, pending, busy, error, notice, remaining, act,
     reload: () => { setError(""); setAttempt((previous) => previous + 1); } };
 }
+
+export function useAdminMiniBinding() { return useMiniBinding(ADMIN); }

@@ -37,11 +37,13 @@ class MiniBindingStatusView(BaseModel):
 
 
 class MiniBindingLookup(BaseModel):
+    supports_user_unification: bool = Field(default=False, strict=True)
     model_config = ConfigDict(extra="forbid")
     locator: str = Field(min_length=6, max_length=32, pattern=r"^[A-Za-z0-9 -]+$")
 
 
 class MiniBindingDecision(MiniBindingLookup):
+    consent_version: str | None = Field(default=None, max_length=32)
     code: str = Field(min_length=1, max_length=512)
     agree: bool = Field(strict=True)
 
@@ -58,6 +60,7 @@ class AdminWechatBindingStatus(BaseModel):
 
 
 class BindingRequestView(BaseModel):
+    kind: Literal["admin", "user"] = "admin"
     request_id: str
     state: Literal["pending", "mini_confirmed", "bound", "cancelled", "expired"]
     expires_at: str
@@ -75,12 +78,21 @@ class MiniAdminPreview(BaseModel):
     role: str
 
 
+class MiniWebPreview(BaseModel):
+    name: str
+
+
 class MiniBindingPreview(BindingRequestView):
-    admin: MiniAdminPreview
+    consent: str | None = None
+    web_user: MiniWebPreview | None = None
+    migration_records: int | None = None
+    admin: MiniAdminPreview | None = None
     status_token: str | None = None
 
 
 class MiniBindingCurrent(BaseModel):
+    user_binding_enabled: bool = False
+    user_bound: bool = False
     enabled: bool
     bound: bool
     active: bool

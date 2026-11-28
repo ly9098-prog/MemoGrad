@@ -33,6 +33,7 @@ from app.api.v1.study_hub import router as study_hub_router
 from app.api.v1.study_plan import router as study_plan_router
 from app.api.v1.study_report import router as study_report_router
 from app.api.v1.sync import router as sync_router
+from app.api.v1.user_mini_binding import router as user_mini_binding_router
 from app.api.v1.wrong_questions import router as wrong_questions_router
 from app.core.deployment_profile import is_restricted_environment
 
@@ -43,6 +44,7 @@ public_api_router.include_router(auth_email_router)
 public_api_router.include_router(auth_oauth_router)
 public_api_router.include_router(auth_wechat_web_router)
 public_api_router.include_router(mini_admin_binding_router)
+public_api_router.include_router(user_mini_binding_router)
 public_api_router.include_router(auth_password_router)
 public_api_router.include_router(questions_router)
 public_api_router.include_router(practice_router)
