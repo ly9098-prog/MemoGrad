@@ -78,6 +78,14 @@ def test_auth_delivery_validates_github_and_smtp_configuration(monkeypatch):
     assert any("SMTP_FROM_EMAIL" in item for item in errors)
 
 
+def test_auth_delivery_requires_valid_wechat_website_configuration_when_enabled(monkeypatch):
+    monkeypatch.setattr(settings, "WECHAT_WEB_ENABLED", True)
+    monkeypatch.setattr(settings, "WECHAT_WEB_APP_ID", "")
+    errors: list[str] = []
+    _check_auth_delivery(errors)
+    assert any("WECHAT_WEB_ENABLED" in item for item in errors)
+
+
 def test_auth_delivery_rejects_daily_limits_above_the_domain_pool(monkeypatch):
     monkeypatch.setattr(settings, "AUTH_EMAIL_ENABLED", False)
     monkeypatch.setattr(settings, "OTP_USER_IP_DAILY_LIMIT", 200)

@@ -37,7 +37,7 @@ function findForm(node: unknown): ReactElement<Record<string, unknown>> | undefi
   if (Array.isArray(node)) return node.map(findForm).find(Boolean);
   if (!isValidElement<Record<string, unknown>>(node)) return;
   if (node.type === "form") return node;
-  return findForm(node.props.children);
+  return findForm(node.props.children) ?? findForm(node.props.editor);
 }
 
 beforeEach(() => {
