@@ -28,9 +28,9 @@ for(const width of [375,320]) {
  },{markup,data});
  // WeChat image maps to img in the adapter; preserve selectors from shipped WXSS.
  await page.addStyleTag({content:style.replace(/\bimage\b/g,'img')});
- const metrics=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,codeCells:document.querySelectorAll('.binding-code-cell').length,primary:document.querySelector('.binding-primary,.profile-editor-apply')?.textContent,blankRatio:[...document.querySelectorAll('.binding-center > *')].reduce((sum,e)=>sum+e.getBoundingClientRect().height,0)/innerHeight}));
+ const metrics=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,codeCells:document.querySelectorAll('.binding-code-cell').length,primary:document.querySelector('.binding-primary,.profile-editor-apply')?.textContent,foregroundHeightRatio:[...document.querySelectorAll('.binding-center > *')].reduce((sum,e)=>sum+e.getBoundingClientRect().height,0)/innerHeight}));
  if(metrics.overflow)throw Error('horizontal overflow '+name+' '+width);
- if(name==='binding-entry'&&(metrics.codeCells!==6||metrics.blankRatio>.55))throw Error('six cells/negative space failed');
+ if(name==='binding-entry'&&(metrics.codeCells!==6||metrics.foregroundHeightRatio>.55))throw Error('six cells/negative space failed');
  await page.screenshot({path:inputs.out+'/'+name+'-'+width+'.png',fullPage:true});
  results.push({name,width,...metrics});
  }
