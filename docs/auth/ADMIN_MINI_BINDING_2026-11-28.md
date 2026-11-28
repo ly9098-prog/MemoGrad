@@ -145,3 +145,12 @@ Web 控制器位于 `admin-frontend/src/components/profile/use-admin-mini-bindin
 三个页面文件已定点同步 `D:\workspace\postgraduate-ai\miniprogram`，同步前均匹配原HEAD基线，SHA256逐个一致，无删除。开发者工具重新编译或重新生成预览后可见；此轮无Web/后端变更，无服务器重建，不清理构建缓存，未代发布小程序正式版。证据：`docs/auth/evidence/binding-1c-2026-11-28/`。Unslop参考来自 Damir Sokolovsky（@heydamir），CC BY 4.0。
 
 方案1C独立视觉复核结论：`ship`。复核者只读查看12张最终截图，7张必需截图有效；未发现需修复的参考保真或窄屏视觉问题，结论仅覆盖DOM布局。详见本轮evidence目录visual-review.md。
+
+
+### 微信原生按钮宽度与生产current404修复（2026-11-28）
+
+用户真实截图暴露先前DOM适配器没有微信原生button默认宽度规则。头像和关闭按钮宽度被放大，导致标题逐字竖排、底部按钮仅占一部分宽度。本次紧凑按钮指定size=mini，并为头像/关闭按钮提供更高优先级的width/min/max/flex约束；昵称及关联按钮按内容宽度，主按钮保持内容区满宽，同步提升disabled/active规则优先级。保留原生nickname input、资料保存和真实授权状态逻辑。微信button官方文档在线读取200，核对size/default/mini语义；浏览器检查后置已知button:not([size="mini"]){width:184px}默认规则，三种宽度都能复现旧标题区宽度0。
+
+验证：小程序相关82项通过，后端绑定55+滑块12+Sentry脱敏15共82项通过；320/375/430px共12组修复布局及3组旧版复现通过。独立视觉复核ship，限定带已知原生CSS的DOM视觉；不声称真微信运行时已验收。detector退出0/空输出、diff检查通过。两个页面文件已同步Windows且SHA256一致，无独立改动冲突、无删除。证据docs/auth/evidence/profile-native-current-fix-2026-11-28/。
+
+生产初查确认全局发布已为4b525475，但10个Web/后端绑定文件与21e78da8早期版本一致，mini路由无current/status，公网current404属真实发布回退。此次按当前生产全量源码摘要先备份后定点恢复10文件，保留最新学习分析发布、v31及全局版本标记，不执行旧整组镜像回退。恢复包含滑块发码、六位码、直接关联、状态读取和current，避免只补current让其他协议继续不匹配。生产备份目录/data/backups/binding-route-profile-repair-20261128/，后续验收记录另附。
