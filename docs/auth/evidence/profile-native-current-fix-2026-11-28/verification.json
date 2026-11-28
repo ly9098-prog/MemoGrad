@@ -1,0 +1,17 @@
+{
+  "miniprogram_regression_passed": 82,
+  "backend_binding_slider_sentry_passed": 82,
+  "layout_cases": {
+    "final": 12,
+    "baseline_reproductions": 3
+  },
+  "root_cause": "WeChat default button width selector overrode class-only width rules; compact buttons now size mini with stronger explicit width/flex rules",
+  "detector": {
+    "exit_code": 0,
+    "stdout": ""
+  },
+  "independent_visual_review": "ship",
+  "real_wechat_verified": false,
+  "windows_sync": "two files; SHA256 matches",
+  "diff_check": "passed"
+}
