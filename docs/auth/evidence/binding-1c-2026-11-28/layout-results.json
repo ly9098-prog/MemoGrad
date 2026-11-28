@@ -1,0 +1,800 @@
+{
+  "renderer": "Current WXML/WXSS via DOM adapter; not WeChat runtime",
+  "results": [
+    {
+      "name": "entry",
+      "width": 375,
+      "height": 700,
+      "overflow": false,
+      "codeCells": 6,
+      "cellWidths": [
+        41.828125,
+        41.84375,
+        41.828125,
+        41.84375,
+        41.828125,
+        41.828125
+      ],
+      "primary": "确认绑定",
+      "status": "待绑定 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 22,
+        "y": 197.953125,
+        "width": 331,
+        "height": 284.09375,
+        "bottom": 482.046875
+      },
+      "actions": {
+        "x": 22,
+        "y": 624,
+        "width": 331,
+        "height": 56,
+        "bottom": 680
+      },
+      "scrollHeight": 700,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "filled",
+      "width": 375,
+      "height": 700,
+      "overflow": false,
+      "codeCells": 6,
+      "cellWidths": [
+        41.828125,
+        41.84375,
+        41.828125,
+        41.84375,
+        41.828125,
+        41.828125
+      ],
+      "primary": "确认绑定",
+      "status": "待绑定 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 22,
+        "y": 197.953125,
+        "width": 331,
+        "height": 284.09375,
+        "bottom": 482.046875
+      },
+      "actions": {
+        "x": 22,
+        "y": 624,
+        "width": 331,
+        "height": 56,
+        "bottom": 680
+      },
+      "scrollHeight": 700,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "error",
+      "width": 375,
+      "height": 700,
+      "overflow": false,
+      "codeCells": 6,
+      "cellWidths": [
+        41.828125,
+        41.84375,
+        41.828125,
+        41.84375,
+        41.828125,
+        41.828125
+      ],
+      "primary": "确认绑定",
+      "status": "待绑定 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 22,
+        "y": 180.90625,
+        "width": 331,
+        "height": 318.1875,
+        "bottom": 499.09375
+      },
+      "actions": {
+        "x": 22,
+        "y": 624,
+        "width": 331,
+        "height": 56,
+        "bottom": 680
+      },
+      "scrollHeight": 700,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "bound",
+      "width": 375,
+      "height": 700,
+      "overflow": false,
+      "codeCells": 0,
+      "cellWidths": [],
+      "primary": "返回首页",
+      "status": "已关联 · Web 管理端\n    \n    已生效",
+      "card": {
+        "x": 22,
+        "y": 203.90625,
+        "width": 331,
+        "height": 272.1875,
+        "bottom": 476.09375
+      },
+      "actions": {
+        "x": 22,
+        "y": 624,
+        "width": 331,
+        "height": 56,
+        "bottom": 680
+      },
+      "scrollHeight": 700,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "pending",
+      "width": 375,
+      "height": 700,
+      "overflow": false,
+      "codeCells": 0,
+      "cellWidths": [],
+      "primary": "确认绑定",
+      "status": "待确认 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 22,
+        "y": 168.90625,
+        "width": 331,
+        "height": 294.1875,
+        "bottom": 463.09375
+      },
+      "actions": {
+        "x": 22,
+        "y": 576,
+        "width": 331,
+        "height": 104,
+        "bottom": 680
+      },
+      "scrollHeight": 700,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "expired",
+      "width": 375,
+      "height": 700,
+      "overflow": false,
+      "codeCells": 0,
+      "cellWidths": [],
+      "primary": "输入新的关联码",
+      "status": "已过期 · Web 管理端\n    \n    已失效",
+      "card": {
+        "x": 22,
+        "y": 252,
+        "width": 331,
+        "height": 176,
+        "bottom": 428
+      },
+      "actions": {
+        "x": 22,
+        "y": 624,
+        "width": 331,
+        "height": 56,
+        "bottom": 680
+      },
+      "scrollHeight": 700,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "cancelled",
+      "width": 375,
+      "height": 700,
+      "overflow": false,
+      "codeCells": 0,
+      "cellWidths": [],
+      "primary": "输入新的关联码",
+      "status": "已取消 · Web 管理端\n    \n    已失效",
+      "card": {
+        "x": 22,
+        "y": 252,
+        "width": 331,
+        "height": 176,
+        "bottom": 428
+      },
+      "actions": {
+        "x": 22,
+        "y": 624,
+        "width": 331,
+        "height": 56,
+        "bottom": 680
+      },
+      "scrollHeight": 700,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "mini-confirmed",
+      "width": 375,
+      "height": 700,
+      "overflow": false,
+      "codeCells": 0,
+      "cellWidths": [],
+      "status": "待 Web 确认 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 22,
+        "y": 196.90625,
+        "width": 331,
+        "height": 294.1875,
+        "bottom": 491.09375
+      },
+      "actions": {
+        "x": 22,
+        "y": 632,
+        "width": 331,
+        "height": 48,
+        "bottom": 680
+      },
+      "scrollHeight": 700,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "legacy",
+      "width": 375,
+      "height": 700,
+      "overflow": false,
+      "codeCells": 10,
+      "cellWidths": [
+        25.5,
+        25.5,
+        25.5,
+        25.5,
+        25.5,
+        25.5,
+        25.5,
+        25.5,
+        25.5,
+        25.5
+      ],
+      "primary": "确认绑定",
+      "status": "待绑定 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 22,
+        "y": 203.953125,
+        "width": 331,
+        "height": 272.09375,
+        "bottom": 476.046875
+      },
+      "actions": {
+        "x": 22,
+        "y": 624,
+        "width": 331,
+        "height": 56,
+        "bottom": 680
+      },
+      "scrollHeight": 700,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "entry",
+      "width": 320,
+      "height": 568,
+      "overflow": false,
+      "codeCells": 6,
+      "cellWidths": [
+        35.703125,
+        35.71875,
+        35.703125,
+        35.71875,
+        35.71875,
+        35.71875
+      ],
+      "primary": "确认绑定",
+      "status": "待绑定 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 18.765625,
+        "y": 154.140625,
+        "width": 282.46875,
+        "height": 242.625,
+        "bottom": 396.765625
+      },
+      "actions": {
+        "x": 18.765625,
+        "y": 503.15625,
+        "width": 282.46875,
+        "height": 47.78125,
+        "bottom": 550.9375
+      },
+      "scrollHeight": 568,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "filled",
+      "width": 320,
+      "height": 568,
+      "overflow": false,
+      "codeCells": 6,
+      "cellWidths": [
+        35.703125,
+        35.71875,
+        35.703125,
+        35.71875,
+        35.71875,
+        35.71875
+      ],
+      "primary": "确认绑定",
+      "status": "待绑定 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 18.765625,
+        "y": 154.140625,
+        "width": 282.46875,
+        "height": 242.625,
+        "bottom": 396.765625
+      },
+      "actions": {
+        "x": 18.765625,
+        "y": 503.15625,
+        "width": 282.46875,
+        "height": 47.78125,
+        "bottom": 550.9375
+      },
+      "scrollHeight": 568,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "error",
+      "width": 320,
+      "height": 568,
+      "overflow": false,
+      "codeCells": 6,
+      "cellWidths": [
+        35.703125,
+        35.71875,
+        35.703125,
+        35.71875,
+        35.71875,
+        35.71875
+      ],
+      "primary": "确认绑定",
+      "status": "待绑定 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 18.765625,
+        "y": 139.59375,
+        "width": 282.46875,
+        "height": 271.71875,
+        "bottom": 411.3125
+      },
+      "actions": {
+        "x": 18.765625,
+        "y": 503.15625,
+        "width": 282.46875,
+        "height": 47.78125,
+        "bottom": 550.9375
+      },
+      "scrollHeight": 568,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "bound",
+      "width": 320,
+      "height": 568,
+      "overflow": false,
+      "codeCells": 0,
+      "cellWidths": [],
+      "primary": "返回首页",
+      "status": "已关联 · Web 管理端\n    \n    已生效",
+      "card": {
+        "x": 18.765625,
+        "y": 159.21875,
+        "width": 282.46875,
+        "height": 232.46875,
+        "bottom": 391.6875
+      },
+      "actions": {
+        "x": 18.765625,
+        "y": 503.15625,
+        "width": 282.46875,
+        "height": 47.78125,
+        "bottom": 550.9375
+      },
+      "scrollHeight": 568,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "pending",
+      "width": 320,
+      "height": 568,
+      "overflow": false,
+      "codeCells": 0,
+      "cellWidths": [],
+      "primary": "确认绑定",
+      "status": "待确认 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 18.765625,
+        "y": 129.34375,
+        "width": 282.46875,
+        "height": 251.28125,
+        "bottom": 380.625
+      },
+      "actions": {
+        "x": 18.765625,
+        "y": 462.21875,
+        "width": 282.46875,
+        "height": 88.71875,
+        "bottom": 550.9375
+      },
+      "scrollHeight": 568,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "expired",
+      "width": 320,
+      "height": 568,
+      "overflow": false,
+      "codeCells": 0,
+      "cellWidths": [],
+      "primary": "输入新的关联码",
+      "status": "已过期 · Web 管理端\n    \n    已失效",
+      "card": {
+        "x": 18.765625,
+        "y": 200.25,
+        "width": 282.46875,
+        "height": 150.40625,
+        "bottom": 350.65625
+      },
+      "actions": {
+        "x": 18.765625,
+        "y": 503.15625,
+        "width": 282.46875,
+        "height": 47.78125,
+        "bottom": 550.9375
+      },
+      "scrollHeight": 568,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "cancelled",
+      "width": 320,
+      "height": 568,
+      "overflow": false,
+      "codeCells": 0,
+      "cellWidths": [],
+      "primary": "输入新的关联码",
+      "status": "已取消 · Web 管理端\n    \n    已失效",
+      "card": {
+        "x": 18.765625,
+        "y": 200.25,
+        "width": 282.46875,
+        "height": 150.40625,
+        "bottom": 350.65625
+      },
+      "actions": {
+        "x": 18.765625,
+        "y": 503.15625,
+        "width": 282.46875,
+        "height": 47.78125,
+        "bottom": 550.9375
+      },
+      "scrollHeight": 568,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "mini-confirmed",
+      "width": 320,
+      "height": 568,
+      "overflow": false,
+      "codeCells": 0,
+      "cellWidths": [],
+      "status": "待 Web 确认 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 18.765625,
+        "y": 153.234375,
+        "width": 282.46875,
+        "height": 251.28125,
+        "bottom": 404.515625
+      },
+      "actions": {
+        "x": 18.765625,
+        "y": 510,
+        "width": 282.46875,
+        "height": 40.9375,
+        "bottom": 550.9375
+      },
+      "scrollHeight": 568,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "legacy",
+      "width": 320,
+      "height": 568,
+      "overflow": false,
+      "codeCells": 10,
+      "cellWidths": [
+        21.765625,
+        21.78125,
+        21.765625,
+        21.78125,
+        21.765625,
+        21.765625,
+        21.765625,
+        21.765625,
+        21.765625,
+        21.765625
+      ],
+      "primary": "确认绑定",
+      "status": "待绑定 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 18.765625,
+        "y": 159.265625,
+        "width": 282.46875,
+        "height": 232.375,
+        "bottom": 391.640625
+      },
+      "actions": {
+        "x": 18.765625,
+        "y": 503.15625,
+        "width": 282.46875,
+        "height": 47.78125,
+        "bottom": 550.9375
+      },
+      "scrollHeight": 568,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "entry",
+      "width": 375,
+      "height": 430,
+      "overflow": false,
+      "codeCells": 6,
+      "cellWidths": [
+        41.828125,
+        41.84375,
+        41.828125,
+        41.84375,
+        41.828125,
+        41.828125
+      ],
+      "primary": "确认绑定",
+      "status": "待绑定 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 22,
+        "y": 82.953125,
+        "width": 331,
+        "height": 244.09375,
+        "bottom": 327.046875
+      },
+      "actions": {
+        "x": 22,
+        "y": 354,
+        "width": 331,
+        "height": 56,
+        "bottom": 410
+      },
+      "scrollHeight": 430,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "filled",
+      "width": 375,
+      "height": 430,
+      "overflow": false,
+      "codeCells": 6,
+      "cellWidths": [
+        41.828125,
+        41.84375,
+        41.828125,
+        41.84375,
+        41.828125,
+        41.828125
+      ],
+      "primary": "确认绑定",
+      "status": "待绑定 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 22,
+        "y": 82.953125,
+        "width": 331,
+        "height": 244.09375,
+        "bottom": 327.046875
+      },
+      "actions": {
+        "x": 22,
+        "y": 354,
+        "width": 331,
+        "height": 56,
+        "bottom": 410
+      },
+      "scrollHeight": 430,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "error",
+      "width": 375,
+      "height": 430,
+      "overflow": false,
+      "codeCells": 6,
+      "cellWidths": [
+        41.828125,
+        41.84375,
+        41.828125,
+        41.84375,
+        41.828125,
+        41.828125
+      ],
+      "primary": "确认绑定",
+      "status": "待绑定 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 22,
+        "y": 76,
+        "width": 331,
+        "height": 278.1875,
+        "bottom": 354.1875
+      },
+      "actions": {
+        "x": 22,
+        "y": 374.1875,
+        "width": 331,
+        "height": 56,
+        "bottom": 430.1875
+      },
+      "scrollHeight": 450,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "bound",
+      "width": 375,
+      "height": 430,
+      "overflow": false,
+      "codeCells": 0,
+      "cellWidths": [],
+      "primary": "返回首页",
+      "status": "已关联 · Web 管理端\n    \n    已生效",
+      "card": {
+        "x": 22,
+        "y": 84.90625,
+        "width": 331,
+        "height": 240.1875,
+        "bottom": 325.09375
+      },
+      "actions": {
+        "x": 22,
+        "y": 354,
+        "width": 331,
+        "height": 56,
+        "bottom": 410
+      },
+      "scrollHeight": 430,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "pending",
+      "width": 375,
+      "height": 430,
+      "overflow": false,
+      "codeCells": 0,
+      "cellWidths": [],
+      "primary": "确认绑定",
+      "status": "待确认 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 22,
+        "y": 76,
+        "width": 331,
+        "height": 262.1875,
+        "bottom": 338.1875
+      },
+      "actions": {
+        "x": 22,
+        "y": 358.1875,
+        "width": 331,
+        "height": 104,
+        "bottom": 462.1875
+      },
+      "scrollHeight": 482,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "expired",
+      "width": 375,
+      "height": 430,
+      "overflow": false,
+      "codeCells": 0,
+      "cellWidths": [],
+      "primary": "输入新的关联码",
+      "status": "已过期 · Web 管理端\n    \n    已失效",
+      "card": {
+        "x": 22,
+        "y": 133,
+        "width": 331,
+        "height": 144,
+        "bottom": 277
+      },
+      "actions": {
+        "x": 22,
+        "y": 354,
+        "width": 331,
+        "height": 56,
+        "bottom": 410
+      },
+      "scrollHeight": 430,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "cancelled",
+      "width": 375,
+      "height": 430,
+      "overflow": false,
+      "codeCells": 0,
+      "cellWidths": [],
+      "primary": "输入新的关联码",
+      "status": "已取消 · Web 管理端\n    \n    已失效",
+      "card": {
+        "x": 22,
+        "y": 133,
+        "width": 331,
+        "height": 144,
+        "bottom": 277
+      },
+      "actions": {
+        "x": 22,
+        "y": 354,
+        "width": 331,
+        "height": 56,
+        "bottom": 410
+      },
+      "scrollHeight": 430,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "mini-confirmed",
+      "width": 375,
+      "height": 430,
+      "overflow": false,
+      "codeCells": 0,
+      "cellWidths": [],
+      "status": "待 Web 确认 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 22,
+        "y": 77.90625,
+        "width": 331,
+        "height": 262.1875,
+        "bottom": 340.09375
+      },
+      "actions": {
+        "x": 22,
+        "y": 362,
+        "width": 331,
+        "height": 48,
+        "bottom": 410
+      },
+      "scrollHeight": 430,
+      "background": "rgb(239, 245, 242)"
+    },
+    {
+      "name": "legacy",
+      "width": 375,
+      "height": 430,
+      "overflow": false,
+      "codeCells": 10,
+      "cellWidths": [
+        25.5,
+        25.5,
+        25.5,
+        25.5,
+        25.5,
+        25.5,
+        25.5,
+        25.5,
+        25.5,
+        25.5
+      ],
+      "primary": "确认绑定",
+      "status": "待绑定 · Web 管理端\n    \n    单次有效",
+      "card": {
+        "x": 22,
+        "y": 88.953125,
+        "width": 331,
+        "height": 232.09375,
+        "bottom": 321.046875
+      },
+      "actions": {
+        "x": 22,
+        "y": 354,
+        "width": 331,
+        "height": 56,
+        "bottom": 410
+      },
+      "scrollHeight": 430,
+      "background": "rgb(239, 245, 242)"
+    }
+  ]
+}
