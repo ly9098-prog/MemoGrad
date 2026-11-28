@@ -3,6 +3,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SliderCaptcha } from "@/components/security/slider-captcha";
 import { ProfileRow, ProfileRows, ProfileSection } from "./personal-center";
 import { activeRequest, useAdminMiniBinding } from "./use-admin-mini-binding";
 import styles from "./profile.module.css";
@@ -11,6 +12,7 @@ export function AdminWechatBinding() {
   const { status, pending, busy, error, notice, remaining, act, reload } = useAdminMiniBinding();
   const [editing, setEditing] = useState(false);
   const [password, setPassword] = useState("");
+  const [copied, setCopied] = useState(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
   const waiting = activeRequest(pending);
   const confirmed = pending?.state === "mini_confirmed";
@@ -18,9 +20,22 @@ export function AdminWechatBinding() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const done = await act(status?.account ? "unlink" : "start", password);
+    const done = await act("unlink", password);
     setPassword("");
     if (done) setEditing(false);
+  }
+
+  async function verified(ticket: string) {
+    setEditing(false);
+    await act("start", ticket);
+  }
+
+  async function copyCode() {
+    if (!pending?.code) return;
+    try {
+      await navigator.clipboard.writeText(pending.code);
+      setCopied(true);
+    } catch { setCopied(false); }
   }
 
   return <ProfileSection id="wechat" title="微信小程序账号" description="关联已有学习账号，在小程序使用对应的管理员身份。">
@@ -29,41 +44,47 @@ export function AdminWechatBinding() {
         <ProfileRows><ProfileRow label="关联状态"><div className={styles.valueWithAction}>
           <span>{status.account ? `${status.account.nickname} · 学习账号 #${status.account.id}` : "尚未关联微信小程序账号"}</span>
           {!waiting && !editing ? <Button type="button" variant="secondary" disabled={busy || (!status.account && !status.enabled)}
-            onClick={() => setEditing(true)}>{status.account ? "解除关联" : "绑定微信"}</Button> : null}
+            onClick={() => { setEditing(true); setCopied(false); }}>{status.account ? "解除关联" : "绑定微信"}</Button> : null}
         </div></ProfileRow></ProfileRows>
         {!status.enabled ? <p className={styles.paneDescription}>小程序关联确认暂未开放，支持此功能的版本发布后即可使用。已有的关联仍可解除。</p> : null}
-        <p className={styles.paneDescription}>一对一关联，学习记录保留在原账号。关联后，小程序获得当前管理员角色对应的权限，旧学习会话会退出登录。只确认你本人的账号。</p>
+        <p className={styles.paneDescription}>关联本人的学习账号，即可在小程序使用当前管理员权限，学习记录保留。</p>
         {waiting ? <div className={styles.bindingRequest}>
           <p role="status">{confirmed ? "小程序已同意，请核对学习账号" : "等待小程序确认"}</p>
           {!confirmed && pending?.code ? <>
             <p className={styles.paneDescription}>打开小程序，点击首页头像 →「关联 Web 管理账号」，输入关联码：</p>
-            <output aria-label="一次性关联码" className={styles.bindingCode}>{pending.code}</output>
+            <div className={styles.bindingCodeRow}>
+              <output aria-label="一次性关联码" className={styles.bindingCode}>{pending.code.slice(0, 5)} {pending.code.slice(5)}</output>
+              <Button type="button" variant="secondary" onClick={() => void copyCode()}>{copied ? "已复制" : "复制关联码"}</Button>
+            </div>
           </> : null}
-          {!confirmed && !pending?.code ? <p className={styles.paneDescription}>已恢复当前请求。关联码仅在生成时展示；如未保存，请取消后重新验证密码生成。</p> : null}
+          {!confirmed && !pending?.code ? <p className={styles.paneDescription}>已恢复当前请求。如未保存关联码，请取消后重新生成。</p> : null}
           {confirmed && pending?.account ? <p className={styles.bindingTarget}>
             <strong>{pending.account.nickname}</strong><span>学习账号 #{pending.account.id}</span>
           </p> : null}
           <p className={styles.paneDescription}>{remaining > 0
             ? `剩余 ${Math.floor(remaining / 60)} 分 ${String(remaining % 60).padStart(2, "0")} 秒`
-            : "请求已到期，请取消后重新生成。"}。小程序同意后，还需在此页完成最终确认。</p>
+            : "请求已到期，请取消后重新生成"}。小程序结果将自动同步。</p>
           <div className={styles.formActions}>
             {confirmed ? <Button type="button" disabled={busy || remaining === 0} onClick={() => void act("complete")}>确认关联此账号</Button> : null}
             <Button type="button" variant="secondary" disabled={busy} onClick={() => void act("cancel")}>取消本次请求</Button>
           </div>
         </div> : null}
         {pending?.state === "cancelled" || pending?.state === "expired" ? <p className={styles.formStatus} role="status">
-          {pending.state === "expired" ? "请求已过期" : "本次请求已取消"}，可重新验证密码生成关联码。
+          {pending.state === "expired" ? "请求已过期" : "本次请求已取消"}，可重新滑块验证生成关联码。
         </p> : null}
-        {editing && !waiting ? <form onSubmit={submit} className={styles.securityForm}>
-          <p className={styles.paneDescription}>{status.account
-            ? "解除后，小程序不再通过此关联获得管理员身份。微信登录、账号和学习记录会保留。"
-            : "验证当前管理端密码后，生成有效期为 5 分钟的关联码。请在小程序明确同意，再返回此页确认。"}</p>
+        {editing && !waiting && !status.account ? <div className={styles.bindingRequest}>
+          <p className={styles.paneDescription}>完成滑块验证，即可生成 5 分钟内有效的关联码</p>
+          <SliderCaptcha purpose="bindmini" email="" scope="admin" endpointBase="/auth/wechat-binding/captcha/slider"
+            onVerified={(ticket) => void verified(ticket)} onCancel={() => setEditing(false)} />
+        </div> : null}
+        {editing && !waiting && status.account ? <form onSubmit={submit} className={styles.securityForm}>
+          <p className={styles.paneDescription}>解除后，小程序不再通过此关联获得管理员身份。微信登录、账号和学习记录会保留。</p>
           <label htmlFor="admin-mini-password">当前管理端密码
             <Input id="admin-mini-password" type="password" autoComplete="current-password" required maxLength={128}
               disabled={busy} value={password} onChange={(event) => setPassword(event.target.value)} className={styles.textInput} />
           </label>
           <div className={styles.formActions}>
-            <Button type="submit" disabled={busy} className={styles.actionButton}>{busy ? "正在处理…" : status.account ? "验证并解除关联" : "验证并生成关联码"}</Button>
+            <Button type="submit" disabled={busy} className={styles.actionButton}>{busy ? "正在处理…" : "验证并解除关联"}</Button>
             <Button type="button" variant="secondary" disabled={busy} onClick={() => { setEditing(false); setPassword(""); }}>取消</Button>
           </div>
         </form> : null}

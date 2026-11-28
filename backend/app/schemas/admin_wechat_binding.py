@@ -21,6 +21,21 @@ class AdminBindingRequest(BaseModel):
     request_id: str = Field(pattern=r"^[a-f0-9]{32}$")
 
 
+class AdminBindingStart(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    captcha_ticket: str = Field(min_length=32, max_length=64)
+
+
+class MiniBindingStatusRequest(AdminBindingRequest):
+    status_token: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class MiniBindingStatusView(BaseModel):
+    request_id: str
+    state: Literal["pending", "mini_confirmed", "bound", "cancelled", "expired"]
+    expires_at: str
+
+
 class MiniBindingLookup(BaseModel):
     model_config = ConfigDict(extra="forbid")
     locator: str = Field(min_length=10, max_length=32, pattern=r"^[A-Za-z0-9 -]+$")
@@ -62,3 +77,8 @@ class MiniAdminPreview(BaseModel):
 
 class MiniBindingPreview(BindingRequestView):
     admin: MiniAdminPreview
+    status_token: str | None = None
+
+
+class MiniBindingDecisionView(BindingRequestView):
+    status_token: str | None = None

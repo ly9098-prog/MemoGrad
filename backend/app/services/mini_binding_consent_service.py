@@ -16,6 +16,7 @@ from app.services import admin_wechat_authorization as authorization
 from app.services import admin_wechat_binding_service as binding
 from app.services import identity_service, user_service
 from app.services.mini_binding_identity_service import mini_identity
+from app.services.mini_binding_status_service import receipt
 
 
 async def preview(db: AsyncSession, user: User, locator: str) -> dict:
@@ -38,6 +39,7 @@ async def preview(db: AsyncSession, user: User, locator: str) -> dict:
             "role": role.display_name,
         },
         "account": binding.account_summary(user),
+        "status_token": receipt(row) if row.user_id == user.id else None,
     }
 
 
@@ -80,4 +82,4 @@ async def decide(
     }
     row.state, row.confirmed_at = "mini_confirmed", utcnow()
     await db.commit()
-    return flow.summary(row)
+    return {**flow.summary(row), "status_token": receipt(row)}
