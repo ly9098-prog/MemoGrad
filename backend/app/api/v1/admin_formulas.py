@@ -10,7 +10,6 @@ from app.core.admin_security import require_permissions
 from app.core.database import get_db
 from app.core.runtime_paths import API_ADMIN_V1_PREFIX
 from app.core.time_utils import serialize_utc_datetime, utcnow
-from app.models.admin import AuditLog
 from app.models.formula import (
     FormulaCard,
     FormulaCardTag,
@@ -36,6 +35,7 @@ from app.schemas.formula import (
     GraphConfirmRequest,
     GraphSpec,
 )
+from app.services.admin_audit_service import write_admin_audit
 from app.services.formula_graph_asset_service import (
     MAX_IMAGE_SIZE,
     choose_effective_graph_asset,
@@ -75,20 +75,15 @@ async def _log_audit(
     detail: dict | None = None,
     severity: str = "normal",
 ):
-    ip = request.client.host if request.client else "-"
-    db.add(
-        AuditLog(
-            operator_id=admin.id,
-            operator_name=admin.username,
-            action=action,
-            resource_type=resource_type,
-            resource_id=resource_id,
-            severity=severity,
-            detail=detail,
-            ip=ip,
-            user_agent=request.headers.get("user-agent", "-")[:256],
-            status="success",
-        )
+    await write_admin_audit(
+        db,
+        admin,
+        action,
+        resource_type,
+        resource_id,
+        severity=severity,
+        detail=detail,
+        request=request,
     )
 
 

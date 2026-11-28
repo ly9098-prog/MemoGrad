@@ -56,7 +56,6 @@ async def status(
     db: AsyncSession = Depends(get_db),
 ):
     await flow.rate_limit(request, "poll", f"admin:{principal.id}")
-    user = await binding.bound_account(db, principal.id)
     row = await db.scalar(
         select(AdminMiniBindingRequest)
         .where(
@@ -74,6 +73,9 @@ async def status(
         except HTTPException as error:
             if error.status_code != 401:
                 raise
+    # Waiting for the request lock may allow a concurrent completion to commit.
+    # Read the association afterwards so account and terminal state agree.
+    user = await binding.bound_account(db, principal.id)
     return {
         "enabled": flow.available(),
         "account": binding.account_summary(user) if user else None,
