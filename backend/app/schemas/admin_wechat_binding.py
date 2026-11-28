@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import ConfigDict, Field, field_validator
 
 from app.schemas.admin_auth import _bcrypt_bytes
@@ -14,9 +16,19 @@ class AdminBindingPassword(BaseModel):
         return _bcrypt_bytes(value)
 
 
-class AdminBindingProof(BaseModel):
+class AdminBindingRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    proof: str = Field(pattern=r"^[a-f0-9]{32}$")
+    request_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class MiniBindingLookup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    locator: str = Field(min_length=10, max_length=32, pattern=r"^[A-Za-z0-9 -]+$")
+
+
+class MiniBindingDecision(MiniBindingLookup):
+    code: str = Field(min_length=1, max_length=512)
+    agree: bool = Field(strict=True)
 
 
 class BoundLearningAccount(BaseModel):
@@ -27,3 +39,26 @@ class BoundLearningAccount(BaseModel):
 class AdminWechatBindingStatus(BaseModel):
     enabled: bool
     account: BoundLearningAccount | None
+    request: "BindingRequestView | None" = None
+
+
+class BindingRequestView(BaseModel):
+    request_id: str
+    state: Literal["pending", "mini_confirmed", "bound", "cancelled", "expired"]
+    expires_at: str
+    account: BoundLearningAccount | None
+
+
+class BindingStartView(BindingRequestView):
+    code: str
+    qr_code: str | None = None
+
+
+class MiniAdminPreview(BaseModel):
+    name: str
+    username: str
+    role: str
+
+
+class MiniBindingPreview(BindingRequestView):
+    admin: MiniAdminPreview

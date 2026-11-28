@@ -85,7 +85,7 @@ test('login redirects directly to resolved target only after auth and consent su
   assert.equal(harness.completeCount, 1)
 })
 
-test('mini-program account binding and email login entry points are removed', () => {
+test('legacy general-account binding and email login entry points remain removed', () => {
   const appConfig = require('../app.json')
   const pages = appConfig.pages.concat((appConfig.subPackages || []).flatMap(
     group => group.pages.map(page => `${group.root}/${page}`),

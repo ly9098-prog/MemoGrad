@@ -1,0 +1,34 @@
+<view class="binding-page">
+  <text class="binding-title">关联 Web 管理账号</text>
+  <text class="binding-intro">将你的小程序学习账号与本人的 Web 管理账号关联。请勿确认他人发来的请求。</text>
+
+  <view wx:if="{{!request}}" class="binding-entry">
+    <label for="binding-code">Web 一次性关联码</label>
+    <input id="binding-code" class="binding-input" value="{{code}}" bindinput="onCodeInput" maxlength="11" placeholder="输入 10 位关联码" disabled="{{busy}}" confirm-type="done" bindconfirm="lookup" />
+    <text class="binding-note">在 Web 个人中心点击「绑定微信」，验证密码后获取。</text>
+    <button class="binding-primary" bindtap="lookup" disabled="{{busy}}" loading="{{busy}}">{{loggedIn ? '查看关联请求' : '微信登录后查看'}}</button>
+  </view>
+
+  <view wx:else class="binding-details">
+    <view class="binding-row"><text>当前学习账号</text><text class="binding-value">{{request.account.nickname}} · #{{request.account.id}}</text></view>
+    <view class="binding-row"><text>待关联管理账号</text><text class="binding-value">{{request.admin.name}}（{{request.admin.username}}）</text></view>
+    <view class="binding-row"><text>管理员角色</text><text class="binding-value">{{request.admin.role}}</text></view>
+    <text class="binding-notice">关联后，此学习账号可在小程序使用上述管理员角色对应的权限。原学习数据保留，旧学习会话会退出，请重新登录更新角色。</text>
+    <block wx:if="{{request.state === 'pending' || request.state === 'mini_confirmed'}}">
+      <text class="binding-note">有效期剩余 {{remaining}}。小程序同意后，仍需原 Web 会话最终确认。</text>
+      <checkbox-group wx:if="{{request.state === 'pending'}}" bindchange="onAcknowledge">
+        <label class="binding-consent"><checkbox value="self" checked="{{acknowledged}}" color="#245744" />我已核对双方账号，确认均为本人使用。</label>
+      </checkbox-group>
+      <button wx:if="{{request.state === 'pending'}}" class="binding-primary" bindtap="agree" disabled="{{busy || !acknowledged || remaining === '已到期'}}" loading="{{busy}}">同意关联，等待 Web 确认</button>
+      <button wx:if="{{request.state === 'mini_confirmed'}}" class="binding-primary" bindtap="lookup" disabled="{{busy}}">查看 Web 确认结果</button>
+      <button class="binding-secondary" bindtap="reject" disabled="{{busy}}">{{request.state === 'mini_confirmed' ? '撤销本次同意' : '拒绝本次关联'}}</button>
+    </block>
+    <text wx:elif="{{request.state === 'bound'}}" class="binding-result">本次请求已完成，请重新登录查看当前角色与权限。</text>
+    <text wx:else class="binding-result">{{request.state === 'expired' ? '关联请求已过期' : '关联请求已取消'}}，请在 Web 重新生成。</text>
+    <text wx:if="{{result}}" class="binding-result">{{result}}</text>
+    <button wx:if="{{request.state === 'bound' || request.state === 'cancelled' || request.state === 'expired' || remaining === '已到期'}}" class="binding-secondary" bindtap="reset">输入新的关联码</button>
+  </view>
+  <text wx:if="{{error}}" class="binding-error" role="alert">{{error}}</text>
+  <button wx:if="{{needsLogin && loggedIn}}" class="binding-primary" bindtap="relogin" disabled="{{busy}}">重新微信登录后核对账号</button>
+  <button wx:if="{{!loggedIn && request}}" class="binding-primary" bindtap="login">微信登录后查看结果</button>
+</view>

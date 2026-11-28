@@ -686,6 +686,8 @@ jobs:
             tests/test_api/test_auth_session.py \
             tests/test_api/test_identity_flows.py \
             tests/test_api/test_wechat_web_auth.py \
+            tests/test_api/test_admin_wechat_binding.py \
+            tests/test_services/test_admin_mini_binding_migration.py \
             tests/test_services/test_wechat_union_service.py \
             tests/test_services/test_wechat_union_migration.py \
             tests/test_api/test_admin_auth.py \

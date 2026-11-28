@@ -376,6 +376,7 @@
         <text wx:elif="{{profileNickname}}">昵称已设置，选择头像后自动保存</text>
         <text wx:else>头像和昵称完成后自动保存</text>
       </view>
+      <button class="profile-admin-binding" bindtap="openAdminBinding" disabled="{{profileSaving}}">关联 Web 管理账号</button>
     </view>
   </motion-sheet>
 
