@@ -154,3 +154,9 @@ Web 控制器位于 `admin-frontend/src/components/profile/use-admin-mini-bindin
 验证：小程序相关82项通过，后端绑定55+滑块12+Sentry脱敏15共82项通过；320/375/430px共12组修复布局及3组旧版复现通过。独立视觉复核ship，限定带已知原生CSS的DOM视觉；不声称真微信运行时已验收。detector退出0/空输出、diff检查通过。两个页面文件已同步Windows且SHA256一致，无独立改动冲突、无删除。证据docs/auth/evidence/profile-native-current-fix-2026-11-28/。
 
 生产初查确认全局发布已为4b525475，但10个Web/后端绑定文件与21e78da8早期版本一致，mini路由无current/status，公网current404属真实发布回退。此次按当前生产全量源码摘要先备份后定点恢复10文件，保留最新学习分析发布、v31及全局版本标记，不执行旧整组镜像回退。恢复包含滑块发码、六位码、直接关联、状态读取和current，避免只补current让其他协议继续不匹配。生产备份目录/data/backups/binding-route-profile-repair-20261128/，后续验收记录另附。
+
+生产恢复验收完成（2026-11-28 23:41，Asia/Shanghai）：10个绑定源码恢复至5ccae6fd行为，五个应用服务新镜像运行，八个业务容器正常/restart0，app/PG/Redis healthy。有效登录凭据current200/no-store，匿名current401；Web状态/滑块200，无效票据400、旧密码体422、无效只读凭证404，六位码生成器通过；未创建绑定关系或绑定请求。两站BUILD_ID s3J2Ee_Ch_AhswTBM7g9j，48条既有路由全保留；两站各172个本轮替换前静态文件公网200且SHA256一致，新引用27/26个资源全200。
+
+1645个生产源码/受保护配置摘要核对通过：只有计划10文件变化；独立学习分析运行24文件按本轮4b525475基线及旧镜像核验一致。旧7a79807e验收清单的摘要已被后续4b525475修改，最初旧摘要断言失败后改为正确部署前基线核验，未覆盖学习分析文件。数据库保持v31，无迁移，全局.deploy-revision保持4b525475；恢复绑定内容的精确SHA256写入生产.binding-release-manifest.json和本轮证据，后续发布应将此清单纳入完整性核对，避免旧工作区覆盖已上线绑定功能。
+
+保留构建缓存、数据库/Redis与源码/镜像备份，未删除卷。23MiB dump目录可读，本轮不声称再次完整恢复；回退脚本语法通过并有版本/镜像/文件守卫，未执行。备份/data/backups/binding-route-profile-repair-20261128/。静态合并初次使用隔离buildx读取本地镜像失败，改用default构建器成功；编译仍复用受限pa-rounded-bounded和缓存，无清理。原生弹层修复提交361f4037，Windows两个文件摘要一致；正式小程序未代发布，真实微信原生编译、键盘和绑定闭环仍需用户在新编译版本验收。
