@@ -55,7 +55,7 @@ describe("Web identity management", () => {
     expect(markup).toContain('title="至少需要保留一种登录方式，请先连接其他方式"');
     expect(markup).toContain("唯一登录方式，暂不可移除");
     expect(markup).not.toContain("至少需要保留一种登录方式。</p>");
-    expect(markup.match(/>解绑<\/button>/g)).toHaveLength(1);
+    expect(markup.match(/>解除微信登录<\/button>/g)).toHaveLength(1);
     expect(markup).not.toContain("绑定微信账号");
   });
 

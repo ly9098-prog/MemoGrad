@@ -19,10 +19,18 @@ from sqlalchemy import (
 
 from app.core.cache import cache
 from app.core.orm_base import Base
+from app.models.user import User
+from app.models.user_auth import UserDetachedWechatIdentity
+from app.models.user_mini_binding_request import UserMiniBindingRequest
 
 # Security/audit/consent history remains attributed to the original actor.
 RETAIN = frozenset(
-    {"refresh_tokens", "user_consent_acceptances", "user_mini_binding_requests"}
+    {
+        "refresh_tokens",
+        "user_consent_acceptances",
+        "user_mini_binding_requests",
+        "user_detached_wechat_identities",
+    }
 )
 MOVE = frozenset(
     {
@@ -54,14 +62,53 @@ MOVE = frozenset(
 )
 
 
-def conflict(message="两端存在重叠的学习状态，暂不能安全统一，请保留原账号并联系支持"):
-    raise HTTPException(409, message)
+def conflict(
+    message="两端存在重叠的学习状态，暂不能安全统一，请保留原账号并联系支持",
+    code="ACCOUNT_MERGE_CONFLICT",
+):
+    raise HTTPException(409, {"error_code": code, "message": message})
+
+
+async def require_movable_source(db, source_id: int, target_id: int | None = None):
+    """A learning owner must never become a transport for previously merged data.
+
+    Durable successful requests cover existing releases without a data backfill.
+    Registration origin also protects mini owners which have never merged.
+    Callers hold the same user lock as identity removal and finalization.
+    """
+    if source_id == target_id:
+        return
+    source = await db.get(User, source_id)
+    previous = await db.scalar(
+        select(UserMiniBindingRequest.id)
+        .where(
+            UserMiniBindingRequest.user_id == source_id,
+            UserMiniBindingRequest.state == "bound",
+        )
+        .limit(1)
+    )
+    detached = await db.scalar(
+        select(UserDetachedWechatIdentity.id)
+        .where(UserDetachedWechatIdentity.user_id == source_id)
+        .limit(1)
+    )
+    if (
+        source is None
+        or source.registration_source == "miniprogram"
+        or previous
+        or detached
+    ):
+        conflict(
+            "此账号已有小程序学习归属，不能将历史记录迁往其他微信账号。解绑不会拆分记录，请保留当前账号或联系支持",
+            "ACCOUNT_REMERGE_FORBIDDEN",
+        )
 
 
 async def plan(db, source_id: int, target_id: int) -> dict[str, int]:
     """Read all registered ownership columns; fail closed for unreviewed domains."""
     if source_id == target_id:
         return {}
+    await require_movable_source(db, source_id, target_id)
     tables = Base.metadata.tables
     counts = {}
     # Target ID remains stable, but an in-flight projection can create state
@@ -85,7 +132,7 @@ async def plan(db, source_id: int, target_id: int) -> dict[str, int]:
                 .where(table.c[column] == target_id, condition(table))
                 .limit(1)
             ):
-                conflict("小程序记录正在同步，请稍后再关联")
+                conflict("小程序记录正在同步，请稍后再关联", "ACCOUNT_SYNC_PENDING")
     for table in tables.values():
         if table.name == "users":
             continue
@@ -109,16 +156,20 @@ async def plan(db, source_id: int, target_id: int) -> dict[str, int]:
                     .limit(1)
                 ):
                     conflict(
-                        "Web 账号已有微信身份或其他登录身份，请先核对账号，不能替换原微信账号"
+                        "Web 账号已有微信身份或其他登录身份，请先核对账号，不能替换原微信账号",
+                        "ACCOUNT_WECHAT_CONFLICT",
                     )
             elif table.name not in MOVE:
-                conflict("Web 账号有暂不支持迁移的数据或任务，请联系支持处理后再关联")
+                conflict(
+                    "Web 账号有暂不支持迁移的数据或任务，请联系支持处理后再关联",
+                    "ACCOUNT_DATA_UNSUPPORTED",
+                )
             if table.name == "practice_records" and await db.scalar(
                 select(column)
                 .where(column == source_id, table.c.projection_state == "pending")
                 .limit(1)
             ):
-                conflict("Web 答题记录正在同步，请稍后再关联")
+                conflict("Web 答题记录正在同步，请稍后再关联", "ACCOUNT_SYNC_PENDING")
             if table.name in {
                 "practice_sessions",
                 "review_sessions",
@@ -143,7 +194,10 @@ async def plan(db, source_id: int, target_id: int) -> dict[str, int]:
                     )
                     .limit(1)
                 ):
-                    conflict("Web 有未结束的练习或计时，请先完成或结束后再关联")
+                    conflict(
+                        "Web 有未结束的练习或计时，请先完成或结束后再关联",
+                        "ACCOUNT_ACTIVITY_IN_PROGRESS",
+                    )
             constraints = [
                 tuple(c.name for c in constraint.columns)
                 for constraint in table.constraints
@@ -171,7 +225,17 @@ async def plan(db, source_id: int, target_id: int) -> dict[str, int]:
                     .limit(1)
                 ):
                     conflict(
-                        "两端已有同类登录方式或重叠的学习状态，不能覆盖，请先核对账号"
+                        "两端已有同类登录方式或重叠的学习状态，不能覆盖，请先核对账号",
+                        "ACCOUNT_IDENTITY_CONFLICT"
+                        if table.name == "user_auth_identities"
+                        else "ACCOUNT_SETTINGS_CONFLICT"
+                        if table.name
+                        in {
+                            "user_recommend_preference",
+                            "user_adaptive_profile",
+                            "user_pomodoro_settings",
+                        }
+                        else "ACCOUNT_LEARNING_STATE_CONFLICT",
                     )
             counts[table.name] = int(count)
     # Import ownership uses strings rather than a user FK.
@@ -183,11 +247,15 @@ async def plan(db, source_id: int, target_id: int) -> dict[str, int]:
                 .where(table.c.created_by.in_((str(source_id), f"user:{source_id}")))
                 .limit(1)
             ):
-                conflict("Web 账号有导入任务，请联系支持处理后再关联")
+                conflict(
+                    "Web 账号有导入任务，请联系支持处理后再关联",
+                    "ACCOUNT_DATA_UNSUPPORTED",
+                )
     return counts
 
 
 async def apply(db, source, target, counts: dict[str, int]) -> None:
+    await require_movable_source(db, source.id, target.id)
     for name in counts:
         table = Base.metadata.tables[name]
         await db.execute(
@@ -212,7 +280,10 @@ async def quiet_diagnosis(user_ids):
             key = f"ai_diagnosis_job_lease:v1:{user_id}"
             token = "account-unify:" + secrets.token_hex(16)
             if not await cache.acquire_lock_strict(key, token, ttl=90):
-                conflict("账号的 AI 诊断正在生成，请完成后再关联")
+                conflict(
+                    "账号的 AI 诊断正在生成，请完成后再关联",
+                    "ACCOUNT_DIAGNOSIS_IN_PROGRESS",
+                )
             leases.append((key, token))
         yield
     finally:

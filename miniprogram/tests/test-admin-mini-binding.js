@@ -454,9 +454,27 @@ test('ordinary user preview requires explicit account unification consent before
   assert.equal(f.wxLogins, 0)
   assert.equal(f.page.data.request.kind, 'user')
   await f.page.agree()
+  assert.equal(f.wxLogins, 0)
+  assert.match(f.page.data.error, /选择双端共用的昵称/)
+  f.page.chooseNickname({ detail: { value: 'web' } })
+  await f.page.agree()
   assert.equal(f.wxLogins, 1)
   assert.equal(f.calls.filter(call => call.url.endsWith('/decision')).length, 1)
   assert.equal(f.page.data.request.web_user.name, 'Web用户')
   assert.equal(f.page.data.sessionUpdated, true)
+  const decision = f.calls.find(call => call.url.endsWith('/decision'))
+  assert.equal(decision.data.nickname_source, 'web')
+  assert.equal(decision.data.consent_version, '2026-11-29.2')
   f.page.onUnload()
 })
+
+for (const code of ['ACCOUNT_REMERGE_FORBIDDEN', 'ACCOUNT_IDENTITY_CONFLICT', 'ACCOUNT_SETTINGS_CONFLICT', 'ACCOUNT_LEARNING_STATE_CONFLICT']) {
+  test(`binding safely explains ${code} without arbitrary server text`, async () => {
+    const f = fixture({ post: async () => { throw { code, statusCode: 409, message: 'private SQL' } } })
+    f.page.onShow(); f.page.onCodeInput({ detail: { value: '234ABC' } })
+    await f.page.lookup()
+    assert.doesNotMatch(f.page.data.error, /SQL|重新生成/)
+    assert.ok(f.page.data.error.length > 10)
+    f.page.onUnload()
+  })
+}

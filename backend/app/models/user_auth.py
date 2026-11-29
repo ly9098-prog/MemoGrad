@@ -96,3 +96,21 @@ class UserConsentAcceptance(Base):
     document_type: Mapped[str] = mapped_column(String(32), nullable=False)
     document_version: Mapped[str] = mapped_column(String(32), nullable=False)
     accepted_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class UserDetachedWechatIdentity(Base):
+    """Retired WeChat subject digests; prevents silent post-unlink registration."""
+
+    __tablename__ = "user_detached_wechat_identities"
+    __table_args__ = (
+        UniqueConstraint("provider", "namespace", "subject_digest", "user_id",
+                         name="uq_detached_wechat_subject"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    namespace: Mapped[str] = mapped_column(String(96), nullable=False)
+    subject_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

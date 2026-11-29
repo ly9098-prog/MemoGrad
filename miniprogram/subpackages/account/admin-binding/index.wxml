@@ -28,6 +28,11 @@
         <text wx:if="{{request.web_user}}" class="binding-caption">Web 账号：{{request.web_user.name}}</text>
         <text wx:if="{{request.state === 'pending' && request.kind !== 'user'}}" class="binding-caption">请确认该 Web 管理账号为本人使用</text>
         <text wx:if="{{request.state === 'pending' && request.kind === 'user'}}" class="binding-caption">{{request.consent}}</text>
+        <radio-group wx:if="{{request.state === 'pending' && request.kind === 'user'}}" class="binding-nickname" bindchange="chooseNickname">
+          <text class="binding-nickname-title">选择双端共用的昵称</text>
+          <label><radio value="miniprogram" checked="{{nicknameSource === 'miniprogram'}}" disabled="{{busy}}" color="#1B4D3E" /><view><text>小程序昵称</text><text>{{request.account.nickname}}</text></view></label>
+          <label><radio value="web" checked="{{nicknameSource === 'web'}}" disabled="{{busy}}" color="#1B4D3E" /><view><text>Web 昵称</text><text>{{request.web_user.name}}</text></view></label>
+        </radio-group>
       </view>
       <text wx:if="{{request && request.state === 'mini_confirmed'}}" class="binding-caption">这是旧版请求，请在原 Web 页面完成确认</text>
       <text wx:if="{{request && request.state === 'bound'}}" class="binding-caption" role="status">{{syncingSession ? '正在同步账号' : sessionUpdated ? '账号已同步，学习记录保留' : '请重新登录以同步账号'}}</text>

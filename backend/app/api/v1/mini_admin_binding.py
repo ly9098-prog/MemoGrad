@@ -93,7 +93,7 @@ async def lookup(
     await flow.rate_limit(request, "lookup", f"user:{user.id}", data.locator)
     if await user_flow.find(db, data.locator):
         if not data.supports_user_unification:
-            raise HTTPException(409, "请更新小程序后再确认用户账号关联")
+            raise HTTPException(409, {"error_code": "ACCOUNT_CLIENT_UPDATE_REQUIRED"})
         return await user_flow.preview(db, user, data.locator)
     return await consent.preview(db, user, data.locator)
 
@@ -121,9 +121,9 @@ async def decision(
     user, payload = await authenticate_user_token(credentials.credentials, db)
     await flow.rate_limit(request, "decision", f"user:{user.id}", data.locator)
     if await user_flow.find(db, data.locator):
-        if not data.supports_user_unification or (data.agree and data.consent_version != "2026-11-29"):
-            raise HTTPException(409, "请更新小程序并阅读账号统一说明后再确认")
-        return await user_flow.decide(db, user.id, data.locator, data.code, data.agree, payload)
+        if not data.supports_user_unification or (data.agree and data.consent_version != user_flow.CONSENT_VERSION):
+            raise HTTPException(409, {"error_code": "ACCOUNT_CLIENT_UPDATE_REQUIRED"})
+        return await user_flow.decide(db, user.id, data.locator, data.code, data.agree, payload, data.nickname_source, data.nickname_value)
     return await consent.decide(
         db, user.id, data.locator, data.code, data.agree, payload, request
     )

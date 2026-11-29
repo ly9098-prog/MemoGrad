@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.api.v1 import mini_admin_binding, user_mini_binding
+from app.api.v1 import auth, auth_email, mini_admin_binding, user_mini_binding
 from app.core.cache import cache
 from app.core.config import settings
 from app.core.database import Base, get_db
@@ -60,6 +60,8 @@ async def binding(tmp_path, monkeypatch):
     app = FastAPI()
     app.include_router(user_mini_binding.router)
     app.include_router(mini_admin_binding.router)
+    app.include_router(auth.router)
+    app.include_router(auth_email.router)
     app.dependency_overrides[get_db] = database
     async with factory() as db:
         web, mini = User(nickname="Web本人"), User(nickname="小程序本人")
@@ -124,7 +126,9 @@ async def decide(binding, row, **extra):
             "code": "wx-code",
             "agree": True,
             "supports_user_unification": True,
-            "consent_version": "2026-11-29",
+            "consent_version": flow.CONSENT_VERSION,
+            "nickname_source": "miniprogram",
+            "nickname_value": binding[2].nickname if extra.get("nickname_source") == "web" else mini.nickname,
             **extra,
         },
         headers=bearer(mini),
@@ -330,6 +334,7 @@ async def test_legacy_client_cannot_implicitly_agree_to_account_unification(bind
         await decide(binding, row, supports_user_unification=False)
     ).status_code == 409
     assert (await decide(binding, row, consent_version=None)).status_code == 409
+    assert (await decide(binding, row, consent_version="2026-11-29")).status_code == 409
 
 
 @pytest.mark.asyncio

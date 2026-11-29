@@ -9,7 +9,7 @@ export type BindingRequest = {
   request_id: string; state: "pending" | "mini_confirmed" | "bound" | "cancelled" | "expired";
   expires_at: string; status_token?: string; account: LearningAccount | null; code?: string;
 };
-type Status = { enabled: boolean; account: LearningAccount | null; request: BindingRequest | null };
+type Status = { enabled: boolean; account: LearningAccount | null; request: BindingRequest | null; can_start?: boolean; blocked_reason?: string };
 type BindingConfig = { api: string; scope: "admin" | "user"; receiptPolling?: boolean };
 const ADMIN: BindingConfig = { api: "/auth/wechat-binding", scope: "admin" };
 export const USER_MINI_BINDING: BindingConfig = { api: "/auth/mini-binding", scope: "user", receiptPolling: true };

@@ -84,7 +84,7 @@ async def rotate_refresh_token(db: AsyncSession, current_token: RefreshToken) ->
     return raw
 
 
-async def revoke_all_user_tokens(db: AsyncSession, user_id: int) -> None:
+async def revoke_all_user_tokens(db: AsyncSession, user_id: int, *, commit: bool = True) -> None:
     """Revoke all active refresh tokens for a user."""
     now = utcnow()
     await db.execute(
@@ -95,7 +95,8 @@ async def revoke_all_user_tokens(db: AsyncSession, user_id: int) -> None:
         )
         .values(revoked_at=now)
     )
-    await db.commit()
+    if commit:
+        await db.commit()
 
 
 async def cleanup_expired_tokens(db: AsyncSession) -> int:

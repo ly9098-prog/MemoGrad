@@ -9,6 +9,7 @@ class WechatLogin(BaseModel):
     accepted_terms: bool = False
     agreement_version: str | None = Field(default=None, max_length=32)
     privacy_version: str | None = Field(default=None, max_length=32)
+    allow_detached_registration: bool = Field(default=False, strict=True)
 
 
 class UserIdentityResponse(BaseModel):
@@ -170,6 +171,7 @@ class ChangeEmailStartRequest(BaseModel):
 
 class IdentityUnlinkRequest(BaseModel):
     step_up_token: str = Field(min_length=32, max_length=2048)
+    accept_wechat_detach: bool = Field(default=False, strict=True)
 
 
 class GithubStartResponse(BaseModel):
