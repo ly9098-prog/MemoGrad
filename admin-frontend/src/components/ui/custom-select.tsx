@@ -424,7 +424,7 @@ function PortalDropdown({
       const spaceAbove = rect.top - visibleTop - 12;
       const dir = spaceBelow >= spaceAbove ? "down" : "up";
       const maxH =
-        dir === "down" ? Math.min(spaceBelow, 320) : Math.min(spaceAbove, 320);
+        dir === "down" ? Math.min(spaceBelow, 420) : Math.min(spaceAbove, 420);
 
       const minDropdownWidth = searchable ? 280 : Math.max(rect.width, 180);
       const dropdownWidth = Math.min(
@@ -549,7 +549,7 @@ function PortalDropdown({
         ref={listRef}
         className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden overscroll-contain p-1"
         style={{
-          maxHeight: searchable ? "280px" : "320px",
+          maxHeight: searchable ? "280px" : "420px",
           overscrollBehavior: "contain",
           touchAction: "pan-y",
         }}
