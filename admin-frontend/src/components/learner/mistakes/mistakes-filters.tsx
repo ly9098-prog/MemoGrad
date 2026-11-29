@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { RotateCcw, SlidersHorizontal } from "lucide-react";
+import { RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import type { WrongQuestionFilters } from "@/lib/api/learner-types";
 import type { FlatLearnerSubject } from "@/lib/learner/subjects";
 import { learnerSubjectLabel } from "@/lib/learner/subjects";
@@ -64,7 +64,7 @@ export function MistakesFilters({
         <label className="block text-[11px] text-muted-foreground">
           科目
           <CustomSelect
-            className="mt-1.5"
+            className="mt-1.5 h-10"
             value={filters.subject_id != null ? String(filters.subject_id) : ""}
             onChange={(value) => {
               const next = Number(value);
@@ -79,26 +79,57 @@ export function MistakesFilters({
               { value: "", label: "全部科目" },
               ...subjects.map(({ node, depth }) => ({
                 value: String(node.subject_id),
-                label: `${"— ".repeat(Math.min(depth, 2))}${learnerSubjectLabel(node)}`,
+                label: learnerSubjectLabel(node),
+                level: depth,
+                suffix:
+                  node.children.length > 0
+                    ? `${node.children.length} 个方向`
+                    : undefined,
               })),
             ]}
           />
         </label>
 
-        <label className="block text-[11px] text-muted-foreground">
-          知识点
-          <Input
-            type="text"
-            value={topicDraft}
-            onChange={(event) => setTopicDraft(event.target.value)}
-            onBlur={commitTopic}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur();
-            }}
-            placeholder="输入后回车筛选"
-            className="mt-1.5"
-          />
-        </label>
+        <div className="min-w-0 text-[11px] text-muted-foreground">
+          <label htmlFor="mistakes-topic-filter" className="block">
+            知识点
+          </label>
+          <div className="relative mt-1.5">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="mistakes-topic-filter"
+              type="text"
+              value={topicDraft}
+              onChange={(event) => setTopicDraft(event.target.value)}
+              onBlur={commitTopic}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+              }}
+              placeholder="输入后回车筛选"
+              autoComplete="off"
+              enterKeyHint="search"
+              inputMode="search"
+              className="h-10 pl-9 pr-9"
+            />
+            {topicDraft ? (
+              <button
+                type="button"
+                aria-label="清除知识点筛选"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  setTopicDraft("");
+                  onChange({ ...filters, topic: undefined });
+                }}
+                className="absolute right-2 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+        </div>
 
         <div className="min-w-0 text-[11px] text-muted-foreground md:col-span-2 xl:col-span-1">
           <span className="block">加入日期</span>

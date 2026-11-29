@@ -19,6 +19,8 @@ export interface SelectOption {
   suffix?: string;
   icon?: string;
   disabled?: boolean;
+  /** 0 = top-level, 1+ = nested option rendered with an indent guide. */
+  level?: number;
 }
 
 /**
@@ -562,6 +564,7 @@ function PortalDropdown({
           filtered.map((opt, idx) => {
             const isSelected = opt.value === value;
             const isActive = activeIndex === idx;
+            const indent = Math.min(2, Math.max(0, opt.level ?? 0));
             return (
               <button
                 key={opt.value}
@@ -572,6 +575,7 @@ function PortalDropdown({
                 onClick={() => onChange(opt.value)}
                 className={cn(
                   "flex min-h-9 w-full min-w-0 items-center gap-2.5 overflow-hidden whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
+                  indent > 0 && "min-h-8 py-1.5",
                   isSelected
                     ? "bg-accent font-medium text-foreground"
                     : "text-muted-foreground",
@@ -612,8 +616,28 @@ function PortalDropdown({
                     ) : null}
                   </span>
                 ) : null}
-                <span className="min-w-0 flex-1 truncate whitespace-nowrap">
-                  {opt.label}
+                <span
+                  className="flex min-w-0 flex-1 items-center gap-2"
+                  style={{ paddingLeft: indent * 18 }}
+                >
+                  {indent > 0 ? (
+                    <span
+                      className="h-3.5 w-3.5 shrink-0 rounded-bl-[4px] border-b border-l border-border/80"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span
+                    className={cn(
+                      "truncate whitespace-nowrap",
+                      indent > 0
+                        ? isSelected
+                          ? "text-[13px] text-foreground"
+                          : "text-[13px] text-muted-foreground"
+                        : "font-medium text-foreground",
+                    )}
+                  >
+                    {opt.label}
+                  </span>
                 </span>
                 {opt.suffix && (
                   <span

@@ -204,8 +204,11 @@ export function groupWrongItemsBySubject(
   );
 }
 
+export const WRONG_REVIEW_MAX_QUESTIONS = 50;
+
 export function buildRedoHrefForItems(
   items: WrongQuestionItem[],
+  options?: { subjectId?: number },
 ): RedoLinkResult {
   const usable = items.filter(
     (item) => Number.isInteger(item.question_id) && item.question_id > 0,
@@ -213,21 +216,26 @@ export function buildRedoHrefForItems(
   if (usable.length === 0) {
     return { error: "所选错题缺少有效题目，无法重练" };
   }
-  if (usable.length > 50) {
-    return { error: "一次最多重练 50 道题，请减少选择" };
+  if (usable.length > WRONG_REVIEW_MAX_QUESTIONS) {
+    return {
+      error: `一次最多重练 ${WRONG_REVIEW_MAX_QUESTIONS} 道题，请减少选择`,
+    };
   }
-  const subjectIds = new Set(
-    usable
-      .map((item) => item.subject_id)
-      .filter((value): value is number => typeof value === "number"),
-  );
-  if (subjectIds.size === 0) {
-    return { error: "所选错题缺少科目信息，无法重练" };
+  let subjectId = options?.subjectId;
+  if (subjectId == null) {
+    const subjectIds = new Set(
+      usable
+        .map((item) => item.subject_id)
+        .filter((value): value is number => typeof value === "number"),
+    );
+    if (subjectIds.size === 0) {
+      return { error: "所选错题缺少科目信息，无法重练" };
+    }
+    if (subjectIds.size > 1) {
+      return { error: "跨科目错题需要按科目分批重练" };
+    }
+    subjectId = Array.from(subjectIds)[0];
   }
-  if (subjectIds.size > 1) {
-    return { error: "跨科目错题需要按科目分批重练" };
-  }
-  const subjectId = Array.from(subjectIds)[0];
   const questionIds = Array.from(
     new Set(usable.map((item) => item.question_id)),
   );
@@ -241,6 +249,46 @@ export function buildRedoHrefForItems(
       returnTo: "/mistakes",
     }),
   };
+}
+
+/** 北京时间当天 23:59:59.999，等价于 UTC 15:59:59.999。 */
+export function shanghaiTodayEnd(now: Date = new Date()): Date {
+  const shanghai = new Date(now.getTime() + 8 * 60 * 60 * 1000);
+  return new Date(
+    Date.UTC(
+      shanghai.getUTCFullYear(),
+      shanghai.getUTCMonth(),
+      shanghai.getUTCDate(),
+      15,
+      59,
+      59,
+      999,
+    ),
+  );
+}
+
+export function isWrongQuestionDue(
+  item: WrongQuestionItem,
+  todayEnd: Date = shanghaiTodayEnd(),
+): boolean {
+  if (item.is_mastered || !item.next_review_at) return false;
+  const dueAt = Date.parse(item.next_review_at);
+  return Number.isFinite(dueAt) && dueAt <= todayEnd.getTime();
+}
+
+export function sortWrongQuestionsByDue(
+  items: WrongQuestionItem[],
+): WrongQuestionItem[] {
+  const dueTime = (item: WrongQuestionItem) => {
+    const parsed = item.next_review_at ? Date.parse(item.next_review_at) : NaN;
+    return Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY;
+  };
+  return [...items].sort(
+    (left, right) =>
+      dueTime(left) - dueTime(right) ||
+      right.wrong_count - left.wrong_count ||
+      left.id - right.id,
+  );
 }
 
 export function wrongQuestionText(
