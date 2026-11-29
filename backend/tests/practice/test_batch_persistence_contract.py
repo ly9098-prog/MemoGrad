@@ -33,7 +33,7 @@ def question(
     question_id="1", version="901", subject="3", question_type="single_choice"
 ):
     return SimpleNamespace(
-        id=question_id,
+        question_id=question_id,
         question_version_id=version,
         subject_id=subject,
         question_type=question_type,
@@ -63,8 +63,8 @@ async def test_staging_preserves_constructor_order_coercion_and_single_flush():
 
     class Question:
         @property
-        def id(self):
-            reads.append("id")
+        def question_id(self):
+            reads.append("question_id")
             return "9"
 
         @property
@@ -91,7 +91,7 @@ async def test_staging_preserves_constructor_order_coercion_and_single_flush():
         create_outbox=lambda *args, **kwargs: asyncio.sleep(0),
     )
 
-    assert reads == ["id", "version", "subject", "type", "id"]
+    assert reads == ["question_id", "version", "subject", "type", "question_id"]
     assert [record.question_id for record in db.added] == [9, 2]
     assert [record.question_version_id for record in db.added] == [909, 901]
     assert [record.user_answer for record in db.added] == [" A ", "B"]
@@ -115,7 +115,7 @@ async def test_wrong_side_effects_interleave_before_each_outbox():
 
     async def persist_wrong_answer(_db, **kwargs):
         events.append(("diagnosis", kwargs["record"].question_id, kwargs["wrong"].id))
-        return {"question": kwargs["question"].id}
+        return {"question": kwargs["question"].question_id}
 
     async def create_outbox(_db, **kwargs):
         events.append(("outbox", kwargs))
@@ -145,10 +145,14 @@ async def test_wrong_side_effects_interleave_before_each_outbox():
     ]
     assert events[3][-1] == {"question_version_id": 901, "commit": False}
     assert events[5][1] == {
-        "practice_record_id": 70, "request_id": "r1", "owner_user_id": 8,
+        "practice_record_id": 70,
+        "request_id": "r1",
+        "owner_user_id": 8,
     }
     assert events[8][1] == {
-        "practice_record_id": 71, "request_id": "r2", "owner_user_id": 8,
+        "practice_record_id": 71,
+        "request_id": "r2",
+        "owner_user_id": 8,
     }
     assert result.prewarm_wrong_questions[0].id == 71
     assert result.wrong_question_ids == {1: 71, 2: 72}
@@ -250,7 +254,7 @@ async def test_int_coercion_failures_keep_the_original_exception_before_side_eff
 
     class BadId:
         @property
-        def id(self):
+        def question_id(self):
             raise failure
 
     with pytest.raises(ValueError) as caught:
