@@ -1,9 +1,29 @@
 const { buildSubjectMastery, toNonNegativeInt } = require('./growth-mastery')
+const { getChinaDate, getChinaDayStartUtcMs, chinaCalendarDayDiff } = require('../../../utils/china-time')
 
-function getStudyPlanDisplaySnapshot(plan) {
+function getPlanCountdownDisplay(plan, now) {
+  if (!plan || !plan.configured || !plan.plan) return { planCountdownState: 'unset', planCountdownDays: null }
+  const countdown = plan.countdown || {}
+  for (const candidate of [countdown.target_date, plan.plan.target_date]) {
+    const target = String(candidate || '').trim()
+    if (!target) continue
+    const targetMs = getChinaDayStartUtcMs(target)
+    if (!Number.isFinite(targetMs) || getChinaDate(0, targetMs) !== target) continue
+    const days = chinaCalendarDayDiff(now, targetMs)
+    return { planCountdownState: days > 0 ? 'ready' : days === 0 ? 'today' : 'expired', planCountdownDays: days > 0 ? days : null }
+  }
+  const days = Number(countdown.days_remaining)
+  return Number.isFinite(days) && days >= 1
+    ? { planCountdownState: 'ready', planCountdownDays: Math.floor(days) }
+    : { planCountdownState: 'unset', planCountdownDays: null }
+}
+
+function getStudyPlanDisplaySnapshot(plan, now = Date.now()) {
+  const countdownDisplay = getPlanCountdownDisplay(plan, now)
   if (!plan || !plan.configured || !plan.plan) {
     return {
       studyPlanConfigured: false,
+      ...countdownDisplay,
       planDaysRemaining: 0,
       planPhaseLabel: '',
       planTargetDateText: '',
@@ -21,6 +41,7 @@ function getStudyPlanDisplaySnapshot(plan) {
   const targetDate = String(countdown.target_date || plan.plan.target_date || '')
   return {
     studyPlanConfigured: true,
+    ...countdownDisplay,
     planDaysRemaining: toNonNegativeInt(countdown.days_remaining),
     planPhaseLabel: String(countdown.phase_label || ''),
     planTargetDateText: targetDate,
