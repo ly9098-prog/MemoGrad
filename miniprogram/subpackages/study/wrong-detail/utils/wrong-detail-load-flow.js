@@ -25,7 +25,7 @@ async function loadData(page, wqId, { requestClient }) {
 
 function _loadDataInitialPatch() {
     return {
-      loading: true, errorText: '', aiFallback: false, aiErrorText: '',
+      blindRevealed: false, loading: true, errorText: '', aiFallback: false, aiErrorText: '',
       aiRetryable: true, aiRequested: false, aiFromCache: false,
       aiFromQuestionAnalysis: false, masterConfirmVisible: false,
       unmasterConfirmVisible: false, moreMenuVisible: false,
@@ -59,7 +59,7 @@ function _buildLoadedDataPatch(page, wq, wqId, loadSeq, { _processWqData, _gener
 
 function _buildLoadedDataFields(page, wq, currentQuestion, wrongQuestions, raw, totalQ, { _isWqMastered, errorDiagnosis }) {
     return {
-      wq, currentQuestion, wrongQuestions,
+      wq, currentQuestion, wrongQuestions, blindRevealed: false,
       runnerProgressPercent: totalQ > 0 ? Math.round((page.data.currentIdx + 1) / totalQ * 100) : 0,
       subjectLabelText: raw.subjectLabelText, loading: false, aiLoading: false,
       errorText: '', aiCards: null, aiRequested: false, aiFromCache: false,

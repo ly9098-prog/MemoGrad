@@ -29,6 +29,7 @@ return null
 if (pageContext._aiDiagnosisPromise) return pageContext._aiDiagnosisPromise
 if (pageContext._aiDiagnosisPollPromise) return pageContext._aiDiagnosisPollPromise
 if (pageContext._aiDiagnosisResumePending || pageContext._isAiDiagnosisPending(pageContext.data.aiDiagnosis)) {
+if (pageContext._aiDiagnosisAutomatic && !pageContext.data.autoAiInsightEnabled) return pageContext.data.aiDiagnosis || null
 pageContext._aiDiagnosisResumePending = false
 return pageContext._requestAiDiagnosis({ pollOnly: true })
 }
@@ -69,6 +70,9 @@ if (pageContext._aiDiagnosisPollPromise) return pageContext.data.aiDiagnosis
 if (options.force) {
 return pageContext._requestAiDiagnosis({ force: true })
 }
+if (pageContext._isAiDiagnosisPending(pageContext.data.aiDiagnosis)) {
+return pageContext._requestAiDiagnosis({ pollOnly: true })
+}
 var hasData = !!pageContext.data.aiDiagnosis
 if (hasData && !options.background) {
 return pageContext.data.aiDiagnosis
@@ -95,11 +99,13 @@ sourceChanged = true
 if (!needRefresh) {
 return pageContext.data.aiDiagnosis
 }
-return pageContext._requestAiDiagnosis({ background: true, refresh: sourceChanged })
+return pageContext._requestAiDiagnosis({ background: true, refresh: sourceChanged,
+  automatic: options.background === true && options.refreshOnChange === true })
 }
 
 async function _requestAiDiagnosis(pageContext, opts) {
     opts = opts || {}
+    if (!opts.pollOnly) pageContext._aiDiagnosisAutomatic = opts.automatic === true
     var hasData = !!pageContext.data.aiDiagnosis
     var requestId = ++pageContext._aiDiagnosisRequestId
     pageContext.setData(hasData ? { aiDiagnosisRefreshing: true, aiDiagnosisError: false } : { aiDiagnosisLoading: true, aiDiagnosisError: false })

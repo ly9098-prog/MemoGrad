@@ -179,8 +179,11 @@ swipeLeft()
 assert.equal(reader.nextCount, 1, 'normal page swipe still changes the card')
 const template = read('subpackages/formulas/components/formula-card/index.wxml')
 assert.match(template, /fc-flip-stage/)
-assert.match(fs.readFileSync(path.join(root, 'subpackages/formulas/components/formula-card/index.wxss'), 'utf8'), /\.fc-flip-shell\.is-recite\s*\{[^}]*perspective:\s*500px;[^}]*\}/)
-assert.match(fs.readFileSync(path.join(root, 'subpackages/formulas/components/formula-card/index.wxss'), 'utf8'), /\.fc-flip-stage\.is-recite\s*\{[^}]*transform-style:\s*preserve-3d;[^}]*transition:\s*transform\s*520ms/)
+const sharedFlipStyles = fs.readFileSync(path.join(root, 'styles/recall-flip.wxss'), 'utf8')
+assert.equal(JSON.parse(read('subpackages/formulas/components/formula-card/index.json')).usingComponents['recall-flip-card'], '/components/recall-flip-card/index')
+assert.match(sharedFlipStyles, /\.recall-shell\s*\{[^}]*perspective:\s*500px;[^}]*\}/)
+assert.match(template, /<recall-flip-card enabled="\{\{recitationMode\}\}" angle="\{\{flipAngle\}\}"/)
+assert.match(sharedFlipStyles, /\.recall-stage\s*\{[^}]*transform-style:\s*preserve-3d;[^}]*transition:\s*transform\s*520ms/)
 assert.match(template, /bindtap="toggleCardFlip"/)
 assert.match(template, /核心公式|变量含义|记忆提示/)
 assert.match(template, /role="button"/)
@@ -200,7 +203,7 @@ assert.match(cardWxss, /\.fc-example-notes\s*\{[^}]*padding:\s*2rpx 16rpx;[^}]*b
   'solution, answer and trap blocks share one very light supporting surface')
 assert.match(cardWxss, /\.fc-example-detail\s*\{[^}]*padding:\s*12rpx 0;[^}]*background:\s*transparent;/,
   'individual detail rows use spacing and separators instead of cards')
-assert.match(cardWxss, /\.fc-flip-stage\.is-recite\s*\{[^}]*will-change:\s*transform;/)
+assert.match(sharedFlipStyles, /\.recall-stage\s*\{[^}]*will-change:\s*transform;/)
 assert.doesNotMatch(cardWxss, /\.fc-flip-stage\.is-flipped\s*\{[^}]*transform:/,
   'flip rotation must use the cumulative inline angle instead of a fixed class angle')
 assert.match(cardWxss, /\.fc-flip-stage\.is-recite,\s*\.fc-flip-face\s*\{\s*transition: none !important;\s*will-change: auto !important;/)
@@ -439,8 +442,11 @@ if (process.argv[2]) {
     const back = byClass(recite, 'fc-flip-back')[0]
     assert.equal(byClass(recite, 'fc-flip-face').length, 2)
     assert.match(byClass(recite, 'fc-flip-stage')[0].attr.style,
-      new RegExp(`transform:rotateY\\(${flipAngle}deg\\);height:600px;`),
-      'both faces use the current cumulative transform and reader viewport')
+      /^height:600px;$/,
+      'formula face wrapper keeps the reader viewport')
+    const shell = nodes(recite).find(node => node.tag === 'wx-recall-flip-card')
+    assert.equal(shell.attr.enabled, true)
+    assert.equal(shell.attr.angle, flipAngle, 'the same shared shell receives the cumulative angle')
     assert.equal(front.attr.ariaHidden, isFlipped)
     assert.equal(back.attr.ariaHidden, !isFlipped)
     assert.equal(byClass(front, 'fc-formula-rich').length, 0, 'prompt does not expose answer content')

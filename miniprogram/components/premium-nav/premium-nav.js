@@ -2,6 +2,7 @@ Component({
   properties: {
     title: { type: String, value: '' },
     caption: { type: String, value: '' },
+    subtitle: { type: String, value: '' },
     variant: { type: String, value: 'light' },
     showBack: { type: Boolean, value: true },
     fixed: { type: Boolean, value: true },

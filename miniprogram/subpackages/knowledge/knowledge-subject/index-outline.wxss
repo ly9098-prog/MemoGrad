@@ -25,8 +25,9 @@
 }
 .knowledge-index .index-outline .index-row + .index-row { border: 0; }
 .knowledge-index .index-outline .index-row.depth-0 {
-  min-height: 144rpx;
+  min-height: 128rpx;
   align-items: center;
+  padding: 20rpx 0;
   border-top: 1rpx solid #D8E8DF;
 }
 .knowledge-index .index-outline .index-row-context { opacity: 1; }
@@ -43,15 +44,15 @@
 }
 .knowledge-index .index-outline .depth-0 .index-node-number {
   display: flex;
-  width: 64rpx;
-  height: 64rpx;
+  width: 52rpx;
+  height: 52rpx;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  border-radius: 14rpx;
+  border-radius: 12rpx;
   background: #E3F2E9;
   color: #3A6F5B;
-  font-size: 34rpx;
+  font-size: max(26rpx, 13px);
   font-weight: 500;
 }
 .knowledge-index .index-outline .index-node-name {
@@ -63,7 +64,7 @@
 }
 .knowledge-index .index-outline .index-row-branch .index-node-name { font-size: max(28rpx, 14px); font-weight: 600; }
 .knowledge-index .index-outline .depth-1 .index-node-name { font-weight: 600; }
-.knowledge-index .index-outline .depth-0 .index-node-name { font-size: max(30rpx, 16px); font-weight: 600; }
+.knowledge-index .index-outline .depth-0 .index-node-name { font-size: max(28rpx, 14px); font-weight: 600; }
 .knowledge-index .index-outline .index-row-context .index-node-name { color: #507568; }
 .knowledge-index .index-outline .index-meta-row { margin-top: 4rpx; }
 .knowledge-index .index-outline .index-node-meta,
@@ -99,10 +100,28 @@
 .knowledge-index .index-outline .index-action:focus-visible,
 .knowledge-index .index-outline .index-row:focus-visible { outline: 2px solid #3A6F5B; outline-offset: 2px; }
 .knowledge-index .index-outline .depth-0 .index-action {
+  position: relative;
+  border-radius: 0;
+  background: transparent;
+}
+.knowledge-index .index-outline .depth-0 .index-action::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: #EDF6F1;
+  content: '';
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
-.knowledge-index .index-outline .depth-0 .index-action-path[disabled] { background: transparent; }
+.knowledge-index .index-outline .depth-0 .index-outline-control {
+  position: relative;
+  width: 18px;
+  height: 18px;
+}
+.knowledge-index .index-outline .depth-0 .index-action-path[disabled]::before { background: transparent; }
 .knowledge-index .index-outline .index-action.index-action-pressed { background: #D8EDE2; }
 .knowledge-index .index-outline .index-action-open.index-action-expand .index-outline-control { transform: rotate(90deg); }
 .knowledge-index .index-outline .depth-0 .index-action-open .index-outline-control { transform: none; }
@@ -178,12 +197,11 @@
   .knowledge-index .index-outline .index-row-main { gap: 16rpx; }
   .knowledge-index .index-outline .index-node-name,
   .knowledge-index .index-outline .index-row-branch .index-node-name { font-size: 14px; }
-  .knowledge-index .index-outline .depth-0 .index-node-name { font-size: 16px; }
-  .knowledge-index .index-outline .depth-0 .index-node-number { font-size: 34rpx; }
+  .knowledge-index .index-outline .depth-0 .index-node-name { font-size: 14px; }
 }
 
 .knowledge-index .index-outline .index-child-stem { top: calc(56rpx + max(21rpx, 10.5px)); }
-.knowledge-index .index-outline .depth-0 .index-child-stem { top: calc(50% + 38rpx); }
+.knowledge-index .index-outline .depth-0 .index-child-stem { top: calc(50% + 32rpx); }
 .knowledge-index .index-outline .index-row-last-visible .index-ancestor-guide {
   bottom: auto;
   height: calc(24rpx + max(21rpx, 10.5px));

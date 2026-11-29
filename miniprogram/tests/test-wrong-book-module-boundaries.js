@@ -12,17 +12,17 @@ const page = fs.readFileSync(path.join(root,
 const modules = Object.fromEntries(MODULES.map(name =>
   [name, fs.readFileSync(path.join(root, DIRECTORY, name), 'utf8')]))
 
-test('wrong-book page and fifteen modules stay bounded', () => {
+test('wrong-book page and sixteen modules stay bounded', () => {
   const result = scanWrongBook()
   assert.deepEqual(result.errors, [])
   assert.ok(result.pageLines <= PAGE_CEILING)
-  assert.equal(result.modules, 15)
-  assert.equal(result.delegates, 112)
-  assert.equal(result.pageMethods, 114)
+  assert.equal(result.modules, 16)
+  assert.equal(result.delegates, 113)
+  assert.equal(result.pageMethods, 115)
 })
 
 test('all moved methods must preserve their parameter and delegation contracts', () => {
-  assert.equal(Object.keys(DELEGATES).length, 112)
+  assert.equal(Object.keys(DELEGATES).length, 113)
   for (const [name, template] of Object.entries(PAGE_METHODS)) {
     assert.ok(page.includes(template), name)
     assert.ok(pageViolations(page.replaceAll(template, `${name}() { return null }`))
