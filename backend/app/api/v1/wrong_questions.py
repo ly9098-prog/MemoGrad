@@ -261,6 +261,9 @@ async def list_wrong(
     ),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    due_only: bool = Query(
+        False, description="仅返回到期复习的错题，并按 next_review_at 升序"
+    ),
 ):
     return await _wrong_wrong_book_reading.list_wrong(
         subject_id,
@@ -273,6 +276,7 @@ async def list_wrong(
         date_to,
         db,
         current_user,
+        due_only=due_only,
         ports=_wrong_book_port,
     )
 

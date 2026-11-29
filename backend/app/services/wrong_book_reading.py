@@ -16,6 +16,7 @@ async def list_wrong(
     current_user,
     *,
     ports,
+    due_only=False,
 ):
     ports("_validate_wrong_book_dates")(date_from, date_to)
     allowed_subject_ids = await ports("_resolve_product_subject_ids")(db, product_scope)
@@ -30,6 +31,7 @@ async def list_wrong(
         allowed_subject_ids=allowed_subject_ids,
         date_from=date_from,
         date_to=date_to,
+        due_only=due_only,
     )
     for item in items:
         item["content"] = ports("_sanitize_content")(item.get("content"))
