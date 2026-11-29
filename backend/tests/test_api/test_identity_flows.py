@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.core.database import Base, get_db
 from app.core.security import create_token
 from app.models.user_auth import UserAuthIdentity
+from app.models.user_security_event import UserSecurityEvent
 from app.services import (
     email_otp_service,
     github_oauth_service,
@@ -77,6 +78,7 @@ async def flow(tmp_path, monkeypatch):
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
     factory = async_sessionmaker(engine, expire_on_commit=False)
+    monkeypatch.setattr("app.core.database.async_session", factory)
 
     async def database():
         async with factory() as session:
@@ -109,6 +111,17 @@ async def flow(tmp_path, monkeypatch):
     ) as client:
         yield client, factory, user, email, github
     await engine.dispose()
+
+
+async def security_actions(factory):
+    async with factory() as db:
+        return list(
+            (
+                await db.scalars(
+                    select(UserSecurityEvent.action).order_by(UserSecurityEvent.id)
+                )
+            ).all()
+        )
 
 
 @pytest.mark.asyncio
@@ -353,6 +366,7 @@ async def test_expired_refresh_race_returns_unauthorized(flow, monkeypatch):
     )
     response = await client.post("/api/v1/auth/web/refresh")
     assert response.status_code == 401
+    assert "user.session.refresh_failed" in await security_actions(flow[1])
 
 
 @pytest.mark.asyncio
@@ -385,6 +399,9 @@ async def test_github_callback_creates_cookie_for_the_user_web(flow, monkeypatch
     assert restored.status_code == 200
     assert restored.json()["user"]["id"] == flow[2].id
     assert "Domain=" not in callback.headers["set-cookie"]
+    actions = await security_actions(flow[1])
+    assert "user.session.issued" in actions
+    assert "user.session.refreshed" in actions
 
 
 @pytest.mark.asyncio
@@ -418,6 +435,7 @@ async def test_github_step_up_proves_the_retained_identity_for_email_unlink(
     async with factory() as db:
         retained = await identity_service.list_user_identities(db, user.id)
         assert [identity.id for identity in retained] == [github.id]
+    assert "user.identity.unbound" in await security_actions(factory)
 
 
 @pytest.mark.asyncio
@@ -432,6 +450,7 @@ async def test_unlink_requires_verification_of_an_identity_that_remains(flow):
         },
     )
     assert response.status_code == 409
+    assert "user.identity.unbind_failed" in await security_actions(flow[1])
 
 
 @pytest.mark.asyncio

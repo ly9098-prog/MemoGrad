@@ -21,7 +21,9 @@ vi.mock("react", async (original) => ({
 vi.mock("@/components/motion/staggered-entrance", () => ({ useStaggeredEntrance: () => ({ current: null }) }));
 
 const emptyFilters: AuditLogFiltersState = {
-  keyword: "", debouncedKeyword: "", severity: "", status: "", action: "", resourceType: "", dateFrom: "", dateTo: "",
+  keyword: "", debouncedKeyword: "", severity: "", status: "", action: "", resourceType: "",
+  operatorId: "", resourceId: "", actorUserId: "", targetUserId: "", clientSource: "",
+  authProvider: "", requestId: "", dateFrom: "", dateTo: "",
 };
 const log: AuditLogListItem = {
   id: 12, operator_id: null, operator_name: null, action: "question.update", resource_type: "question",
@@ -49,7 +51,7 @@ afterEach(() => { vi.useRealTimers(); });
 describe("audit directory filters", () => {
   it("keeps search, selects, date range and reset in one responsive filter group", () => {
     const reset = vi.fn();
-    const tree = AuditLogFilters({ filters: { ...emptyFilters, severity: "important" }, onFilterChange: vi.fn(), onReset: reset });
+    const tree = AuditLogFilters({ filters: { ...emptyFilters, severity: "important" }, logDomain: "management", onFilterChange: vi.fn(), onReset: reset });
     const group = findAll(tree, (element) => element.props["aria-label"] === "审计日志筛选")[0];
     expect(group.props.role).toBe("group");
     expect(byType(group, DirectorySearch)).toHaveLength(1);
@@ -64,7 +66,7 @@ describe("audit directory filters", () => {
 
   it("reuses the directory search, calendar and independently removable chips", () => {
     const change = vi.fn();
-    const tree = AuditLogFilters({ filters: { ...emptyFilters, keyword: "题目", debouncedKeyword: "题目", status: "failed", severity: "important" }, onFilterChange: change, onReset: vi.fn() });
+    const tree = AuditLogFilters({ filters: { ...emptyFilters, keyword: "题目", debouncedKeyword: "题目", status: "failed", severity: "important" }, logDomain: "management", onFilterChange: change, onReset: vi.fn() });
     expect(byType(tree, DirectorySearch)).toHaveLength(1);
     expect(byType(tree, DateRangePicker)[0].props.dateLabel).toBe("操作日期");
     const chips = byType(tree, FilterChip);
@@ -75,7 +77,7 @@ describe("audit directory filters", () => {
 
   it("clears both search values and limits input to the existing 200 character contract", () => {
     const change = vi.fn();
-    const tree = AuditLogFilters({ filters: emptyFilters, onFilterChange: change, onReset: vi.fn() });
+    const tree = AuditLogFilters({ filters: emptyFilters, logDomain: "management", onFilterChange: change, onReset: vi.fn() });
     const search = byType(tree, DirectorySearch)[0];
     (search.props.onChange as (value: string) => void)("a".repeat(250));
     expect(change).toHaveBeenLastCalledWith({ keyword: "a".repeat(200) });
@@ -86,14 +88,14 @@ describe("audit directory filters", () => {
   it("debounces queries and cancels pending search when reset or unmounted", () => {
     vi.useFakeTimers();
     const change = vi.fn();
-    AuditLogFilters({ filters: { ...emptyFilters, keyword: "old" }, onFilterChange: change, onReset: vi.fn() });
+    AuditLogFilters({ filters: { ...emptyFilters, keyword: "old" }, logDomain: "management", onFilterChange: change, onReset: vi.fn() });
     const cleanup = effects.at(-1)!();
     vi.advanceTimersByTime(299);
     expect(change).not.toHaveBeenCalled();
     if (cleanup) cleanup();
     vi.advanceTimersByTime(100);
     expect(change).not.toHaveBeenCalled();
-    AuditLogFilters({ filters: { ...emptyFilters, keyword: "new" }, onFilterChange: change, onReset: vi.fn() });
+    AuditLogFilters({ filters: { ...emptyFilters, keyword: "new" }, logDomain: "management", onFilterChange: change, onReset: vi.fn() });
     effects.at(-1)!();
     vi.advanceTimersByTime(300);
     expect(change).toHaveBeenCalledWith({ debouncedKeyword: "new" });
@@ -101,13 +103,40 @@ describe("audit directory filters", () => {
 
   it("keeps date selection and clearing atomic", () => {
     const change = vi.fn();
-    const tree = AuditLogFilters({ filters: { ...emptyFilters, dateFrom: "2026-11-01", dateTo: "2026-11-22" }, onFilterChange: change, onReset: vi.fn() });
+    const tree = AuditLogFilters({ filters: { ...emptyFilters, dateFrom: "2026-11-01", dateTo: "2026-11-22" }, logDomain: "management", onFilterChange: change, onReset: vi.fn() });
     (byType(tree, DateRangePicker)[0].props.onChange as (range: { from: string; to: string }) => void)({ from: "2026-11-02", to: "2026-11-03" });
     expect(change).toHaveBeenLastCalledWith({ dateFrom: "2026-11-02", dateTo: "2026-11-03" });
     (byType(tree, FilterChip)[0].props.onRemove as () => void)();
     expect(change).toHaveBeenLastCalledWith({ dateFrom: "", dateTo: "" });
     expect(localDateToUtcIso("2026-11-02")).toBe("2026-11-01T16:00:00.000Z");
     expect(localDateToUtcIsoNext("2026-11-03")).toBe("2026-11-03T16:00:00.000Z");
+  });
+
+  it("renders exact user-security filters and only security actions", () => {
+    const tree = AuditLogFilters({
+      filters: {
+        ...emptyFilters,
+        actorUserId: "12",
+        targetUserId: "34",
+        clientSource: "web",
+        authProvider: "email",
+        requestId: "req-1",
+      },
+      logDomain: "user-security",
+      onFilterChange: vi.fn(),
+      onReset: vi.fn(),
+    });
+    expect(byType(tree, CustomSelect).map((select) => select.props["aria-label"])).toEqual([
+      "筛选操作类型",
+      "筛选客户端来源",
+      "筛选认证方式",
+      "筛选日志级别",
+    ]);
+    const actionOptions = byType(tree, CustomSelect)[0].props.options as Array<{ value: string }>;
+    expect(actionOptions.some((item) => item.value === "user.auth.failed")).toBe(true);
+    expect(actionOptions.some((item) => item.value === "question.update")).toBe(false);
+    expect(byType(tree, FilterChip).map((chip) => chip.props.label)).toContain("操作者 ID：12");
+    expect(byType(tree, FilterChip).map((chip) => chip.props.label)).toContain("目标用户 ID：34");
   });
 });
 

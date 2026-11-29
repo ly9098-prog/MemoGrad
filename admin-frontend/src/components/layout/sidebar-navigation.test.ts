@@ -152,6 +152,22 @@ describe("sidebar reference layout behavior", () => {
     expect(Object.keys(groupExpansion(tree))).toHaveLength(0);
   });
 
+  it("shows audit logs for either readable log domain", () => {
+    h.auth = {
+      user: { username: "security-reader" },
+      role: { name: "editor" },
+      permissions: ["user-security:read"],
+    };
+    expect(links(renderSidebar())).toContain("/audit-logs");
+
+    h.auth = {
+      user: { username: "audit-reader" },
+      role: { name: "editor" },
+      permissions: ["audit:read"],
+    };
+    expect(links(renderSidebar())).toContain("/audit-logs");
+  });
+
   it("finds child routes without changing manual disclosure preferences", () => {
     renderSidebar();
     h.states[1] = "公式分类";

@@ -232,6 +232,10 @@ class TestGetTodayReview:
                 new=AsyncMock(return_value={1}),
             ),
             patch(
+                "app.services.review_scheduler.load_latest_question_revision_ids",
+                new=AsyncMock(return_value={10: 1010, 11: 1011}),
+            ),
+            patch(
                 "app.services.review_scheduler.load_revision_views",
                 new=AsyncMock(
                     return_value={
@@ -297,6 +301,10 @@ class TestGetTodayReview:
                 new=AsyncMock(return_value={1, 2}),
             ),
             patch(
+                "app.services.review_scheduler.load_latest_question_revision_ids",
+                new=AsyncMock(return_value={10: 1010}),
+            ),
+            patch(
                 "app.services.review_scheduler.load_revision_views",
                 new=AsyncMock(return_value={1010: _make_revision_mock(10, 1)}),
             ),
@@ -329,6 +337,12 @@ class TestGetTodayReview:
                 new=AsyncMock(return_value={1}),
             ),
             patch(
+                "app.services.review_scheduler.load_latest_question_revision_ids",
+                new=AsyncMock(
+                    return_value={q.question_id: 1000 + q.question_id for q in schedules[:3]}
+                ),
+            ),
+            patch(
                 "app.services.review_scheduler.load_revision_views",
                 new=AsyncMock(return_value=revisions),
             ),
@@ -357,6 +371,10 @@ class TestGetTodayReview:
                 new=AsyncMock(return_value={1}),
             ),
             patch(
+                "app.services.review_scheduler.load_latest_question_revision_ids",
+                new=AsyncMock(return_value={10: 1010}),
+            ),
+            patch(
                 "app.services.review_scheduler.load_revision_views",
                 new=AsyncMock(return_value={1010: revision}),
             ),
@@ -382,7 +400,7 @@ class TestSubmitReview:
         )
         # First execute: get schedule
         # commit/refresh don't need execute results
-        db.scalar.side_effect = [None, schedule, 10, None]
+        db.scalar.side_effect = [None, schedule, 10, None, None]
 
         async def _run():
             return await submit_review(
@@ -451,7 +469,7 @@ class TestSubmitReview:
             repetitions=5,
             next_review_at=datetime.now(UTC) - timedelta(days=1),
         )
-        db.scalar.side_effect = [None, schedule, 10, None]
+        db.scalar.side_effect = [None, schedule, 10, None, None]
 
         async def _run():
             return await submit_review(
@@ -486,7 +504,7 @@ class TestSubmitReview:
             repetitions=2,
             next_review_at=datetime.now(UTC) - timedelta(days=1),
         )
-        db.scalar.side_effect = [None, schedule, 10, None]
+        db.scalar.side_effect = [None, schedule, 10, None, None]
 
         asyncio.run(
             submit_review(
