@@ -5,6 +5,7 @@ from app.api.v1.auth_otp_support import _ip, _raise_otp
 from app.core.database import get_db
 from app.core.email_address import normalize_email
 from app.core.security import get_current_user
+from app.core.user_security_actions import UserSecurityAction
 from app.models.user import User
 from app.schemas.user import (
     IdentityEmailStartRequest,
@@ -14,6 +15,10 @@ from app.schemas.user import (
     WebTokenResponse,
 )
 from app.services import email_otp_service, identity_service, user_auth_service
+from app.services.user_security_event_service import (
+    record_user_security_event,
+    record_user_security_event_safely,
+)
 
 router = APIRouter()
 
@@ -119,6 +124,8 @@ async def verify_email_bind(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    current_user_id = int(current_user.id)
+    current_user_label = current_user.nickname
     try:
         challenge = await email_otp_service.consume_otp(
             challenge_id=data.challenge_id,
@@ -137,15 +144,84 @@ async def verify_email_bind(
             provider="email",
             namespace="user",
             subject=str(challenge["email"]),
+            commit=False,
         )
     except email_otp_service.OtpError as exc:
+        await db.rollback()
+        await record_user_security_event_safely(
+            action=UserSecurityAction.IDENTITY_BIND_FAILED,
+            actor_type="user",
+            actor_user_id=current_user_id,
+            actor_label=current_user_label,
+            target_user_id=current_user_id,
+            target_label=current_user_label,
+            status="failed",
+            severity="normal",
+            client_source=data.client,
+            auth_provider="email",
+            reason_code="otp_rejected",
+            request=request,
+            session_source=db,
+        )
         _raise_otp(exc)
     except identity_service.IdentityConflictError as exc:
+        await db.rollback()
+        await record_user_security_event_safely(
+            action=UserSecurityAction.IDENTITY_BIND_FAILED,
+            actor_type="user",
+            actor_user_id=current_user_id,
+            actor_label=current_user_label,
+            target_user_id=current_user_id,
+            target_label=current_user_label,
+            status="failed",
+            severity="normal",
+            client_source=data.client,
+            auth_provider="email",
+            reason_code="identity_conflict",
+            request=request,
+            session_source=db,
+        )
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except identity_service.IdentityUnavailableError as exc:
+        await db.rollback()
+        await record_user_security_event_safely(
+            action=UserSecurityAction.IDENTITY_BIND_FAILED,
+            actor_type="user",
+            actor_user_id=current_user_id,
+            actor_label=current_user_label,
+            target_user_id=current_user_id,
+            target_label=current_user_label,
+            status="failed",
+            severity="normal",
+            client_source=data.client,
+            auth_provider="email",
+            reason_code="identity_unavailable",
+            request=request,
+            session_source=db,
+        )
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    await record_user_security_event(
+        db,
+        action=UserSecurityAction.IDENTITY_BOUND,
+        actor_type="user",
+        actor_user_id=current_user.id,
+        actor_label=current_user.nickname,
+        target_user_id=current_user.id,
+        target_label=current_user.nickname,
+        client_source=data.client,
+        auth_provider="email",
+        severity="important",
+        status="success",
+        detail={"provider": "email"},
+        request=request,
+    )
     await user_auth_service.invalidate_user_sessions(db, current_user.id)
     await db.refresh(current_user)
     return await user_auth_service.issue_session(
-        db, current_user, client=data.client, response=response, request=request
+        db,
+        current_user,
+        client=data.client,
+        response=response,
+        request=request,
+        auth_provider="email",
     )

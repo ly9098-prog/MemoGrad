@@ -8,6 +8,13 @@ import { canonicalizeQuestionType } from "@/lib/question-types";
 import { looksLikeProgrammingCode } from "@/lib/math-text";
 import { isTableSegment, normalizeStructuredTableSegment } from "@/lib/structured-table";
 
+export type CopyableQuestion = {
+  content?: unknown;
+  options?: unknown;
+  question_type?: string | null;
+  [key: string]: unknown;
+};
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown>
@@ -89,15 +96,19 @@ function optionLines(options: NormalizedQuestionOption[]): string {
 }
 
 /** Copy source text rather than KaTeX DOM, which repeats formulas and loses LaTeX syntax. */
-export function buildQuestionCopyText(question: Record<string, unknown>): string {
+export function buildQuestionCopyText(question: CopyableQuestion): string {
   const stem = copyText(stemText(question.content)).trim();
   const type = canonicalizeQuestionType(String(question.question_type ?? ""));
   let options = "";
   if (type === "multi_blank_choice" || type === "multi_blank_multiple_choice") {
-    options = resolveQuestionBlankOptionGroups(question)
+    options = resolveQuestionBlankOptionGroups(question as Record<string, unknown>)
       .map((group) => `${group.id}：\n${optionLines(group.options)}`).join("\n\n");
   } else {
-    options = optionLines(normalizeQuestionOptions(resolveQuestionOptions(question)));
+    options = optionLines(
+      normalizeQuestionOptions(
+        resolveQuestionOptions(question as Record<string, unknown>),
+      ),
+    );
   }
   return [`题目：\n${stem}`, options ? `选项：\n${options}` : ""].filter(Boolean).join("\n\n");
 }

@@ -9,6 +9,12 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
+export type DateRangePreset = {
+  label: string;
+  from: string;
+  to: string;
+};
+
 export function DateRangePicker({
   from,
   to,
@@ -16,6 +22,7 @@ export function DateRangePicker({
   placeholder = "选择日期范围",
   className,
   dateLabel = "注册日期",
+  presets = [],
 }: {
   from: string;
   to: string;
@@ -23,6 +30,7 @@ export function DateRangePicker({
   placeholder?: string;
   className?: string;
   dateLabel?: string;
+  presets?: DateRangePreset[];
 }) {
   const [open, setOpen] = useState(false);
   const selected: DateRange | undefined =
@@ -56,6 +64,7 @@ export function DateRangePicker({
         <Button
           variant="secondary"
           size="md"
+          disablePressMotion
           aria-label={from || to ? `${dateLabel}：${label}` : `选择${dateLabel}`}
           className={cn(
             "h-10 w-full justify-start gap-2 px-3 text-left font-normal sm:w-[250px]",
@@ -68,10 +77,41 @@ export function DateRangePicker({
           <ChevronDown className="ml-auto h-3.5 w-3.5 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
+      <PopoverContent
+        className="w-auto max-w-[calc(100vw-1rem)] p-0"
+        align="start"
+        side="bottom"
+        sideOffset={8}
+        collisionPadding={12}
+      >
+        {presets.length ? (
+          <div className="grid grid-cols-3 gap-1 border-b border-border/70 p-2">
+            {presets.map((preset) => (
+              <Button
+                key={preset.label}
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-pressed={from === preset.from && to === preset.to}
+                className={cn(
+                  "h-8 justify-center px-2 text-xs",
+                  from === preset.from &&
+                    to === preset.to &&
+                    "bg-accent text-accent-foreground",
+                )}
+                onClick={() => {
+                  onChange({ from: preset.from, to: preset.to });
+                  setOpen(false);
+                }}
+              >
+                {preset.label}
+              </Button>
+            ))}
+          </div>
+        ) : null}
         <Calendar
           mode="range"
-          defaultMonth={selected?.from ?? selected?.to}
+          defaultMonth={selected?.to ?? selected?.from}
           selected={selected}
           onSelect={(range) => {
             commit(range);

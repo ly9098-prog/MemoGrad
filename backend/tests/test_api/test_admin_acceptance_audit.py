@@ -109,7 +109,7 @@ async def test_login_commits_safe_audit_with_login_fields(audit_db, monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_failed_login_creates_no_success_audit(audit_db, monkeypatch):
+async def test_failed_login_creates_only_failed_audit(audit_db, monkeypatch):
     monkeypatch.setattr(
         admin_auth, "authenticate_admin",
         AsyncMock(side_effect=ValueError("invalid credentials")),
@@ -122,7 +122,10 @@ async def test_failed_login_creates_no_success_audit(audit_db, monkeypatch):
             )
         assert error.value.status_code == 401
     async with audit_db() as db:
-        assert (await db.scalars(select(AuditLog))).all() == []
+        logs = list((await db.scalars(select(AuditLog))).all())
+        assert [(log.action, log.status) for log in logs] == [
+            ("system.login_failed", "failed")
+        ]
         assert (await db.get(AdminUser, 1)).last_login_at is None
 
 

@@ -122,10 +122,10 @@ async def _report_login_failure_burst(
             "system.login_failure_burst",
             "admin_user",
             admin_id,
-            severity="high",
+            severity="important",
             detail={"username": username.strip()},
             request=request,
-            status="failure",
+            status="failed",
         )
         await db.commit()
     except Exception:
@@ -168,6 +168,56 @@ async def _clear_fail_count(rate_key: str) -> None:
         ) from exc
 
 
+async def _write_login_audit_once(
+    db: AsyncSession,
+    request: Request,
+    action: str,
+    reason_code: str,
+) -> None:
+    try:
+        await write_admin_audit(
+            db,
+            None,
+            action,
+            "admin_session",
+            None,
+            severity="low" if action == "system.login_failed" else "important",
+            detail={"reason_code": reason_code},
+            request=request,
+            status="failed",
+        )
+        await db.commit()
+    except Exception:
+        logger.exception("Failed to persist admin login audit action=%s", action)
+        try:
+            await db.rollback()
+        except Exception:
+            logger.exception("Failed to roll back admin login audit")
+
+
+async def _record_login_blocked_audit_once(
+    db: AsyncSession,
+    request: Request,
+    rate_key: str,
+) -> None:
+    try:
+        acquired = await cache.acquire_lock_strict(
+            f"admin:login:blocked-audit:{rate_key}",
+            "1",
+            ttl=settings.ADMIN_LOGIN_WINDOW_SEC,
+        )
+    except CacheUnavailableError:
+        logger.warning("Admin blocked-login audit throttle unavailable")
+        return
+    if acquired:
+        await _write_login_audit_once(
+            db,
+            request,
+            "system.login_blocked",
+            "login_rate_limited",
+        )
+
+
 @router.post("/login", response_model=AdminTokenResponse)
 async def login(
     data: AdminLoginRequest,
@@ -182,6 +232,7 @@ async def login(
     # Per-IP + per-username throttle. Account-wide lockout is intentionally
     # absent: it would let any caller deny service to a known administrator.
     if await _read_fail_count(rate_key) >= settings.ADMIN_LOGIN_MAX_FAILURES:
+        await _record_login_blocked_audit_once(db, request, rate_key)
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="登录尝试过于频繁，请稍后重试",
@@ -195,6 +246,12 @@ async def login(
         account_fails = await _increment_fail_count(account_fail_key)
         if account_fails >= settings.ADMIN_LOGIN_MAX_FAILURES:
             await _report_login_failure_burst(db, request, data.username)
+        await _write_login_audit_once(
+            db,
+            request,
+            "system.login_failed",
+            "invalid_credentials",
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误"
         )
