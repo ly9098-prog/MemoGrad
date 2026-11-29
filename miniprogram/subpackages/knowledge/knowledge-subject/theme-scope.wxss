@@ -1,0 +1,30 @@
+/* Theme choices share one list surface, with a stable syllabus order. */
+.theme-section.theme-scope{margin-top:24rpx;padding:8px 14px 14px;border:1px solid #DCE9E1;border-radius:24px;background:#F5FAF7;}
+.theme-scope .theme-section-head{min-height:44px;gap:12px;margin-bottom:4px;}
+.theme-scope .theme-section-title{gap:9px;color:#23483C;font-size:16px;font-weight:600;line-height:1.4;}
+.theme-scope .theme-rail{width:4px;height:19px;flex:0 0 4px;background:#3C9671;box-shadow:none;}
+.theme-scope .theme-more{min-width:84px!important;gap:1px;padding:0;border-radius:8px;color:#507568;font-size:12px;line-height:1.4;}
+.theme-scope .theme-more-arrow{width:14px;height:14px;flex-basis:14px;}
+.theme-options{overflow:hidden;border:1px solid #E1ECE5;border-radius:16px;background:#FFFFFF;}
+.theme-scope .theme-option{display:flex;align-items:center;gap:10px;width:100%!important;min-width:0;min-height:44px;box-sizing:border-box;margin:0!important;padding:11px 12px;border:0;border-radius:0;background:#FFFFFF;color:#23483C;font-family:inherit;font-size:14px;font-weight:400;line-height:1.5;text-align:left;transition:background-color 140ms ease-out;}
+.theme-option + .theme-option{border-top:1px solid #EAF1EC;}
+.theme-option::after{display:none;}
+.theme-option-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#C5D9CD;}
+.theme-option-name{min-width:0;flex:1;overflow-wrap:anywhere;}
+.theme-option-count{flex:0 0 auto;color:#507568;font-size:12px;line-height:1.5;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.theme-option-radio{display:flex;width:18px;height:18px;flex:0 0 18px;align-items:center;justify-content:center;box-sizing:border-box;border:1px solid #CCE0D3;border-radius:50%;background:transparent;}
+.theme-option-radio image{display:block;width:12px;height:12px;filter:brightness(0) invert(1);}
+.theme-scope .theme-option-selected{background:#EBF5EF;}
+.theme-option-selected .theme-option-name{font-weight:600;}
+.theme-option-selected .theme-option-dot,.theme-option-selected .theme-option-radio{border-color:#315D49;background:#315D49;}
+.theme-scope .theme-option-pressed{background:#E3F0E8;}
+.theme-scope .theme-option[disabled]{background:#F8FBF9;color:#61796C;opacity:1;}
+.theme-option[disabled] .theme-option-count{color:#61796C;}
+.theme-option[disabled] .theme-option-dot{background:#D7E2DA;}
+.theme-option:focus-visible,.theme-scope .theme-more:focus-visible{position:relative;outline:2px solid #3A6F5B;outline-offset:-3px;}
+@media(max-width:360px){
+  .theme-section.theme-scope{padding-left:12px;padding-right:12px;}
+  .theme-scope .theme-option{gap:8px;padding-left:10px;padding-right:10px;}
+  .theme-option-count{font-size:11px;}
+}
+@media(prefers-reduced-motion:reduce){.theme-scope .theme-option{transition:none;}}
