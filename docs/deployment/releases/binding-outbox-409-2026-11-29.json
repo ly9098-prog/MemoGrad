@@ -1,0 +1,84 @@
+{
+  "revision": "26a8f817",
+  "schema": "v33_detached_wechat",
+  "verified_at": "2026-11-29T10:05:33.526228+00:00",
+  "source_sha256": {
+    "backend/app/services/user_account_merge_service.py": "8417c1830d114753a4a21a56c3a3f6c40870bd6691effe75b8d8314384fccb7e"
+  },
+  "backend_runtime_files_preserved": 988,
+  "containers": {
+    "app": {
+      "image": "sha256:9ef92370b37628d87d5560d0bcc3dcc9844d2a9ea2e956137df1ba58105ec77d",
+      "running": true,
+      "restarts": 0,
+      "health": "healthy"
+    },
+    "worker": {
+      "image": "sha256:9ef92370b37628d87d5560d0bcc3dcc9844d2a9ea2e956137df1ba58105ec77d",
+      "running": true,
+      "restarts": 0,
+      "health": null
+    },
+    "scheduler": {
+      "image": "sha256:9ef92370b37628d87d5560d0bcc3dcc9844d2a9ea2e956137df1ba58105ec77d",
+      "running": true,
+      "restarts": 0,
+      "health": null
+    },
+    "admin": {
+      "image": "sha256:49156a74144c1565492ce8972a206333c22035711a77bc1f1f6257461299fe59",
+      "running": true,
+      "restarts": 0,
+      "health": null
+    },
+    "web": {
+      "image": "sha256:49156a74144c1565492ce8972a206333c22035711a77bc1f1f6257461299fe59",
+      "running": true,
+      "restarts": 0,
+      "health": null
+    },
+    "postgres": {
+      "image": "sha256:a20a57d7aa5217a6af0a391ccf69f4a8512406d6c14be08132f801468cc3cc62",
+      "running": true,
+      "restarts": 0,
+      "health": "healthy"
+    },
+    "redis": {
+      "image": "sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2",
+      "running": true,
+      "restarts": 0,
+      "health": "healthy"
+    },
+    "nginx": {
+      "image": "sha256:516475cc129da42866742567714ddc681e5eed7b9ee0b9e9c015e464b4221a00",
+      "running": true,
+      "restarts": 0,
+      "health": null
+    }
+  },
+  "public": {
+    "https://api.xzshub.top/health": 200,
+    "https://xzshub.top/account/settings": 200,
+    "https://admin.xzshub.top/profile": 200
+  },
+  "pre_release_read_only_plan": {
+    "read_only_plan_passed": true,
+    "table_counts": {
+      "user_auth_identities": 1
+    }
+  },
+  "tests_passed": 64,
+  "new_outbox_regression_tests": 17,
+  "backup": "/data/backups/binding-outbox-409-20261129",
+  "database_backup_bytes": 23719096,
+  "web_and_miniprogram_unchanged": true,
+  "build_cache_cleanup": false,
+  "real_account_merge_performed": false,
+  "post_release_read_only_plan": {
+    "passed": true,
+    "table_counts": {
+      "user_auth_identities": 1
+    },
+    "account_changes_written": false
+  }
+}
