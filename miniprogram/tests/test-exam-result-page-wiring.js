@@ -249,7 +249,7 @@ test('result and accepted wrong-detail share compiled lesson and action template
   const teacher = require('../utils/ai-teacher-408')
   for (const file of [resultFile, wrongFile]) {
     const handler = file === resultFile ? 'select408TeacherAction' : 'run408TeacherAction'
-    context.fixtureJSON = JSON.stringify({ wq: {}, teacherSheetVisible: true, aiAvailabilityEnabled: true,
+    context.fixtureJSON = JSON.stringify({ wq: {}, teacherSheetVisible: true, teacherActionsExpanded: true, aiAvailabilityEnabled: true,
       teacherPrimaryActions: teacher.PRIMARY_ACTIONS, teacherMoreActions: teacher.MORE_ACTIONS,
       teacherResult: { title: '管程', summary: '先释放互斥权', sections: [], knowledgePoints: [] } })
     const nodes = flatten(context.$gwx(file)(vm.runInContext('JSON.parse(fixtureJSON)', context)))

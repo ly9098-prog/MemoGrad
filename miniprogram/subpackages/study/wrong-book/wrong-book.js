@@ -35,8 +35,10 @@ const aiPersistence = require('./utils/wrong-book-ai-persistence')
 const aiRequestFlow = require('./utils/wrong-book-ai-request-flow')
 const aiInteraction = require('./utils/wrong-book-ai-interaction')
 const filterFlow = require('./utils/wrong-book-filter-flow')
+const workflowPractice = require('./utils/wrong-book-workflow-practice')
 Page({
 data: {
+workflowLaunching: false,
 list: [],
 listTotal: 0,
 stats: { total: 0 },
@@ -278,23 +280,18 @@ return batchFlow.onBatchAction(this, e, { requestClient: api, getPlatform: () =>
   _resolveBatchIds() {
 return batchFlow._resolveBatchIds(this)
 },
-
   _batchActionLabels() {
 return batchFlow._batchActionLabels()
 },
-
   _isDangerousBatchAction(action) {
 return batchFlow._isDangerousBatchAction(action)
 },
-
   _batchConfirmMessage(action, count) {
 return batchFlow._batchConfirmMessage(action, count)
 },
-
   async _handleBatchMastered(result, ids) {
 return batchUndo._handleBatchMastered(this, result, ids, { getPlatform: () => wx })
 },
-
   _handleBatchSuccess(result, labels, action) {
 return batchFlow._handleBatchSuccess(this, result, labels, action, { getPlatform: () => wx })
 },
@@ -326,6 +323,9 @@ return batchFlow._confirmBatchAction(this, title, content)
 },
 goDetail(e) {
 return navigationFlow.goDetail(this, e)
+},
+onWorkflowPractice(e) {
+return workflowPractice.start(this, e, { requestClient: api, getPlatform: () => wx })
 },
 _getUser() {
 return aiPersistence._getUser({ storageClient: storage })

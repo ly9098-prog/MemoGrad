@@ -29,6 +29,7 @@ async function _navigateTo(page, idx, animMs, direction) {
     var navigationSeq = ++page._navigationSeq
     var switchDirection = direction || (idx > page.data.currentIdx ? 'left' : 'right')
     page._switching = true
+    page.setData({ questionSwitching: true })
     page._pendingNavigationWqId = Number(ids[idx])
     page._cancelContentSwitchTransition()
     page._armSwitchWatchdog()
@@ -86,12 +87,12 @@ function _handleNavigateError(page, e, navigationSeq, { showToast }) {
     if (statusCode === 404 || statusCode === 410) {
       page._dropQuestionFromNavigation(page._pendingNavigationWqId)
       page._pendingNavigationWqId = null
-      page.setData({ showSwitchMask: false, aiRegenerating: false })
+      page.setData({ showSwitchMask: false, questionSwitching: false, aiRegenerating: false })
       showToast({ title: '该错题已被移除，已更新题目列表', icon: 'none' })
       return
     }
     showToast({ title: '加载失败', icon: 'none' })
-    page.setData({ showSwitchMask: false, aiRegenerating: false })
+    page.setData({ showSwitchMask: false, questionSwitching: false, aiRegenerating: false })
   }
 
 module.exports = { _dropQuestionFromNavigation, _navigateTo, _commitNavigation, _handleNavigateError }

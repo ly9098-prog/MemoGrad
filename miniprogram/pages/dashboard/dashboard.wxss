@@ -2618,3 +2618,85 @@ page { background:#F2F3EF; background-color:#F2F3EF; }
   box-shadow: 0 16rpx 34rpx rgba(58, 111, 91, .18);
 }
 .dashboard-state-guest .state-link { color: #2F8066; }
+
+/* Mint palette for the learning summary and trend; shared budget panel stays legible. */
+.report-intro .report-eyebrow,
+.trend-section .section-kicker { color: #788C82; }
+.report-intro .report-title,
+.trend-section .section-title { color: #142A21; }
+.report-period { color: #466354; border-color: #DFE9E3; }
+.hero-card {
+  color: #143C2D;
+  background: linear-gradient(145deg, #E0F2E8 0%, #EEF8F3 68%, #FFFFFF 100%);
+  box-shadow: inset 0 0 0 1rpx #C8E5D5, 0 3rpx 6rpx rgba(29, 78, 60, .05);
+}
+.hero-card .hero-glow { background: none; }
+.hero-card .hero-status-dot { background: #2B9469; box-shadow: none; }
+.hero-card .hero-status,
+.hero-card .hero-score,
+.hero-card .hero-today-value,
+.hero-card .hero-metric-value,
+.hero-card .hero-budget-score,
+.hero-card .hero-copy-title { color: #143C2D; }
+.hero-card .hero-score-unit,
+.hero-card .accent-green,
+.hero-card .hero-budget-prefix,
+.hero-card .hero-budget-unit { color: #168456; }
+.hero-card .accent-orange { color: #E77916; }
+.hero-card .hero-score-label,
+.hero-card .hero-today-label,
+.hero-card .hero-today-unit,
+.hero-card .hero-metric-label,
+.hero-card .hero-copy-desc,
+.hero-card .hero-budget-note,
+.hero-card .hero-budget-subject-name,
+.hero-card .hero-budget-coverage-head { color: #5D796A; }
+.hero-card .hero-today-block,
+.hero-card .hero-metrics,
+.hero-card .hero-budget-subjects { border-color: #D2E6DB; }
+.hero-card .hero-metric-divider { background: #D2E6DB; }
+.hero-card .hero-primary-button {
+  color: #FFFFFF;
+  background: #1D4E3C;
+  box-shadow: 0 3rpx 5rpx rgba(29, 78, 60, .08);
+}
+.hero-card .hero-primary-button .line-icon { color: #FFFFFF; }
+.hero-card .hero-secondary-button {
+  color: #1D4E3C;
+  background: #FFFFFF;
+  border-color: #C8E5D5;
+  box-shadow: none;
+}
+.hero-card .hero-secondary-button .line-icon { color: #1D4E3C; }
+.hero-card .hero-mode-switch { color: #315E49; background: rgba(255, 255, 255, .84); border-color: transparent; }
+.hero-card .hero-budget-subject-value { color: #168456; }
+.hero-card .hero-budget-subject-value.is-empty { color: #6E8579; }
+.hero-card .hero-budget-coverage-track { background: #D7EBDF; }
+.hero-card .hero-budget-coverage-fill { background: #2B9469; }
+.trend-section .period-switch { background: #FFFFFF; border-color: #DFE9E3; }
+.trend-section .period-item { color: #5D796A; }
+.trend-section .period-item.active { color: #FFFFFF; background: #1D4E3C; box-shadow: none; }
+.trend-section .trend-card { background: #FFFFFF; border-color: #E5ECE7; box-shadow: 0 3rpx 5rpx rgba(29, 78, 60, .04); }
+.trend-section .metric-switch { background: #F0F5F2; }
+.trend-section .metric-item { color: #5D796A; }
+.trend-section .metric-item.active { background: #1D4E3C !important; box-shadow: none; }
+.trend-section .trend-primary-value,
+.trend-section .trend-foot-value { color: #142A21; }
+.trend-section .trend-primary-unit,
+.trend-section .trend-compare,
+.trend-section .trend-foot-label,
+.trend-section .trend-key-set { color: #5D796A; }
+.trend-section .trend-foot-unit { color: #81978B; }
+.trend-section .trend-compare.up { color: #168456; }
+.trend-section .trend-compare.down { color: #B56C23; }
+.trend-section .trend-foot { border-color: #E5ECE7; }
+.trend-section .trend-foot-divider { background: #E5ECE7; }
+.trend-section .trend-key-swatch.correct,
+.trend-section .trend-key-swatch.accuracy-current { background: #178353; }
+.trend-section .trend-key-swatch.current { background: #B8D7C7; }
+.trend-section .trend-key-swatch.previous,
+.trend-section .trend-key-swatch.accuracy-previous { background: #D5CDC0; }
+.trend-section .trend-updating-badge { color: #5D796A; background: rgba(240, 248, 243, .96); border-color: #DFE9E3; }
+.trend-section .trend-updating-dot { background: #178353; }
+.trend-section .trend-error { color: #5D796A; }
+.trend-section .inline-action { color: #168456; }
