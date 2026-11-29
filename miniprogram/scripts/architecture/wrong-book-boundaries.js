@@ -6,12 +6,12 @@ const ROOT = path.resolve(__dirname, '../../..')
 const ts = createRequire(path.join(ROOT, 'admin-frontend/package.json'))('typescript')
 const PAGE = 'miniprogram/subpackages/study/wrong-book/wrong-book.js'
 const DIRECTORY = 'miniprogram/subpackages/study/wrong-book/utils'
-const PAGE_CEILING = 480
+const PAGE_CEILING = 478
 const MODULES = ['wrong-book-value-view.js', 'wrong-book-item-view.js',
   'wrong-book-analysis-view.js', 'wrong-book-view-page-adapter.js', 'wrong-book-request-flow.js',
   'wrong-book-selection-flow.js', 'wrong-book-batch-flow.js', 'wrong-book-batch-undo.js',
   'wrong-book-lifecycle.js', 'wrong-book-navigation-flow.js',
-  'wrong-book-ai-state.js', 'wrong-book-ai-persistence.js',
+  'wrong-book-workflow-practice.js', 'wrong-book-ai-state.js', 'wrong-book-ai-persistence.js',
   'wrong-book-ai-request-flow.js', 'wrong-book-ai-interaction.js', 'wrong-book-filter-flow.js']
 const REQUEST_DELEGATES = {
   "_beginFilterReload": "_beginFilterReload(patch) {\nreturn requestFlow._beginFilterReload(this, patch)\n}",
@@ -67,7 +67,8 @@ const LIFECYCLE_DELEGATES = {
   "_navigateToDetail": "_navigateToDetail(id) {\nreturn navigationFlow._navigateToDetail(this, id, { getPlatform: () => wx })\n}",
   "onExportSelected": "onExportSelected() {\nreturn navigationFlow.onExportSelected(this, { getPlatform: () => wx, getApplication: () => getApp() })\n}",
   "onViewExportRecords": "onViewExportRecords() {\nreturn navigationFlow.onViewExportRecords({ getPlatform: () => wx })\n}",
-  "goDetail": "goDetail(e) {\nreturn navigationFlow.goDetail(this, e)\n}"
+  "goDetail": "goDetail(e) {\nreturn navigationFlow.goDetail(this, e)\n}",
+  "onWorkflowPractice": "onWorkflowPractice(e) {\nreturn workflowPractice.start(this, e, { requestClient: api, getPlatform: () => wx })\n}"
 }
 const AI_STATE_DELEGATES = {
   "_getAiAutoSettingKey": "_getAiAutoSettingKey() {\nreturn aiPersistence._getAiAutoSettingKey(this, { settingPrefix: AI_AUTO_SETTING_PREFIX })\n}",

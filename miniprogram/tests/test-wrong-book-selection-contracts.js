@@ -222,6 +222,24 @@ test('selection synchronization keeps valid keys from list and task groups regar
   f.page._syncSelectionState(); assert.equal(f.page.data.allVisibleSelected, false)
 })
 
+test('workflow visibility changes skip page writes when selection is unchanged', () => {
+  const f = fixture()
+  f.page._getVisibleIds = () => ['1']
+  f.page.data.list = [{ id: 1 }]
+  f.page.data.selectedIdMap = {}; f.page.data.selectedIds = []
+  f.page.data.selectedCount = 0; f.page.data.allVisibleSelected = false
+  const patches = []; f.page.setData = patch => { patches.push(patch); Object.assign(f.page.data, patch) }
+  f.page._syncSelectionState(); assert.equal(patches.length, 0)
+  Object.assign(f.page.data, { selectedIdMap: { 1: true }, selectedIds: ['1'], selectedCount: 1, allVisibleSelected: true })
+  f.page._syncSelectionState(); assert.equal(patches.length, 0)
+  f.page._getVisibleIds = () => ['2']
+  f.page._syncSelectionState(); assert.equal(patches.length, 1)
+  assert.equal(f.page.data.allVisibleSelected, false)
+  f.page.data.list = []
+  f.page._syncSelectionState(); assert.equal(patches.length, 2)
+  assert.deepEqual(plain(f.page.data.selectedIds), [])
+})
+
 test('selection error propagation preserves partial writes and try boundaries', () => {
   const f = fixture(), error = Error('hook')
   f.page._syncSelectionState = () => { throw error }
@@ -234,4 +252,24 @@ test('selection error propagation preserves partial writes and try boundaries', 
   assert.throws(() => f.page.onQuestionLongPress(event(3)), value => value === error)
   assert.equal(f.page._suppressQuestionTapUntil, 1700)
   assert.equal(f.calls.some(c => c[0] === 'vibrate'), false)
+})
+
+test('workflow custom events keep question identity and current component visibility in batch mode', () => {
+  const f = fixture()
+  f.page.data.list = [{ id: 1 }, { id: 2 }]
+  f.page.data.taskGroups = [{ key: 'high', items: [{ id: 3 }, { id: 4 }] }]
+  let visible = ['1', '3']
+  f.page.selectComponent = selector => selector === '#mistakeWorkflow' ? { getVisibleIds: () => visible } : null
+  f.page._navigateToDetail = id => f.calls.push(['detail', id])
+  f.page.onQuestionTap({ detail: { id: 3 }, currentTarget: { dataset: {} } })
+  assert.deepEqual(f.calls.at(-1), ['detail', 3])
+  assert.deepEqual(f.page._getVisibleIds(), ['1', '3'])
+  f.page.toggleSelectAll()
+  assert.deepEqual(plain(f.page.data.selectedIds).sort(), ['1', '3'])
+  visible = ['2', '3']
+  f.page._syncSelectionState()
+  assert.equal(f.page.data.allVisibleSelected, false)
+  f.page.toggleSelectAll()
+  assert.deepEqual(plain(f.page.data.selectedIds).sort(), ['1', '2', '3'])
+  assert.equal(f.page.data.allVisibleSelected, true)
 })

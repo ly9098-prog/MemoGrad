@@ -129,13 +129,13 @@ test('every canonical subject code has a visible Chinese localization', () => {
   }
 })
 
-test('AI signature preserves current stats/list identity and the original first-item read', () => {
+test('AI signature preserves current stats/list identity without eager item access', () => {
   const f = fixture(), stats = { total: 2 }, first = { id: 1 }
   let reads = 0
   const list = new Proxy([first], { get(target, key) { if (key === '0') reads++; return target[key] } })
   f.page.data.stats = stats; f.page.data.list = list
   f.aiCache.buildSignature = function (s, l) { assert.equal(this, f.aiCache); assert.equal(s, stats); assert.equal(l, list); return 'live' }
-  assert.equal(f.page._buildAiDiagnosisSourceSignature(), 'live'); assert.equal(reads, 1)
+  assert.equal(f.page._buildAiDiagnosisSourceSignature(), 'live'); assert.equal(reads, 0)
 })
 
 test('AI cache restoration uses user precedence and normalized/details identities with original field order', () => {
@@ -199,6 +199,7 @@ test('disabling auto analysis keeps write/timer/patch/toast order and invalidate
   for (const loading of [false, true]) {
     const f = fixture()
     f.page.data.autoAiInsightEnabled = true; f.page.data.aiDiagnosisLoading = loading
+    f.page._aiDiagnosisAutomatic = true
     f.page._aiAutoSwitchTimer = 90; f.page._aiDiagnosisRequestId = 4
     f.page._getAiAutoSettingKey = () => 'key'
     assert.equal(f.page.toggleAiAutoAnalysis(), undefined)
@@ -228,7 +229,7 @@ test('enabling auto analysis dispatches current helper without await only when a
   }
 })
 
-test('auto analysis waits for existing work and its finally callback reads current alive/setting/helper', async () => {
+test('auto analysis waits for existing work and its completion callback reads current alive/setting/helper', async () => {
   for (const allowed of [false, true]) {
     const f = fixture(), pending = deferred()
     f.page._aiStatsLoaded = true; f.page.data.stats = { total: 2 }; f.page._aiDiagnosisPromise = pending.promise
@@ -238,4 +239,45 @@ test('auto analysis waits for existing work and its finally callback reads curre
     pending.resolve(); await flush()
     assert.equal(f.calls.some(c => c[0] === 'lateEnsure'), allowed)
   }
+})
+
+test('switching to manual preserves a user-requested update and its cached content', async () => {
+  const f = fixture(), pending = deferred(), existing = { summary: '已生成内容' }
+  Object.assign(f.page.data, { autoAiInsightEnabled: true, aiDiagnosis: existing, aiDiagnosisRefreshing: true })
+  Object.assign(f.page, { _aiDiagnosisAutomatic: false, _aiDiagnosisRequestId: 7, _aiDiagnosisPromise: pending.promise })
+  f.page.toggleAiAutoAnalysis()
+  assert.equal(f.page.data.autoAiInsightEnabled, false)
+  assert.equal(f.page._aiDiagnosisRequestId, 7)
+  assert.equal(f.page._aiDiagnosisPromise, pending.promise)
+  assert.equal(f.page.data.aiDiagnosisRefreshing, true)
+  assert.equal(f.page.data.aiDiagnosis, existing)
+  pending.resolve(); await flush()
+})
+
+test('rapid manual/auto/manual/auto switches schedule only the latest callback, even after rejection', async () => {
+  const f = fixture(), pending = deferred()
+  f.page._aiStatsLoaded = true; f.page.data.stats = { total: 2 }
+  f.page._aiDiagnosisPromise = pending.promise
+  let requested = 0
+  f.page.ensureAiDiagnosis = () => { requested++; return Promise.reject(Error('background unavailable')) }
+  f.page.toggleAiAutoAnalysis()
+  f.page.toggleAiAutoAnalysis()
+  f.page.toggleAiAutoAnalysis()
+  assert.equal(requested, 0)
+  pending.reject(Error('old request failed')); await flush(); await flush()
+  assert.equal(requested, 1)
+  assert.equal(f.page.data.autoAiInsightEnabled, true)
+})
+
+test('disabling automatic polling fences late results without removing the last analysis', () => {
+  const f = fixture(), pending = deferred(), existing = { summary: '保留旧分析' }
+  Object.assign(f.page.data, { autoAiInsightEnabled: true, aiDiagnosis: existing, aiDiagnosisRefreshing: true })
+  Object.assign(f.page, { _aiDiagnosisAutomatic: true, _aiDiagnosisRequestId: 7,
+    _aiDiagnosisPollPromise: pending.promise, _aiDiagnosisResumePending: true })
+  f.page.toggleAiAutoAnalysis()
+  assert.equal(f.page._aiDiagnosisRequestId, 8)
+  assert.equal(f.page._aiDiagnosisPollPromise, null)
+  assert.equal(f.page._aiDiagnosisResumePending, false)
+  assert.equal(f.page.data.aiDiagnosisRefreshing, false)
+  assert.equal(f.page.data.aiDiagnosis, existing)
 })

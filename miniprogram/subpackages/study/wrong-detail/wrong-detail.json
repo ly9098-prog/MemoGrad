@@ -1,12 +1,14 @@
 {
   "navigationStyle": "custom",
-  "backgroundColor": "#F4F4EE",
-  "backgroundColorTop": "#F4F4EE",
-  "backgroundColorBottom": "#F4F4EE",
+  "backgroundColor": "#E7F3EC",
+  "backgroundColorTop": "#E7F3EC",
+  "backgroundColorBottom": "#FFFFFF",
   "usingComponents": {
     "fit-scroll": "/components/fit-scroll/index",
     "mp-html": "/subpackages/study/components/mp-html/index",
     "quiz-runner": "/subpackages/study/components/quiz-runner/quiz-runner",
-    "premium-nav": "/components/premium-nav/premium-nav"
+    "wrong-detail-nav": "../components/wrong-detail-nav/index",
+    "wrong-blind-card": "../components/wrong-blind-card/index",
+    "wrong-detail-layout": "../components/wrong-detail-layout/index"
   }
 }

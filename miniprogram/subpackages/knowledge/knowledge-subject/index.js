@@ -9,9 +9,9 @@ const FILTERS = [
 { id: 'mastered', label: '较稳定', statuses: ['good', 'mastered'] },
 ]
 const INITIAL_INDEX_LIMIT = 12
-const INDEX_TREE_BASE_X = 24
-const INDEX_TREE_STEP_X = 28
-const INDEX_CONTENT_BASE_INDENT = 32
+const INDEX_TREE_BASE_X = 26
+const INDEX_TREE_STEP_X = 64
+const INDEX_CONTENT_BASE_INDENT = 76
 const QUICK_THEME_LIMIT = 5
 const SEARCH_DEBOUNCE_MS = 300
 const INDEX_SEARCH_LEAVE_MS = 72
@@ -65,46 +65,6 @@ layers: '/assets/icons/mobile-controls/layers.svg',
 code: '/assets/icons/mobile-controls/code-xml.svg',
 }
 const themeIconSrc = kind => THEME_ICON_ASSETS[kind] || THEME_ICON_ASSETS.nodes
-const INDEX_ICON_ASSETS = {
-index: '/assets/icons/knowledge-index/index.svg',
-search: '/assets/icons/knowledge-index/search.svg',
-locate: '/assets/icons/knowledge-index/locate.svg',
-database: '/assets/icons/knowledge-index/database.svg',
-network: '/assets/icons/knowledge-index/network.svg',
-link: '/assets/icons/knowledge-index/link.svg',
-code: '/assets/icons/knowledge-index/code.svg',
-list: '/assets/icons/knowledge-index/list.svg',
-layers: '/assets/icons/knowledge-index/layers.svg',
-queue: '/assets/icons/knowledge-index/queue.svg',
-type: '/assets/icons/knowledge-index/type.svg',
-grid: '/assets/icons/knowledge-index/grid.svg',
-binary: '/assets/icons/knowledge-index/binary.svg',
-memory: '/assets/icons/knowledge-index/memory.svg',
-tree: '/assets/icons/knowledge-index/tree.svg',
-workflow: '/assets/icons/knowledge-index/workflow.svg',
-}
-const indexIconSrc = kind => INDEX_ICON_ASSETS[kind] || INDEX_ICON_ASSETS.link
-const indexIconKind = (node, depth = 0, index = 0) => {
-const name = String(node && node.name ? node.name : '').toLowerCase()
-const text = `${name} ${node && node.groupName ? node.groupName : ''}`.toLowerCase()
-if (/存储|数据库|database|磁盘|文件|外存/.test(text)) return 'database'
-if (/逻辑|关系|图|网络|拓扑|graph|network/.test(text)) return 'network'
-if (/树|二叉|avl|b树|b-tree|tree/.test(text)) return 'tree'
-if (/队列|queue/.test(text)) return 'queue'
-if (/栈|stack|层|递归/.test(text)) return 'layers'
-if (/串|字符串|string|字符/.test(text)) return 'type'
-if (/数组|矩阵|matrix|array/.test(text)) return 'grid'
-if (/内存|cache|缓存|地址|页|memory/.test(text)) return 'memory'
-if (/二进制|binary|位运算|bit/.test(text)) return 'binary'
-if (/算法|代码|程序|排序|查找|search|sort|code|语言/.test(text)) return 'code'
-if (/线性结构.*非线性|结构关系|连接关系/.test(name)) return 'link'
-if (/^线性结构$|线性表|链表|顺序表|list|sequence/.test(name)) return 'list'
-if (/流程|步骤|过程|workflow/.test(text)) return 'workflow'
-if (depth >= 2) return 'link'
-return depth === 0
-? ['database', 'network', 'code', 'list', 'tree', 'queue', 'type', 'grid'][index % 8]
-: ['network', 'list', 'tree', 'code'][index % 4]
-}
 const branchStatusText = node => node && node.tone === 'weak' ? '需强化' : (node && node.tone === 'stable' ? '较稳定' : '待建立')
 const isEstablishedNode = node => Boolean(node && node.status && node.status !== 'no_data' && node.status !== 'insufficient')
 const themeIconKind = (group, index = 0) => {
@@ -217,7 +177,12 @@ return raw.includes(rawQuery) || (compactQuery && compact.includes(compactQuery)
 }
 // Reading a theme must not move the next tap target. The full chooser retains
 // every theme; these shortcuts follow the same stable syllabus order.
-const buildQuickGroupChips = chips => (Array.isArray(chips) ? chips : []).slice(0, QUICK_THEME_LIMIT)
+const buildQuickGroupChips = (chips, activeGroupKey) => {
+  const groups = Array.isArray(chips) ? chips : []
+  const quick = groups.slice(0, QUICK_THEME_LIMIT)
+  const active = groups.find(group => group.key === activeGroupKey)
+  return active && !quick.includes(active) ? [...quick, active] : quick
+}
 const percent = value => value == null || !Number.isFinite(Number(value)) ? null : Math.max(0, Math.min(100, Math.round(Number(value))))
 const accuracyPercent = (value) => {
 const number = Number(value)
@@ -271,7 +236,7 @@ try {
 const info = wx.getWindowInfo ? wx.getWindowInfo() : {}
 width = Number(info.windowWidth) || width
 } catch (error) { }
-this._frame = { left: 0, top: 0, width: width * 702 / 750, height: width * 660 / 750 }
+this._frame = { left: 0, top: 0, width: width * 702 / 750, height: Math.max(240, width * 560 / 750) }
 this._camera = fitCamera(this._frame)
 if (!Number.isInteger(this.subjectId) || this.subjectId <= 0) {
 this.setData({ loading: false, error: '科目参数无效' })
@@ -656,11 +621,11 @@ _buildIndexPayload(options = {}) {
   const scopedGroups = dedicatedQuery ? availableGroups : (activeIndexGroup ? [activeIndexGroup] : availableGroups)
   const limit = this._indexLimit || INITIAL_INDEX_LIMIT
   const indexRows = []
-  scopedGroups.forEach((group, groupIndex) => this._walkIndexGroup(group, groupIndex, indexRows, forceOpenTree, dedicatedQuery))
+  scopedGroups.forEach(group => this._walkIndexGroup(group, indexRows, forceOpenTree, dedicatedQuery))
   return this._buildIndexResult(indexRows, limit, scopedGroups, availableGroups)
 },
 
-_walkIndexGroup(group, groupIndex, indexRows, forceOpenTree, dedicatedQuery) {
+_walkIndexGroup(group, indexRows, forceOpenTree, dedicatedQuery) {
   const byParent = new Map()
   group.nodes.forEach((node) => {
     const parentId = Number(node.parentId) || 0
@@ -669,12 +634,20 @@ _walkIndexGroup(group, groupIndex, indexRows, forceOpenTree, dedicatedQuery) {
   })
   const fullGroup = (this._groups || []).find(item => String(item.key) === String(group.key)) || group
   const fullNodes = Array.isArray(fullGroup.nodes) ? fullGroup.nodes : []
+  // Number from the full tree so search, filters and scope never renumber a chapter.
+  const chapterNumber = Number(fullGroup.number) || (this._groups || []).indexOf(fullGroup) + 1
+  const sections = fullNodes.filter(node => Number(node.parentId) === Number(group.rootId))
+  const sectionWidth = Math.max(52, `${chapterNumber}.${sections.length}`.length * 16)
+  const numbering = new Map([[Number(group.rootId), { text: String(chapterNumber).padStart(2, '0'), width: 64 }]])
+  sections.forEach((node, index) => {
+    numbering.set(Number(node.knowledge_point_id), { text: `${chapterNumber}.${index + 1}`, width: sectionWidth })
+  })
   const root = group.nodes.find(node => Number(node.knowledge_point_id) === Number(group.rootId))
   if (!root) return
-  this._walkIndexNode(root, 0, 1, [], byParent, fullNodes, groupIndex, indexRows, forceOpenTree, dedicatedQuery)
+  this._walkIndexNode(root, 0, 1, [], byParent, fullNodes, numbering, indexRows, forceOpenTree, dedicatedQuery)
 },
 
-_walkIndexNode(node, siblingIndex, siblingCount, ancestorHasNext, byParent, fullNodes, groupIndex, indexRows, forceOpenTree, dedicatedQuery) {
+_walkIndexNode(node, siblingIndex, siblingCount, ancestorHasNext, byParent, fullNodes, numbering, indexRows, forceOpenTree, dedicatedQuery) {
   const id = Number(node.knowledge_point_id)
   const children = byParent.get(id) || []
   const indexExpandable = children.length > 0
@@ -695,7 +668,6 @@ _walkIndexNode(node, siblingIndex, siblingCount, ancestorHasNext, byParent, full
       if (hasNext) guides.push({ left: INDEX_TREE_BASE_X + ancestorIndex * INDEX_TREE_STEP_X })
       return guides
     }, [])
-  const iconKind = indexIconKind(node, depth, siblingIndex + groupIndex)
   indexRows.push({
     ...node,
     depth,
@@ -705,10 +677,11 @@ _walkIndexNode(node, siblingIndex, siblingCount, ancestorHasNext, byParent, full
     indexSelected,
     indexHasNextSibling,
     indexMetaText,
+    indexChapterMeta: depth === 0 && node.hasChildren ? `${node.childCount} 节 · 已建立 ${establishedCount}/${subtreeTotal}` : '',
     indexActionText,
-    indexIconKind: iconKind,
-    indexIconSrc: indexIconSrc(iconKind),
-    indexIndent: INDEX_CONTENT_BASE_INDENT + Math.max(0, Math.min(depth - 1, 3)) * INDEX_TREE_STEP_X,
+    indexNumber: numbering.has(id) ? numbering.get(id).text : '',
+    indexNumberWidth: numbering.has(id) ? numbering.get(id).width : 0,
+    indexIndent: depth ? INDEX_CONTENT_BASE_INDENT + Math.max(0, Math.min(depth - 1, 3)) * INDEX_TREE_STEP_X : 0,
     indexAncestorGuides,
     indexJointLeft: depth ? INDEX_TREE_BASE_X + Math.max(0, visualDepth - 1) * INDEX_TREE_STEP_X : 0,
     indexChildStemLeft: INDEX_TREE_BASE_X + Math.min(depth, 3) * INDEX_TREE_STEP_X,
@@ -717,7 +690,7 @@ _walkIndexNode(node, siblingIndex, siblingCount, ancestorHasNext, byParent, full
   })
   if (indexExpanded) {
     const descendantAncestorFlags = ancestorHasNext.concat(indexHasNextSibling)
-    children.forEach((child, childIndex) => this._walkIndexNode(child, childIndex, children.length, descendantAncestorFlags, byParent, fullNodes, groupIndex, indexRows, forceOpenTree, dedicatedQuery))
+    children.forEach((child, childIndex) => this._walkIndexNode(child, childIndex, children.length, descendantAncestorFlags, byParent, fullNodes, numbering, indexRows, forceOpenTree, dedicatedQuery))
   }
 },
 
@@ -750,6 +723,7 @@ _buildIndexResult(indexRows, limit, scopedGroups, availableGroups) {
   return {
     indexNodes: indexRows.slice(0, limit).map((row, rowIndex, visibleRows) => ({
       ...row,
+      indexEntering: false,
       indexIsLastVisible: rowIndex === visibleRows.length - 1,
     })),
     indexCount: scopedGroups.reduce((count, group) => count + Number(group.matchCount || 0), 0),
@@ -758,11 +732,15 @@ _buildIndexResult(indexRows, limit, scopedGroups, availableGroups) {
     indexSearchResultCount: availableGroups.reduce((count, group) => count + Number(group.matchCount || 0), 0),
   }
 },
-_applyIndexViewOnly(callback) {
+_applyIndexViewOnly(callback, revealNewRows = false) {
 if (!this.data.subject) { if (typeof callback === 'function') callback(); return }
 const dedicatedQuery = normalizeSearchText(this.data.indexQuery)
 const effectiveQuery = dedicatedQuery || normalizeSearchText(this.data.query)
 const payload = this._buildIndexPayload({ query: effectiveQuery, dedicatedQuery, indexScopeGroupKey: this.data.indexScopeGroupKey })
+if (revealNewRows) {
+const previousIds = new Set((this.data.indexNodes || []).map(node => Number(node.knowledge_point_id)))
+payload.indexNodes.forEach(row => { row.indexEntering = previousIds.size > 0 && !previousIds.has(Number(row.knowledge_point_id)) })
+}
 this.setData(payload, () => { if (typeof callback === 'function') callback() })
 },
 applyView(resetCamera = false, callback, dataChanges = {}) {
@@ -872,7 +850,7 @@ _buildViewPayload(activeGroupKey, indexScopeGroupKey, groupChips, availableGroup
   const visibleById = new Map(this._visibleNodes.map(node => [Number(node.knowledge_point_id), node]))
   const selectedVisible = visibleById.get(Number(this._selectedId)) || null
   const selectedBase = this._nodeById && this._nodeById.get(Number(this._selectedId))
-  const quickGroupChips = buildQuickGroupChips(groupChips)
+  const quickGroupChips = buildQuickGroupChips(groupChips, activeGroupKey)
   const themeSheetGroups = groupChips.filter(group => themeSearchMatch(group, viewData.themeQuery))
   const activeGroup = groupChips.find(group => group.key === activeGroupKey)
   const searchResultCount = availableGroups.reduce((count, group) => count + Number(group.matchCount || 0), 0)
@@ -1762,10 +1740,15 @@ if (forceOpenTree) {
 this.navigateToFocus(String(node.groupKey), Number(id), done)
 return
 }
-if (this._expandedNodeIds.has(Number(id))) this._expandedNodeIds.delete(Number(id))
-else this._expandedNodeIds.add(Number(id))
+const expanding = !this._expandedNodeIds.has(Number(id))
+if (expanding) this._expandedNodeIds.add(Number(id))
+else this._expandedNodeIds.delete(Number(id))
 this._indexLimit = Math.max(INITIAL_INDEX_LIMIT, Number(this._indexLimit) || INITIAL_INDEX_LIMIT)
-this._applyIndexViewOnly(done)
+if (expanding) {
+const rowIndex = (this.data.indexNodes || []).findIndex(row => Number(row.knowledge_point_id) === Number(id))
+if (rowIndex >= 0) this._indexLimit = Math.max(this._indexLimit, rowIndex + 1 + Math.min(visibleChildren.length, INITIAL_INDEX_LIMIT))
+}
+this._applyIndexViewOnly(done, expanding)
 return
 }
 if (node.hasChildren) {
@@ -1807,7 +1790,7 @@ if (options.syncIndexScope) nextData.indexScopeGroupKey = ''
 this.setData(nextData, () => this.applyView(true, finish))
 }
 },
-loadMore() { this._indexLimit = (this._indexLimit || INITIAL_INDEX_LIMIT) + INITIAL_INDEX_LIMIT; this._applyIndexViewOnly() },
+loadMore() { this._indexLimit = (this._indexLimit || INITIAL_INDEX_LIMIT) + INITIAL_INDEX_LIMIT; this._applyIndexViewOnly(null, true) },
 openPoint(event) {
 const id = Number(event.currentTarget.dataset.id)
 if (!id || this._detailNavigationPending || this._practiceNavigationPending) return

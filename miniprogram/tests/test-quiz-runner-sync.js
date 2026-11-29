@@ -6,7 +6,7 @@ const vm = require('vm')
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 const dirs = ['study', 'exam'].map(pkg => `subpackages/${pkg}/components/quiz-runner/`)
-for (const file of ['quiz-runner.js', 'quiz-runner.wxml', 'quiz-runner.wxss', 'practice-theme.wxss']) {
+for (const file of ['quiz-runner.js', 'quiz-runner.wxml', 'quiz-runner.wxss', 'practice-theme.wxss', 'mist-review.wxss']) {
   assert.strictEqual(read(dirs[0] + file), read(dirs[1] + file), file + ' remains in sync')
 }
 for (const pkg of ['study', 'exam']) {
