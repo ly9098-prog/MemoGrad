@@ -80,3 +80,17 @@ export function resolveAssetUrl(url: string | null | undefined): string {
     return `${baseClean}${pathClean}`;
   }
 }
+
+/** Extract a URL string from an unknown image field value. */
+export function imageUrlFromUnknown(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "";
+  const record = value as Record<string, unknown>;
+  for (const key of ["url", "src", "image_url", "imageUrl"]) {
+    const candidate = record[key];
+    if (typeof candidate === "string" && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+  return "";
+}

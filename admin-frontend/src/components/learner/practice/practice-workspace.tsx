@@ -10,6 +10,7 @@ import type {
   PracticeQuestionsResponse,
 } from "@/lib/api/learner-types";
 import {
+  buildPracticeConfigFromLaunch,
   buildSubmitPayload,
   clearPracticeDraft,
   EmptyPracticeBatchError,
@@ -17,10 +18,12 @@ import {
   loadPracticeDraft,
   parsePracticeLaunchParams,
   practiceReducer,
+  resolvePracticeSetup,
   savePracticeDraft,
   shouldOfferPracticeResume,
   type PracticeSetupConfig,
   type PracticeState,
+  type PracticeSubmissionSnapshot,
 } from "@/lib/learner/practice";
 import { PracticeSetup } from "./practice-setup";
 import { PracticeSessionView } from "./practice-session";
@@ -56,11 +59,6 @@ export function PracticeWorkspace() {
   const mountedRef = useRef(true);
   const abortRef = useRef<AbortController | null>(null);
   const submittingRef = useRef(false);
-  const submissionRef = useRef<{
-    sessionId: string;
-    payload: ReturnType<typeof buildSubmitPayload>;
-    finishedAtMs: number;
-  } | null>(null);
 
   const launch = useMemo(
     () => parsePracticeLaunchParams(searchParams),
@@ -68,7 +66,7 @@ export function PracticeWorkspace() {
   );
   const autostartKey =
     launch.autostart && launch.subjectId
-      ? `${launch.subjectId}|${launch.mode ?? ""}|${launch.knowledgePointId ?? ""}|${launch.includeDescendants ? 1 : 0}|${launch.questionIds?.join(",") ?? ""}`
+      ? `${launch.subjectId}|${launch.mode ?? ""}|${launch.count ?? ""}|${launch.knowledgePointId ?? ""}|${launch.includeDescendants ? 1 : 0}|${launch.questionIds?.join(",") ?? ""}`
       : null;
   const setupKey = useMemo(() => JSON.stringify(launch), [launch]);
 
@@ -83,13 +81,14 @@ export function PracticeWorkspace() {
 
   const startPractice = useCallback(
     async (config: PracticeSetupConfig) => {
-      const effectiveConfig: PracticeSetupConfig = {
+      const effectiveConfig = resolvePracticeSetup({
         ...config,
         returnTo: launch.returnTo,
-      };
+      });
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
+      setResumeDraft(null);
       dispatch({ type: "START_LOADING", config: effectiveConfig });
 
       const fetchQuestions = () =>
@@ -97,9 +96,7 @@ export function PracticeWorkspace() {
           "/practice/questions",
           {
             subject_id: effectiveConfig.subjectId,
-            count: effectiveConfig.questionIds?.length
-              ? Math.min(50, effectiveConfig.questionIds.length)
-              : effectiveConfig.count,
+            count: effectiveConfig.count,
             mode: effectiveConfig.questionIds?.length
               ? "random"
               : effectiveConfig.mode,
@@ -135,6 +132,7 @@ export function PracticeWorkspace() {
           config: effectiveConfig,
           startedAtMs: Date.now(),
         });
+        setResumeDraft(null);
         router.replace("/practice");
       } catch (error) {
         if (controller.signal.aborted || !mountedRef.current) return;
@@ -145,9 +143,13 @@ export function PracticeWorkspace() {
               ? error.message
               : getErrorMessage(error),
         });
+        // 取题失败时旧草稿仍在本地，重新提供“继续练习”，避免一次失败的
+        // 开局把未交卷的进度从界面上藏掉。
+        const draft = userId != null ? loadPracticeDraft(userId) : null;
+        if (shouldOfferPracticeResume(launch, draft)) setResumeDraft(draft);
       }
     },
-    [launch.returnTo, router],
+    [launch, router, userId],
   );
 
   useEffect(() => {
@@ -155,18 +157,13 @@ export function PracticeWorkspace() {
 
     if (autostartKey && handledAutostartRef.current !== autostartKey) {
       handledAutostartRef.current = autostartKey;
+      const config = buildPracticeConfigFromLaunch(launch);
+      if (!config) {
+        setReady(true);
+        return;
+      }
       clearPracticeDraft(userId);
-      void startPractice({
-        subjectId: launch.subjectId!,
-        subjectName: "",
-        mode: launch.questionIds?.length ? "random" : (launch.mode ?? "random"),
-        count: launch.questionIds?.length
-          ? Math.min(50, launch.questionIds.length)
-          : (launch.count ?? 5),
-        knowledgePointId: launch.knowledgePointId,
-        includeDescendants: launch.includeDescendants,
-        questionIds: launch.questionIds,
-      });
+      void startPractice(config);
       setReady(true);
       return;
     }
@@ -199,11 +196,13 @@ export function PracticeWorkspace() {
     async (current?: { questionId: number; seconds: number }) => {
       const session = state.session;
       if (!session || submittingRef.current) return;
-      submittingRef.current = true;
       // 固定同一份提交快照：网络超时后重试发送完全相同的载荷，
       // 命中后端按 request_id 的幂等重放，而不是因时间变化触发 409。
-      let snapshot = submissionRef.current;
-      if (!snapshot || snapshot.sessionId !== session.requestId) {
+      let snapshot: PracticeSubmissionSnapshot | null =
+        state.submission?.sessionId === session.requestId
+          ? state.submission
+          : null;
+      if (!snapshot) {
         const finishedAtMs = Date.now();
         snapshot = {
           sessionId: session.requestId,
@@ -216,9 +215,9 @@ export function PracticeWorkspace() {
           ),
           finishedAtMs,
         };
-        submissionRef.current = snapshot;
       }
-      dispatch({ type: "SUBMIT_START" });
+      submittingRef.current = true;
+      dispatch({ type: "SUBMIT_START", submission: snapshot });
       try {
         const response = await learnerPost<PracticeBatchSubmitResponse>(
           "/practice/batch-submit",
@@ -243,31 +242,33 @@ export function PracticeWorkspace() {
         submittingRef.current = false;
       }
     },
-    [state.session, userId],
+    [state.session, state.submission, userId],
   );
 
   const resetPractice = useCallback(() => {
     if (userId != null) clearPracticeDraft(userId);
-    submissionRef.current = null;
     abortRef.current?.abort();
+    setResumeDraft(null);
     dispatch({ type: "RESET" });
     setReady(true);
     router.replace("/practice");
   }, [router, userId]);
 
   const resumeSavedDraft = useCallback(() => {
-    if (!resumeDraft) return;
+    if (userId == null) return;
+    abortRef.current?.abort();
+    const draft = loadPracticeDraft(userId);
+    if (!draft?.session) {
+      setResumeDraft(null);
+      return;
+    }
     dispatch({
       type: "RESTORE",
-      state: {
-        ...resumeDraft,
-        phase: resumeDraft.phase === "submitting" ? "answering" : resumeDraft.phase,
-        error: null,
-      },
+      state: draft,
     });
     setResumeDraft(null);
     router.replace("/practice");
-  }, [resumeDraft, router]);
+  }, [router, userId]);
 
   const discardSavedDraft = useCallback(() => {
     if (userId != null) clearPracticeDraft(userId);
@@ -279,8 +280,6 @@ export function PracticeWorkspace() {
     [],
   );
   const answerQuestion = useCallback((questionId: number, value: string) => {
-    // 答案变化后必须重新生成提交快照，避免重试发送旧答案。
-    submissionRef.current = null;
     dispatch({ type: "ANSWER", questionId, value });
   }, []);
   const toggleQuestionMark = useCallback((questionId: number) => {
@@ -309,21 +308,28 @@ export function PracticeWorkspace() {
       : exitPath === "/practice"
         ? "返回练习"
         : "返回工作台";
-  const exitPractice = () => {
+  const exitPractice = (current?: { questionId: number; seconds: number }) => {
+    const finalState = current
+      ? practiceReducer(state, {
+          type: "SET_USED_TIME",
+          questionId: current.questionId,
+          seconds: current.seconds,
+        })
+      : state;
+    if (userId != null) savePracticeDraft(userId, finalState);
     if (exitPath !== "/practice") {
+      abortRef.current?.abort();
       router.push(exitPath);
       return;
     }
     abortRef.current?.abort();
-    submissionRef.current = null;
     dispatch({ type: "RESET" });
     setReady(true);
-    if (userId != null) {
-      const draft = loadPracticeDraft(userId);
-      setResumeDraft(
-        draft && shouldOfferPracticeResume(launch, draft) ? draft : null,
-      );
-    }
+    setResumeDraft(
+      finalState.session && shouldOfferPracticeResume(launch, finalState)
+        ? finalState
+        : null,
+    );
     router.replace("/practice");
   };
 

@@ -25,7 +25,9 @@ const STATUS_TONE = {
   unmastered: { text: "text-destructive", bar: "bg-destructive" },
 } as const;
 
-export function MistakeCard({
+const EMPTY_SELECTION = new Set<number>();
+
+function MistakeCard({
   item,
   selected,
   batchMode,
@@ -168,7 +170,7 @@ export function MistakeCard({
   );
 }
 
-export function MistakeList({
+function MistakeList({
   items,
   selectedIds,
   batchMode,
@@ -328,7 +330,7 @@ export function TaskFlowGroup({
       </header>
       <MistakeList
         items={items}
-        selectedIds={new Set()}
+        selectedIds={EMPTY_SELECTION}
         batchMode={false}
         onToggleSelect={() => undefined}
         onOpen={onOpen}

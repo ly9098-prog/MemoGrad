@@ -80,5 +80,5 @@ export function useQuestionTimer({
       document.removeEventListener("visibilitychange", onVisibilityChange);
   }, []);
 
-  return { elapsed, settle };
+  return { elapsed };
 }
