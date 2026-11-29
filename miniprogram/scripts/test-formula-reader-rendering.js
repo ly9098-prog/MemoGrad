@@ -782,6 +782,8 @@ console.log('✓ Improved error detection pattern checks passed')
 // periodic-function condition from the reported screenshot and verify that
 // compact inline formulae no longer become scroll containers, while genuinely
 // long formulae still retain horizontal-overflow containment.
+const previousGetApp = global.getApp
+global.getApp = () => ({ getRecallFlip: () => require('../utils/recall-flip') })
 var capturedFormulaCardComponent = null
 var previousComponentGlobal = global.Component
 global.Component = function (definition) {
@@ -791,6 +793,8 @@ var formulaCardModulePath = path.join(__dirname, '../subpackages/formulas/compon
 delete require.cache[require.resolve(formulaCardModulePath)]
 require(formulaCardModulePath)
 global.Component = previousComponentGlobal
+if (previousGetApp === undefined) delete global.getApp
+else global.getApp = previousGetApp
 
 function renderConditionNodesThroughFormulaCard(expression, id) {
   assert(capturedFormulaCardComponent, 'formula-card component definition must be capturable')

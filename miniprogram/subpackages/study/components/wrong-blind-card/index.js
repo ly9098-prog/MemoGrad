@@ -1,4 +1,4 @@
-const flip = require('../../../../utils/recall-flip')
+const flip = getApp().getRecallFlip()
 const { buildPrompt, formatAnswer } = require('./view')
 const { buildAiRichText } = require('../../utils/ai-math-render')
 Component({

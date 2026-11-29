@@ -1,7 +1,6 @@
 const fs = require('node:fs')
 const path = require('node:path')
-const { createRequire } = require('node:module')
-const ts = createRequire(path.resolve(__dirname, '../../../admin-frontend/package.json'))('typescript')
+const { parse } = require('acorn')
 
 function inspectPackageDependencies(source, filename, appConfig) {
   const packages = appConfig.subPackages || appConfig.subpackages || []
@@ -10,7 +9,7 @@ function inspectPackageDependencies(source, filename, appConfig) {
   const sourceOwner = owner(filename)
   const independent = packages.some(item => item.root === sourceOwner && item.independent)
   const errors = []
-  const tree = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+  const tree = parse(source, { ecmaVersion: 'latest', sourceType: 'module' })
   function checkDependency(specifier) {
     if (!specifier.startsWith('.') && !specifier.startsWith('/')) return
     const target = specifier.startsWith('/') ? path.posix.normalize(specifier.slice(1))
@@ -21,15 +20,18 @@ function inspectPackageDependencies(source, filename, appConfig) {
     }
   }
   function walk(node) {
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
-      checkDependency(node.moduleSpecifier.text)
+    if (['ImportDeclaration', 'ExportNamedDeclaration', 'ExportAllDeclaration'].includes(node.type) && node.source) {
+      checkDependency(node.source.value)
     }
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) &&
-        node.expression.text === 'require' && node.arguments.length === 1 &&
-        ts.isStringLiteralLike(node.arguments[0])) {
-      checkDependency(node.arguments[0].text)
+    if (node.type === 'CallExpression' && node.callee.type === 'Identifier' &&
+        node.callee.name === 'require' && node.arguments.length === 1 &&
+        node.arguments[0].type === 'Literal' && typeof node.arguments[0].value === 'string') {
+      checkDependency(node.arguments[0].value)
     }
-    ts.forEachChild(node, walk)
+    for (const value of Object.values(node)) {
+      if (Array.isArray(value)) value.forEach(child => { if (child && child.type) walk(child) })
+      else if (value && typeof value.type === 'string') walk(value)
+    }
   }
   walk(tree)
   return errors
