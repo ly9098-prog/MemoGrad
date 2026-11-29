@@ -12,8 +12,7 @@
       </view>
       <view class="profile-entry {{guestMode && loginEntryAttention ? 'profile-entry-guide' : ''}}">
         <view id="home-profile-chip" class="profile-chip" bindtap="openProfileSheet" hover-class="profile-chip-pressed" aria-role="button" aria-label="{{guestMode ? '登录' : '编辑个人资料'}}" aria-expanded="{{guestMode && showLoginGuide}}" aria-controls="home-login-guide">
-          <image wx:if="{{user.avatar_url || user.avatarUrl || user.avatar}}" class="profile-avatar profile-avatar-image" src="{{user.avatar_url || user.avatarUrl || user.avatar}}" mode="aspectFill" />
-          <view wx:else class="profile-avatar">{{userInitial}}</view>
+          <image class="profile-avatar profile-avatar-image" src="{{profileAvatarUrl}}" mode="aspectFill" />
           <text class="profile-level">{{guestMode ? '游客' : studyLevel}}</text>
         </view>
         <view wx:if="{{guestMode && showLoginGuide}}" id="home-login-guide" class="login-guide {{loginGuideReady ? '' : 'login-guide-pending'}}" style="left: {{loginGuideLeft}}px;" catchtap="noop" aria-role="group" aria-label="登录引导" aria-hidden="{{!loginGuideReady}}">
@@ -300,21 +299,28 @@
           <view class="profile-editor-avatar-mark"><image src="/assets/icons/account-link/edit.svg" /></view>
         </button>
         <view class="profile-editor-heading"><text class="profile-editor-title">编辑个人档案</text><text class="profile-editor-caption {{profileSaveState === 'error' ? 'is-error' : ''}}" role="status">{{profileSaving ? '正在保存' : profileSaveState === 'error' ? '保存失败，请重试' : profileSaveState === 'saved' ? '修改已保存' : '点击头像切换 · 自动保存'}}</text></view>
-        <button class="profile-editor-close" size="mini" bindtap="closeProfileSheet" disabled="{{profileSaving}}" aria-label="关闭"><image src="/assets/icons/account-link/close.svg" /></button>
+        <button class="profile-editor-close" size="mini" bindtap="closeProfileSheet" disabled="{{profileSaving || profileBindingBusy}}" aria-label="关闭"><image src="/assets/icons/account-link/close.svg" /></button>
       </view>
       <view class="profile-editor-nickname">
         <view class="profile-editor-label-row"><label for="profileNicknameNativeInput">显示昵称</label><text>{{profileNicknameCount}}/20</text></view>
         <view class="profile-editor-input-row">
-          <input id="profileNicknameNativeInput" class="profile-editor-input" type="{{isDevtools ? 'text' : 'nickname'}}" name="nickname" value="{{profileNickname}}" focus="{{profileNicknameFocus}}" maxlength="20" placeholder="填写昵称" placeholder-class="profile-editor-placeholder" adjust-position="true" cursor-spacing="24" bindinput="onProfileNicknameInput" bindfocus="onProfileNicknameFocus" bindchange="onProfileNicknameChange" bindblur="onProfileNicknameBlur" bindconfirm="onProfileNicknameConfirm" confirm-type="done" />
-          <button class="profile-editor-nickname-button" size="mini" bindtap="focusWechatNickname">微信昵称</button>
+          <input id="profileNicknameNativeInput" class="profile-editor-input" type="{{isDevtools ? 'text' : 'nickname'}}" name="nickname" value="{{profileNickname}}" focus="{{profileNicknameFocus}}" maxlength="20" disabled="{{profileBindingBusy}}" placeholder="填写昵称" placeholder-class="profile-editor-placeholder" adjust-position="true" cursor-spacing="24" bindinput="onProfileNicknameInput" bindfocus="onProfileNicknameFocus" bindchange="onProfileNicknameChange" bindblur="onProfileNicknameBlur" bindconfirm="onProfileNicknameConfirm" confirm-type="done" />
+          <button class="profile-editor-nickname-button" size="mini" bindtap="focusWechatNickname" disabled="{{profileBindingBusy}}">微信昵称</button>
         </view>
       </view>
-      <view class="profile-editor-authorization">
-        <view class="profile-editor-light {{profileBinding && (profileBinding.user_bound || (profileBinding.bound && profileBinding.active)) ? 'is-connected' : ''}}" aria-hidden="true"></view>
-        <view class="profile-editor-authorization-copy"><text class="profile-editor-label">Web 账号</text><text class="profile-editor-caption">{{profileBindingError ? '状态读取失败，请重试' : !profileBinding ? '正在读取授权状态' : profileBinding.bound ? profileBinding.active ? '已关联 · ' + profileBinding.admin.name : '已关联 · 管理账号已停用' : profileBinding.user_bound ? '学习账号已与 Web 互通' : '输入 Web 关联码，连接本人账号'}}</text></view>
-        <button class="profile-editor-link-button" size="mini" bindtap="{{profileBindingError ? 'loadProfileBinding' : 'openAdminBinding'}}" disabled="{{profileSaving || (!profileBinding && !profileBindingError) || (profileBinding && (!profileBinding.enabled && !profileBinding.user_binding_enabled))}}">{{profileBindingError ? '重试' : profileBinding && !profileBinding.enabled && !profileBinding.user_binding_enabled ? '未开放' : '关联'}}</button>
+      <view wx:if="{{!profileBinding || profileBindingError}}" class="profile-editor-authorization">
+        <view class="profile-editor-light" aria-hidden="true"></view>
+        <view class="profile-editor-authorization-copy"><text class="profile-editor-label">Web 账号</text><text class="profile-editor-caption">{{profileBindingError ? '状态读取失败，请重试' : '正在读取关联状态'}}</text></view>
+        <button wx:if="{{profileBindingError}}" class="profile-editor-link-button" size="mini" bindtap="loadProfileBinding" disabled="{{profileSaving || profileBindingBusy}}">重试</button>
       </view>
-      <button class="profile-editor-apply" bindtap="finishProfileEditing" disabled="{{profileSaving}}" loading="{{profileSaving}}">{{profileSaveState === 'error' ? '重试并应用' : '完成并应用'}}</button>
+      <block wx:else>
+      <view wx:for="{{profileBindingRows}}" wx:key="kind" class="profile-editor-authorization">
+        <view class="profile-editor-light {{item.connected ? 'is-connected' : ''}}" aria-hidden="true"></view>
+        <view class="profile-editor-authorization-copy"><text class="profile-editor-label">{{item.title}}</text><text class="profile-editor-caption">{{item.caption}}</text></view>
+        <button class="profile-editor-link-button" size="mini" data-kind="{{item.kind}}" bindtap="onProfileBindingAction" disabled="{{profileSaving || profileBindingBusy || (item.kind === 'new' && !profileBinding.enabled && !profileBinding.user_binding_enabled)}}" loading="{{profileBindingBusy}}">{{item.kind !== 'new' ? '解绑' : !profileBinding.enabled && !profileBinding.user_binding_enabled ? '未开放' : '关联'}}</button>
+      </view>
+      </block>
+      <button class="profile-editor-apply" bindtap="finishProfileEditing" disabled="{{profileSaving || profileBindingBusy}}" loading="{{profileSaving}}">{{profileSaveState === 'error' ? '重试并应用' : '完成并应用'}}</button>
       </block>
     </view>
   </motion-sheet>
