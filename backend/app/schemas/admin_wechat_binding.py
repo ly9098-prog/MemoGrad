@@ -99,6 +99,15 @@ class MiniBindingCurrent(BaseModel):
     bound: bool
     active: bool
     admin: MiniAdminPreview | None
+    user_link_key: str | None = None
+    admin_link_key: str | None = None
+
+
+class MiniBindingUnlink(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["user", "admin"]
+    code: str = Field(min_length=1, max_length=512)
+    link_key: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
 class MiniBindingDecisionView(BindingRequestView):

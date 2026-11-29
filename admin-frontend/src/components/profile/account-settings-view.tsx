@@ -76,9 +76,13 @@ export function AccountSettingsView(controller: AccountSettingsController) {
           {!wechatIdentity ? <UserMiniBinding /> : null}
         </section>
         {!passwordIdentity ? <section className={styles.settingsSection}>
-          <h2 className="flex items-center gap-2 font-semibold text-foreground"><KeyRound className="h-4 w-4 text-muted-foreground" aria-hidden="true" />登录密码</h2>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">尚未设置，可为当前账号添加账号密码登录。</p>
-          <Button className="mt-4" type="button" variant="secondary" disabled={busy} onClick={openPassword}>设置密码</Button>
+          <div className={styles.actionOverview}>
+            <div className={styles.actionPrimary}>
+              <h2 className={styles.actionTitle}><KeyRound className="h-4 w-4 text-muted-foreground" aria-hidden="true" />登录密码</h2>
+              <div className={styles.actionActions}><Button type="button" variant="secondary" disabled={busy} onClick={openPassword} aria-describedby="login-password-hint">设置密码</Button></div>
+            </div>
+            <div id="login-password-hint" className={styles.actionAside}><p>尚未设置登录密码。</p><p>设置后，可使用账号和密码登录。</p></div>
+          </div>
         </section> : null}
       </div>
       <Dialog open={Boolean(wechatToUnlink)} onOpenChange={(open) => { if (!open && !busy) setWechatToUnlink(null); }}>

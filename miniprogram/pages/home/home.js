@@ -1,4 +1,5 @@
 const auth = require('../../utils/auth')
+const { DEFAULT_USER_AVATAR, userAvatar } = require('../../utils/user-avatar')
 const { profileSheetMethods } = require('./utils/profile-sheet-controller')
 const {
   TODAY_GOAL_TOTAL,
@@ -16,10 +17,11 @@ Page({
   data: {
     guestMode: true,
     user: {},
+    profileAvatarUrl: DEFAULT_USER_AVATAR,
     displayName: '研究生',
     userInitial: '研',
     showProfileSheet: false,
-    profileNickname: '', profileNicknameCount: 0, profileNicknameFocus: false, profileBinding: null, profileBindingError: false,
+    profileNickname: '', profileNicknameCount: 0, profileNicknameFocus: false, profileBinding: null, profileBindingRows: [], profileBindingError: false, profileBindingBusy: false,
     profileAvatarPreview: '',
     profileAvatarPath: '',
     profileSaving: false,
@@ -125,6 +127,7 @@ Page({
     const localUser = this._authed ? (auth.getUser() || {}) : {}
     const basePatch = {
       user: localUser,
+      profileAvatarUrl: userAvatar(localUser),
       displayName: this.getDisplayName(localUser),
       userInitial: this.getUserInitial(localUser),
       greeting: this.getGreeting(),
@@ -208,12 +211,6 @@ Page({
     this._prepareProfileSheet(user)
   },
 
-  openAdminBinding() {
-    if (this.data.profileSaving) return
-    this.closeProfileSheet()
-    wx.navigateTo({ url: '/subpackages/account/admin-binding/index' })
-  },
-
   _ensureWechatProfilePrivacyAuthorized() {
     if (this.data.isDevtools || typeof wx.requirePrivacyAuthorize !== 'function') {
       return Promise.resolve(true)
@@ -276,7 +273,7 @@ Page({
   },
 
   closeProfileSheet() {
-    if (this.data.profileSaving) return
+    if (this.data.profileSaving || this.data.profileBindingBusy) return
     clearTimeout(this._profileAutoSaveTimer)
     clearTimeout(this._profileSavedHintTimer)
     this._profileAutoSaveTimer = null
@@ -492,7 +489,7 @@ Page({
 
   async saveProfile() {
     if (!this._alive) return
-    if (this.data.profileSaving) return
+    if (this.data.profileSaving || this.data.profileBindingBusy) return
     clearTimeout(this._profileAutoSaveTimer)
     clearTimeout(this._profileSavedHintTimer)
     this._profileAutoSaveTimer = null
@@ -539,6 +536,7 @@ Page({
     const serverNickname = this._getProfileNickname(updatedUser) || nickname
     this.setData({
       user: updatedUser,
+      profileAvatarUrl: userAvatar(updatedUser),
       displayName: this.getDisplayName(updatedUser),
       userInitial: this.getUserInitial(updatedUser),
       profileNickname: nicknameChangedDuringSave ? this.data.profileNickname : serverNickname,
