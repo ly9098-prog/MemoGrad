@@ -9,6 +9,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -156,18 +157,74 @@ async def restore(db: AsyncSession, backup_file: Path) -> dict[str, int]:
     return {"restored": restored, "skipped": len(backup["rows"]) - restored}
 
 
+async def upgrade_generated(
+    db: AsyncSession, source_backup: Path, *, backup_file: Path | None = None
+) -> dict[str, int]:
+    """Upgrade only unchanged defaults proven by the original backfill receipt."""
+    source = json.loads(source_backup.read_text(encoding="utf-8"))
+    if source.get("version") != 1:
+        raise ValueError("Unsupported nickname backup version")
+    rows = []
+    async with db.begin():
+        for old in source["rows"]:
+            if (old["nickname"] or "").strip() or not re.fullmatch(
+                r"用户[1-9]\d{3}", old["new_nickname"]
+            ):
+                continue
+            user = await db.scalar(
+                select(User)
+                .where(*_ACTIVE, User.id == old["id"])
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+            if (
+                user is None
+                or user.nickname != old["new_nickname"]
+                or (user.updated_at != _time(old["written_at"]))
+            ):
+                continue
+            rows.append(
+                {
+                    "id": user.id,
+                    "nickname": user.nickname,
+                    "updated_at": old["written_at"],
+                    "new_nickname": generate_default_nickname(),
+                    "written_at": utcnow().isoformat(),
+                }
+            )
+        if backup_file is None:
+            return {"eligible": len(rows), "updated": 0}
+        _save_backup(backup_file, rows)
+        updated = 0
+        for row in rows:
+            updated += await _replace_if_unchanged(
+                db,
+                user_id=row["id"],
+                expected_nickname=row["nickname"],
+                expected_updated_at=_time(row["updated_at"]),
+                nickname=row["new_nickname"],
+                updated_at=_time(row["written_at"]),
+            )
+    return {"eligible": len(rows), "updated": updated}
+
+
 async def _main(args: argparse.Namespace) -> None:
     from app.core.database import async_session, engine
 
     try:
         async with async_session() as db:
-            result = (
-                await restore(db, args.restore_backup)
-                if args.restore_backup
-                else await backfill(
+            if args.restore_backup:
+                result = await restore(db, args.restore_backup)
+            elif args.upgrade_from_backup:
+                result = await upgrade_generated(
+                    db,
+                    args.upgrade_from_backup,
+                    backup_file=args.backup_file if args.apply else None,
+                )
+            else:
+                result = await backfill(
                     db, backup_file=args.backup_file if args.apply else None
                 )
-            )
         print(json.dumps(result))
     finally:
         await engine.dispose()
@@ -178,8 +235,11 @@ if __name__ == "__main__":
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--apply", action="store_true")
     action.add_argument("--restore-backup", type=Path)
+    parser.add_argument("--upgrade-from-backup", type=Path)
     parser.add_argument("--backup-file", type=Path)
     arguments = parser.parse_args()
     if arguments.apply != bool(arguments.backup_file):
         parser.error("--apply and --backup-file must be provided together")
+    if arguments.restore_backup and arguments.upgrade_from_backup:
+        parser.error("--restore-backup cannot be combined with --upgrade-from-backup")
     asyncio.run(_main(arguments))
