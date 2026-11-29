@@ -508,7 +508,7 @@ export function PracticeSessionView({
   return (
     <div
       data-practice-session
-      className="space-y-5 pb-24 pt-16 lg:pb-0 lg:pt-8"
+      className="space-y-5 pb-24 pt-16 [--practice-rail-width:292px] lg:pb-0 lg:pt-8 xl:[--practice-rail-width:320px]"
     >
       <header className="fixed inset-x-0 top-16 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-border/70 bg-background/95 px-4 backdrop-blur transition-[left] duration-500 ease-out motion-reduce:transition-none lg:left-[var(--admin-sidebar-width)] lg:top-0 lg:px-8">
         <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -689,7 +689,7 @@ export function PracticeSessionView({
         aria-label="返回顶部"
         aria-hidden={!showBackToTop}
         tabIndex={showBackToTop ? 0 : -1}
-        className={`fixed left-1/2 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-30 grid h-12 w-12 -translate-x-1/2 place-items-center rounded-full border border-border/80 bg-card/95 text-muted-foreground shadow-[0_10px_30px_-14px_rgba(31,72,100,0.5)] backdrop-blur transition-[opacity,transform,color,border-color] duration-200 motion-reduce:transition-none hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:bottom-8 ${
+        className={`fixed left-1/2 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-30 grid h-12 w-12 -translate-x-1/2 place-items-center rounded-full border border-border/80 bg-card/95 text-muted-foreground shadow-[0_10px_30px_-14px_rgba(31,72,100,0.5)] backdrop-blur transition-[opacity,transform,color,border-color] duration-200 motion-reduce:transition-none hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:bottom-8 lg:left-auto lg:right-[calc(var(--practice-rail-width)/2_+_0.5rem)] lg:translate-x-0 ${
           showBackToTop
             ? "translate-y-0 opacity-100"
             : "pointer-events-none translate-y-1 opacity-0"
