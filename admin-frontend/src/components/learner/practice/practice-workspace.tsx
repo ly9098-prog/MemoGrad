@@ -18,7 +18,9 @@ import {
   parsePracticeLaunchParams,
   practiceReducer,
   savePracticeDraft,
+  shouldOfferPracticeResume,
   type PracticeSetupConfig,
+  type PracticeState,
 } from "@/lib/learner/practice";
 import { PracticeSetup } from "./practice-setup";
 import { PracticeSessionView } from "./practice-session";
@@ -47,6 +49,7 @@ export function PracticeWorkspace() {
   const learnerUser = useAuthStore((state) => state.learnerUser);
   const userId = learnerUser?.id ?? null;
   const [state, dispatch] = useReducer(practiceReducer, initialPracticeState);
+  const [resumeDraft, setResumeDraft] = useState<PracticeState | null>(null);
   const [ready, setReady] = useState(false);
   const bootstrappedRef = useRef(false);
   const handledAutostartRef = useRef<string | null>(null);
@@ -65,7 +68,7 @@ export function PracticeWorkspace() {
   );
   const autostartKey =
     launch.autostart && launch.subjectId
-      ? `${launch.subjectId}|${launch.mode ?? ""}|${launch.questionIds?.join(",") ?? ""}`
+      ? `${launch.subjectId}|${launch.mode ?? ""}|${launch.knowledgePointId ?? ""}|${launch.includeDescendants ? 1 : 0}|${launch.questionIds?.join(",") ?? ""}`
       : null;
   const setupKey = useMemo(() => JSON.stringify(launch), [launch]);
 
@@ -183,16 +186,7 @@ export function PracticeWorkspace() {
     }
 
     const draft = loadPracticeDraft(userId);
-    if (draft) {
-      dispatch({
-        type: "RESTORE",
-        state: {
-          ...draft,
-          phase: draft.phase === "submitting" ? "answering" : draft.phase,
-          error: draft.phase === "submitting" ? null : draft.error,
-        },
-      });
-    }
+    if (shouldOfferPracticeResume(launch, draft)) setResumeDraft(draft);
     setReady(true);
   }, [autostartKey, launch, startPractice, userId]);
 
@@ -261,6 +255,50 @@ export function PracticeWorkspace() {
     router.replace("/practice");
   }, [router, userId]);
 
+  const resumeSavedDraft = useCallback(() => {
+    if (!resumeDraft) return;
+    dispatch({
+      type: "RESTORE",
+      state: {
+        ...resumeDraft,
+        phase: resumeDraft.phase === "submitting" ? "answering" : resumeDraft.phase,
+        error: null,
+      },
+    });
+    setResumeDraft(null);
+    router.replace("/practice");
+  }, [resumeDraft, router]);
+
+  const discardSavedDraft = useCallback(() => {
+    if (userId != null) clearPracticeDraft(userId);
+    setResumeDraft(null);
+  }, [userId]);
+
+  const navigateToQuestion = useCallback(
+    (index: number) => dispatch({ type: "NAVIGATE", index }),
+    [],
+  );
+  const answerQuestion = useCallback((questionId: number, value: string) => {
+    // 答案变化后必须重新生成提交快照，避免重试发送旧答案。
+    submissionRef.current = null;
+    dispatch({ type: "ANSWER", questionId, value });
+  }, []);
+  const toggleQuestionMark = useCallback((questionId: number) => {
+    dispatch({ type: "TOGGLE_MARK", questionId });
+  }, []);
+  const addQuestionTime = useCallback(
+    (questionId: number, seconds: number) => {
+      dispatch({ type: "ADD_USED_TIME", questionId, seconds });
+    },
+    [],
+  );
+  const addBackgroundTime = useCallback((ms: number) => {
+    dispatch({ type: "ADD_BACKGROUND_MS", ms });
+  }, []);
+  const dismissError = useCallback(() => {
+    dispatch({ type: "CLEAR_ERROR" });
+  }, []);
+
   if (!ready) return <PracticeSkeleton />;
 
   const exitPath =
@@ -292,33 +330,28 @@ export function PracticeWorkspace() {
         session={state.session}
         submitting={state.phase === "submitting"}
         error={state.error}
-        onAnswer={(questionId, value) => {
-          // 答案变化后必须重新生成提交快照，避免重试发送旧答案。
-          submissionRef.current = null;
-          dispatch({ type: "ANSWER", questionId, value });
-        }}
-        onNavigate={(index) => dispatch({ type: "NAVIGATE", index })}
-        onToggleMark={(questionId) =>
-          dispatch({ type: "TOGGLE_MARK", questionId })
-        }
-        onSetUsedTime={(questionId, seconds) =>
-          dispatch({ type: "ADD_USED_TIME", questionId, seconds })
-        }
-        onBackground={(ms) => dispatch({ type: "ADD_BACKGROUND_MS", ms })}
+        onAnswer={answerQuestion}
+        onToggleMark={toggleQuestionMark}
+        onSetUsedTime={addQuestionTime}
+        onBackground={addBackgroundTime}
+        onNavigate={navigateToQuestion}
         onSubmit={submit}
         onExit={() => router.push(exitPath)}
-        onDismissError={() => dispatch({ type: "CLEAR_ERROR" })}
+        onDismissError={dismissError}
       />
     );
   }
 
   return (
     <PracticeSetup
-      key={setupKey}
+      key={`${userId ?? "anonymous"}:${setupKey}`}
       initial={launch}
       loading={state.phase === "loading"}
       error={state.error}
       onStart={startPractice}
+      resumeDraft={resumeDraft}
+      onResumeDraft={resumeSavedDraft}
+      onDiscardDraft={discardSavedDraft}
     />
   );
 }

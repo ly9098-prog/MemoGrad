@@ -12,9 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
-
-const FIELD_CLASS =
-  "mt-1.5 h-10 w-full rounded-lg border border-border bg-card px-2.5 text-xs text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+import { Input } from "@/components/ui/input";
 
 export function MistakesFilters({
   filters,
@@ -41,8 +39,8 @@ export function MistakesFilters({
   };
 
   return (
-    <section className="border-t border-border/60 px-5 py-4 sm:px-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="border-b border-border/60 px-5 py-4 sm:px-6">
+      <div className="flex min-h-8 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-baseline gap-2 text-[13px] font-semibold text-foreground">
             筛选
@@ -62,7 +60,7 @@ export function MistakesFilters({
           <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground/70" aria-hidden="true" />
         )}
       </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-[1.1fr_1fr_1.2fr]">
         <label className="block text-[11px] text-muted-foreground">
           科目
           <CustomSelect
@@ -88,31 +86,8 @@ export function MistakesFilters({
         </label>
 
         <label className="block text-[11px] text-muted-foreground">
-          错因
-          <CustomSelect
-            className="mt-1.5"
-            value={filters.error_type ?? ""}
-            onChange={(value) =>
-              onChange({
-                ...filters,
-                error_type: value || undefined,
-              })
-            }
-            placeholder="全部错因"
-            aria-label="筛选错因"
-            options={[
-              { value: "", label: "全部错因" },
-              ...WRONG_QUESTION_ERROR_TYPES.map((item) => ({
-                value: item.value,
-                label: item.label,
-              })),
-            ]}
-          />
-        </label>
-
-        <label className="block text-[11px] text-muted-foreground">
           知识点
-          <input
+          <Input
             type="text"
             value={topicDraft}
             onChange={(event) => setTopicDraft(event.target.value)}
@@ -121,12 +96,12 @@ export function MistakesFilters({
               if (event.key === "Enter") event.currentTarget.blur();
             }}
             placeholder="输入后回车筛选"
-            className={`${FIELD_CLASS} placeholder:text-muted-foreground/60`}
+            className="mt-1.5"
           />
         </label>
 
-        <div className="block text-[11px] text-muted-foreground sm:col-span-2">
-          加入日期
+        <div className="min-w-0 text-[11px] text-muted-foreground md:col-span-2 xl:col-span-1">
+          <span className="block">加入日期</span>
           <DateRangePicker
             className="mt-1.5 w-full sm:w-full"
             dateLabel="错题加入日期"
@@ -142,6 +117,45 @@ export function MistakesFilters({
             }
           />
         </div>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-[11px] text-muted-foreground">错因</span>
+        <button
+          type="button"
+          aria-pressed={!filters.error_type}
+          onClick={() => onChange({ ...filters, error_type: undefined })}
+          className={`inline-flex min-h-7 items-center rounded-full border px-2.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            !filters.error_type
+              ? "border-primary/40 bg-accent text-accent-foreground"
+              : "border-border/70 bg-card text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          全部
+        </button>
+        {WRONG_QUESTION_ERROR_TYPES.map((item) => {
+          const active = filters.error_type === item.value;
+          return (
+            <button
+              key={item.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() =>
+                onChange({
+                  ...filters,
+                  error_type: active ? undefined : item.value,
+                })
+              }
+              className={`inline-flex min-h-7 items-center rounded-full border px-2.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                active
+                  ? "border-primary/40 bg-accent text-accent-foreground"
+                  : "border-border/70 bg-card text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
       </div>
     </section>
   );

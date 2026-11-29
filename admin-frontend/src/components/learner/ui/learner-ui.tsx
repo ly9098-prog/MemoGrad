@@ -1,4 +1,4 @@
-import { Children, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
@@ -159,42 +159,6 @@ export function LearnerSection({
   );
 }
 
-/**
- * A flat metric band inside the work surface. Cells share one background and
- * hairline separators; no nested strip container or shadow.
- */
-export function LearnerMetricBand({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "grid grid-cols-2 bg-[linear-gradient(180deg,#f7fbfe,#ffffff)] sm:grid-cols-4",
-        className,
-      )}
-    >
-      {Children.toArray(children).map((child, index) => (
-        <div
-          key={index}
-          className={cn(
-            "min-w-0",
-            index % 2 === 1 && "border-l border-border/60",
-            index >= 2 && "border-t border-border/60",
-            index > 0 && "sm:border-l sm:border-border/60",
-            index >= 2 && "sm:border-t-0",
-          )}
-        >
-          {child}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export type SegmentItem<T extends string | number> = {
   value: T;
   label: ReactNode;
@@ -307,14 +271,5 @@ export function LearnerLinkButton({
     >
       {children}
     </Link>
-  );
-}
-
-/** Small mono meta used for dates, counts and units. */
-export function LearnerMeta({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <span className={cn("text-[11px] tabular-nums text-muted-foreground", className)}>
-      {children}
-    </span>
   );
 }

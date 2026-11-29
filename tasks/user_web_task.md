@@ -28,7 +28,7 @@
 
 - 修改后端 API、DB schema、权限语义、认证实现。
 - 在用户模式请求 admin scope 或管理端运营数据。
-- 新增运行时依赖。
+- 新增运行时依赖（例外：`/practice` 题量滑块采用 shadcn Slider，依赖 `@radix-ui/react-slider@1.6.1`，已获用户批准）。
 - 改动或提交当前工作树中其他任务的未提交文件。
 
 ## 页面与交互

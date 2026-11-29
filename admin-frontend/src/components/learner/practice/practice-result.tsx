@@ -33,6 +33,7 @@ import {
   LearnerSegmented,
   LearnerSurface,
 } from "../ui/learner-ui";
+import { useResetPracticeScrollOnMount } from "./practice-scroll";
 
 type ResultFilter = "all" | "correct" | "wrong" | "skipped";
 
@@ -160,6 +161,7 @@ export function PracticeResultView({
   onNewPractice: () => void;
   onExit: () => void;
 }) {
+  useResetPracticeScrollOnMount("[data-practice-result]");
   const userId = useAuthStore((state) => state.learnerUser?.id);
   const [filter, setFilter] = useState<ResultFilter>("all");
   const [pollCount, setPollCount] = useState(0);
@@ -211,7 +213,7 @@ export function PracticeResultView({
   }, [knowledge.data?.status, refetchKnowledge, pollCount]);
 
   return (
-    <div className="space-y-5">
+    <div data-practice-result className="space-y-5">
       <LearnerPageHeader
         eyebrow="练习结果"
         title="本组完成"
