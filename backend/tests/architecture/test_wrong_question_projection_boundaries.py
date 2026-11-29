@@ -78,8 +78,8 @@ SIGNATURES = {
     "get_stats": ("(db, user_id, allowed_subject_ids)", "(None)"),
     "list_wrong_enriched": (
         "(db, user_id, subject_id, error_type, topic, page, page_size, "
-        "allowed_subject_ids, date_from, date_to)",
-        "(None, None, None, 1, 20, None, None, None)",
+        "allowed_subject_ids, date_from, date_to, due_only)",
+        "(None, None, None, 1, 20, None, None, None, False)",
     ),
     "batch_operate": ("(db, user_id, action, ids)", "()"),
     "get_task_flow": (
@@ -189,10 +189,11 @@ def check_delegation(tree):
         listing,
         "conditions = _wrong_book_conditions(user_id, allowed_subject_ids)",
         "conditions.extend(_wrong_list_optional_conditions(",
+        "conditions.extend(_wrong_list_due_conditions(next_review))",
         "base_query = _wrong_list_base_query(conditions)",
         "base_query = await _apply_wrong_subject_scope(db, base_query, subject_id)",
         "base_query = _apply_wrong_topic_scope(base_query, topic)",
-        "base_query.order_by(",
+        "base_query = _wrong_list_ordering(base_query, next_review, due_only)",
         "total_q = select(func.count()).select_from(base_query.subquery())",
         "q = base_query.offset((page - 1) * page_size).limit(page_size)",
         "rows = (await db.execute(q)).all()",
