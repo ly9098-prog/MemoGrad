@@ -13,6 +13,11 @@ function bindingRows(state) {
 }
 
 const profileSheetMethods = {
+  openAdminBinding() {
+    if (this.data.profileSaving || this.data.profileBindingBusy) return
+    this.closeProfileSheet()
+    wx.navigateTo({ url: '/subpackages/account/admin-binding/index' })
+  },
   _prepareProfileSheet(user) {
     this._profileNicknameDirty = false
     this.setData({ showProfileSheet: true, profileNickname: this._getProfileNickname(user),
