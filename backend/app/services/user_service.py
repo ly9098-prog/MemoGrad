@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.log_context import get_trace_headers
-from app.core.security import issue_user_token
+from app.core.security import issue_user_token, read_user_nbf
 from app.core.wechat_redaction import install_wechat_http_redaction
 from app.models.admin import AdminUser, Permission, Role, RolePermission
 from app.models.app_user_admin_binding import AppUserAdminBinding
@@ -96,7 +96,8 @@ async def resolve_wechat_subject(code: str) -> str:
 
 
 async def resolve_wechat_identity(
-    db: AsyncSession, code: str, *, allow_register: bool = True
+    db: AsyncSession, code: str, *, allow_register: bool = True,
+    allow_detached_registration: bool = False,
 ) -> tuple[User, UserAuthIdentity]:
     profile = await _resolve_wechat_session(code)
     openid = profile["openid"]
@@ -106,12 +107,17 @@ async def resolve_wechat_identity(
         return await resolve_verified_wechat(
             db, provider="wechat", app_id=identity_service.wechat_namespace(),
             openid=openid, unionid=profile["unionid"], allow_register=allow_register,
+            allow_detached_registration=allow_detached_registration,
         )
-    return await _resolve_openid_identity(db, openid, allow_register=allow_register)
+    return await _resolve_openid_identity(
+        db, openid, allow_register=allow_register,
+        allow_detached_registration=allow_detached_registration,
+    )
 
 
 async def _resolve_openid_identity(
-    db: AsyncSession, openid: str, *, allow_register: bool
+    db: AsyncSession, openid: str, *, allow_register: bool,
+    allow_detached_registration: bool = False,
 ) -> tuple[User, UserAuthIdentity]:
     namespace = identity_service.wechat_namespace()
     identity, user = await identity_service.find_identity_user(
@@ -156,6 +162,13 @@ async def _resolve_openid_identity(
     if not allow_register:
         raise ValueError("该微信尚未绑定任何账号")
 
+    if not allow_detached_registration:
+        from app.services.detached_wechat_service import (
+            require_registration_confirmation,
+        )
+
+        await require_registration_confirmation(db, "wechat", namespace, openid)
+
     try:
         return await identity_service.authenticate_identity(
             db,
@@ -169,10 +182,23 @@ async def _resolve_openid_identity(
         raise ValueError(str(exc)) from exc
 
 
-async def wechat_login(db: AsyncSession, code: str) -> tuple[str, int, User]:
+async def wechat_login(db: AsyncSession, code: str, *, allow_detached_registration=False) -> tuple[str, int, User]:
     """Resolve a WeChat identity, then issue a user access token."""
-    user, _identity = await resolve_wechat_identity(db, code)
-    token, expires_at = await issue_user_token(user.id)
+    user, _identity = await resolve_wechat_identity(
+        db, code, allow_detached_registration=allow_detached_registration
+    )
+    # Resolution can commit (legacy repair / UnionID backfill). Re-read the
+    # identity under the same owner lock as unlink before issuing credentials.
+    user = await identity_service._lock_user(db, user.id)
+    current = await db.scalar(select(UserAuthIdentity).where(
+        UserAuthIdentity.id == _identity.id,
+        UserAuthIdentity.user_id == user.id,
+        UserAuthIdentity.provider == "wechat",
+        UserAuthIdentity.verified_at.isnot(None),
+    ).execution_options(populate_existing=True))
+    if current is None:
+        raise ValueError("微信登录方式已解除，请重新操作")
+    token, expires_at = await issue_user_token(user.id, expected_nbf=await read_user_nbf(user.id))
     return token, expires_at, user
 
 

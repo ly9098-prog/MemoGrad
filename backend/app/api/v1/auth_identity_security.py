@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.auth_otp_support import _ip, _raise_otp
+from app.core.cache import CacheUnavailableError
 from app.core.database import get_db
 from app.core.email_address import normalize_email
 from app.core.security import get_current_user
@@ -216,6 +217,10 @@ async def unlink_identity(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    identities = await identity_service.list_user_identities(db, current_user.id)
+    selected = next((item for item in identities if item.id == identity_id), None)
+    if selected and selected.provider in {"wechat", "wechat_web"} and not data.accept_wechat_detach:
+        raise HTTPException(422, "请先确认解除微信登录的影响：学习记录留在当前账号，不会拆回原账号")
     retained_identity_id = await user_auth_service.consume_step_up_token(
         data.step_up_token, current_user.id
     )
@@ -225,11 +230,15 @@ async def unlink_identity(
             user_id=current_user.id,
             identity_id=identity_id,
             retained_identity_id=retained_identity_id,
+            commit=False,
         )
+        await user_auth_service.invalidate_user_sessions(db, current_user.id)
     except identity_service.IdentityConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except identity_service.IdentityUnavailableError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    await user_auth_service.invalidate_user_sessions(db, current_user.id)
+    except CacheUnavailableError as exc:
+        await db.rollback()
+        raise HTTPException(503, "账号服务暂不可用，解绑未完成，请稍后重试") from exc
     delete_user_refresh_cookie(response)
     return {"status": "ok", "reauthentication_required": True}

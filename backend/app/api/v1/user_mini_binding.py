@@ -22,6 +22,7 @@ from app.schemas.admin_wechat_binding import (
 from app.schemas.captcha import SliderCaptchaVerifyRequest
 from app.services import admin_mini_binding_service as shared
 from app.services import slider_captcha_service as captcha
+from app.services import user_account_merge_service as merge
 from app.services import user_mini_binding_service as flow
 from app.services.identity_service import IdentityUnavailableError
 
@@ -59,7 +60,15 @@ def captcha_subject(user, payload):
 
 
 @router.get("")
-async def status(auth=Depends(owner)):
+async def status(auth=Depends(owner), db=Depends(get_db)):
+    user, _ = auth
+    try:
+        await merge.require_movable_source(db, user.id)
+    except HTTPException as error:
+        if error.status_code != 409:
+            raise
+        return {"enabled": flow.available(), "account": None, "request": None,
+                "can_start": False, "blocked_reason": error.detail["message"]}
     return {"enabled": flow.available(), "account": None, "request": None}
 
 

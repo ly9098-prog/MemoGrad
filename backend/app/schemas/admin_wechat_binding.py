@@ -46,6 +46,8 @@ class MiniBindingDecision(MiniBindingLookup):
     consent_version: str | None = Field(default=None, max_length=32)
     code: str = Field(min_length=1, max_length=512)
     agree: bool = Field(strict=True)
+    nickname_source: Literal["web", "miniprogram"] | None = None
+    nickname_value: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class BoundLearningAccount(BaseModel):
