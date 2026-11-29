@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   keepPreviousData,
@@ -34,8 +34,15 @@ import {
   buildRedoHrefForItems,
   buildWrongQuestionListPlaceholder,
   buildWrongQuestionQuery,
+  isWrongQuestionDue,
+  shanghaiTodayEnd,
+  sortWrongQuestionsByDue,
+  WRONG_REVIEW_MAX_QUESTIONS,
 } from "@/lib/learner/mistakes";
-import { flattenSubjectTree } from "@/lib/learner/subjects";
+import {
+  commonSubjectAncestor,
+  flattenSubjectTree,
+} from "@/lib/learner/subjects";
 import { MessageToast } from "@/components/ui/message-toast";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -71,6 +78,7 @@ export function MistakesWorkspace() {
     WrongQuestionBatchAction | null
   >(null);
   const [pendingGroup, setPendingGroup] = useState<string | null>(null);
+  const [reviewLoading, setReviewLoading] = useState(false);
 
   const stats = useQuery({
     queryKey: ["learner", userId, "wrong-stats"],
@@ -198,10 +206,67 @@ export function MistakesWorkspace() {
     else setToast({ message: result.error, tone: "danger" });
   };
 
-  const handleTodayReview = (items: WrongQuestionItem[]) => {
-    const result = buildRedoHrefForItems(items);
-    if ("href" in result) router.push(result.href);
-    else setToast({ message: result.error, tone: "danger" });
+  const loadDueReviewItems = useCallback(async () => {
+    const todayEnd = shanghaiTodayEnd();
+    const dueItems: WrongQuestionItem[] = [];
+    let page = 1;
+    let totalPages = 1;
+    do {
+      const response = await learnerGet<WrongQuestionListResponse>(
+        "/wrong-questions",
+        buildWrongQuestionQuery(filters, page, 100),
+      );
+      totalPages = Math.max(1, response.total_pages);
+      for (const item of response.items) {
+        if (isWrongQuestionDue(item, todayEnd)) dueItems.push(item);
+      }
+      page += 1;
+    } while (page <= totalPages && page <= 20);
+    return sortWrongQuestionsByDue(dueItems);
+  }, [filters]);
+
+  const handleStartReview = async (count: number | "all") => {
+    if (reviewLoading) return;
+    setReviewLoading(true);
+    try {
+      const dueItems = await loadDueReviewItems();
+      const limit =
+        count === "all"
+          ? WRONG_REVIEW_MAX_QUESTIONS
+          : Math.min(count, WRONG_REVIEW_MAX_QUESTIONS);
+      const items = dueItems.slice(0, limit);
+      if (items.length === 0) {
+        setToast({ message: "当前筛选下没有到期错题", tone: "danger" });
+        return;
+      }
+      const subjectIds = items
+        .map((item) => item.subject_id)
+        .filter((subjectId): subjectId is number => subjectId != null);
+      const uniqueSubjectIds = Array.from(new Set(subjectIds));
+      const scopeSubjectId =
+        commonSubjectAncestor(subjects.data ?? [], subjectIds) ??
+        (uniqueSubjectIds.length === 1 ? uniqueSubjectIds[0] : null);
+      if (scopeSubjectId == null) {
+        setToast({
+          message: "到期错题跨一级科目，请先在筛选器中选择一个科目范围",
+          tone: "danger",
+        });
+        return;
+      }
+      const result = buildRedoHrefForItems(items, {
+        subjectId: scopeSubjectId,
+      });
+      if ("href" in result) {
+        setReviewLoading(false);
+        router.push(result.href);
+      } else {
+        setToast({ message: result.error, tone: "danger" });
+      }
+    } catch (error) {
+      setToast({ message: getErrorMessage(error), tone: "danger" });
+    } finally {
+      setReviewLoading(false);
+    }
   };
 
   const updateFilters = (next: WrongQuestionFilters) => {
@@ -289,8 +354,15 @@ export function MistakesWorkspace() {
           <MistakesOverview
             stats={stats.data}
             groups={taskFlow.data?.groups ?? []}
+            dueCount={
+              taskFlow.data?.groups.find((group) => group.key === "today_due")
+                ?.total ??
+              stats.data?.today_due_count ??
+              0
+            }
             loading={stats.isLoading || taskFlow.isLoading}
-            onStartReview={handleTodayReview}
+            reviewLoading={reviewLoading}
+            onStartReview={(count) => void handleStartReview(count)}
             onSelectGroup={handleSelectGroup}
           />
         </aside>

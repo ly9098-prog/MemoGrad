@@ -12,9 +12,11 @@ import {
   masteryStatusLabel,
   WRONG_QUESTION_GROUP_META,
   wrongQuestionExcerpt,
+  wrongQuestionText,
 } from "@/lib/learner/mistakes";
 import { Button } from "@/components/ui/button";
 import { CustomCheckbox } from "@/components/ui/custom-checkbox";
+import { MathFormula } from "@/components/ui/math-formula";
 import { ProgressRing } from "@/components/ui/progress-ring";
 
 const STATUS_TONE = {
@@ -110,9 +112,9 @@ export function MistakeCard({
               {masteryStatusLabel(status)}
             </span>
           </div>
-          <p className="mt-2 line-clamp-2 max-w-[880px] text-[14px] font-medium leading-6 text-foreground transition-colors sm:text-[15px] sm:leading-7 group-hover:text-primary">
-            {wrongQuestionExcerpt(item.content, 140)}
-          </p>
+          <div className="mt-2 line-clamp-2 max-w-[880px] text-[14px] font-medium leading-6 text-foreground transition-colors sm:text-[15px] sm:leading-7 group-hover:text-primary">
+            <MathFormula text={wrongQuestionText(item.content)} />
+          </div>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] leading-4 text-muted-foreground">
             <span className="tabular-nums">错 {item.wrong_count} 次</span>
             <span className="tabular-nums">

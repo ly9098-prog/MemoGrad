@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LearnerSubjectNode } from "@/lib/api/learner-types";
 import {
+  commonSubjectAncestor,
   flattenSubjectTree,
   learnerSubjectLabel,
 } from "./subjects";
@@ -53,5 +54,13 @@ describe("learner subjects", () => {
       "考研英语",
     );
     expect(learnerSubjectLabel(subject(4, "政治", [], ""))).toBe("政治");
+  });
+
+  it("finds the deepest common subject ancestor", () => {
+    expect(commonSubjectAncestor(tree, [101, 102])).toBe(1);
+    expect(commonSubjectAncestor(tree, [101, 1])).toBe(1);
+    expect(commonSubjectAncestor(tree, [101])).toBe(101);
+    expect(commonSubjectAncestor(tree, [101, 2])).toBeNull();
+    expect(commonSubjectAncestor(tree, [])).toBeNull();
   });
 });
