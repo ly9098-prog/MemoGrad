@@ -245,3 +245,22 @@
   -webkit-backdrop-filter: blur(16px) saturate(88%);
   backdrop-filter: blur(16px) saturate(88%);
 }
+
+/* One overview for both account domains; effects live beside the action. */
+.actionOverview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, .9fr);
+  align-items: start;
+  gap: 20px 48px;
+}
+.actionPrimary { min-width: 0; }
+.actionTitle { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+.actionStatus { margin: 0; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.actionActions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+.actionAside { max-width: 44ch; color: var(--muted-foreground); font-size: 13px; line-height: 1.8; }
+.actionAside p { margin: 0; }
+.actionAside p + p { margin-top: 6px; }
+@media (max-width: 640px) {
+  .actionOverview { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .actionAside { max-width: none; }
+}

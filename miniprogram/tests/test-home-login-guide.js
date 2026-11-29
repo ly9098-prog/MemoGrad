@@ -68,6 +68,7 @@ function launch(memory = new Map(), options = {}) {
     _takeReviewGrowthRefresh() { return false },
   }
   const mocks = {
+    '../../utils/user-avatar': require('../utils/user-avatar'),
     '../../utils/auth': {
       isLoggedIn: () => authenticated,
       isAdmin: () => false,
