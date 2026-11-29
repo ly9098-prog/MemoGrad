@@ -185,5 +185,9 @@ describe("learner mistakes helpers", () => {
     expect(wrongQuestionExcerpt(null)).toBe("题目内容暂不可用");
     expect(errorTypeLabel("careless")).toBe("粗心");
     expect(errorTypeLabel("unknown")).toBe("未分类");
+    expect(errorTypeLabel("knowledge_gap")).toBe("知识点不会");
+    expect(errorTypeLabel("misread")).toBe("审题错误");
+    expect(errorTypeLabel("calculation_error")).toBe("计算错误");
+    expect(errorTypeLabel("unexpected_code")).toBe("未分类");
   });
 });
