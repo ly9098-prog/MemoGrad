@@ -37,3 +37,11 @@
 - exact-production 候选镜像在隔离 PostgreSQL 使用真实滑块票据走完设置密码→用户名登录→修改密码→删除密码，并通过无需额外 step-up 的小程序账号统一。合成测试登录间隔根据现有单调 nbf marker 等待，避免把同一秒强制创建多轮新会话作为真人操作。
 - PostgreSQL 删除凭据先 flush 再删除父身份，避免 FK 级联先删除导致 ORM 产生零行删除警告。生产独立的密码服务 commit=False/审计修改保留，仅插入本轮用户行锁。
 - 未改动小程序源码，无需新增 Windows 同步；生产真实账号和密码不作为测试数据。
+
+## 生产发布结果（2026-11-29 16:22 CST）
+
+- `5a1e5329` 已发布，后端 app/worker/scheduler 与共享 admin/web 前端均更新。8 个容器运行且 0 重启，app/PostgreSQL/Redis 健康，公开健康与页面 200。
+- 新审批滑块和密码设置路由在真实用户域反向代理下返回匿名预期 401，说明路由已挂载并要求登录；既有 mini-binding/current 匿名 401 保持正常。
+- 48 个前端路由、旧静态资源、984 个既有后端文件及独立生产修改保持；核对了 1,804 个既有生产源文件/配置与全部本轮运行文件；数据库结构仍为 v32_user_mini_binding，未修改现有用户密码/身份。
+- 完整数据库备份 23,713,939 字节，恢复脚本已语法检查，位于 `/data/backups/account-security-simplify-20261129/rollback.py`，未执行恢复。恢复不整库覆盖用户后续修改。
+- 构建缓存未清理。最终容器、镜像、页面响应、隔离 PostgreSQL 验证与恢复信息见 evidence/account-security-simplify-2026-11-29/production-verification.json。
