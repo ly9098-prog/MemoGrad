@@ -434,6 +434,25 @@ def _wrong_list_base_query(conditions: list):
     )
 
 
+def _wrong_list_due_conditions(next_review) -> list:
+    """Due filter shared by the list projection and its ordering."""
+    _, today_end = shanghai_today_boundaries()
+    return [~WrongQuestion.mastered, next_review <= today_end]
+
+
+def _wrong_list_ordering(base_query, next_review, due_only: bool):
+    """Stable pagination; due mode leads with the next scheduled review."""
+    if due_only:
+        return base_query.order_by(
+            next_review.asc().nulls_last(),
+            WrongQuestion.review_count.desc(),
+            WrongQuestion.id.desc(),
+        )
+    return base_query.order_by(
+        WrongQuestion.updated_at.desc(), WrongQuestion.id.desc()
+    )
+
+
 async def _apply_wrong_subject_scope(db: AsyncSession, base_query, subject_id: int):
     subject_ids = await resolve_subject_ids(db, subject_id)
     return base_query.where(Question.subject_id.in_(subject_ids))
@@ -531,8 +550,7 @@ async def list_wrong_enriched(
     # ordering must all agree on which schedule counts as "next review".
     next_review = _wrong_next_review_subquery()
     if due_only:
-        _, today_end = shanghai_today_boundaries()
-        conditions.extend([~WrongQuestion.mastered, next_review <= today_end])
+        conditions.extend(_wrong_list_due_conditions(next_review))
 
     base_query = _wrong_list_base_query(conditions)
 
@@ -542,18 +560,7 @@ async def list_wrong_enriched(
     if topic:
         base_query = _apply_wrong_topic_scope(base_query, topic)
 
-    # Stable pagination: many imported/updated rows can share the same DB
-    # timestamp. Without an id tie-breaker, OFFSET pages may duplicate/skip rows.
-    if due_only:
-        base_query = base_query.order_by(
-            next_review.asc().nulls_last(),
-            WrongQuestion.review_count.desc(),
-            WrongQuestion.id.desc(),
-        )
-    else:
-        base_query = base_query.order_by(
-            WrongQuestion.updated_at.desc(), WrongQuestion.id.desc()
-        )
+    base_query = _wrong_list_ordering(base_query, next_review, due_only)
 
     # Count after filters
     total_q = select(func.count()).select_from(base_query.subquery())

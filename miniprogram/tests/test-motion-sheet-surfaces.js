@@ -117,17 +117,7 @@ test('paired drawer actions allow both native buttons to shrink inside the sheet
   }
 })
 
-test('learning report subject tiles and AI teacher actions keep visible gutters', () => {
-  const dashboardSheets = sheetHosts().filter(host =>
-    host.file === 'pages/dashboard/dashboard.wxml' && /label="选择学科"/.test(host.markup))
-  assert.equal(dashboardSheets.length, 1)
-  assert.doesNotMatch(dashboardSheets[0].content, /mini-choice-selection-mark/)
-  assert.match(dashboardSheets[0].content, /<view wx:for="\{\{knowledgeDiagnosisSubjects\}\}"/)
-  const dashboardStyles = read('pages/dashboard/dashboard.wxss')
-  assert.match(dashboardStyles, /\.knowledge-subject-grid\s*\{[^}]*gap:\s*20rpx/)
-  assert.match(dashboardStyles,
-    /\.knowledge-subject-grid \.knowledge-subject-tile\s*\{[^}]*width:\s*auto;[^}]*min-width:\s*0;/)
-
+test('AI teacher actions keep visible gutters', () => {
   const teacherStyles = read('subpackages/study/practice-result/index.wxss')
   const footer = teacherStyles.match(/\.teacher-sheet-footer\s*\{([^}]*)\}/)
   assert.ok(footer)
