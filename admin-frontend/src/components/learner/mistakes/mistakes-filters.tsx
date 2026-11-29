@@ -17,11 +17,13 @@ import { Input } from "@/components/ui/input";
 export function MistakesFilters({
   filters,
   subjects,
+  disabled = false,
   onChange,
   onReset,
 }: {
   filters: WrongQuestionFilters;
   subjects: FlatLearnerSubject[];
+  disabled?: boolean;
   onChange: (next: WrongQuestionFilters) => void;
   onReset: () => void;
 }) {
@@ -39,7 +41,13 @@ export function MistakesFilters({
   };
 
   return (
-    <section className="border-b border-border/60 px-5 py-4 sm:px-6">
+    <fieldset
+      disabled={disabled}
+      aria-busy={disabled || undefined}
+      className={`m-0 min-w-0 border-x-0 border-t-0 border-b border-border/60 px-5 py-4 transition-opacity sm:px-6 ${
+        disabled ? "opacity-65" : ""
+      }`}
+    >
       <div className="flex min-h-8 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-baseline gap-2 text-[13px] font-semibold text-foreground">
@@ -188,6 +196,6 @@ export function MistakesFilters({
           );
         })}
       </div>
-    </section>
+    </fieldset>
   );
 }

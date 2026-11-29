@@ -11,9 +11,17 @@ import type {
   SequentialPracticeProgress,
 } from "@/lib/api/learner-types";
 
+export { questionStemText } from "./question-text";
+
 export const PRACTICE_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
+/**
+ * 后端批次 token 从发题时起 24 小时失效，且允许 5 分钟时钟偏差。
+ * 草稿按 `startedAtMs`（发题之后）再留 5 分钟余量，确保恢复后仍能提交。
+ */
+export const PRACTICE_DRAFT_MAX_AGE_MS =
+  PRACTICE_DRAFT_TTL_MS - 5 * 60 * 1000;
 const PRACTICE_DRAFT_PREFIX = "learner:practice:draft";
-const PRACTICE_DRAFT_VERSION = 2;
+const PRACTICE_DRAFT_VERSION = 3;
 
 export class EmptyPracticeBatchError extends Error {
   readonly cycleCompleted: boolean;
@@ -64,7 +72,6 @@ export type PracticeSession = {
   currentIndex: number;
   startedAtMs: number;
   backgroundMs: number;
-  traceId: string | null;
   sequentialProgress: SequentialPracticeProgress | null;
   returnTo: string | null;
 };
@@ -81,11 +88,18 @@ export type PracticeResultState = {
   returnTo: string | null;
 };
 
+export type PracticeSubmissionSnapshot = {
+  sessionId: string;
+  payload: ReturnType<typeof buildSubmitPayload>;
+  finishedAtMs: number;
+};
+
 export type PracticeState = {
   phase: PracticePhase;
   config: PracticeSetupConfig | null;
   session: PracticeSession | null;
   result: PracticeResultState | null;
+  submission: PracticeSubmissionSnapshot | null;
   error: string | null;
 };
 
@@ -94,6 +108,7 @@ export const initialPracticeState: PracticeState = {
   config: null,
   session: null,
   result: null,
+  submission: null,
   error: null,
 };
 
@@ -111,8 +126,9 @@ export type PracticeAction =
   | { type: "NAVIGATE"; index: number }
   | { type: "TOGGLE_MARK"; questionId: number }
   | { type: "ADD_USED_TIME"; questionId: number; seconds: number }
+  | { type: "SET_USED_TIME"; questionId: number; seconds: number }
   | { type: "ADD_BACKGROUND_MS"; ms: number }
-  | { type: "SUBMIT_START" }
+  | { type: "SUBMIT_START"; submission: PracticeSubmissionSnapshot }
   | {
       type: "SUBMIT_SUCCESS";
       response: PracticeBatchSubmitResponse;
@@ -150,35 +166,9 @@ export function createPracticeSession(
     currentIndex: 0,
     startedAtMs,
     backgroundMs: 0,
-    traceId: response.trace_id ?? null,
     sequentialProgress: response.sequential_progress ?? null,
     returnTo: safeReturnTo(config.returnTo) ?? null,
   };
-}
-
-export function questionStemText(question: PracticeQuestion): string {
-  const content = question.content;
-  if (!content || typeof content !== "object") return "";
-  const record = content as Record<string, unknown>;
-  for (const key of ["stem", "text", "content_text"]) {
-    const value = record[key];
-    if (typeof value === "string" && value.trim()) return value;
-  }
-  const segments = record.segments;
-  if (Array.isArray(segments)) {
-    return segments
-      .map((segment) => {
-        if (!segment || typeof segment !== "object") return "";
-        const item = segment as Record<string, unknown>;
-        const type = String(item.type ?? "");
-        if (type === "text" || type === "newline") {
-          return String(item.text ?? item.content ?? "");
-        }
-        return "";
-      })
-      .join(" ");
-  }
-  return "";
 }
 
 export function isMultiBlankQuestion(question: PracticeQuestion): boolean {
@@ -365,6 +355,7 @@ export function practiceReducer(
           config: action.config,
           session,
           result: null,
+          submission: null,
           error: null,
         };
       } catch (error) {
@@ -386,6 +377,7 @@ export function practiceReducer(
           ...state.session,
           answers: { ...state.session.answers, [key]: action.value },
         },
+        submission: null,
       };
     }
     case "NAVIGATE": {
@@ -424,6 +416,18 @@ export function practiceReducer(
         },
       };
     }
+    case "SET_USED_TIME": {
+      if (!state.session) return state;
+      const key = String(action.questionId);
+      const seconds = Math.max(0, Math.round(action.seconds));
+      return {
+        ...state,
+        session: {
+          ...state.session,
+          usedTime: { ...state.session.usedTime, [key]: seconds },
+        },
+      };
+    }
     case "ADD_BACKGROUND_MS": {
       if (!state.session) return state;
       return {
@@ -435,7 +439,12 @@ export function practiceReducer(
       };
     }
     case "SUBMIT_START":
-      return { ...state, phase: "submitting", error: null };
+      return {
+        ...state,
+        phase: "submitting",
+        submission: action.submission,
+        error: null,
+      };
     case "SUBMIT_SUCCESS": {
       if (!state.session) return state;
       return {
@@ -446,6 +455,7 @@ export function practiceReducer(
           action.response,
           action.finishedAtMs,
         ),
+        submission: null,
         error: null,
       };
     }
@@ -482,9 +492,10 @@ export function formatDuration(seconds: number): string {
   return `${rest} 秒`;
 }
 
+export const PRACTICE_MAX_QUESTIONS = 50;
 export const PRACTICE_COUNT_STOPS = [5, 10, 20, 30, 40, 50] as const;
 
-export type PracticeCount = (typeof PRACTICE_COUNT_STOPS)[number];
+type PracticeCount = (typeof PRACTICE_COUNT_STOPS)[number];
 
 export const PRACTICE_MODE_LABELS: Record<PracticeMode, string> = {
   random: "随机挑战",
@@ -511,10 +522,53 @@ export function normalizePracticeCount(
   );
 }
 
+export function normalizePracticeMode(
+  mode: PracticeMode | null | undefined,
+): PracticeMode {
+  return mode === "similar" ? "random" : (mode ?? "random");
+}
+
+/**
+ * Single source of truth for every practice entry point.  Redo launches lock
+ * the batch to targeted random questions; regular launches use the discrete
+ * count stops exposed by the setup screen.
+ */
+export function resolvePracticeSetup(
+  config: PracticeSetupConfig,
+): PracticeSetupConfig {
+  const questionIds = config.questionIds?.length
+    ? Array.from(new Set(config.questionIds)).slice(0, PRACTICE_MAX_QUESTIONS)
+    : undefined;
+  return {
+    ...config,
+    mode: questionIds?.length ? "random" : normalizePracticeMode(config.mode),
+    count: questionIds?.length
+      ? questionIds.length
+      : normalizePracticeCount(config.count),
+    questionIds,
+  };
+}
+
+export function buildPracticeConfigFromLaunch(
+  launch: PracticeLaunchParams,
+): PracticeSetupConfig | null {
+  if (launch.subjectId == null) return null;
+  return resolvePracticeSetup({
+    subjectId: launch.subjectId,
+    subjectName: "",
+    mode: launch.mode ?? "random",
+    count: launch.count ?? PRACTICE_COUNT_STOPS[0],
+    knowledgePointId: launch.knowledgePointId,
+    includeDescendants: launch.includeDescendants,
+    questionIds: launch.questionIds,
+    returnTo: launch.returnTo,
+  });
+}
+
 export function estimatePracticeMinutes(count: number): number {
   const safe = Math.max(
     PRACTICE_COUNT_STOPS[0],
-    Math.min(50, Number.isFinite(count) ? count : 0),
+    Math.min(PRACTICE_MAX_QUESTIONS, Number.isFinite(count) ? count : 0),
   );
   return Math.max(5, Math.round(safe * 1.5));
 }
@@ -561,7 +615,9 @@ function parseQuestionIds(value: string | null): number[] | undefined {
     .split(",")
     .map((item) => Number(item.trim()))
     .filter((item) => Number.isInteger(item) && item > 0);
-  return ids.length > 0 ? Array.from(new Set(ids)).slice(0, 50) : undefined;
+  return ids.length > 0
+    ? Array.from(new Set(ids)).slice(0, PRACTICE_MAX_QUESTIONS)
+    : undefined;
 }
 
 export type PracticeLaunchParams = {
@@ -591,7 +647,9 @@ export function parsePracticeLaunchParams(
   return {
     subjectId: positiveInt(searchParams.get("subject_id")),
     mode,
-    count: rawCount ? Math.min(50, Math.max(1, rawCount)) : undefined,
+    count: rawCount
+      ? Math.min(PRACTICE_MAX_QUESTIONS, Math.max(1, rawCount))
+      : undefined,
     knowledgePointId: positiveInt(searchParams.get("knowledge_point_id")),
     knowledgePointName:
       searchParams.get("knowledge_point_name")?.trim().slice(0, 100) ||
@@ -607,7 +665,7 @@ export function parsePracticeLaunchParams(
   };
 }
 
-export function hasPracticeLaunchIntent(launch: PracticeLaunchParams): boolean {
+function hasPracticeLaunchIntent(launch: PracticeLaunchParams): boolean {
   return Boolean(
     launch.autostart ||
       launch.subjectId ||
@@ -621,12 +679,20 @@ export function hasPracticeLaunchIntent(launch: PracticeLaunchParams): boolean {
  * A saved draft must never take over a plain `/practice` visit. The setup page
  * offers it explicitly instead, so leaving a session cannot re-open a question
  * without the learner choosing to continue.
+ *
+ * A finished session (`result`) is not resumable: its batch has already been
+ * submitted and the draft is cleared, so offering it would show a stale
+ * "unsubmitted" card that cannot actually be continued.
  */
 export function shouldOfferPracticeResume(
   launch: PracticeLaunchParams,
   draft: PracticeState | null,
 ): draft is PracticeState {
-  return Boolean(draft?.session) && !hasPracticeLaunchIntent(launch);
+  return (
+    Boolean(draft?.session) &&
+    (draft?.phase === "answering" || draft?.phase === "submitting") &&
+    !hasPracticeLaunchIntent(launch)
+  );
 }
 
 /** 仅接受站内绝对路径，阻断开放重定向与协议相对地址。 */
@@ -634,7 +700,17 @@ export function safeReturnTo(value: string | undefined | null): string | null {
   if (!value) return null;
   if (!value.startsWith("/") || value.startsWith("//")) return null;
   if (value.includes("\\") || value.includes("://")) return null;
-  return value;
+  // WHATWG URL parsing strips tabs/newlines, so `/\t/evil.example` would
+  // otherwise become the protocol-relative `//evil.example`.
+  if (/[\u0000-\u001f\u007f]/.test(value)) return null;
+  try {
+    const origin = "https://practice.invalid";
+    const parsed = new URL(value, origin);
+    if (parsed.origin !== origin) return null;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
 }
 
 export function buildPracticeHref(params: {
@@ -670,18 +746,25 @@ export function buildPracticeHref(params: {
 
 // ── 草稿 ──
 
-export function practiceDraftKey(userId: number | string): string {
+function practiceDraftKey(userId: number | string): string {
   return `${PRACTICE_DRAFT_PREFIX}:${userId}`;
 }
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
+function browserSessionStorage(): StorageLike | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 export function savePracticeDraft(
   userId: number | string,
   state: PracticeState,
-  storage: StorageLike | null = typeof window === "undefined"
-    ? null
-    : window.sessionStorage,
+  storage: StorageLike | null = browserSessionStorage(),
 ): void {
   if (!storage) return;
   if (state.phase === "result") {
@@ -689,13 +772,27 @@ export function savePracticeDraft(
     clearPracticeDraft(userId, storage);
     return;
   }
-  if (!state.session || state.phase === "configuring" || state.phase === "loading") {
+  if (
+    !state.session ||
+    state.phase === "configuring" ||
+    state.phase === "loading"
+  ) {
     return;
   }
   try {
     storage.setItem(
       practiceDraftKey(userId),
-      JSON.stringify({ version: PRACTICE_DRAFT_VERSION, savedAt: Date.now(), state }),
+      JSON.stringify({
+        version: PRACTICE_DRAFT_VERSION,
+        savedAt: Date.now(),
+        state: {
+          ...state,
+          submission:
+            state.submission?.sessionId === state.session.requestId
+              ? state.submission
+              : null,
+        },
+      }),
     );
   } catch {
     // 隐私模式/配额不足时放弃草稿，不影响练习。
@@ -705,9 +802,7 @@ export function savePracticeDraft(
 export function loadPracticeDraft(
   userId: number | string,
   now: number = Date.now(),
-  storage: StorageLike | null = typeof window === "undefined"
-    ? null
-    : window.sessionStorage,
+  storage: StorageLike | null = browserSessionStorage(),
 ): PracticeState | null {
   if (!storage) return null;
   try {
@@ -728,13 +823,33 @@ export function loadPracticeDraft(
       storage.removeItem(practiceDraftKey(userId));
       return null;
     }
+    const session = parsed.state.session;
+    if (
+      !Array.isArray(session.questions) ||
+      session.questions.length === 0 ||
+      typeof session.requestId !== "string" ||
+      typeof session.batchToken !== "string" ||
+      typeof session.startedAtMs !== "number" ||
+      now - session.startedAtMs > PRACTICE_DRAFT_MAX_AGE_MS
+    ) {
+      storage.removeItem(practiceDraftKey(userId));
+      return null;
+    }
+    const submission =
+      parsed.state.submission?.sessionId === session.requestId &&
+      parsed.state.submission.payload
+        ? parsed.state.submission
+        : null;
     // 页面关闭/休眠期间不计入本次练习时长。
     const gap = Math.max(0, now - parsed.savedAt);
     return {
       ...parsed.state,
+      phase: "answering",
+      submission,
+      error: null,
       session: {
-        ...parsed.state.session,
-        backgroundMs: parsed.state.session.backgroundMs + gap,
+        ...session,
+        backgroundMs: (session.backgroundMs ?? 0) + gap,
       },
     };
   } catch {
@@ -744,9 +859,7 @@ export function loadPracticeDraft(
 
 export function clearPracticeDraft(
   userId: number | string,
-  storage: StorageLike | null = typeof window === "undefined"
-    ? null
-    : window.sessionStorage,
+  storage: StorageLike | null = browserSessionStorage(),
 ): void {
   if (!storage) return;
   try {

@@ -12,6 +12,23 @@ type SubjectTreePickerProps = {
   onSelect: (node: LearnerSubjectNode) => void;
 };
 
+function childrenOf(node: LearnerSubjectNode): LearnerSubjectNode[] {
+  return Array.isArray(node.children) ? node.children : [];
+}
+
+function selectedDescendant(
+  node: LearnerSubjectNode,
+  selectedId: number | null,
+): LearnerSubjectNode | null {
+  if (selectedId == null) return null;
+  for (const child of childrenOf(node)) {
+    if (child.subject_id === selectedId) return child;
+    const nested = selectedDescendant(child, selectedId);
+    if (nested) return nested;
+  }
+  return null;
+}
+
 function SelectionMark({
   active,
   compact = false,
@@ -34,7 +51,6 @@ function SelectionMark({
     </span>
   );
 }
-
 function SubjectTile({
   node,
   active,
@@ -46,7 +62,7 @@ function SubjectTile({
   disabled: boolean;
   onSelect: (node: LearnerSubjectNode) => void;
 }) {
-  const label = learnerSubjectLabel(node);
+  const children = childrenOf(node);
   return (
     <button
       type="button"
@@ -62,10 +78,12 @@ function SubjectTile({
       )}
     >
       <span className="min-w-0">
-        <span className="block truncate text-[12px] font-medium">{label}</span>
-        {node.children.length > 0 ? (
+        <span className="block truncate text-[12px] font-medium">
+          {learnerSubjectLabel(node)}
+        </span>
+        {children.length > 0 ? (
           <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
-            {node.children.length} 个方向
+            {children.length} 个方向
           </span>
         ) : null}
       </span>
@@ -74,64 +92,121 @@ function SubjectTile({
   );
 }
 
-function SubjectGroup({
+function SubjectBranch({
   node,
   selectedId,
   disabled,
   onSelect,
+  depth,
 }: {
   node: LearnerSubjectNode;
   selectedId: number | null;
   disabled: boolean;
   onSelect: (node: LearnerSubjectNode) => void;
+  depth: number;
 }) {
+  const children = childrenOf(node);
   const label = learnerSubjectLabel(node);
   const parentActive = node.subject_id === selectedId;
-  const selectedChild =
-    node.children.find((child) => child.subject_id === selectedId) ?? null;
+  const selectedChild = selectedDescendant(node, selectedId);
   const meta = selectedChild
     ? `已选 · ${learnerSubjectLabel(selectedChild)}`
     : parentActive
-      ? `全部 · ${node.children.length} 个方向`
-      : `${node.children.length} 个方向`;
+      ? `全部 · ${children.length} 个方向`
+      : `${children.length} 个方向`;
+  const hasNested = children.some((child) => childrenOf(child).length > 0);
 
-  return (
-    <section
-      role="group"
-      aria-label={`${label}子科目`}
-      className="border-b border-border/60 py-3 last:border-b-0"
+  const parent = (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={parentActive}
+      disabled={disabled}
+      onClick={() => onSelect(node)}
+      className={cn(
+        "-ml-2 flex min-w-0 items-start gap-2.5 rounded-lg px-2 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        parentActive ? "bg-accent/40" : "hover:bg-secondary/30",
+      )}
     >
-      <div className="grid gap-2.5 sm:grid-cols-[156px_minmax(0,1fr)] sm:items-start sm:gap-4">
-        <button
-          type="button"
-          role="radio"
-          aria-checked={parentActive}
-          disabled={disabled}
-          onClick={() => onSelect(node)}
+      <span className="pt-0.5">
+        <SelectionMark active={parentActive} />
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-[14px] font-semibold text-foreground">
+          {label}
+        </span>
+        <span
           className={cn(
-            "-ml-2 flex min-w-0 items-start gap-2.5 rounded-lg px-2 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
-            parentActive ? "bg-accent/40" : "hover:bg-secondary/30",
+            "mt-0.5 block truncate text-[10px]",
+            selectedChild ? "text-primary" : "text-muted-foreground",
           )}
         >
-          <span className="pt-0.5">
-            <SelectionMark active={parentActive} />
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-[14px] font-semibold text-foreground">
-              {label}
-            </span>
-            <span
-              className={cn(
-                "mt-0.5 block truncate text-[10px]",
-                selectedChild ? "text-primary" : "text-muted-foreground",
-              )}
-            >
-              {meta}
-            </span>
-          </span>
-        </button>
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          {node.children.map((child) => (
+          {meta}
+        </span>
+      </span>
+    </button>
+  );
+
+  if (depth === 0) {
+    return (
+      <section
+        role="group"
+        aria-label={`${label}子科目`}
+        className="border-b border-border/60 py-3 last:border-b-0"
+      >
+        <div className="grid gap-2.5 sm:grid-cols-[156px_minmax(0,1fr)] sm:items-start sm:gap-4">
+          {parent}
+          <div
+            className={cn(
+              "grid gap-2",
+              hasNested ? "grid-cols-1" : "sm:grid-cols-2 xl:grid-cols-4",
+            )}
+          >
+            {children.map((child) =>
+              childrenOf(child).length > 0 ? (
+                <SubjectBranch
+                  key={child.subject_id}
+                  node={child}
+                  selectedId={selectedId}
+                  disabled={disabled}
+                  onSelect={onSelect}
+                  depth={depth + 1}
+                />
+              ) : (
+                <SubjectTile
+                  key={child.subject_id}
+                  node={child}
+                  active={child.subject_id === selectedId}
+                  disabled={disabled}
+                  onSelect={onSelect}
+                />
+              ),
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <div className="rounded-xl border border-border/60 bg-secondary/20 p-2.5">
+      {parent}
+      <div
+        role="group"
+        aria-label={`${label}子科目`}
+        className="mt-2 grid gap-2 border-l border-border/70 pl-3 sm:grid-cols-2"
+      >
+        {children.map((child) =>
+          childrenOf(child).length > 0 ? (
+            <SubjectBranch
+              key={child.subject_id}
+              node={child}
+              selectedId={selectedId}
+              disabled={disabled}
+              onSelect={onSelect}
+              depth={depth + 1}
+            />
+          ) : (
             <SubjectTile
               key={child.subject_id}
               node={child}
@@ -139,10 +214,10 @@ function SubjectGroup({
               disabled={disabled}
               onSelect={onSelect}
             />
-          ))}
-        </div>
+          ),
+        )}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -152,8 +227,8 @@ export function SubjectTreePicker({
   disabled = false,
   onSelect,
 }: SubjectTreePickerProps) {
-  const groups = nodes.filter((node) => node.children.length > 0);
-  const leaves = nodes.filter((node) => node.children.length === 0);
+  const groups = nodes.filter((node) => childrenOf(node).length > 0);
+  const leaves = nodes.filter((node) => childrenOf(node).length === 0);
 
   return (
     <div
@@ -162,24 +237,25 @@ export function SubjectTreePicker({
       className="mt-3 border-t border-border/60"
     >
       {groups.map((node) => (
-        <SubjectGroup
+        <SubjectBranch
           key={node.subject_id}
           node={node}
           selectedId={selectedId}
           disabled={disabled}
           onSelect={onSelect}
+          depth={0}
         />
       ))}
       {leaves.length > 0 ? (
         <div className="grid gap-2 py-3 sm:grid-cols-2">
           {leaves.map((node) => (
             <SubjectTile
-            key={node.subject_id}
-            node={node}
-            active={node.subject_id === selectedId}
-            disabled={disabled}
-            onSelect={onSelect}
-          />
+              key={node.subject_id}
+              node={node}
+              active={node.subject_id === selectedId}
+              disabled={disabled}
+              onSelect={onSelect}
+            />
           ))}
         </div>
       ) : null}
