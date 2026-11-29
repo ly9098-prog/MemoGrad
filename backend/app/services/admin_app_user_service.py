@@ -76,14 +76,14 @@ async def list_app_users(
     if is_banned is not None:
         conditions.append(User.is_banned.is_(is_banned))
     if user_type == "web":
-        conditions.append(_has_identity_condition(WEB_IDENTITY_PROVIDERS))
+        conditions.append(_has_web_access_condition())
         conditions.append(_without_wechat_condition())
     elif user_type == "miniprogram":
         conditions.append(_has_identity_condition(("wechat",)))
-        conditions.append(_without_web_identity_condition())
+        conditions.append(~_has_web_access_condition())
     elif user_type == "both":
         conditions.append(_has_identity_condition(("wechat",)))
-        conditions.append(_has_identity_condition(WEB_IDENTITY_PROVIDERS))
+        conditions.append(_has_web_access_condition())
     if created_from:
         conditions.append(User.created_at >= normalize_to_naive_utc(created_from))
     if created_to:
@@ -104,10 +104,10 @@ async def list_app_users(
     return list(result.scalars().all()), int(total or 0)
 
 
-def get_user_type(identities: list[UserAuthIdentity]) -> str:
-    if not identities:
-        return "unknown"
-    has_web = any(
+def get_user_type(
+    identities: list[UserAuthIdentity], *, admin_web_bound: bool = False
+) -> str:
+    has_web = admin_web_bound or any(
         identity.provider in WEB_IDENTITY_PROVIDERS for identity in identities
     )
     has_miniprogram = any(identity.provider == "wechat" for identity in identities)
@@ -135,11 +135,42 @@ def _without_wechat_condition() -> ColumnElement[bool]:
     return ~_has_identity_condition(("wechat",))
 
 
-def _without_web_identity_condition() -> ColumnElement[bool]:
-    return ~_has_identity_condition(WEB_IDENTITY_PROVIDERS)
+def _active_admin_binding_query():
+    return (
+        select(AppUserAdminBinding.user_id)
+        .join(AdminUser, AdminUser.id == AppUserAdminBinding.admin_user_id)
+        .where(AdminUser.is_active.is_(True))
+    )
 
 
-async def load_user_identities(db: AsyncSession, user_id: int) -> list[UserAuthIdentity]:
+def _has_web_access_condition() -> ColumnElement[bool]:
+    return or_(
+        _has_identity_condition(WEB_IDENTITY_PROVIDERS),
+        _active_admin_binding_query()
+        .where(AppUserAdminBinding.user_id == User.id)
+        .exists(),
+    )
+
+
+async def load_admin_web_bound_user_ids(
+    db: AsyncSession, user_ids: list[int]
+) -> set[int]:
+    if not user_ids:
+        return set()
+    return set(
+        (
+            await db.execute(
+                _active_admin_binding_query().where(
+                    AppUserAdminBinding.user_id.in_(user_ids)
+                )
+            )
+        ).scalars()
+    )
+
+
+async def load_user_identities(
+    db: AsyncSession, user_id: int
+) -> list[UserAuthIdentity]:
     return list(
         (
             await db.execute(
@@ -197,6 +228,7 @@ async def get_app_user_detail(db: AsyncSession, user_id: int) -> dict:
     )
 
     identities = await load_user_identities(db, user.id)
+    admin_web_bound = user.id in await load_admin_web_bound_user_ids(db, [user.id])
     identity_summaries = [
         {
             "provider": identity.provider,
@@ -219,7 +251,8 @@ async def get_app_user_detail(db: AsyncSession, user_id: int) -> dict:
         "registration_source": user.registration_source,
         "last_active_client": user.last_active_client,
         "last_active_at": user.last_active_at,
-        "user_type": get_user_type(identities),
+        "user_type": get_user_type(identities, admin_web_bound=admin_web_bound),
+        "admin_web_bound": admin_web_bound,
         "updated_at": user.updated_at,
         "lifecycle_status": user.lifecycle_status,
         "identities": identity_summaries,

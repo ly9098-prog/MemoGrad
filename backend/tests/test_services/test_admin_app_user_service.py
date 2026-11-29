@@ -220,3 +220,63 @@ async def test_mutation_rejects_missing_user(managed_db, monkeypatch):
     with pytest.raises(ValueError, match="用户不存在"):
         await unban_app_user(db, 999, _principal())
     audit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_active_admin_mapping_is_dual_client_in_filters_and_detail(managed_db):
+    from app.models.admin import Role
+    from app.models.user_auth import UserAuthIdentity
+
+    db, _ = managed_db
+    role = Role(name="editor", display_name="编辑")
+    db.add(role)
+    await db.flush()
+    admin = AdminUser(username="associated", role_id=role.id, password_hash="hash")
+    users = [
+        User(nickname=name)
+        for name in ("管理员关联", "微信", "普通双端", "Web", "已合并")
+    ]
+    users[-1].lifecycle_status = "merged"
+    db.add_all([admin, *users])
+    await db.flush()
+    for index, providers in enumerate(
+        [["wechat"], ["wechat"], ["wechat", "email"], ["email"], ["email"]]
+    ):
+        for provider in providers:
+            db.add(
+                UserAuthIdentity(
+                    user_id=users[index].id,
+                    provider=provider,
+                    namespace="test",
+                    subject=f"{index}-{provider}",
+                )
+            )
+    mapping = AppUserAdminBinding(user_id=users[0].id, admin_user_id=admin.id)
+    db.add(mapping)
+    await db.commit()
+
+    async def ids(kind):
+        rows, total = await admin_app_user_service.list_app_users(
+            db, 1, 20, user_type=kind
+        )
+        assert total == len(rows)
+        return {u.id for u in rows}
+
+    assert await ids("both") == {users[0].id, users[2].id}
+    assert await ids("miniprogram") == {users[1].id}
+    assert await ids("web") == {users[3].id}
+    assert await admin_app_user_service.load_admin_web_bound_user_ids(
+        db, [u.id for u in users]
+    ) == {users[0].id}
+    detail = await admin_app_user_service.get_app_user_detail(db, users[0].id)
+    assert detail["user_type"] == "both" and detail["admin_web_bound"] is True
+    assert [i["provider"] for i in detail["identities"]] == ["wechat"]
+    admin.is_active = False
+    await db.commit()
+    assert await ids("both") == {users[2].id}
+    assert users[0].id in await ids("miniprogram")
+    admin.is_active = True
+    await db.delete(mapping)
+    await db.commit()
+    detail = await admin_app_user_service.get_app_user_detail(db, users[0].id)
+    assert detail["user_type"] == "miniprogram" and detail["admin_web_bound"] is False
