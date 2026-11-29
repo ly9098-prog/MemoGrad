@@ -2,7 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   CheckCircle2,
   ChevronLeft,
@@ -28,16 +32,15 @@ import type {
 } from "@/lib/api/learner-types";
 import {
   buildRedoHrefForItems,
+  buildWrongQuestionListPlaceholder,
   buildWrongQuestionQuery,
 } from "@/lib/learner/mistakes";
 import { flattenSubjectTree } from "@/lib/learner/subjects";
 import { MessageToast } from "@/components/ui/message-toast";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import { MetricCard } from "@/components/admin/management-ui";
 import {
   LearnerEmpty,
-  LearnerMetricBand,
   LearnerPageHeader,
   LearnerSegmented,
   LearnerSurface,
@@ -45,6 +48,7 @@ import {
 import { MistakesFilters } from "./mistakes-filters";
 import { MistakeList, TaskFlowGroup } from "./mistakes-list";
 import { MistakeDetailDrawer } from "./mistake-detail-drawer";
+import { MistakesOverview } from "./mistakes-overview";
 
 type MistakesView = "task" | "all";
 type ToastState = { message: string; tone: "success" | "danger" } | null;
@@ -88,9 +92,15 @@ export function MistakesWorkspace() {
         ...buildWrongQuestionQuery(filters, 1, PAGE_SIZE),
         preview_size: 5,
       }),
-    enabled: userId != null && view === "task",
+    enabled: userId != null,
+    placeholderData: keepPreviousData,
     staleTime: 20_000,
   });
+
+  const listPlaceholder = useMemo(
+    () => buildWrongQuestionListPlaceholder(taskFlow.data, 1, PAGE_SIZE),
+    [taskFlow.data],
+  );
 
   const list = useQuery({
     queryKey: ["learner", userId, "wrong-questions", filters, page],
@@ -100,6 +110,7 @@ export function MistakesWorkspace() {
         buildWrongQuestionQuery(filters, page, PAGE_SIZE),
       ),
     enabled: userId != null && view === "all",
+    placeholderData: (previousData) => previousData ?? listPlaceholder,
     staleTime: 20_000,
   });
 
@@ -186,6 +197,12 @@ export function MistakesWorkspace() {
     else setToast({ message: result.error, tone: "danger" });
   };
 
+  const handleTodayReview = (items: WrongQuestionItem[]) => {
+    const result = buildRedoHrefForItems(items);
+    if ("href" in result) router.push(result.href);
+    else setToast({ message: result.error, tone: "danger" });
+  };
+
   const updateFilters = (next: WrongQuestionFilters) => {
     setFilters(next);
     setPage(1);
@@ -202,7 +219,10 @@ export function MistakesWorkspace() {
   };
 
   const toggleSelectAll = () => {
-    if (selectedIds.size === visibleItems.length) {
+    if (
+      visibleItems.length > 0 &&
+      visibleItems.every((item) => selectedIds.has(item.id))
+    ) {
       setSelectedIds(new Set());
     } else {
       setSelectedIds(new Set(visibleItems.slice(0, 100).map((item) => item.id)));
@@ -217,8 +237,6 @@ export function MistakesWorkspace() {
   };
 
   const totalPages = list.data?.total_pages ?? 0;
-  const scopedTotal =
-    view === "all" ? list.data?.total : taskFlow.data?.summary.total_count;
 
   useEffect(() => {
     if (totalPages > 0 && page > totalPages) setPage(totalPages);
@@ -229,7 +247,7 @@ export function MistakesWorkspace() {
       <LearnerPageHeader
         eyebrow="错题本"
         title="把错题变成得分点"
-        description="按科目、错因和知识点筛选，标记掌握状态，或把错题重新组卷练习。"
+        description="按到期、错因和掌握度整理复习队列。先处理今天到期的题，再回看高频错题。"
         actions={
           <LearnerSegmented
             ariaLabel="错题视图"
@@ -247,245 +265,238 @@ export function MistakesWorkspace() {
         }
       />
 
-      <LearnerSurface>
-        <LearnerMetricBand>
-          <MetricCard
-            label="错题总数"
-            value={stats.data?.total ?? 0}
-            hint={
-              scopedTotal != null
-                ? `当前筛选范围内约 ${scopedTotal} 条`
-                : "正在统计筛选范围"
-            }
-            loading={stats.isLoading}
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <aside className="xl:order-2 xl:sticky xl:top-6">
+          <MistakesOverview
+            stats={stats.data}
+            groups={taskFlow.data?.groups ?? []}
+            loading={stats.isLoading || taskFlow.isLoading}
+            onStartReview={handleTodayReview}
           />
-          <MetricCard
-            label="未掌握"
-            value={stats.data?.unmastered ?? 0}
-            hint="需要继续巩固"
-            tone="danger"
-            loading={stats.isLoading}
-          />
-          <MetricCard
-            label="已掌握"
-            value={stats.data?.mastered ?? 0}
-            hint="保持复盘"
-            tone="success"
-            loading={stats.isLoading}
-          />
-          <MetricCard
-            label="今日到期"
-            value={stats.data?.today_due_count ?? 0}
-            hint={`高频错题 ${stats.data?.high_frequency_count ?? 0}`}
-            tone="warning"
-            loading={stats.isLoading}
-          />
-        </LearnerMetricBand>
+        </aside>
 
-        <MistakesFilters
-        filters={filters}
-        subjects={flatSubjects}
-        onChange={updateFilters}
-        onReset={() => updateFilters({})}
-      />
+        <div className="min-w-0 space-y-5 xl:order-1">
+          <LearnerSurface>
+            <MistakesFilters
+              filters={filters}
+              subjects={flatSubjects}
+              onChange={updateFilters}
+              onReset={() => updateFilters({})}
+            />
 
-      {view === "task" ? (
-        taskFlow.isLoading ? (
-          <div className="border-t border-border/60">
-            {[0, 1, 2].map((item) => (
-              <div
-                key={item}
-                className="h-28 animate-pulse border-t border-border/60 bg-secondary/30 motion-reduce:animate-none first:border-t-0"
-              />
-            ))}
-          </div>
-        ) : taskFlow.isError ? (
-          <p className="border-t border-border/60 px-5 py-8 text-center text-xs text-destructive">
-            任务流加载失败，请稍后重试。
-          </p>
-        ) : taskFlowGroups.length === 0 ? (
-          <div className="border-t border-border/60">
-            <EmptyMistakes onStart={() => router.push("/practice")} />
-          </div>
-        ) : (
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-secondary/20 px-5 py-2.5 text-[11px] leading-5 text-muted-foreground sm:px-6">
-              <span>
-                共 {taskFlow.data?.summary.total_count ?? 0} 条错题，其中今日到期{" "}
-                {taskFlow.data?.summary.today_due_count ?? 0} 条
-              </span>
-              <span>已掌握 {taskFlow.data?.summary.mastered_count ?? 0} 条</span>
-            </div>
-            {taskFlowGroups.map((group) => (
-              <TaskFlowGroup
-                key={group.key}
-                title={group.title}
-                total={group.total}
-                items={group.items}
-                onOpen={setDetailId}
-                onRedo={handleRedo}
-                onViewAll={() => changeView("all")}
-              />
-            ))}
-          </div>
-        )
-      ) : (
-        <div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 px-5 py-3 sm:px-6">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                aria-pressed={batchMode}
-                onClick={() => {
-                  setBatchMode((current) => !current);
-                  setSelectedIds(new Set());
-                }}
-              >
-                <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
-                {batchMode ? "退出批量" : "批量管理"}
-              </Button>
-              {batchMode ? (
-                <>
-                  <Button type="button" variant="ghost" size="sm" onClick={toggleSelectAll}>
-                    {selectedIds.size === visibleItems.length && visibleItems.length > 0
-                      ? "取消全选"
-                      : "全选本页"}
-                  </Button>
-                  <span className="text-[11px] tabular-nums text-muted-foreground">
-                    已选 {selectedIds.size} / {visibleItems.length}
-                  </span>
-                </>
-              ) : null}
-            </div>
-            <span className="text-[11px] tabular-nums text-muted-foreground">
-              共 {list.data?.total ?? 0} 条
-            </span>
-          </div>
-
-          {batchMode && selectedIds.size > 0 ? (
-            <div className="flex flex-wrap items-center gap-2 border-t border-border/60 bg-accent/25 px-5 py-2.5 sm:px-6">
-              <Button
-                type="button"
-                variant="success"
-                size="sm"
-                disabled={actionLoading}
-                onClick={() => void runBatch("mark_mastered", Array.from(selectedIds))}
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                标记掌握
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={actionLoading}
-                onClick={() => void runBatch("unmark_mastered", Array.from(selectedIds))}
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                取消掌握
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={actionLoading}
-                onClick={handleBatchRedo}
-              >
-                <RotateCcw className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                重练所选
-              </Button>
-              <Button
-                type="button"
-                variant="dangerOutline"
-                size="sm"
-                disabled={actionLoading}
-                onClick={() => setConfirmBatch("remove_from_book")}
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                移出错题本
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setSelectedIds(new Set())}
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-                清除选择
-              </Button>
-            </div>
-          ) : null}
-
-          {list.isLoading ? (
-            <div className="border-t border-border/60">
-              {[0, 1, 2, 3].map((item) => (
-                <div
-                  key={item}
-                  className="h-28 animate-pulse border-t border-border/60 bg-secondary/30 motion-reduce:animate-none first:border-t-0"
-                />
-              ))}
-            </div>
-          ) : list.isError ? (
-            <p className="border-t border-border/60 px-5 py-8 text-center text-xs text-destructive">
-              错题加载失败，请稍后重试。
-            </p>
-          ) : (list.data?.items.length ?? 0) === 0 ? (
-            <div className="border-t border-border/60">
-                <EmptyMistakes
-                onStart={() => router.push("/practice")}
-                filtered={Object.keys(filters).some((key) => Boolean(filters[key as keyof WrongQuestionFilters]))}
-              />
-            </div>
-          ) : (
-            <>
-              <MistakeList
-                items={list.data?.items ?? []}
-                selectedIds={selectedIds}
-                batchMode={batchMode}
-                onToggleSelect={toggleSelect}
-                onOpen={setDetailId}
-                onRedo={handleRedo}
-              />
-              {totalPages > 1 ? (
-                <div className="flex items-center justify-center gap-2 border-t border-border/60 px-5 py-3">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={page <= 1}
-                    onClick={() => {
-                      setSelectedIds(new Set());
-                      setPage((current) => Math.max(1, current - 1));
-                    }}
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                    上一页
-                  </Button>
-                  <span className="text-[11px] tabular-nums text-muted-foreground">
-                    {page} / {totalPages}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={page >= totalPages}
-                    onClick={() => {
-                      setSelectedIds(new Set());
-                      setPage((current) => current + 1);
-                    }}
-                  >
-                    下一页
-                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
+            {view === "task" ? (
+              taskFlow.isLoading ? (
+                <MistakesLoading />
+              ) : taskFlow.isError ? (
+                <div className="px-5 py-10">
+                  <LearnerEmpty
+                    icon={<CircleAlert className="h-4 w-4" aria-hidden="true" />}
+                    title="任务流加载失败"
+                    description="请稍后重试，或切换为全部错题查看。"
+                  />
                 </div>
-              ) : null}
-            </>
-          )}
+              ) : taskFlowGroups.length === 0 ? (
+                <EmptyMistakes onStart={() => router.push("/practice")} />
+              ) : (
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-secondary/20 px-5 py-3 text-[11px] leading-5 text-muted-foreground sm:px-6">
+                    <span className="font-medium text-foreground">复习队列</span>
+                    <span>
+                      共 {taskFlow.data?.summary.total_count ?? 0} 条 · 今日到期{" "}
+                      {taskFlow.data?.summary.today_due_count ?? 0} 条 · 已掌握{" "}
+                      {taskFlow.data?.summary.mastered_count ?? 0} 条
+                    </span>
+                  </div>
+                  {taskFlowGroups.map((group) => (
+                    <TaskFlowGroup
+                      key={group.key}
+                      groupKey={group.key}
+                      title={group.title}
+                      total={group.total}
+                      items={group.items}
+                      onOpen={setDetailId}
+                      onRedo={handleRedo}
+                      onViewAll={() => changeView("all")}
+                    />
+                  ))}
+                </div>
+              )
+            ) : (
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-5 py-3 sm:px-6">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      aria-pressed={batchMode}
+                      onClick={() => {
+                        setBatchMode((current) => !current);
+                        setSelectedIds(new Set());
+                      }}
+                    >
+                      <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
+                      {batchMode ? "退出批量" : "批量管理"}
+                    </Button>
+                    {batchMode ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={toggleSelectAll}
+                        >
+                          {selectedIds.size === visibleItems.length &&
+                          visibleItems.length > 0
+                            ? "取消全选"
+                            : "全选本页"}
+                        </Button>
+                        <span className="text-[11px] tabular-nums text-muted-foreground">
+                          已选 {selectedIds.size} / {visibleItems.length}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[11px] text-muted-foreground">
+                        选择题目后可批量标记掌握或重练
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[11px] tabular-nums text-muted-foreground">
+                    共 {list.data?.total ?? 0} 条
+                  </span>
+                </div>
+
+                {batchMode && selectedIds.size > 0 ? (
+                  <div className="flex flex-wrap items-center gap-2 border-b border-primary/20 bg-accent/25 px-5 py-2.5 sm:px-6">
+                    <Button
+                      type="button"
+                      variant="success"
+                      size="sm"
+                      disabled={actionLoading}
+                      onClick={() =>
+                        void runBatch("mark_mastered", Array.from(selectedIds))
+                      }
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      标记掌握
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={actionLoading}
+                      onClick={() =>
+                        void runBatch(
+                          "unmark_mastered",
+                          Array.from(selectedIds),
+                        )
+                      }
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      取消掌握
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={actionLoading}
+                      onClick={handleBatchRedo}
+                    >
+                      <RotateCcw
+                        className="h-3.5 w-3.5 text-primary"
+                        aria-hidden="true"
+                      />
+                      重练所选
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="dangerOutline"
+                      size="sm"
+                      disabled={actionLoading}
+                      onClick={() => setConfirmBatch("remove_from_book")}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      移出错题本
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSelectedIds(new Set())}
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      清除选择
+                    </Button>
+                  </div>
+                ) : null}
+
+                {list.isLoading ? (
+                  <MistakesLoading />
+                ) : list.isError ? (
+                  <div className="px-5 py-10">
+                    <LearnerEmpty
+                      icon={<CircleAlert className="h-4 w-4" aria-hidden="true" />}
+                      title="错题加载失败"
+                      description="请稍后重试。"
+                    />
+                  </div>
+                ) : (list.data?.items.length ?? 0) === 0 ? (
+                  <EmptyMistakes
+                    onStart={() => router.push("/practice")}
+                    filtered={Object.keys(filters).some((key) =>
+                      Boolean(filters[key as keyof WrongQuestionFilters]),
+                    )}
+                  />
+                ) : (
+                  <>
+                    <MistakeList
+                      items={list.data?.items ?? []}
+                      selectedIds={selectedIds}
+                      batchMode={batchMode}
+                      onToggleSelect={toggleSelect}
+                      onOpen={setDetailId}
+                      onRedo={handleRedo}
+                    />
+                    {totalPages > 1 ? (
+                      <div className="flex items-center justify-center gap-2 border-t border-border/60 px-5 py-3">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={page <= 1}
+                          onClick={() => {
+                            setSelectedIds(new Set());
+                            setPage((current) => Math.max(1, current - 1));
+                          }}
+                        >
+                          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                          上一页
+                        </Button>
+                        <span className="text-[11px] tabular-nums text-muted-foreground">
+                          {page} / {totalPages}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={page >= totalPages}
+                          onClick={() => {
+                            setSelectedIds(new Set());
+                            setPage((current) => current + 1);
+                          }}
+                        >
+                          下一页
+                          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            )}
+          </LearnerSurface>
         </div>
-      )}
-      </LearnerSurface>
+      </div>
 
       <MistakeDetailDrawer
         wrongId={detailId}
@@ -516,6 +527,19 @@ export function MistakesWorkspace() {
         tone={toast?.tone}
         onClose={() => setToast(null)}
       />
+    </div>
+  );
+}
+
+function MistakesLoading({ rows = 4 }: { rows?: number }) {
+  return (
+    <div>
+      {Array.from({ length: rows }).map((_, index) => (
+        <div
+          key={index}
+          className="h-32 animate-pulse border-b border-border/60 bg-secondary/30 motion-reduce:animate-none"
+        />
+      ))}
     </div>
   );
 }

@@ -168,6 +168,7 @@ export function WeakTopicPanel({
                       subjectId: topic.subject_id ?? undefined,
                       mode: "random",
                       knowledgePointId: topic.knowledge_point_id,
+                      knowledgePointName: topic.name,
                       includeDescendants: true,
                     })}
                     className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

@@ -348,6 +348,10 @@
   background: linear-gradient(180deg, #eff5fb, var(--admin-canvas, #f3f7fb) 24rem);
 }
 
+.shell {
+  --admin-sidebar-width: 0px;
+}
+
 .mobileNavigationButton {
   position: absolute;
   top: 12px;
@@ -403,6 +407,7 @@
 
 @media (min-width: 1024px) {
   .shell {
+    --admin-sidebar-width: 72px;
     display: grid;
     grid-template-columns: 72px minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
@@ -410,6 +415,7 @@
   }
 
   .shell[data-navigation-expanded="true"] {
+    --admin-sidebar-width: 288px;
     grid-template-columns: 288px minmax(0, 1fr);
     transition-duration: 480ms;
   }
