@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { GithubMark } from "@/components/icons/github-mark";
 import { Input } from "@/components/ui/input";
 import { OtpInput } from "@/components/ui/otp-input";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { identityDescription, providerLabel } from "@/lib/account-format";
 import { UserMiniBinding } from "./user-mini-binding";
 import { AccountPasswordDialog } from "./account-password-dialog";
@@ -21,6 +22,7 @@ export function AccountSettingsView(controller: AccountSettingsController) {
     targetEmail, setTargetEmail, emailChallenge, setEmailChallenge, emailCode, setEmailCode,
     passwordOpen, openPassword, startGithubLink, openEmailBind, startEmailBind,
     verifyEmailBind, unlinkIdentity, captchaOpen, onCaptchaOpenChange, verifyApproval, onCaptchaCloseAutoFocus,
+    wechatToUnlink, setWechatToUnlink, confirmWechatUnlink,
   } = controller;
   const identityIcon = (provider: string) => {
     if (provider === "email") return <Mail className="h-4 w-4" aria-hidden="true" />;
@@ -31,7 +33,7 @@ export function AccountSettingsView(controller: AccountSettingsController) {
 
   return <PersonalCenter identity={learnerIdentity(user)} active="security">
     <div className={styles.settingsContent}>
-      {((!emailBindOpen && !passwordOpen && error) || message) ? <p role={error ? "alert" : "status"} className={`${styles.settingsFeedback} flex items-start gap-2 text-sm ${error ? "text-destructive" : "text-success"}`}>
+      {((!emailBindOpen && !passwordOpen && !wechatToUnlink && error) || message) ? <p role={error ? "alert" : "status"} className={`${styles.settingsFeedback} flex items-start gap-2 text-sm ${error ? "text-destructive" : "text-success"}`}>
         {error ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <Check className="mt-0.5 h-4 w-4 shrink-0" />}
         <span>{error || message}</span>
       </p> : null}
@@ -58,7 +60,7 @@ export function AccountSettingsView(controller: AccountSettingsController) {
                   title={!canUnlink ? "至少需要保留一种登录方式，请先连接其他方式" : undefined}
                   aria-describedby={!canUnlink ? `identity-${identity.id}-guard` : undefined}
                   onClick={() => void unlinkIdentity(identity)} className="text-muted-foreground hover:text-destructive">
-                  <Unlink className="h-3.5 w-3.5" aria-hidden="true" />{identity.provider === "password" ? "删除密码" : "解绑"}
+                  <Unlink className="h-3.5 w-3.5" aria-hidden="true" />{identity.provider === "password" ? "删除密码" : identity.provider === "wechat" || identity.provider === "wechat_web" ? "解除微信登录" : "解绑"}
                 </Button>
                 {!canUnlink ? <span id={`identity-${identity.id}-guard`} className="text-xs leading-5 text-muted-foreground">唯一登录方式，暂不可移除</span> : null}
               </div>
@@ -79,6 +81,21 @@ export function AccountSettingsView(controller: AccountSettingsController) {
           <Button className="mt-4" type="button" variant="secondary" disabled={busy} onClick={openPassword}>设置密码</Button>
         </section> : null}
       </div>
+      <Dialog open={Boolean(wechatToUnlink)} onOpenChange={(open) => { if (!open && !busy) setWechatToUnlink(null); }}>
+        <DialogContent showCloseButton={!busy} onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }} onPointerDownOutside={(event) => { if (busy) event.preventDefault(); }}>
+          <DialogTitle>解除微信登录？</DialogTitle>
+          <DialogDescription>学习记录仍保留在当前账号，请使用已连接的 Web 登录方式继续访问。解除后需重新登录。</DialogDescription>
+          <div className="mt-4 space-y-3 text-sm leading-6 text-muted-foreground">
+            <p>已合并的记录不会拆回两个账号，原 Web 账号不会恢复，也不能把整份历史记录换绑到其他微信。</p>
+            <p>原微信再次登录时会提示创建新的空账号；新账号不会获得这里的学习记录。</p>
+          </div>
+          {error ? <p className="mt-4 text-sm text-destructive" role="alert">{error}</p> : null}
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <Button type="button" variant="secondary" disabled={busy} onClick={() => setWechatToUnlink(null)}>保留微信登录</Button>
+            <Button type="button" disabled={busy} onClick={() => void confirmWechatUnlink()}>确认解除</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       {emailBindOpen ? (
         <section className={styles.settingsSection} aria-label="邮箱绑定设置">
           <div className="flex items-center justify-between gap-3">

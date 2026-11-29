@@ -175,5 +175,6 @@ async def consume_step_up_token(token: str, user_id: int) -> int:
 async def invalidate_user_sessions(db: AsyncSession, user_id: int) -> None:
     from app.core.security import set_user_nbf
 
-    await token_service.revoke_all_user_tokens(db, user_id)
+    await token_service.revoke_all_user_tokens(db, user_id, commit=False)
     await set_user_nbf(user_id)
+    await db.commit()

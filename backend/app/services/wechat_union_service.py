@@ -80,6 +80,7 @@ async def _select_owner(
     unionid: str,
     target: User | None,
     allow_register: bool,
+    allow_detached_registration: bool = False,
 ) -> User:
     binding = await _union_owner(db, unionid)
     candidates = {
@@ -100,6 +101,14 @@ async def _select_owner(
     if not allow_register:
         raise identity_service.IdentityUnavailableError(
             "请先在小程序微信登录一次，再返回网页重试"
+        )
+    if not allow_detached_registration:
+        from app.services.detached_wechat_service import (
+            require_registration_confirmation,
+        )
+
+        await require_registration_confirmation(
+            db, "wechat_union", settings.WECHAT_OPEN_PLATFORM_NAMESPACE.strip(), unionid
         )
     user = User(lifecycle_status="active", registration_source="miniprogram")
     db.add(user)
@@ -155,6 +164,7 @@ async def resolve_verified_wechat(
     target: User | None = None,
     allow_register: bool = False,
     expected_nbf: int | None = None,
+    allow_detached_registration: bool = False,
 ) -> tuple[User, UserAuthIdentity]:
     """Inputs must come exclusively from a server-to-WeChat token exchange."""
     if provider not in WECHAT_PROVIDERS or any(
@@ -164,12 +174,19 @@ async def resolve_verified_wechat(
         raise identity_service.IdentityUnavailableError("微信身份信息不完整")
     try:
         identity, owner = await _subject_owner(db, provider, app_id, openid)
+        if owner is None and allow_register and not allow_detached_registration:
+            from app.services.detached_wechat_service import (
+                require_registration_confirmation,
+            )
+
+            await require_registration_confirmation(db, provider, app_id, openid)
         user = await _select_owner(
             db,
             owner=owner,
             unionid=unionid,
             target=target,
             allow_register=allow_register,
+            allow_detached_registration=allow_detached_registration,
         )
         await _require_miniprogram_backfill(db, user, provider, unionid)
         await _claim_union(db, user, unionid)

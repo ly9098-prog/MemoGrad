@@ -214,6 +214,7 @@ async def unbind_identity(
     user_id: int,
     identity_id: int,
     retained_identity_id: int | None = None,
+    commit: bool = True,
 ) -> None:
     await _lock_user(db, user_id)
     identities = await list_user_identities(db, user_id)
@@ -237,6 +238,19 @@ async def unbind_identity(
         if retained is None or retained.id in {item.id for item in removed}:
             raise IdentityConflictError("请先验证准备保留的登录方式")
     if wechat:
+        from app.services import detached_wechat_service
+
+        for item in removed:
+            await detached_wechat_service.remember(
+                db, user_id, item.provider, item.namespace, item.subject
+            )
+        unions = await db.scalars(select(UserWechatUnionBinding).where(
+            UserWechatUnionBinding.user_id == user_id
+        ))
+        for binding in unions:
+            await detached_wechat_service.remember(
+                db, user_id, "wechat_union", binding.namespace, binding.unionid
+            )
         user = await db.get(User, user_id)
         user.openid = None
         await db.execute(delete(UserWechatUnionBinding).where(
@@ -244,7 +258,10 @@ async def unbind_identity(
         ))
     for item in removed:
         await db.delete(item)
-    await db.commit()
+    if commit:
+        await db.commit()
+    else:
+        await db.flush()
 
 
 async def replace_email_identity(
