@@ -4,7 +4,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MiniBindingCaptchaDialog } from "./mini-binding-captcha-dialog";
-import { ProfileRow, ProfileRows, ProfileSection } from "./personal-center";
+import { ProfileSection } from "./personal-center";
 import { activeRequest, useAdminMiniBinding } from "./use-admin-mini-binding";
 import styles from "./profile.module.css";
 
@@ -39,20 +39,23 @@ export function AdminWechatBinding() {
     } catch { setCopied(false); }
   }
 
-  return <ProfileSection id="wechat" title="微信小程序账号" description="关联已有学习账号，在小程序使用对应的管理员身份。">
+  return <ProfileSection id="wechat" title="微信小程序账号">
     <div aria-busy={busy}>
       {!status ? <p className={styles.paneDescription} role="status">正在读取关联状态…</p> : <>
-        <ProfileRows><ProfileRow label="关联状态"><div className={styles.valueWithAction}>
-          <span>{status.account ? `${status.account.nickname} · 学习账号 #${status.account.id}` : "尚未关联微信小程序账号"}</span>
-          <span ref={triggerRef}>{!waiting && (!editing || !status.account) ? <Button type="button" variant="secondary" disabled={busy || (!status.account && !status.enabled)}
+        <div className={styles.actionOverview}>
+          <div className={styles.actionPrimary}>
+          <p className={styles.actionStatus}>
+          {status.account ? `${status.account.nickname} · 学习账号 #${status.account.id}` : "尚未关联"}</p>
+          <span className={styles.actionActions} ref={triggerRef}>{!waiting && (!editing || !status.account) ? <Button type="button" variant="secondary" disabled={busy || (!status.account && !status.enabled)}
             onClick={() => { setEditing(true); setCopied(false); }}>{status.account ? "解除关联" : "绑定微信"}</Button> : null}</span>
-        </div></ProfileRow></ProfileRows>
+          </div>
+          <div className={styles.actionAside}><p>关联后，可在小程序使用管理员权限。</p><p>学习账号和学习记录保留。</p></div>
+        </div>
         {!status.enabled ? <p className={styles.paneDescription}>小程序关联确认暂未开放，支持此功能的版本发布后即可使用。已有的关联仍可解除。</p> : null}
-        <p className={styles.paneDescription}>关联本人的学习账号，即可在小程序使用当前管理员权限，学习记录保留。</p>
         {waiting ? <div className={styles.bindingRequest}>
           <p role="status">{confirmed ? "小程序已同意，请核对学习账号" : "等待小程序确认"}</p>
           {!confirmed && pending?.code ? <>
-            <p className={styles.paneDescription}>打开小程序，点击首页头像 →「关联 Web 账号」，输入关联码并确认，即可完成绑定：</p>
+            <p className={styles.paneDescription}>打开小程序，点击首页头像 → Web 账号「关联」，输入下方关联码：</p>
             <div className={styles.bindingCodeRow}>
               <output aria-label="一次性关联码" className={styles.bindingCode}>{pending.code.replace(/-/g, "")}</output>
               <Button type="button" variant="secondary" onClick={() => void copyCode()}>{copied ? "已复制" : "复制关联码"}</Button>

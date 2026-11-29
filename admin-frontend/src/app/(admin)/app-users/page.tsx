@@ -32,6 +32,7 @@ import {
   FilterChip,
   useDirectorySearchShortcut,
 } from "@/components/admin/directory-controls";
+import { accountAvatar } from "@/lib/account-format";
 import { StatusBadge } from "@/components/status-badge";
 import { useStaggeredEntrance } from "@/components/motion/staggered-entrance";
 import { Button } from "@/components/ui/button";
@@ -110,32 +111,8 @@ const PAGE_SIZE_OPTIONS = [
 ];
 
 function UserAvatar({ user, size = "md" }: { user: AppUser; size?: "md" | "lg" }) {
-  const initial = (user.nickname || "用户").trim().charAt(0).toUpperCase() || "U";
-  const dimension = size === "lg" ? "h-14 w-14 text-lg" : "h-10 w-10 text-sm";
-
-  if (user.avatar_url) {
-    return (
-      <img
-        src={user.avatar_url}
-        alt=""
-        className={cn(
-          dimension,
-          "shrink-0 rounded-full border border-border bg-accent object-cover",
-        )}
-      />
-    );
-  }
-
-  return (
-    <div
-      className={cn(
-        dimension,
-        "grid shrink-0 place-items-center rounded-full border border-primary/15 bg-accent font-bold text-primary",
-      )}
-    >
-      {initial}
-    </div>
-  );
+  const dimension = size === "lg" ? "h-14 w-14" : "h-10 w-10";
+  return <img src={accountAvatar(user.avatar_url)} alt="" className={cn(dimension, "shrink-0 rounded-full border border-border bg-accent object-cover")} />;
 }
 
 function TypeBadge({ user }: { user: AppUser }) {
