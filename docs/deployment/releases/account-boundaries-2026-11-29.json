@@ -1,0 +1,118 @@
+{
+  "verified_at": "2026-11-29T09:47:32.062259+00:00",
+  "revision": "36b56ddd",
+  "global_revision_preserved": "4b525475",
+  "schema": "v33_detached_wechat (head)",
+  "flags": {
+    "USER_MINI_BINDING_ENABLED": true,
+    "USER_MINI_BINDING_CLIENT_READY": true,
+    "ADMIN_MINI_BINDING_ENABLED": true,
+    "ADMIN_MINI_BINDING_CLIENT_READY": true,
+    "WECHAT_WEB_ENABLED": false
+  },
+  "containers": {
+    "app": {
+      "image": "sha256:2d75fa64c3c3ab00ea382bd72c0a1cebfc18f3f4e1b507d4f0029b2a04ef7a74",
+      "running": true,
+      "health": "healthy",
+      "restarts": 0
+    },
+    "worker": {
+      "image": "sha256:2d75fa64c3c3ab00ea382bd72c0a1cebfc18f3f4e1b507d4f0029b2a04ef7a74",
+      "running": true,
+      "health": null,
+      "restarts": 0
+    },
+    "scheduler": {
+      "image": "sha256:2d75fa64c3c3ab00ea382bd72c0a1cebfc18f3f4e1b507d4f0029b2a04ef7a74",
+      "running": true,
+      "health": null,
+      "restarts": 0
+    },
+    "admin": {
+      "image": "sha256:49156a74144c1565492ce8972a206333c22035711a77bc1f1f6257461299fe59",
+      "running": true,
+      "health": null,
+      "restarts": 0
+    },
+    "web": {
+      "image": "sha256:49156a74144c1565492ce8972a206333c22035711a77bc1f1f6257461299fe59",
+      "running": true,
+      "health": null,
+      "restarts": 0
+    },
+    "nginx": {
+      "image": "sha256:516475cc129da42866742567714ddc681e5eed7b9ee0b9e9c015e464b4221a00",
+      "running": true,
+      "health": null,
+      "restarts": 0
+    },
+    "postgres": {
+      "image": "sha256:a20a57d7aa5217a6af0a391ccf69f4a8512406d6c14be08132f801468cc3cc62",
+      "running": true,
+      "health": "healthy",
+      "restarts": 0
+    },
+    "redis": {
+      "image": "sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2",
+      "running": true,
+      "health": "healthy",
+      "restarts": 0
+    }
+  },
+  "frontend": {
+    "admin": {
+      "build_id": "TU7jr2waholhoFsOafeI-",
+      "routes": 48,
+      "old_routes_preserved": true
+    },
+    "web": {
+      "build_id": "TU7jr2waholhoFsOafeI-",
+      "routes": 48,
+      "old_routes_preserved": true
+    }
+  },
+  "public": {
+    "https://api.xzshub.top/health": 200,
+    "https://api.xzshub.top/api/v1/auth/mini-binding": 401,
+    "https://api.xzshub.top/api/v1/auth/admin-binding/current": 401,
+    "https://admin.xzshub.top/profile": 200,
+    "https://xzshub.top/account/settings": 200,
+    "https://xzshub.top/account/login?linked=miniprogram": 200,
+    "https://xzshub.top/api/v1/auth/account-approval/captcha/slider/start": 401,
+    "https://xzshub.top/api/v1/auth/password/set": 401
+  },
+  "source_paths_checked": 1811,
+  "runtime_paths_preserved": 988,
+  "independent_features_preserved": true,
+  "old_static_assets_preserved": true,
+  "database_backup_bytes": 23714298,
+  "build_cache_cleanup": false,
+  "known_independent_runtime_exception": {
+    "message": "AttributeError: 'QuestionRevisionView' object has no attribute 'id'",
+    "baseline_source_sha256": {
+      "app/services/question_revision_service.py": "fda4a3c45f7c942b5b360ad32c616d362b42b71f999bb64cefc125e4cccc547e",
+      "app/services/practice/batch_submission.py": "f9162560fec04434fc58ba7962cf8e99ef33f3de3e1702675435755a8e8ee991",
+      "app/services/practice/batch_submission_preparation.py": "880efe9ecbc20d8a15c191c7072eca1909e2d1b62fb393125ad7091fdf03abcf"
+    },
+    "current_source_sha256": {
+      "app/services/question_revision_service.py": "fda4a3c45f7c942b5b360ad32c616d362b42b71f999bb64cefc125e4cccc547e",
+      "app/services/practice/batch_submission.py": "f9162560fec04434fc58ba7962cf8e99ef33f3de3e1702675435755a8e8ee991",
+      "app/services/practice/batch_submission_preparation.py": "880efe9ecbc20d8a15c191c7072eca1909e2d1b62fb393125ad7091fdf03abcf"
+    },
+    "scope": "Existing independent practice submission defect; account release validation does not certify this route"
+  },
+  "real_wechat_account_merge_performed": false,
+  "isolated_postgres": {
+    "boundary_lifecycle_verified": true,
+    "postgres_record_move_once": true,
+    "nickname_preview_race_and_old_protocol_rejected": true,
+    "remerge_blocked_before_and_after_detach": true,
+    "unlink_cache_failure_atomic_with_production_audit": true,
+    "detached_login_requires_explicit_empty_registration": true,
+    "production_accounts_untouched": true,
+    "postgres_v33_upgrade_empty_downgrade_and_nonempty_guard": true
+  },
+  "backup": "/data/backups/account-boundaries-20261129",
+  "rollback": "python3 rollback.py; preserve user data/schema; guarded source and image rollback"
+}
