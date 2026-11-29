@@ -334,3 +334,39 @@ async def test_slider_verify_rate_limit_is_per_ip(fixed_render, monkeypatch):
             domain="user",
             client_ip="verify-rate-ip",
         )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("purpose", ["bindmini", "account"])
+async def test_authenticated_account_purposes_keep_ticket_binding(
+    fixed_render, purpose
+):
+    issued = await captcha.issue_challenge(
+        domain="user",
+        purpose=purpose,
+        email="session@account.invalid",
+        client_ip="account-ip",
+    )
+    proof = await captcha.verify_challenge(
+        captcha_id=issued.captcha_id,
+        x=150,
+        y=90,
+        trajectory=trajectory(24, 150),
+        domain="user",
+        client_ip="account-ip",
+    )
+    with pytest.raises(captcha.SliderCaptchaError):
+        await captcha.consume_ticket(
+            ticket=proof.ticket,
+            domain="user",
+            purpose="login",
+            email="session@account.invalid",
+            client_ip="account-ip",
+        )
+    await captcha.consume_ticket(
+        ticket=proof.ticket,
+        domain="user",
+        purpose=purpose,
+        email="session@account.invalid",
+        client_ip="account-ip",
+    )
