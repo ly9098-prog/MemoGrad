@@ -34,6 +34,7 @@ from app.services.admin_app_user_service import (
     get_app_user_detail,
     get_user_type,
     list_app_users,
+    load_admin_web_bound_user_ids,
     load_user_identities,
     load_user_identities_by_user,
     mask_identity_subject,
@@ -57,7 +58,7 @@ router = APIRouter(prefix=f"{API_ADMIN_V1_PREFIX}/app-users", tags=["admin-app-u
 
 
 def _build_app_user_item(
-    user: User, identities: list[UserAuthIdentity]
+    user: User, identities: list[UserAuthIdentity], *, admin_web_bound: bool = False
 ) -> AdminAppUserListItem:
     item = AdminAppUserListItem.model_validate(user)
     item.identities = [
@@ -69,8 +70,17 @@ def _build_app_user_item(
         )
         for identity in identities
     ]
-    item.user_type = get_user_type(identities)
+    item.admin_web_bound = admin_web_bound
+    item.user_type = get_user_type(identities, admin_web_bound=admin_web_bound)
     return item
+
+
+async def _load_app_user_item(db: AsyncSession, user: User) -> AdminAppUserListItem:
+    return _build_app_user_item(
+        user,
+        await load_user_identities(db, user.id),
+        admin_web_bound=user.id in await load_admin_web_bound_user_ids(db, [user.id]),
+    )
 
 
 @router.get("", response_model=PaginatedResponse[AdminAppUserListItem])
@@ -91,10 +101,15 @@ async def list_users(
     identities_by_user = await load_user_identities_by_user(
         db, [user.id for user in users]
     )
+    admin_web_bound_ids = await load_admin_web_bound_user_ids(db, [u.id for u in users])
     items = []
     for user in users:
         identities = identities_by_user.get(user.id, [])
-        items.append(_build_app_user_item(user, identities))
+        items.append(
+            _build_app_user_item(
+                user, identities, admin_web_bound=user.id in admin_web_bound_ids
+            )
+        )
     return paginated_response(items, total, page, page_size)
 
 
@@ -261,7 +276,7 @@ async def patch_user(
         user = await update_app_user(db, user_id, data, current_admin, request)
         await db.commit()
         await db.refresh(user)
-        return _build_app_user_item(user, await load_user_identities(db, user.id))
+        return await _load_app_user_item(db, user)
     except ValueError as exc:
         await db.rollback()
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
@@ -321,7 +336,7 @@ async def ban_user(
         user = await ban_app_user(db, user_id, data, current_admin, request)
         await db.commit()
         await db.refresh(user)
-        return _build_app_user_item(user, await load_user_identities(db, user.id))
+        return await _load_app_user_item(db, user)
     except ValueError as exc:
         await db.rollback()
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
@@ -338,7 +353,7 @@ async def unban_user(
         user = await unban_app_user(db, user_id, current_admin, request)
         await db.commit()
         await db.refresh(user)
-        return _build_app_user_item(user, await load_user_identities(db, user.id))
+        return await _load_app_user_item(db, user)
     except ValueError as exc:
         await db.rollback()
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))

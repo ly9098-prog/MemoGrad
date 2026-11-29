@@ -41,7 +41,7 @@ async def test_registration_generates_a_persistent_display_name(db, provider):
         allow_register=True,
         display_name=" \t\u3000",
     )
-    assert re.fullmatch(r"用户[1-9]\d{3}", user.nickname)
+    assert re.fullmatch(r"用户[1-9]\d{7}", user.nickname)
     nickname = user.nickname
     again, same_identity = await identity_service.authenticate_identity(
         db,
@@ -68,7 +68,7 @@ async def test_supplied_display_name_is_preserved_and_orm_has_a_default(db):
     implicit = User()
     db.add(implicit)
     await db.commit()
-    assert re.fullmatch(r"用户[1-9]\d{3}", implicit.nickname)
+    assert re.fullmatch(r"用户[1-9]\d{7}", implicit.nickname)
     assert nickname_or_default("  用户9527  ") == "用户9527"
 
 
@@ -102,7 +102,7 @@ async def test_backfill_is_previewable_audited_scoped_and_idempotent(db, tmp_pat
     assert await backfill(db) == {"eligible": 0, "updated": 0}
     values = dict((await db.execute(select(User.id, User.nickname))).all())
     for uid in ids[:5]:
-        assert re.fullmatch(r"用户[1-9]\d{3}", values[uid])
+        assert re.fullmatch(r"用户[1-9]\d{7}", values[uid])
     assert all(values[uid] is None for uid in ids[5:8])
     assert values[ids[8]] == "保留昵称"
 
@@ -181,3 +181,54 @@ async def test_backfill_rechecks_fields_at_write_when_row_locks_are_unsupported(
     assert nickname == (new_value if field == "nickname" else None)
     await db.rollback()
     assert await restore(db, path) == {"restored": 0, "skipped": 1}
+
+
+@pytest.mark.parametrize(
+    "random_value,expected", [(0, "用户10000000"), (89_999_999, "用户99999999")]
+)
+def test_eight_digit_nickname_range(monkeypatch, random_value, expected):
+    from app.core import user_nickname
+
+    def random(bound):
+        assert bound == 90_000_000
+        return random_value
+
+    monkeypatch.setattr(user_nickname.secrets, "randbelow", random)
+    assert user_nickname.generate_default_nickname() == expected
+
+
+@pytest.mark.asyncio
+async def test_upgrade_uses_receipt_and_preserves_later_edits_and_custom_names(
+    db, tmp_path
+):
+    ids = await seed_missing(db)
+    old_receipt = tmp_path / "old.json"
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            nickname_backfill, "generate_default_nickname", lambda: "用户1234"
+        )
+        await backfill(db, backup_file=old_receipt)
+    async with db.begin():
+        await db.execute(
+            update(User).where(User.id == ids[0]).values(nickname="自选昵称")
+        )
+        await db.execute(
+            update(User)
+            .where(User.id == ids[1])
+            .values(updated_at=utcnow() + timedelta(seconds=1))
+        )
+    from scripts.backfill_user_nicknames import upgrade_generated
+
+    assert await upgrade_generated(db, old_receipt) == {"eligible": 3, "updated": 0}
+    upgraded = tmp_path / "upgraded.json"
+    assert await upgrade_generated(db, old_receipt, backup_file=upgraded) == {
+        "eligible": 3,
+        "updated": 3,
+    }
+    assert await upgrade_generated(db, old_receipt) == {"eligible": 0, "updated": 0}
+    async with db.begin():
+        values = dict((await db.execute(select(User.id, User.nickname))).all())
+    assert values[ids[0]] == "自选昵称" and values[ids[1]] == "用户1234"
+    assert all(re.fullmatch(r"用户[1-9]\d{7}", values[uid]) for uid in ids[2:5])
+    assert values[ids[8]] == "保留昵称"
+    assert await restore(db, upgraded) == {"restored": 3, "skipped": 0}

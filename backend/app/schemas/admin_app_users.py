@@ -31,6 +31,7 @@ class AdminAppUserListItem(BaseModel):
     last_active_client: Literal["web", "miniprogram"] | None = None
     last_active_at: datetime | None = None
     user_type: Literal["web", "miniprogram", "both", "unknown"] = "unknown"
+    admin_web_bound: bool = False
     identities: list[AdminAppUserIdentitySummary] = Field(default_factory=list)
     updated_at: datetime
     lifecycle_status: str = "active"
