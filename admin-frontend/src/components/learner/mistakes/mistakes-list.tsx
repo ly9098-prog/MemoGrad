@@ -6,6 +6,7 @@ import { formatKnowledgePointNames } from "@/lib/learner/knowledge-points";
 import {
   errorTypeLabel,
   formatReviewDue,
+  groupWrongItemsBySubject,
   masteryPercentValue,
   masteryStatus,
   masteryStatusLabel,
@@ -26,6 +27,7 @@ export function MistakeCard({
   item,
   selected,
   batchMode,
+  showSubject = true,
   onToggleSelect,
   onOpen,
   onRedo,
@@ -33,6 +35,7 @@ export function MistakeCard({
   item: WrongQuestionItem;
   selected: boolean;
   batchMode: boolean;
+  showSubject?: boolean;
   onToggleSelect: (id: number) => void;
   onOpen: (id: number) => void;
   onRedo: (item: WrongQuestionItem) => void;
@@ -70,12 +73,14 @@ export function MistakeCard({
           className="min-w-0 flex-1 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-[11px] leading-4 text-muted-foreground">
-            {item.subject_name ? (
+            {showSubject && item.subject_name ? (
               <span className="font-medium text-foreground">{item.subject_name}</span>
             ) : null}
             {kp ? (
               <>
-                {item.subject_name ? <span className="text-border">·</span> : null}
+                {showSubject && item.subject_name ? (
+                  <span className="text-border">·</span>
+                ) : null}
                 <span className="truncate">{kp}</span>
               </>
             ) : null}
@@ -150,6 +155,7 @@ export function MistakeList({
   items,
   selectedIds,
   batchMode,
+  showSubject = true,
   onToggleSelect,
   onOpen,
   onRedo,
@@ -157,6 +163,7 @@ export function MistakeList({
   items: WrongQuestionItem[];
   selectedIds: Set<number>;
   batchMode: boolean;
+  showSubject?: boolean;
   onToggleSelect: (id: number) => void;
   onOpen: (id: number) => void;
   onRedo: (item: WrongQuestionItem) => void;
@@ -176,12 +183,72 @@ export function MistakeList({
           item={item}
           selected={selectedIds.has(item.id)}
           batchMode={batchMode}
+          showSubject={showSubject}
           onToggleSelect={onToggleSelect}
           onOpen={onOpen}
           onRedo={onRedo}
         />
       ))}
     </ul>
+  );
+}
+
+export function GroupedMistakeList({
+  items,
+  selectedIds,
+  batchMode,
+  onToggleSelect,
+  onOpen,
+  onRedo,
+}: {
+  items: WrongQuestionItem[];
+  selectedIds: Set<number>;
+  batchMode: boolean;
+  onToggleSelect: (id: number) => void;
+  onOpen: (id: number) => void;
+  onRedo: (item: WrongQuestionItem) => void;
+}) {
+  if (items.length === 0) {
+    return (
+      <p className="px-5 py-8 text-center text-xs leading-5 text-muted-foreground">
+        当前条件下没有错题。
+      </p>
+    );
+  }
+
+  return (
+    <div>
+      {groupWrongItemsBySubject(items).map((group) => (
+        <section
+          key={group.subjectId}
+          className="border-b border-border/60 last:border-b-0"
+        >
+          <header className="flex items-center justify-between gap-3 bg-secondary/25 px-5 py-2.5 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                aria-hidden="true"
+              />
+              <h3 className="truncate text-[12px] font-semibold text-foreground">
+                {group.subjectName}
+              </h3>
+              <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
+                {group.items.length} 道
+              </span>
+            </div>
+          </header>
+          <MistakeList
+            items={group.items}
+            selectedIds={selectedIds}
+            batchMode={batchMode}
+            showSubject={false}
+            onToggleSelect={onToggleSelect}
+            onOpen={onOpen}
+            onRedo={onRedo}
+          />
+        </section>
+      ))}
+    </div>
   );
 }
 

@@ -46,14 +46,14 @@ import {
   LearnerSurface,
 } from "../ui/learner-ui";
 import { MistakesFilters } from "./mistakes-filters";
-import { MistakeList, TaskFlowGroup } from "./mistakes-list";
+import { GroupedMistakeList, TaskFlowGroup } from "./mistakes-list";
 import { MistakeDetailDrawer } from "./mistake-detail-drawer";
 import { MistakesOverview } from "./mistakes-overview";
 
 type MistakesView = "task" | "all";
 type ToastState = { message: string; tone: "success" | "danger" } | null;
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 50;
 
 export function MistakesWorkspace() {
   const router = useRouter();
@@ -449,7 +449,7 @@ export function MistakesWorkspace() {
                   />
                 ) : (
                   <>
-                    <MistakeList
+                    <GroupedMistakeList
                       items={list.data?.items ?? []}
                       selectedIds={selectedIds}
                       batchMode={batchMode}

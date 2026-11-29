@@ -302,13 +302,30 @@ export function PracticeWorkspace() {
   if (!ready) return <PracticeSkeleton />;
 
   const exitPath =
-    state.result?.returnTo ?? state.session?.returnTo ?? "/dashboard";
+    state.result?.returnTo ?? state.session?.returnTo ?? "/practice";
   const exitLabel =
     exitPath === "/mistakes"
       ? "返回错题本"
       : exitPath === "/practice"
         ? "返回练习"
         : "返回工作台";
+  const exitPractice = () => {
+    if (exitPath !== "/practice") {
+      router.push(exitPath);
+      return;
+    }
+    abortRef.current?.abort();
+    submissionRef.current = null;
+    dispatch({ type: "RESET" });
+    setReady(true);
+    if (userId != null) {
+      const draft = loadPracticeDraft(userId);
+      setResumeDraft(
+        draft && shouldOfferPracticeResume(launch, draft) ? draft : null,
+      );
+    }
+    router.replace("/practice");
+  };
 
   if (state.phase === "result" && state.result) {
     return (
@@ -316,7 +333,7 @@ export function PracticeWorkspace() {
         result={state.result}
         exitLabel={exitLabel}
         onNewPractice={resetPractice}
-        onExit={() => router.push(exitPath)}
+        onExit={exitPractice}
       />
     );
   }
@@ -336,7 +353,7 @@ export function PracticeWorkspace() {
         onBackground={addBackgroundTime}
         onNavigate={navigateToQuestion}
         onSubmit={submit}
-        onExit={() => router.push(exitPath)}
+        onExit={exitPractice}
         onDismissError={dismissError}
       />
     );

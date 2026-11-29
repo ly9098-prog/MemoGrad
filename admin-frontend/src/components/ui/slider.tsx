@@ -32,14 +32,14 @@ function Slider({
       min={min}
       max={max}
       className={cn(
-        "relative flex w-full touch-none select-none items-center data-[disabled]:opacity-50",
+        "relative flex w-full cursor-pointer touch-none select-none items-center data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
         className,
       )}
       {...props}
     >
       <SliderPrimitive.Track
         data-slot="slider-track"
-        className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-secondary"
+        className="relative h-1.5 w-full grow cursor-pointer overflow-hidden rounded-full bg-secondary"
       >
         <SliderPrimitive.Range
           data-slot="slider-range"
@@ -52,7 +52,7 @@ function Slider({
           data-slot="slider-thumb"
           aria-label={ariaLabel}
           aria-valuetext={ariaValueText}
-          className="block h-4 w-4 shrink-0 rounded-full border-2 border-primary bg-card shadow-sm ring-ring/30 transition-[box-shadow] hover:ring-4 focus-visible:outline-none focus-visible:ring-4 disabled:pointer-events-none"
+          className="block h-4 w-4 shrink-0 cursor-pointer rounded-full border-2 border-primary bg-card shadow-sm ring-ring/30 transition-[box-shadow] hover:ring-4 focus-visible:outline-none focus-visible:ring-4 disabled:pointer-events-none disabled:cursor-not-allowed"
         />
       ))}
     </SliderPrimitive.Root>
