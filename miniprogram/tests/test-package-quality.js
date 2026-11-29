@@ -90,6 +90,8 @@ for (const source of [
   "require('/subpackages/study/utils/ai-teacher-408')",
   "import helper from '../../study/utils/ai-teacher-408'",
   "export { helper } from '../../study/utils/ai-teacher-408'",
+  "export * from '../../study/utils/ai-teacher-408'",
+  "async function load() { return require('../../study/utils/ai-teacher-408') }",
 ]) {
   assert.equal(inspectPackageDependencies(source, 'subpackages/exam/result/index.js', boundaryConfig).length, 1)
 }
@@ -97,6 +99,10 @@ assert.equal(inspectPackageDependencies("require('../utils/local')", 'subpackage
 assert.equal(inspectPackageDependencies("require('../../../utils/shared')", 'subpackages/exam/result/index.js', boundaryConfig).length, 0)
 assert.equal(inspectPackageDependencies("require('./subpackages/exam/utils/local')", 'app.js', boundaryConfig).length, 1)
 assert.equal(inspectPackageDependencies("require('../../utils/shared')", 'subpackages/independent/index.js', boundaryConfig).length, 1)
+assert.equal(inspectPackageDependencies(
+  `const example = "require('../../study/utils/local')"; // require('../../study/utils/local')`,
+  'subpackages/exam/result/index.js', boundaryConfig).length, 0,
+  'module examples inside strings and comments are not dependencies')
 assert.deepEqual(checkPackageDependencies(miniRoot, app, relative =>
   (config.packOptions.ignore || []).some(rule => matchesPackIgnore(relative, rule))), [])
 assert.equal(app.usingComponents['app-dialog'], '/components/app-dialog/index')
