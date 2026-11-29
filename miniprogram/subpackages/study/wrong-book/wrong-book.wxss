@@ -22,35 +22,40 @@ button:focus-visible{outline:2px solid #1F5E43;outline-offset:2px}
 .topbar-editing{min-height:44px}
 .edit-heading-title{font-size:30rpx;font-weight:600}
 .edit-complete{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 24rpx;color:#1F5E43;font-size:26rpx}
-.overview-card{overflow:hidden;margin-bottom:24rpx;border:1rpx solid #E1EAE4;border-radius:32rpx;background:#FFF;box-shadow:0 2rpx 5rpx rgba(20,34,27,.04)}
-.overview-stats{display:flex;padding:22rpx 0 16rpx}
-.overview-item{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;min-width:0;padding:0 12rpx}
-.overview-item+.overview-item{border-left:1rpx solid #E1EAE4}
+.overview-card{overflow:hidden;margin-bottom:24rpx;padding:30rpx;border:1rpx solid #E1EAE4;border-radius:32rpx;background:#FFF}
+.overview-stats{display:flex;padding:0 0 28rpx}
+.overview-item{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;min-width:0;min-height:88rpx;padding:0 8rpx}
+.overview-item+.overview-item{border-left:1rpx solid #EAF0ED}
+.overview-label-row{display:flex;align-items:center;justify-content:center;gap:8rpx;min-width:0}
 .overview-label{color:#60786A;font-size:max(22rpx,11px);line-height:1.5;white-space:nowrap}
-.overview-value{display:block;margin-top:6rpx;color:#14221B;font-size:38rpx;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums}
+.overview-rate{padding:0 12rpx;border-radius:999rpx;background:#E5F3EB;color:#167C52;font-size:max(20rpx,10px);line-height:1.4;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.overview-value{display:block;margin-top:6rpx;color:#14221B;font-size:44rpx;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
 .overview-item.mastered .overview-value{color:#278457}
 .overview-item.repeat .overview-value{color:#C94A3F}
-.overview-progress{height:8rpx;margin:0 28rpx 20rpx;border-radius:999rpx;background:#E5F2EA;overflow:hidden}
-.overview-progress-fill{height:100%;border-radius:inherit;background:#2E8B57}
-.overview-mode{padding:8rpx 24rpx;border-top:1rpx solid #E1EAE4;background:#F8FAF7}
+.overview-mode{padding:22rpx 0 0;border-top:1rpx solid #EAF0ED}
 .overview-mode[hidden]{display:none}
-.insight-card{margin-bottom:24rpx;border:1rpx solid #CEE2D6;border-radius:28rpx;background:#F0F7F2;overflow:hidden}
-.insight-main{display:flex;align-items:center;gap:20rpx;padding:24rpx}
-.insight-main-pressed{background:#E8F2EB}
-.insight-icon{display:flex;align-items:center;justify-content:center;flex:0 0 64rpx;width:64rpx;height:64rpx;border-radius:22rpx;background:#1F5E43}
+.insight-card{margin-bottom:24rpx;border:1rpx solid #E1EAE4;border-radius:32rpx;background:#FFF;overflow:hidden}
+.insight-main{display:flex;align-items:center;gap:24rpx;padding:26rpx 30rpx}
+.insight-main-pressed{background:#F3F8F5}
+.insight-icon{display:flex;align-items:center;justify-content:center;flex:0 0 76rpx;width:76rpx;height:76rpx;border-radius:24rpx;background:#1D4E3C}
 .insight-icon-image{display:block;width:36rpx;height:36rpx;filter:brightness(0) invert(1)}
 .insight-content{flex:1;min-width:0}
 .insight-title-row{display:flex;align-items:center;flex-wrap:wrap;gap:10rpx;min-width:0}
-.insight-title{font-size:max(25rpx,13px);line-height:1.4;font-weight:600}
+.insight-title{font-size:max(26rpx,14px);line-height:1.4;font-weight:700}
+.insight-period{padding:3rpx 10rpx;border-radius:6rpx;background:#EAF4EE;color:#315E4C;font-size:max(21rpx,11px);line-height:1.5;white-space:nowrap}
 .insight-card button.ai-auto-control{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:28px;margin:-4rpx 0;padding:0 8rpx;border:1rpx solid #DAE7DF;border-radius:8rpx;background:#FFF;color:#385C49;font-size:11px;line-height:1.3}
 .ai-auto-control-pressed{opacity:.7}
 .insight-state{color:#60786A;font-size:10px;line-height:1.4}
-.insight-summary{display:-webkit-box;overflow:hidden;margin-top:6rpx;color:#4E6659;font-size:max(22rpx,11px);line-height:1.5;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-.insight-card button.insight-refresh{display:flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:36px;padding:0 24rpx;border-radius:999rpx;background:#1F5E43;color:#FFF;font-size:max(23rpx,12px);line-height:1.4}
+.insight-summary{display:-webkit-box;overflow:hidden;margin-top:6rpx;color:#60786A;font-size:max(22rpx,11px);line-height:1.5;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.insight-card button.insight-refresh{display:flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:98rpx;min-height:36px;padding:8rpx 22rpx;border-radius:999rpx;background:#1D4E3C;color:#FFF;font-size:max(23rpx,12px);line-height:1.4;font-weight:600}
 .insight-refresh[disabled]{opacity:.55}
 .insight-refresh-pressed{background:#174A34}
 .insight-detail{padding:0 24rpx 24rpx}
 .insight-detail-divider{height:1rpx;margin-bottom:20rpx;background:#D9E8DF}
+.insight-settings{display:flex;align-items:center;gap:12rpx;min-height:44px;margin-bottom:16rpx}
+.insight-setting-label{color:#60786A;font-size:22rpx}
+.insight-settings .insight-state{margin-left:auto;text-align:right}
+.insight-detail-summary{display:block;margin-bottom:24rpx;color:#385446;font-size:24rpx;line-height:1.65;overflow-wrap:anywhere}
 .insight-detail-section+.insight-detail-section{margin-top:24rpx}
 .insight-detail-label{display:block;margin-bottom:14rpx;color:#4E6659;font-size:24rpx;font-weight:600}
 .insight-weak-row{display:flex;align-items:flex-start;gap:12rpx;margin-top:16rpx}
@@ -119,7 +124,7 @@ button:focus-visible{outline:2px solid #1F5E43;outline-offset:2px}
 .undo-action{display:flex;align-items:center;min-height:44px;color:#FFF;font-size:25rpx;font-weight:600}
 @media(max-width:350px){
 .page{padding-left:24rpx;padding-right:24rpx}.topbar{gap:6rpx}.view-tab{padding-left:14rpx;padding-right:14rpx;font-size:12px}.topbar-actions{gap:4rpx}.top-action{padding:0 12rpx}.top-action.icon-only{width:44px;min-height:44px}
-.insight-main{padding:20rpx;gap:14rpx}.insight-icon{width:56rpx;height:56rpx;flex-basis:56rpx}.insight-card button.insight-refresh{padding-left:18rpx;padding-right:18rpx}
+.insight-main{gap:18rpx}.insight-card button.insight-refresh{padding-left:18rpx;padding-right:18rpx}
 .capsule-count,.capsule-action,.capsule-more{padding-left:12rpx;padding-right:12rpx;font-size:20rpx}
 }
 @media(prefers-reduced-motion:reduce){.batch-capsule,.undo-toast{transition:none}}

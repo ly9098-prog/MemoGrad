@@ -1,3 +1,11 @@
+<wxs module="overview">
+function percent(mastered, total) {
+  if (!(total > 0) || !(mastered > 0)) return '0.0';
+  if (mastered >= total) return '100.0';
+  return (mastered * 100 / total).toFixed(1);
+}
+module.exports.percent = percent;
+</wxs>
 <page-meta page-style="{{!loading && list.length === 0 ? 'height: 100vh; overflow: hidden;' : ''}}" />
 <premium-nav title="错题本" variant="light" bind:back="goBack" />
 <submit-confirm id="actionConfirm" theme="mint" />
@@ -53,23 +61,24 @@
 <view class="overview-card">
 <view class="overview-stats">
 <view class="overview-item"><text class="overview-label">累计错题</text><text class="overview-value">{{stats.total || 0}}</text></view>
-<view class="overview-item mastered"><text class="overview-label">已经掌握</text><text class="overview-value">{{masteredCount}}</text></view>
+<view class="overview-item mastered"><view class="overview-label-row"><text class="overview-label">已掌握</text><text class="overview-rate" aria-label="已掌握占比 {{overview.percent(masteredCount, stats.total)}}%">{{overview.percent(masteredCount, stats.total)}}%</text></view><text class="overview-value">{{masteredCount}}</text></view>
 <view class="overview-item repeat"><text class="overview-label">高频错题</text><text class="overview-value">{{highFrequencyCount}}</text></view>
 </view>
-<view class="overview-progress" aria-role="progressbar" aria-label="已掌握错题占比" aria-valuemin="0" aria-valuemax="{{stats.total || 0}}" aria-valuenow="{{masteredCount}}"><view class="overview-progress-fill" style="width:{{stats.total > 0 ? (masteredCount >= stats.total ? 100 : masteredCount * 100 / stats.total) : 0}}%;"></view></view>
 <view class="overview-mode" hidden="{{batchMode}}"><wrong-review-mode id="wrongBookMode" compact="{{true}}" hidden="{{batchMode}}" /></view>
 </view>
 <view class="insight-card {{aiInsightExpanded ? 'expanded' : ''}} {{aiDiagnosisLoading && !aiDiagnosis ? 'insight-loading' : ''}} {{aiDiagnosisRefreshing ? 'insight-refreshing' : ''}}" wx:if="{{stats.total > 0}}">
 <view class="insight-main" bindtap="toggleAiInsight" hover-class="insight-main-pressed" aria-role="button" aria-expanded="{{aiInsightExpanded}}" aria-label="{{aiDiagnosis ? '查看 AI 洞察' : '生成 AI 洞察'}}">
-<view class="insight-icon"><image class="insight-icon-image" src="/assets/icons/home-actions/sparkles.svg" aria-hidden="true" /></view>
+<view class="insight-icon"><image class="insight-icon-image" src="/assets/icons/wrong-book/spark.svg" aria-hidden="true" /></view>
 <view class="insight-content">
-<view class="insight-title-row"><text class="insight-title">AI 洞察</text><button class="ai-auto-control" catchtap="toggleAiAutoAnalysis" hover-class="ai-auto-control-pressed" aria-role="switch" aria-label="自动生成 AI 洞察" aria-checked="{{autoAiInsightEnabled}}">{{autoAiInsightEnabled ? '自动' : '手动'}}</button><text class="insight-state" wx:if="{{aiDiagnosisCacheTimeLabel}}">{{aiDiagnosis.generated === false ? '数据洞察' : aiDiagnosisCacheTimeLabel}}</text></view>
-<text class="insight-summary" aria-live="polite">{{aiDiagnosisLoading || aiDiagnosisRefreshing ? (aiDiagnosis ? '正在更新，保留当前洞察' : '正在分析错题记录…') : (aiDiagnosisError ? '生成暂未完成，可点击重试' : (aiDiagnosis ? aiInsightText : (autoAiInsightEnabled ? '自动整理近期错题薄弱点' : '点击生成最近错题薄弱点诊断')))}}</text>
+<view class="insight-title-row"><text class="insight-title">AI 洞察</text><text class="insight-period">近 60 天</text></view>
+<text class="insight-summary" aria-live="polite">{{aiDiagnosisLoading || aiDiagnosisRefreshing ? (aiDiagnosis ? '正在更新，保留当前洞察' : '正在分析错题记录…') : (aiDiagnosisError ? '生成暂未完成，可点击重试' : (aiDiagnosis ? (aiDiagnosis.generated === false ? '已根据错题分布整理数据诊断' : '已根据错题分布生成即时诊断') : (autoAiInsightEnabled ? '自动整理近期错题薄弱点' : '点击生成最近错题薄弱点诊断')))}}</text>
 </view>
 <button class="insight-refresh" hover-class="insight-refresh-pressed" catchtap="refreshAiDiagnosis" disabled="{{aiDiagnosisRefreshing || aiDiagnosisLoading}}">{{aiDiagnosisRefreshing || aiDiagnosisLoading ? '分析中' : (aiDiagnosis ? '更新' : '生成')}}</button>
 </view>
 <view class="insight-detail" wx:if="{{aiInsightExpanded}}" catchtap="noop">
 <view class="insight-detail-divider"></view>
+<view class="insight-settings"><text class="insight-setting-label">更新方式</text><button class="ai-auto-control" catchtap="toggleAiAutoAnalysis" hover-class="ai-auto-control-pressed" aria-role="switch" aria-label="自动生成 AI 洞察" aria-checked="{{autoAiInsightEnabled}}">{{autoAiInsightEnabled ? '自动' : '手动'}}</button><text class="insight-state" wx:if="{{aiDiagnosisCacheTimeLabel}}">{{aiDiagnosisCacheTimeLabel}}</text></view>
+<text class="insight-detail-summary" wx:if="{{aiDiagnosis && aiInsightText}}">{{aiInsightText}}</text>
 <view class="insight-detail-section" wx:if="{{aiInsightWeakPoints.length > 0}}">
 <text class="insight-detail-label">优先复盘</text>
 <view
@@ -99,7 +108,7 @@
 </view>
 </view>
 <view class="insight-detail-empty" wx:if="{{!aiInsightHasDetails && !aiDiagnosisError}}">
-<text>当前洞察暂时只有摘要，继续积累错题后会生成更具体的薄弱点和建议。</text>
+<text>{{aiDiagnosis ? '当前洞察暂时只有摘要，继续积累错题后会生成更具体的薄弱点和建议。' : (aiDiagnosisLoading || aiDiagnosisRefreshing ? '正在整理错题记录，可先设置更新方式。' : '点击「生成」获取薄弱点和复习建议，也可开启自动分析。')}}</text>
 </view>
 <view class="insight-detail-error" wx:if="{{aiDiagnosisError}}">
 <text>AI 洞察暂时不可用</text>
