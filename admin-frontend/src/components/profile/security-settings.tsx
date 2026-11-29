@@ -319,14 +319,13 @@ export function SecuritySettings() {
           className={`${styles.securityPane} ${styles.passwordPane}`}
           aria-labelledby="password-settings-title"
         >
+          <div className={styles.actionOverview}>
+          <div className={styles.actionPrimary}>
           <div className={styles.securityPaneHeader}>
             <KeyRound aria-hidden="true" />
             <h3 id="password-settings-title">修改登录密码</h3>
           </div>
-          <p className={styles.paneDescription}>
-            密码用于管理员登录。更新后所有会话立即失效。
-          </p>
-          <form onSubmit={changePassword} className={styles.securityForm}>
+          <form onSubmit={changePassword} className={styles.securityForm} aria-describedby="admin-password-hint">
             <input
               type="hidden"
               autoComplete="username"
@@ -371,7 +370,6 @@ export function SecuritySettings() {
                 required
               />
             </label>
-            <small>至少 12 位，同时包含大写字母、小写字母和数字</small>
             <Button
               type="submit"
               disabled={passwordLoading}
@@ -385,6 +383,9 @@ export function SecuritySettings() {
               更新密码
             </Button>
           </form>
+          </div>
+          <div id="admin-password-hint" className={styles.actionAside}><p>至少 12 位，包含大写字母、小写字母和数字。</p><p>更新后需重新登录。</p></div>
+          </div>
         </section>
       </div>
     </div>
