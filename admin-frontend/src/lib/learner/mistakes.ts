@@ -3,6 +3,8 @@ import { buildPracticeHref } from "@/lib/learner/practice";
 import type {
   WrongQuestionFilters,
   WrongQuestionItem,
+  WrongQuestionListResponse,
+  WrongQuestionTaskFlow,
 } from "@/lib/api/learner-types";
 
 export const WRONG_QUESTION_ERROR_TYPES = [
@@ -13,6 +15,17 @@ export const WRONG_QUESTION_ERROR_TYPES = [
   { value: "other", label: "其他" },
   { value: "unknown", label: "未分类" },
 ] as const;
+
+export const WRONG_QUESTION_GROUP_META: Record<
+  string,
+  { dot: string; description: string }
+> = {
+  today_due: { dot: "bg-warning", description: "先处理今天到期" },
+  high_frequency: { dot: "bg-destructive", description: "反复出错的题" },
+  recent_added: { dot: "bg-primary", description: "最近加入" },
+  to_consolidate: { dot: "bg-warning", description: "需要继续巩固" },
+  mastered: { dot: "bg-success", description: "保持复盘" },
+};
 
 export function errorTypeLabel(value: string | null | undefined): string {
   if (!value) return "其他";
@@ -107,9 +120,75 @@ export function buildWrongQuestionQuery(
   };
 }
 
+/**
+ * Reuses the already-loaded task-flow previews as the first paint of the
+ * “all mistakes” view. This avoids collapsing the list to a short skeleton
+ * when the learner switches views for the first time.
+ */
+export function buildWrongQuestionListPlaceholder(
+  taskFlow: WrongQuestionTaskFlow | null | undefined,
+  page: number,
+  pageSize: number,
+): WrongQuestionListResponse | undefined {
+  if (!taskFlow) return undefined;
+  const seen = new Set<number>();
+  const items: WrongQuestionItem[] = [];
+  for (const group of taskFlow.groups) {
+    for (const item of group.items) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      items.push(item);
+      if (items.length >= pageSize) break;
+    }
+    if (items.length >= pageSize) break;
+  }
+  if (items.length === 0) return undefined;
+  const total = Math.max(items.length, taskFlow.summary.total_count);
+  return {
+    items,
+    total,
+    page: Math.max(1, page),
+    page_size: Math.max(1, pageSize),
+    total_pages: Math.max(1, Math.ceil(total / Math.max(1, pageSize))),
+  };
+}
+
 export type RedoLinkResult =
   | { href: string }
   | { error: string };
+
+export type WrongQuestionSubjectGroup = {
+  subjectId: number;
+  subjectName: string;
+  items: WrongQuestionItem[];
+};
+
+/**
+ * 练习批次只允许单科目，因此今日到期队列需要先按科目分组。
+ * 数量多的科目优先，便于直接开始最大的到期批次。
+ */
+export function groupWrongItemsBySubject(
+  items: WrongQuestionItem[],
+): WrongQuestionSubjectGroup[] {
+  const groups = new Map<number, WrongQuestionSubjectGroup>();
+  for (const item of items) {
+    const subjectId =
+      typeof item.subject_id === "number" && item.subject_id > 0
+        ? item.subject_id
+        : 0;
+    const subjectName =
+      item.subject_name?.trim() ||
+      (subjectId > 0 ? `科目 #${subjectId}` : "未知科目");
+    const group = groups.get(subjectId);
+    if (group) group.items.push(item);
+    else groups.set(subjectId, { subjectId, subjectName, items: [item] });
+  }
+  return Array.from(groups.values()).sort(
+    (left, right) =>
+      right.items.length - left.items.length ||
+      left.subjectName.localeCompare(right.subjectName, "zh-CN"),
+  );
+}
 
 export function buildRedoHrefForItems(
   items: WrongQuestionItem[],

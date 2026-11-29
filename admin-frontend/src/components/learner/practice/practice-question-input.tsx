@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { MathFormula } from "@/components/ui/math-formula";
+import { Textarea } from "@/components/ui/textarea";
 import { resolveAssetUrl } from "@/lib/asset-url";
 import {
   normalizeQuestionOptions,
@@ -86,7 +87,7 @@ export function PracticeQuestionInput({
         <span className="text-xs font-medium text-muted-foreground">
           {questionType === "fill_blank" ? "填写答案" : "作答"}
         </span>
-        <textarea
+        <Textarea
           value={answer}
           onChange={(event) => onChange(event.target.value)}
           disabled={disabled}
@@ -96,7 +97,7 @@ export function PracticeQuestionInput({
               ? "输入填空答案；多个空可用分号分隔"
               : "输入你的回答"
           }
-          className="mt-2 w-full resize-y rounded-lg border border-border/70 bg-card px-3 py-2.5 text-sm leading-6 text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-2"
         />
       </label>
     );
