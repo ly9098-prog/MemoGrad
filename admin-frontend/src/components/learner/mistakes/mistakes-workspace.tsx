@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   keepPreviousData,
@@ -34,15 +34,10 @@ import {
   buildRedoHrefForItems,
   buildWrongQuestionListPlaceholder,
   buildWrongQuestionQuery,
-  isWrongQuestionDue,
-  shanghaiTodayEnd,
-  sortWrongQuestionsByDue,
+  groupWrongItemsForReview,
   WRONG_REVIEW_MAX_QUESTIONS,
 } from "@/lib/learner/mistakes";
-import {
-  commonSubjectAncestor,
-  flattenSubjectTree,
-} from "@/lib/learner/subjects";
+import { flattenSubjectTree } from "@/lib/learner/subjects";
 import { MessageToast } from "@/components/ui/message-toast";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -79,6 +74,16 @@ export function MistakesWorkspace() {
   >(null);
   const [pendingGroup, setPendingGroup] = useState<string | null>(null);
   const [reviewLoading, setReviewLoading] = useState(false);
+  const reviewAbortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      reviewAbortRef.current?.abort();
+    };
+  }, []);
 
   const stats = useQuery({
     queryKey: ["learner", userId, "wrong-stats"],
@@ -206,70 +211,62 @@ export function MistakesWorkspace() {
     else setToast({ message: result.error, tone: "danger" });
   };
 
-  const loadDueReviewItems = useCallback(async () => {
-    const todayEnd = shanghaiTodayEnd();
-    const dueItems: WrongQuestionItem[] = [];
-    let page = 1;
-    let totalPages = 1;
-    do {
-      const response = await learnerGet<WrongQuestionListResponse>(
-        "/wrong-questions",
-        buildWrongQuestionQuery(filters, page, 100),
-      );
-      totalPages = Math.max(1, response.total_pages);
-      for (const item of response.items) {
-        if (isWrongQuestionDue(item, todayEnd)) dueItems.push(item);
-      }
-      page += 1;
-    } while (page <= totalPages && page <= 20);
-    return sortWrongQuestionsByDue(dueItems);
-  }, [filters]);
-
   const handleStartReview = async (count: number | "all") => {
-    if (reviewLoading) return;
+    if (reviewLoading || !mountedRef.current) return;
+    reviewAbortRef.current?.abort();
+    const controller = new AbortController();
+    reviewAbortRef.current = controller;
     setReviewLoading(true);
     try {
-      const dueItems = await loadDueReviewItems();
+      // Snapshot the filters so a late filter change cannot silently start a
+      // review for a different scope than the one the learner clicked.
+      const requestFilters = { ...filters };
+      const response = await learnerGet<WrongQuestionListResponse>(
+        "/wrong-questions",
+        buildWrongQuestionQuery(requestFilters, 1, 100, { dueOnly: true }),
+        { signal: controller.signal },
+      );
+      if (controller.signal.aborted || !mountedRef.current) return;
+
+      const groups = groupWrongItemsForReview(
+        response.items,
+        subjects.data ?? [],
+      );
+      const group = groups[0];
+      if (!group) {
+        setToast({ message: "当前筛选下没有到期错题", tone: "danger" });
+        return;
+      }
       const limit =
         count === "all"
           ? WRONG_REVIEW_MAX_QUESTIONS
           : Math.min(count, WRONG_REVIEW_MAX_QUESTIONS);
-      const items = dueItems.slice(0, limit);
+      const items = group.items.slice(0, limit);
       if (items.length === 0) {
         setToast({ message: "当前筛选下没有到期错题", tone: "danger" });
         return;
       }
-      const subjectIds = items
-        .map((item) => item.subject_id)
-        .filter((subjectId): subjectId is number => subjectId != null);
-      const uniqueSubjectIds = Array.from(new Set(subjectIds));
-      const scopeSubjectId =
-        commonSubjectAncestor(subjects.data ?? [], subjectIds) ??
-        (uniqueSubjectIds.length === 1 ? uniqueSubjectIds[0] : null);
-      if (scopeSubjectId == null) {
-        setToast({
-          message: "到期错题跨一级科目，请先在筛选器中选择一个科目范围",
-          tone: "danger",
-        });
-        return;
-      }
       const result = buildRedoHrefForItems(items, {
-        subjectId: scopeSubjectId,
+        subjectId: group.subjectId,
       });
       if ("href" in result) {
-        setReviewLoading(false);
         router.push(result.href);
       } else {
         setToast({ message: result.error, tone: "danger" });
       }
     } catch (error) {
+      if (controller.signal.aborted) return;
       setToast({ message: getErrorMessage(error), tone: "danger" });
     } finally {
-      setReviewLoading(false);
+      if (reviewAbortRef.current === controller) {
+        reviewAbortRef.current = null;
+        if (mountedRef.current) setReviewLoading(false);
+      }
     }
   };
 
   const updateFilters = (next: WrongQuestionFilters) => {
+    if (reviewLoading) return;
     setFilters(next);
     setPage(1);
     setSelectedIds(new Set());
@@ -372,6 +369,7 @@ export function MistakesWorkspace() {
             <MistakesFilters
               filters={filters}
               subjects={flatSubjects}
+              disabled={reviewLoading}
               onChange={updateFilters}
               onReset={() => updateFilters({})}
             />

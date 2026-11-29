@@ -1,6 +1,11 @@
 import { MathFormula } from "@/components/ui/math-formula";
+import { canonicalizeQuestionType } from "@/lib/question-types";
 import { parseMultiBlankChoiceAnswer } from "@/lib/question-options";
-import { isMultiBlankChoice } from "../question-display-helpers";
+
+function isMultiBlankChoice(questionType: string): boolean {
+  const code = canonicalizeQuestionType(questionType);
+  return code === "multi_blank_choice" || code === "multi_blank_multiple_choice";
+}
 
 export function QuestionAnswerDisplay({
   questionType,
@@ -32,3 +37,4 @@ export function QuestionAnswerDisplay({
 
   return <MathFormula text={answer || "—"} />;
 }
+

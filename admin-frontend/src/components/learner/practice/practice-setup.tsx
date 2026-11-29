@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -26,7 +26,9 @@ import type {
 import {
   countAnswered,
   estimatePracticeMinutes,
+  normalizePracticeMode,
   normalizePracticeCount,
+  PRACTICE_MAX_QUESTIONS,
   practiceModeLabel,
   PRACTICE_MODE_LABELS,
   PRACTICE_COUNT_STOPS,
@@ -38,6 +40,11 @@ import {
   flattenSubjectTree,
   type FlatLearnerSubject,
 } from "@/lib/learner/subjects";
+import {
+  readRecentPracticeSubjects,
+  writeRecentPracticeSubject,
+  type RecentPracticeSubject,
+} from "@/lib/learner/practice-prefs";
 import { LearnerSurface } from "../ui/learner-ui";
 import { useResetPracticeScrollOnMount } from "./practice-scroll";
 import { SubjectTreePicker } from "./subject-tree-picker";
@@ -68,46 +75,6 @@ const MODES: Array<{
   },
 ];
 
-function recentSubjectsKey(userId: number | string) {
-  return `learner:practice:recent-subjects:${userId}`;
-}
-
-function readRecentSubjects(userId: number | string): Array<{
-  id: number;
-  name: string;
-}> {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(recentSubjectsKey(userId));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as Array<{ id?: number; name?: string }>;
-    return parsed
-      .filter(
-        (item): item is { id: number; name: string } =>
-          Number.isInteger(item.id) && typeof item.name === "string",
-      )
-      .slice(0, 4);
-  } catch {
-    return [];
-  }
-}
-
-function writeRecentSubjects(
-  userId: number | string,
-  subject: { id: number; name: string },
-) {
-  if (typeof window === "undefined") return;
-  try {
-    const next = [
-      subject,
-      ...readRecentSubjects(userId).filter((item) => item.id !== subject.id),
-    ].slice(0, 4);
-    window.localStorage.setItem(recentSubjectsKey(userId), JSON.stringify(next));
-  } catch {
-    // ignore storage failures
-  }
-}
-
 export function PracticeSetup({
   initial,
   loading,
@@ -130,15 +97,14 @@ export function PracticeSetup({
   const [subjectId, setSubjectId] = useState<number | null>(
     initial.subjectId ?? null,
   );
-  const [subjectName, setSubjectName] = useState("");
   const [mode, setMode] = useState<PracticeMode>(
-    initial.mode === "similar" ? "random" : (initial.mode ?? "random"),
+    normalizePracticeMode(initial.mode),
   );
   const [count, setCount] = useState(() =>
     normalizePracticeCount(initial.count),
   );
-  const [recent] = useState<Array<{ id: number; name: string }>>(
-    () => (userId != null ? readRecentSubjects(userId) : []),
+  const [recent] = useState<RecentPracticeSubject[]>(
+    () => (userId != null ? readRecentPracticeSubjects(userId) : []),
   );
   const [scopeDismissed, setScopeDismissed] = useState(false);
 
@@ -171,29 +137,7 @@ export function PracticeSetup({
     [effectiveSubjectId, flatSubjects],
   );
   const displaySubjectName =
-    subjectName ||
-    selected?.node.display_name ||
-    selected?.node.subject_name ||
-    "";
-
-  useEffect(() => {
-    if (flatSubjects.length === 0) return;
-    if (subjectExists) return;
-    const first = flatSubjects[0];
-    setSubjectId(first.node.subject_id);
-    setSubjectName(
-      first.node.display_name || first.node.subject_name || "未命名科目",
-    );
-  }, [flatSubjects, subjectExists]);
-
-  useEffect(() => {
-    if (!selected) return;
-    setSubjectName(
-      selected.node.display_name ||
-        selected.node.subject_name ||
-        "未命名科目",
-    );
-  }, [selected]);
+    selected?.node.display_name || selected?.node.subject_name || "";
 
   const selectedSubjectHasChildren = (selected?.node.children?.length ?? 0) > 0;
   const sequentialBlocked = mode === "sequential" && selectedSubjectHasChildren;
@@ -216,11 +160,14 @@ export function PracticeSetup({
       ? initial.knowledgePointName?.trim() ||
         `知识点 #${scopedKnowledgePointId}`
       : "";
+  const effectiveCount = lockedByRedo
+    ? Math.min(PRACTICE_MAX_QUESTIONS, initial.questionIds?.length ?? 0)
+    : count;
 
   const handleStart = () => {
     if (effectiveSubjectId == null || !canStart) return;
     if (userId != null) {
-      writeRecentSubjects(userId, {
+      writeRecentPracticeSubject(userId, {
         id: effectiveSubjectId,
         name: displaySubjectName || "科目",
       });
@@ -229,9 +176,7 @@ export function PracticeSetup({
       subjectId: effectiveSubjectId,
       subjectName: displaySubjectName || "科目",
       mode: initial.questionIds?.length ? "random" : mode,
-      count: initial.questionIds?.length
-        ? Math.min(50, initial.questionIds.length)
-        : count,
+      count: effectiveCount,
       knowledgePointId: scopeApplies ? scopedKnowledgePointId : undefined,
       includeDescendants:
         scopeApplies
@@ -245,9 +190,6 @@ export function PracticeSetup({
   const resumeModeLabel = resumeDraft?.session
     ? practiceModeLabel(resumeDraft.session.mode)
     : "";
-  const effectiveCount = lockedByRedo
-    ? Math.min(50, initial.questionIds?.length ?? 0)
-    : count;
   const estimatedMinutes = estimatePracticeMinutes(effectiveCount);
   const countIndex = Math.max(0, PRACTICE_COUNT_STOPS.indexOf(count));
   const summaryStatus = loading
@@ -372,7 +314,6 @@ export function PracticeSetup({
                         type="button"
                         onClick={() => {
                           setSubjectId(item.id);
-                          setSubjectName(item.name);
                         }}
                         className={`inline-flex min-h-7 items-center gap-1 rounded-md border px-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                           effectiveSubjectId === item.id
@@ -424,11 +365,6 @@ export function PracticeSetup({
                   disabled={lockedByRedo}
                   onSelect={(node) => {
                     setSubjectId(node.subject_id);
-                    setSubjectName(
-                      node.display_name ||
-                        node.subject_name ||
-                        "未命名科目",
-                    );
                   }}
                 />
               )}
@@ -560,7 +496,6 @@ export function PracticeSetup({
           </div>
 
           <aside
-            data-practice-summary
             className="border-t border-dashed border-border/70 bg-secondary/20 px-5 py-5 sm:px-6 sm:py-6 lg:flex lg:flex-col lg:border-l lg:border-t-0 [@media(min-height:900px)]:sm:py-8"
           >
             <div className="flex items-center justify-between gap-3">

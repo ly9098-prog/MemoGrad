@@ -1,18 +1,31 @@
 import type { LearnerQuery } from "@/lib/learner/api";
-import { buildPracticeHref } from "@/lib/learner/practice";
+import {
+  buildPracticeHref,
+  PRACTICE_MAX_QUESTIONS,
+} from "@/lib/learner/practice";
 import type {
+  LearnerSubjectNode,
   WrongQuestionFilters,
   WrongQuestionItem,
   WrongQuestionListResponse,
   WrongQuestionTaskFlow,
 } from "@/lib/api/learner-types";
+import { questionText } from "./question-text";
+import {
+  findSubjectNode,
+  learnerSubjectLabel,
+  topLevelSubjectId,
+} from "./subjects";
 
 export const WRONG_QUESTION_ERROR_TYPES = [
-  { value: "concept_mistake", label: "概念错误" },
-  { value: "calculation", label: "计算错误" },
+  { value: "knowledge_gap", label: "知识点不会" },
+  { value: "concept_confusion", label: "概念混淆" },
+  { value: "memory_error", label: "记忆错误" },
+  { value: "calculation_error", label: "计算错误" },
+  { value: "misread", label: "审题错误" },
+  { value: "reasoning_error", label: "推理错误" },
+  { value: "time_pressure", label: "时间不足" },
   { value: "careless", label: "粗心" },
-  { value: "method", label: "方法错误" },
-  { value: "other", label: "其他" },
   { value: "unknown", label: "未分类" },
 ] as const;
 
@@ -101,11 +114,23 @@ export function formatReviewDue(
   if (!nextReviewAt) return "未排期";
   const due = new Date(nextReviewAt).getTime();
   if (!Number.isFinite(due)) return "未排期";
-  const diff = due - now;
-  if (diff <= 0) return "今日到期";
-  const days = Math.ceil(diff / (24 * 60 * 60 * 1000));
+  if (due <= now) return "今日到期";
+  const days = shanghaiCalendarDayDiff(now, due);
+  if (days <= 0) return "今日到期";
   if (days === 1) return "明天";
   return `${days} 天后`;
+}
+
+function shanghaiCalendarDayDiff(fromMs: number, toMs: number): number {
+  const dayStart = (ms: number) => {
+    const shanghai = new Date(ms + 8 * 60 * 60 * 1000);
+    return Date.UTC(
+      shanghai.getUTCFullYear(),
+      shanghai.getUTCMonth(),
+      shanghai.getUTCDate(),
+    );
+  };
+  return Math.round((dayStart(toMs) - dayStart(fromMs)) / (24 * 60 * 60 * 1000));
 }
 
 export function countActiveFilters(filters: WrongQuestionFilters): number {
@@ -122,6 +147,7 @@ export function buildWrongQuestionQuery(
   filters: WrongQuestionFilters,
   page: number,
   pageSize: number,
+  options: { dueOnly?: boolean } = {},
 ): LearnerQuery {
   return {
     subject_id: filters.subject_id,
@@ -129,6 +155,7 @@ export function buildWrongQuestionQuery(
     topic: filters.topic,
     date_from: filters.date_from,
     date_to: filters.date_to,
+    ...(options.dueOnly ? { due_only: 1 } : {}),
     page: Math.max(1, page),
     page_size: Math.max(1, pageSize),
   };
@@ -171,11 +198,36 @@ export type RedoLinkResult =
   | { href: string }
   | { error: string };
 
-export type WrongQuestionSubjectGroup = {
+type WrongQuestionSubjectGroup = {
   subjectId: number;
   subjectName: string;
   items: WrongQuestionItem[];
 };
+
+type SubjectGroupScope = { subjectId: number; subjectName: string } | null;
+
+function groupWrongItems(
+  items: WrongQuestionItem[],
+  resolveScope: (item: WrongQuestionItem) => SubjectGroupScope,
+): WrongQuestionSubjectGroup[] {
+  const groups = new Map<number, WrongQuestionSubjectGroup>();
+  for (const item of items) {
+    const scope = resolveScope(item);
+    if (!scope) continue;
+    const group = groups.get(scope.subjectId);
+    if (group) group.items.push(item);
+    else {
+      groups.set(scope.subjectId, { ...scope, items: [item] });
+    }
+  }
+  return Array.from(groups.values());
+}
+
+function subjectIdOf(item: WrongQuestionItem): number {
+  return typeof item.subject_id === "number" && item.subject_id > 0
+    ? item.subject_id
+    : 0;
+}
 
 /**
  * 练习批次只允许单科目，因此今日到期队列需要先按科目分组。
@@ -184,27 +236,54 @@ export type WrongQuestionSubjectGroup = {
 export function groupWrongItemsBySubject(
   items: WrongQuestionItem[],
 ): WrongQuestionSubjectGroup[] {
-  const groups = new Map<number, WrongQuestionSubjectGroup>();
-  for (const item of items) {
-    const subjectId =
-      typeof item.subject_id === "number" && item.subject_id > 0
-        ? item.subject_id
-        : 0;
-    const subjectName =
-      item.subject_name?.trim() ||
-      (subjectId > 0 ? `科目 #${subjectId}` : "未知科目");
-    const group = groups.get(subjectId);
-    if (group) group.items.push(item);
-    else groups.set(subjectId, { subjectId, subjectName, items: [item] });
-  }
-  return Array.from(groups.values()).sort(
+  return groupWrongItems(items, (item) => {
+    const subjectId = subjectIdOf(item);
+    return {
+      subjectId,
+      subjectName:
+        item.subject_name?.trim() ||
+        (subjectId > 0 ? `科目 #${subjectId}` : "未知科目"),
+    };
+  }).sort(
     (left, right) =>
       right.items.length - left.items.length ||
       left.subjectName.localeCompare(right.subjectName, "zh-CN"),
   );
 }
 
-export const WRONG_REVIEW_MAX_QUESTIONS = 50;
+/**
+ * Review batches may span child subjects, so group due items by the
+ * top-level subject first. Practice issuance accepts a parent scope and the
+ * targeted question ids from its descendants.
+ */
+export function groupWrongItemsForReview(
+  items: WrongQuestionItem[],
+  subjectTrees: LearnerSubjectNode[] = [],
+): WrongQuestionSubjectGroup[] {
+  return groupWrongItems(items, (item) => {
+    const rawSubjectId = subjectIdOf(item);
+    if (rawSubjectId === 0) return null;
+    const scopeId =
+      topLevelSubjectId(subjectTrees, rawSubjectId) ?? rawSubjectId;
+    const root = findSubjectNode(subjectTrees, scopeId);
+    return {
+      subjectId: scopeId,
+      subjectName: root
+        ? learnerSubjectLabel(root)
+        : item.subject_name?.trim() || `科目 #${scopeId}`,
+    };
+  }).sort(
+    (left, right) =>
+      right.items.length - left.items.length ||
+      left.subjectId - right.subjectId,
+  );
+}
+
+/**
+ * Flat list previews group by the exact (possibly child) subject; only the
+ * review launcher needs to collapse to top-level subjects.
+ */
+export const WRONG_REVIEW_MAX_QUESTIONS = PRACTICE_MAX_QUESTIONS;
 
 export function buildRedoHrefForItems(
   items: WrongQuestionItem[],
@@ -236,6 +315,9 @@ export function buildRedoHrefForItems(
     }
     subjectId = Array.from(subjectIds)[0];
   }
+  if (!Number.isInteger(subjectId) || subjectId <= 0) {
+    return { error: "所选错题缺少科目信息，无法重练" };
+  }
   const questionIds = Array.from(
     new Set(usable.map((item) => item.question_id)),
   );
@@ -251,73 +333,11 @@ export function buildRedoHrefForItems(
   };
 }
 
-/** 北京时间当天 23:59:59.999，等价于 UTC 15:59:59.999。 */
-export function shanghaiTodayEnd(now: Date = new Date()): Date {
-  const shanghai = new Date(now.getTime() + 8 * 60 * 60 * 1000);
-  return new Date(
-    Date.UTC(
-      shanghai.getUTCFullYear(),
-      shanghai.getUTCMonth(),
-      shanghai.getUTCDate(),
-      15,
-      59,
-      59,
-      999,
-    ),
-  );
-}
-
-export function isWrongQuestionDue(
-  item: WrongQuestionItem,
-  todayEnd: Date = shanghaiTodayEnd(),
-): boolean {
-  if (item.is_mastered || !item.next_review_at) return false;
-  const dueAt = Date.parse(item.next_review_at);
-  return Number.isFinite(dueAt) && dueAt <= todayEnd.getTime();
-}
-
-export function sortWrongQuestionsByDue(
-  items: WrongQuestionItem[],
-): WrongQuestionItem[] {
-  const dueTime = (item: WrongQuestionItem) => {
-    const parsed = item.next_review_at ? Date.parse(item.next_review_at) : NaN;
-    return Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY;
-  };
-  return [...items].sort(
-    (left, right) =>
-      dueTime(left) - dueTime(right) ||
-      right.wrong_count - left.wrong_count ||
-      left.id - right.id,
-  );
-}
-
 export function wrongQuestionText(
   content: Record<string, unknown> | null | undefined,
   maxLength?: number,
 ): string {
-  if (!content) return "题目内容暂不可用";
-  const record = content as Record<string, unknown>;
-  const candidates = ["stem", "text", "content_text"];
-  let text = "";
-  for (const key of candidates) {
-    const value = record[key];
-    if (typeof value === "string" && value.trim()) {
-      text = value;
-      break;
-    }
-  }
-  if (!text && Array.isArray(record.segments)) {
-    text = record.segments
-      .map((segment) => {
-        if (!segment || typeof segment !== "object") return "";
-        const item = segment as Record<string, unknown>;
-        const type = String(item.type ?? "");
-        return type === "text" || type === "newline"
-          ? String(item.text ?? item.content ?? "")
-          : "";
-      })
-      .join(" ");
-  }
+  const text = questionText(content);
   const normalized = text.replace(/\s+/g, " ").trim();
   if (!normalized) return "题目内容暂不可用";
   return maxLength && normalized.length > maxLength

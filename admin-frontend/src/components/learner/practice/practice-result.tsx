@@ -10,9 +10,11 @@ import {
   XCircle,
 } from "lucide-react";
 import { QuestionContentRenderer } from "@/components/question-content-renderer";
+import { QuestionImageList } from "@/components/questions/question-image-list";
 import { QuestionAnalysis } from "@/components/questions/question-analysis";
 import { MathFormula } from "@/components/ui/math-formula";
 import { Button } from "@/components/ui/button";
+import { ProgressRing } from "@/components/ui/progress-ring";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { learnerGet } from "@/lib/learner/api";
 import type { PracticeKnowledgeSummary } from "@/lib/api/learner-types";
@@ -43,35 +45,6 @@ const FILTERS: Array<{ value: ResultFilter; label: string }> = [
   { value: "wrong", label: "答错" },
   { value: "skipped", label: "跳过" },
 ];
-
-function ScoreRing({ accuracy }: { accuracy: number }) {
-  const radius = 42;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (accuracy / 100) * circumference;
-  return (
-    <div className="relative h-[104px] w-[104px] shrink-0" aria-hidden="true">
-      <svg viewBox="0 0 104 104" className="h-full w-full -rotate-90">
-        <circle cx="52" cy="52" r={radius} fill="none" stroke="var(--secondary)" strokeWidth="7" />
-        <circle
-          cx="52"
-          cy="52"
-          r={radius}
-          fill="none"
-          stroke="var(--primary)"
-          strokeWidth="7"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-        />
-      </svg>
-      <div className="absolute inset-0 grid place-items-center">
-        <span className="text-[22px] font-medium tabular-nums tracking-[-0.02em] text-foreground">
-          {Math.round(accuracy)}%
-        </span>
-      </div>
-    </div>
-  );
-}
 
 function ResultRow({ row }: { row: PracticeResultRow }) {
   const [open, setOpen] = useState(false);
@@ -120,6 +93,11 @@ function ResultRow({ row }: { row: PracticeResultRow }) {
               preserveCodeText
             />
           </div>
+          <QuestionImageList
+            images={row.question.image_url}
+            content={row.question.content}
+            className="mt-3"
+          />
           <dl className="mt-4 grid gap-2 sm:grid-cols-2">
             <div className="rounded-lg bg-secondary/35 px-3 py-2">
               <dt className="text-[11px] text-muted-foreground">我的答案</dt>
@@ -234,8 +212,16 @@ export function PracticeResultView({
       <LearnerSurface>
         <LearnerSection>
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          <ScoreRing accuracy={accuracy} />
-          <span className="sr-only">本组正确率 {Math.round(accuracy)}%</span>
+          <ProgressRing
+            value={accuracy}
+            size={104}
+            strokeWidth={7}
+            ariaLabel={`本组正确率 ${Math.round(accuracy)}%`}
+          >
+            <span className="text-[22px] font-medium tabular-nums tracking-[-0.02em] text-foreground">
+              {Math.round(accuracy)}%
+            </span>
+          </ProgressRing>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-foreground">
               {accuracy >= 80

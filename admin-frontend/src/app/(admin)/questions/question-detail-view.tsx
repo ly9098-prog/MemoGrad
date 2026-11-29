@@ -13,7 +13,7 @@ import {
   resolveQuestionOptions,
 } from "@/lib/question-options";
 import type { AdminQuestion } from "@/lib/api/types";
-import { QuestionAnswerDisplay } from "./components/question-answer-display";
+import { QuestionAnswerDisplay } from "@/components/questions/question-answer-display";
 import { DifficultyBadge } from "./components/question-difficulty-badge";
 import { TypeBadge } from "./components/question-type-badge";
 import { textFromContent } from "./question-content-editing";
