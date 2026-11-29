@@ -11,6 +11,7 @@ function fixture() {
     getErrorMessage(error) { calls.push(['format', error]); return 'formatted' },
   }
   const stubs = {
+    '../components/mistake-workflow/practice': {},
     '../../../utils/api': api, '../../../config': {}, '../../../utils/storage': {},
     '../utils/route-params': { safeDecodeURIComponent: value => value },
     '../utils/stem-render': { toPlainInlineMathText: value => value },

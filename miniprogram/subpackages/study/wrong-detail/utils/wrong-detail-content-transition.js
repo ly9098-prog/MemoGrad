@@ -1,34 +1,3 @@
-function onAiSwipeStart(page, e) {
-if (page._switching) return
-const touch = e && e.touches && e.touches[0]
-if (!touch) return
-page._aiSwipeStart = {
-x: Number(touch.clientX),
-y: Number(touch.clientY),
-ts: Date.now(),
-}
-}
-
-function onAiSwipeEnd(page, e) {
-const start = page._aiSwipeStart
-page._aiSwipeStart = null
-if (!start || page._switching) return
-const touch = e && e.changedTouches && e.changedTouches[0]
-if (!touch) return
-const dx = Number(touch.clientX) - start.x
-const dy = Number(touch.clientY) - start.y
-const absX = Math.abs(dx)
-const absY = Math.abs(dy)
-if (absX < 56 || absX <= absY * 1.2) return
-const targetIdx = dx < 0 ? page.data.currentIdx + 1 : page.data.currentIdx - 1
-if (targetIdx < 0 || targetIdx >= page.data.questionIds.length) return
-page._navigateTo(targetIdx, 150, dx < 0 ? 'left' : 'right')
-}
-
-function onAiSwipeCancel(page) {
-page._aiSwipeStart = null
-}
-
 function _beginContentSwitchTransition(page, direction) {
 if (!page._alive) return
 const dir = direction === 'right' ? 'right' : 'left'
@@ -67,7 +36,7 @@ page._contentTransitionTimer = setTimeout(() => {
 page._contentTransitionTimer = null
 page._switching = false
 page._clearSwitchWatchdog()
-if (page._alive) page.setData({ contentTransitionClass: '' })
+if (page._alive) page.setData({ contentTransitionClass: '', questionSwitching: false })
 }, QUESTION_SWITCH_IN_MS)
 }
 
@@ -114,14 +83,11 @@ page._contentTransitionStartedAt = 0
 page._contentTransitionDirection = ''
 page._clearSwitchWatchdog()
 if (page._alive) {
-page.setData({ contentTransitionClass: '', showSwitchMask: false, aiRegenerating: false })
+page.setData({ contentTransitionClass: '', showSwitchMask: false, questionSwitching: false, aiRegenerating: false })
 }
 }
 
 module.exports = {
-  onAiSwipeStart,
-  onAiSwipeEnd,
-  onAiSwipeCancel,
   _beginContentSwitchTransition,
   _waitForContentSwitchOut,
   _finishContentSwitchTransition,

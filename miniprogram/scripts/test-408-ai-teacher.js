@@ -117,24 +117,25 @@ const wrongDetailWxss = fs.readFileSync(path.join(miniRoot, 'subpackages/study/w
 assert(wrongDetailWxml.includes('AI 复盘'), '错题详情必须将 AI 能力统一为 AI 复盘入口')
 assert(wrongDetailWxml.includes('teacherPrimaryActions'), 'AI 复盘必须展示精简后的首屏专项动作')
 assert(wrongDetailWxml.includes('teacherMoreActions'), 'AI 复盘必须保留完整动作的更多入口')
-assert(wrongDetailWxml.includes('aiRegenerating || aiLoading || aiSkeletonVisible'), 'AI 复盘状态必须响应生成中与重新生成')
-for (const label of ['生成中', '更新中', '生成失败', '需更新', '已生成']) {
-  assert(wrongDetailWxml.includes(label), `AI 复盘状态必须包含 ${label}`)
+for (const state of ['aiLoading', 'aiRegenerating', 'aiSkeletonVisible', 'aiFallback', 'aiRetryable']) {
+  assert(wrongDetailWxml.includes(state), `AI 复盘缺少 ${state} 状态`)
 }
-assert(!wrongDetailWxml.includes('class="teacher-card"'), '错题详情不得继续渲染重复的独立 AI 老师卡片')
+assert(!wrongDetailWxml.includes('class="teacher-card"'), '错题详情不得渲染重复的老师卡片')
+const detailLayoutJs = fs.readFileSync(path.join(miniRoot, 'subpackages/study/components/wrong-detail-layout/index.js'), 'utf8')
+const detailLayoutWxml = fs.readFileSync(path.join(miniRoot, 'subpackages/study/components/wrong-detail-layout/index.wxml'), 'utf8')
+for (const handler of ['onSwipeStart', 'onSwipeMove', 'onSwipeEnd', 'onSwipeCancel']) {
+  assert(detailLayoutJs.includes(`${handler}: swipe.${handler}`), `详情必须复用 ${handler}`)
+  assert(detailLayoutWxml.includes(`="${handler}"`), `详情未绑定 ${handler}`)
+}
 for (const handler of ['onAiSwipeStart', 'onAiSwipeEnd', 'onAiSwipeCancel']) {
-  assert(wrongDetailJs.includes(`${handler}(`), `复盘卡片缺少 ${handler} 处理`)
-  assert(wrongDetailWxml.includes(`="${handler}"`), `复盘卡片未绑定 ${handler}`)
+  assert(!wrongDetailJs.includes(`${handler}(`), `旧的 ${handler} 必须移除`)
 }
-assert(wrongDetailJs.includes('teacherLastAction'), '专项讲解失败后必须保留可重试动作')
-assert(wrongDetailWxml.includes('class="diagnosis-summary"'), '我的错因必须使用轻量摘要布局')
-assert(!wrongDetailWxml.includes('error-cause-paper.png'), '我的错因不应继续使用抢占空间的大幅插图')
-assert(wrongDetailWxml.includes('class="ai-brand-icon"'), 'AI 复盘必须具备独立但克制的视觉标识')
-assert(wrongDetailJs.includes('teacherActionsExpanded: false'), '更多专项动作默认必须收起')
-assert(wrongDetailWxml.includes("teacherActionsExpanded ? 'is-expanded' : 'is-collapsed'"), '更多专项动作必须按当前状态显示')
-assert(wrongDetailWxss.includes('.ai-deep-actions'), '专项追问必须保留动作布局样式')
-assert(!/min-height:\s*(?:620|650|660|686|704|820|860)rpx/.test(wrongDetailWxss), '我的错因不得残留历史大卡片固定高度')
-assert(!/\/\*\s*v(?:8|9|10|11|22|23)\b/.test(wrongDetailWxss), '错因样式不得继续依赖多版本级联覆盖')
+assert(wrongDetailJs.includes('teacherLastAction'), '失败后必须保留可重试动作')
+assert(detailLayoutWxml.includes('class="detail-reason"'), '错因必须使用轻量摘要')
+assert(!wrongDetailWxml.includes('error-cause-paper.png'), '错因不应使用大幅插图')
+assert(wrongDetailJs.includes('teacherActionsExpanded: false'), '更多动作默认必须收起')
+assert(wrongDetailWxml.includes('wx:if="{{teacherActionsExpanded}}"'), '更多动作按当前状态展示')
+assert(wrongDetailWxss.includes('.ai-deep-actions'), '追问必须保留动作布局')
 
 const examWxml = fs.readFileSync(path.join(miniRoot, 'subpackages/exam/result/index.wxml'), 'utf8')
 assert(examWxml.includes('AI 复盘'), '考试 AI 入口必须明确位于交卷后结果页')

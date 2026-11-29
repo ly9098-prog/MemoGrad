@@ -1,0 +1,40 @@
+@import "../../../../styles/recall-flip.wxss";
+@import "../code-block/code-block.wxss";
+:host{display:block;min-width:0}
+.blind-card{margin:20rpx 28rpx 24rpx;color:#183B2A}
+.blind-stage{height:min(1000rpx,calc(100vh - 132px - env(safe-area-inset-bottom)));min-height:320px}
+.blind-face{overflow:hidden;border:1rpx solid #CFE3D6;border-radius:48rpx;background:#FFF;box-shadow:0 16rpx 44rpx rgba(22,49,34,.07)}
+.blind-card-header{display:flex;align-items:center;gap:24rpx;min-width:0;flex-shrink:0;min-height:96rpx;padding:24rpx 36rpx;box-sizing:border-box;background:#EDF7F1;border-bottom:1rpx solid #E1EEE6}
+.blind-subject{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#426553;font-size:23rpx;font-weight:600}
+.blind-counter{flex-shrink:0;padding:4rpx 16rpx;border-radius:999rpx;background:#FFF;color:#285B46;font-size:24rpx;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums}
+.blind-scroll{flex:1;height:0;min-height:0;width:100%}
+.blind-flow{display:block;height:auto}
+.blind-prompt{padding:32rpx 36rpx;overflow-wrap:anywhere}
+.blind-prompt-meta{display:flex;align-items:flex-start;justify-content:space-between;gap:12rpx;margin:4rpx 0 20rpx}
+.blind-topic{flex:1;min-width:0;color:#278457;font-size:max(23rpx,12px);line-height:1.5;font-weight:600}
+.blind-type{margin-left:auto;flex-shrink:0;color:#60786A;font-size:22rpx;line-height:1.5}
+.blind-stem{display:block;color:#162F22;font-size:max(30rpx,16px);line-height:1.65;font-weight:600}
+.blind-image{display:block;width:100%;margin:20rpx 0}
+.blind-options{display:flex;flex-direction:column;gap:16rpx;margin-top:28rpx}
+.blind-option{display:flex;align-items:center;gap:20rpx;min-height:84rpx;padding:18rpx 28rpx;border-radius:32rpx;background:#F5F9F6;box-sizing:border-box;color:#2D493A;font-size:max(27rpx,14px);line-height:1.6}
+.blind-option-key{display:flex;align-items:center;justify-content:center;flex:0 0 44rpx;width:44rpx;height:44rpx;border-radius:50%;background:#FFF;color:#577062;font-size:22rpx;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;box-shadow:0 2rpx 4rpx rgba(20,34,27,.04)}
+.blind-option-content{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:500}
+.blind-blank-label{display:block;font-size:26rpx;font-weight:500}
+.blind-face-footer{display:flex;align-items:center;justify-content:space-between;gap:12rpx;flex-shrink:0;min-height:64px;margin:0 36rpx;padding:12rpx 0;border-top:1rpx solid #E0EBE4;box-sizing:border-box}
+.blind-card button{margin:0;min-width:0;width:auto;max-width:100%;padding:0;border:0;box-sizing:border-box;background:transparent;font:inherit;line-height:1.5}
+.blind-card button::after{border:0}
+.blind-card button.blind-skip{display:flex;align-items:center;min-height:44px;color:#607E6D;font-size:max(23rpx,12px);font-weight:600;text-align:left}
+.blind-card button.blind-flip{display:flex;align-items:center;justify-content:center;gap:10rpx;flex-shrink:0;min-height:40px;padding:0 28rpx;border-radius:999rpx;background:#E5F0E9;color:#285B46;font-size:25rpx;font-weight:600}
+.blind-flip image{display:block;width:28rpx;height:28rpx}
+.blind-card button.blind-return{margin-left:auto;min-height:44px}
+.blind-card button[disabled]{opacity:.5}
+.blind-pressed{opacity:.72}
+.blind-card button:focus-visible{outline:2px solid #285B46;outline-offset:2px}
+.blind-answer{padding:32rpx 36rpx;border-bottom:1rpx solid #E0EBE4;overflow-wrap:anywhere}
+.blind-answer-label{display:block;margin-bottom:12rpx;color:#60786A;font-size:24rpx}
+.blind-answer-value{display:block;color:#183B2A;font-size:32rpx;line-height:1.7;font-weight:600}
+.blind-hint{display:block;margin-top:16rpx;color:#60786A;font-size:24rpx;line-height:1.6}
+.runner-code-wrapper.blind-code{background:#F1F6F2;border:0;border-radius:16rpx}
+.blind-code .runner-code-text{color:#214D3D;font-size:max(25rpx,13px)}
+.blind-code .runner-code-no{color:#526E61;opacity:1;border-right-color:#CFDBCE;font-size:max(23rpx,12px)}
+@media(max-width:350px){.blind-card{margin-left:20rpx;margin-right:20rpx}.blind-card-header,.blind-prompt{padding-left:28rpx;padding-right:28rpx}.blind-face-footer{margin-left:28rpx;margin-right:28rpx}.blind-subject{font-size:22rpx}.blind-option{padding-left:20rpx;padding-right:20rpx;gap:16rpx}}

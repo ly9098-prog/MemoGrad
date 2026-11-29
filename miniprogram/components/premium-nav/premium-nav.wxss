@@ -118,3 +118,12 @@
 .premium-nav-mint { background: #F3FBF8; color: #23483C; box-shadow: 0 1rpx 0 #D8EEE6; }
 .premium-nav-mint .premium-nav-back { background: #FFFFFF; border: 1rpx solid #D8EEE6; }
 .premium-nav-mint .premium-nav-caption { color: #507568; }
+
+/* Mist variant belongs to the wrong-question analysis surface. */
+.premium-nav-mist { background: #E2F1E8; color: #16241D; }
+.premium-nav-mist .premium-nav-back { width: 44px; height: 44px; margin-right: 0; border: 1rpx solid #CBDFD3; background: #F3FAF6; box-sizing: border-box; }
+.premium-nav-mist .premium-nav-back-image { width: 36rpx; height: 36rpx; }
+.premium-nav-mist .premium-nav-title { font-size: 31rpx; font-weight: 600; letter-spacing: 0; }
+.premium-nav-copy.is-stacked { max-width: none; flex-direction: column; align-items: center; gap: 2rpx; transform: translateY(-50%); }
+.premium-nav-copy.is-stacked .premium-nav-title { display: block; max-width: 100%; font-size: max(30rpx, 15px); line-height: 1.25; }
+.premium-nav-subtitle { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: max(22rpx, 11px); line-height: 1.4; font-variant-numeric: tabular-nums; color: #4E6659; }

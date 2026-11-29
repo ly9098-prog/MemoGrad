@@ -152,43 +152,8 @@ test('forced reset invalidates navigation and clears all switch timers', () => {
   assert.equal(page._switchWatchdogTimer, null)
   assert.equal(f.timers.size, 0)
   assert.deepEqual(f.patches.at(-1), {
-    contentTransitionClass: '', showSwitchMask: false, aiRegenerating: false,
+    contentTransitionClass: '', showSwitchMask: false, questionSwitching: false, aiRegenerating: false,
   })
-})
-
-test('swipe thresholds, bounds and locks preserve navigation direction', () => {
-  for (const [dx, dy, idx, switching, expected] of [
-    [-56, 0, 1, false, [2, 150, 'left']], [56, 0, 1, false, [0, 150, 'right']],
-    [-55, 0, 1, false, null], [-60, 50, 1, false, null],
-    [60, 0, 0, false, null], [-60, 0, 2, false, null],
-    [-60, 0, 1, true, null],
-  ]) {
-    const f = fixture(), { page } = f
-    page.data.questionIds = [11, 12, 13]
-    page.data.currentIdx = idx
-    page._navigateTo = (...args) => f.calls.push(args)
-    page.onAiSwipeStart({ touches: [{ clientX: '100', clientY: '100' }] })
-    assert.equal(page._aiSwipeStart.ts, 1000)
-    page._switching = switching
-    page.onAiSwipeEnd({ changedTouches: [{ clientX: 100 + dx, clientY: 100 + dy }] })
-    assert.equal(page._aiSwipeStart, null)
-    assert.deepEqual(f.calls, expected ? [expected] : [])
-  }
-})
-
-test('swipe cancellation and missing touches do not navigate or share state', () => {
-  const a = fixture(), b = fixture()
-  a.page.onAiSwipeStart({ touches: [{ clientX: 100, clientY: 100 }] })
-  assert.equal(b.page._aiSwipeStart, null)
-  a.page.onAiSwipeCancel()
-  assert.equal(a.page._aiSwipeStart, null)
-  a.page.onAiSwipeStart(null)
-  a.page.onAiSwipeEnd({})
-  assert.deepEqual(a.calls, [])
-  a.page._alive = false
-  a.page._cancelContentSwitchTransition()
-  a.page._forceResetSwitchLock()
-  assert.deepEqual(a.patches, [])
 })
 
 test('expired watchdog resets the lock and invalidates a pending navigation', () => {
@@ -203,7 +168,7 @@ test('expired watchdog resets the lock and invalidates a pending navigation', ()
   assert.equal(page._contentTransitionDirection, '')
   assert.equal(f.timers.size, 0)
   assert.deepEqual(f.patches.at(-1), {
-    contentTransitionClass: '', showSwitchMask: false, aiRegenerating: false,
+    contentTransitionClass: '', showSwitchMask: false, questionSwitching: false, aiRegenerating: false,
   })
   assert.equal(f.calls[0][0], 'warn')
 })

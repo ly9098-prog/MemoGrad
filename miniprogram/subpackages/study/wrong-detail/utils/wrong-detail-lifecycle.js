@@ -11,7 +11,6 @@ function _initWrongDetailState(page, { setRenderGuardPage }) {
     page._aiGenerationMarker = ''
     page._switching = false
     page._navigationSeq = 0
-    page._aiSwipeStart = null
     page._contentTransitionStartedAt = 0
     page._contentTransitionDirection = ''
     page._teacherRequestSeq = 0
@@ -25,8 +24,6 @@ function _initWrongDetailState(page, { setRenderGuardPage }) {
     page._masterUndoTimer = null
     page._masterAdvanceTimer = null
     page._removeBackTimer = null
-    page._bottomActionsTimer = null
-    page._bottomActionsLastActiveAt = 0
     page._masterUndoInFlight = false
     page._pendingMasterUndo = null
     if (page._initAiAvailabilityState) page._initAiAvailabilityState()
@@ -41,12 +38,12 @@ function _initWrongDetailFromOptions(page, options) {
     const questionIds = page._resolveQuestionIds(options, currentId)
     const currentIdx = questionIds.indexOf(currentId)
     page.setData({
+      blindTestMode: options.mode === 'blind', blindRevealed: false,
       questionIds,
       currentIdx: currentIdx >= 0 ? currentIdx : 0,
       totalQuestions: questionIds.length,
     })
     page.loadData(currentId)
-    page._showBottomActions()
   }
 
 function _resolveQuestionIds(options, currentId, deps) {
@@ -66,50 +63,11 @@ function _resolveQuestionIds(options, currentId, deps) {
   }
 
 function onShow(page, { resumeAvailability }) {
-if (page._alive && page.data.wq) page._showBottomActions()
 resumeAvailability()
 }
 
 function onHide(page, { pauseAvailability }) {
-page._clearBottomActionsTimer()
 pauseAvailability()
-}
-
-function onPageScroll(page) {
-page._showBottomActions()
-}
-
-function onPageInteraction(page) {
-page._showBottomActions()
-}
-
-function _clearBottomActionsTimer(page) {
-if (!page._bottomActionsTimer) return
-clearTimeout(page._bottomActionsTimer)
-page._bottomActionsTimer = null
-}
-
-function _scheduleBottomActionsAutoHide(page) {
-if (!page._alive || page._bottomActionsTimer) return
-const tick = () => {
-page._bottomActionsTimer = null
-if (!page._alive) return
-const idleFor = Date.now() - Number(page._bottomActionsLastActiveAt || 0)
-const wait = Math.max(0, 3000 - idleFor)
-if (wait > 0) {
-page._bottomActionsTimer = setTimeout(tick, wait)
-return
-}
-if (page.data.bottomActionsVisible) page.setData({ bottomActionsVisible: false })
-}
-page._bottomActionsTimer = setTimeout(tick, 3000)
-}
-
-function _showBottomActions(page) {
-if (!page._alive) return
-page._bottomActionsLastActiveAt = Date.now()
-if (!page.data.bottomActionsVisible) page.setData({ bottomActionsVisible: true })
-page._scheduleBottomActionsAutoHide()
 }
 
 function onUnload(page, { resetRenderGuard }) {
@@ -133,7 +91,6 @@ if (page._removeBackTimer) {
 clearTimeout(page._removeBackTimer)
 page._removeBackTimer = null
 }
-page._clearBottomActionsTimer()
 page._clearMasterUndo()
 page._wqCache = null
 page._teacherCache = null
@@ -143,4 +100,11 @@ page._aiGenerationMarker = ''
 resetRenderGuard()
 }
 
-module.exports = { onLoad, _initWrongDetailState, _initWrongDetailFromOptions, _resolveQuestionIds, onShow, onHide, onPageScroll, onPageInteraction, _clearBottomActionsTimer, _scheduleBottomActionsAutoHide, _showBottomActions, onUnload }
+
+function onBlindReveal(page, event) {
+  if (!event || !event.detail) return
+  if (!page._alive || page._switching || !page.data.blindTestMode ||
+    !page.data.wq || String(event.detail.id) !== String(page.data.wq.id)) return
+  page.setData({ blindRevealed: event.detail.revealed === true })
+}
+module.exports = { onBlindReveal, onLoad, _initWrongDetailState, _initWrongDetailFromOptions, _resolveQuestionIds, onShow, onHide, onUnload }

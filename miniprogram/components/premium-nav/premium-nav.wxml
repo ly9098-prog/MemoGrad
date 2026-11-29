@@ -16,13 +16,17 @@
       hover-start-time="20"
       hover-stay-time="80"
       bindtap="onBack"
+      aria-role="button"
+      aria-label="返回上一页"
     >
-      <text class="premium-nav-back-icon">‹</text>
+      <image wx:if="{{variant === 'mist'}}" class="premium-nav-back-image" src="/assets/icons/mobile-controls/chevron-left.svg" aria-hidden="true" />
+      <text wx:else class="premium-nav-back-icon">‹</text>
     </view>
 
-    <view class="premium-nav-copy">
+    <view class="premium-nav-copy {{subtitle ? 'is-stacked' : ''}}" style="{{subtitle ? 'left: ' + (menuRight + menuWidth + 6) + 'px; right: ' + (menuRight + menuWidth + 6) + 'px;' : ''}}">
       <text class="premium-nav-caption" wx:if="{{caption}}">{{caption}}</text>
       <text class="premium-nav-title">{{title}}</text>
+      <text class="premium-nav-subtitle" wx:if="{{subtitle}}">{{subtitle}}</text>
     </view>
   </view>
 </view>

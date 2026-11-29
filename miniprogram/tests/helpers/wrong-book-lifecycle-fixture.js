@@ -8,6 +8,7 @@ function fixture() {
   let definition
   const calls = [], cache = new Map(), config = {}, exportApi = {}, globalData = {}
   const stubs = {
+    '../components/mistake-workflow/practice': {},
     '../../../utils/api': {}, '../../../config': config, '../../../utils/storage': {},
     '../utils/route-params': {
       safeDecodeURIComponent(value, fallback) { calls.push(['decode', value, fallback]); return value || fallback },
