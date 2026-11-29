@@ -19,11 +19,11 @@ from app.models.user_auth import UserAuthIdentity
 from app.models.user_mini_binding_request import (
     UserMiniBindingRequest as BindingRequest,
 )
-from app.services import admin_mini_binding_service as shared
 from app.services import (
     identity_service,
     user_service,
 )
+from app.services import mini_binding_shared as shared
 from app.services import user_account_merge_service as merge
 from app.services.mini_binding_identity_service import mini_identity
 from app.services.user_web_session_service import validate_web_session
@@ -53,7 +53,7 @@ def digest(value):
 
 
 def code_digest(code):
-    return digest(code.replace("-", "").replace(" ", "").upper())
+    return shared.user_code_digest(code)
 
 
 def receipt(row, side):

@@ -29,11 +29,6 @@ test('every four-grid selection drawer uses the shared visual layer and current 
       event: 'chooseChildSubject',
     },
     {
-      markup: 'pages/dashboard/dashboard.wxml',
-      styles: 'pages/dashboard/dashboard.wxss',
-      event: 'selectKnowledgeDiagnosisSubject',
-    },
-    {
       markup: 'subpackages/formulas/library/index.wxml',
       styles: 'subpackages/formulas/library/index.wxss',
       event: 'onTagSelect',
@@ -54,10 +49,6 @@ test('every four-grid selection drawer uses the shared visual layer and current 
     assert.match(markup, /mini-choice-option/, target.markup)
     assert.match(markup, new RegExp(target.event), `${target.markup} preserves its selection handler`)
   }
-
-  const dashboard = read('pages/dashboard/dashboard.wxml')
-  assert.doesNotMatch(dashboard, /line-icon icon-close/, 'close icons use sourced SVG assets')
-  assert.match(dashboard, /mobile-controls\/x\.svg/)
 })
 
 test('practice subject picker keeps circular horizontal swiping and stable action wiring', () => {

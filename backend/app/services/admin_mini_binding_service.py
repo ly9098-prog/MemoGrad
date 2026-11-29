@@ -1,7 +1,5 @@
 """Durable request state machine; association and terminal state share a commit."""
 
-import hashlib
-import hmac
 import secrets
 from datetime import timedelta
 
@@ -13,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.admin_security import AdminPrincipal
 from app.core.cache import cache
 from app.core.config import settings
-from app.core.time_utils import serialize_utc_datetime, utcnow
+from app.core.time_utils import utcnow
 from app.models.admin_mini_binding_request import (
     AdminMiniBindingRequest as BindingRequest,
 )
@@ -21,10 +19,16 @@ from app.models.user import User
 from app.services import admin_wechat_authorization as authorization
 from app.services import admin_wechat_binding_service as binding
 from app.services import identity_service
+from app.services import mini_binding_shared as shared
 from app.services.mini_binding_identity_service import validate_consent
 
-ACTIVE = ("pending", "mini_confirmed")
-ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+# Re-exported for callers that already import the Admin flow; the definitions
+# live in mini_binding_shared so the user flow does not import this module.
+ACTIVE = shared.ACTIVE
+ALPHABET = shared.ALPHABET
+code_digest = shared.code_digest
+summary = shared.summary
+unique_code = shared.unique_code
 
 
 def available() -> bool:
@@ -41,15 +45,6 @@ def require_available() -> None:
         raise HTTPException(
             503, "小程序关联确认暂未开放，请等待支持此功能的小程序版本发布"
         )
-
-
-def code_digest(locator: str) -> str:
-    normalized = locator.replace("-", "").replace(" ", "").upper()
-    return hmac.new(
-        settings.APP_SECRET.encode(),
-        f"admin-mini:{normalized}".encode(),
-        hashlib.sha256,
-    ).hexdigest()
 
 
 async def rate_limit(
@@ -72,15 +67,6 @@ async def rate_limit(
         )
     if not await cache.reserve_rate_limits_strict(limits):
         raise HTTPException(429, "操作过于频繁，请稍后重试")
-
-
-def summary(row: BindingRequest) -> dict:
-    return {
-        "request_id": row.id,
-        "state": row.state,
-        "expires_at": serialize_utc_datetime(row.expires_at),
-        "account": (row.mini_context or {}).get("account"),
-    }
 
 
 async def expire(db: AsyncSession, row: BindingRequest) -> None:
@@ -122,23 +108,6 @@ async def create(db: AsyncSession, principal: AdminPrincipal, request: Request) 
         await db.rollback()
         raise HTTPException(409, "关联码生成冲突，请重新滑块验证") from error
     return {**summary(row), "code": code, "qr_code": None}
-
-
-async def unique_code(db: AsyncSession) -> str:
-    from app.services import user_mini_binding_service as user_flow
-
-    for _ in range(8):
-        code = "".join(secrets.choice(ALPHABET) for _ in range(6))
-        if not await db.scalar(
-            select(BindingRequest.id).where(
-                BindingRequest.code_digest == code_digest(code)
-            )
-        ) and not await user_flow.find(db, code):
-            if await cache.acquire_lock_strict(
-                f"mini-code:reserved:{code_digest(code)}", "1", ttl=360
-            ):
-                return code
-    raise HTTPException(503, "关联码暂不可用，请稍后重试")
 
 
 async def owner_request(
