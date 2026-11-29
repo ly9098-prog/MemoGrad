@@ -45,30 +45,22 @@
 <view class="filter-grid">
 <button wx:for="{{filters}}" wx:key="id" class="atlas-filter {{filter === item.id ? 'filter-active' : ''}}" data-filter="{{item.id}}" data-graph-action="setFilter" bindtap="{{graphMotion.action}}" hover-class="atlas-pressed" aria-label="{{item.label}}，{{item.count}}个知识点{{filter === item.id ? '，已选中' : ''}}"><view class="filter-dot filter-dot-{{item.id}}" aria-hidden="true"></view><text class="filter-label">{{item.label}}</text><text class="filter-count">{{item.count}}</text></button>
 </view>
-<view class="theme-section" wx:if="{{groupChips.length}}">
+<view class="theme-section theme-scope" wx:if="{{groupChips.length}}">
 <view class="theme-section-head">
 <view class="theme-section-title"><view class="theme-rail" aria-hidden="true"></view><view><text>主题范围</text></view></view>
 <button class="theme-more" bindtap="openThemeSheet" hover-class="atlas-pressed" aria-label="查看全部{{themeGroupCount}}个主题"><text>更多主题</text><image class="theme-more-arrow" src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" /></button>
 </view>
-<view class="theme-quick-grid">
-<button class="theme-quick-chip theme-quick-overview {{!activeGroupKey ? 'theme-active' : ''}}" data-key="" data-graph-action="chooseGroup" bindtap="{{graphMotion.action}}" hover-class="atlas-pressed" aria-label="全部主题，{{searchResultCount}}个知识点{{!activeGroupKey ? '，已选中' : ''}}">
-<view class="theme-card-icon" aria-hidden="true"><image class="theme-icon-image" src="/assets/icons/mobile-controls/layers.svg" mode="aspectFit" /></view>
-<view class="theme-card-copy"><text class="theme-quick-name">全部主题</text><text class="theme-card-count">{{searchResultCount}} 个知识点</text></view>
-<image class="theme-card-mark" src="/assets/icons/mobile-controls/{{!activeGroupKey ? 'check' : 'plus'}}.svg" mode="aspectFit" aria-hidden="true" />
+<view class="theme-options">
+<button class="theme-option {{!activeGroupKey ? 'theme-option-selected' : ''}}" data-key="" data-graph-action="chooseGroup" bindtap="{{graphMotion.action}}" hover-class="theme-option-pressed" aria-pressed="{{!activeGroupKey}}" aria-label="全部主题，{{searchResultCount}}个知识点{{!activeGroupKey ? '，已选中' : ''}}">
+<view class="theme-option-dot" aria-hidden="true"></view>
+<text class="theme-option-name">全部主题</text><text class="theme-option-count">{{searchResultCount}} 知识点</text>
+<view class="theme-option-radio" aria-hidden="true"><image wx:if="{{!activeGroupKey}}" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" /></view>
 </button>
-<button wx:for="{{quickGroupChips}}" wx:key="key" class="theme-quick-chip {{activeGroupKey === item.key ? 'theme-active' : ''}} {{!item.count ? 'theme-disabled' : ''}}" disabled="{{!item.count}}" data-key="{{item.key}}" data-graph-action="chooseGroup" bindtap="{{graphMotion.action}}" hover-class="atlas-pressed" aria-label="{{item.name}}，{{item.count}}个知识点{{activeGroupKey === item.key ? '，已选中' : ''}}">
-<view class="theme-card-icon" aria-hidden="true"><image class="theme-icon-image" src="{{item.iconSrc}}" mode="aspectFit" /></view>
-<view class="theme-card-copy"><text class="theme-quick-name">{{item.name}}</text><text class="theme-card-count">{{item.count}} 个知识点</text></view>
-<image class="theme-card-mark" src="/assets/icons/mobile-controls/{{activeGroupKey === item.key ? 'check' : 'plus'}}.svg" mode="aspectFit" aria-hidden="true" />
-<view class="theme-graduation-badge theme-graduation-{{item.graduationState}}" wx:if="{{item.graduationState === 'graduated' || item.graduationState === 'ready'}}">
-<text>{{item.graduationLabel}}</text>
-</view>
+<button wx:for="{{quickGroupChips}}" wx:key="key" class="theme-option {{activeGroupKey === item.key ? 'theme-option-selected' : ''}}" disabled="{{!item.count}}" data-key="{{item.key}}" data-graph-action="chooseGroup" bindtap="{{graphMotion.action}}" hover-class="theme-option-pressed" aria-pressed="{{activeGroupKey === item.key}}" aria-label="{{item.name}}，{{item.count}}个知识点{{activeGroupKey === item.key ? '，已选中' : ''}}">
+<view class="theme-option-dot" aria-hidden="true"></view>
+<text class="theme-option-name">{{item.name}}</text><text class="theme-option-count">{{item.count}} 知识点</text>
+<view class="theme-option-radio" aria-hidden="true"><image wx:if="{{activeGroupKey === item.key}}" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" /></view>
 </button>
-</view>
-<view class="theme-active-summary">
-<view class="theme-active-copy"><image class="current-scope-icon" src="/assets/icons/mobile-controls/locate-fixed.svg" mode="aspectFit" aria-hidden="true" /><text class="theme-active-name">{{activeGroupName || '全部主题'}}</text></view>
-<view class="theme-graduation-summary" wx:if="{{chapterGraduation && chapterGraduation.total}}"><text>{{chapterGraduation.text}}</text></view>
-<button class="theme-clear {{!activeGroupKey ? 'theme-clear-disabled' : ''}}" disabled="{{!activeGroupKey}}" data-graph-action="showOverview" bindtap="{{graphMotion.action}}" hover-class="atlas-pressed">清除</button>
 </view>
 </view>
 </view>

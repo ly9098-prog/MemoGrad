@@ -371,7 +371,9 @@ test('visiting themes keeps quick theme positions in syllabus order', async () =
     for (const key of ['chapter-4', 'chapter-2', 'chapter-5', '']) {
       page.openGroup(key)
       for (const [id, task] of [...timers]) { timers.delete(id); task.callback() }
-      assert.deepEqual(page.data.quickGroupChips.map(chip => chip.key), order, `theme visit ${key} must not move tap targets`)
+      assert.deepEqual(page.data.quickGroupChips.slice(0, 5).map(chip => chip.key), order, `theme visit ${key} must not move tap targets`)
+      assert.equal(page.data.quickGroupChips.length, key === 'chapter-5' ? 6 : 5)
+      if (key) assert.ok(page.data.quickGroupChips.some(chip => chip.key === key), 'the active theme remains visible after selection from more themes')
     }
   })
 })
