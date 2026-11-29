@@ -14,7 +14,6 @@ from app.core.cache import cache
 from app.core.config import settings
 from app.core.security import read_user_nbf, set_user_nbf
 from app.core.time_utils import utcnow
-from app.core.user_web_auth import USER_REFRESH_COOKIE_KEY
 from app.models.refresh_token import RefreshToken
 from app.models.user_auth import UserAuthIdentity
 from app.models.user_mini_binding_request import (
@@ -23,12 +22,11 @@ from app.models.user_mini_binding_request import (
 from app.services import admin_mini_binding_service as shared
 from app.services import (
     identity_service,
-    token_service,
-    user_auth_service,
     user_service,
 )
 from app.services import user_account_merge_service as merge
 from app.services.mini_binding_identity_service import mini_identity
+from app.services.user_web_session_service import validate_web_session
 
 CONSENT = "以本小程序账号保留学习记录，将 Web 登录方式和可迁移记录统一到此账号。原 Web 账号将停用，两端需重新登录；解绑不会恢复原账号。"
 
@@ -103,30 +101,26 @@ async def validate_web(db, row):
     return source
 
 
-async def create(db, user, payload, request, step_up_token):
+async def create(db, user, payload, request, step_up_token=None):
     require_available()
     user = await identity_service._lock_user(db, user.id)
     if not identity_service.user_is_usable(user):
         raise HTTPException(409, "账号当前不可关联")
-    proof = await user_auth_service.consume_step_up_token(step_up_token, user.id)
-    identity = await db.get(UserAuthIdentity, proof, populate_existing=True)
-    if (
-        not identity
-        or identity.user_id != user.id
-        or identity.verified_at is None
-        or identity.provider not in {"email", "github", "password"}
-    ):
-        raise HTTPException(409, "请先验证当前 Web 邮箱或 GitHub 身份")
-    raw = request.cookies.get(USER_REFRESH_COOKIE_KEY, "")
-    refresh = await token_service.verify_refresh_token(db, raw) if raw else None
-    marker = await read_user_nbf(user.id)
-    if (
-        not refresh
-        or refresh.user_id != user.id
-        or (marker and payload["iat"] < marker)
-        or payload["exp"] <= time()
-    ):
-        raise HTTPException(401, "Web 登录已失效，请重新登录")
+    # The active browser session and one-use slider already approved creation.
+    # Record an existing Web identity so later changes still cancel the handoff.
+    identities = await identity_service.list_user_identities(db, user.id)
+    identity = next(
+        (
+            i
+            for i in identities
+            if i.verified_at is not None
+            and i.provider in {"email", "github", "password", "wechat_web"}
+        ),
+        None,
+    )
+    if identity is None:
+        raise HTTPException(409, "当前账号没有可关联的 Web 登录方式")
+    refresh, marker = await validate_web_session(db, user, payload, request)
     await db.execute(
         update(BindingRequest)
         .where(
@@ -142,7 +136,7 @@ async def create(db, user, payload, request, step_up_token):
         code_digest=code_digest(code),
         web_user_id=user.id,
         web_context={
-            "identity_id": proof,
+            "identity_id": identity.id,
             "refresh_hash": refresh.token_hash,
             "nbf": marker,
             "access_exp": payload["exp"],

@@ -32,7 +32,7 @@ from app.services import (
 router = APIRouter(prefix=API_V1_PREFIX)
 
 
-from app.api.v1 import auth_identity_bind, auth_identity_security
+from app.api.v1 import auth_account_approval, auth_identity_bind, auth_identity_security
 
 
 async def _email_identity_user(
@@ -209,3 +209,5 @@ async def verify_email_login(
 
 router.include_router(auth_identity_bind.router)
 router.include_router(auth_identity_security.router)
+
+router.include_router(auth_account_approval.router)

@@ -28,7 +28,7 @@ from app.services.identity_service import IdentityUnavailableError
 
 class Start(AdminBindingStart):
     model_config = ConfigDict(extra="forbid")
-    step_up_token: str = Field(min_length=20, max_length=4096)
+    step_up_token: str | None = Field(default=None, max_length=4096)
     accept_unification: bool = Field(strict=True)
 
 
