@@ -97,6 +97,10 @@ App({
     }
   },
 
+  getRecallFlip() {
+    return require('./utils/recall-flip')
+  },
+
   requestAiTeacher(api, payload, options) {
     return require('./utils/ai-teacher-request').requestTeacher(api, payload, options)
   },
