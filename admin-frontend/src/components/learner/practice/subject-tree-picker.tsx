@@ -55,14 +55,14 @@ function SubjectTile({
       disabled={disabled}
       onClick={() => onSelect(node)}
       className={cn(
-        "flex min-h-10 w-full items-center justify-between gap-3 rounded-[9px] border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        "flex min-h-9 w-full items-center justify-between gap-2 rounded-[9px] border px-2.5 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
         active
           ? "border-primary/35 bg-accent text-foreground"
           : "border-border/65 bg-card/55 text-foreground/85 hover:border-primary/25 hover:bg-secondary/30",
       )}
     >
       <span className="min-w-0">
-        <span className="block truncate text-[13px] font-medium">{label}</span>
+        <span className="block truncate text-[12px] font-medium">{label}</span>
         {node.children.length > 0 ? (
           <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
             {node.children.length} 个方向
@@ -99,9 +99,9 @@ function SubjectGroup({
     <section
       role="group"
       aria-label={`${label}子科目`}
-      className="border-b border-border/60 py-4 last:border-b-0"
+      className="border-b border-border/60 py-3 last:border-b-0"
     >
-      <div className="grid gap-3 sm:grid-cols-[172px_minmax(0,1fr)] sm:items-start sm:gap-5">
+      <div className="grid gap-2.5 sm:grid-cols-[156px_minmax(0,1fr)] sm:items-start sm:gap-4">
         <button
           type="button"
           role="radio"
@@ -109,7 +109,7 @@ function SubjectGroup({
           disabled={disabled}
           onClick={() => onSelect(node)}
           className={cn(
-            "-ml-2 flex min-w-0 items-start gap-3 rounded-lg px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+            "-ml-2 flex min-w-0 items-start gap-2.5 rounded-lg px-2 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
             parentActive ? "bg-accent/40" : "hover:bg-secondary/30",
           )}
         >
@@ -122,7 +122,7 @@ function SubjectGroup({
             </span>
             <span
               className={cn(
-                "mt-1 block truncate text-[11px]",
+                "mt-0.5 block truncate text-[10px]",
                 selectedChild ? "text-primary" : "text-muted-foreground",
               )}
             >
@@ -130,7 +130,7 @@ function SubjectGroup({
             </span>
           </span>
         </button>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
           {node.children.map((child) => (
             <SubjectTile
               key={child.subject_id}
@@ -146,70 +146,43 @@ function SubjectGroup({
   );
 }
 
-function SubjectLeaf({
-  node,
-  active,
-  disabled,
-  onSelect,
-}: {
-  node: LearnerSubjectNode;
-  active: boolean;
-  disabled: boolean;
-  onSelect: (node: LearnerSubjectNode) => void;
-}) {
-  return (
-    <div className="border-b border-border/60 last:border-b-0">
-      <button
-        type="button"
-        role="radio"
-        aria-checked={active}
-        disabled={disabled}
-        onClick={() => onSelect(node)}
-        className={cn(
-          "-ml-2 flex min-h-11 w-[calc(100%+8px)] items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
-          active ? "bg-accent/40" : "hover:bg-secondary/30",
-        )}
-      >
-        <SelectionMark active={active} />
-        <span className="truncate text-[14px] font-semibold text-foreground">
-          {learnerSubjectLabel(node)}
-        </span>
-      </button>
-    </div>
-  );
-}
-
 export function SubjectTreePicker({
   nodes,
   selectedId,
   disabled = false,
   onSelect,
 }: SubjectTreePickerProps) {
+  const groups = nodes.filter((node) => node.children.length > 0);
+  const leaves = nodes.filter((node) => node.children.length === 0);
+
   return (
     <div
       role="radiogroup"
       aria-label="选择科目"
-      className="mt-4 border-t border-border/60"
+      className="mt-3 border-t border-border/60"
     >
-      {nodes.map((node) =>
-        node.children.length > 0 ? (
-          <SubjectGroup
-            key={node.subject_id}
-            node={node}
-            selectedId={selectedId}
-            disabled={disabled}
-            onSelect={onSelect}
-          />
-        ) : (
-          <SubjectLeaf
+      {groups.map((node) => (
+        <SubjectGroup
+          key={node.subject_id}
+          node={node}
+          selectedId={selectedId}
+          disabled={disabled}
+          onSelect={onSelect}
+        />
+      ))}
+      {leaves.length > 0 ? (
+        <div className="grid gap-2 py-3 sm:grid-cols-2">
+          {leaves.map((node) => (
+            <SubjectTile
             key={node.subject_id}
             node={node}
             active={node.subject_id === selectedId}
             disabled={disabled}
             onSelect={onSelect}
           />
-        ),
-      )}
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
