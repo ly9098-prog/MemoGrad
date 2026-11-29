@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   ArrowRight,
   CalendarClock,
@@ -9,36 +9,41 @@ import {
   Target,
 } from "lucide-react";
 import type {
-  WrongQuestionItem,
   WrongQuestionStats,
   WrongQuestionTaskFlowGroup,
 } from "@/lib/api/learner-types";
 import {
-  groupWrongItemsBySubject,
+  WRONG_REVIEW_MAX_QUESTIONS,
   WRONG_QUESTION_GROUP_META,
 } from "@/lib/learner/mistakes";
 import { Button } from "@/components/ui/button";
-import { CustomSelect } from "@/components/ui/custom-select";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { LearnerSurface } from "../ui/learner-ui";
+
+const REVIEW_COUNT_OPTIONS = [10, 20, 30, "all"] as const;
+type ReviewCountOption = (typeof REVIEW_COUNT_OPTIONS)[number];
 
 export function MistakesOverview({
   stats,
   groups,
+  dueCount,
   loading,
+  reviewLoading,
   onStartReview,
   onSelectGroup,
 }: {
   stats: WrongQuestionStats | undefined;
   groups: WrongQuestionTaskFlowGroup[];
+  dueCount: number;
   loading: boolean;
-  onStartReview: (items: WrongQuestionItem[]) => void;
+  reviewLoading: boolean;
+  onStartReview: (count: number | "all") => void;
   onSelectGroup: (groupKey: string) => void;
 }) {
   const total = stats?.total ?? 0;
   const unmastered = stats?.unmastered ?? 0;
   const mastered = stats?.mastered ?? 0;
-  const due = stats?.today_due_count ?? 0;
+  const due = dueCount;
   const highFrequency = stats?.high_frequency_count ?? 0;
   const masteryPercent =
     total > 0
@@ -46,26 +51,19 @@ export function MistakesOverview({
       : 0;
   const reviewing =
     groups.find((group) => group.key === "to_consolidate")?.total ?? 0;
-  const todayItems = useMemo(
-    () => groups.find((group) => group.key === "today_due")?.items ?? [],
-    [groups],
+  const [reviewCount, setReviewCount] = useState<ReviewCountOption>(10);
+  const effectiveReviewCount = Math.min(
+    due,
+    reviewCount === "all" ? WRONG_REVIEW_MAX_QUESTIONS : reviewCount,
   );
-  const subjectGroups = useMemo(
-    () => groupWrongItemsBySubject(todayItems),
-    [todayItems],
-  );
-  const reviewGroups = useMemo(
-    () => subjectGroups.filter((group) => group.subjectId > 0),
-    [subjectGroups],
-  );
-  const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
-  const activeGroup =
-    reviewGroups.find(
-      (group) => String(group.subjectId) === selectedSubject,
-    ) ??
-    reviewGroups[0] ??
-    null;
-  const reviewCount = activeGroup?.items.length ?? 0;
+  const reviewCapped = due > WRONG_REVIEW_MAX_QUESTIONS;
+  const canReview = due > 0 && !loading && !reviewLoading;
+  const reviewActionLabel =
+    reviewCount === "all"
+      ? reviewCapped
+        ? `开始复习 · 前 ${WRONG_REVIEW_MAX_QUESTIONS} 题`
+        : `开始复习 · 全部 ${effectiveReviewCount} 题`
+      : `开始复习 · ${effectiveReviewCount} 题`;
 
   return (
     <LearnerSurface className="p-5">
@@ -186,40 +184,54 @@ export function MistakesOverview({
         )}
       </div>
 
-      <div className="mt-4 flex min-h-9 items-center justify-between gap-3">
-        <span className="text-[11px] text-muted-foreground">按科目复习</span>
-        {reviewGroups.length > 0 ? (
-          <CustomSelect
-            className="h-9 w-[150px] text-xs"
-            value={activeGroup ? String(activeGroup.subjectId) : ""}
-            onChange={setSelectedSubject}
-            options={reviewGroups.map((group) => ({
-              value: String(group.subjectId),
-              label: group.subjectName,
-              suffix: `${group.items.length} 题`,
-            }))}
-            placeholder="选择科目"
-            clearable={false}
-            aria-label="选择今日复习科目"
-          />
-        ) : (
-          <span className="inline-flex h-9 items-center text-[11px] text-muted-foreground">
-            暂无到期
+      <div className="mt-4 border-t border-border/60 pt-4">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[11px] font-medium text-muted-foreground">
+            复习题数
+          </p>
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            共 {due} 题到期
           </span>
-        )}
+        </div>
+        <div
+          role="group"
+          aria-label="选择复习题数"
+          className="mt-2 grid grid-cols-4 gap-1 rounded-lg bg-secondary/35 p-1"
+        >
+          {REVIEW_COUNT_OPTIONS.map((option) => {
+            const active = reviewCount === option;
+            return (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setReviewCount(option)}
+                className={`min-h-8 rounded-md text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  active
+                    ? "bg-card text-primary shadow-[0_1px_2px_rgba(37,99,138,0.12)]"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {option === "all" ? "全部" : option}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <Button
         type="button"
-        className="mt-4 w-full"
-        onClick={() => {
-          if (activeGroup) onStartReview(activeGroup.items);
-        }}
-        disabled={loading || reviewCount === 0}
+        className="mt-3 w-full"
+        onClick={() => onStartReview(reviewCount)}
+        disabled={!canReview}
       >
         <CalendarClock className="h-4 w-4" aria-hidden="true" />
-        {reviewCount > 0 ? `复习今日到期 · 先做 ${reviewCount} 题` : "今日暂无到期"}
-        {reviewCount > 0 ? (
+        {reviewLoading
+          ? "正在准备复习…"
+          : due > 0
+            ? reviewActionLabel
+            : "今日暂无到期"}
+        {canReview ? (
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         ) : null}
       </Button>
