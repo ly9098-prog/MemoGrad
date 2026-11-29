@@ -68,7 +68,7 @@ test('ensure missing or stale data requests background without source-change ref
     }
     f.page._buildAiDiagnosisSourceSignature = () => assert.fail('unexpected signature')
     f.page._requestAiDiagnosis = function (options) {
-      assert.equal(this, f.page); assert.deepEqual(plain(options), { background: true, refresh: false }); return 'request'
+      assert.equal(this, f.page); assert.deepEqual(plain(options), { background: true, refresh: false, automatic: false }); return 'request'
     }
     assert.equal(await f.page.ensureAiDiagnosis({ background: true }), 'request')
   }
@@ -83,7 +83,7 @@ test('ensure source-signature mismatch preserves refresh-on-change/cooldown shor
     f.aiCache.restore = function (user) { assert.equal(this, f.aiCache); assert.equal(user, 'user'); return { signature: 'old' } }
     f.aiCache.canRefresh = function (time) { assert.equal(this, f.aiCache); assert.equal(time, 12); assert.equal(refreshOnChange, false); return canRefresh }
     f.page._requestAiDiagnosis = options => {
-      assert.deepEqual(plain(options), { background: true, refresh: true }); return 'refresh'
+      assert.deepEqual(plain(options), { background: true, refresh: true, automatic: refreshOnChange }); return 'refresh'
     }
     assert.equal(await f.page.ensureAiDiagnosis({ background: true, refreshOnChange }), refreshOnChange || canRefresh ? 'refresh' : old)
   }
@@ -220,6 +220,19 @@ test('manual default does not start analysis when stats finish loading', async (
   f.page._aiStatsLoaded = true; f.page.data.stats = { total: 8 }
   f.api.get = () => assert.fail('manual mode must not invoke AI on entry')
   assert.equal(await f.page._checkAiDiagnosis(), null)
+})
+
+test('manual mode resumes user jobs but never resumes a disabled automatic job', async () => {
+  for (const automatic of [false, true]) {
+    const f = fixture(), cached = { summary: '生成中', status: 'pending' }
+    f.page._aiStatsLoaded = true; f.page.data.stats = { total: 2 }
+    f.page.data.aiDiagnosis = cached; f.page.data.autoAiInsightEnabled = false
+    f.page._aiDiagnosisAutomatic = automatic; f.page._aiDiagnosisResumePending = true
+    let requests = 0
+    f.page._requestAiDiagnosis = options => { requests++; assert.equal(options.pollOnly, true); return 'resumed' }
+    assert.equal(await f.page._checkAiDiagnosis(), automatic ? cached : 'resumed')
+    assert.equal(requests, automatic ? 0 : 1)
+  }
 })
 
 test('a temporary poll network failure automatically recovers without resubmitting generation', async () => {
@@ -387,4 +400,17 @@ test('feedback keeps cancellation/fallback type, API receiver and success toast 
   }
   await f.page.onAiFeedback()
   assert.equal(f.calls.at(-1)[1].title, '反馈提交失败，请稍后重试')
+})
+
+
+test('re-enabling auto resumes a fresh pending job instead of treating its summary as completed cache', async () => {
+  const f = fixture(), pending = { summary: '即时洞察', status: 'pending', generated: false }
+  f.page._aiStatsLoaded = true; f.page.data.stats = { total: 2 }
+  f.page.data.aiDiagnosis = pending; f.page._aiDiagnosisAutomatic = true
+  let queries = []
+  f.api.get = async (_, query) => { queries.push(plain(query)); return { summary: '完整洞察', status: 'ready', generated: true } }
+  await f.page.ensureAiDiagnosis({ background: true, refreshOnChange: true })
+  assert.deepEqual(queries, [{ poll_only: true }])
+  assert.equal(f.page._aiDiagnosisAutomatic, true)
+  assert.equal(f.page.data.aiDiagnosis.summary, '完整洞察')
 })

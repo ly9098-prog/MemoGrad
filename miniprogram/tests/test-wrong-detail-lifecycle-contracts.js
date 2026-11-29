@@ -29,7 +29,6 @@ function setup() {
 function availabilitySetup() {
   const f = setup()
   f.page._initAiAvailabilityState()
-  f.page._showBottomActions = () => {}
   f.page._refreshAiAvailability = function (options) {
     return f.definition._refreshAiAvailability.call(this, options)
   }
@@ -113,13 +112,12 @@ test('state initialization preserves exact private assignments, null prototypes 
   assert.deepEqual(f.guardCalls, [['page', 'wrong-detail']])
   const expected = {
     _alive: true, _aiRequestId: 0, _currentWqId: null, _aiGenerationMarker: '',
-    _switching: false, _navigationSeq: 0, _aiSwipeStart: null,
+    _switching: false, _navigationSeq: 0,
     _contentTransitionStartedAt: 0, _contentTransitionDirection: '',
     _teacherRequestSeq: 0, _diagnosisRequestSeq: 0,
     _wqCache: {}, _switchMaskTimer: null,
     _contentTransitionTimer: null, _switchWatchdogTimer: null,
     _masterUndoTimer: null, _masterAdvanceTimer: null, _removeBackTimer: null,
-    _bottomActionsTimer: null, _bottomActionsLastActiveAt: 0,
     _masterUndoInFlight: false, _pendingMasterUndo: null,
   }
   for (const [key, value] of Object.entries(expected)) assert.deepEqual(plain(f.page[key]), value, key)
@@ -153,7 +151,6 @@ test('invalid option ids patch only the original three fields and stop', () => {
     const f = setup()
     f.page._resolveQuestionIds = () => assert.fail('unexpected navigation resolution')
     f.page.loadData = () => assert.fail('unexpected load')
-    f.page._showBottomActions = () => assert.fail('unexpected show')
     assert.equal(f.page._initWrongDetailFromOptions({ id }), undefined)
     assert.deepEqual(plain(f.calls), [['setData', {
       loading: false, errorText: '错题ID无效', wq: null,
@@ -176,12 +173,11 @@ test('valid options preserve ids identity, index fallback and nonawaited load-be
       f.calls.push(['load', id])
       return new Promise(() => {})
     }
-    f.page._showBottomActions = function () { assert.equal(this, f.page); f.calls.push(['show']) }
     assert.equal(f.page._initWrongDetailFromOptions(options), undefined)
     assert.equal(f.page.data.questionIds, ids)
     assert.deepEqual(plain(f.calls), [
-      ['setData', { questionIds: ids, currentIdx: Math.max(0, ids.indexOf(12)), totalQuestions: ids.length }],
-      ['load', 12], ['show'],
+      ['setData', { blindTestMode: false, blindRevealed: false, questionIds: ids, currentIdx: Math.max(0, ids.indexOf(12)), totalQuestions: ids.length }],
+      ['load', 12],
     ])
   }
 })
@@ -190,7 +186,6 @@ test('option loading synchronous error prevents the subsequent bottom-action hoo
   const f = setup(), error = new Error('load')
   f.page._resolveQuestionIds = () => [12]
   f.page.loadData = () => { throw error }
-  f.page._showBottomActions = () => assert.fail('unexpected show')
   assert.throws(() => f.page._initWrongDetailFromOptions({ id: '12' }), value => value === error)
   assert.equal(f.page.data.currentIdx, 0)
 })
@@ -229,65 +224,14 @@ test('navigation storage errors and malformed/missing/current-id-free records fa
   assert.deepEqual(plain(f.page._resolveQuestionIds(undefined, 12)), [12])
 })
 
-test('visibility/interaction hooks preserve their original alive and question guards', () => {
+test('fixed tabbar visibility needs no scroll handlers or idle timers', () => {
   const f = setup()
-  f.page._showBottomActions = function () { assert.equal(this, f.page); f.calls.push(['show']) }
-  f.page._clearBottomActionsTimer = function () { assert.equal(this, f.page); f.calls.push(['clear']) }
-  f.page._alive = false; f.page.onShow()
-  f.page._alive = true; f.page.data.wq = null; f.page.onShow()
-  f.page.data.wq = {}; f.page.onShow()
-  f.page._alive = false
-  f.page.onHide(); f.page.onPageScroll(); f.page.onPageInteraction()
-  assert.deepEqual(f.calls, [['show'], ['clear'], ['show'], ['show']])
-})
-
-test('bottom-action timer clear uses original truthy handle guard and nulls after clear', () => {
-  const f = setup()
-  f.page._bottomActionsTimer = 0
-  assert.equal(f.page._clearBottomActionsTimer(), undefined)
-  assert.equal(f.page._bottomActionsTimer, 0)
-  f.page._bottomActionsTimer = 99
-  f.context.clearTimeout = id => { assert.equal(f.page._bottomActionsTimer, 99); f.calls.push(['clear', id]) }
-  f.page._clearBottomActionsTimer()
-  assert.equal(f.page._bottomActionsTimer, null)
-  assert.deepEqual(f.calls, [['clear', 99]])
-})
-
-test('bottom-action scheduling waits three idle seconds and reuses one timer', () => {
-  const f = setup(), page = f.page
-  page.data.bottomActionsVisible = false
-  page._showBottomActions()
-  const first = page._bottomActionsTimer
-  assert.equal(page._bottomActionsLastActiveAt, 10000)
-  assert.equal(f.timers.get(first).ms, 3000)
-  f.now(12000); page._showBottomActions()
-  assert.equal(page._bottomActionsTimer, first)
-  f.now(13000); f.fire(first)
-  const second = page._bottomActionsTimer
-  assert.equal(f.timers.get(second).ms, 2000)
-  assert.equal(page.data.bottomActionsVisible, true)
-  f.now(15000); f.fire(second)
-  assert.equal(page._bottomActionsTimer, null)
-  assert.equal(page.data.bottomActionsVisible, false)
-  assert.deepEqual(plain(f.calls.filter(call => call[0] === 'setData')), [
-    ['setData', { bottomActionsVisible: true }], ['setData', { bottomActionsVisible: false }],
-  ])
-})
-
-test('bottom-action alive guards and already-hidden expiry avoid extra writes', () => {
-  const f = setup(), page = f.page
-  page._alive = false; page._showBottomActions(); page._scheduleBottomActionsAutoHide()
+  f.page.onShow(); f.page.onHide()
+  assert.equal(f.page.onPageScroll, undefined)
+  assert.equal(f.page.onPageInteraction, undefined)
+  assert.equal(f.page._showBottomActions, undefined)
   assert.equal(f.timers.size, 0)
-  page._alive = true; page._bottomActionsLastActiveAt = 10000
-  page._scheduleBottomActionsAutoHide()
-  const first = page._bottomActionsTimer
-  page._alive = false; f.fire(first)
-  assert.equal(page._bottomActionsTimer, null)
-  assert.equal(f.timers.size, 0)
-  page._alive = true; page.data.bottomActionsVisible = false
-  page._scheduleBottomActionsAutoHide()
-  f.now(13000); f.fire(page._bottomActionsTimer)
-  assert.deepEqual(f.calls.filter(call => call[0] === 'setData'), [])
+  assert.equal(f.page.data.bottomActionsVisible, undefined)
 })
 
 test('unload invalidates sequences before ordered timer hooks and cache/guard cleanup', () => {
@@ -297,18 +241,11 @@ test('unload invalidates sequences before ordered timer hooks and cache/guard cl
   fields.forEach((name, i) => { page[name] = 20 + i })
   const cache = { retained: true }
   page._wqCache = cache
-  page._clearBottomActionsTimer = function () {
-    assert.equal(this, page)
-    assert.equal(page._alive, false); assert.equal(page._aiRequestId, 8)
-    assert.equal(page._teacherRequestSeq, 5); assert.equal(page._diagnosisRequestSeq, 7)
-    assert.equal(page._wqCache, cache)
-    f.calls.push(['bottom'])
-  }
   page._clearMasterUndo = function () {
     assert.equal(this, page); assert.equal(page._wqCache, cache); f.calls.push(['undo'])
   }
   assert.equal(page.onUnload(), undefined)
-  assert.deepEqual(f.calls, [['clear', 20], ['clear', 21], ['clear', 22], ['clear', 23], ['bottom'], ['undo']])
+  assert.deepEqual(f.calls, [['clear', 20], ['clear', 21], ['clear', 22], ['clear', 23], ['undo']])
   fields.forEach(name => assert.equal(page[name], null))
   for (const name of ['_wqCache', '_teacherCache', '_teacherInflight']) {
     assert.equal(page[name], null)
@@ -320,8 +257,7 @@ test('unload invalidates sequences before ordered timer hooks and cache/guard cl
 
 test('unload hook error preserves partial cleanup and original error propagation', () => {
   const f = setup(), error = new Error('clear'), cache = f.page._wqCache
-  f.page._clearBottomActionsTimer = () => { throw error }
-  f.page._clearMasterUndo = () => assert.fail('must stop after hook failure')
+  f.page._clearMasterUndo = () => { throw error }
   assert.throws(() => f.page.onUnload(), value => value === error)
   assert.equal(f.page._alive, false)
   assert.equal(f.page._wqCache, cache)

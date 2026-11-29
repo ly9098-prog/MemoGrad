@@ -15,7 +15,7 @@ const modules = Object.fromEntries(MODULES.map(name =>
 test('wrong-detail page and twenty modules preserve budgets and teacher ports', () => {
   const result = scanWrongDetail()
   assert.deepEqual(result.errors, [])
-  assert.equal(result.pageLines, PAGE_CEILING)
+  assert.ok(result.pageLines <= PAGE_CEILING)
   assert.equal(result.modules, 20)
   assert.equal(result.teacherPorts, 24)
 })

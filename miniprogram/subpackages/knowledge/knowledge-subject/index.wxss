@@ -1233,9 +1233,9 @@ to{transform:translate3d(0,0,0);opacity:1;}
 .theme-clear[disabled]{visibility:hidden;}
 .graph-card-head{min-height:76px;box-sizing:border-box;}
 .graph-card-copy{display:flex;min-height:56px;flex-direction:column;justify-content:center;}
-.graph-card-title{display:-webkit-box;height:2.8em;max-height:2.8em;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:max(30rpx,14px);line-height:1.4;}
-.graph-card-copy .graph-count{overflow:hidden;font-size:max(24rpx,12px);white-space:nowrap;text-overflow:ellipsis;}
-.graph-back-hidden{visibility:hidden;pointer-events:none;}
+.graph-card-title{display:-webkit-box;height:auto;max-height:2.8em;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:max(30rpx,14px);line-height:1.4;}
+.graph-card-copy .graph-count{margin-top:6rpx;overflow:hidden;font-size:max(24rpx,12px);white-space:nowrap;text-overflow:ellipsis;}
+.graph-back-hidden{display:none;pointer-events:none;}
 .atlas-shell.page-reveal,.page-entered .atlas-shell.page-reveal{transform:none;transition:opacity .18s ease-out;transition-delay:0s;}
 .search-symbol,.clear-symbol,.current-scope-icon,.graph-back-chevron,.theme-more-arrow,.theme-sheet-item-arrow,.index-search-close-symbol,.index-inline-clear-symbol{display:block;width:20px;height:20px;flex:0 0 20px;border:0;transform:none;}
 .theme-card-mark{display:block;width:18px;height:18px;flex:0 0 18px;}

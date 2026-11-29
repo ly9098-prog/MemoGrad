@@ -171,7 +171,7 @@
 <view wx:if="{{item.indexExpanded}}" class="index-child-stem" style="left: {{item.indexChildStemLeft}}rpx;"></view>
 </view>
 <view class="index-row-main" style="padding-left: {{item.indexIndent}}rpx;">
-<text wx:if="{{item.indexNumber}}" class="index-node-number" style="width: max({{item.indexNumberWidth}}rpx, {{item.indexNumberWidth / 2}}px);">{{item.indexNumber}}</text>
+<text wx:if="{{item.indexNumber}}" class="index-node-number" style="width: max({{item.depth === 0 ? 52 : item.indexNumberWidth}}rpx, {{item.depth === 0 ? 26 : item.indexNumberWidth / 2}}px);">{{item.indexNumber}}</text>
 <view class="index-row-copy">
 <text class="index-node-name">{{item.name}}</text>
 <text class="index-chapter-meta" wx:if="{{item.indexChapterMeta}}">{{item.indexChapterMeta}}</text>

@@ -1,7 +1,7 @@
 <page-meta page-style="{{!loading && list.length === 0 ? 'height: 100vh; overflow: hidden;' : ''}}" />
 <premium-nav title="错题本" variant="light" bind:back="goBack" />
-<submit-confirm id="actionConfirm" />
-<app-dialog id="appDialog"></app-dialog>
+<submit-confirm id="actionConfirm" theme="mint" />
+<app-dialog id="appDialog" theme="mint"></app-dialog>
 <view class="page {{contentEntered ? 'route-enter-opacity' : ''}} {{batchMode ? 'page-batch-padding' : ''}} {{!loading && list.length === 0 && !showFilter && filterCount === 0 && !listError ? 'page-empty' : ''}}" bindtouchstart="onPageInteraction">
 <view wx:if="{{guestMode}}" class="guest-empty-state">
 <wrong-book-empty title="登录后显示你的错题" description="游客体验不会写入错题本。" secondary-description="请从首页顶部进入登录。" />
@@ -25,21 +25,21 @@
 <view
           class="top-action {{showFilter || filterCount > 0 ? 'active' : ''}}"
           hover-class="top-action-pressed"
-          bindtap="toggleFilter"
+          bindtap="toggleFilter" aria-role="button" aria-label="筛选错题" aria-expanded="{{showFilter}}"
         >
-<text>筛选</text>
+<image class="top-action-icon" src="/assets/icons/wrong-book/sliders.svg" aria-hidden="true" /><text>筛选</text>
 <text class="action-count" wx:if="{{filterCount > 0}}">{{filterCount}}</text>
 </view>
 <view
-          class="top-action manage"
+          class="top-action manage icon-only" aria-role="button" aria-label="批量选择错题"
           hover-class="top-action-pressed"
           bindtap="toggleBatchMode"
-        >选择</view>
+        ><image class="top-action-icon" src="/assets/icons/wrong-book/square-check.svg" aria-hidden="true" /></view>
 <view
-          class="top-action {{exportAvailable ? '' : 'export-unavailable'}}"
+          class="top-action icon-only {{exportAvailable ? '' : 'export-unavailable'}}"
           hover-class="{{exportAvailable ? 'top-action-pressed' : 'none'}}"
-          bindtap="onViewExportRecords"
-        >{{exportAvailable ? '导出记录' : '导出不可用'}}</view>
+          bindtap="onViewExportRecords" aria-role="button" aria-label="{{exportAvailable ? '查看导出记录' : '导出不可用'}}" aria-disabled="{{!exportAvailable}}"
+        ><image class="top-action-icon" src="/assets/icons/wrong-book/download.svg" aria-hidden="true" /></view>
 </view>
 </block>
 <block wx:else>
@@ -51,86 +51,22 @@
 </view>
 <question-filter-panel wx:if="{{showFilter}}" subjects="{{subjects}}" subjects-loading="{{subjectsLoading}}" subjects-error="{{subjectsError}}" subject-id="{{selectedSubjectId || 0}}" error-types="{{errorTypes}}" error-type="{{selectedErrorType}}" topic="{{selectedTopic}}" preset="{{selectedDatePreset}}" date-from="{{dateFrom}}" date-to="{{dateTo}}" bind:subjectchange="selectSubject" bind:errorchange="selectErrorType" bind:datechange="onDateFilterChange" bind:cleartopic="clearTopic" bind:reset="resetFilters" bind:retrysubjects="loadSubjects" />
 <view class="overview-card">
-<view class="overview-item">
-<view class="overview-icon book"><image class="overview-icon-image" src="/assets/icons/wrong-book/notebook-text.svg" mode="aspectFit" /></view>
-<view class="overview-text">
-<text class="overview-label">累计错题</text>
-<view class="overview-number-line"><text class="overview-value">{{stats.total || 0}}</text><text class="overview-suffix">题</text></view>
+<view class="overview-stats">
+<view class="overview-item"><text class="overview-label">累计错题</text><text class="overview-value">{{stats.total || 0}}</text></view>
+<view class="overview-item mastered"><text class="overview-label">已经掌握</text><text class="overview-value">{{masteredCount}}</text></view>
+<view class="overview-item repeat"><text class="overview-label">高频错题</text><text class="overview-value">{{highFrequencyCount}}</text></view>
 </view>
-</view>
-<view class="overview-divider"></view>
-<view class="overview-item">
-<view class="overview-icon mastered"><image class="overview-icon-image" src="/assets/icons/wrong-book/badge-check.svg" mode="aspectFit" /></view>
-<view class="overview-text">
-<text class="overview-label">已经掌握</text>
-<view class="overview-number-line"><text class="overview-value">{{masteredCount}}</text><text class="overview-suffix">题</text></view>
-</view>
-</view>
-<view class="overview-divider"></view>
-<view class="overview-item">
-<view class="overview-icon repeat"><image class="overview-icon-image" src="/assets/icons/wrong-book/chart-increasing.svg" mode="aspectFit" /></view>
-<view class="overview-text">
-<text class="overview-label">高频错题</text>
-<view class="overview-number-line"><text class="overview-value">{{highFrequencyCount}}</text><text class="overview-suffix">题</text></view>
-</view>
-</view>
+<view class="overview-progress" aria-role="progressbar" aria-label="已掌握错题占比" aria-valuemin="0" aria-valuemax="{{stats.total || 0}}" aria-valuenow="{{masteredCount}}"><view class="overview-progress-fill" style="width:{{stats.total > 0 ? (masteredCount >= stats.total ? 100 : masteredCount * 100 / stats.total) : 0}}%;"></view></view>
+<view class="overview-mode" hidden="{{batchMode}}"><wrong-review-mode id="wrongBookMode" compact="{{true}}" hidden="{{batchMode}}" /></view>
 </view>
 <view class="insight-card {{aiInsightExpanded ? 'expanded' : ''}} {{aiDiagnosisLoading && !aiDiagnosis ? 'insight-loading' : ''}} {{aiDiagnosisRefreshing ? 'insight-refreshing' : ''}}" wx:if="{{stats.total > 0}}">
-<view class="insight-mode-strip">
-<view class="insight-mode-copy">
-<view class="insight-mode-orbit"><view class="insight-mode-orbit-dot"></view></view>
-<view class="insight-mode-texts">
-<text class="insight-mode-title">自动 AI 洞察</text>
-<text class="insight-mode-desc">{{autoAiInsightEnabled ? '进入页面后自动生成' : '仅在点击后生成'}}</text>
-</view>
-</view>
-<view
-        class="ai-auto-control {{autoAiInsightEnabled ? 'enabled' : ''}} {{aiAutoSwitchPulse ? 'pulse' : ''}}"
-        catchtap="toggleAiAutoAnalysis"
-        hover-class="ai-auto-control-pressed"
-        role="switch"
-        aria-label="自动生成 AI 洞察"
-        aria-checked="{{autoAiInsightEnabled}}"
-      >
-<text class="ai-auto-mode-label">{{autoAiInsightEnabled ? '自动' : '手动'}}</text>
-<view class="ai-auto-switch">
-<view class="ai-auto-switch-glow"></view>
-<view class="ai-auto-thumb"><text>✦</text></view>
-</view>
-</view>
-</view>
-<block wx:if="{{aiDiagnosisLoading && !aiDiagnosis}}">
-<view class="insight-skeleton">
-<view class="insight-skeleton-icon"></view>
-<view class="insight-skeleton-body">
-<view class="insight-skeleton-row short"></view>
-<view class="insight-skeleton-row long"></view>
-<view class="insight-skeleton-row medium"></view>
-</view>
-<view class="insight-skeleton-chevron"></view>
-</view>
-</block>
-<block wx:else>
-<view class="insight-main" bindtap="toggleAiInsight" hover-class="insight-main-pressed">
-<view class="insight-icon">
-<image class="insight-icon-image" src="/assets/icons/wrong-book/ai-insight.png" mode="aspectFit" />
-</view>
+<view class="insight-main" bindtap="toggleAiInsight" hover-class="insight-main-pressed" aria-role="button" aria-expanded="{{aiInsightExpanded}}" aria-label="{{aiDiagnosis ? '查看 AI 洞察' : '生成 AI 洞察'}}">
+<view class="insight-icon"><image class="insight-icon-image" src="/assets/icons/home-actions/sparkles.svg" aria-hidden="true" /></view>
 <view class="insight-content">
-<view class="insight-head">
-<view class="insight-title-row">
-<text class="insight-title">AI 洞察</text>
-<text class="insight-state" wx:if="{{aiDiagnosisCacheTimeLabel}}">{{aiDiagnosis.generated === false ? '数据洞察' : aiDiagnosisCacheTimeLabel}}</text>
+<view class="insight-title-row"><text class="insight-title">AI 洞察</text><button class="ai-auto-control" catchtap="toggleAiAutoAnalysis" hover-class="ai-auto-control-pressed" aria-role="switch" aria-label="自动生成 AI 洞察" aria-checked="{{autoAiInsightEnabled}}">{{autoAiInsightEnabled ? '自动' : '手动'}}</button><text class="insight-state" wx:if="{{aiDiagnosisCacheTimeLabel}}">{{aiDiagnosis.generated === false ? '数据洞察' : aiDiagnosisCacheTimeLabel}}</text></view>
+<text class="insight-summary" aria-live="polite">{{aiDiagnosisLoading || aiDiagnosisRefreshing ? (aiDiagnosis ? '正在更新，保留当前洞察' : '正在分析错题记录…') : (aiDiagnosisError ? '生成暂未完成，可点击重试' : (aiDiagnosis ? aiInsightText : (autoAiInsightEnabled ? '自动整理近期错题薄弱点' : '点击生成最近错题薄弱点诊断')))}}</text>
 </view>
-<view
-            class="insight-refresh {{aiDiagnosisRefreshing || aiDiagnosisLoading ? 'disabled' : ''}}"
-            hover-class="insight-refresh-pressed"
-            catchtap="refreshAiDiagnosis"
-          ><text>{{aiDiagnosisRefreshing || aiDiagnosisLoading ? '分析中' : (aiDiagnosis ? '更新' : '生成')}}</text></view>
-</view>
-<text class="insight-summary">{{aiInsightText}}</text>
-<text class="insight-hint">{{aiDiagnosis ? (aiInsightExpanded ? '点击收起' : '点击查看复盘建议') : (autoAiInsightEnabled ? '自动分析已开启' : '点击卡片或“生成”手动分析')}}</text>
-</view>
-<text class="insight-arrow {{aiInsightExpanded ? 'expanded' : ''}}">›</text>
+<button class="insight-refresh" hover-class="insight-refresh-pressed" catchtap="refreshAiDiagnosis" disabled="{{aiDiagnosisRefreshing || aiDiagnosisLoading}}">{{aiDiagnosisRefreshing || aiDiagnosisLoading ? '分析中' : (aiDiagnosis ? '更新' : '生成')}}</button>
 </view>
 <view class="insight-detail" wx:if="{{aiInsightExpanded}}" catchtap="noop">
 <view class="insight-detail-divider"></view>
@@ -174,7 +110,6 @@
 <text class="insight-detail-note">仅基于错题记录生成</text>
 </view>
 </view>
-</block>
 </view>
 <view wx:if="{{loading && list.length === 0}}" class="loading-wrap">
 <loading-lottie text="正在整理错题任务..." size="large" />
@@ -190,82 +125,12 @@
 <button class="filter-result-action" bindtap="resetFilters" hover-class="date-control-pressed">重置筛选</button>
 </view>
 <wrong-book-empty wx:elif="{{!loading && list.length === 0}}" />
-<view class="task-flow" wx:if="{{list.length > 0 && activeView === 'task'}}">
-<view class="section-title-row">
-<view>
-<text class="section-title">错题任务流</text>
-<text class="section-subtitle">按复习优先级自动整理，不再翻找整本错题</text>
-</view>
-<view class="select-all" wx:if="{{batchMode}}" bindtap="toggleSelectAll">
-<text class="select-all-box {{allVisibleSelected ? 'selected' : ''}}">{{allVisibleSelected ? '✓' : ''}}</text>
-<text>{{allVisibleSelected ? '取消全选' : '全选'}}</text>
-</view>
-</view>
-<view
-      wx:for="{{taskGroups}}"
-      wx:key="key"
-      wx:for-item="group"
-      class="task-group tone-{{group.tone}}"
-    >
-<view class="group-head">
-<view class="group-title-wrap">
-<view class="group-badge">{{group.icon}}</view>
-<view>
-<view class="group-title-line">
-<text class="group-title">{{group.title}}</text>
-<text class="group-count">{{group.total}}</text>
-</view>
-<text class="group-desc">{{group.desc}}</text>
-</view>
-</view>
-<text class="group-more" bindtap="openAllQuestions">查看全部 ›</text>
-</view>
-<view class="group-list">
-<view
-          wx:for="{{group.items}}"
-          wx:key="id"
-          wx:for-item="question"
-          class="question-row {{selectedIdMap[question.id] ? 'selected' : ''}}"
-          hover-class="question-row-pressed"
-          bindtap="onQuestionTap"
-          bindlongpress="onQuestionLongPress"
-          data-id="{{question.id}}"
-        >
-<view
-            class="question-select {{batchMode ? 'batch-visible' : ''}} {{selectedIdMap[question.id] ? 'selected' : ''}}"
-            catchtap="onSelectControlTap"
-            data-id="{{question.id}}"
-          >
-<text wx:if="{{selectedIdMap[question.id]}}">✓</text>
-</view>
-<view class="question-main">
-<view class="question-tags">
-<text class="question-tag subject">{{question._subjectLabel}}</text>
-<text class="question-tag error">{{question._errorTypeLabel}}</text>
-<text class="question-tag due {{question._statusTone}}">{{question._taskStatusLabel}}</text>
-</view>
-<text class="question-title">{{question._cleanText || '题目内容待补充'}}</text>
-<view class="question-meta">
-<text>错 {{question._wrongCount}} 次</text>
-<text class="meta-dot">·</text>
-<text>复习 {{question._reviewCount}} 次</text>
-<text class="meta-dot">·</text>
-<text>{{question._lastErrorLabel}}</text>
-</view>
-</view>
-<view class="question-end" wx:if="{{!batchMode}}">
-<text class="question-end-value">{{question._masteryPercent}}%</text>
-<text class="question-end-label">{{question._isMastered ? '已掌握' : question._masteryPercent >= 40 ? '巩固中' : '待攻克'}}</text>
-<text class="question-chevron">›</text>
-</view>
-</view>
-</view>
-</view>
-<view class="task-flow-foot" wx:if="{{ungroupedCount > 0}}" bindtap="openAllQuestions">
-      还有 {{ungroupedCount}} 道错题未展开，前往“全部错题”查看
-      <text>›</text>
-</view>
-</view>
+<mistake-workflow wx:if="{{list.length > 0 && activeView === 'task'}}" id="mistakeWorkflow"
+  groups="{{taskGroups}}" batch-mode="{{batchMode}}" selected-id-map="{{selectedIdMap}}"
+  all-visible-selected="{{allVisibleSelected}}" launching="{{workflowLaunching}}"
+  bind:select="onQuestionTap" bind:questionlongpress="onQuestionLongPress" bind:selectcontrol="onSelectControlTap"
+  bind:selectall="toggleSelectAll" bind:visiblechange="_syncSelectionState"
+  bind:practice="onWorkflowPractice" bind:viewall="openAllQuestions" />
 <view class="all-view" wx:if="{{list.length > 0 && activeView === 'all'}}">
 <view class="section-title-row all-head">
 <view>

@@ -1,143 +1,9 @@
 <import src="../../../components/ai-teacher-content/content.wxml" />
-<import src="../../../components/ai-teacher-content/actions.wxml" />
-<page-meta page-style="{{diagnosisSheetVisible || teacherSheetVisible ? 'overflow: hidden;' : ''}}"></page-meta>
-<template name="ai-loading-sections">
-<view class="ai-skeleton-section {{index === 0 ? 'is-first' : ''}}" wx:for="{{sections}}" wx:key="*this">
-<view class="skeleton-title-row"><view class="skeleton-index"></view><view class="skeleton-title"></view></view>
-<view class="skeleton-line long"></view>
-<view class="skeleton-line medium"></view>
-<view class="skeleton-line short"></view>
-</view>
-</template>
-<premium-nav
-  title="错题详情"
-  variant="dark"
-  bind:back="goBack"
-/>
-<view wx:if="{{loading}}" class="loading-page">
-<view class="loading-hero-skeleton">
-<view class="loading-hero-line short"></view>
-<view class="loading-hero-line long"></view>
-</view>
-<view class="loading-question-card">
-<view class="loading-chip"></view>
-<view class="loading-line long"></view>
-<view class="loading-line medium"></view>
-<view class="loading-option" wx:for="{{skeletonOptions}}" wx:key="*this"></view>
-</view>
-<view class="loading-ai-card">
-<view class="loading-line short"></view>
-<view class="loading-line long"></view>
-<view class="loading-line medium"></view>
-</view>
-</view>
-<view wx:elif="{{errorText}}" class="error-state">
-<view class="error-mark">!</view>
-<text class="error-kicker">RECORD UNAVAILABLE</text>
-<text class="error-title">暂时无法打开这道错题。</text>
-<text user-select="true" class="error-desc">{{errorText}}，记录可能已被移出错题本。</text>
-<button class="error-primary" bindtap="reloadData">重新加载</button>
-<button class="error-secondary" bindtap="goBack">返回错题本</button>
-</view>
-<view class="page route-enter-opacity" wx:elif="{{!loading && wq}}">
-<view wx:if="{{showSwitchMask}}" class="switch-mask">
-<view class="switch-pill"><view class="switch-dot"></view><text>正在切换题目</text></view>
-</view>
-<view class="detail-meta">
-<view class="detail-meta-row">
-<view class="detail-meta-left">
-<text class="detail-meta-subject">{{subjectLabelText || '综合'}}</text>
-<view class="detail-meta-separator"></view>
-<text class="detail-meta-label">错题复盘</text>
-</view>
-<view class="detail-meta-progress">
-<view class="detail-progress-dots">
-<view
-            wx:for="{{questionIds}}"
-            wx:key="*this"
-            class="detail-progress-dot {{currentIdx > index ? 'is-done' : ''}} {{index === currentIdx ? 'is-current' : ''}}"
-          ></view>
-</view>
-<view class="detail-progress-count">
-<text class="detail-meta-current">{{currentIdx + 1}}</text>
-<text class="detail-meta-slash">/</text>
-<text class="detail-meta-total">{{totalQuestions || 1}}</text>
-</view>
-</view>
-</view>
-</view>
-<view class="detail-switch-content {{contentTransitionClass}}">
-<quiz-runner
-    theme="premium-review"
-    mode="wrong-detail"
-    title="错题复盘"
-    subtitle="{{currentIdx + 1}} / {{totalQuestions}}"
-    subjectName="{{subjectLabelText}}"
-    questions="{{wrongQuestions}}"
-    currentQuestion="{{currentQuestion}}"
-    currentIndex="{{currentIdx}}"
-    totalCount="{{totalQuestions}}"
-    answeredCount="{{totalQuestions}}"
-    progressPercent="{{runnerProgressPercent}}"
-    readonly="{{true}}"
-    showAnswer="{{true}}"
-    showFeedback="{{false}}"
-    submitDisabled="{{true}}"
-    submitText="继续复盘"
-    showSubmitButton="{{false}}"
-    showNavigation="{{false}}"
-    swipeEnabled="{{true}}"
-    swipeThroughOptions="{{true}}"
-    allowSwipeInReadonly="{{true}}"
-    compactReviewMode="{{true}}"
-    externalSwitchAnimation="{{true}}"
-    bind:prev="goPrevWrong"
-    bind:next="goNextWrong"
-    bind:jump="goWrongQuestion"
-  />
-<view class="diagnosis-card {{errorDiagnosis && errorDiagnosis.userConfirmed ? 'is-confirmed' : 'is-pending'}}">
-<view class="diagnosis-summary">
-<view class="diagnosis-symbol {{errorDiagnosis && errorDiagnosis.userConfirmed ? 'confirmed' : ''}}" aria-hidden="true"><image class="diagnosis-symbol-image" src="{{errorDiagnosis && errorDiagnosis.userConfirmed ? '/assets/icons/wrong-detail/badge-check.svg' : '/assets/icons/wrong-detail/circle-question-mark.svg'}}" mode="aspectFit" /></view>
-<view class="diagnosis-content">
-<view class="diagnosis-title-row">
-<text class="diagnosis-title">我的错因</text>
-<text class="diagnosis-status {{errorDiagnosis && errorDiagnosis.userConfirmed ? 'confirmed' : ''}}">{{errorDiagnosis && errorDiagnosis.userConfirmed ? '已确认' : '待记录'}}</text>
-</view>
-<text class="diagnosis-primary">{{errorDiagnosis && errorDiagnosis.userConfirmed ? errorDiagnosis.primaryLabel : '暂未分类'}}</text>
-<view class="diagnosis-secondary" wx:if="{{errorDiagnosis && errorDiagnosis.secondaryLabels.length && errorDiagnosis.userConfirmed}}">
-<text class="diagnosis-chip" wx:for="{{errorDiagnosis.secondaryLabels}}" wx:key="*this">{{item}}</text>
-</view>
-<text class="diagnosis-helper" wx:if="{{!errorDiagnosis || !errorDiagnosis.userConfirmed}}">记录后用于定制后续复盘与复练</text>
-</view>
-<button class="diagnosis-edit-btn" bindtap="openDiagnosisSheet" aria-label="{{errorDiagnosis && errorDiagnosis.userConfirmed ? '修改错因' : '记录错因'}}">
-<text>{{errorDiagnosis && errorDiagnosis.userConfirmed ? '修改' : '记录'}}</text>
-<text class="diagnosis-edit-arrow">›</text>
-</button>
-</view>
-<view class="diagnosis-next-action" wx:if="{{errorDiagnosis && errorDiagnosis.userConfirmed && nextErrorAction}}" bindtap="openNextErrorAction" hover-class="diagnosis-next-action-pressed">
-<view class="diagnosis-next-copy"><text class="diagnosis-next-kicker">NEXT ACTION</text><text class="diagnosis-next-title">{{nextErrorAction.title}}</text><text class="diagnosis-next-reason">{{nextErrorAction.reason}}</text></view>
-<view class="diagnosis-next-cta" aria-label="{{nextErrorAction.actionLabel}}"><image class="diagnosis-next-icon" src="/assets/icons/wrong-detail/circle-arrow-right.svg" mode="aspectFit" aria-hidden="true" /></view>
-</view>
-</view>
-<view class="ai-card" id="ai-card" bindtouchstart="onAiSwipeStart" bindtouchend="onAiSwipeEnd" bindtouchcancel="onAiSwipeCancel">
-<view class="ai-card-head">
-<view class="ai-brand">
-<view class="ai-brand-icon" aria-hidden="true"><image class="ai-brand-icon-image" src="/assets/icons/wrong-detail/ai-review.png" mode="aspectFit" /></view>
-<view class="ai-head-copy">
-<text class="ai-title">AI 复盘</text>
-<text class="ai-subtitle">完整展示错因、补漏重点与复练任务</text>
-</view>
-</view>
-<view class="ai-mark {{aiRegenerating || aiLoading || aiSkeletonVisible ? 'is-loading' : (aiFallback && !aiCards ? 'is-error' : (aiCards && !aiFallback && aiCards.formatError ? 'is-warning' : (aiCards && !aiFallback ? 'is-ready' : '')))}}" aria-live="polite">
-<view class="ai-mark-dot"></view>
-<text wx:if="{{aiRegenerating}}">更新中</text>
-<text wx:elif="{{aiLoading || aiSkeletonVisible}}">生成中</text>
-<text wx:elif="{{aiFallback && !aiCards}}">生成失败</text>
-<text wx:elif="{{aiCards && aiCards.formatError}}">需更新</text>
-<text wx:elif="{{aiCards && !aiFallback}}">已生成</text>
-<text wx:else>AI</text>
-</view>
-</view>
+<page-meta page-style="{{diagnosisSheetVisible || teacherSheetVisible || moreMenuVisible || masterConfirmVisible || unmasterConfirmVisible || removeConfirmVisible ? 'overflow: hidden;' : ''}}" />
+<template name="ai-loading-sections"><view class="ai-skeleton-section" wx:for="{{sections}}" wx:key="*this"><view class="skeleton-title-row"><view class="skeleton-index"></view><view class="skeleton-title"></view></view><view class="skeleton-line long"></view><view class="skeleton-line medium"></view><view class="skeleton-line short"></view></view></template>
+<template name="detail-review"><view class="ai-card" id="ai-card">
+<view class="ai-card-head"><text class="ai-title">AI 复盘与行动</text><text class="ai-section-count" aria-live="polite">{{aiLoading || aiSkeletonVisible || aiRegenerating ? '生成中' : (aiCards && !aiFallback ? ((aiCards.mistakeDiagnosis.raw ? 1 : 0) + (aiCards.knowledgePatch.raw ? 1 : 0) + (aiCards.reviewTask.raw ? 1 : 0)) + ' 项要点' : '待复盘')}}</text></view>
+<view wx:if="{{nextErrorAction}}" class="review-next-action"><view class="review-next-copy"><text class="review-next-label">下一步行动</text><text class="review-next-title">{{nextErrorAction.title}}</text></view><button class="review-next-button" bindtap="openNextErrorAction" disabled="{{showSwitchMask}}" hover-class="ai-control-pressed"><text>{{nextErrorAction.actionLabel}}</text></button></view>
 <view wx:if="{{!aiCards && !aiFallback && (aiSkeletonVisible || aiLoading)}}" class="ai-loading-state">
 <template is="ai-loading-sections" data="{{sections: aiSkeletonSections}}" />
 </view>
@@ -155,15 +21,13 @@
 <view wx:elif="{{aiCards.mistakeDiagnosis.raw}}" class="ai-section diagnosis">
 <view class="ai-section-index">01</view>
 <view class="ai-section-copy">
-<text class="ai-section-kicker">WHY IT HAPPENED</text>
-<text class="ai-section-title">错因诊断</text>
+<text class="ai-section-title">错误诊断</text>
 <view class="ai-section-body"><mp-html wx:if="{{aiCards.mistakeDiagnosis.needsRich}}" content="{{aiCards.mistakeDiagnosis.html}}" class="ai-rich-text" lazy-load set-title="{{false}}" copy-link="{{false}}" /><text user-select="true" wx:else class="ai-text">{{aiCards.mistakeDiagnosis.text}}</text></view>
 </view>
 </view>
 <view class="ai-section knowledge" wx:if="{{aiCards.knowledgePatch.raw}}">
 <view class="ai-section-index">02</view>
 <view class="ai-section-copy">
-<text class="ai-section-kicker">KNOWLEDGE PATCH</text>
 <text class="ai-section-title">补漏重点</text>
 <view class="ai-section-body"><mp-html wx:if="{{aiCards.knowledgePatch.needsRich}}" content="{{aiCards.knowledgePatch.html}}" class="ai-rich-text" lazy-load set-title="{{false}}" copy-link="{{false}}" /><text user-select="true" wx:else class="ai-text">{{aiCards.knowledgePatch.text}}</text></view>
 </view>
@@ -171,7 +35,6 @@
 <view class="ai-section task" wx:if="{{aiCards.reviewTask.raw}}">
 <view class="ai-section-index">03</view>
 <view class="ai-section-copy">
-<text class="ai-section-kicker">NEXT ACTION</text>
 <text class="ai-section-title">复练任务</text>
 <view class="ai-section-body"><mp-html wx:if="{{aiCards.reviewTask.needsRich}}" content="{{aiCards.reviewTask.html}}" class="ai-rich-text" lazy-load set-title="{{false}}" copy-link="{{false}}" /><text user-select="true" wx:else class="ai-text">{{aiCards.reviewTask.text}}</text></view>
 </view>
@@ -211,33 +74,101 @@
 </button>
 </view>
 <text wx:if="{{!aiAvailabilityEnabled && !aiAvailabilityChecking && aiAvailabilityMessage && !aiFallback}}" class="ai-service-unavailable" aria-live="polite">{{aiAvailabilityMessage}}</text>
-<template is="ai-teacher-actions" data="{{aiCards, aiFallback, teacherPrimaryActions, teacherMoreActions, teacherActionsExpanded, teacherLoadingAction, aiLoading, aiRegenerating, aiAvailabilityEnabled, actionHandler: 'run408TeacherAction'}}" />
-<view class="ai-card-decoration" aria-hidden="true">
-<view class="ai-card-wave wave-1"></view>
-<view class="ai-card-wave wave-2"></view>
-<view class="ai-card-wave wave-3"></view>
+</view>
+</template>
+<template name="detail-ask">
+<view class="ask-panel">
+  <view class="panel-heading"><text class="panel-title">AI 针对性追问</text><text class="panel-note">选择方向</text></view>
+  <view class="ai-deep-actions" aria-label="追问方向">
+    <button wx:for="{{teacherPrimaryActions}}" wx:key="action" class="ai-deep-action {{teacherLastAction === item.action ? 'is-active' : ''}} {{teacherLoadingAction === item.action ? 'is-loading' : ''}}" data-action="{{item.action}}" data-inline="{{true}}" bindtap="run408TeacherAction" disabled="{{showSwitchMask || teacherLoadingAction || aiLoading || aiRegenerating || !aiAvailabilityEnabled}}" hover-class="ai-deep-action-pressed" aria-label="{{item.label}}" aria-pressed="{{teacherLastAction === item.action}}"><text>{{item.shortLabel}}</text></button>
+  </view>
+  <view wx:if="{{teacherActionsExpanded}}" class="ai-deep-actions is-extra">
+    <button wx:for="{{teacherMoreActions}}" wx:key="action" class="ai-deep-action secondary {{teacherLastAction === item.action ? 'is-active' : ''}} {{teacherLoadingAction === item.action ? 'is-loading' : ''}}" data-action="{{item.action}}" data-inline="{{true}}" bindtap="run408TeacherAction" disabled="{{showSwitchMask || teacherLoadingAction || aiLoading || aiRegenerating || !aiAvailabilityEnabled}}" hover-class="ai-deep-action-pressed" aria-label="{{item.label}}" aria-pressed="{{teacherLastAction === item.action}}"><text>{{item.shortLabel}}</text></button>
+  </view>
+  <view class="ask-reply" aria-live="polite" aria-busy="{{!!teacherLoadingAction}}">
+    <view wx:if="{{teacherLoadingAction}}" class="ask-reply-loading"><view class="ai-action-loading-spinner" aria-hidden="true"></view><text>正在结合这道题梳理讲解…</text></view>
+    <view wx:elif="{{teacherErrorText}}" class="ask-reply-error"><text class="ask-error-title">讲解暂未完成</text><text user-select="true">{{teacherErrorText}}</text><button wx:if="{{teacherLastAction}}" class="ask-retry" data-action="{{teacherLastAction}}" data-inline="{{true}}" bindtap="run408TeacherAction" disabled="{{showSwitchMask || aiLoading || aiRegenerating || !aiAvailabilityEnabled}}" hover-class="ai-control-pressed">重新尝试</button></view>
+    <block wx:elif="{{teacherResult}}"><template is="ai-teacher-content" data="{{teacherResult, generatedNote: '内容由 AI 生成，仅供学习参考'}}" /><button wx:if="{{teacherResult.fromFallback && teacherLastAction}}" class="ask-retry" data-action="{{teacherLastAction}}" data-inline="{{true}}" bindtap="run408TeacherAction" disabled="{{showSwitchMask || aiLoading || aiRegenerating || !aiAvailabilityEnabled}}" hover-class="ai-control-pressed">重新尝试</button></block>
+    <view wx:else class="ask-empty"><image src="/assets/icons/wrong-detail/message-square.svg" aria-hidden="true" /><text>选择一个方向，继续讲解</text></view>
+  </view>
+  <button class="ai-deep-more" bindtap="toggleTeacherActions" disabled="{{teacherLoadingAction || aiLoading || aiRegenerating || showSwitchMask}}" aria-expanded="{{teacherActionsExpanded}}" hover-class="ai-more-pressed"><text>{{teacherActionsExpanded ? '收起更多方向' : '更多追问方向'}}</text><image class="ai-deep-more-arrow-icon {{teacherActionsExpanded ? 'is-up' : ''}}" src="/assets/icons/wrong-detail/chevron-down.svg" aria-hidden="true" /></button>
+  <text wx:if="{{!aiAvailabilityEnabled}}" class="ai-service-unavailable" aria-live="polite">{{aiAvailabilityChecking ? '正在确认 AI 服务状态…' : (aiAvailabilityMessage || 'AI 服务暂时不可用，请稍后重试')}}</text>
+</view>
+</template>
+<wrong-detail-nav question="{{!loading && !errorText ? wq : null}}" subject="{{subjectLabelText}}" currentIndex="{{currentIdx}}" totalCount="{{totalQuestions || 1}}" bind:back="goBack" />
+<view wx:if="{{loading}}" class="loading-page">
+<view class="loading-hero-skeleton">
+<view class="loading-hero-line short"></view>
+<view class="loading-hero-line long"></view>
+</view>
+<view class="loading-question-card">
+<view class="loading-chip"></view>
+<view class="loading-line long"></view>
+<view class="loading-line medium"></view>
+<view class="loading-option" wx:for="{{skeletonOptions}}" wx:key="*this"></view>
+</view>
+<view class="loading-ai-card">
+<view class="loading-line short"></view>
+<view class="loading-line long"></view>
+<view class="loading-line medium"></view>
 </view>
 </view>
+<view wx:elif="{{errorText}}" class="error-state">
+<view class="error-mark">!</view>
+<text class="error-title">暂时无法打开这道错题。</text>
+<text user-select="true" class="error-desc">{{errorText}}，记录可能已被移出错题本。</text>
+<button class="error-primary" bindtap="reloadData">重新加载</button>
+<button class="error-secondary" bindtap="goBack">返回错题本</button>
 </view>
-<view class="page-bottom-space"></view>
-<view class="detail-bottom-actions {{bottomActionsVisible ? 'is-visible' : 'is-hidden'}}">
-<button class="master-action {{isCurrentMastered ? 'is-mastered' : ''}}" hover-class="bottom-action-pressed" hover-stay-time="90" disabled="{{masterSubmitting}}" bindtap="onMasterAction">
-<view class="master-action-icon">{{isCurrentMastered ? '✓' : ''}}</view>
-<text class="master-action-label">{{isCurrentMastered ? '重新加入复习' : '标记已掌握'}}</text>
-</button>
-<button class="more-action" hover-class="bottom-action-pressed" hover-stay-time="90" bindtap="openMoreMenu">
-<text class="more-action-label">更多</text>
-</button>
+
+<view class="page route-enter-opacity" wx:elif="{{!loading && wq}}">
+<view wx:if="{{showSwitchMask}}" class="switch-mask"><view class="switch-pill"><view class="switch-dot"></view><text>正在切换题目</text></view></view>
+<view class="detail-switch-content">
+<wrong-detail-layout question="{{wq}}" subject="{{subjectLabelText}}" diagnosis="{{errorDiagnosis}}" mastered="{{isCurrentMastered}}" blind="{{blindTestMode}}" revealed="{{blindRevealed}}" currentIndex="{{currentIdx}}" totalCount="{{totalQuestions || 1}}" switching="{{questionSwitching || showSwitchMask || !!contentTransitionClass || diagnosisSheetVisible || teacherSheetVisible || moreMenuVisible || masterConfirmVisible || unmasterConfirmVisible || removeConfirmVisible}}" contentTransitionClass="{{contentTransitionClass}}" bind:diagnosis="openDiagnosisSheet" bind:more="openMoreMenu" bind:prev="goPrevWrong" bind:next="goNextWrong">
+<view slot="review"><template is="detail-review" data="{{aiCards, aiFallback, aiRegenerating, aiLoading, aiSkeletonVisible, aiSkeletonSections, aiInlineNotice, aiFromQuestionAnalysis, aiFromCache, aiAvailabilityPending, aiAvailabilityEnabled, aiAvailabilityChecking, aiErrorText, aiRetryable, aiRequested, aiAvailabilityMessage, nextErrorAction, showSwitchMask}}" /></view>
+<view slot="question" class="original-panel">
+<quiz-runner
+    theme="mist-review"
+    mode="wrong-detail"
+    title="错题复盘"
+    subtitle="{{currentIdx + 1}} / {{totalQuestions}}"
+    subjectName="{{subjectLabelText}}"
+    questions="{{wrongQuestions}}"
+    currentQuestion="{{currentQuestion}}"
+    currentIndex="{{currentIdx}}"
+    totalCount="{{totalQuestions}}"
+    answeredCount="{{totalQuestions}}"
+    progressPercent="{{runnerProgressPercent}}"
+    readonly="{{true}}"
+    showAnswer="{{true}}"
+    showFeedback="{{false}}"
+    submitDisabled="{{true}}"
+    submitText="继续复盘"
+    showSubmitButton="{{false}}"
+    showNavigation="{{false}}"
+    swipeEnabled="{{false}}"
+    swipeThroughOptions="{{true}}"
+    allowSwipeInReadonly="{{true}}"
+    compactReviewMode="{{true}}"
+    externalSwitchAnimation="{{true}}"
+    bind:prev="goPrevWrong"
+    bind:next="goNextWrong"
+    bind:jump="goWrongQuestion"
+  />
+</view>
+<view slot="ask"><template is="detail-ask" data="{{teacherPrimaryActions, teacherMoreActions, teacherActionsExpanded, teacherLoadingAction, teacherLastAction, teacherResult, teacherErrorText, showSwitchMask, aiLoading, aiRegenerating, aiAvailabilityEnabled, aiAvailabilityChecking, aiAvailabilityMessage}}" /></view>
+<view slot="blind"><wrong-blind-card wx:if="{{blindTestMode}}" enabled="{{true}}" question="{{currentQuestion}}" subject="{{subjectLabelText}}" current-index="{{currentIdx}}" total-count="{{totalQuestions || 1}}" switching="{{questionSwitching || showSwitchMask || !!contentTransitionClass}}" bind:reveal="onBlindReveal"><view slot="actions" class="blind-detail-actions"><button class="blind-reason-action" bindtap="openDiagnosisSheet" disabled="{{showSwitchMask}}" hover-class="ai-control-pressed"><text>错因：{{errorDiagnosis && errorDiagnosis.userConfirmed ? errorDiagnosis.primaryLabel : '待确认'}}</text><image src="/assets/icons/wrong-detail/chevron-down.svg" aria-hidden="true" /></button><view class="blind-status-copy"><view class="blind-status-dot {{isCurrentMastered ? 'is-mastered' : ''}}"></view><text>{{isCurrentMastered ? '已掌握' : '已在复习中'}}</text></view><button class="blind-more-action" bindtap="openMoreMenu" disabled="{{showSwitchMask}}" hover-class="ai-control-pressed" aria-label="更多错题操作"><image src="/assets/icons/wrong-detail/ellipsis.svg" aria-hidden="true" /></button></view><view class="blind-review"><template is="detail-review" data="{{aiCards, aiFallback, aiRegenerating, aiLoading, aiSkeletonVisible, aiSkeletonSections, aiInlineNotice, aiFromQuestionAnalysis, aiFromCache, aiAvailabilityPending, aiAvailabilityEnabled, aiAvailabilityChecking, aiErrorText, aiRetryable, aiRequested, aiAvailabilityMessage, nextErrorAction, showSwitchMask}}" /><template is="detail-ask" data="{{teacherPrimaryActions, teacherMoreActions, teacherActionsExpanded, teacherLoadingAction, teacherLastAction, teacherResult, teacherErrorText, showSwitchMask, aiLoading, aiRegenerating, aiAvailabilityEnabled, aiAvailabilityChecking, aiAvailabilityMessage}}" /></view></wrong-blind-card></view>
+</wrong-detail-layout>
 </view>
 </view>
-<motion-sheet show="{{teacherSheetVisible}}" label="AI 深入讲解" background="#FBFAF6" safe-area="{{false}}" content-motion="fade" layer="{{260}}" bind:close="close408TeacherSheet">
+<motion-sheet show="{{teacherSheetVisible}}" label="AI 深入讲解" background="#FAFDFB" safe-area="{{false}}" content-motion="fade" layer="{{260}}" bind:close="close408TeacherSheet">
 <view class="teacher-sheet motion-sheet-panel" catchtap="noop">
 <view class="teacher-sheet-head">
 <view>
 <text class="teacher-kicker">AI 深入讲解</text>
 <text class="teacher-sheet-title">{{teacherResult ? teacherResult.title : '正在准备讲解'}}</text>
 </view>
-<text class="teacher-sheet-close" bindtap="close408TeacherSheet">×</text>
+<button class="teacher-sheet-close" bindtap="close408TeacherSheet" aria-label="关闭讲解"><image src="/assets/icons/mobile-controls/x.svg" aria-hidden="true" /></button>
 </view>
 <fit-scroll reader-class="teacher-sheet-scroll" content="{{teacherResult || teacherErrorText || teacherLoadingAction || 'idle'}}">
 <view wx:if="{{teacherLoadingAction}}" class="teacher-sheet-loading">
@@ -256,7 +187,7 @@
 </fit-scroll>
 </view>
 </motion-sheet>
-<motion-sheet show="{{diagnosisSheetVisible}}" dismissible="{{!diagnosisSaving}}" label="记录错因" background="#FAFCF8" safe-area="{{false}}" layer="{{300}}" bind:close="closeDiagnosisSheet">
+<motion-sheet show="{{diagnosisSheetVisible}}" dismissible="{{!diagnosisSaving}}" label="记录错因" background="#FAFDFB" safe-area="{{false}}" layer="{{300}}" bind:close="closeDiagnosisSheet">
 <view class="diagnosis-sheet-shell motion-sheet-panel mini-choice-sheet" catchtap="noop">
 <scroll-view class="diagnosis-sheet-scroll" scroll-y enhanced bounces="{{false}}" show-scrollbar="{{false}}">
 <view class="mini-choice-sheet-header diagnosis-sheet-header">
@@ -285,35 +216,32 @@
 </view>
 </view>
 </motion-sheet>
-<motion-sheet show="{{masterConfirmVisible}}" label="确认已经掌握" background="#FBFAF6" safe-area="{{false}}" bind:close="closeMasterConfirm">
+<motion-sheet show="{{masterConfirmVisible}}" label="确认已经掌握" background="#FAFDFB" safe-area="{{false}}" bind:close="closeMasterConfirm">
 <view class="decision-sheet motion-sheet-panel" catchtap="noop">
-<text class="decision-kicker">MASTERED</text>
 <text class="decision-title">确认已经掌握？</text>
 <text class="decision-desc">标记后，这道题将退出正常复习计划；如果之后再次答错，会自动重新加入复习。</text>
 <view class="decision-actions"><button class="decision-secondary" bindtap="closeMasterConfirm">继续看看</button><button class="decision-primary" bindtap="confirmMastered">确认掌握</button></view>
 </view>
 </motion-sheet>
-<motion-sheet show="{{unmasterConfirmVisible}}" label="重新加入复习" background="#FBFAF6" safe-area="{{false}}" bind:close="closeUnmasterConfirm">
+<motion-sheet show="{{unmasterConfirmVisible}}" label="重新加入复习" background="#FAFDFB" safe-area="{{false}}" bind:close="closeUnmasterConfirm">
 <view class="decision-sheet motion-sheet-panel" catchtap="noop">
-<text class="decision-kicker">REVIEW AGAIN</text>
 <text class="decision-title">重新加入复习？</text>
 <text class="decision-desc">恢复这道题的复习资格后，掌握度会按已有复习记录重新计算，后续会按复习计划再次出现。</text>
 <view class="decision-actions"><button class="decision-secondary" bindtap="closeUnmasterConfirm">保持掌握</button><button class="decision-primary" loading="{{masterSubmitting}}" disabled="{{masterSubmitting}}" bindtap="confirmUnmastered">加入复习</button></view>
 </view>
 </motion-sheet>
-<motion-sheet show="{{moreMenuVisible}}" label="更多操作" background="#FBFAF6" safe-area="{{false}}" bind:close="closeMoreMenu">
+<motion-sheet show="{{moreMenuVisible}}" label="更多操作" background="#FFFFFF" safe-area="{{false}}" bind:close="closeMoreMenu">
 <view class="more-sheet motion-sheet-panel" catchtap="noop">
-<text class="more-sheet-title">更多操作</text>
-<view class="more-sheet-item danger" bindtap="openRemoveConfirm">
-<view><text class="more-item-title">移出错题本</text><text class="more-item-desc">不再出现在错题列表，复习历史仍按后端规则处理</text></view>
-<text class="more-item-arrow">›</text>
-</view>
-<button class="more-cancel" bindtap="closeMoreMenu">取消</button>
+<view class="more-sheet-heading"><text class="more-sheet-title">更多操作</text><button class="more-sheet-close" bindtap="closeMoreMenu" aria-label="关闭更多操作" hover-class="ai-control-pressed"><image src="/assets/icons/mobile-controls/x.svg" aria-hidden="true" /></button></view>
+<button wx:if="{{!blindTestMode || blindRevealed}}" class="more-sheet-item" bindtap="onMasterAction" disabled="{{masterSubmitting || showSwitchMask}}" hover-class="ai-control-pressed"><view class="more-item-icon"><image src="/assets/icons/wrong-detail/shield-check.svg" aria-hidden="true" /></view><view class="more-item-copy"><text class="more-item-title">{{isCurrentMastered ? '重新加入复习' : '标记已掌握'}}</text><text class="more-item-desc">{{isCurrentMastered ? '恢复这道题的复习计划' : '确认掌握后，退出正常复习计划'}}</text></view><image class="more-item-arrow" src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" /></button>
+<button class="more-sheet-item danger" bindtap="openRemoveConfirm" disabled="{{removeSubmitting || showSwitchMask}}" hover-class="ai-control-pressed">
+<view class="more-item-icon is-danger"><image src="/assets/icons/wrong-detail/folder-minus.svg" aria-hidden="true" /></view><view class="more-item-copy"><text class="more-item-title">移出错题本</text><text class="more-item-desc">从错题列表移除这道题</text></view>
+<image class="more-item-arrow" src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" />
+</button>
 </view>
 </motion-sheet>
-<motion-sheet show="{{removeConfirmVisible}}" dismissible="{{!removeSubmitting}}" label="移出这道错题" background="#FBFAF6" safe-area="{{false}}" bind:close="closeRemoveConfirm">
+<motion-sheet show="{{removeConfirmVisible}}" dismissible="{{!removeSubmitting}}" label="移出这道错题" background="#FAFDFB" safe-area="{{false}}" bind:close="closeRemoveConfirm">
 <view class="decision-sheet motion-sheet-panel" catchtap="noop">
-<text class="decision-kicker danger">REMOVE FROM BOOK</text>
 <text class="decision-title">移出这道错题？</text>
 <text class="decision-desc">移出后不会提供撤销入口。你仍可通过练习记录或题库重新遇到这道题。</text>
 <view class="decision-actions"><button class="decision-secondary" bindtap="closeRemoveConfirm">取消</button><button class="decision-danger" loading="{{removeSubmitting}}" disabled="{{removeSubmitting}}" bindtap="removeFromWrongBook">确认移出</button></view>

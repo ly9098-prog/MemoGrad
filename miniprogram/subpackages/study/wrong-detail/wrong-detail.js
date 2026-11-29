@@ -40,7 +40,6 @@ const teacherInteraction = require('./utils/wrong-detail-teacher-interaction')
 function _sleep(ms) {
 return new Promise(resolve => setTimeout(resolve, ms))
 }
-
 function _subjectLabel(s) {
 const { getSubjectName } = require('../utils/subject-meta')
 return getSubjectName(s)
@@ -68,18 +67,12 @@ return hasAiAnalysisContent(content)
 function _hasStoredAnalysisValue(raw) {
 return aiState._hasStoredAnalysisValue(raw, normalizeAiAnalysisPayload, hasAiAnalysisContent)
 }
-function _detectAiCache(wq) {
-if (!wq) return false
-if (wq.ai_analysis_status && wq.ai_analysis_status !== 'ready') return false
-return _hasStoredAnalysisValue(wq.ai_analysis)
-}
 function _resolvePreferredAnalysis(wq) {
 return aiState._resolvePreferredAnalysis(wq, _hasStoredAnalysisValue, _normalizeAiPayload)
 }
-
 Page({
 data: {
-wq: null,
+wq: null, blindTestMode: false, blindRevealed: false,
 aiLoading: false,
 aiFallback: false,
 aiErrorText: '',
@@ -98,7 +91,7 @@ aiRegenerating: false,
 aiSkeletonVisible: false,
 aiInlineNotice: '',
 contentTransitionClass: '',
-showSwitchMask: false,
+showSwitchMask: false, questionSwitching: false,
 renderTraces: [],
 masterConfirmVisible: false,
 unmasterConfirmVisible: false,
@@ -124,7 +117,6 @@ teacherLastAction: '',
 teacherResult: null,
 teacherSheetVisible: false,
 teacherErrorText: '',
-bottomActionsVisible: true,
 currentQuestion: null,
 wrongQuestions: [],
 runnerProgressPercent: 0,
@@ -139,13 +131,13 @@ _switching: false,
 _navigationSeq: 0,
 _aiResult: null,
 _errorTypeLabelText: '',
-_aiSwipeStart: null,
 _contentTransitionStartedAt: 0,
 _contentTransitionDirection: '',
 _teacherRequestSeq: 0,
 _diagnosisRequestSeq: 0,
-_bottomActionsTimer: null,
-_bottomActionsLastActiveAt: 0,
+onBlindReveal(e) {
+return lifecycle.onBlindReveal(this, e)
+},
   onLoad(options) {
 return lifecycle.onLoad(this, options)
 },
@@ -163,21 +155,6 @@ return lifecycle.onShow(this, { resumeAvailability: () => aiAvailability.resumeA
 },
 onHide() {
 return lifecycle.onHide(this, { pauseAvailability: () => aiAvailability.pauseAvailability(this) })
-},
-onPageScroll() {
-return lifecycle.onPageScroll(this)
-},
-onPageInteraction() {
-return lifecycle.onPageInteraction(this)
-},
-_clearBottomActionsTimer() {
-return lifecycle._clearBottomActionsTimer(this)
-},
-_scheduleBottomActionsAutoHide() {
-return lifecycle._scheduleBottomActionsAutoHide(this)
-},
-_showBottomActions() {
-return lifecycle._showBottomActions(this)
 },
 onUnload() {
 return lifecycle.onUnload(this, { resetRenderGuard })
@@ -230,7 +207,6 @@ return teacherInteraction._teacherCacheKeyForWrong(wq, diagnosis, action)
   async run408TeacherAction(e) {
     return this._teacherActionController().run(e)
   },
-
   _teacherActionController() {
     if (!this._teacherActionCtl) {
       this._teacherActionCtl = createTeacherActionController(buildTeacherActionPageCapabilities(this, { api, aiTeacher408, presentTeacherResult, AI_REQUEST_TIMEOUT_MS }))
@@ -392,15 +368,6 @@ return renderSafety._recordRenderTrace(this, trace, { config })
 _enterSafeMode() {
 return renderSafety._enterSafeMode(this, { _processWqData: (wq, safeMode) => _processWqData(wq, safeMode) })
 },
-onAiSwipeStart(e) {
-return contentTransition.onAiSwipeStart(this, e)
-},
-onAiSwipeEnd(e) {
-return contentTransition.onAiSwipeEnd(this, e)
-},
-onAiSwipeCancel() {
-return contentTransition.onAiSwipeCancel(this)
-},
 _beginContentSwitchTransition(direction) {
 return contentTransition._beginContentSwitchTransition(this, direction)
 },
@@ -487,9 +454,6 @@ return diagnosisFlow.openNextErrorAction(this, { get platform() { return wx } })
 },
 async _refreshDiagnosisFromServer(wqId, fallbackRaw) {
 return diagnosisFlow._refreshDiagnosisFromServer(this, wqId, fallbackRaw, { requestClient: api, errorDiagnosis })
-},
-scrollToAiCard() {
-wx.pageScrollTo({ selector: '#ai-card', duration: 220 })
 },
 noop() {},
 _prefetchWrongQuestion(idx) {

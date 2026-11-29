@@ -135,6 +135,7 @@
     }
   },
   "usingComponents": {
+    "recall-flip-card": "/components/recall-flip-card/index",
     "submit-confirm": "/components/submit-confirm/submit-confirm",
     "motion-sheet": "/components/motion-sheet/index",
     "shared-card-transition": "/components/shared-card-transition/index",
