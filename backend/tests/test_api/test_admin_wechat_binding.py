@@ -1064,3 +1064,39 @@ async def test_six_character_collision_retries_without_overwriting_request(
         assert (
             await db.get(AdminMiniBindingRequest, first["request_id"])
         ).state == "cancelled"
+
+
+@pytest.mark.asyncio
+async def test_unlink_preserves_learning_session_and_removes_admin_permission(flow):
+    from fastapi import HTTPException
+
+    from app.core.security import require_app_permission
+    from app.models.admin import Permission, RolePermission
+
+    client, factory, admin, user = flow
+    async with factory() as db:
+        permission = Permission(name="import:write", resource="import", action="write", category="content")
+        db.add(permission)
+        await db.flush()
+        db.add(RolePermission(role_id=admin.role_id, permission_id=permission.id))
+        db.add(AppUserAdminBinding(user_id=user.id, admin_user_id=admin.id))
+        await db.commit()
+    headers = mini_headers(user)
+    token = headers["Authorization"].split()[1]
+    async with factory() as db:
+        current, _ = await authenticate_user_token(token, db)
+        assert await require_app_permission("import:write")(current, db) is current
+    nbf_before = await read_user_nbf(user.id)
+    assert (await client.request("DELETE", PATH, json=BODY)).status_code == 204
+    # The identical bearer and refresh token remain usable for learning only.
+    assert (await client.get(f"{MINI}/current", headers=headers)).json()["bound"] is False
+    assert await read_user_nbf(user.id) == nbf_before
+    async with factory() as db:
+        current, _ = await authenticate_user_token(token, db)
+        assert (await db.scalar(select(RefreshToken))).revoked_at is None
+        payload = await user_service.get_user_response(db, current)
+        assert payload.is_admin is False and payload.permissions == []
+        with pytest.raises(HTTPException) as denied:
+            await require_app_permission("import:write")(current, db)
+        assert denied.value.status_code == 403
+    assert await count(factory, AuditLog) == 1

@@ -280,13 +280,17 @@
 
   <view class="safe-bottom"></view>
 
-  <motion-sheet show="{{showProfileSheet}}" label="编辑个人档案" corner-radius="{{28}}" background="#F7FAF8" layer="{{999}}" safe-area="{{false}}" dismissible="{{!profileSaving}}" bind:close="closeProfileSheet">
+  <motion-sheet show="{{showProfileSheet}}" label="{{profileSessionExpired ? '登录已失效' : '编辑个人档案'}}" corner-radius="{{28}}" background="#F7FAF8" layer="{{999}}" safe-area="{{false}}" dismissible="{{!profileSaving}}" bind:close="closeProfileSheet">
     <view class="profile-editor motion-sheet-panel" catchtap="noop">
       <block wx:if="{{profileSessionExpired}}">
-        <text class="profile-editor-title">登录已失效</text>
-        <text class="profile-editor-caption" role="status">当前会话无法继续使用，请重新微信登录。账号与学习记录保留。</text>
-        <button class="profile-editor-apply" bindtap="reloginProfileSheet">重新登录并返回首页</button>
-        <button class="profile-editor-link-button" size="mini" bindtap="closeProfileSheet">暂不登录</button>
+        <view class="profile-session-expired">
+          <text class="profile-editor-title">登录已失效</text>
+          <text class="profile-editor-caption profile-session-caption" role="status">当前会话无法继续使用，请重新微信登录。账号与学习记录保留。</text>
+          <view class="profile-session-actions">
+            <button class="profile-session-action profile-session-primary" hover-class="profile-session-primary-pressed" bindtap="reloginProfileSheet">重新登录并返回首页</button>
+            <button class="profile-session-action profile-session-secondary" hover-class="profile-session-secondary-pressed" bindtap="closeProfileSheet">暂不登录</button>
+          </view>
+        </view>
       </block>
       <block wx:else>
       <view class="profile-editor-head">
