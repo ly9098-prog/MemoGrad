@@ -32,7 +32,6 @@ import {
   questionStemText,
   type PracticeSession,
 } from "@/lib/learner/practice";
-import { formatKnowledgePointNames } from "@/lib/learner/knowledge-points";
 import type { PracticeQuestion } from "@/lib/api/learner-types";
 import { PracticeQuestionInput } from "./practice-question-input";
 import {
@@ -292,7 +291,6 @@ function PracticeSidebar({
 const QuestionCard = memo(function QuestionCard({
   question,
   index,
-  total,
   answer,
   marked,
   active,
@@ -303,7 +301,6 @@ const QuestionCard = memo(function QuestionCard({
 }: {
   question: PracticeQuestion;
   index: number;
-  total: number;
   answer: string;
   marked: boolean;
   active: boolean;
@@ -313,7 +310,6 @@ const QuestionCard = memo(function QuestionCard({
   onActivate: (questionId: number) => void;
 }) {
   const answered = isQuestionAnswered(question, answer);
-  const kp = formatKnowledgePointNames(question.knowledge_points, 3);
 
   return (
     <article
@@ -338,28 +334,21 @@ const QuestionCard = memo(function QuestionCard({
           >
             {index + 1}
           </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[11px] leading-5 text-muted-foreground">
-              <span className="font-medium text-foreground">
-                {getQuestionTypeShortLabel(question.question_type)}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-5 text-muted-foreground">
+            <span className="font-medium text-foreground">
+              {getQuestionTypeShortLabel(question.question_type)}
+            </span>
+            <span className="text-border" aria-hidden="true">
+              /
+            </span>
+            {answered ? (
+              <span className="inline-flex items-center gap-1 text-success">
+                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                已作答
               </span>
-              <span className="tabular-nums">
-                第 {index + 1} / {total} 题
-              </span>
-              {answered ? (
-                <span className="inline-flex items-center gap-1 text-success">
-                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                  已作答
-                </span>
-              ) : (
-                <span>未作答</span>
-              )}
-            </div>
-            {kp ? (
-              <p className="mt-0.5 truncate text-[11px] leading-5 text-muted-foreground">
-                {kp}
-              </p>
-            ) : null}
+            ) : (
+              <span>未作答</span>
+            )}
           </div>
         </div>
         <Button
@@ -609,7 +598,6 @@ export function PracticeSessionView({
               key={question.id}
               question={question}
               index={index}
-              total={total}
               answer={session.answers[String(question.id)] ?? ""}
               marked={Boolean(session.marked[String(question.id)])}
               active={question.id === activeQuestionId}
@@ -620,32 +608,6 @@ export function PracticeSessionView({
             />
           ))}
 
-          <section className="rounded-2xl border border-dashed border-border/80 bg-card px-5 py-6 text-center">
-            <p className="text-sm font-medium text-foreground">已到最后一题</p>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              检查答题卡中的未答题，或直接交卷查看解析。
-            </p>
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setSheetOpen(true)}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-                检查答题卡
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setConfirmOpen(true)}
-                disabled={submitting}
-              >
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                {submitting ? "正在交卷…" : "交卷"}
-              </Button>
-            </div>
-          </section>
         </div>
 
         <aside className="hidden lg:sticky lg:top-20 lg:block">
@@ -727,13 +689,13 @@ export function PracticeSessionView({
         aria-label="返回顶部"
         aria-hidden={!showBackToTop}
         tabIndex={showBackToTop ? 0 : -1}
-        className={`fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] right-4 z-30 grid h-10 w-10 place-items-center rounded-full border border-border/80 bg-card/95 text-muted-foreground shadow-[0_10px_30px_-14px_rgba(31,72,100,0.5)] backdrop-blur transition-[opacity,transform,color,border-color] duration-200 motion-reduce:transition-none hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:bottom-8 lg:right-8 ${
+        className={`fixed left-1/2 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-30 grid h-12 w-12 -translate-x-1/2 place-items-center rounded-full border border-border/80 bg-card/95 text-muted-foreground shadow-[0_10px_30px_-14px_rgba(31,72,100,0.5)] backdrop-blur transition-[opacity,transform,color,border-color] duration-200 motion-reduce:transition-none hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:bottom-8 ${
           showBackToTop
             ? "translate-y-0 opacity-100"
             : "pointer-events-none translate-y-1 opacity-0"
         }`}
       >
-        <ArrowUpToLine className="h-4 w-4" aria-hidden="true" />
+        <ArrowUpToLine className="h-5 w-5" aria-hidden="true" />
       </button>
 
       <AnswerSheet
