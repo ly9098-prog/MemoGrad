@@ -1,7 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowRight, CalendarClock, Flame, Target } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarClock,
+  ChevronRight,
+  Flame,
+  Target,
+} from "lucide-react";
 import type {
   WrongQuestionItem,
   WrongQuestionStats,
@@ -21,11 +27,13 @@ export function MistakesOverview({
   groups,
   loading,
   onStartReview,
+  onSelectGroup,
 }: {
   stats: WrongQuestionStats | undefined;
   groups: WrongQuestionTaskFlowGroup[];
   loading: boolean;
   onStartReview: (items: WrongQuestionItem[]) => void;
+  onSelectGroup: (groupKey: string) => void;
 }) {
   const total = stats?.total ?? 0;
   const unmastered = stats?.unmastered ?? 0;
@@ -128,26 +136,52 @@ export function MistakesOverview({
         ) : groups.length === 0 ? (
           <p className="mt-2 text-xs text-muted-foreground">暂无复习分组</p>
         ) : (
-          <ul className="mt-2 space-y-2">
-            {groups.map((group) => (
-              <li
-                key={group.key}
-                className="flex items-center justify-between gap-3 text-xs"
-              >
-                <span className="flex min-w-0 items-center gap-2 text-foreground">
-                  <span
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      WRONG_QUESTION_GROUP_META[group.key]?.dot ?? "bg-border"
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{group.title}</span>
-                </span>
-                <span className="shrink-0 tabular-nums text-muted-foreground">
-                  {group.total}
-                </span>
-              </li>
-            ))}
+          <ul className="mt-1.5 space-y-0.5">
+            {groups.map((group) => {
+              const disabled = group.total === 0;
+              return (
+                <li key={group.key}>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onSelectGroup(group.key)}
+                    aria-label={`跳转到${group.title}`}
+                    className="group -mx-2 flex w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-secondary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:bg-transparent"
+                  >
+                    <span className="flex min-w-0 items-center gap-2 text-foreground">
+                      <span
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                          WRONG_QUESTION_GROUP_META[group.key]?.dot ?? "bg-border"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span
+                        className={`truncate ${
+                          disabled ? "text-muted-foreground/60" : ""
+                        }`}
+                      >
+                        {group.title}
+                      </span>
+                    </span>
+                    <span
+                      className={`flex shrink-0 items-center gap-0.5 tabular-nums ${
+                        disabled
+                          ? "text-muted-foreground/50"
+                          : "text-muted-foreground group-hover:text-primary"
+                      }`}
+                    >
+                      {group.total}
+                      {!disabled ? (
+                        <ChevronRight
+                          className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
