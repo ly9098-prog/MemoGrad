@@ -1,0 +1,8 @@
+{
+  "component": true,
+  "usingComponents": {
+    "mp-html": "../mp-html/index",
+    "recall-flip-card": "/components/recall-flip-card/index",
+    "math-question": "../math-question/math-question"
+  }
+}

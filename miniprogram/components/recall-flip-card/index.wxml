@@ -1,0 +1,3 @@
+<view class="{{enabled ? 'recall-shell' : ''}}">
+  <view class="{{enabled ? 'recall-stage' : ''}} {{resetting ? 'recall-resetting' : ''}}" style="{{enabled ? 'transform:rotateY(' + angle + 'deg);' : ''}}"><slot /></view>
+</view>

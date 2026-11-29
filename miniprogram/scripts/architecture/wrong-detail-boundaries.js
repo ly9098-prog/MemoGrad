@@ -20,9 +20,6 @@ const MODULES = ['teacher-action-controller.js', 'wrong-detail-ai-state.js',
 const DIRECT_HELPERS = ['_aiPollDelayMs', '_isTimeoutError', '_generationMarker',
   '_fallbackMessage', '_isWqMastered']
 const TRANSITION_DELEGATES = {
-  "onAiSwipeStart": "onAiSwipeStart(e) {\nreturn contentTransition.onAiSwipeStart(this, e)\n}",
-  "onAiSwipeEnd": "onAiSwipeEnd(e) {\nreturn contentTransition.onAiSwipeEnd(this, e)\n}",
-  "onAiSwipeCancel": "onAiSwipeCancel() {\nreturn contentTransition.onAiSwipeCancel(this)\n}",
   "_beginContentSwitchTransition": "_beginContentSwitchTransition(direction) {\nreturn contentTransition._beginContentSwitchTransition(this, direction)\n}",
   "_waitForContentSwitchOut": "async _waitForContentSwitchOut(direction, animMs) {\nreturn contentTransition._waitForContentSwitchOut(this, direction, animMs, { QUESTION_SWITCH_OUT_MS, _sleep })\n}",
   "_finishContentSwitchTransition": "_finishContentSwitchTransition(direction) {\nreturn contentTransition._finishContentSwitchTransition(this, direction, { QUESTION_SWITCH_IN_MS })\n}",
@@ -105,11 +102,6 @@ const LIFECYCLE_DELEGATES = {
   "_resolveQuestionIds": "_resolveQuestionIds(options, currentId) {\nreturn lifecycle._resolveQuestionIds(options, currentId, { get platform() { return wx } })\n}",
   "onShow": "onShow() {\nreturn lifecycle.onShow(this, { resumeAvailability: () => aiAvailability.resumeAvailability(this) })\n}",
   "onHide": "onHide() {\nreturn lifecycle.onHide(this, { pauseAvailability: () => aiAvailability.pauseAvailability(this) })\n}",
-  "onPageScroll": "onPageScroll() {\nreturn lifecycle.onPageScroll(this)\n}",
-  "onPageInteraction": "onPageInteraction() {\nreturn lifecycle.onPageInteraction(this)\n}",
-  "_clearBottomActionsTimer": "_clearBottomActionsTimer() {\nreturn lifecycle._clearBottomActionsTimer(this)\n}",
-  "_scheduleBottomActionsAutoHide": "_scheduleBottomActionsAutoHide() {\nreturn lifecycle._scheduleBottomActionsAutoHide(this)\n}",
-  "_showBottomActions": "_showBottomActions() {\nreturn lifecycle._showBottomActions(this)\n}",
   "onUnload": "onUnload() {\nreturn lifecycle.onUnload(this, { resetRenderGuard })\n}"
 }
 const MASTER_DELEGATES = {
@@ -147,13 +139,13 @@ const REMAINING_DELEGATES = {
   "_enterSafeMode": "_enterSafeMode() {\nreturn renderSafety._enterSafeMode(this, { _processWqData: (wq, safeMode) => _processWqData(wq, safeMode) })\n}"
 }
 const PAGE_GLUE = {
+  "onBlindReveal": "onBlindReveal(e) {\nreturn lifecycle.onBlindReveal(this, e)\n}",
   "run408TeacherAction": "async run408TeacherAction(e) {\n    return this._teacherActionController().run(e)\n  }",
   "goPrevWrong": "goPrevWrong(e) {\nthis._navigateTo(e.detail.index, 150, 'right')\n}",
   "goNextWrong": "goNextWrong(e) {\nthis._navigateTo(e.detail.index, 150, 'left')\n}",
   "goWrongQuestion": "goWrongQuestion(e) {\nthis._navigateTo(e.detail.index, 150)\n}",
   "reloadData": "reloadData() {\nif (this.data.questionIds.length > 0) {\nthis.loadData(this.data.questionIds[this.data.currentIdx])\n} else if (this._currentWqId) {\nthis.loadData(this._currentWqId)\n} else {\nthis.goBack()\n}\n}",
   "goBack": "goBack() {\nconst pages = getCurrentPages()\nif (pages.length > 1) wx.navigateBack()\nelse wx.redirectTo({ url: '/subpackages/study/wrong-book/wrong-book' })\n}",
-  "scrollToAiCard": "scrollToAiCard() {\nwx.pageScrollTo({ selector: '#ai-card', duration: 220 })\n}",
   "noop": "noop() {}"
 }
 const DELEGATES = {

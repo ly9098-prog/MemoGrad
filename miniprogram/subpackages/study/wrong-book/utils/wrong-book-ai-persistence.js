@@ -18,6 +18,7 @@ function toggleAiAutoAnalysis(pageContext, { storageClient, getPlatform }) {
 const enabled = !pageContext.data.autoAiInsightEnabled
 const key = pageContext._getAiAutoSettingKey()
 if (key) storageClient.set(key, enabled)
+const settingSeq = pageContext._aiAutoSettingSeq = (pageContext._aiAutoSettingSeq || 0) + 1
 if (pageContext._aiAutoSwitchTimer) clearTimeout(pageContext._aiAutoSwitchTimer)
 pageContext.setData({
 autoAiInsightEnabled: enabled,
@@ -31,10 +32,11 @@ if (pageContext._alive) pageContext.setData({ aiAutoSwitchPulse: false })
 pageContext._aiAutoSwitchTimer = null
 }, 420)
 if (!enabled) {
-if (pageContext.data.aiDiagnosisLoading || pageContext.data.aiDiagnosisRefreshing) {
+if (pageContext._aiDiagnosisAutomatic && (pageContext.data.aiDiagnosisLoading || pageContext.data.aiDiagnosisRefreshing)) {
 pageContext._aiDiagnosisRequestId++
 pageContext._aiDiagnosisPromise = null
 pageContext._aiDiagnosisPollPromise = null
+pageContext._aiDiagnosisResumePending = false
 pageContext.setData({ aiDiagnosisLoading: false, aiDiagnosisRefreshing: false, aiDiagnosisError: false })
 }
 getPlatform().showToast({ title: '已切换为手动分析', icon: 'none' })
@@ -43,11 +45,14 @@ return
 getPlatform().showToast({ title: '已开启自动分析', icon: 'none' })
 if (pageContext._aiStatsLoaded && Number((pageContext.data.stats || {}).total) > 0) {
 const startAutoAnalysis = () => {
-if (pageContext._alive && pageContext.data.autoAiInsightEnabled) {
-pageContext.ensureAiDiagnosis({ background: true, refreshOnChange: true })
+if (pageContext._alive && !pageContext._destroyed && settingSeq === pageContext._aiAutoSettingSeq && pageContext.data.autoAiInsightEnabled) {
+// Treat background failures as a result; a discarded finally() chain can reject unhandled.
+Promise.resolve(pageContext.ensureAiDiagnosis({ background: true, refreshOnChange: true })).catch(() => {})
 }
 }
-if (pageContext._aiDiagnosisPromise) pageContext._aiDiagnosisPromise.finally(startAutoAnalysis)
+if (pageContext._aiDiagnosisPromise || pageContext._aiDiagnosisPollPromise) {
+Promise.resolve(pageContext._aiDiagnosisPromise || pageContext._aiDiagnosisPollPromise).then(startAutoAnalysis, startAutoAnalysis)
+}
 else startAutoAnalysis()
 }
 }
@@ -85,7 +90,6 @@ return user && (user.id || user.user_id || user.openid || '')
 function _buildAiDiagnosisSourceSignature(pageContext, { diagnosisCache }) {
 var stats = pageContext.data.stats || {}
 var list = pageContext.data.list || []
-var firstItem = list[0] || {}
 return diagnosisCache.buildSignature(stats, list)
 }
 

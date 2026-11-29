@@ -7,7 +7,7 @@ const { test } = require('node:test')
 const root = path.resolve(__dirname, '../subpackages/study/wrong-detail')
 const helpers = ['_aiPollDelayMs', '_isTimeoutError', '_generationMarker',
   '_fallbackMessage', '_processWqData', '_hasStoredAnalysisValue',
-  '_detectAiCache', '_resolvePreferredAnalysis', '_isWqMastered']
+  '_resolvePreferredAnalysis', '_isWqMastered']
 const clone = value => JSON.parse(JSON.stringify(value))
 const availability = require('../subpackages/study/wrong-detail/utils/wrong-detail-ai-availability')
 
@@ -102,13 +102,7 @@ test('AI cache rejects primitive-looking strings and non-ready generations', () 
     assert.equal(rules._hasStoredAnalysisValue(value), false, String(value))
   }
   assert.equal(rules._hasStoredAnalysisValue('legacy prose'), true)
-  assert.equal(rules._detectAiCache({ ai_analysis: 'legacy prose' }), true)
-  assert.equal(rules._detectAiCache({
-    ai_analysis_status: 'generating', ai_analysis: 'legacy prose',
-  }), false)
-  assert.equal(rules._detectAiCache({
-    ai_analysis_status: 'ready', ai_analysis: 'legacy prose',
-  }), true)
+
 })
 
 test('preferred analysis keeps AI-first and question fallback sources', () => {

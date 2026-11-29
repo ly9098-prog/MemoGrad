@@ -1,6 +1,7 @@
 {
   "component": true,
   "usingComponents": {
-    "motion-sheet": "/components/motion-sheet/index"
+    "motion-sheet": "/components/motion-sheet/index",
+    "recall-flip-card": "/components/recall-flip-card/index"
   }
 }

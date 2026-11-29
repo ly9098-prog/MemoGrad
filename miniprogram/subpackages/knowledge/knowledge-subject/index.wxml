@@ -45,40 +45,38 @@
 <view class="filter-grid">
 <button wx:for="{{filters}}" wx:key="id" class="atlas-filter {{filter === item.id ? 'filter-active' : ''}}" data-filter="{{item.id}}" data-graph-action="setFilter" bindtap="{{graphMotion.action}}" hover-class="atlas-pressed" aria-label="{{item.label}}，{{item.count}}个知识点{{filter === item.id ? '，已选中' : ''}}"><view class="filter-dot filter-dot-{{item.id}}" aria-hidden="true"></view><text class="filter-label">{{item.label}}</text><text class="filter-count">{{item.count}}</text></button>
 </view>
-<view class="theme-section" wx:if="{{groupChips.length}}">
+<view class="theme-section theme-scope" wx:if="{{groupChips.length}}">
 <view class="theme-section-head">
 <view class="theme-section-title"><view class="theme-rail" aria-hidden="true"></view><view><text>主题范围</text></view></view>
 <button class="theme-more" bindtap="openThemeSheet" hover-class="atlas-pressed" aria-label="查看全部{{themeGroupCount}}个主题"><text>更多主题</text><image class="theme-more-arrow" src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" /></button>
 </view>
-<view class="theme-quick-grid">
-<button class="theme-quick-chip theme-quick-overview {{!activeGroupKey ? 'theme-active' : ''}}" data-key="" data-graph-action="chooseGroup" bindtap="{{graphMotion.action}}" hover-class="atlas-pressed" aria-label="全部主题，{{searchResultCount}}个知识点{{!activeGroupKey ? '，已选中' : ''}}">
-<view class="theme-card-icon" aria-hidden="true"><image class="theme-icon-image" src="/assets/icons/mobile-controls/layers.svg" mode="aspectFit" /></view>
-<view class="theme-card-copy"><text class="theme-quick-name">全部主题</text><text class="theme-card-count">{{searchResultCount}} 个知识点</text></view>
-<image class="theme-card-mark" src="/assets/icons/mobile-controls/{{!activeGroupKey ? 'check' : 'plus'}}.svg" mode="aspectFit" aria-hidden="true" />
+<view class="theme-options">
+<button class="theme-option {{!activeGroupKey ? 'theme-option-selected' : ''}}" data-key="" data-graph-action="chooseGroup" bindtap="{{graphMotion.action}}" hover-class="theme-option-pressed" aria-pressed="{{!activeGroupKey}}" aria-label="全部主题，{{searchResultCount}}个知识点{{!activeGroupKey ? '，已选中' : ''}}">
+<view class="theme-option-dot" aria-hidden="true"></view>
+<text class="theme-option-name">全部主题</text><text class="theme-option-count">{{searchResultCount}} 知识点</text>
+<view class="theme-option-radio" aria-hidden="true"><image wx:if="{{!activeGroupKey}}" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" /></view>
 </button>
-<button wx:for="{{quickGroupChips}}" wx:key="key" class="theme-quick-chip {{activeGroupKey === item.key ? 'theme-active' : ''}} {{!item.count ? 'theme-disabled' : ''}}" disabled="{{!item.count}}" data-key="{{item.key}}" data-graph-action="chooseGroup" bindtap="{{graphMotion.action}}" hover-class="atlas-pressed" aria-label="{{item.name}}，{{item.count}}个知识点{{activeGroupKey === item.key ? '，已选中' : ''}}">
-<view class="theme-card-icon" aria-hidden="true"><image class="theme-icon-image" src="{{item.iconSrc}}" mode="aspectFit" /></view>
-<view class="theme-card-copy"><text class="theme-quick-name">{{item.name}}</text><text class="theme-card-count">{{item.count}} 个知识点</text></view>
-<image class="theme-card-mark" src="/assets/icons/mobile-controls/{{activeGroupKey === item.key ? 'check' : 'plus'}}.svg" mode="aspectFit" aria-hidden="true" />
-<view class="theme-graduation-badge theme-graduation-{{item.graduationState}}" wx:if="{{item.graduationState === 'graduated' || item.graduationState === 'ready'}}">
-<text>{{item.graduationLabel}}</text>
-</view>
+<button wx:for="{{quickGroupChips}}" wx:key="key" class="theme-option {{activeGroupKey === item.key ? 'theme-option-selected' : ''}}" disabled="{{!item.count}}" data-key="{{item.key}}" data-graph-action="chooseGroup" bindtap="{{graphMotion.action}}" hover-class="theme-option-pressed" aria-pressed="{{activeGroupKey === item.key}}" aria-label="{{item.name}}，{{item.count}}个知识点{{activeGroupKey === item.key ? '，已选中' : ''}}">
+<view class="theme-option-dot" aria-hidden="true"></view>
+<text class="theme-option-name">{{item.name}}</text><text class="theme-option-count">{{item.count}} 知识点</text>
+<view class="theme-option-radio" aria-hidden="true"><image wx:if="{{activeGroupKey === item.key}}" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" /></view>
 </button>
-</view>
-<view class="theme-active-summary">
-<view class="theme-active-copy"><image class="current-scope-icon" src="/assets/icons/mobile-controls/locate-fixed.svg" mode="aspectFit" aria-hidden="true" /><text class="theme-active-name">{{activeGroupName || '全部主题'}}</text></view>
-<view class="theme-graduation-summary" wx:if="{{chapterGraduation && chapterGraduation.total}}"><text>{{chapterGraduation.text}}</text></view>
-<button class="theme-clear {{!activeGroupKey ? 'theme-clear-disabled' : ''}}" disabled="{{!activeGroupKey}}" data-graph-action="showOverview" bindtap="{{graphMotion.action}}" hover-class="atlas-pressed">清除</button>
 </view>
 </view>
 </view>
 </view>
 <view id="atlas-shell" class="atlas-shell graph-card page-reveal reveal-graph {{themeSwitching ? 'theme-content-switching' : ''}} theme-switch-{{themeSwitchPhase}}">
 <view class="graph-card-head">
-<button disabled="{{!scene.focused}}" class="graph-back {{scene.focused ? '' : 'graph-back-hidden'}}" data-kind="core" data-key="{{scene.groupKey}}" data-id="{{scene.focusNodeId}}" data-graph-action="onGraphNodeTap" catchtap="{{graphMotion.action}}" aria-label="返回上一级"><image class="graph-back-chevron" src="/assets/icons/mobile-controls/chevron-left.svg" mode="aspectFit" aria-hidden="true" /></button>
+<button wx:if="{{scene.focused}}" class="graph-back" data-kind="core" data-key="{{scene.groupKey}}" data-id="{{scene.focusNodeId}}" data-graph-action="onGraphNodeTap" catchtap="{{graphMotion.action}}" hover-class="graph-chrome-pressed" aria-label="返回上一级"><image class="graph-back-chevron" src="/assets/icons/mobile-controls/chevron-left.svg" mode="aspectFit" aria-hidden="true" /></button>
+<view wx:else class="graph-brand" aria-hidden="true"><image src="/assets/icons/wrong-detail/network.svg" mode="aspectFit" /></view>
 <view class="graph-card-copy">
 <text class="graph-card-title" aria-label="{{scene.title}}">{{scene.title}}</text>
-<text class="graph-count">{{scene.countText}}</text>
+<view class="graph-metrics"><text class="graph-metric">{{scene.total}} {{scene.focused ? '子节点' : '主题'}}</text><text class="graph-metric graph-metric-points">{{scene.matchTotal}} 知识点</text></view>
+</view>
+<view class="graph-page-navigation" wx:if="{{scene.nodes.length}}">
+<button class="graph-page-turn" disabled="{{scene.page === 0}}" data-step="-1" data-graph-action="changeGraphPage" bindtap="{{graphMotion.action}}" hover-class="graph-chrome-pressed" aria-label="上一页知识节点"><image src="/assets/icons/mobile-controls/chevron-left.svg" mode="aspectFit" aria-hidden="true" /></button>
+<text class="graph-page-status" aria-label="第 {{scene.page + 1}} 页，共 {{scene.pageCount}} 页">{{scene.page + 1}} / {{scene.pageCount}}</text>
+<button class="graph-page-turn" disabled="{{scene.page + 1 >= scene.pageCount}}" data-step="1" data-graph-action="changeGraphPage" bindtap="{{graphMotion.action}}" hover-class="graph-chrome-pressed" aria-label="下一页知识节点"><image src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" /></button>
 </view>
 </view>
 <view id="atlas-viewport" class="atlas-viewport graph-canvas graph-label-{{graphLabelMode || 'overview'}}" motion="{{graphMotionState}}" change:motion="{{graphMotion.sync}}" settlement="{{graphSettlementToken}}" change:settlement="{{graphMotion.flush}}" bindtouchstart="{{graphMotion.start}}" catchtouchmove="{{graphMotion.move}}" bindtouchend="{{graphMotion.end}}" bindtouchcancel="{{graphMotion.end}}" bindtap="{{graphMotion.tap}}">
@@ -99,17 +97,12 @@
 </view>
 </view>
 <view class="graph-toolbar" wx:if="{{scene.nodes.length}}">
-<view class="graph-toolbar-copy"><text class="graph-zoom-text">{{zoomText}}</text><text class="graph-scope-hint">拖动 · 双指缩放</text></view>
+<view class="graph-toolbar-copy"><text class="graph-zoom-text">{{zoomText}}</text><text class="graph-toolbar-dot" aria-hidden="true">·</text><text class="graph-scope-hint">支持拖动缩放</text></view>
 <view class="graph-controls">
-<button class="graph-control" data-step="1" catchtap="{{graphMotion.control}}" disabled="{{zoomInDisabled}}" aria-label="放大图谱"><image class="graph-control-icon" src="/assets/icons/mobile-controls/plus.svg" mode="aspectFit" aria-hidden="true" /></button>
-<button class="graph-control graph-control-out" data-step="-1" catchtap="{{graphMotion.control}}" disabled="{{zoomOutDisabled}}" aria-label="缩小图谱"><image class="graph-control-icon" src="/assets/icons/mobile-controls/minus.svg" mode="aspectFit" aria-hidden="true" /></button>
-<button class="graph-control graph-control-reset" catchtap="{{graphMotion.control}}" aria-label="复位图谱"><image class="graph-control-icon" src="/assets/icons/mobile-controls/locate-fixed.svg" mode="aspectFit" aria-hidden="true" /></button>
+<button class="graph-control graph-control-out" data-step="-1" catchtap="{{graphMotion.control}}" disabled="{{zoomOutDisabled}}" hover-class="graph-chrome-pressed" aria-label="缩小图谱"><image class="graph-control-icon" src="/assets/icons/mobile-controls/minus.svg" mode="aspectFit" aria-hidden="true" /></button>
+<button class="graph-control" data-step="1" catchtap="{{graphMotion.control}}" disabled="{{zoomInDisabled}}" hover-class="graph-chrome-pressed" aria-label="放大图谱"><image class="graph-control-icon" src="/assets/icons/mobile-controls/plus.svg" mode="aspectFit" aria-hidden="true" /></button>
+<button class="graph-control graph-control-reset" catchtap="{{graphMotion.control}}" hover-class="graph-chrome-pressed" aria-label="复位图谱"><image class="graph-control-icon" src="/assets/icons/mobile-controls/locate-fixed.svg" mode="aspectFit" aria-hidden="true" /></button>
 </view>
-</view>
-<view class="graph-page-navigation" wx:if="{{scene.pageCount > 1}}">
-<button class="graph-page-turn" disabled="{{scene.page === 0}}" data-step="-1" data-graph-action="changeGraphPage" bindtap="{{graphMotion.action}}" aria-label="上一页知识节点">上一页</button>
-<text class="graph-page-status" aria-label="第 {{scene.page + 1}} 页，共 {{scene.pageCount}} 页">{{scene.page + 1}} / {{scene.pageCount}}</text>
-<button class="graph-page-turn" disabled="{{scene.page + 1 >= scene.pageCount}}" data-step="1" data-graph-action="changeGraphPage" bindtap="{{graphMotion.action}}" aria-label="下一页知识节点">下一页</button>
 </view>
 </view>
 <view class="point-card-reveal-shell point-card-reveal-{{indexDetailRevealPhase || 'stable'}}" style="{{indexDetailRevealStyle}}" wx:if="{{selectedPoint}}"><view id="knowledge-point-detail-card" class="point-card point-card-index-target {{themeSwitching ? 'theme-content-switching' : ''}} theme-switch-{{themeSwitchPhase}} {{selectionSwitching ? 'selection-switching' : ''}} selection-{{selectionSwitchPhase}}">
@@ -120,7 +113,7 @@
 <view class="point-actions"><button class="point-detail" disabled="{{practiceLaunching || selectionSwitching}}" data-id="{{selectedPoint.knowledge_point_id}}" bindtap="openPoint" hover-class="atlas-pressed">查看详情</button><button class="point-practice {{practiceLaunchingId === selectedPoint.knowledge_point_id ? 'point-practice-launching' : ''}}" disabled="{{!selectedPoint.hasPractice || practiceLaunching || selectionSwitching}}" data-id="{{selectedPoint.knowledge_point_id}}" bindtap="practicePoint" hover-class="atlas-pressed"><view wx:if="{{practiceLaunchingId === selectedPoint.knowledge_point_id}}" class="point-practice-spinner" aria-hidden="true"></view><text>{{!selectedPoint.hasPractice ? '暂无可练题目' : (practiceLaunchingId === selectedPoint.knowledge_point_id ? '正在进入…' : '开始练习')}}</text></button></view>
 </view></view>
 <view class="knowledge-index" wx:if="{{indexCount || query || searchDraft || indexQuery || indexSearchDraft || indexSearchOpen}}">
-<view id="knowledge-index-panel" class="index-panel">
+<view id="knowledge-index-panel" class="index-panel index-outline">
 <view class="index-toolbar {{indexSearchOpen ? 'index-toolbar-searching' : ''}}">
 <view class="index-heading">
 <view class="index-heading-icon" aria-hidden="true">
@@ -161,32 +154,29 @@
 <view id="knowledge-index-results-shell" class="index-results-shell {{indexResultsTransitioning ? 'index-results-transitioning' : ''}} {{indexSearchPending ? 'index-results-pending' : ''}} {{(indexQuery || query) && !indexCount ? 'index-results-empty-state' : ''}}" style="{{indexResultsHeightStyle}}" aria-busy="{{indexSearchPending ? 'true' : 'false'}}">
 <view id="knowledge-index-results-content" class="index-results-content index-results-{{indexResultsPhase}} {{(indexQuery || query) && !indexCount ? 'index-results-content-empty' : ''}}">
 <view class="index-list" wx:if="{{indexNodes.length}}">
-<view wx:for="{{indexNodes}}" wx:key="knowledge_point_id" id="knowledge-index-node-{{item.knowledge_point_id}}" class="index-row depth-{{item.depth}} {{item.hasChildren ? 'index-row-branch' : 'index-row-leaf'}} {{item.indexSelected ? 'index-row-selected' : ''}} {{item.contextOnly ? 'index-row-context' : ''}} {{item.indexSearchTarget ? 'index-row-search-target' : ''}} {{indexNavigatingId === item.knowledge_point_id ? 'index-row-navigating' : ''}} {{item.indexIsLastVisible ? 'index-row-last-visible' : ''}}" data-id="{{item.knowledge_point_id}}" data-graph-action="handleIndexRowTap" bindtap="{{graphMotion.action}}" hover-class="index-pressed" hover-start-time="12" hover-stay-time="55" hover-stop-propagation="true" aria-role="button" aria-label="{{item.indexAriaAction}}{{item.name}}">
+<view wx:for="{{indexNodes}}" wx:key="knowledge_point_id" id="knowledge-index-node-{{item.knowledge_point_id}}" class="index-row depth-{{item.depth}} {{item.hasChildren ? 'index-row-branch' : 'index-row-leaf'}} {{item.indexSelected ? 'index-row-selected' : ''}} {{item.contextOnly ? 'index-row-context' : ''}} {{item.indexSearchTarget ? 'index-row-search-target' : ''}} {{indexNavigatingId === item.knowledge_point_id ? 'index-row-navigating' : ''}} {{item.indexIsLastVisible ? 'index-row-last-visible' : ''}} {{item.indexEntering ? 'index-row-entering' : ''}}" data-id="{{item.knowledge_point_id}}" data-graph-action="handleIndexRowTap" bindtap="{{graphMotion.action}}" hover-class="index-pressed" hover-start-time="12" hover-stay-time="55" hover-stop-propagation="true" aria-role="button" aria-expanded="{{item.indexExpandable && !item.indexForcedOpen ? item.indexExpanded : ''}}" aria-disabled="{{!!indexNavigatingId || (!!indexQuery && !item.matched)}}" aria-busy="{{indexNavigatingId === item.knowledge_point_id}}" aria-label="{{indexNavigatingId === item.knowledge_point_id ? '正在定位' : item.indexAriaAction}} {{item.indexNumber}} {{item.name}}，{{item.indexMetaText}}">
 <view class="index-tree-layer" aria-hidden="true">
 <view wx:for="{{item.indexAncestorGuides}}" wx:for-item="guide" wx:key="left" class="index-ancestor-guide" style="left: {{guide.left}}rpx;"></view>
-<view wx:if="{{item.depth}}" class="index-joint {{item.indexHasNextSibling ? 'index-joint-continues' : ''}}" style="left: {{item.indexJointLeft}}rpx;">
-<view class="index-joint-dot tone-{{item.tone}}"></view>
+<view wx:if="{{item.depth}}" class="index-joint {{item.indexHasNextSibling ? 'index-joint-continues' : 'index-joint-last'}}" style="left: {{item.indexJointLeft}}rpx;">
+<view class="index-outline-status tone-{{item.tone}}"></view>
 <view wx:if="{{item.indexHasNextSibling}}" class="index-joint-tail"></view>
 </view>
 <view wx:if="{{item.indexExpanded}}" class="index-child-stem" style="left: {{item.indexChildStemLeft}}rpx;"></view>
 </view>
 <view class="index-row-main" style="padding-left: {{item.indexIndent}}rpx;">
-<view class="index-node-icon icon-{{item.indexIconKind}} {{item.hasChildren ? 'index-node-icon-branch' : 'index-node-icon-leaf'}}" aria-hidden="true">
-<image src="{{item.indexIconSrc}}" mode="aspectFit" />
-</view>
+<text wx:if="{{item.indexNumber}}" class="index-node-number" style="width: max({{item.depth === 0 ? 52 : item.indexNumberWidth}}rpx, {{item.depth === 0 ? 26 : item.indexNumberWidth / 2}}px);">{{item.indexNumber}}</text>
 <view class="index-row-copy">
 <text class="index-node-name">{{item.name}}</text>
-<view class="index-meta-row">
-<text class="index-node-meta">{{item.indexMetaText}}</text>
+<text class="index-chapter-meta" wx:if="{{item.indexChapterMeta}}">{{item.indexChapterMeta}}</text>
+<view class="index-meta-row" wx:if="{{!item.hasChildren || item.matchedAlias}}">
+<text class="index-node-meta" wx:if="{{!item.hasChildren}}">{{item.indexMetaText}}</text>
 <text class="index-alias-match" wx:if="{{item.matchedAlias}}">别名：{{item.matchedAlias}}</text>
 </view>
 </view>
 </view>
-<button class="index-action {{item.indexExpandable ? 'index-action-expand' : 'index-action-locate'}} {{item.indexSelected && !item.hasChildren ? 'index-action-selected' : ''}} {{indexQuery && !item.matched ? 'index-action-path' : ''}} {{indexNavigatingId === item.knowledge_point_id ? 'index-action-navigating' : ''}}" disabled="{{indexQuery && !item.matched}}" data-id="{{item.knowledge_point_id}}" data-graph-action="handleIndexActionTap" catchtap="{{graphMotion.action}}" hover-class="index-action-pressed" hover-start-time="12" hover-stay-time="55" hover-stop-propagation="true" aria-label="{{item.indexAriaAction}}{{item.name}}">
+<button class="index-action {{item.indexExpanded && !item.indexForcedOpen ? 'index-action-open' : ''}} {{item.indexExpandable ? 'index-action-expand' : 'index-action-locate'}} {{item.indexSelected && !item.hasChildren ? 'index-action-selected' : ''}} {{indexQuery && !item.matched ? 'index-action-path' : ''}} {{indexNavigatingId === item.knowledge_point_id ? 'index-action-navigating' : ''}}" disabled="{{!!indexNavigatingId || (!!indexQuery && !item.matched)}}" aria-expanded="{{item.indexExpandable && !item.indexForcedOpen ? item.indexExpanded : ''}}" data-id="{{item.knowledge_point_id}}" data-graph-action="handleIndexActionTap" catchtap="{{graphMotion.action}}" hover-class="index-action-pressed" hover-start-time="12" hover-stay-time="55" hover-stop-propagation="true" aria-label="{{indexNavigatingId === item.knowledge_point_id ? '正在定位' : item.indexAriaAction}} {{item.indexNumber}} {{item.name}}，{{item.indexMetaText}}">
 <view wx:if="{{indexNavigatingId === item.knowledge_point_id}}" class="index-navigation-spinner" aria-hidden="true"></view>
-<image wx:elif="{{!item.hasChildren}}" class="index-locate-icon" src="/assets/icons/knowledge-index/locate.svg" mode="aspectFit" aria-hidden="true" />
-<text>{{indexNavigatingId === item.knowledge_point_id ? '定位中' : item.indexActionText}}</text>
-<image wx:if="{{item.indexExpandable && !indexQuery}}" class="index-action-caret {{item.indexExpanded ? 'index-action-caret-open' : ''}}" src="/assets/icons/mobile-controls/chevron-down.svg" mode="aspectFit" aria-hidden="true" />
+<image wx:else class="index-outline-control" src="/assets/icons/mobile-controls/{{item.depth === 0 && item.indexExpandable && !item.indexForcedOpen ? (item.indexExpanded ? 'minus' : 'plus') : 'chevron-right'}}.svg" mode="aspectFit" aria-hidden="true" />
 </button>
 </view>
 </view>
