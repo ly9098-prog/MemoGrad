@@ -50,12 +50,16 @@ for (const block of [fixture, grouped, ...preserved.slice(0, 4).map(prepare)]) {
   }
 }
 // Exercise component methods and observer invalidation without a WeChat runtime.
+const previousGetApp = global.getApp
+global.getApp = () => ({ getRecallFlip: () => require('../utils/recall-flip') })
 let definition
 const previousWx = global.wx
 global.wx = { getWindowInfo: () => ({ windowWidth: 375 }), getDeviceInfo: () => ({ system: 'Node test' }) }
 const previous = global.Component
 global.Component = value => { definition = value }
 try { require('../subpackages/formulas/components/formula-card/index') } finally {
+  if (previousGetApp === undefined) delete global.getApp
+  else global.getApp = previousGetApp
   if (previous === undefined) delete global.Component
   else global.Component = previous
   if (previousWx === undefined) delete global.wx

@@ -125,6 +125,13 @@ vm.runInNewContext(fs.readFileSync(path.join(miniRoot, 'app.js'), 'utf8'), {
 })
 assert.equal(mainLoads.includes('./utils/ai-teacher-408'), false,
   'shared teacher code must not load during application startup')
+assert.equal(mainLoads.includes('./utils/recall-flip'), false,
+  'flashcard gestures must stay lazy during application startup')
+const flip = appDefinition.getRecallFlip()
+assert.equal(flip, mainRequire('./utils/recall-flip'),
+  'formula and wrong-book cards must obtain the same shared flip core from App')
+assert.equal(mainLoads.includes('./utils/recall-flip'), true,
+  'the shared flip core needs a real main-package entry, not duplicate subpackage copies')
 const teacher = appDefinition.getAiTeacher()
 assert.equal(teacher.normalizeResult, mainRequire('./utils/ai-teacher-408').normalizeResult)
 assert.equal(teacher.presentTeacherResult, mainRequire('./utils/teacher-presentation').presentTeacherResult)
