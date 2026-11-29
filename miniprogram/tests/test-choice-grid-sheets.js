@@ -73,8 +73,9 @@ test('practice subject picker keeps circular horizontal swiping and stable actio
 
 test('wrong-detail diagnosis keeps two columns even on narrow phones', () => {
   const css = read('subpackages/study/wrong-detail/wrong-detail.wxss')
-  const matches = [...css.matchAll(/@media \(max-width:\s*360px\)\s*\{[\s\S]*?\.diagnosis-sheet-shell \.diagnosis-option-grid\s*\{([^}]*)\}/g)]
+  const shared = read('styles/choice-grid-sheet.wxss')
+  assert.match(shared, /\.mini-choice-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/)
+  assert.doesNotMatch(css, /grid-template-columns:\s*(?:1fr|repeat\(1,)/)
+  assert.match(read('subpackages/study/wrong-detail/wrong-detail.wxml'), /diagnosis-option-grid mini-choice-grid/)
 
-  assert.ok(matches.length, 'the responsive diagnosis override exists')
-  assert.match(matches.at(-1)[1], /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/)
 })

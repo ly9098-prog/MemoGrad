@@ -1,0 +1,271 @@
+const assert = require('node:assert/strict')
+const { test } = require('node:test')
+const fs = require('node:fs')
+const path = require('node:path')
+const vm = require('node:vm')
+const { createRequire } = require('node:module')
+const { buildPrompt, formatAnswer } = require('../subpackages/study/components/wrong-blind-card/view')
+const appendAnswerPatch = require('../subpackages/study/components/quiz-runner/question-answer-patch')
+const adapter = require('../subpackages/study/utils/question-runner-adapter')
+const lifecycle = require('../subpackages/study/wrong-detail/utils/wrong-detail-lifecycle')
+const navigation = require('../subpackages/study/wrong-book/utils/wrong-book-navigation-flow')
+const { fixture, deferred } = require('./helpers/wrong-detail-navigation-fixture')
+
+function component(relative, ports = {}) {
+  const filename = path.resolve(__dirname, '../subpackages/study/components', relative, 'index.js')
+  const nativeRequire = createRequire(filename)
+  let definition, now = 1000
+  const context = vm.createContext({ Component(value) { definition = value },
+    Date: { now: () => now }, require(request) { return ports[request] || nativeRequire(request) } })
+  vm.runInContext(fs.readFileSync(filename, 'utf8'), context, { filename })
+  const c = { ...definition.methods, data: structuredClone(definition.data), events: [],
+    setData(patch, callback) { Object.assign(this.data, patch); if (callback) callback() },
+    triggerEvent(name, detail) { this.events.push({ name, detail }) } }
+  Object.entries(definition.properties || {}).forEach(([key, property]) => { c.data[key] = property.value })
+  return { c, definition, time(value) { now = value } }
+}
+function question(id = 1) {
+  return { id, question_type: 'single_choice', answer: 'A', wrong_answer: 'B',
+    analysis: '不能出现在题面', ai_analysis: 'AI 提示', recommend_reason: '答案提示',
+    content: { text: '关于 Cache 的说法', answer: 'A', analysis: '泄露', image_url: ['/stem.png'] },
+    _renderModel: { mode: 'CODE', rawText: 'int a = 1;\nreturn a;', html: '', richTextNodes: [] },
+    _opts: { A: '命中', B: '缺失' }, _selectedFlags: { B: true }, user_answer: 'B',
+    _optionList: [{ key: 'A', _text: '命中', _isCorrect: true, _isBoth: true, _selected: true },
+      { key: 'B', _text: '缺失', _isUserAnswer: true, answer: 'A' }], _blankOptionGroups: [] }
+}
+function setQuestion(f, value, enabled = true) {
+  Object.assign(f.c.data, { question: value, enabled })
+  f.definition.observers['question, enabled'].call(f.c, value, enabled)
+}
+
+test('blind prompt strips answer, history, recommendation and option correctness through the real runner', () => {
+  const original = question(), prompt = buildPrompt(original), render = {}
+  appendAnswerPatch(render, prompt, null, '1', adapter)
+  assert.equal(prompt.answer, undefined)
+  assert.equal(prompt.wrong_answer, undefined)
+  assert.equal(prompt.analysis, undefined)
+  assert.equal(prompt.ai_analysis, undefined)
+  assert.equal(prompt.recommend_reason, undefined)
+  assert.equal(prompt.content.answer, undefined)
+  assert.equal(prompt.content.analysis, undefined)
+  assert.equal(prompt._selectedFlags, undefined)
+  for (const option of render._optionList) {
+    for (const key of ['_isCorrect', '_isBoth', '_isUserAnswer', '_selected', 'answer']) assert.equal(option[key], undefined)
+  }
+  assert.equal(prompt._renderModel, original._renderModel, 'code/math/table render model is preserved')
+  assert.deepEqual(prompt.content.image_url, ['/stem.png'])
+  assert.equal(original._optionList[0]._isCorrect, true, 'review data is not mutated')
+})
+
+test('multi-blank, image and math options remain visible without answer hints', () => {
+  const q = question()
+  q.question_type = 'multi_blank_multiple_choice'
+  const option = { key: 'A', _text: '', _segments: [{ type: 'image', url: '/option.png' }],
+    _html: '<i>x</i>', _needsRich: true, _isCorrect: true, _isUserAnswer: true, _selected: true }
+  q._optionList = []
+  q._blankOptionGroups = [{ id: '1', answer: 'A', options: [option] }, { id: '2', options: [{ ...option, _text: '数学 $x$' }] }]
+  const prompt = buildPrompt(q), render = {}
+  appendAnswerPatch(render, prompt, null, '1', adapter)
+  assert.equal(render._hasBlankOptionGroups, true)
+  assert.equal(render._blankOptionGroups.length, 2)
+  assert.equal(render._blankOptionGroups[0].answer, undefined)
+  assert.match(render._blankOptionGroups[0].options[0]._segments[0].url, /\/option\.png$/)
+  for (const group of render._blankOptionGroups) for (const opt of group.options) {
+    assert.equal(!!opt._selected || !!opt._isCorrect || !!opt._isBoth || !!opt._isUserAnswer, false)
+  }
+})
+
+test('answers support multiple choices, blank mappings, zero and missing values', () => {
+  assert.equal(formatAnswer(['A', 'C']), 'A、C')
+  assert.equal(formatAnswer({ 1: 'B', 2: ['A', 'D'] }), '1：B；2：A、D')
+  assert.equal(formatAnswer(0), '0')
+  assert.equal(formatAnswer(null), '暂未收录')
+})
+
+test('blind prompt shows the requested topic without including diagnosis or the correct answer', () => {
+  const q = question()
+  q.knowledge_points = ['补码尾数的规格化判别']
+  q.errorDiagnosis = { primaryLabel: '知识点不会' }
+  const prompt = buildPrompt(q)
+  assert.equal(prompt.topic, '补码尾数的规格化判别')
+  assert.equal(prompt.errorDiagnosis, undefined)
+  assert.equal(prompt.answer, undefined)
+})
+
+test('formula flip core is reused, deliberate reveal is fenced, rapid double tap is ignored', () => {
+  const f = component('wrong-blind-card'); setQuestion(f, question())
+  f.c.toggleCardFlip()
+  assert.equal(f.c.data.isFlipped, true)
+  assert.equal(f.c.data.flipAngle, 180)
+  assert.equal(f.c.events.at(-1).detail.revealed, true)
+  f.c.toggleCardFlip()
+  assert.equal(f.c.data.flipAngle, 180)
+  f.time(1600); f.c.toggleCardFlip()
+  assert.equal(f.c.data.flipAngle, 360)
+  assert.equal(f.c.data.isFlipped, false)
+  assert.equal(f.c.events.at(-1).detail.revealed, false)
+  f.time(2200); f.c.data.switching = true; f.c.toggleCardFlip()
+  assert.equal(f.c.data.flipAngle, 360)
+  f.c.data.switching = false; f.c.data.enabled = false; f.c.toggleCardFlip()
+  assert.equal(f.c.data.flipAngle, 360)
+})
+
+test('shared scroll, pinch and cancellation guards cannot reveal an answer', () => {
+  const flip = require('../utils/recall-flip')
+  for (const action of ['scroll', 'pinch', 'cancel']) {
+    const f = component('wrong-blind-card'); setQuestion(f, question())
+    assert.equal(f.definition.methods.onCardTouchStart, flip.onCardTouchStart)
+    f.c.onCardTouchStart({ touches: [{ clientX: 10, clientY: 10 }] })
+    if (action === 'scroll') f.c.onCardTouchEnd({ changedTouches: [{ clientX: 10, clientY: 80 }] })
+    if (action === 'pinch') f.c.onCardTouchMove({ touches: [{}, {}] })
+    if (action === 'cancel') f.c.onCardTouchCancel()
+    f.c.toggleCardFlip()
+    assert.equal(f.c.data.isFlipped, false)
+  }
+})
+
+test('next question, cached revisit and mode changes reset face, scroll and gesture state', () => {
+  const f = component('wrong-blind-card')
+  for (const id of [1, 2, 1]) {
+    setQuestion(f, question(id))
+    assert.equal(f.c.data.isFlipped, false)
+    assert.equal(f.c.data.flipAngle, 0)
+    assert.equal(f.c.data.scrollTop, 0)
+    assert.equal(f.c.data.resetting, true, 'reset has no reverse animation')
+    f.c.toggleCardFlip()
+    assert.equal(f.c.data.isFlipped, true)
+    f.c._flipGesture = { x: 1 }; f.c._flipTapSuppressedUntil = Infinity
+  }
+  setQuestion(f, question(1), false)
+  assert.equal(f.c.data.isFlipped, false)
+  assert.equal(f.c._flipGesture, null)
+  assert.equal(f.c._flipTapSuppressedUntil, 0)
+})
+
+test('list mode persists per owner, restores on show and resets across account switches', () => {
+  const values = new Map(); let owner = 'u1'
+  const f = component('wrong-review-mode', { '../../../../utils/storage': {
+    get: key => values.get(key), set: (key, value) => values.set(key, value), ownerFingerprint: () => owner,
+  } })
+  f.definition.lifetimes.attached.call(f.c)
+  assert.equal(f.c.getMode(), 'read')
+  f.c.changeMode({ currentTarget: { dataset: { mode: 'blind' } } })
+  assert.equal(f.c.getMode(), 'blind')
+  f.c.data.mode = 'read'; f.definition.pageLifetimes.show.call(f.c)
+  assert.equal(f.c.getMode(), 'blind')
+  owner = 'u2'; assert.equal(f.c.getMode(), 'read')
+  assert.equal(values.size, 1)
+  f.c.changeMode({ currentTarget: { dataset: { mode: 'unexpected' } } })
+  assert.equal(f.c.getMode(), 'read')
+})
+
+test('wrong-book detail route carries chosen mode and keeps the visible navigation queue', () => {
+  for (const mode of ['read', 'blind']) {
+    const calls = [], ids = [7, 8]
+    navigation._navigateToDetail({ data: { activeView: 'task' }, _getVisibleIds: () => ids.slice(),
+      selectComponent: () => ({ getMode: () => mode }) }, 8, { getPlatform: () => ({
+      setStorageSync: (_, value) => calls.push(value), navigateTo: value => calls.push(value),
+    }) })
+    assert.deepEqual(calls[0].ids, [7, 8])
+    assert.match(calls[1].url, new RegExp('idx=1&source=wrong-book&mode=' + mode + '$'))
+  }
+})
+
+test('detail mode is explicit; reveal rejects old question events and navigation races', () => {
+  for (const mode of [undefined, 'read', 'blind', 'unknown']) {
+    const page = { data: {}, _resolveQuestionIds: () => [12], setData(patch) { Object.assign(this.data, patch) }, loadData() {}, _showBottomActions() {} }
+    lifecycle._initWrongDetailFromOptions(page, { id: '12', mode })
+    assert.equal(page.data.blindTestMode, mode === 'blind')
+    assert.equal(page.data.blindRevealed, false)
+    Object.assign(page, { _alive: true, _switching: false })
+    page.data.wq = { id: 12 }
+    lifecycle.onBlindReveal(page, { detail: { id: 99, revealed: true } })
+    assert.equal(page.data.blindRevealed, false)
+    lifecycle.onBlindReveal(page, { detail: { id: 12, revealed: true } })
+    assert.equal(page.data.blindRevealed, mode === 'blind')
+    page._switching = true
+    lifecycle.onBlindReveal(page, { detail: { id: 12, revealed: false } })
+    assert.equal(page.data.blindRevealed, mode === 'blind')
+  }
+})
+
+test('committed navigation resets reveal, failed navigation preserves the current card', async () => {
+  const f = fixture(), page = f.page
+  page.data.blindTestMode = true; page.data.blindRevealed = true
+  const raw = { _optionList: [], _blankOptionGroups: [], _renderModel: {}, subjectLabelText: '组成' }
+  const next = page._buildNavigateDataPatch({ id: 2 }, raw, 1)
+  assert.equal(next.blindRevealed, false)
+  page._prepareNavigationData = async () => { throw new Error('offline') }
+  page._cancelContentSwitchTransition = () => {}; page._armSwitchWatchdog = () => {}; page._clearSwitchWatchdog = () => {}
+  await page._navigateTo(1, 0)
+  assert.equal(page.data.blindRevealed, true)
+  assert.equal(page._switching, false)
+  const pending = deferred(); page._prepareNavigationData = () => pending.promise
+  let committed = false; page._commitNavigation = () => { committed = true }
+  const request = page._navigateTo(1, 0)
+  pending.resolve(null); await request
+  assert.equal(committed, false)
+})
+
+
+test('blind mode and formulas use the same real flip-card component, without a quiz runner dependency', () => {
+  const root = path.resolve(__dirname, '..')
+  const config = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'))
+  const blind = config('subpackages/study/components/wrong-blind-card/index.json')
+  const formula = config('subpackages/formulas/components/formula-card/index.json')
+  assert.equal(blind.usingComponents['quiz-runner'], undefined)
+  assert.equal(blind.usingComponents['recall-flip-card'], formula.usingComponents['recall-flip-card'])
+  assert.equal(blind.usingComponents['recall-flip-card'], '/components/recall-flip-card/index')
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'subpackages/study/components/wrong-blind-card/index.wxml'), 'utf8'), /quiz-runner/)
+})
+
+test('flashcard prompt keeps code lines, mixed blocks, question images and type labels', () => {
+  const q = question(), prompt = buildPrompt(q)
+  assert.deepEqual(prompt.codeLines, [{ no: 1, text: 'int a = 1;' }, { no: 2, text: 'return a;' }])
+  assert.match(prompt.images[0], /stem\.png$/)
+  assert.equal(prompt.typeLabel, '单选题')
+  q.question_type = 'true_false'
+  q._renderModel = { mode: 'MIXED', blocks: [{ type: 'CODE', rawText: 'a = b;' }, { type: 'LATEX', html: '<i>x</i>' }] }
+  const mixed = buildPrompt(q)
+  assert.equal(mixed.typeLabel, '判断题')
+  assert.equal(mixed.blocks[0].codeLines[0].text, 'a = b;')
+  assert.equal(mixed.blocks[1].html, '<i>x</i>')
+})
+
+// Optional native WCC output, exercising real conditional branches without WeChat credentials.
+if (process.argv[2]) {
+  test('native flashcard renders rich text, code, mixed content, math and tables without quiz-runner', () => {
+    const native = vm.createContext({ window: { __webview_engine_version__: 0.02 }, console })
+    vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), native)
+    const nodes = tree => !tree || typeof tree !== 'object' ? [] : [tree, ...(tree.children || []).flatMap(nodes)]
+    const byClass = (tree, name) => nodes(tree).filter(node => String(node.attr && node.attr.class || '').split(/\s+/).includes(name))
+    function render(file, data) {
+      native.fixtureJSON = JSON.stringify(data)
+      return native.$gwx(file)(vm.runInContext('JSON.parse(fixtureJSON)', native))
+    }
+    const models = [
+      { mode: 'RICH_TEXT', richTextNodes: [{ type: 'text', text: '题干' }] },
+      { mode: 'CODE', rawText: 'int a = 1;\nreturn a;' },
+      { mode: 'LATEX', html: '<p>$x^2$</p>' },
+      { mode: 'SEGMENTS', segments: [{ type: 'table', rows: [['列1', '列2'], ['值1', '值2']] }] },
+      { mode: 'MIXED', blocks: [{ type: 'CODE', rawText: 'a = b;' }, { type: 'LATEX', html: '<i>x</i>' }] },
+    ]
+    for (const model of models) {
+      const f = component('wrong-blind-card'), q = { ...question(), _renderModel: model }
+      setQuestion(f, q)
+      const tree = render('subpackages/study/components/wrong-blind-card/index.wxml', f.c.data)
+      assert.equal(nodes(tree).some(node => node.tag === 'wx-quiz-runner'), false)
+      assert.equal(byClass(tree, 'blind-option').length, 2)
+      assert.equal(byClass(tree, 'blind-answer').length, 0)
+      if (model.mode === 'CODE') assert.equal(byClass(tree, 'runner-code-line').length, 2)
+      if (model.mode === 'MIXED') assert.equal(byClass(tree, 'runner-code-line').length, 1)
+      if (model.mode === 'SEGMENTS') assert.equal(nodes(tree).some(node => node.tag === 'wx-math-question'), true)
+      f.c.data.isFlipped = true
+      const back = render('subpackages/study/components/wrong-blind-card/index.wxml', f.c.data)
+      assert.equal(byClass(back, 'blind-answer').length, 1)
+      assert.equal(nodes(back).some(node => node.tag === 'wx-slot'), true, 'review content mounts only after reveal')
+    }
+    const shell = render('components/recall-flip-card/index.wxml', { enabled: true, angle: 540 })
+    assert.equal(byClass(shell, 'recall-stage')[0].attr.style, 'transform:rotateY(540deg);')
+  })
+}

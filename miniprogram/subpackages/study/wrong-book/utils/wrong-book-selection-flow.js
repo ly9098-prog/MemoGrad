@@ -64,7 +64,7 @@ pageContext._scheduleBatchCapsuleAutoHide()
 
 function onQuestionTap(pageContext, e) {
 if (Date.now() < pageContext._suppressQuestionTapUntil) return
-const id = e.currentTarget.dataset.id
+const id = (e.detail && e.detail.id) || e.currentTarget.dataset.id
 if (pageContext.data.batchMode) {
 pageContext._toggleQuestionSelection(id)
 return
@@ -74,7 +74,7 @@ pageContext._navigateToDetail(id)
 
 function onSelectControlTap(pageContext, e) {
 if (Date.now() < pageContext._suppressQuestionTapUntil) return
-const id = e.currentTarget.dataset.id
+const id = (e.detail && e.detail.id) || e.currentTarget.dataset.id
 if (!pageContext.data.batchMode) {
 pageContext.setData({ batchMode: true, batchCapsuleVisible: true, showFilter: false }, () => {
 pageContext._showBatchCapsuleAndRefreshTimer()
@@ -84,7 +84,7 @@ pageContext._toggleQuestionSelection(id)
 }
 
 function onQuestionLongPress(pageContext, e, { getPlatform }) {
-const id = e.currentTarget.dataset.id
+const id = (e.detail && e.detail.id) || e.currentTarget.dataset.id
 pageContext._suppressQuestionTapUntil = Date.now() + 700
 if (!pageContext.data.batchMode) {
 pageContext.setData({ batchMode: true, batchCapsuleVisible: true, showFilter: false }, () => {
@@ -130,6 +130,8 @@ if (pageContext.data.activeView === 'all') {
 return (pageContext.data.list || []).map(item => String(item.id))
 }
 const ids = []
+const workflow = typeof pageContext.selectComponent === 'function' && pageContext.selectComponent('#mistakeWorkflow')
+if (workflow && typeof workflow.getVisibleIds === 'function') return workflow.getVisibleIds()
 ;(pageContext.data.taskGroups || []).forEach(group => {
 ;(group.items || []).forEach(item => ids.push(String(item.id)))
 })
@@ -157,6 +159,10 @@ if (!allSelected) pageContext._pulseSelectionBadge()
 }
 
 function _syncSelectionState(pageContext) {
+const data = pageContext.data
+// Queue tabs do not affect selection when there is no selection to maintain.
+if (!Object.keys(data.selectedIdMap || {}).length && !(data.selectedIds || []).length &&
+  !data.selectedCount && !data.allVisibleSelected) return
 const validIds = new Set((pageContext.data.list || []).map(item => String(item.id)))
 ;(pageContext.data.taskGroups || []).forEach(group => {
 ;(group.items || []).forEach(item => validIds.add(String(item.id)))
@@ -168,6 +174,10 @@ if (validIds.has(String(id))) nextMap[String(id)] = true
 const selectedIds = Object.keys(nextMap)
 const visibleIds = pageContext._getVisibleIds()
 const allVisibleSelected = visibleIds.length > 0 && visibleIds.every(id => !!nextMap[id])
+if (data.selectedCount === selectedIds.length && data.allVisibleSelected === allVisibleSelected &&
+  Object.keys(data.selectedIdMap || {}).length === selectedIds.length &&
+  (data.selectedIds || []).length === selectedIds.length &&
+  selectedIds.every((id, index) => data.selectedIds[index] === id && data.selectedIdMap[id] === true)) return
 pageContext.setData({
 selectedIdMap: nextMap,
 selectedIds,

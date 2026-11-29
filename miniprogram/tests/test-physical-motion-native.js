@@ -89,7 +89,7 @@ test('both teacher pages render shared lessons without losing raw or presented k
     context.fixtureJSON = JSON.stringify({ teacherSheetVisible: true, reviewDialog: {}, wq: {},
       teacherResult: { ...lesson, knowledgePoints: [knowledge] } })
     const nodes = flatten(render(vm.runInContext('JSON.parse(fixtureJSON)', context)))
-    const body = nodes.find(node => hasClass(node, 'teacher-content'))
+    const body = nodes.filter(node => hasClass(node, 'teacher-content')).at(-1)
     assert.ok(body, `${file} renders the shared lesson`)
     const bodyNodes = flatten(body)
     assert.equal(bodyNodes.filter(node => hasClass(node, 'teacher-result-point')).length, 2)
@@ -112,7 +112,7 @@ test('both teacher pages render shared lessons without losing raw or presented k
       teacherResult: { title: '讲解未生成', summary: '请稍后重试', fromFallback: true,
         sections: [], knowledgePoints: [], practiceQuestion: null } })
     const nodes = flatten(context.$gwx(file)(vm.runInContext('JSON.parse(fixtureJSON)', context)))
-    const body = nodes.find(node => hasClass(node, 'teacher-content'))
+    const body = nodes.filter(node => hasClass(node, 'teacher-content')).at(-1)
     assert.ok(body)
     assert.ok(text(body).includes('生成状态请稍后重试'))
     assert.equal(flatten(body).filter(node => hasClass(node, 'teacher-result-section')).length, 0)

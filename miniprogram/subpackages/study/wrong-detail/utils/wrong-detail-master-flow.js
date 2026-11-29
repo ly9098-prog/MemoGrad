@@ -19,6 +19,8 @@ page.setData({ unmasterConfirmVisible: false })
 }
 
 function onMasterAction(page) {
+if (page.data.masterSubmitting || page.data.showSwitchMask || (page.data.blindTestMode && !page.data.blindRevealed)) return
+if (page.data.moreMenuVisible) page.setData({ moreMenuVisible: false })
 if (page.data.isCurrentMastered) {
 page.openUnmasterConfirm()
 } else {
