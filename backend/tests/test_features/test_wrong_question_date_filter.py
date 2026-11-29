@@ -1,6 +1,6 @@
 """Wrong-book date filters share China calendar bounds in list and task flow."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -12,6 +12,8 @@ from fastapi.testclient import TestClient
 from app.api.v1.wrong_questions import router
 from app.core.database import get_db
 from app.core.security import get_current_user
+from app.core.time_utils import shanghai_today_boundaries
+from app.models.review_scheduler import ReviewSchedule
 from app.services import wrong_question_service as svc
 from tests.test_features.test_wrong_question_batch import (
     _add_user,
@@ -96,6 +98,41 @@ async def test_date_range_composes_with_existing_wrong_cause_filter(dated_book):
     assert flow["summary"]["total_count"] == 1
 
 
+@pytest.mark.asyncio
+async def test_due_only_filters_and_orders_by_next_review(dated_book):
+    session, rows = dated_book
+    _, today_end = shanghai_today_boundaries()
+    due_late = rows[0]
+    due_early = rows[1]
+    future = rows[2]
+    mastered = rows[3]
+    schedules = [
+        (due_early, False, today_end - timedelta(hours=2)),
+        (due_late, False, today_end - timedelta(hours=1)),
+        (future, False, today_end + timedelta(days=1)),
+        (mastered, True, today_end - timedelta(hours=3)),
+    ]
+    for row, is_mastered, due_at in schedules:
+        session.add(
+            ReviewSchedule(
+                user_id=1,
+                question_id=row.question_id,
+                question_version_id=row.question_version_id,
+                is_active=True,
+                mastered=is_mastered,
+                next_review_at=due_at,
+            )
+        )
+    await session.commit()
+
+    items, total = await svc.list_wrong_enriched(
+        session, 1, page_size=100, due_only=True
+    )
+
+    assert total == 2
+    assert [item["id"] for item in items] == [due_early.id, due_late.id]
+
+
 @pytest.fixture
 def date_client(monkeypatch):
     db = AsyncMock()
@@ -122,6 +159,13 @@ def test_api_forwards_calendar_dates_to_both_services(date_client, path):
     call = flow_mock.call_args if path.endswith("task-flow") else list_mock.call_args
     assert call.kwargs["date_from"] == date(2026, 10, 1)
     assert call.kwargs["date_to"] == date(2026, 10, 14)
+
+
+def test_api_forwards_due_only_flag(date_client):
+    client, list_mock, _ = date_client
+    response = client.get("/api/v1/wrong-questions", params={"due_only": "true"})
+    assert response.status_code == 200
+    assert list_mock.call_args.kwargs["due_only"] is True
 
 
 @pytest.mark.parametrize("path", ["/api/v1/wrong-questions", "/api/v1/wrong-questions/task-flow"])

@@ -253,6 +253,28 @@ async def test_list_and_taskflow_mutate_same_rows_and_read_current_sanitizers(
 
 
 @pytest.mark.asyncio
+async def test_list_due_only_flag_reaches_service(ports, monkeypatch):
+    operation = AsyncMock(return_value=([], 0))
+    monkeypatch.setattr(api.svc, "list_wrong_enriched", operation)
+
+    await api.list_wrong(
+        None,
+        None,
+        None,
+        1,
+        100,
+        None,
+        None,
+        None,
+        ports.db,
+        ports.user,
+        due_only=True,
+    )
+
+    assert operation.await_args.kwargs["due_only"] is True
+
+
+@pytest.mark.asyncio
 async def test_detail_uses_current_question_and_ai_override_after_diagnosis(
     ports, monkeypatch
 ):
