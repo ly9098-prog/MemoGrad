@@ -343,6 +343,8 @@ test('insight toggle collapse precedes busy guard and available data opens witho
   f.page.data.aiInsightExpanded = true; f.page.data.aiDiagnosisLoading = true
   await f.page.toggleAiInsight(); assert.equal(f.page.data.aiInsightExpanded, false)
   await f.page.toggleAiInsight(); assert.equal(f.calls.at(-1)[0], 'toast')
+  assert.equal(f.page.data.aiInsightExpanded, true)
+  await f.page.toggleAiInsight()
   f.page.data.aiDiagnosisLoading = false; f.page.data.aiDiagnosis = { summary: 'cached' }
   f.page.ensureAiDiagnosis = () => assert.fail('unexpected request')
   await f.page.toggleAiInsight(); assert.equal(f.page.data.aiInsightExpanded, true)
@@ -353,7 +355,9 @@ test('insight generation releases loading and ignores late results after leaving
     const f = fixture(), request = deferred(), error = Error('analysis')
     f.page.ensureAiDiagnosis = function (opts) { assert.equal(this, f.page); assert.deepEqual(plain(opts), { force: false }); return request.promise }
     const work = f.page.toggleAiInsight()
-    assert.equal(f.calls[0][0], 'loading')
+    assert.equal(f.calls[1][0], 'loading')
+    assert.equal(f.page.data.aiInsightExpanded, true)
+    const patchCount = f.calls.filter(c => c[0] === 'setData').length
     f.context.wx.hideLoading = () => f.calls.push(['lateHide'])
     f.page._alive = false; f.page._destroyed = true
     if (outcome === 'reject') request.reject(error)
@@ -361,9 +365,22 @@ test('insight generation releases loading and ignores late results after leaving
     if (outcome === 'reject') await assert.rejects(work, value => value === error)
     else await work
     assert.ok(f.calls.some(c => c[0] === 'lateHide'))
-    assert.equal(f.page.data.aiInsightExpanded, false)
+    assert.equal(f.page.data.aiInsightExpanded, true)
+    assert.equal(f.calls.filter(c => c[0] === 'setData').length, patchCount)
     assert.equal(f.calls.some(c => c[0] === 'toast'), false)
   }
+})
+
+test('insight settings open before initial generation and late completion preserves a user collapse', async () => {
+  const f = fixture(), request = deferred()
+  f.page.ensureAiDiagnosis = () => request.promise
+  const work = f.page.toggleAiInsight()
+  assert.equal(f.page.data.aiInsightExpanded, true)
+  await f.page.toggleAiInsight()
+  assert.equal(f.page.data.aiInsightExpanded, false)
+  request.resolve({ summary: 'result' })
+  await work
+  assert.equal(f.page.data.aiInsightExpanded, false)
 })
 
 test('refresh guards preserve busy-text priority, strict zero and non-awaited force dispatch', () => {
