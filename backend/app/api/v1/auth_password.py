@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.core.email_address import normalize_email
 from app.core.runtime_paths import API_V1_PREFIX
 from app.core.security import get_current_user
+from app.core.user_security_actions import UserSecurityAction
 from app.core.user_web_auth import delete_user_refresh_cookie
 from app.models.user import User
 from app.schemas.user import (
@@ -30,6 +31,11 @@ from app.services import (
     slider_captcha_service,
     user_auth_service,
     user_password_service,
+)
+from app.services.user_security_event_service import (
+    record_user_security_event,
+    record_user_security_event_once,
+    record_user_security_event_safely,
 )
 
 router = APIRouter(prefix=API_V1_PREFIX)
@@ -148,11 +154,37 @@ async def password_login(
         normalization_error = exc
 
     rate_keys = {account_key}
-    await _reserve_password_attempt(
-        account_key,
-        _password_ip_rate_key(_ip(request)),
-    )
+    try:
+        await _reserve_password_attempt(
+            account_key,
+            _password_ip_rate_key(_ip(request)),
+        )
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
+            await record_user_security_event_once(
+                throttle_key=account_key,
+                ttl_sec=settings.USER_LOGIN_WINDOW_SEC,
+                action=UserSecurityAction.AUTH_BLOCKED,
+                actor_type="anonymous",
+                status="blocked",
+                severity="important",
+                client_source=data.client,
+                auth_provider="password",
+                reason_code="login_rate_limited",
+                request=request,
+            )
+        raise
     if normalization_error is not None:
+        await record_user_security_event_safely(
+            action=UserSecurityAction.AUTH_FAILED,
+            actor_type="anonymous",
+            status="failed",
+            severity="normal",
+            client_source=data.client,
+            auth_provider="password",
+            reason_code="invalid_account",
+            request=request,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(normalization_error) or "账号或密码错误",
@@ -171,6 +203,18 @@ async def password_login(
                     await user_password_service.simulate_password_verify(
                         data.password
                     )
+                    await record_user_security_event_once(
+                        throttle_key=identity_key,
+                        ttl_sec=settings.USER_LOGIN_WINDOW_SEC,
+                        action=UserSecurityAction.AUTH_BLOCKED,
+                        actor_type="anonymous",
+                        status="blocked",
+                        severity="important",
+                        client_source=data.client,
+                        auth_provider="password",
+                        reason_code="identity_rate_limited",
+                        request=request,
+                    )
                     raise HTTPException(
                         status_code=status.HTTP_401_UNAUTHORIZED,
                         detail="账号或密码错误",
@@ -182,6 +226,16 @@ async def password_login(
             password=data.password,
         )
     except ValueError as exc:
+        await record_user_security_event_safely(
+            action=UserSecurityAction.AUTH_FAILED,
+            actor_type="anonymous",
+            status="failed",
+            severity="normal",
+            client_source=data.client,
+            auth_provider="password",
+            reason_code="invalid_credentials",
+            request=request,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(exc) or "账号或密码错误",
@@ -200,6 +254,7 @@ async def password_login(
         client=data.client,
         response=response,
         request=request,
+        auth_provider="password",
     )
 
 
@@ -352,6 +407,7 @@ async def verify_password_registration(
         client=data.client,
         response=response,
         request=request,
+        auth_provider="password",
     )
 
 
@@ -366,6 +422,8 @@ async def change_password(
     current_user: User = Depends(get_current_user),
 ):
     enforce_trusted_browser_origin(request, settings.USER_WEB_BASE_URL)
+    current_user_id = int(current_user.id)
+    current_user_label = current_user.nickname
     await _reserve_password_limits(
         [
             (
@@ -386,11 +444,41 @@ async def change_password(
             user_id=current_user.id,
             current_password=data.current_password,
             new_password=data.new_password,
+            commit=False,
         )
     except user_password_service.PasswordAuthError as exc:
+        await db.rollback()
+        await record_user_security_event_safely(
+            action=UserSecurityAction.SECURITY_password_CHANGE_FAILED,
+            actor_type="user",
+            actor_user_id=current_user_id,
+            actor_label=current_user_label,
+            target_user_id=current_user_id,
+            target_label=current_user_label,
+            client_source="web",
+            auth_provider="password",
+            reason_code="current_password_rejected",
+            request=request,
+            session_source=db,
+        )
         raise HTTPException(status_code=401, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await record_user_security_event(
+        db,
+        action=UserSecurityAction.SECURITY_password_CHANGED,
+        actor_type="user",
+        actor_user_id=current_user.id,
+        actor_label=current_user.nickname,
+        target_user_id=current_user.id,
+        target_label=current_user.nickname,
+        client_source="web",
+        auth_provider="password",
+        severity="important",
+        status="success",
+        request=request,
+        commit=False,
+    )
     await user_auth_service.invalidate_user_sessions(db, current_user.id)
     delete_user_refresh_cookie(response, request)
     return PasswordChangedResponse()
@@ -413,19 +501,74 @@ async def reset_password(
     existing identity, so a stolen access token alone cannot reset it.
     """
     enforce_trusted_browser_origin(request, settings.USER_WEB_BASE_URL)
-    await user_auth_service.consume_step_up_token(
-        data.step_up_token, current_user.id
-    )
+    current_user_id = int(current_user.id)
+    current_user_label = current_user.nickname
+    try:
+        await user_auth_service.consume_step_up_token(
+            data.step_up_token, current_user.id
+        )
+    except HTTPException as exc:
+        await db.rollback()
+        await record_user_security_event_safely(
+            action=UserSecurityAction.SECURITY_password_RESET_FAILED,
+            actor_type="user",
+            actor_user_id=current_user_id,
+            actor_label=current_user_label,
+            target_user_id=current_user_id,
+            target_label=current_user_label,
+            status="failed",
+            severity="normal",
+            client_source="web",
+            auth_provider="password",
+            reason_code=(
+                "step_up_unavailable" if exc.status_code == 503 else "step_up_rejected"
+            ),
+            request=request,
+            session_source=db,
+        )
+        raise
     try:
         await user_password_service.reset_user_password(
             db,
             user_id=current_user.id,
             new_password=data.new_password,
+            commit=False,
         )
     except user_password_service.PasswordAuthError as exc:
+        await db.rollback()
+        await record_user_security_event_safely(
+            action=UserSecurityAction.SECURITY_password_RESET_FAILED,
+            actor_type="user",
+            actor_user_id=current_user_id,
+            actor_label=current_user_label,
+            target_user_id=current_user_id,
+            target_label=current_user_label,
+            status="failed",
+            severity="normal",
+            client_source="web",
+            auth_provider="password",
+            reason_code="credential_unavailable",
+            request=request,
+            session_source=db,
+        )
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await record_user_security_event(
+        db,
+        action=UserSecurityAction.SECURITY_password_RESET,
+        actor_type="user",
+        actor_user_id=current_user.id,
+        actor_label=current_user.nickname,
+        target_user_id=current_user.id,
+        target_label=current_user.nickname,
+        client_source="web",
+        auth_provider="password",
+        severity="important",
+        status="success",
+        request=request,
+        commit=False,
+    )
     await user_auth_service.invalidate_user_sessions(db, current_user.id)
     delete_user_refresh_cookie(response, request)
     return PasswordChangedResponse()

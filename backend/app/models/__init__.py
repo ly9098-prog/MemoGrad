@@ -113,6 +113,7 @@ from app.models.user_question_difficulty_state import (  # noqa: F401
 )
 from app.models.user_question_state import UserQuestionState  # noqa: F401
 from app.models.user_recommend_preference import UserRecommendPreference  # noqa: F401
+from app.models.user_security_event import UserSecurityEvent  # noqa: F401
 from app.models.watermark_rule import WatermarkRule  # noqa: F401
 from app.models.worker_credential import WorkerCredential  # noqa: F401
 from app.models.wrong_question import WrongQuestion  # noqa: F401
