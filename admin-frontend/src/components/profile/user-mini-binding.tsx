@@ -10,7 +10,6 @@ import styles from "./profile.module.css";
 
 export function UserMiniBinding() {
   const { status, pending, busy, error, remaining, act, reload } = useMiniBinding(USER_MINI_BINDING);
-  const [consent, setConsent] = useState(false);
   const [captchaOpen, setCaptchaOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const trigger = useRef<HTMLSpanElement>(null);
@@ -40,14 +39,13 @@ export function UserMiniBinding() {
     <p className="mt-2 text-sm leading-6 text-muted-foreground">关联后，网页与小程序使用同一份学习记录。</p>
     {!status && !error ? <p className={styles.paneDescription} role="status">正在读取关联状态…</p> : null}
     {status && !status.enabled ? <p className={styles.paneDescription}>小程序账号关联暂未开放。</p> : null}
-    {status?.enabled && !waiting && !complete ? <>
-      <label className="mt-3 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
-        <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-1 accent-primary" disabled={busy} />
-        <span>以小程序学习账号为主，迁移 Web 登录方式与可迁移记录，停用原 Web 账号。重叠状态会阻止关联，已有记录不会覆盖；解绑不会恢复原账号，完成后需重新登录。</span>
-      </label>
-      <span ref={trigger}><Button className="mt-3" type="button" variant="secondary" disabled={busy || captchaOpen || !consent}
+    {status?.blocked_reason ? <p className="mt-3 text-sm leading-6 text-muted-foreground" role="status">{status.blocked_reason}</p> : null}
+    {status?.enabled && status.can_start !== false && !waiting && !complete ? <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <span ref={trigger}><Button type="button" variant="secondary" disabled={busy || captchaOpen}
+        aria-describedby="mini-binding-hint"
         onClick={() => { setCopied(false); setCaptchaOpen(true); }}>获取关联码</Button></span>
-    </> : null}
+      <p id="mini-binding-hint" className="max-w-sm text-xs leading-5 text-muted-foreground">以小程序为主合并账号，冲突记录不覆盖；解绑不拆分记录，完成后需重新登录。</p>
+    </div> : null}
     {waiting ? <div className={styles.bindingRequest}>
       <p role="status">等待小程序确认</p>
       <p className={styles.paneDescription}>小程序首页头像 →「关联 Web 账号」，输入关联码，核对账号统一说明并确认。</p>

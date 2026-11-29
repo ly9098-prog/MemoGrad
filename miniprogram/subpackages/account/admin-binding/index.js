@@ -13,15 +13,26 @@ function locatorFrom(options) {
 }
 
 function safeMessage(error) {
+  const reasons = {
+    ACCOUNT_CLIENT_UPDATE_REQUIRED: '请更新小程序并阅读新的账号合并说明后再确认',
+    ACCOUNT_SYNC_PENDING: '学习记录正在同步，请稍后再关联',
+    ACCOUNT_ACTIVITY_IN_PROGRESS: 'Web 有未结束的练习、考试或计时，请先完成或结束后再关联',
+    ACCOUNT_DIAGNOSIS_IN_PROGRESS: '账号的 AI 诊断正在生成，请完成后再关联',
+    ACCOUNT_DATA_UNSUPPORTED: 'Web 账号有暂不支持迁移的数据或任务，请保留原账号并联系支持',
+    ACCOUNT_WECHAT_CONFLICT: 'Web 账号已有关联的微信或其他暂不支持迁移的登录身份，请核对账号',
+    ACCOUNT_NICKNAME_CHANGED: '昵称已变化，请取消本次关联并重新输入关联码，核对后再选择昵称',
+    ACCOUNT_REMERGE_FORBIDDEN: '此账号已有小程序学习归属，不能将历史记录迁往其他微信。请保留当前账号或联系支持',
+    ACCOUNT_IDENTITY_CONFLICT: '两端已设置同类登录方式，请先在 Web 核对并处理重复的登录方式，再重新关联',
+    ACCOUNT_SETTINGS_CONFLICT: '两端都已有学习偏好或计时设置，暂不能自动合并，请保留两端记录并联系支持',
+    ACCOUNT_LEARNING_STATE_CONFLICT: '两端存在重叠的题目状态或学习档案，暂不能自动合并，已有记录未作更改',
+    ACCOUNT_MERGE_CONFLICT: '账号存在暂不能迁移的数据、进行中任务或状态冲突，请结束任务后重试，仍失败请联系支持',
+  }
+  if (error && Object.prototype.hasOwnProperty.call(reasons, error.code)) return reasons[error.code]
   const status = Number(error && error.statusCode)
   if (status === 401) return '登录已过期，请重新登录后再关联'
   if (status === 403) return '当前微信与学习账号不一致，请重新登录'
   if (status === 409) {
-    const message = api.getErrorMessage(error)
-    const allowed = ['账号的 AI 诊断正在生成，请完成后再关联', 'Web 有未结束的练习或计时，请先完成或结束后再关联', 'Web 答题记录正在同步，请稍后再关联',
-      '小程序记录正在同步，请稍后再关联', '请更新小程序后再确认用户账号关联', '请更新小程序并阅读账号统一说明后再确认', '两端已有同类登录方式或重叠的学习状态，不能覆盖，请先核对账号',
-      'Web 账号有暂不支持迁移的数据或任务，请联系支持处理后再关联', 'Web 安全验证已失效，请重新发起关联']
-    return allowed.includes(message) ? message : '关联请求已变化，请核对 Web 状态，必要时重新生成关联码'
+    return '关联请求已变化，请核对 Web 状态，必要时重新生成关联码'
   }
   if (status === 503) return '关联服务暂不可用，请稍后重试'
   return api.getErrorMessage(error)
@@ -29,6 +40,7 @@ function safeMessage(error) {
 
 Page({
   data: { code: '', request: null, loggedIn: false, needsLogin: false, busy: false,
+    nicknameSource: '',
     codeSlots: ['', '', '', '', '', ''], codeFocus: false, codeReady: false,
     error: '', remaining: '', sessionUpdated: false, syncingSession: false, syncError: false },
   onLoad(options = {}) { this._locator = locatorFrom(options); this._generation = 0; this._destroyed = false },
@@ -65,6 +77,7 @@ Page({
     if (!view.web_user && this.data.request) view.web_user = this.data.request.web_user
     this._locator = row.request_id
     this.setData({ request: view, code: '', error: '', needsLogin: false, syncError: false })
+    if (row.kind === 'user' && row.state === 'pending') this.setData({ nicknameSource: '' })
     clearInterval(this._timer)
     this._tick()
     if (active(row)) this._timer = setInterval(() => this._tick(), 1000)
@@ -156,9 +169,17 @@ Page({
   },
   async agree() { return this.decide(true) },
   async reject() { return this.decide(false) },
+  chooseNickname(event) {
+    if (this._busy || !this._alive) return
+    const value = event.detail.value
+    if (value === 'web' || value === 'miniprogram') this.setData({ nicknameSource: value })
+  },
   async decide(agree) {
     if (!this._alive || this._busy || !active(this.data.request) || this.data.remaining === '已到期') return
     if (!auth.isLoggedIn()) { this.login(); return }
+    if (agree && this.data.request.kind === 'user' && !this.data.nicknameSource) {
+      this.setData({ error: '请选择双端共用的昵称' }); return
+    }
     this._busy = true
     const generation = this._generation
     this.setData({ busy: true, error: '' })
@@ -167,7 +188,8 @@ Page({
       if (!this._alive || generation !== this._generation) return
       if (!login.code) throw new Error('微信验证失败，请重试')
       const result = await api.post(`${API}/decision`, { locator: this._locator, code: login.code, agree, supports_user_unification: true,
-        ...(this.data.request.kind === 'user' ? { consent_version: '2026-11-29' } : {}) }, { retryUnauthorized: false })
+        ...(this.data.request.kind === 'user' ? { consent_version: '2026-11-29.2', nickname_source: this.data.nicknameSource || null,
+          nickname_value: this.data.nicknameSource === 'web' ? this.data.request.web_user.name : this.data.request.account.nickname } : {}) }, { retryUnauthorized: false })
       if (!this._destroyed && result.status_token) this._receipt = { request_id: result.request_id, status_token: result.status_token }
       if (!this._destroyed && (!this._alive || generation !== this._generation)) this._deferredRequest = { ...this.data.request, ...result }
       if (!this._alive || generation !== this._generation) return
@@ -201,7 +223,7 @@ Page({
   },
   reset() {
     this._stopTimers(); this._receipt = null; this._locator = ''; this._pollDelay = 2000
-    this.setData({ request: null, code: '', codeSlots: ['', '', '', '', '', ''], codeReady: false,
+    this.setData({ request: null, nicknameSource: '', code: '', codeSlots: ['', '', '', '', '', ''], codeReady: false,
       error: '', needsLogin: false, syncError: false, sessionUpdated: false })
   },
 })

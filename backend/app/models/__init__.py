@@ -99,6 +99,7 @@ from app.models.user_ai_policy import (  # noqa: F401
 from app.models.user_auth import (  # noqa: F401
     UserAuthIdentity,
     UserConsentAcceptance,
+    UserDetachedWechatIdentity,
     UserIdentityTombstone,
 )
 from app.models.user_password import UserPasswordCredential  # noqa: F401

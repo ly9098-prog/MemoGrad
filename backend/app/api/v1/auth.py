@@ -30,6 +30,7 @@ from app.services import (
     user_auth_service,
     user_service,
 )
+from app.services.detached_wechat_service import DetachedWechatRegistrationRequiredError
 from app.services.user_activity_service import record_user_activity
 
 router = APIRouter(prefix=f"{API_V1_PREFIX}")
@@ -71,7 +72,12 @@ async def login(
         )
 
     try:
-        token, expires_at, user = await user_service.wechat_login(db, data.code)
+        token, expires_at, user = await user_service.wechat_login(
+            db, data.code,
+            **({"allow_detached_registration": True} if data.allow_detached_registration else {}),
+        )
+    except DetachedWechatRegistrationRequiredError as exc:
+        raise HTTPException(409, {"error_code": "WECHAT_IDENTITY_DETACHED", "message": str(exc)}) from exc
     except ValueError as e:
         try:
             await cache.increment_strict(rate_key, ttl=settings.USER_LOGIN_WINDOW_SEC)

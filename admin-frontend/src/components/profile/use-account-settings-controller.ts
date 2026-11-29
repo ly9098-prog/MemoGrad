@@ -30,11 +30,17 @@ export function useAccountSettingsController() {
   const [targetEmail, setTargetEmail] = useState("");
   const [emailChallenge, setEmailChallenge] = useState("");
   const [emailCode, setEmailCode] = useState("");
+  const [wechatToUnlink, setWechatToUnlink] = useState<UserIdentity | null>(null);
   const emailIdentity = user?.identities.find((identity) => identity.provider === "email");
   const passwordIdentity = user?.identities.find((identity) => identity.provider === "password");
 
   function resetFeedback() { setError(""); setMessage(""); }
-  function reauthenticate(query: string) { clear(); router.replace(`/account/login?${query}`); }
+  function reauthenticate(query: string) {
+    clear();
+    // Leave the protected shell in one document navigation. A client-side
+    // replace races its unauthenticated guard and loses the operation result.
+    window.location.replace(`/account/login?${query}`);
+  }
   const verification = useAccountVerification({ userId: user?.id, accessToken, setError });
   const { approval } = verification;
 
@@ -162,16 +168,26 @@ export function useAccountSettingsController() {
 
   async function unlinkIdentity(identity: UserIdentity) {
     if (!canUnlink) return;
+    if (isWechatIdentity(identity)) { resetFeedback(); setWechatToUnlink(identity); return; }
+    await removeIdentity(identity);
+  }
+
+  async function removeIdentity(identity: UserIdentity, acceptWechatDetach = false) {
     await runOperation(async () => {
       const token = await approval(identity.id);
       if (!token) return;
       const isPassword = identity.provider === "password";
       await apiRequest(isPassword ? "/auth/password" : `/users/me/identities/${identity.id}`, {
         method: "DELETE", scope: "user", skipRefresh: true, exposeErrorDetail: true,
-        body: JSON.stringify({ step_up_token: token }),
+        body: JSON.stringify({ step_up_token: token, ...(acceptWechatDetach ? { accept_wechat_detach: true } : {}) }),
       });
       reauthenticate("identity_unlinked=1");
     });
+  }
+
+  async function confirmWechatUnlink() {
+    if (!wechatToUnlink || busy || !canUnlink) return;
+    await removeIdentity(wechatToUnlink, true);
   }
 
   return {
@@ -180,6 +196,7 @@ export function useAccountSettingsController() {
     emailInputRef, bindCodeRef, resendSeconds, emailBindOpen, setEmailBindOpen,
     targetEmail, setTargetEmail, emailChallenge, setEmailChallenge, emailCode, setEmailCode,
     startGithubLink, openEmailBind, startEmailBind, verifyEmailBind, unlinkIdentity,
+    wechatToUnlink, setWechatToUnlink, confirmWechatUnlink,
     ...password, ...verification,
   };
 }
