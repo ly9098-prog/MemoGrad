@@ -65,3 +65,8 @@ https://auth0.com/docs/manage-users/user-accounts/user-account-linking/unlink-us
 ### 验收期间发现的独立现存问题
 
 生产真实流量的 `POST /api/v1/practice/batch-submit` 出现 `AttributeError: 'QuestionRevisionView' object has no attribute 'id'`。发布前后 `question_revision_service.py`、`practice/batch_submission.py`、`practice/batch_submission_preparation.py` 三份源码哈希完全一致，并分别在前后镜像的无网络、只读容器里独立复现。此问题属于生产独立的题目 revision 类型与旧调用方字段契约不一致，本轮账号变更没有修复该接口；发布验收仅将这个已核实的固定异常单独分类，不忽略其他异常，不能宣称全站无错误。完整哈希证据记录在上述 JSON 中。
+
+
+## 关联预览 409 后续修复
+
+生产 lookup 的 `ACCOUNT_SYNC_PENDING` 曾由历史 `answer_projection / published` outbox 触发：投递记录只标记消息已交付，不随业务处理完成改为 completed。修复 `26a8f817` 已部署，双方分别检查 `PracticeRecord.projection_state` 与待投递任务；历史 published 不再永久阻止关联，真正 pending 的业务记录仍拦截。来源账号已结束的 answer_projection 投递记录保留原归属，不随学习记录迁移或重放；来源其他未知任务类型仍拒绝迁移。新增 17 项回归，相关用例共 64 项通过。发布前后对本次生产账号的迁移计划只读验证均通过，没有替用户写入账号关联。证据：`docs/deployment/releases/binding-outbox-409-2026-11-29.json`。
