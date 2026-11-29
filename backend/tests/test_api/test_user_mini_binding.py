@@ -109,7 +109,6 @@ async def start(binding, **extra):
     client, _, web, _, email = binding
     body = {
         "captcha_ticket": "x" * 64,
-        "step_up_token": await user_auth_service.issue_step_up_token(web.id, email.id),
         "accept_unification": True,
         **extra,
     }
@@ -283,12 +282,14 @@ async def test_reject_cancels_without_merging(binding):
 
 
 @pytest.mark.asyncio
-async def test_explicit_consent_and_single_use_proof_required(binding):
+async def test_explicit_consent_and_existing_session_replace_separate_identity_proof(binding):
     client, _, web, _, email = binding
     assert (await start(binding, accept_unification=False)).status_code == 422
     proof = await user_auth_service.issue_step_up_token(web.id, email.id)
     assert (await start(binding, step_up_token=proof)).status_code == 200
-    assert (await start(binding, step_up_token=proof)).status_code == 401
+    assert (await start(binding)).status_code == 200
+    client.cookies.clear()
+    assert (await start(binding)).status_code == 401
     assert (await client.post(WEB + "/start", json={})).status_code in {401, 403, 422}
 
 

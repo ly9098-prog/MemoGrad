@@ -34,6 +34,10 @@ describe("Web identity management", () => {
   it("uses the shared mini association surface independently of website OAuth", () => {
     const markup = renderToStaticMarkup(createElement(AccountSettingsPage));
 
+    expect(markup).toContain("设置密码");
+    expect(markup).not.toContain("敏感操作验证");
+    expect(markup).not.toContain("验证当前邮箱");
+    expect(markup).not.toContain("验证 GitHub");
     expect(markup).toContain("绑定邮箱");
     expect(markup).toContain("绑定 GitHub");
     expect(markup).toContain("微信小程序账号");
@@ -48,9 +52,24 @@ describe("Web identity management", () => {
       { id: 4, provider: "wechat_web", masked_subject: "web***", verified: true },
     ];
     const markup = renderToStaticMarkup(createElement(AccountSettingsPage));
-    expect(markup).toContain("至少需要保留一种登录方式");
+    expect(markup).toContain('title="至少需要保留一种登录方式，请先连接其他方式"');
+    expect(markup).toContain("唯一登录方式，暂不可移除");
+    expect(markup).not.toContain("至少需要保留一种登录方式。</p>");
     expect(markup.match(/>解绑<\/button>/g)).toHaveLength(1);
     expect(markup).not.toContain("绑定微信账号");
+  });
+
+  it("offers change and removal for an existing password without a duplicate settings panel", () => {
+    harness.identities = [
+      { id: 1, provider: "email", masked_subject: "l***@example.com", verified: true },
+      { id: 2, provider: "password", masked_subject: "learner", verified: true },
+    ];
+    const markup = renderToStaticMarkup(createElement(AccountSettingsPage));
+    expect(markup).toContain("修改密码");
+    expect(markup).toContain("删除密码");
+    expect(markup).not.toContain("设置密码");
+    expect(markup).not.toContain("当前密码");
+    expect(markup).not.toContain("忘记密码");
   });
 
   it("still displays an existing WeChat identity without a new binding action", () => {

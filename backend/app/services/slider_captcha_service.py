@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 DOMAINS = {"user", "admin"}
 DOMAIN_PURPOSES: dict[str, frozenset[str]] = {
-    "user": frozenset({"login", "register"}),
+    "user": frozenset({"login", "register", "bindmini", "account"}),
     "admin": frozenset({"login", "activate", "recover", "bindmini"}),
 }
 

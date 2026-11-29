@@ -8,12 +8,11 @@ import { MiniBindingCaptchaDialog } from "./mini-binding-captcha-dialog";
 import { activeRequest, USER_MINI_BINDING, useMiniBinding } from "./use-admin-mini-binding";
 import styles from "./profile.module.css";
 
-export function UserMiniBinding({ stepUpToken }: { stepUpToken: string }) {
+export function UserMiniBinding() {
   const { status, pending, busy, error, remaining, act, reload } = useMiniBinding(USER_MINI_BINDING);
   const [consent, setConsent] = useState(false);
   const [captchaOpen, setCaptchaOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const proof = useRef("");
   const trigger = useRef<HTMLSpanElement>(null);
   const complete = pending?.state === "bound";
   const waiting = activeRequest(pending);
@@ -27,8 +26,7 @@ export function UserMiniBinding({ stepUpToken }: { stepUpToken: string }) {
 
   async function verified(ticket: string) {
     setCaptchaOpen(false);
-    await act("start", ticket, { step_up_token: proof.current, accept_unification: true });
-    proof.current = "";
+    await act("start", ticket, { accept_unification: true });
   }
 
   async function copy() {
@@ -47,9 +45,8 @@ export function UserMiniBinding({ stepUpToken }: { stepUpToken: string }) {
         <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-1 accent-primary" disabled={busy} />
         <span>以小程序学习账号为主，迁移 Web 登录方式与可迁移记录，停用原 Web 账号。重叠状态会阻止关联，已有记录不会覆盖；解绑不会恢复原账号，完成后需重新登录。</span>
       </label>
-      {!stepUpToken ? <p className="mt-2 text-xs leading-5 text-muted-foreground">请先在「敏感操作验证」中验证当前邮箱或 GitHub。</p> : null}
-      <span ref={trigger}><Button className="mt-3" type="button" variant="secondary" disabled={busy || !consent || !stepUpToken}
-        onClick={() => { proof.current = stepUpToken; setCopied(false); setCaptchaOpen(true); }}>获取关联码</Button></span>
+      <span ref={trigger}><Button className="mt-3" type="button" variant="secondary" disabled={busy || captchaOpen || !consent}
+        onClick={() => { setCopied(false); setCaptchaOpen(true); }}>获取关联码</Button></span>
     </> : null}
     {waiting ? <div className={styles.bindingRequest}>
       <p role="status">等待小程序确认</p>
