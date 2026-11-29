@@ -1,5 +1,33 @@
 export const ACTION_LABELS: Record<string, string> = {
   "system.login": "管理员登录",
+  "system.login_failed": "管理员登录失败",
+  "system.login_blocked": "管理员登录被限流",
+  "system.login_failure_burst": "管理员登录异常聚集",
+  "user.auth.failed": "用户认证失败",
+  "user.auth.blocked": "用户认证被拦截",
+  "user.session.issued": "用户登录成功",
+  "user.session.refreshed": "用户会话续期",
+  "user.session.refresh_failed": "用户会话续期失败",
+  "user.session.logout": "用户退出登录",
+  "user.account.deletion_requested": "用户申请注销账号",
+  "user.identity.bound": "用户绑定登录身份",
+  "user.identity.bind_failed": "用户绑定登录身份失败",
+  "user.identity.unbound": "用户解绑登录身份",
+  "user.identity.unbind_failed": "用户解绑登录身份失败",
+  "user.identity.email_changed": "用户更换邮箱",
+  "user.identity.email_change_failed": "用户更换邮箱失败",
+  "user.identity.step_up_failed": "用户身份再验证失败",
+  "user.identity.wechat_verification_failed": "用户微信验证失败",
+  "user.security.password_changed": "用户修改密码",
+  "user.security.password_change_failed": "用户修改密码失败",
+  "user.security.password_reset": "用户重置密码",
+  "user.security.password_reset_failed": "用户重置密码失败",
+  "user_security.detail_view": "查看用户安全事件",
+  "learning.practice_records.view": "查看用户答题记录",
+  "learning.practice_groups.view": "查看用户答题分组",
+  "learning.practice_record.view": "查看单次答题明细",
+  "learning.wrong_questions.view": "查看用户错题集",
+  "learning.reviews.view": "查看用户复习记录",
   "question.update": "编辑题目",
   "question.delete": "删除题目",
   "question.batch_delete": "批量删除题目",
@@ -56,6 +84,25 @@ export const SEVERITY_LABELS: Record<string, string> = {
 export const STATUS_LABELS: Record<string, string> = {
   success: "成功",
   failed: "失败",
+  blocked: "已拦截",
+};
+
+export const CLIENT_SOURCE_LABELS: Record<string, string> = {
+  web: "用户 Web",
+  miniprogram: "小程序",
+  admin: "管理后台",
+  system: "系统",
+  unknown: "来源未知",
+};
+
+export const AUTH_PROVIDER_LABELS: Record<string, string> = {
+  email: "邮箱 OTP",
+  github: "GitHub",
+  wechat: "微信",
+  "password": "账号密码",
+  refresh: "会话续期",
+  session: "会话",
+  unknown: "未知",
 };
 
 export const RESOURCE_TYPE_LABELS: Record<string, string> = {

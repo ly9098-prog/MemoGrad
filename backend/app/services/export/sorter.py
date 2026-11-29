@@ -27,6 +27,7 @@ from app.features.question_type import (
 from app.models.wrong_question import WrongQuestion
 from app.schemas.export_task import ExportSortBy
 from app.services.question_revision_service import (
+    QuestionRevisionView,
     load_revision_kp_names,
     load_revision_views,
 )
@@ -83,7 +84,10 @@ async def sort_questions(
 
 
 def _sort_key(
-    sort_by: ExportSortBy, wq: WrongQuestion, q, kps: list[str] | None = None
+    sort_by: ExportSortBy,
+    wq: WrongQuestion,
+    q: QuestionRevisionView,
+    kps: list[str] | None = None,
 ):
     """Return a comparable sort key."""
     if sort_by == ExportSortBy.NEWEST:
@@ -98,7 +102,7 @@ def _sort_key(
 
     if sort_by == ExportSortBy.ORIGINAL:
         # Original order based on question source ordering — use question ID as proxy
-        return (q.id or 0,)
+        return (q.question_id,)
 
     if sort_by == ExportSortBy.KNOWLEDGE_POINT:
         kp = kps or []

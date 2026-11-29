@@ -50,10 +50,13 @@ def test_request_migration_preserves_accounts_identities_and_associations(tmp_pa
     migrate("upgrade", "head")
     with sqlite3.connect(path) as db:
         assert db.execute("SELECT version_num FROM alembic_version").fetchall() == [
-            ("v32_user_mini_binding",)
+            ("v33_detached_wechat",)
         ]
         assert db.execute(
             "SELECT name FROM sqlite_master WHERE name='admin_mini_binding_requests'"
+        ).fetchone()
+        assert db.execute(
+            "SELECT name FROM sqlite_master WHERE name='user_security_events'"
         ).fetchone()
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
     migrate("downgrade", "v29_wechat_union_binding")
@@ -61,6 +64,12 @@ def test_request_migration_preserves_accounts_identities_and_associations(tmp_pa
         assert (
             db.execute(
                 "SELECT name FROM sqlite_master WHERE name='admin_mini_binding_requests'"
+            ).fetchone()
+            is None
+        )
+        assert (
+            db.execute(
+                "SELECT name FROM sqlite_master WHERE name='user_security_events'"
             ).fetchone()
             is None
         )

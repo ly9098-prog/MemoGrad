@@ -42,7 +42,11 @@ function OptionImage({ imageUrl, optionKey }: { imageUrl: string; optionKey: str
  *
  * Adapted for both narrow (drawer) and wide (desktop sidebar) layouts.
  */
-export function QuestionOptions({ options, className = "" }: QuestionOptionsProps) {
+export function QuestionOptions({
+  options,
+  className = "",
+  layout = "stacked",
+}: QuestionOptionsProps & { layout?: "stacked" | "inline" }) {
   if (options.length === 0) {
     return (
       <p className="text-sm text-muted-foreground/70">—</p>
@@ -50,15 +54,46 @@ export function QuestionOptions({ options, className = "" }: QuestionOptionsProp
   }
 
   return (
-    <div className={`space-y-3 ${className}`}>
+    <div
+      className={
+        layout === "inline"
+          ? `grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2 ${className}`
+          : `space-y-3 ${className}`
+      }
+    >
       {options.map((opt, i) => (
-        <div key={opt.key || i} className="flex items-start gap-3">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent text-[10px] font-bold text-accent-foreground">
+        <div
+          key={opt.key || i}
+          className={
+            layout === "inline"
+              ? "flex min-w-0 items-start gap-2 py-0.5"
+              : "flex items-start gap-3"
+          }
+        >
+          <span
+            className={
+              layout === "inline"
+                ? "flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-accent text-[9px] font-bold text-accent-foreground"
+                : "flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent text-[10px] font-bold text-accent-foreground"
+            }
+          >
             {opt.key}
           </span>
-          <div className="min-w-0 flex-1 leading-7">
+          <div
+            className={
+              layout === "inline"
+                ? "min-w-0 flex-1 text-xs leading-6"
+                : "min-w-0 flex-1 leading-7"
+            }
+          >
             {opt.text ? (
-              <span className="whitespace-pre-wrap text-sm text-muted-foreground">
+              <span
+                className={
+                  layout === "inline"
+                    ? "whitespace-pre-wrap text-xs text-muted-foreground"
+                    : "whitespace-pre-wrap text-sm text-muted-foreground"
+                }
+              >
                 <MathFormula text={opt.text} />
               </span>
             ) : opt.imageUrl ? (
