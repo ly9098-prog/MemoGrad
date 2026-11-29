@@ -27,7 +27,7 @@ async def persist_wrong_answer(
         db,
         user_id=user_id,
         wrong_question_id=int(wrong.id),
-        question_id=int(question.id),
+        question_id=int(question.question_id),
         question_version_id=int(question.question_version_id),
         practice_record_id=int(record.id),
         source_context="practice",

@@ -72,10 +72,10 @@ def evaluate_batch_answers(
             # stale/malformed clients inflate answered_count and wrong-question
             # statistics.  Unattempted questions belong in skipped_question_ids.
             raise ValueError(
-                f"question_id={int(q.id)} 的 user_answer 不能为空；未作答题请放入 skipped_question_ids"
+                f"question_id={int(q.question_id)} 的 user_answer 不能为空；未作答题请放入 skipped_question_ids"
             )
         used_time = normalize_answer_used_time(answer.get("used_time"))
-        answer_request_ids[int(q.id)] = normalize_practice_request_id(
+        answer_request_ids[int(q.question_id)] = normalize_practice_request_id(
             answer.get("request_id")
         )
         slot_ids = extract_multi_blank_slot_ids(
@@ -147,21 +147,21 @@ def build_response_by_question(
     """Build the per-question response payload for a submitted batch."""
     response_by_question: dict[int, dict] = {}
     for record, q, is_correct, _user_answer, _used_time in records:
-        response_by_question[int(q.id)] = {
+        response_by_question[int(q.question_id)] = {
             "record_id": int(record.id),
-            "question_id": int(q.id),
+            "question_id": int(q.question_id),
             "is_correct": bool(is_correct),
             "correct_answer": q.answer,
             "status": "correct" if is_correct else "wrong",
             "analysis": q.analysis,
             "knowledge_points": revision_kps.get(int(q.question_version_id), []),
-            "is_wrong_added": int(q.id) in wrong_question_ids,
-            "wrong_question_id": wrong_question_ids.get(int(q.id)),
+            "is_wrong_added": int(q.question_id) in wrong_question_ids,
+            "wrong_question_id": wrong_question_ids.get(int(q.question_id)),
             "error_diagnosis": getattr(record, "_error_diagnosis_payload", None),
         }
     for q in skipped_questions:
-        response_by_question[int(q.id)] = {
-            "question_id": int(q.id),
+        response_by_question[int(q.question_id)] = {
+            "question_id": int(q.question_id),
             "is_correct": False,
             "correct_answer": q.answer,
             "status": "skipped",
