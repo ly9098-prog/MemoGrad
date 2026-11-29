@@ -70,6 +70,7 @@ export function MistakesWorkspace() {
   const [confirmBatch, setConfirmBatch] = useState<
     WrongQuestionBatchAction | null
   >(null);
+  const [pendingGroup, setPendingGroup] = useState<string | null>(null);
 
   const stats = useQuery({
     queryKey: ["learner", userId, "wrong-stats"],
@@ -242,8 +243,26 @@ export function MistakesWorkspace() {
     if (totalPages > 0 && page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
 
+  useEffect(() => {
+    if (!pendingGroup || view !== "task") return;
+    const frame = requestAnimationFrame(() => {
+      document
+        .getElementById(`mistakes-group-${pendingGroup}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      setPendingGroup(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingGroup, view]);
+
+  const handleSelectGroup = (groupKey: string) => {
+    setView("task");
+    setBatchMode(false);
+    setSelectedIds(new Set());
+    setPendingGroup(groupKey);
+  };
+
   return (
-    <div className="space-y-5">
+    <div className="mx-auto w-full max-w-[1480px] space-y-5">
       <LearnerPageHeader
         eyebrow="错题本"
         title="把错题变成得分点"
@@ -272,6 +291,7 @@ export function MistakesWorkspace() {
             groups={taskFlow.data?.groups ?? []}
             loading={stats.isLoading || taskFlow.isLoading}
             onStartReview={handleTodayReview}
+            onSelectGroup={handleSelectGroup}
           />
         </aside>
 

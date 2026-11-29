@@ -48,44 +48,55 @@ export function MistakeCard({
 
   return (
     <li
-      className={`relative border-b border-border/60 px-5 py-4 transition-colors sm:px-6 ${
-        selected ? "bg-accent/30" : "hover:bg-secondary/20"
+      className={`group relative border-b border-border/60 transition-colors ${
+        selected ? "bg-accent/30" : "hover:bg-secondary/25"
       }`}
     >
-      <div className="flex items-start gap-3">
+      <button
+        type="button"
+        onClick={() =>
+          batchMode ? onToggleSelect(item.id) : onOpen(item.id)
+        }
+        aria-label={
+          batchMode
+            ? `选择错题：${wrongQuestionExcerpt(item.content, 30)}`
+            : `查看错题详情：${wrongQuestionExcerpt(item.content, 30)}`
+        }
+        className="absolute inset-0 z-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      />
+      <div className="pointer-events-none relative z-10 flex items-start gap-3.5 px-5 py-4.5 sm:gap-4 sm:px-6 sm:py-5">
         {batchMode ? (
-          <CustomCheckbox
-            checked={selected}
-            onCheckedChange={() => onToggleSelect(item.id)}
-            aria-label={`选择错题：${wrongQuestionExcerpt(item.content, 30)}`}
-            className="mt-1"
-          />
+          <span className="pointer-events-auto mt-0.5">
+            <CustomCheckbox
+              checked={selected}
+              onCheckedChange={() => onToggleSelect(item.id)}
+              aria-label={`选择错题：${wrongQuestionExcerpt(item.content, 30)}`}
+            />
+          </span>
         ) : (
           <span
-            className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${tone.bar}`}
+            className={`mt-2 h-2 w-2 shrink-0 rounded-full ${tone.bar}`}
             aria-hidden="true"
           />
         )}
 
-        <button
-          type="button"
-          onClick={() => onOpen(item.id)}
-          className="min-w-0 flex-1 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-[11px] leading-4 text-muted-foreground">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-4 text-muted-foreground">
             {showSubject && item.subject_name ? (
               <span className="font-medium text-foreground">{item.subject_name}</span>
             ) : null}
             {kp ? (
               <>
                 {showSubject && item.subject_name ? (
-                  <span className="text-border">·</span>
+                  <span className="text-border" aria-hidden="true">
+                    ·
+                  </span>
                 ) : null}
                 <span className="truncate">{kp}</span>
               </>
             ) : null}
             {showErrorType ? (
-              <span className="rounded-md bg-secondary/60 px-1.5 py-0.5 text-[10px] text-secondary-foreground">
+              <span className="rounded-md border border-border/50 bg-secondary/50 px-1.5 py-0.5 text-[10px] text-secondary-foreground">
                 {errorLabel}
               </span>
             ) : null}
@@ -99,10 +110,10 @@ export function MistakeCard({
               {masteryStatusLabel(status)}
             </span>
           </div>
-          <p className="mt-1.5 line-clamp-2 text-[13px] leading-6 text-foreground">
+          <p className="mt-2 line-clamp-2 max-w-[880px] text-[14px] font-medium leading-6 text-foreground transition-colors sm:text-[15px] sm:leading-7 group-hover:text-primary">
             {wrongQuestionExcerpt(item.content, 140)}
           </p>
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] leading-4 text-muted-foreground">
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] leading-4 text-muted-foreground">
             <span className="tabular-nums">错 {item.wrong_count} 次</span>
             <span className="tabular-nums">
               复习 {item.review_record_count ?? item.review_count} 次
@@ -111,39 +122,43 @@ export function MistakeCard({
               <Clock3 className="h-3 w-3" aria-hidden="true" />
               {formatReviewDue(item.next_review_at)}
             </span>
-            <span className="ms-auto inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span className="ms-auto inline-flex items-center gap-2 text-[11px] text-muted-foreground">
               掌握
               <ProgressRing
                 value={masteryPercentValue(item.mastery_percent)}
-                size={36}
+                size={40}
                 strokeWidth={4}
                 ariaLabel={`掌握度 ${Math.round(masteryPercentValue(item.mastery_percent))}%`}
                 indicatorClassName={tone.text}
               />
             </span>
           </div>
-        </button>
+        </div>
 
-        <div className="flex shrink-0 flex-col gap-1">
+        <div className="pointer-events-none relative z-20 flex shrink-0 flex-col gap-1.5">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={() => onOpen(item.id)}
-            className="h-8 w-8 px-0"
+            className="pointer-events-auto h-8 gap-1.5 px-2 text-[11px]"
             aria-label="查看错题详情"
+            title="查看错题详情"
           >
-            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            <Eye className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden md:inline">详情</span>
           </Button>
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={() => onRedo(item)}
-            className="h-8 w-8 px-0 text-primary hover:text-primary"
+            className="pointer-events-auto h-8 gap-1.5 px-2 text-[11px] text-primary hover:text-primary"
             aria-label="重练这道错题"
+            title="重练这道错题"
           >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden md:inline">重练</span>
           </Button>
         </div>
       </div>
@@ -223,16 +238,16 @@ export function GroupedMistakeList({
           key={group.subjectId}
           className="border-b border-border/60 last:border-b-0"
         >
-          <header className="flex items-center justify-between gap-3 bg-secondary/25 px-5 py-2.5 sm:px-6">
+          <header className="flex items-center justify-between gap-3 border-b border-border/40 bg-secondary/35 px-5 py-3 sm:px-6">
             <div className="flex min-w-0 items-center gap-2">
               <span
                 className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
                 aria-hidden="true"
               />
-              <h3 className="truncate text-[12px] font-semibold text-foreground">
+              <h3 className="truncate text-[13px] font-semibold text-foreground">
                 {group.subjectName}
               </h3>
-              <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
+              <span className="shrink-0 rounded-full bg-card px-2 py-0.5 text-[10px] tabular-nums text-muted-foreground">
                 {group.items.length} 道
               </span>
             </div>
@@ -274,16 +289,19 @@ export function TaskFlowGroup({
     description: "",
   };
   return (
-    <section className="border-t border-border/60">
-      <header className="flex flex-wrap items-center justify-between gap-3 bg-secondary/20 px-5 py-3 sm:px-6">
+    <section
+      id={`mistakes-group-${groupKey}`}
+      className="scroll-mt-4 border-t border-border/60"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/40 bg-secondary/30 px-5 py-3.5 sm:px-6">
         <div className="flex min-w-0 items-center gap-2">
           <span
             className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dot}`}
             aria-hidden="true"
           />
-          <h3 className="flex items-baseline gap-2 text-[13px] font-semibold text-foreground">
+          <h3 className="flex items-baseline gap-2 text-[14px] font-semibold text-foreground">
             {title}
-            <span className="text-[11px] font-normal tabular-nums text-muted-foreground">
+            <span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-normal tabular-nums text-muted-foreground">
               {total} 条
             </span>
           </h3>

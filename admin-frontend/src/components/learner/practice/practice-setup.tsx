@@ -259,13 +259,16 @@ export function PracticeSetup({
         : "准备中";
 
   return (
-    <div data-practice-setup className="mx-auto w-full max-w-6xl space-y-4">
-      <header className="flex flex-col gap-4 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
+    <div
+      data-practice-setup
+      className="mx-auto w-full max-w-[1400px] space-y-4 [@media(min-height:900px)]:space-y-5"
+    >
+      <header className="flex flex-col gap-4 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between [@media(min-height:900px)]:pb-5">
         <div className="min-w-0">
           <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-primary">
             {displaySubjectName || "408 练习"}
           </p>
-          <h1 className="mt-2 text-[32px] font-medium leading-none tracking-[-0.04em] text-foreground sm:text-[36px]">
+          <h1 className="mt-2 text-[32px] font-medium leading-none tracking-[-0.04em] text-foreground sm:text-[36px] [@media(min-height:900px)]:sm:text-[40px]">
             开始一组练习
           </h1>
         </div>
@@ -345,16 +348,16 @@ export function PracticeSetup({
         </div>
       ) : null}
 
-      <LearnerSurface className="shadow-[0_26px_64px_-50px_rgba(37,99,138,0.45)]">
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="min-w-0">
-            <section className="px-5 py-3.5 sm:px-7 sm:py-3.5">
+      <LearnerSurface className="flex flex-col shadow-[0_26px_64px_-50px_rgba(37,99,138,0.45)] [@media(min-height:900px)]:min-h-[calc(100dvh_-_12rem)]">
+        <div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_340px] [@media(min-height:900px)]:lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="min-w-0 lg:flex lg:flex-col">
+            <section className="px-5 py-3.5 sm:px-7 sm:py-3.5 lg:flex lg:flex-col [@media(min-height:900px)]:sm:py-5 [@media(min-height:900px)]:lg:grow-[3.2] [@media(min-height:900px)]:lg:basis-0">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-baseline gap-2">
                   <p className="font-mono text-[10px] tracking-[0.12em] text-primary">
                     01
                   </p>
-                  <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-foreground">
+                  <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-foreground [@media(min-height:900px)]:text-[20px]">
                     选择科目
                   </h2>
                 </div>
@@ -431,12 +434,12 @@ export function PracticeSetup({
               )}
             </section>
 
-            <section className="border-t border-border/60 px-5 py-3.5 sm:px-7 sm:py-3.5">
+            <section className="border-t border-border/60 px-5 py-3.5 sm:px-7 sm:py-3.5 lg:flex lg:flex-col [@media(min-height:900px)]:sm:py-5 [@media(min-height:900px)]:lg:grow-[3] [@media(min-height:900px)]:lg:basis-0">
               <div className="flex items-baseline gap-2">
                 <p className="font-mono text-[10px] tracking-[0.12em] text-primary">
                   02
                 </p>
-                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-foreground">
+                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-foreground [@media(min-height:900px)]:text-[20px]">
                   选择模式
                 </h2>
               </div>
@@ -461,7 +464,7 @@ export function PracticeSetup({
                       onClick={() => {
                         setMode(item.value);
                       }}
-                      className={`grid w-full grid-cols-[20px_minmax(0,1fr)_16px] items-center gap-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45 ${
+                      className={`grid w-full grid-cols-[20px_minmax(0,1fr)_16px] items-center gap-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45 [@media(min-height:900px)]:py-3 ${
                         index > 0 ? "border-t border-border/60" : ""
                       } ${active ? "bg-accent/25" : "hover:bg-secondary/20"}`}
                     >
@@ -493,18 +496,18 @@ export function PracticeSetup({
               </div>
             </section>
 
-            <section className="border-t border-border/60 px-5 py-3.5 sm:px-7 sm:py-3.5">
+            <section className="border-t border-border/60 px-5 py-3.5 sm:px-7 sm:py-3.5 lg:flex lg:flex-col [@media(min-height:900px)]:sm:py-5 [@media(min-height:900px)]:lg:grow-[1] [@media(min-height:900px)]:lg:basis-0">
               <div className="flex items-end justify-between gap-4">
                 <div className="flex items-baseline gap-2">
                   <p className="font-mono text-[10px] tracking-[0.12em] text-primary">
                     03
                   </p>
-                  <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-foreground">
+                  <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-foreground [@media(min-height:900px)]:text-[20px]">
                     题量
                   </h2>
                 </div>
                 <p className="shrink-0 text-right">
-                  <span className="font-mono text-3xl font-medium tabular-nums text-foreground">
+                  <span className="font-mono text-3xl font-medium tabular-nums text-foreground [@media(min-height:900px)]:text-4xl">
                     {String(effectiveCount).padStart(2, "0")}
                   </span>
                   <span className="ml-1 text-xs text-muted-foreground">题</span>
@@ -515,7 +518,7 @@ export function PracticeSetup({
                   本次固定为 {effectiveCount} 道错题
                 </p>
               ) : (
-                <div className="mt-3">
+                <div className="mt-3 [@media(min-height:900px)]:mt-5">
                   <Slider
                     value={[countIndex]}
                     onValueChange={(values) => {
@@ -558,7 +561,7 @@ export function PracticeSetup({
 
           <aside
             data-practice-summary
-            className="border-t border-dashed border-border/70 bg-secondary/20 px-5 py-5 sm:px-6 sm:py-6 lg:flex lg:flex-col lg:border-l lg:border-t-0"
+            className="border-t border-dashed border-border/70 bg-secondary/20 px-5 py-5 sm:px-6 sm:py-6 lg:flex lg:flex-col lg:border-l lg:border-t-0 [@media(min-height:900px)]:sm:py-8"
           >
             <div className="flex items-center justify-between gap-3">
               <p className="font-mono text-[10px] tracking-[0.12em] text-primary">
@@ -574,7 +577,7 @@ export function PracticeSetup({
                 {summaryStatus}
               </span>
             </div>
-            <p className="mt-6 font-mono text-[76px] font-medium leading-[0.82] tracking-[-0.08em] text-foreground">
+            <p className="mt-6 font-mono text-[76px] font-medium leading-[0.82] tracking-[-0.08em] text-foreground [@media(min-height:900px)]:text-[92px]">
               {String(effectiveCount).padStart(2, "0")}
               <span className="ml-2 font-sans text-xs font-normal tracking-normal text-muted-foreground">
                 题
@@ -584,7 +587,7 @@ export function PracticeSetup({
               {lockedByRedo ? "错题重练" : modeLabel} · 约 {estimatedMinutes}{" "}
               分钟
             </p>
-            <div className="my-5 h-px bg-border/60" />
+            <div className="my-5 h-px bg-border/60 [@media(min-height:900px)]:my-6" />
             <dl className="space-y-3 text-xs">
               <div className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">科目</dt>
@@ -613,7 +616,7 @@ export function PracticeSetup({
               type="button"
               onClick={handleStart}
               disabled={!canStart}
-              className="mt-6 w-full lg:mt-auto"
+              className="mt-6 h-10 w-full lg:mt-auto [@media(min-height:900px)]:h-11"
             >
               {loading ? "正在取题…" : "开始练习"}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
