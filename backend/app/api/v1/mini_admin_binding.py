@@ -2,16 +2,12 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import CacheUnavailableError
 from app.core.database import get_db
 from app.core.runtime_paths import API_V1_PREFIX
 from app.core.security import authenticate_user_token, security
-from app.models.admin import AdminUser, Role
-from app.models.app_user_admin_binding import AppUserAdminBinding
-from app.models.user_auth import UserAuthIdentity
 from app.schemas.admin_wechat_binding import (
     MiniBindingCurrent,
     MiniBindingDecision,
@@ -20,9 +16,11 @@ from app.schemas.admin_wechat_binding import (
     MiniBindingPreview,
     MiniBindingStatusRequest,
     MiniBindingStatusView,
+    MiniBindingUnlink,
 )
 from app.services import admin_mini_binding_service as flow
 from app.services import mini_binding_consent_service as consent
+from app.services import mini_binding_profile_service as profile
 from app.services import mini_binding_status_service as result_status
 from app.services import user_mini_binding_service as user_flow
 from app.services.admin_wechat_authorization import AdminBindingSessionInvalid, digest
@@ -54,32 +52,24 @@ async def current(
     db: AsyncSession = Depends(get_db),
 ):
     user, _ = await authenticate_user_token(credentials.credentials, db)
-    relation = (
-        await db.execute(
-            select(AdminUser, Role)
-            .join(
-                AppUserAdminBinding, AppUserAdminBinding.admin_user_id == AdminUser.id
-            )
-            .join(Role, Role.id == AdminUser.role_id)
-            .where(AppUserAdminBinding.user_id == user.id)
-        )
-    ).first()
-    admin = None
-    if relation:
-        owner, role = relation
-        admin = {
-            "name": owner.display_name or owner.username,
-            "username": owner.username,
-            "role": role.display_name,
-        }
     return {
         "user_binding_enabled": user_flow.available(),
-        "user_bound": bool(await db.scalar(select(UserAuthIdentity.id).where(UserAuthIdentity.user_id == user.id, UserAuthIdentity.provider.in_(("email", "github", "password")), UserAuthIdentity.verified_at.isnot(None)).limit(1))),
         "enabled": flow.available(),
-        "bound": bool(relation),
-        "active": bool(relation and relation[0].is_active),
-        "admin": admin,
+        **await profile.current(db, user.id),
     }
+
+
+@router.post("/unlink")
+async def unlink(
+    data: MiniBindingUnlink,
+    request: Request,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: AsyncSession = Depends(get_db),
+):
+    user, _ = await authenticate_user_token(credentials.credentials, db)
+    await flow.rate_limit(request, "unlink", f"user:{user.id}")
+    await profile.unlink(db, user.id, data, request, credentials.credentials)
+    return {"status": "ok", "reauthentication_required": data.kind == "user"}
 
 
 @router.post("/lookup", response_model=MiniBindingPreview)
@@ -121,9 +111,20 @@ async def decision(
     user, payload = await authenticate_user_token(credentials.credentials, db)
     await flow.rate_limit(request, "decision", f"user:{user.id}", data.locator)
     if await user_flow.find(db, data.locator):
-        if not data.supports_user_unification or (data.agree and data.consent_version != user_flow.CONSENT_VERSION):
+        if not data.supports_user_unification or (
+            data.agree and data.consent_version != user_flow.CONSENT_VERSION
+        ):
             raise HTTPException(409, {"error_code": "ACCOUNT_CLIENT_UPDATE_REQUIRED"})
-        return await user_flow.decide(db, user.id, data.locator, data.code, data.agree, payload, data.nickname_source, data.nickname_value)
+        return await user_flow.decide(
+            db,
+            user.id,
+            data.locator,
+            data.code,
+            data.agree,
+            payload,
+            data.nickname_source,
+            data.nickname_value,
+        )
     return await consent.decide(
         db, user.id, data.locator, data.code, data.agree, payload, request
     )
