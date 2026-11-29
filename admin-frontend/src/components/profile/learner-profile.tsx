@@ -4,7 +4,7 @@ import Image from "next/image";
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import { Camera, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { accountInitial } from "@/lib/account-format";
+import { accountAvatar } from "@/lib/account-format";
 import { PersonalCenterOverview, ProfileNameField } from "./personal-center";
 import { learnerIdentity } from "./personal-center-model";
 import styles from "./profile.module.css";
@@ -76,14 +76,12 @@ export function LearnerProfile({ user }: { user: LearnerUser }) {
     void save("nickname");
   }
 
-  const avatarUrl = avatar?.preview ?? user.avatar_url;
+  const avatarUrl = avatar?.preview ?? accountAvatar(user.avatar_url);
 
   const avatarEditor = (
     <div className={styles.avatarEditor}>
       <div className={styles.avatar}>
-        {avatarUrl
-          ? <Image src={avatarUrl} alt={avatar ? "待保存的头像预览" : "当前头像"} width={72} height={72} unoptimized />
-          : <span aria-hidden="true">{accountInitial(user.email, user.nickname, user.id)}</span>}
+        <Image src={avatarUrl} alt={avatar ? "待保存的头像预览" : "当前头像"} width={72} height={72} unoptimized />
       </div>
       <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" aria-label="选择头像图片" className="sr-only" disabled={Boolean(busy)} onChange={selectAvatar} />
       <Button variant="ghost" type="button" disabled={Boolean(busy)} onClick={() => fileInputRef.current?.click()} className={styles.avatarButton}>
