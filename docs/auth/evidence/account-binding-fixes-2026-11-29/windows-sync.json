@@ -1,0 +1,13 @@
+{
+  "destination": "/mnt/d/workspace/postgraduate-ai/miniprogram",
+  "files": [
+    {
+      "path": "pages/home/home.wxml",
+      "sha256": "cb6b3875b7532d18e4e77dbb30995cb0b4a716983e721a869855b4400057f247"
+    },
+    {
+      "path": "pages/home/profile-sheet.wxss",
+      "sha256": "c58acf67131baf24ae895f185eb8d12d8af23ef9d3bc647241858e68818bf6fa"
+    }
+  ]
+}

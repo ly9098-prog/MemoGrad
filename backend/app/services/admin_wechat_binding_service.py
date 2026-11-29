@@ -62,6 +62,11 @@ async def record_binding_change(
         detail={"admin_user_id": principal.id, "request_id": request_id},
         request=request,
     )
+    # Learning JWTs contain an owner ID, not administrator privileges. Every
+    # protected app request checks the current mapping and active admin in SQL.
+    # Removing that mapping revokes authority without logging the learner out.
+    if action == "unbind":
+        return
     await db.execute(
         update(RefreshToken)
         .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))

@@ -149,7 +149,7 @@ function TypeBadge({ user }: { user: AppUser }) {
   }
 
   const label =
-    type === "both" ? "Web + 小程序" : type === "web" ? "Web 用户" : "小程序用户";
+    type === "both" ? user.admin_web_bound ? "Web 管理端 + 小程序" : "Web + 小程序" : type === "web" ? "Web 用户" : "小程序用户";
 
   return (
     <span
@@ -191,6 +191,7 @@ function ClientLabel({
 
 function IdentitySummary({ user }: { user: AppUser }) {
   const labels = summarizeIdentityProviders(user.identities);
+  if (user.admin_web_bound) labels.push("Web 管理端");
   if (!labels.length) {
     return <span className="text-xs text-muted-foreground/60">未绑定登录身份</span>;
   }
@@ -1327,6 +1328,9 @@ export default function AppUsersPage() {
                     <p className="mt-1 text-[11px] text-muted-foreground">
                       仅展示安全摘要，不显示完整登录凭据。
                     </p>
+                    {detailUser.admin_web_bound ? (
+                      <p className="mt-2 text-xs text-primary">已关联 Web 管理端</p>
+                    ) : null}
                     {detailUser.identities?.length ? (
                       <ul className="mt-3 space-y-2">
                         {detailUser.identities.map((identity, index) => (

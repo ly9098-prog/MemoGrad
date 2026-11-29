@@ -33,3 +33,12 @@
 @media (max-width: 350px) { .profile-editor { padding-left: 32rpx; padding-right: 32rpx; } .profile-editor-head { gap: 16rpx; } .profile-editor-title { font-size: 32rpx; } .profile-editor-authorization { gap: 16rpx; padding: 24rpx; } }
 
 .profile-editor-caption.is-error { color: #9B332D; }
+
+/* Session recovery has its own action group, independent of compact edit controls. */
+.profile-session-caption { margin-top: 12rpx; font-size: 28rpx; }
+.profile-session-actions { display: flex; flex-direction: column; gap: 16rpx; margin-top: 40rpx; }
+.profile-editor button.profile-session-action { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; max-width: none; min-height: 104rpx; padding: 24rpx 32rpx; border-radius: 52rpx; font-size: 30rpx; font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+.profile-editor button.profile-session-primary { background: #1B4D3E; color: #fff; }
+.profile-editor button.profile-session-secondary { border: 1rpx solid rgba(27,77,62,.10); background: #EBF3EE; color: #1B4D3E; font-weight: 500; }
+.profile-editor button.profile-session-primary-pressed { background: #153E32; }
+.profile-editor button.profile-session-secondary-pressed { background: #E0EAE4; }

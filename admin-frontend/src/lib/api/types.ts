@@ -364,6 +364,7 @@ export type AppUser = {
   last_active_client?: "web" | "miniprogram" | null;
   last_active_at?: string | null;
   user_type?: "web" | "miniprogram" | "both" | "unknown";
+  admin_web_bound?: boolean;
   identities?: AdminUserIdentitySummary[];
   updated_at?: string;
 };
