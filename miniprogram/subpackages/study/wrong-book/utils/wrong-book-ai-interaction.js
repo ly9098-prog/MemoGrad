@@ -3,6 +3,7 @@ if (pageContext.data.aiInsightExpanded) {
 pageContext.setData({ aiInsightExpanded: false })
 return
 }
+pageContext.setData({ aiInsightExpanded: true })
 if (!pageContext.data.aiDiagnosis && (pageContext.data.aiDiagnosisLoading || pageContext.data.aiDiagnosisRefreshing)) {
 getPlatform().showToast({ title: 'AI 正在分析，请稍候', icon: 'none' })
 return
@@ -20,7 +21,6 @@ return
 getPlatform().hideLoading()
 }
 }
-if (pageContext._alive && !pageContext._destroyed) pageContext.setData({ aiInsightExpanded: true })
 }
 
 function refreshAiDiagnosis(pageContext, { getPlatform }) {
