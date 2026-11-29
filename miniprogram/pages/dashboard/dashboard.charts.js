@@ -271,13 +271,13 @@ function _drawQuestionsYAxis(ctx, w, h, scale) {
     const value = scale.step * tick
     const ratio = value / scale.max
     const y = baselineY - ratio * plotH
-    ctx.setStrokeStyle(tick === 0 ? 'rgba(17,18,20,.075)' : 'rgba(17,18,20,.045)')
+    ctx.setStrokeStyle(tick === 0 ? 'rgba(29,78,60,.075)' : 'rgba(29,78,60,.045)')
     ctx.setLineWidth(1)
     ctx.beginPath()
     ctx.moveTo(pad.l, y)
     ctx.lineTo(w - pad.r, y)
     ctx.stroke()
-    ctx.setFillStyle('#8B8F96')
+    ctx.setFillStyle('#81978B')
     ctx.fillText(formatAxisValue(value), pad.l - 8, y)
   }
   return { pad, plotW, plotH, baselineY }
@@ -293,18 +293,18 @@ function _drawQuestionsBars(ctx, w, grouped, hasPrevious, scale, layout) {
   const groupW = barW * seriesCount + gap * (seriesCount - 1)
   grouped.forEach((item, i) => {
     const centerX = pad.l + bandW * (i + 0.5)
-    ctx.setStrokeStyle('rgba(17,18,20,.032)')
+    ctx.setStrokeStyle('rgba(29,78,60,.032)')
     ctx.setLineWidth(1)
     ctx.beginPath()
     ctx.moveTo(centerX, pad.t)
     ctx.lineTo(centerX, baselineY)
     ctx.stroke()
     const series = [
-      { value: item.correct || 0, color: '#2D9B68' },
-      { value: item.questions || 0, color: '#DDE4DB' },
+      { value: item.correct || 0, color: '#178353' },
+      { value: item.questions || 0, color: '#B8D7C7' },
     ]
     if (hasPrevious) {
-      series.push({ value: item.hasPrevious ? (item.previousQuestions || 0) : 0, color: '#B8BDB8' })
+      series.push({ value: item.hasPrevious ? (item.previousQuestions || 0) : 0, color: '#D5CDC0' })
     }
     const startX = centerX - groupW / 2
     series.forEach((entry, seriesIndex) => {
@@ -313,7 +313,7 @@ function _drawQuestionsBars(ctx, w, grouped, hasPrevious, scale, layout) {
       const y = baselineY - barHeight
       drawTopRoundedBar(ctx, x, y, barW, barHeight, Math.min(3, barW * 0.26), entry.color)
     })
-    ctx.setFillStyle('#7E8289')
+    ctx.setFillStyle('#81978B')
     ctx.setFontSize(9)
     ctx.setTextAlign('center')
     ctx.setTextBaseline('alphabetic')
@@ -367,10 +367,10 @@ function _drawAccuracyActiveDot(ctx, points, current) {
   if (activeIndex >= 0) {
     const pt = current[activeIndex]
     ctx.beginPath()
-    ctx.setFillStyle('#F4F4F1')
+    ctx.setFillStyle('#FFFFFF')
     ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2)
     ctx.fill()
-    ctx.setStrokeStyle('#B7E82A')
+    ctx.setStrokeStyle('#178353')
     ctx.setLineWidth(2.4)
     ctx.stroke()
   }
@@ -383,7 +383,7 @@ function drawTrendAccuracyChart(ctx, w, h, points, previousPoints) {
   const count = points.length
   const step = count > 1 ? cw / (count - 1) : cw
   // Editorial-style grid: only two very light reference lines.
-  ctx.setStrokeStyle('rgba(20, 22, 26, 0.075)')
+  ctx.setStrokeStyle('rgba(29, 78, 60, 0.065)')
   ctx.setLineWidth(1)
   ;[0.34, 0.68].forEach(ratio => {
     const y = pad.t + ch * ratio
@@ -398,16 +398,16 @@ function drawTrendAccuracyChart(ctx, w, h, points, previousPoints) {
   })
   const current = points.map(toPoint)
   const previous = previousPoints.slice(0, count).map(toPoint)
-  _fillTrendArea(ctx, previous, 'rgba(205, 209, 203, 0.66)', 'rgba(171, 177, 169, 0.88)', pad, ch)
+  _fillTrendArea(ctx, previous, 'rgba(213, 205, 192, 0.18)', '#D5CDC0', pad, ch)
   const currentGradient = ctx.createLinearGradient(0, pad.t, 0, pad.t + ch)
-  currentGradient.addColorStop(0, 'rgba(88, 118, 67, 0.72)')
-  currentGradient.addColorStop(1, 'rgba(88, 118, 67, 0.10)')
-  _fillTrendArea(ctx, current, currentGradient, '#587643', pad, ch)
+  currentGradient.addColorStop(0, 'rgba(23, 131, 83, 0.28)')
+  currentGradient.addColorStop(1, 'rgba(23, 131, 83, 0.035)')
+  _fillTrendArea(ctx, current, currentGradient, '#178353', pad, ch)
   _drawAccuracyActiveDot(ctx, points, current)
   points.forEach((p, i) => {
     if (!sampledLabel(points, i)) return
     const x = count > 1 ? pad.l + step * i : pad.l + cw / 2
-    ctx.setFillStyle('#8A8D93')
+    ctx.setFillStyle('#81978B')
     ctx.setFontSize(9)
     ctx.setTextAlign('center')
     ctx.setTextBaseline('alphabetic')
