@@ -223,6 +223,7 @@ async def change_user_password(
     new_password: str,
 ) -> None:
     """Rotate the credential after re-checking the current password."""
+    await identity_service._lock_user(db, user_id)
     credential = await _get_user_credential(db, user_id)
     if credential is None:
         raise PasswordAuthError("当前账号未设置登录密码")
@@ -248,6 +249,7 @@ async def reset_user_password(
     Callers must consume a step-up token first; this function only enforces
     that a credential exists and stores the new hash.
     """
+    await identity_service._lock_user(db, user_id)
     credential = await _get_user_credential(db, user_id)
     if credential is None:
         raise PasswordAuthError("当前账号未设置登录密码")

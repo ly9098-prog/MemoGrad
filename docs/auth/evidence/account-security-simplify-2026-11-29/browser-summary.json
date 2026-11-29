@@ -1,0 +1,14 @@
+{
+  "set": true,
+  "reset": true,
+  "delete": true,
+  "nestedTabTrap": true,
+  "miniIndependent": true,
+  "errors": [],
+  "mock_api_only": true,
+  "viewports": [
+    375,
+    1280
+  ],
+  "source": "actual Next.js page with mocked API responses; no production account actions"
+}

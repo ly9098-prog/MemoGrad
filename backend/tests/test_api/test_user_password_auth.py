@@ -120,7 +120,7 @@ async def test_password_registration_verifies_email_and_logs_in(
         },
     )
     assert verified.status_code == 200, verified.json()
-    assert re.fullmatch(r"用户[1-9]\d{3}", verified.json()["user"]["nickname"])
+    assert re.fullmatch(r"用户[1-9]\d{7}", verified.json()["user"]["nickname"])
     assert {
         identity["provider"] for identity in verified.json()["user"]["identities"]
     } == {"email", "password"}

@@ -429,3 +429,8 @@ async def reset_password(
     await user_auth_service.invalidate_user_sessions(db, current_user.id)
     delete_user_refresh_cookie(response, request)
     return PasswordChangedResponse()
+
+
+from app.api.v1.auth_password_management import router as management_router
+
+router.include_router(management_router)

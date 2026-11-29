@@ -36,7 +36,8 @@ export type SliderCaptchaPurpose =
   | "register"
   | "activate"
   | "recover"
-  | "bindmini";
+  | "bindmini"
+  | "account";
 
 type SliderCaptchaProps = {
   onVerified: (ticket: string) => void;
