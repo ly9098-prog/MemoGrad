@@ -94,15 +94,31 @@ function saveAuthSession(data, user) {
 }
 
 async function wechatLogin(options = {}) {
-  const { code } = await wx.login()
-  if (options.shouldCommit && !options.shouldCommit()) return null
-  if (!code) throw new Error('微信登录失败，请重试')
-  const data = await api.post('/auth/login', {
-    code,
-    accepted_terms: true,
-    agreement_version: config.AGREEMENT_VERSION,
-    privacy_version: config.PRIVACY_POLICY_VERSION,
-  })
+  async function requestLogin(allowDetachedRegistration = false) {
+    const { code } = await wx.login()
+    if (options.shouldCommit && !options.shouldCommit()) return null
+    if (!code) throw new Error('微信登录失败，请重试')
+    return api.post('/auth/login', {
+      code, accepted_terms: true, agreement_version: config.AGREEMENT_VERSION,
+      privacy_version: config.PRIVACY_POLICY_VERSION,
+      ...(allowDetachedRegistration ? { allow_detached_registration: true } : {}),
+    })
+  }
+  let data
+  try { data = await requestLogin() }
+  catch (error) {
+    // Session renewal after binding must never create a different account.
+    if (!error || error.code !== 'WECHAT_IDENTITY_DETACHED' || options.expectedUserId != null) throw error
+    if (options.shouldCommit && !options.shouldCommit()) return null
+    const result = await wx.showModal({ title: '微信登录已解除',
+      content: '原学习记录仍在原账号，请通过 Web 登录方式访问。继续将创建一个没有原学习记录的新账号。',
+      confirmText: '创建新账号', cancelText: '暂不创建', confirmColor: '#1B4D3E' })
+    if (!result.confirm) throw new Error('已取消创建新账号，原学习记录未作更改')
+    if (options.shouldCommit && !options.shouldCommit()) return null
+    // A wx.login code is one-use. Confirmation obtains a new proof.
+    data = await requestLogin(true)
+  }
+  if (!data) return null
   if (options.shouldCommit && !options.shouldCommit()) return null
   const user = normalizeUser(data.user)
   if (options.expectedUserId != null && String(user.id) !== String(options.expectedUserId)) {

@@ -21,6 +21,22 @@ _PUBLIC_HTTP_MESSAGES: dict[int, str] = {
     504: "服务响应超时，请稍后重试",
 }
 
+_PUBLIC_ACCOUNT_MESSAGES = {
+    "ACCOUNT_CLIENT_UPDATE_REQUIRED": "请更新小程序并阅读新的账号合并说明后再确认",
+    "ACCOUNT_SYNC_PENDING": "学习记录正在同步，请稍后再关联",
+    "ACCOUNT_ACTIVITY_IN_PROGRESS": "Web 有未结束的练习、考试或计时，请先完成或结束后再关联",
+    "ACCOUNT_DIAGNOSIS_IN_PROGRESS": "账号的 AI 诊断正在生成，请完成后再关联",
+    "ACCOUNT_DATA_UNSUPPORTED": "Web 账号有暂不支持迁移的数据或任务，请保留原账号并联系支持",
+    "ACCOUNT_WECHAT_CONFLICT": "Web 账号已有关联的微信或其他暂不支持迁移的登录身份，请核对账号",
+    "ACCOUNT_NICKNAME_CHANGED": "昵称已变化，请重新核对账号并选择昵称",
+    "ACCOUNT_REMERGE_FORBIDDEN": "此账号已有小程序学习归属，不能将历史记录迁往其他微信。请保留当前账号或联系支持",
+    "ACCOUNT_IDENTITY_CONFLICT": "两端已有同类登录方式，请先在 Web 核对并处理重复的登录方式，再重新关联",
+    "ACCOUNT_SETTINGS_CONFLICT": "两端都已有学习偏好或计时设置，暂不能自动合并，请保留两端记录并联系支持",
+    "ACCOUNT_LEARNING_STATE_CONFLICT": "两端存在重叠的题目状态或学习档案，暂不能自动合并，已有记录未作更改",
+    "ACCOUNT_MERGE_CONFLICT": "账号存在暂不能迁移的数据、进行中任务或状态冲突，请结束任务后重试，仍失败请联系支持",
+    "WECHAT_IDENTITY_DETACHED": "此微信登录方式已解除，原学习记录仍在原账号。请通过 Web 登录原账号，或确认创建新的空账号",
+}
+
 
 def _public_http_message(status_code: int) -> str:
     if status_code in _PUBLIC_HTTP_MESSAGES:
@@ -84,7 +100,7 @@ def _public_error_content(
     request_id, trace_id = _request_error_ids(request)
     error: dict[str, object] = {
         "code": code,
-        "message": message or _public_http_message(status_code),
+        "message": message or _PUBLIC_ACCOUNT_MESSAGES.get(code) or _public_http_message(status_code),
         "retryable": retryable,
     }
     if details:

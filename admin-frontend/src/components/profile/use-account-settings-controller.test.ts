@@ -19,7 +19,7 @@ vi.mock("./use-account-verification", () => ({ useAccountVerification: () => ({ 
 beforeEach(() => {
   vi.clearAllMocks(); harness.approval.mockResolvedValue("proof"); harness.request.mockResolvedValue({});
   harness.identities = [{ id: 1, provider: "email" }, { id: 2, provider: "password" }];
-  vi.stubGlobal("window", { location: { assign: harness.assign } });
+  vi.stubGlobal("window", { location: { assign: harness.assign, replace: harness.replace } });
 });
 
 describe("automatic approved account mutations", () => {
@@ -43,6 +43,14 @@ describe("automatic approved account mutations", () => {
     const hook = useAccountSettingsController()!;
     await hook.unlinkIdentity(hook.emailIdentity!);
     expect(harness.approval).not.toHaveBeenCalled();
+  });
+  it("shows the unlink-effects dialog before approving or deleting a WeChat identity", async () => {
+    harness.identities = [{ id: 1, provider: "email" }, { id: 3, provider: "wechat" }];
+    const hook = useAccountSettingsController()!;
+    await hook.unlinkIdentity(hook.wechatIdentity!);
+    expect(harness.approval).not.toHaveBeenCalled();
+    expect(harness.request).not.toHaveBeenCalled();
+    expect(harness.clear).not.toHaveBeenCalled();
   });
   it("blocks reentry while approval is pending and automatically continues to real GitHub OAuth", async () => {
     let resolve!: (proof: string) => void;

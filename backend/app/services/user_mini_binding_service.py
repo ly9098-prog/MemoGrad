@@ -28,7 +28,8 @@ from app.services import user_account_merge_service as merge
 from app.services.mini_binding_identity_service import mini_identity
 from app.services.user_web_session_service import validate_web_session
 
-CONSENT = "以本小程序账号保留学习记录，将 Web 登录方式和可迁移记录统一到此账号。原 Web 账号将停用，两端需重新登录；解绑不会恢复原账号。"
+CONSENT_VERSION = "2026-11-29.2"
+CONSENT = "学习记录合并至当前小程序账号，原 Web 账号停用。解绑仅移除微信登录，不拆分记录；合并后不支持把整份记录换绑到其他微信。请选择双端共用的昵称，完成后 Web 需重新登录。"
 
 
 def available():
@@ -104,6 +105,7 @@ async def validate_web(db, row):
 async def create(db, user, payload, request, step_up_token=None):
     require_available()
     user = await identity_service._lock_user(db, user.id)
+    await merge.require_movable_source(db, user.id)
     if not identity_service.user_is_usable(user):
         raise HTTPException(409, "账号当前不可关联")
     # The active browser session and one-use slider already approved creation.
@@ -141,7 +143,7 @@ async def create(db, user, payload, request, step_up_token=None):
             "nbf": marker,
             "access_exp": payload["exp"],
             "name": user.nickname or "Web 用户",
-            "consent_version": "2026-11-29",
+            "consent_version": CONSENT_VERSION,
         },
         state="pending",
         created_at=now,
@@ -158,18 +160,27 @@ async def preview(db, user, locator):
     row = await find(db, locator)
     if not row or row.state != "pending" or row.expires_at <= utcnow():
         raise HTTPException(409, "关联码无效或已过期，请在 Web 重新生成")
-    await validate_web(db, row)
+    source = await validate_web(db, row)
     counts = await merge.plan(db, row.web_user_id, user.id)
     # Release locks with request dependency; never reserve a mini owner at preview.
     return {
         **view(row),
         "account": {"id": user.id, "nickname": user.nickname or "学习账号"},
-        "web_user": {"name": row.web_context["name"]},
+        "web_user": {"name": source.nickname or "Web 用户"},
         "migration_records": sum(counts.values()),
     }
 
 
-async def decide(db, user_id, locator, code, agree, payload):
+async def decide(
+    db,
+    user_id,
+    locator,
+    code,
+    agree,
+    payload,
+    nickname_source=None,
+    nickname_value=None,
+):
     require_available()
     subject = await user_service.resolve_wechat_subject(code)
     candidate = await find(db, locator)
@@ -200,17 +211,31 @@ async def decide(db, user_id, locator, code, agree, payload):
         row.state = "cancelled"
         await db.commit()
         return view(row)
+    if nickname_source not in {"web", "miniprogram"}:
+        raise HTTPException(422, "请选择账号合并后使用的昵称")
+    if nickname_source == "web" and not (source.nickname or "").strip():
+        raise HTTPException(422, "Web 昵称为空，请选择小程序昵称或先在 Web 设置昵称")
+    selected_nickname = (
+        source.nickname if nickname_source == "web" else target.nickname or "学习账号"
+    )
+    if nickname_value != selected_nickname:
+        merge.conflict(
+            "昵称已变化，请重新核对账号并选择昵称", "ACCOUNT_NICKNAME_CHANGED"
+        )
     counts = await merge.plan(db, source.id, target.id)
     async with merge.quiet_diagnosis(owners):
         try:
             if source.id != target.id:
                 await merge.apply(db, source, target, counts)
+            if nickname_source == "web":
+                target.nickname = source.nickname
             row.user_id = target.id
             row.mini_context = {
                 "account": {"id": target.id, "nickname": target.nickname or "学习账号"},
                 "identity_id": identity.id,
                 "migrated": counts,
-                "consent_version": "2026-11-29",
+                "consent_version": CONSENT_VERSION,
+                "nickname_source": nickname_source,
             }
             # Strict revocation fails closed; a DB failure can invalidate sessions but
             # never partially transfer data or leave an old session usable.
