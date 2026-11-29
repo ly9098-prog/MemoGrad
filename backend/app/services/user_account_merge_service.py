@@ -111,9 +111,9 @@ async def plan(db, source_id: int, target_id: int) -> dict[str, int]:
     await require_movable_source(db, source_id, target_id)
     tables = Base.metadata.tables
     counts = {}
-    # Target ID remains stable, but an in-flight projection can create state
-    # that is absent at preflight. Require a quiet target before migration.
-    if source_id != target_id:
+    # A published outbox row is delivery history, not a worker completion
+    # receipt. Check the durable projection state on both accounts separately.
+    for owner_id in sorted({source_id, target_id}):
         for name, column, condition in (
             (
                 "practice_records",
@@ -123,16 +123,18 @@ async def plan(db, source_id: int, target_id: int) -> dict[str, int]:
             (
                 "task_outbox",
                 "owner_user_id",
-                lambda t: t.c.status.notin_(("completed", "failed", "cancelled")),
+                lambda t: t.c.status.notin_(
+                    ("published", "completed", "failed", "cancelled")
+                ),
             ),
         ):
             table = tables.get(name)
             if table is not None and await db.scalar(
                 select(table.c[column])
-                .where(table.c[column] == target_id, condition(table))
+                .where(table.c[column] == owner_id, condition(table))
                 .limit(1)
             ):
-                conflict("小程序记录正在同步，请稍后再关联", "ACCOUNT_SYNC_PENDING")
+                conflict("学习记录正在同步，请稍后再关联", "ACCOUNT_SYNC_PENDING")
     for table in tables.values():
         if table.name == "users":
             continue
@@ -145,6 +147,23 @@ async def plan(db, source_id: int, target_id: int) -> dict[str, int]:
                 select(func.count()).select_from(table).where(column == source_id)
             )
             if not count or table.name in RETAIN:
+                continue
+            if table.name == "task_outbox":
+                # Finished answer-projection tasks retain their original actor.
+                # Their durable records move below; do not move/replay delivery
+                # history. Other task domains still need an explicit policy.
+                if await db.scalar(
+                    select(column)
+                    .where(
+                        column == source_id,
+                        table.c.task_type != "answer_projection",
+                    )
+                    .limit(1)
+                ):
+                    conflict(
+                        "Web 账号有暂不支持迁移的任务，请联系支持处理后再关联",
+                        "ACCOUNT_DATA_UNSUPPORTED",
+                    )
                 continue
             if table.name == "user_auth_identities":
                 if await db.scalar(
@@ -164,12 +183,6 @@ async def plan(db, source_id: int, target_id: int) -> dict[str, int]:
                     "Web 账号有暂不支持迁移的数据或任务，请联系支持处理后再关联",
                     "ACCOUNT_DATA_UNSUPPORTED",
                 )
-            if table.name == "practice_records" and await db.scalar(
-                select(column)
-                .where(column == source_id, table.c.projection_state == "pending")
-                .limit(1)
-            ):
-                conflict("Web 答题记录正在同步，请稍后再关联", "ACCOUNT_SYNC_PENDING")
             if table.name in {
                 "practice_sessions",
                 "review_sessions",
