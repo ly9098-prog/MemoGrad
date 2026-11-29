@@ -15,14 +15,19 @@ function component(relative, ports = {}) {
   const filename = path.resolve(__dirname, '../subpackages/study/components', relative, 'index.js')
   const nativeRequire = createRequire(filename)
   let definition, now = 1000
-  const context = vm.createContext({ Component(value) { definition = value },
-    Date: { now: () => now }, require(request) { return ports[request] || nativeRequire(request) } })
+  const flipModule = { exports: {} }
+  const clock = { now: () => now }
+  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../utils/recall-flip.js'), 'utf8'), {
+    module: flipModule, Date: clock,
+  })
+  const context = vm.createContext({ getApp: () => ({ getRecallFlip: () => flipModule.exports }), Component(value) { definition = value },
+    Date: clock, require(request) { return ports[request] || nativeRequire(request) } })
   vm.runInContext(fs.readFileSync(filename, 'utf8'), context, { filename })
   const c = { ...definition.methods, data: structuredClone(definition.data), events: [],
     setData(patch, callback) { Object.assign(this.data, patch); if (callback) callback() },
     triggerEvent(name, detail) { this.events.push({ name, detail }) } }
   Object.entries(definition.properties || {}).forEach(([key, property]) => { c.data[key] = property.value })
-  return { c, definition, time(value) { now = value } }
+  return { c, definition, flip: flipModule.exports, time(value) { now = value } }
 }
 function question(id = 1) {
   return { id, question_type: 'single_choice', answer: 'A', wrong_answer: 'B',
@@ -111,10 +116,9 @@ test('formula flip core is reused, deliberate reveal is fenced, rapid double tap
 })
 
 test('shared scroll, pinch and cancellation guards cannot reveal an answer', () => {
-  const flip = require('../utils/recall-flip')
   for (const action of ['scroll', 'pinch', 'cancel']) {
     const f = component('wrong-blind-card'); setQuestion(f, question())
-    assert.equal(f.definition.methods.onCardTouchStart, flip.onCardTouchStart)
+    assert.equal(f.definition.methods.onCardTouchStart, f.flip.onCardTouchStart)
     f.c.onCardTouchStart({ touches: [{ clientX: 10, clientY: 10 }] })
     if (action === 'scroll') f.c.onCardTouchEnd({ changedTouches: [{ clientX: 10, clientY: 80 }] })
     if (action === 'pinch') f.c.onCardTouchMove({ touches: [{}, {}] })
@@ -122,6 +126,36 @@ test('shared scroll, pinch and cancellation guards cannot reveal an answer', () 
     f.c.toggleCardFlip()
     assert.equal(f.c.data.isFlipped, false)
   }
+})
+
+test('a long drag returning to its origin cannot reveal on release, and a later tap still works', () => {
+  const f = component('wrong-blind-card'); setQuestion(f, question())
+  f.c.onCardTouchStart({ touches: [{ clientX: 10, clientY: 10 }] })
+  f.c.onCardTouchMove({ touches: [{ clientX: 10, clientY: 90 }] })
+  f.time(2000)
+  f.c.onCardTouchEnd({ touches: [], changedTouches: [{ clientX: 10, clientY: 10 }] })
+  f.c.toggleCardFlip()
+  assert.equal(f.c.data.isFlipped, false)
+  f.time(2501)
+  f.c.onCardTouchStart({ touches: [{ clientX: 10, clientY: 10 }] })
+  f.c.onCardTouchEnd({ touches: [], changedTouches: [{ clientX: 10, clientY: 10 }] })
+  f.c.toggleCardFlip()
+  assert.equal(f.c.data.isFlipped, true)
+})
+
+test('a held pinch stays suppressed until every finger is released', () => {
+  const f = component('wrong-blind-card'); setQuestion(f, question())
+  const first = { clientX: 10, clientY: 10 }, second = { clientX: 20, clientY: 10 }
+  f.c.onCardTouchStart({ touches: [first, second] })
+  f.time(2000)
+  f.c.onCardTouchEnd({ touches: [first], changedTouches: [second] })
+  f.time(3000)
+  f.c.onCardTouchEnd({ touches: [], changedTouches: [first] })
+  f.c.toggleCardFlip()
+  assert.equal(f.c.data.isFlipped, false)
+  f.time(3501)
+  f.c.toggleCardFlip()
+  assert.equal(f.c.data.isFlipped, true)
 })
 
 test('next question, cached revisit and mode changes reset face, scroll and gesture state', () => {
