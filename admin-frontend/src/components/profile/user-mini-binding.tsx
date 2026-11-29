@@ -35,20 +35,26 @@ export function UserMiniBinding() {
   }
 
   return <div className="mt-4 border-t border-border pt-4" aria-busy={busy}>
-    <h3 className="flex items-center gap-2 text-sm font-medium"><MessageCircle className="h-4 w-4 text-muted-foreground" aria-hidden="true" />微信小程序账号</h3>
-    <p className="mt-2 text-sm leading-6 text-muted-foreground">关联后，网页与小程序使用同一份学习记录。</p>
+    <div className={styles.actionOverview}>
+    <div className={styles.actionPrimary}>
+    <h3 className={styles.actionTitle}><MessageCircle className="h-4 w-4 text-muted-foreground" aria-hidden="true" />微信小程序账号</h3>
     {!status && !error ? <p className={styles.paneDescription} role="status">正在读取关联状态…</p> : null}
     {status && !status.enabled ? <p className={styles.paneDescription}>小程序账号关联暂未开放。</p> : null}
     {status?.blocked_reason ? <p className="mt-3 text-sm leading-6 text-muted-foreground" role="status">{status.blocked_reason}</p> : null}
-    {status?.enabled && status.can_start !== false && !waiting && !complete ? <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+    {status?.enabled && status.can_start !== false && !waiting && !complete ? <div className={styles.actionActions}>
       <span ref={trigger}><Button type="button" variant="secondary" disabled={busy || captchaOpen}
         aria-describedby="mini-binding-hint"
         onClick={() => { setCopied(false); setCaptchaOpen(true); }}>获取关联码</Button></span>
-      <p id="mini-binding-hint" className="max-w-sm text-xs leading-5 text-muted-foreground">以小程序为主合并账号，冲突记录不覆盖；解绑不拆分记录，完成后需重新登录。</p>
     </div> : null}
+    </div>
+    <div id="mini-binding-hint" className={styles.actionAside}>
+      <p>关联后，双端共用学习记录。</p>
+      <p>以小程序账号为主合并；解绑不拆分记录。完成关联后需重新登录。</p>
+    </div>
+    </div>
     {waiting ? <div className={styles.bindingRequest}>
       <p role="status">等待小程序确认</p>
-      <p className={styles.paneDescription}>小程序首页头像 →「关联 Web 账号」，输入关联码，核对账号统一说明并确认。</p>
+      <p className={styles.paneDescription}>打开小程序，点击首页头像 → Web 账号「关联」，输入下方关联码。</p>
       <div className={styles.bindingCodeRow}>
         <output aria-label="一次性关联码" className={styles.bindingCode}>{pending?.code}</output>
         <Button type="button" variant="secondary" onClick={() => void copy()}>{copied ? "已复制" : "复制关联码"}</Button>
