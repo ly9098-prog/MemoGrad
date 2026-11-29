@@ -352,8 +352,7 @@ page {
   line-height: 1.5;
 }
 
-/* Keep native button sizing inside the small greeting-side countdown. */
-.editorial-head button.editorial-countdown {
+.editorial-countdown {
   display: flex;
   flex: 0 0 152rpx;
   flex-direction: column;
@@ -374,15 +373,11 @@ page {
   line-height: 1.4;
   box-sizing: border-box;
 }
-.editorial-countdown::after { border: 0; }
 .editorial-countdown-label { color: #3E7B5F; font-size: max(18rpx, 10px); white-space: nowrap; }
 .editorial-countdown-value { display: flex; align-items: baseline; gap: 3rpx; font-variant-numeric: tabular-nums; }
 .editorial-countdown-number { font-size: max(38rpx, 20px); line-height: 1.1; font-weight: 600; }
 .editorial-countdown-unit { font-size: max(21rpx, 11px); }
-.editorial-countdown-setup { display: flex; align-items: center; justify-content: center; gap: 6rpx; font-size: max(21rpx, 11px); }
-.editorial-countdown-setup .home-chevron { width: 8rpx; height: 8rpx; }
-.editorial-countdown-pressed { opacity: .72; }
-.editorial-countdown:focus-visible { outline: 2px solid #3E7B5F; outline-offset: 3px; }
+.editorial-countdown-ongoing { font-size: max(26rpx, 14px); font-weight: 600; }
 
 /* Main task */
 .focus-card {
