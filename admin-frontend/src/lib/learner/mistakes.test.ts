@@ -9,13 +9,12 @@ import {
   formatMasteryPercent,
   formatReviewDue,
   groupWrongItemsBySubject,
+  groupWrongItemsForReview,
   masteryPercentValue,
   masteryStatus,
   masteryStatusLabel,
   masteryTone,
-  isWrongQuestionDue,
-  shanghaiTodayEnd,
-  sortWrongQuestionsByDue,
+  WRONG_QUESTION_ERROR_TYPES,
   wrongQuestionExcerpt,
 } from "./mistakes";
 
@@ -76,6 +75,7 @@ describe("learner mistakes helpers", () => {
     const now = new Date("2026-11-27T00:00:00Z").getTime();
     expect(formatReviewDue(null, now)).toBe("未排期");
     expect(formatReviewDue("2026-11-26T00:00:00Z", now)).toBe("今日到期");
+    expect(formatReviewDue("2026-11-27T12:00:00Z", now)).toBe("今日到期");
     expect(formatReviewDue("2026-11-28T00:00:00Z", now)).toBe("明天");
     expect(formatReviewDue("2026-12-04T00:00:00Z", now)).toBe("7 天后");
   });
@@ -109,6 +109,9 @@ describe("learner mistakes helpers", () => {
         topic: "树",
       }),
     ).toBe(2);
+    expect(
+      buildWrongQuestionQuery({}, 1, 100, { dueOnly: true }),
+    ).toMatchObject({ due_only: 1, page: 1, page_size: 100 });
   });
 
   it("builds same-subject redo links and refuses cross-subject redo", () => {
@@ -131,43 +134,12 @@ describe("learner mistakes helpers", () => {
     expect(buildRedoHrefForItems(items, { subjectId: 1 })).toEqual({
       href: "/practice?subject_id=1&mode=random&count=3&question_ids=101%2C102%2C103&autostart=1&return_to=%2Fmistakes",
     });
+    expect(buildRedoHrefForItems([items[0]], { subjectId: 0 })).toEqual({
+      error: "所选错题缺少科目信息，无法重练",
+    });
   });
 
-  it("selects and orders today-due review items", () => {
-    const end = shanghaiTodayEnd(new Date("2026-11-30T04:00:00Z"));
-    expect(end.toISOString()).toBe("2026-11-30T15:59:59.999Z");
-
-    const items = [
-      wrong({
-        id: 1,
-        next_review_at: "2026-11-30T12:00:00Z",
-        wrong_count: 1,
-      }),
-      wrong({
-        id: 2,
-        next_review_at: "2026-11-29T12:00:00Z",
-        wrong_count: 2,
-      }),
-      wrong({
-        id: 3,
-        next_review_at: "2026-12-01T12:00:00Z",
-        wrong_count: 9,
-      }),
-      wrong({ id: 4, next_review_at: null, is_mastered: true }),
-    ];
-    expect(items.filter((item) => isWrongQuestionDue(item, end)).map((item) => item.id)).toEqual([
-      1,
-      2,
-    ]);
-    expect(sortWrongQuestionsByDue(items).map((item) => item.id)).toEqual([
-      2,
-      1,
-      3,
-      4,
-    ]);
-  });
-
-  it("groups today items by subject before starting a redo batch", () => {
+  it("groups the all-mistakes list by exact subject", () => {
     const groups = groupWrongItemsBySubject([
       wrong({ id: 1, subject_id: 2, subject_name: "数据结构" }),
       wrong({ id: 2, subject_id: 3, subject_name: "操作系统" }),
@@ -181,6 +153,69 @@ describe("learner mistakes helpers", () => {
     ]);
     expect(groups[0]?.subjectName).toBe("数据结构");
     expect(groups[2]?.subjectName).toBe("未知科目");
+  });
+
+  it("groups due review items by top-level subject", () => {
+    const tree = [
+      {
+        subject_id: 1,
+        subject_code: "cs",
+        subject_name: "计算机",
+        display_name: "计算机",
+        product_code: "postgraduate",
+        parent_id: null,
+        level: 0,
+        sort_order: 1,
+        children: [
+          {
+            subject_id: 11,
+            subject_code: "ds",
+            subject_name: "数据结构",
+            display_name: "数据结构",
+            product_code: "postgraduate",
+            parent_id: 1,
+            level: 1,
+            sort_order: 1,
+            children: [],
+          },
+          {
+            subject_id: 12,
+            subject_code: "os",
+            subject_name: "操作系统",
+            display_name: "操作系统",
+            product_code: "postgraduate",
+            parent_id: 1,
+            level: 1,
+            sort_order: 2,
+            children: [],
+          },
+        ],
+      },
+      {
+        subject_id: 2,
+        subject_code: "math",
+        subject_name: "数学",
+        display_name: "数学",
+        product_code: "postgraduate",
+        parent_id: null,
+        level: 0,
+        sort_order: 2,
+        children: [],
+      },
+    ];
+    const groups = groupWrongItemsForReview(
+      [
+        wrong({ id: 1, subject_id: 11, subject_name: "数据结构" }),
+        wrong({ id: 2, subject_id: 12, subject_name: "操作系统" }),
+        wrong({ id: 3, subject_id: 2, subject_name: "数学" }),
+      ],
+      tree,
+    );
+    expect(groups.map((group) => [group.subjectId, group.items.length])).toEqual([
+      [1, 2],
+      [2, 1],
+    ]);
+    expect(groups[0]?.subjectName).toBe("计算机");
   });
 
   it("reuses task-flow previews as the all-list first paint", () => {
@@ -229,5 +264,19 @@ describe("learner mistakes helpers", () => {
     expect(errorTypeLabel("misread")).toBe("审题错误");
     expect(errorTypeLabel("calculation_error")).toBe("计算错误");
     expect(errorTypeLabel("unexpected_code")).toBe("未分类");
+  });
+
+  it("exposes the canonical backend error taxonomy in the filter", () => {
+    expect(WRONG_QUESTION_ERROR_TYPES.map((item) => item.value)).toEqual([
+      "knowledge_gap",
+      "concept_confusion",
+      "memory_error",
+      "calculation_error",
+      "misread",
+      "reasoning_error",
+      "time_pressure",
+      "careless",
+      "unknown",
+    ]);
   });
 });

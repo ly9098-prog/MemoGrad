@@ -32,36 +32,22 @@ function findSubjectPath(
   }
   return null;
 }
-
-/**
- * Deepest subject that contains every given subject. Returns the subject
- * itself when only one id is supplied, and null when the ids span different
- * top-level trees.
- */
-export function commonSubjectAncestor(
+/** Top-level subject that owns the given subject id. */
+export function topLevelSubjectId(
   nodes: LearnerSubjectNode[],
-  subjectIds: Iterable<number>,
+  subjectId: number,
 ): number | null {
-  const ids = Array.from(new Set(subjectIds)).filter(
-    (id) => Number.isInteger(id) && id > 0,
-  );
-  if (ids.length === 0) return null;
+  return findSubjectPath(nodes, subjectId)?.[0] ?? null;
+}
 
-  const paths = ids.map((id) => findSubjectPath(nodes, id));
-  if (paths.some((path) => path == null)) return null;
-
-  let prefix = paths[0] as number[];
-  for (const path of paths.slice(1) as number[][]) {
-    let index = 0;
-    while (
-      index < prefix.length &&
-      index < path.length &&
-      prefix[index] === path[index]
-    ) {
-      index += 1;
-    }
-    prefix = prefix.slice(0, index);
-    if (prefix.length === 0) return null;
+export function findSubjectNode(
+  nodes: LearnerSubjectNode[],
+  subjectId: number,
+): LearnerSubjectNode | null {
+  for (const node of nodes) {
+    if (node.subject_id === subjectId) return node;
+    const child = findSubjectNode(node.children ?? [], subjectId);
+    if (child) return child;
   }
-  return prefix[prefix.length - 1] ?? null;
+  return null;
 }

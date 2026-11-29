@@ -23,7 +23,12 @@ function dependencyViolations(code: string): string[] {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const dep = node.moduleSpecifier.text;
       // Only pure, stateless lib deps allowed; no React/Next/TanStack/DOM.
-      const allowed = ["@/lib/asset-url", "@/lib/question-types", "./question-content-editing"];
+      const allowed = [
+        "@/lib/asset-url",
+        "@/lib/question-images",
+        "@/lib/question-types",
+        "./question-content-editing",
+      ];
       if (!allowed.includes(dep)) violations.push(dep);
     }
     if (ts.isCallExpression(node) &&
