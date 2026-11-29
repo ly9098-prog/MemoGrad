@@ -231,7 +231,7 @@ try {
 const info = wx.getWindowInfo ? wx.getWindowInfo() : {}
 width = Number(info.windowWidth) || width
 } catch (error) { }
-this._frame = { left: 0, top: 0, width: width * 702 / 750, height: width * 660 / 750 }
+this._frame = { left: 0, top: 0, width: width * 702 / 750, height: Math.max(240, width * 560 / 750) }
 this._camera = fitCamera(this._frame)
 if (!Number.isInteger(this.subjectId) || this.subjectId <= 0) {
 this.setData({ loading: false, error: '科目参数无效' })

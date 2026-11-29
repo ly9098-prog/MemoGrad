@@ -329,7 +329,8 @@ function highlightScene(graph, options = {}) {
 }
 
 function fitCamera(frame) {
-  const scale = Math.min(frame.width / WORLD.width, frame.height / WORLD.height) * 0.965
+  // The world includes empty margins; fit the radial diagram to the compact card.
+  const scale = Math.min(frame.width / WORLD.width, frame.height / WORLD.height) * 1.16
   return { scale, x: (frame.width - WORLD.width * scale) / 2, y: (frame.height - WORLD.height * scale) / 2 }
 }
 
