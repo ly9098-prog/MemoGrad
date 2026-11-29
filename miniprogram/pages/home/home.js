@@ -8,8 +8,10 @@ const {
 } = require('./utils/growth-page-controller')
 const { homeCanvasMethods } = require('./utils/home-canvas')
 const { guestLoginGuideMethods } = require('./utils/guest-login-guide')
+const { getExamCountdownSnapshot, examCountdownMethods } = require('./utils/exam-countdown-controller')
 Page({
   ...growthPageMethods,
+  ...examCountdownMethods,
   ...homeCanvasMethods,
   ...guestLoginGuideMethods,
   ...profileSheetMethods,
@@ -61,7 +63,7 @@ Page({
     subjectMastery: [],
     studyPlanConfigured: false,
     planDaysRemaining: 0,
-    planCountdownState: 'unset', planCountdownDays: null,
+    ...getExamCountdownSnapshot(),
     planPhaseLabel: '',
     planTargetDateText: '',
     planTodayText: '尚未设置长期计划',
@@ -108,6 +110,7 @@ Page({
     // chooseAvatar opens native UI and can trigger onShow again.
     // Never setData/sync while the profile sheet is open.
     if (this.data.showProfileSheet) return
+    this._refreshExamCountdown()
     this._dismissLoginGuide()
     const showSeq = ++this._showSeq
     await this._validateHomeSession()
@@ -760,9 +763,6 @@ Page({
       },
     })
   },
-  goStudyPlan() {
-    wx.navigateTo({ url: `/subpackages/study/study-plan/index${this.data.guestMode ? '?guest=1' : ''}` })
-  },
   openMasterySubject(event) {
     if (this.data.guestMode) return
     if (!this._requireLogin('知识点掌握度来自你的学习记录，登录后即可查看。')) return
@@ -773,6 +773,7 @@ Page({
 
   onHide() {
     this._visible = false
+    this._clearExamCountdown()
     this._pauseLoginGuide()
     this._showSeq++
     this._growthSeq++
@@ -785,6 +786,7 @@ Page({
   onUnload() {
     this._alive = false
     this._visible = false
+    this._clearExamCountdown()
     this._pauseLoginGuide()
     this._showSeq++
     this._growthSeq++
