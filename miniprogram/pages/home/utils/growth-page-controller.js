@@ -126,6 +126,10 @@ const growthPageMethods = {
     return '完成今日计划，收获满满成就感'
   },
 
+  goStudyPlan() {
+    wx.navigateTo({ url: `/subpackages/study/study-plan/index${this.data.guestMode ? '?guest=1' : ''}` })
+  },
+
   getDateStr() {
     const d = getChinaWallParts(Date.now())
     const week = ['日', '一', '二', '三', '四', '五', '六']
