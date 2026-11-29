@@ -82,6 +82,144 @@ const mapPayload = name => ({
   nodes: [],
 })
 
+function prepareOutline(page) {
+  const { buildKnowledgeGroups } = require('../subpackages/knowledge/knowledge-subject/tree-groups')
+  const nodes = [
+    [10, null, '栈、队列和数组'], [11, 10, '基本概念'], [12, 10, '应用'],
+    [13, 12, '表达式转换与求值'], [14, 13, '中缀表达式'], [15, 14, '求值步骤'],
+    [16, 15, '边界条件'], [17, 16, '空表达式'],
+    [20, null, '树与二叉树'], [21, 20, '基本术语'], [22, 20, '二叉树遍历'],
+  ].map(([knowledge_point_id, parent_id, name]) => ({
+    knowledge_point_id, parent_id, name, status: knowledge_point_id === 21 ? 'weak' : 'good', trainable_question_count: 8,
+  }))
+  page._groups = buildKnowledgeGroups(page._buildMapNodes({ nodes }))
+  page._buildNodeById()
+  page.data.subject = { subject_id: 10 }
+  page._expandedNodeIds = new Set([10, 12, 13, 14, 15, 16, 20])
+  page._indexLimit = 100
+}
+
+test('outline numbering survives search, status filtering and chapter scoping', async () => {
+  await withPage('subject', async ({ page }) => {
+    prepareOutline(page)
+    const full = page._buildIndexPayload()
+    const number = (payload, id) => payload.indexNodes.find(row => row.knowledge_point_id === id).indexNumber
+    assert.equal(number(full, 10), '01')
+    assert.equal(number(full, 12), '1.2')
+    assert.equal(number(full, 20), '02')
+    assert.equal(number(full, 22), '2.2')
+    assert.equal(full.indexNodes.find(row => row.knowledge_point_id === 10).indexChapterMeta, '2 节 · 已建立 8/8')
+    assert.equal(full.indexNodes.find(row => row.knowledge_point_id === 12).indexChapterMeta, '')
+    for (const options of [
+      { query: '二叉树遍历', dedicatedQuery: '二叉树遍历' },
+      { filter: 'mastered' },
+      { indexScopeGroupKey: '20' },
+    ]) {
+      const payload = page._buildIndexPayload(options)
+      assert.equal(number(payload, 20), '02')
+      assert.equal(number(payload, 22), '2.2')
+    }
+  })
+})
+
+test('outline folding hides descendants and preserves the other chapter and deep paths', async () => {
+  await withPage('subject', async ({ page }) => {
+    prepareOutline(page)
+    page._filteredGroups = page._groups
+    const initial = page._buildIndexPayload()
+    const deepest = initial.indexNodes.find(row => row.knowledge_point_id === 17)
+    assert.equal(deepest.depth, 6)
+    assert.equal(deepest.indexIndent, 268, 'deep nesting keeps room for a readable title')
+    assert.ok(deepest.indexJointLeft < deepest.indexIndent)
+    page.activateIndexNode(10)
+    assert.deepEqual(page.data.indexNodes.map(row => row.knowledge_point_id), [10, 20, 21, 22])
+    page.activateIndexNode(10)
+    assert.deepEqual(page.data.indexNodes.map(row => row.knowledge_point_id), initial.indexNodes.map(row => row.knowledge_point_id))
+    const searched = page._buildIndexPayload({ query: '空表达式', dedicatedQuery: '空表达式' })
+    assert.deepEqual(searched.indexNodes.map(row => row.knowledge_point_id), [10, 12, 13, 14, 15, 16, 17])
+    assert.ok(searched.indexNodes.slice(0, -1).every(row => row.indexForcedOpen))
+    assert.equal(searched.indexNodes.at(-1).indexSearchTarget, true)
+  })
+})
+
+test('outline continuation retains numbers and closes guides at the visible boundary', async () => {
+  await withPage('subject', async ({ page }) => {
+    prepareOutline(page)
+    page._indexLimit = 3
+    const initial = page._buildIndexPayload()
+    assert.equal(initial.hasMore, true)
+    assert.equal(initial.indexNodes.at(-1).indexIsLastVisible, true)
+    page.loadMore()
+    assert.deepEqual(page.data.indexNodes.slice(0, 3).map(row => row.indexNumber), initial.indexNodes.map(row => row.indexNumber))
+    assert.equal(page.data.hasMore, false)
+    assert.equal(page.data.indexNodes.at(-1).indexHasNextSibling, false)
+  })
+})
+
+test('expanding the last displayed chapter reveals its children immediately', async () => {
+  await withPage('subject', async ({ page }) => {
+    const { buildKnowledgeGroups } = require('../subpackages/knowledge/knowledge-subject/tree-groups')
+    const nodes = Array.from({ length: 13 }, (_, index) => {
+      const id = (index + 1) * 100
+      return [
+        { knowledge_point_id: id, name: `章节${index + 1}` },
+        { knowledge_point_id: id + 1, parent_id: id, name: '基本概念' },
+      ]
+    }).flat()
+    page._groups = buildKnowledgeGroups(page._buildMapNodes({ nodes }))
+    page._filteredGroups = page._groups
+    page._buildNodeById()
+    page.data.subject = { subject_id: 10 }
+    page._indexLimit = 12
+    Object.assign(page.data, page._buildIndexPayload())
+    assert.equal(page.data.indexNodes.at(-1).knowledge_point_id, 1200)
+    page.handleIndexRowTap({ currentTarget: { dataset: { id: 1200 } } })
+    assert.ok(page.data.indexNodes.some(row => row.knowledge_point_id === 1201))
+    assert.equal(page.data.indexNodes.find(row => row.knowledge_point_id === 1201).indexEntering, true)
+    assert.equal(page.data.indexNodes[0].indexEntering, false)
+  })
+})
+
+test('section number columns stay aligned across one and two digit section counts', async () => {
+  await withPage('subject', async ({ page }) => {
+    const { buildKnowledgeGroups } = require('../subpackages/knowledge/knowledge-subject/tree-groups')
+    const nodes = [{ knowledge_point_id: 1, name: '线性表' }]
+    for (let i = 1; i <= 12; i++) nodes.push({ knowledge_point_id: i + 1, parent_id: 1, name: `小节${i}` })
+    page._groups = buildKnowledgeGroups(page._buildMapNodes({ nodes }))
+    page._expandedNodeIds.add(1)
+    page._indexLimit = 100
+    const payload = page._buildIndexPayload()
+    const first = payload.indexNodes[1]
+    const last = payload.indexNodes.at(-1)
+    assert.equal(last.indexNumber, '1.12')
+    assert.equal(first.indexNumberWidth, 64)
+    assert.equal(last.indexNumberWidth, first.indexNumberWidth)
+    const search = page._buildIndexPayload({ query: '小节1', dedicatedQuery: '小节1' })
+    assert.equal(search.indexNodes[1].indexNumberWidth, first.indexNumberWidth)
+  })
+})
+
+test('rapid outline toggles remain reversible and do not replay animation on retained rows', async () => {
+  await withPage('subject', async ({ page }) => {
+    prepareOutline(page)
+    page._filteredGroups = page._groups
+    Object.assign(page.data, page._buildIndexPayload())
+    const expected = page.data.indexNodes.map(row => row.knowledge_point_id)
+    const event = { currentTarget: { dataset: { id: 10 } } }
+    for (let i = 0; i < 4; i++) {
+      page.handleIndexActionTap(event)
+      assert.equal(page.data.indexNodes.some(row => row.knowledge_point_id === 11), false)
+      page.handleIndexRowTap(event)
+      assert.deepEqual(page.data.indexNodes.map(row => row.knowledge_point_id), expected)
+      assert.equal(page.data.indexNodes.find(row => row.knowledge_point_id === 11).indexEntering, true)
+      assert.equal(page.data.indexNodes.find(row => row.knowledge_point_id === 20).indexEntering, false)
+    }
+    page.data.indexNavigatingId = 22
+    page.handleIndexRowTap(event)
+    assert.deepEqual(page.data.indexNodes.map(row => row.knowledge_point_id), expected)
+  })
+})
+
 test('subject request publishes only the newest response', async () => {
   await withPage('subject', async ({ page, api, calls }) => {
     const first = deferred()

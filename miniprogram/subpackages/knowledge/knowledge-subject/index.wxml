@@ -120,7 +120,7 @@
 <view class="point-actions"><button class="point-detail" disabled="{{practiceLaunching || selectionSwitching}}" data-id="{{selectedPoint.knowledge_point_id}}" bindtap="openPoint" hover-class="atlas-pressed">查看详情</button><button class="point-practice {{practiceLaunchingId === selectedPoint.knowledge_point_id ? 'point-practice-launching' : ''}}" disabled="{{!selectedPoint.hasPractice || practiceLaunching || selectionSwitching}}" data-id="{{selectedPoint.knowledge_point_id}}" bindtap="practicePoint" hover-class="atlas-pressed"><view wx:if="{{practiceLaunchingId === selectedPoint.knowledge_point_id}}" class="point-practice-spinner" aria-hidden="true"></view><text>{{!selectedPoint.hasPractice ? '暂无可练题目' : (practiceLaunchingId === selectedPoint.knowledge_point_id ? '正在进入…' : '开始练习')}}</text></button></view>
 </view></view>
 <view class="knowledge-index" wx:if="{{indexCount || query || searchDraft || indexQuery || indexSearchDraft || indexSearchOpen}}">
-<view id="knowledge-index-panel" class="index-panel">
+<view id="knowledge-index-panel" class="index-panel index-outline">
 <view class="index-toolbar {{indexSearchOpen ? 'index-toolbar-searching' : ''}}">
 <view class="index-heading">
 <view class="index-heading-icon" aria-hidden="true">
@@ -161,32 +161,29 @@
 <view id="knowledge-index-results-shell" class="index-results-shell {{indexResultsTransitioning ? 'index-results-transitioning' : ''}} {{indexSearchPending ? 'index-results-pending' : ''}} {{(indexQuery || query) && !indexCount ? 'index-results-empty-state' : ''}}" style="{{indexResultsHeightStyle}}" aria-busy="{{indexSearchPending ? 'true' : 'false'}}">
 <view id="knowledge-index-results-content" class="index-results-content index-results-{{indexResultsPhase}} {{(indexQuery || query) && !indexCount ? 'index-results-content-empty' : ''}}">
 <view class="index-list" wx:if="{{indexNodes.length}}">
-<view wx:for="{{indexNodes}}" wx:key="knowledge_point_id" id="knowledge-index-node-{{item.knowledge_point_id}}" class="index-row depth-{{item.depth}} {{item.hasChildren ? 'index-row-branch' : 'index-row-leaf'}} {{item.indexSelected ? 'index-row-selected' : ''}} {{item.contextOnly ? 'index-row-context' : ''}} {{item.indexSearchTarget ? 'index-row-search-target' : ''}} {{indexNavigatingId === item.knowledge_point_id ? 'index-row-navigating' : ''}} {{item.indexIsLastVisible ? 'index-row-last-visible' : ''}}" data-id="{{item.knowledge_point_id}}" data-graph-action="handleIndexRowTap" bindtap="{{graphMotion.action}}" hover-class="index-pressed" hover-start-time="12" hover-stay-time="55" hover-stop-propagation="true" aria-role="button" aria-label="{{item.indexAriaAction}}{{item.name}}">
+<view wx:for="{{indexNodes}}" wx:key="knowledge_point_id" id="knowledge-index-node-{{item.knowledge_point_id}}" class="index-row depth-{{item.depth}} {{item.hasChildren ? 'index-row-branch' : 'index-row-leaf'}} {{item.indexSelected ? 'index-row-selected' : ''}} {{item.contextOnly ? 'index-row-context' : ''}} {{item.indexSearchTarget ? 'index-row-search-target' : ''}} {{indexNavigatingId === item.knowledge_point_id ? 'index-row-navigating' : ''}} {{item.indexIsLastVisible ? 'index-row-last-visible' : ''}} {{item.indexEntering ? 'index-row-entering' : ''}}" data-id="{{item.knowledge_point_id}}" data-graph-action="handleIndexRowTap" bindtap="{{graphMotion.action}}" hover-class="index-pressed" hover-start-time="12" hover-stay-time="55" hover-stop-propagation="true" aria-role="button" aria-expanded="{{item.indexExpandable && !item.indexForcedOpen ? item.indexExpanded : ''}}" aria-disabled="{{!!indexNavigatingId || (!!indexQuery && !item.matched)}}" aria-busy="{{indexNavigatingId === item.knowledge_point_id}}" aria-label="{{indexNavigatingId === item.knowledge_point_id ? '正在定位' : item.indexAriaAction}} {{item.indexNumber}} {{item.name}}，{{item.indexMetaText}}">
 <view class="index-tree-layer" aria-hidden="true">
 <view wx:for="{{item.indexAncestorGuides}}" wx:for-item="guide" wx:key="left" class="index-ancestor-guide" style="left: {{guide.left}}rpx;"></view>
-<view wx:if="{{item.depth}}" class="index-joint {{item.indexHasNextSibling ? 'index-joint-continues' : ''}}" style="left: {{item.indexJointLeft}}rpx;">
-<view class="index-joint-dot tone-{{item.tone}}"></view>
+<view wx:if="{{item.depth}}" class="index-joint {{item.indexHasNextSibling ? 'index-joint-continues' : 'index-joint-last'}}" style="left: {{item.indexJointLeft}}rpx;">
+<view class="index-outline-status tone-{{item.tone}}"></view>
 <view wx:if="{{item.indexHasNextSibling}}" class="index-joint-tail"></view>
 </view>
 <view wx:if="{{item.indexExpanded}}" class="index-child-stem" style="left: {{item.indexChildStemLeft}}rpx;"></view>
 </view>
 <view class="index-row-main" style="padding-left: {{item.indexIndent}}rpx;">
-<view class="index-node-icon icon-{{item.indexIconKind}} {{item.hasChildren ? 'index-node-icon-branch' : 'index-node-icon-leaf'}}" aria-hidden="true">
-<image src="{{item.indexIconSrc}}" mode="aspectFit" />
-</view>
+<text wx:if="{{item.indexNumber}}" class="index-node-number" style="width: max({{item.indexNumberWidth}}rpx, {{item.indexNumberWidth / 2}}px);">{{item.indexNumber}}</text>
 <view class="index-row-copy">
 <text class="index-node-name">{{item.name}}</text>
-<view class="index-meta-row">
-<text class="index-node-meta">{{item.indexMetaText}}</text>
+<text class="index-chapter-meta" wx:if="{{item.indexChapterMeta}}">{{item.indexChapterMeta}}</text>
+<view class="index-meta-row" wx:if="{{!item.hasChildren || item.matchedAlias}}">
+<text class="index-node-meta" wx:if="{{!item.hasChildren}}">{{item.indexMetaText}}</text>
 <text class="index-alias-match" wx:if="{{item.matchedAlias}}">别名：{{item.matchedAlias}}</text>
 </view>
 </view>
 </view>
-<button class="index-action {{item.indexExpandable ? 'index-action-expand' : 'index-action-locate'}} {{item.indexSelected && !item.hasChildren ? 'index-action-selected' : ''}} {{indexQuery && !item.matched ? 'index-action-path' : ''}} {{indexNavigatingId === item.knowledge_point_id ? 'index-action-navigating' : ''}}" disabled="{{indexQuery && !item.matched}}" data-id="{{item.knowledge_point_id}}" data-graph-action="handleIndexActionTap" catchtap="{{graphMotion.action}}" hover-class="index-action-pressed" hover-start-time="12" hover-stay-time="55" hover-stop-propagation="true" aria-label="{{item.indexAriaAction}}{{item.name}}">
+<button class="index-action {{item.indexExpanded && !item.indexForcedOpen ? 'index-action-open' : ''}} {{item.indexExpandable ? 'index-action-expand' : 'index-action-locate'}} {{item.indexSelected && !item.hasChildren ? 'index-action-selected' : ''}} {{indexQuery && !item.matched ? 'index-action-path' : ''}} {{indexNavigatingId === item.knowledge_point_id ? 'index-action-navigating' : ''}}" disabled="{{!!indexNavigatingId || (!!indexQuery && !item.matched)}}" aria-expanded="{{item.indexExpandable && !item.indexForcedOpen ? item.indexExpanded : ''}}" data-id="{{item.knowledge_point_id}}" data-graph-action="handleIndexActionTap" catchtap="{{graphMotion.action}}" hover-class="index-action-pressed" hover-start-time="12" hover-stay-time="55" hover-stop-propagation="true" aria-label="{{indexNavigatingId === item.knowledge_point_id ? '正在定位' : item.indexAriaAction}} {{item.indexNumber}} {{item.name}}，{{item.indexMetaText}}">
 <view wx:if="{{indexNavigatingId === item.knowledge_point_id}}" class="index-navigation-spinner" aria-hidden="true"></view>
-<image wx:elif="{{!item.hasChildren}}" class="index-locate-icon" src="/assets/icons/knowledge-index/locate.svg" mode="aspectFit" aria-hidden="true" />
-<text>{{indexNavigatingId === item.knowledge_point_id ? '定位中' : item.indexActionText}}</text>
-<image wx:if="{{item.indexExpandable && !indexQuery}}" class="index-action-caret {{item.indexExpanded ? 'index-action-caret-open' : ''}}" src="/assets/icons/mobile-controls/chevron-down.svg" mode="aspectFit" aria-hidden="true" />
+<image wx:else class="index-outline-control" src="/assets/icons/mobile-controls/{{item.depth === 0 && item.indexExpandable && !item.indexForcedOpen ? (item.indexExpanded ? 'minus' : 'plus') : 'chevron-right'}}.svg" mode="aspectFit" aria-hidden="true" />
 </button>
 </view>
 </view>
