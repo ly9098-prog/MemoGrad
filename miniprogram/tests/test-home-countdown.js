@@ -1,70 +1,143 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
+const fs = require('node:fs')
+const vm = require('node:vm')
+const { getExamCountdownSnapshot } = require('../utils/exam-countdown')
 const { getStudyPlanDisplaySnapshot } = require('../pages/home/utils/growth-view')
+const at = value => getExamCountdownSnapshot(Date.parse(value))
 
-const now = Date.parse('2026-11-29T20:00:00Z') // November 30 in China.
-const plan = (target, countdown = {}) => ({ configured: true, plan: { target_date: target }, countdown })
-const snapshot = value => getStudyPlanDisplaySnapshot(value, now)
+test('the official upcoming exam is available without a study plan or network request', () => {
+  assert.deepEqual(at('2026-11-29T20:00:00Z'), {
+    examCountdownDays: 19,
+    examCountdownDate: '2026-12-19',
+    examCountdownLabel: '考研倒计时',
+    examCountdownOngoing: false,
+  })
+  assert.ok(getExamCountdownSnapshot().examCountdownDate)
+})
 
-test('home countdown derives future days from the target when server days are absent, zero or stale', () => {
-  for (const days_remaining of [undefined, null, 0, 49]) {
-    const result = snapshot(plan('2026-12-21', { days_remaining }))
-    assert.equal(result.planCountdownState, 'ready')
-    assert.equal(result.planCountdownDays, 21)
+test('personal study plans cannot reset or replace the national exam countdown', () => {
+  const automatic = at('2026-11-30T00:00:00Z')
+  for (const plan of [null, { configured: false }, {
+    configured: true, plan: { target_date: '2025-12-20' }, countdown: { days_remaining: 0 },
+  }]) {
+    assert.deepEqual({ ...automatic, ...getStudyPlanDisplaySnapshot(plan) }.examCountdownDays, 19)
+    assert.equal(Object.hasOwn(getStudyPlanDisplaySnapshot(plan), 'examCountdownDate'), false)
+  }
+  const personal = getStudyPlanDisplaySnapshot({ configured: true, plan: {}, countdown: { days_remaining: 49 } })
+  assert.equal(personal.planDaysRemaining, 49)
+})
+
+test('countdown changes at China midnight irrespective of the device timezone', () => {
+  assert.equal(at('2026-11-29T15:59:59Z').examCountdownDays, 20)
+  assert.equal(at('2026-11-29T16:00:00Z').examCountdownDays, 19)
+  assert.equal(at('2026-12-18T15:59:59Z').examCountdownDays, 1)
+  assert.equal(at('2026-12-18T16:00:00Z').examCountdownOngoing, true)
+})
+
+test('both exam days stay on the current cycle, then roll forward automatically', () => {
+  for (const now of ['2026-12-19T00:00:00Z', '2026-12-20T15:59:59Z']) {
+    const value = at(now)
+    assert.equal(value.examCountdownDate, '2026-12-19')
+    assert.equal(value.examCountdownDays, 0)
+    assert.equal(value.examCountdownOngoing, true)
+  }
+  const next = at('2026-12-20T16:00:00Z')
+  assert.equal(next.examCountdownDate, '2027-12-18')
+  assert.equal(next.examCountdownDays, 362)
+  assert.equal(next.examCountdownOngoing, false)
+  assert.equal(next.examCountdownLabel, '考研 · 预计')
+})
+
+test('an unannounced future date remains an estimate through new year and leap years', () => {
+  for (const year of [2027, 2028, 2029, 2030, 2031, 2032]) {
+    const value = at(`${year}-01-01T00:00:00Z`)
+    const date = new Date(value.examCountdownDate + 'T00:00:00Z')
+    assert.equal(value.examCountdownLabel, '考研 · 预计')
+    assert.equal(date.getUTCDay(), 6)
+    assert.equal(date.getUTCMonth(), 11)
+    assert.ok(date.getUTCDate() >= 18 && date.getUTCDate() <= 24)
+    assert.ok(value.examCountdownDays > 0)
   }
 })
 
-test('today and expired target dates have distinct states without a misleading zero-day value', () => {
-  for (const [target, state] of [['2026-11-30', 'today'], ['2026-11-29', 'expired']]) {
-    const result = snapshot(plan(target, { days_remaining: 0 }))
-    assert.equal(result.planCountdownState, state)
-    assert.equal(result.planCountdownDays, null)
+function homeHarness() {
+  let definition, id = 0, now = Date.parse('2026-11-29T15:59:59Z')
+  const timers = new Map()
+  const mocks = {
+    '../../utils/auth': {}, '../../utils/user-avatar': {},
+    '../../utils/exam-countdown': require('../utils/exam-countdown'),
+    '../../utils/china-time': require('../utils/china-time'),
+    './utils/profile-sheet-controller': {}, './utils/home-canvas': {}, './utils/guest-login-guide': {},
+    './utils/growth-page-controller': { clearGrowthLifecycleTimers() {} },
   }
-})
-
-test('missing plan, missing countdown and invalid calendar dates never invent a zero-day countdown', () => {
-  for (const value of [null, { configured: false }, plan(''), plan('bad'), plan('2026-02-31')]) {
-    const result = snapshot(value)
-    assert.equal(result.planCountdownState, 'unset')
-    assert.equal(result.planCountdownDays, null)
+  const clock = { Date: { now: () => now },
+    setTimeout: (callback, delay) => { timers.set(++id, { callback, delay }); return id },
+    clearTimeout: timer => timers.delete(timer),
   }
-})
-
-test('invalid countdown date falls back to the plan date, and older responses can supply known positive days', () => {
-  const valid = snapshot(plan('2026-12-21', { target_date: '2026-02-31' }))
-  assert.equal(valid.planCountdownDays, 21)
-  assert.equal(snapshot(plan('', { days_remaining: '12' })).planCountdownDays, 12)
-  for (const days_remaining of ['', null, -2, Infinity, 'bad']) {
-    assert.equal(snapshot(plan('', { days_remaining })).planCountdownState, 'unset')
+  const controller = { exports: {} }
+  vm.runInNewContext(fs.readFileSync(require.resolve('../pages/home/utils/exam-countdown-controller'), 'utf8'), {
+    ...clock, module: controller,
+    require: name => require(name.replace('../../../utils/', '../utils/')),
+  })
+  mocks['./utils/exam-countdown-controller'] = controller.exports
+  vm.runInNewContext(fs.readFileSync(require.resolve('../pages/home/home'), 'utf8'), {
+    require: name => { assert.ok(mocks[name], name); return mocks[name] },
+    ...clock,
+    Page: value => { definition = value },
+  })
+  const page = { ...definition, data: { ...definition.data }, _alive: true, _visible: true,
+    _pauseLoginGuide() {}, setData(patch) { Object.assign(this.data, patch) },
   }
-})
+  return { page, timers, advance: value => { now = Date.parse(value) } }
+}
 
-test('countdown changes at the China calendar boundary regardless of the device timezone', () => {
-  const target = plan('2026-11-30')
-  const before = getStudyPlanDisplaySnapshot(target, Date.parse('2026-11-29T15:59:59Z'))
-  const after = getStudyPlanDisplaySnapshot(target, Date.parse('2026-11-29T16:00:00Z'))
-  assert.equal(before.planCountdownDays, 1)
-  assert.equal(after.planCountdownState, 'today')
+test('visible home refreshes silently at midnight and cancels its timer when hidden or unloaded', () => {
+  const { page, timers, advance } = homeHarness()
+  page._refreshExamCountdown()
+  assert.equal(page.data.examCountdownDays, 20)
+  assert.equal(timers.size, 1)
+  const timer = timers.get(page._examCountdownTimer)
+  assert.equal(timer.delay, 1050)
+  advance('2026-11-29T16:00:00Z')
+  timer.callback()
+  assert.equal(page.data.examCountdownDays, 19)
+  assert.equal(timers.size, 1)
+  page.onHide()
+  assert.equal(timers.size, 0)
+  assert.equal(page._examCountdownTimer, null)
+  page._visible = true
+  advance('2026-12-21T00:00:00Z')
+  page._refreshExamCountdown()
+  assert.equal(page.data.examCountdownDate, '2027-12-18')
+  page.onUnload()
+  assert.equal(timers.size, 0)
+  timer.callback()
+  assert.equal(timers.size, 0)
 })
 
 if (process.argv[2]) {
-  const fs = require('node:fs'), vm = require('node:vm')
   const context = vm.createContext({ window: { __webview_engine_version__: .02 }, console })
   vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), context)
   const render = context.$gwx('pages/home/home.wxml')
   const nodes = node => [node, ...(node.children || []).flatMap(child => child && typeof child === 'object' ? nodes(child) : [])]
   const has = (node, name) => String(node.attr && node.attr.class || '').split(/\s+/).includes(name)
   const text = node => typeof node === 'object' ? (node.children || []).map(text).join('') : String(node || '')
-  test('native home renders real days, today, expired and unset states with the existing plan action', () => {
-    const cases = [
-      [plan('2026-12-21'), '21天'], [plan('2026-11-30'), '就在今天'],
-      [plan('2026-11-29'), '更新日期'], [plan(''), '设置日期'],
-    ]
-    for (const [value, expected] of cases) {
-      const all = nodes(render({ ...snapshot(value), hubTasks: [], badgeList: [], subjectMastery: [] }))
-      const button = all.find(n => has(n, 'editorial-countdown'))
-      assert.equal(button.attr.bindtap, 'goStudyPlan')
-      assert.equal(text(button), '考研倒计时' + expected)
+  test('native home displays countdown, exam days and next cycle without an action or setup state', () => {
+    for (const [date, expected] of [
+      ['2026-11-30T00:00:00Z', '考研倒计时19天'],
+      ['2026-12-20T00:00:00Z', '考研倒计时考试中'],
+      ['2026-12-21T00:00:00Z', '考研 · 预计362天'],
+    ]) {
+      for (const guestMode of [false, true]) {
+        const all = nodes(render({ ...at(date), guestMode, hubTasks: [], badgeList: [], subjectMastery: [] }))
+        const counter = all.find(n => has(n, 'editorial-countdown'))
+        assert.equal(counter.tag, 'wx-view')
+        assert.equal(counter.attr.bindtap, undefined)
+        assert.equal(counter.attr['hover-class'], undefined)
+        assert.equal(text(counter), expected)
+        assert.doesNotMatch(text(counter), /设置|更新|调整|查看/)
+      }
     }
   })
 }
