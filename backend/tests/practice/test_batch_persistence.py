@@ -26,7 +26,7 @@ class Db:
 
 def question(question_id: int):
     return SimpleNamespace(
-        id=question_id,
+        question_id=question_id,
         question_version_id=900000 + question_id,
         subject_id=3,
         question_type="single_choice",

@@ -34,7 +34,7 @@ def _build_practice_record(
 ) -> PracticeRecord:
     return PracticeRecord(
         user_id=user_id,
-        question_id=int(q.id),
+        question_id=int(q.question_id),
         question_version_id=int(q.question_version_id),
         subject_id=int(q.subject_id),
         question_type=q.question_type,
@@ -70,7 +70,9 @@ async def _stage_practice_batch_records(
             mode=mode,
             now=now,
             practice_session_id=practice_session_id,
-            answer_timing=answer_timings.get(int(q.id)) if answer_timings else None,
+            answer_timing=answer_timings.get(int(q.question_id))
+            if answer_timings
+            else None,
         )
         db.add(record)
         records.append((record, q, is_correct, user_answer, used_time))
@@ -93,7 +95,7 @@ async def _persist_practice_wrong_record(
     wrong = await record_wrong(
         db,
         user_id,
-        int(q.id),
+        int(q.question_id),
         user_answer,
         question_version_id=int(q.question_version_id),
         commit=False,
@@ -148,12 +150,12 @@ async def persist_practice_batch_records(
                 persist_wrong_answer=persist_wrong_answer,
             )
             prewarm_wrong_questions.append(wrong)
-            wrong_question_ids[int(q.id)] = int(wrong.id)
+            wrong_question_ids[int(q.question_id)] = int(wrong.id)
             setattr(record, "_error_diagnosis_payload", diagnosis_payload)
         await create_outbox(
             db,
             practice_record_id=int(record.id),
-            request_id=answer_request_ids.get(int(q.id)),
+            request_id=answer_request_ids.get(int(q.question_id)),
             owner_user_id=user_id,
         )
     return PersistedPracticeBatch(records, prewarm_wrong_questions, wrong_question_ids)
