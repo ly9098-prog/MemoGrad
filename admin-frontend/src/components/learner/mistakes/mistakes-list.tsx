@@ -1,38 +1,26 @@
 "use client";
 
-import Link from "next/link";
 import { ArrowRight, Clock3, Eye, RotateCcw } from "lucide-react";
 import type { WrongQuestionItem } from "@/lib/api/learner-types";
+import { formatKnowledgePointNames } from "@/lib/learner/knowledge-points";
 import {
   errorTypeLabel,
-  formatMasteryPercent,
   formatReviewDue,
   masteryPercentValue,
   masteryStatus,
   masteryStatusLabel,
+  WRONG_QUESTION_GROUP_META,
   wrongQuestionExcerpt,
 } from "@/lib/learner/mistakes";
+import { Button } from "@/components/ui/button";
+import { CustomCheckbox } from "@/components/ui/custom-checkbox";
+import { ProgressRing } from "@/components/ui/progress-ring";
 
 const STATUS_TONE = {
   mastered: { text: "text-success", bar: "bg-success" },
   reviewing: { text: "text-warning-foreground", bar: "bg-warning" },
   unmastered: { text: "text-destructive", bar: "bg-destructive" },
 } as const;
-
-function knowledgePointNames(item: WrongQuestionItem): string {
-  return (item.knowledge_points ?? [])
-    .map((point) => {
-      if (typeof point === "string") return point;
-      if (point && typeof point === "object") {
-        const record = point as Record<string, unknown>;
-        return String(record.name ?? record.knowledge_point ?? "");
-      }
-      return "";
-    })
-    .filter(Boolean)
-    .slice(0, 2)
-    .join(" · ");
-}
 
 export function MistakeCard({
   item,
@@ -51,26 +39,30 @@ export function MistakeCard({
 }) {
   const status = masteryStatus(item);
   const tone = STATUS_TONE[status];
-  const kp = knowledgePointNames(item);
+  const kp = formatKnowledgePointNames(item.knowledge_points, 2);
   const errorLabel = errorTypeLabel(item.error_type);
   const showErrorType = Boolean(errorLabel) && errorLabel !== "其他";
 
   return (
     <li
-      className={`relative px-5 py-4 transition-colors sm:px-6 ${
+      className={`relative border-b border-border/60 px-5 py-4 transition-colors sm:px-6 ${
         selected ? "bg-accent/30" : "hover:bg-secondary/20"
       }`}
     >
       <div className="flex items-start gap-3">
         {batchMode ? (
-          <input
-            type="checkbox"
+          <CustomCheckbox
             checked={selected}
-            onChange={() => onToggleSelect(item.id)}
+            onCheckedChange={() => onToggleSelect(item.id)}
             aria-label={`选择错题：${wrongQuestionExcerpt(item.content, 30)}`}
-            className="mt-1 h-4 w-4 shrink-0 rounded border-border text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="mt-1"
           />
-        ) : null}
+        ) : (
+          <span
+            className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${tone.bar}`}
+            aria-hidden="true"
+          />
+        )}
 
         <button
           type="button"
@@ -88,14 +80,22 @@ export function MistakeCard({
               </>
             ) : null}
             {showErrorType ? (
-              <>
-                <span className="text-muted-foreground/40">·</span>
-                <span>{errorLabel}</span>
-              </>
+              <span className="rounded-md bg-secondary/60 px-1.5 py-0.5 text-[10px] text-secondary-foreground">
+                {errorLabel}
+              </span>
             ) : null}
+            <span
+              className={`ms-auto inline-flex items-center gap-1 ${tone.text}`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${tone.bar}`}
+                aria-hidden="true"
+              />
+              {masteryStatusLabel(status)}
+            </span>
           </div>
           <p className="mt-1.5 line-clamp-2 text-[13px] leading-6 text-foreground">
-            {wrongQuestionExcerpt(item.content, 120)}
+            {wrongQuestionExcerpt(item.content, 140)}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] leading-4 text-muted-foreground">
             <span className="tabular-nums">错 {item.wrong_count} 次</span>
@@ -106,42 +106,40 @@ export function MistakeCard({
               <Clock3 className="h-3 w-3" aria-hidden="true" />
               {formatReviewDue(item.next_review_at)}
             </span>
-          </div>
-          <div className="mt-2.5 flex items-center gap-2">
-            <div className="h-[3px] flex-1 overflow-hidden rounded-full bg-secondary">
-              <span
-                className={`block h-full rounded-full ${tone.bar}`}
-                style={{ width: `${Math.max(2, masteryPercentValue(item.mastery_percent))}%` }}
+            <span className="ms-auto inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              掌握
+              <ProgressRing
+                value={masteryPercentValue(item.mastery_percent)}
+                size={36}
+                strokeWidth={4}
+                ariaLabel={`掌握度 ${Math.round(masteryPercentValue(item.mastery_percent))}%`}
+                indicatorClassName={tone.text}
               />
-            </div>
-            <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-              掌握 {formatMasteryPercent(item.mastery_percent)}
             </span>
           </div>
         </button>
 
-        <div className="flex shrink-0 flex-col items-end gap-2">
-          <span className={`text-[11px] font-medium leading-4 ${tone.text}`}>
-            {masteryStatusLabel(status)}
-          </span>
-          <div className="flex gap-1">
-            <button
-              type="button"
-              onClick={() => onOpen(item.id)}
-              className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="查看错题详情"
-            >
-              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onRedo(item)}
-              className="grid h-8 w-8 place-items-center rounded-md text-primary transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="重练这道错题"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
+        <div className="flex shrink-0 flex-col gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => onOpen(item.id)}
+            className="h-8 w-8 px-0"
+            aria-label="查看错题详情"
+          >
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => onRedo(item)}
+            className="h-8 w-8 px-0 text-primary hover:text-primary"
+            aria-label="重练这道错题"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
         </div>
       </div>
     </li>
@@ -171,7 +169,7 @@ export function MistakeList({
     );
   }
   return (
-    <ul className="divide-y divide-border/60">
+    <ul>
       {items.map((item) => (
         <MistakeCard
           key={item.id}
@@ -188,6 +186,7 @@ export function MistakeList({
 }
 
 export function TaskFlowGroup({
+  groupKey,
   title,
   total,
   items,
@@ -195,6 +194,7 @@ export function TaskFlowGroup({
   onRedo,
   onViewAll,
 }: {
+  groupKey: string;
   title: string;
   total: number;
   items: WrongQuestionItem[];
@@ -202,26 +202,42 @@ export function TaskFlowGroup({
   onRedo: (item: WrongQuestionItem) => void;
   onViewAll: () => void;
 }) {
+  const meta = WRONG_QUESTION_GROUP_META[groupKey] ?? {
+    dot: "bg-border",
+    description: "",
+  };
   return (
     <section className="border-t border-border/60">
-      <header className="flex flex-wrap items-center justify-between gap-3 bg-secondary/25 px-5 py-2.5 sm:px-6">
-        <h3 className="flex items-baseline gap-2 text-[13px] font-semibold text-foreground">
-          {title}
-          <span className="text-[11px] font-normal tabular-nums text-muted-foreground">{total} 条</span>
-        </h3>
-        {total > items.length ? (
-          <Link
-            href="#"
-            onClick={(event) => {
-              event.preventDefault();
-              onViewAll();
-            }}
-            className="inline-flex min-h-7 items-center gap-1 rounded text-xs font-medium text-primary transition-colors hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            查看全部
-            <ArrowRight className="h-3 w-3" aria-hidden="true" />
-          </Link>
-        ) : null}
+      <header className="flex flex-wrap items-center justify-between gap-3 bg-secondary/20 px-5 py-3 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dot}`}
+            aria-hidden="true"
+          />
+          <h3 className="flex items-baseline gap-2 text-[13px] font-semibold text-foreground">
+            {title}
+            <span className="text-[11px] font-normal tabular-nums text-muted-foreground">
+              {total} 条
+            </span>
+          </h3>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="hidden text-[11px] text-muted-foreground sm:inline">
+            {meta.description}
+          </span>
+          {total > items.length ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onViewAll}
+              className="h-7 gap-1 px-1 text-xs font-medium text-primary hover:text-primary-hover"
+            >
+              查看全部
+              <ArrowRight className="h-3 w-3" aria-hidden="true" />
+            </Button>
+          ) : null}
+        </div>
       </header>
       <MistakeList
         items={items}

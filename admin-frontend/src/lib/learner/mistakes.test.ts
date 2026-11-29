@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { WrongQuestionItem } from "@/lib/api/learner-types";
 import {
+  buildWrongQuestionListPlaceholder,
   buildRedoHrefForItems,
   buildWrongQuestionQuery,
   countActiveFilters,
   errorTypeLabel,
   formatMasteryPercent,
   formatReviewDue,
+  groupWrongItemsBySubject,
   masteryPercentValue,
   masteryStatus,
   masteryStatusLabel,
@@ -123,6 +125,59 @@ describe("learner mistakes helpers", () => {
     expect(buildRedoHrefForItems(items)).toEqual({
       error: "跨科目错题需要按科目分批重练",
     });
+  });
+
+  it("groups today items by subject before starting a redo batch", () => {
+    const groups = groupWrongItemsBySubject([
+      wrong({ id: 1, subject_id: 2, subject_name: "数据结构" }),
+      wrong({ id: 2, subject_id: 3, subject_name: "操作系统" }),
+      wrong({ id: 3, subject_id: 2, subject_name: "数据结构" }),
+      wrong({ id: 4, subject_id: null, subject_name: null }),
+    ]);
+    expect(groups.map((group) => [group.subjectId, group.items.length])).toEqual([
+      [2, 2],
+      [3, 1],
+      [0, 1],
+    ]);
+    expect(groups[0]?.subjectName).toBe("数据结构");
+    expect(groups[2]?.subjectName).toBe("未知科目");
+  });
+
+  it("reuses task-flow previews as the all-list first paint", () => {
+    const flow = {
+      summary: {
+        total_count: 6,
+        mastered_count: 1,
+        high_frequency_count: 2,
+        today_due_count: 3,
+      },
+      groups: [
+        {
+          key: "today_due",
+          title: "今日应复习",
+          total: 3,
+          items: [wrong({ id: 1 }), wrong({ id: 2 })],
+        },
+        {
+          key: "high_frequency",
+          title: "高频错题",
+          total: 2,
+          items: [wrong({ id: 2 }), wrong({ id: 3 })],
+        },
+      ],
+    };
+    const placeholder = buildWrongQuestionListPlaceholder(flow, 1, 20);
+    expect(placeholder?.items.map((item) => item.id)).toEqual([1, 2, 3]);
+    expect(placeholder?.total).toBe(6);
+    expect(placeholder?.total_pages).toBe(1);
+    expect(buildWrongQuestionListPlaceholder(null, 1, 20)).toBeUndefined();
+    expect(
+      buildWrongQuestionListPlaceholder(
+        { ...flow, groups: [{ ...flow.groups[0], items: [] }] },
+        1,
+        20,
+      ),
+    ).toBeUndefined();
   });
 
   it("extracts a readable excerpt", () => {

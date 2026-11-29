@@ -55,7 +55,7 @@ export function Drawer({
       setVisible(false);
       const timer = setTimeout(() => {
         setMounted(false);
-        previousFocusRef.current?.focus();
+        previousFocusRef.current?.focus({ preventScroll: true });
       }, 250);
       return () => clearTimeout(timer);
     }

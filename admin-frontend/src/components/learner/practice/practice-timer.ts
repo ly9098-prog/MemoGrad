@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
  * Per-question visit timer.
@@ -18,9 +18,11 @@ export function useQuestionTimer({
   onSettle: (questionId: number, seconds: number) => void;
   onBackground: (ms: number) => void;
 }) {
-  const [elapsed, setElapsed] = useState(0);
+  const [tick, setTick] = useState({ questionId, seconds: 0 });
+  const elapsed = tick.questionId === questionId ? tick.seconds : 0;
   const startRef = useRef(0);
   const hiddenAtRef = useRef<number | null>(null);
+  const settledRef = useRef(false);
   const settleRef = useRef(onSettle);
   const backgroundRef = useRef(onBackground);
 
@@ -32,22 +34,33 @@ export function useQuestionTimer({
     backgroundRef.current = onBackground;
   }, [onBackground]);
 
+  const settle = useCallback(() => {
+    if (settledRef.current) return;
+    settledRef.current = true;
+    settleRef.current(
+      questionId,
+      Math.max(0, Math.round((performance.now() - startRef.current) / 1000)),
+    );
+  }, [questionId]);
+
   useEffect(() => {
+    settledRef.current = false;
     startRef.current = performance.now();
-    setElapsed(0);
+    setTick({ questionId, seconds: 0 });
     const timer = window.setInterval(() => {
-      setElapsed(
-        Math.max(0, Math.floor((performance.now() - startRef.current) / 1000)),
-      );
+      setTick({
+        questionId,
+        seconds: Math.max(
+          0,
+          Math.floor((performance.now() - startRef.current) / 1000),
+        ),
+      });
     }, 1_000);
     return () => {
       window.clearInterval(timer);
-      settleRef.current(
-        questionId,
-        Math.max(0, Math.round((performance.now() - startRef.current) / 1000)),
-      );
+      settle();
     };
-  }, [questionId]);
+  }, [questionId, settle]);
 
   useEffect(() => {
     const onVisibilityChange = () => {
@@ -67,5 +80,5 @@ export function useQuestionTimer({
       document.removeEventListener("visibilitychange", onVisibilityChange);
   }, []);
 
-  return elapsed;
+  return { elapsed, settle };
 }

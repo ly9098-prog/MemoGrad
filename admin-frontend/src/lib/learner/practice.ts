@@ -43,7 +43,6 @@ export type PracticeSetupConfig = {
   mode: PracticeMode;
   count: number;
   knowledgePointId?: number;
-  knowledgePointName?: string;
   includeDescendants?: boolean;
   questionIds?: number[];
   returnTo?: string;
@@ -395,6 +394,7 @@ export function practiceReducer(
         Math.max(0, action.index),
         Math.max(0, state.session.questions.length - 1),
       );
+      if (index === state.session.currentIndex) return state;
       return {
         ...state,
         session: { ...state.session, currentIndex: index },
@@ -482,6 +482,43 @@ export function formatDuration(seconds: number): string {
   return `${rest} 秒`;
 }
 
+export const PRACTICE_COUNT_STOPS = [5, 10, 20, 30, 40, 50] as const;
+
+export type PracticeCount = (typeof PRACTICE_COUNT_STOPS)[number];
+
+export const PRACTICE_MODE_LABELS: Record<PracticeMode, string> = {
+  random: "随机挑战",
+  sequential: "顺序推进",
+  smart: "智能推荐",
+  similar: "相似题",
+};
+
+export function practiceModeLabel(mode: PracticeMode): string {
+  return PRACTICE_MODE_LABELS[mode] ?? PRACTICE_MODE_LABELS.random;
+}
+
+export function normalizePracticeCount(
+  value: number | null | undefined,
+): PracticeCount {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric <= 0) {
+    return PRACTICE_COUNT_STOPS[0];
+  }
+  return PRACTICE_COUNT_STOPS.reduce<PracticeCount>(
+    (best, stop) =>
+      Math.abs(stop - numeric) < Math.abs(best - numeric) ? stop : best,
+    PRACTICE_COUNT_STOPS[0],
+  );
+}
+
+export function estimatePracticeMinutes(count: number): number {
+  const safe = Math.max(
+    PRACTICE_COUNT_STOPS[0],
+    Math.min(50, Number.isFinite(count) ? count : 0),
+  );
+  return Math.max(5, Math.round(safe * 1.5));
+}
+
 export type PracticeResultRow = {
   question: PracticeQuestion;
   answer: string;
@@ -532,6 +569,7 @@ export type PracticeLaunchParams = {
   mode?: PracticeMode;
   count?: number;
   knowledgePointId?: number;
+  knowledgePointName?: string;
   includeDescendants?: boolean;
   questionIds?: number[];
   autostart?: boolean;
@@ -555,6 +593,9 @@ export function parsePracticeLaunchParams(
     mode,
     count: rawCount ? Math.min(50, Math.max(1, rawCount)) : undefined,
     knowledgePointId: positiveInt(searchParams.get("knowledge_point_id")),
+    knowledgePointName:
+      searchParams.get("knowledge_point_name")?.trim().slice(0, 100) ||
+      undefined,
     includeDescendants:
       searchParams.get("include_descendants") === "1" ||
       searchParams.get("include_descendants") === "true",
@@ -564,6 +605,28 @@ export function parsePracticeLaunchParams(
       searchParams.get("autostart") === "true",
     returnTo: searchParams.get("return_to") ?? undefined,
   };
+}
+
+export function hasPracticeLaunchIntent(launch: PracticeLaunchParams): boolean {
+  return Boolean(
+    launch.autostart ||
+      launch.subjectId ||
+      launch.mode ||
+      launch.knowledgePointId ||
+      launch.questionIds?.length,
+  );
+}
+
+/**
+ * A saved draft must never take over a plain `/practice` visit. The setup page
+ * offers it explicitly instead, so leaving a session cannot re-open a question
+ * without the learner choosing to continue.
+ */
+export function shouldOfferPracticeResume(
+  launch: PracticeLaunchParams,
+  draft: PracticeState | null,
+): draft is PracticeState {
+  return Boolean(draft?.session) && !hasPracticeLaunchIntent(launch);
 }
 
 /** 仅接受站内绝对路径，阻断开放重定向与协议相对地址。 */
@@ -579,6 +642,7 @@ export function buildPracticeHref(params: {
   mode?: PracticeMode;
   count?: number;
   knowledgePointId?: number;
+  knowledgePointName?: string;
   includeDescendants?: boolean;
   questionIds?: number[];
   autostart?: boolean;
@@ -590,6 +654,9 @@ export function buildPracticeHref(params: {
   if (params.count) query.set("count", String(params.count));
   if (params.knowledgePointId) {
     query.set("knowledge_point_id", String(params.knowledgePointId));
+  }
+  if (params.knowledgePointName?.trim()) {
+    query.set("knowledge_point_name", params.knowledgePointName.trim());
   }
   if (params.includeDescendants) query.set("include_descendants", "1");
   if (params.questionIds?.length) {
