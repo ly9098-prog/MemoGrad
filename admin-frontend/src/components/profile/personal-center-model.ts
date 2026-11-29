@@ -1,5 +1,5 @@
 import type { AuthUser, LearnerUser } from "@/lib/api/types";
-import { accountName, identityDescription, providerLabel } from "@/lib/account-format";
+import { accountAvatar, accountName, identityDescription, providerLabel } from "@/lib/account-format";
 import { groupedLoginIdentities } from "@/lib/auth/wechat-web";
 import { formatChinaDate, formatChinaDateTime } from "@/lib/time";
 
@@ -55,7 +55,7 @@ export function learnerIdentity(user: LearnerUser): PersonalCenterIdentity {
     name: accountName(user.email, user.nickname, user.id),
     email: user.email,
     emailVerified: Boolean(user.email_verified),
-    avatarUrl: user.avatar_url,
+    avatarUrl: accountAvatar(user.avatar_url),
     accountId: user.id,
     accountType: "学习账号",
     secondaryText: user.email || `用户 ${user.id}`,
