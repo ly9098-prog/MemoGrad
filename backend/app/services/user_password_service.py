@@ -221,6 +221,7 @@ async def change_user_password(
     user_id: int,
     current_password: str,
     new_password: str,
+    commit: bool = True,
 ) -> None:
     """Rotate the credential after re-checking the current password."""
     await identity_service._lock_user(db, user_id)
@@ -235,7 +236,10 @@ async def change_user_password(
         new_password
     )
     credential.password_changed_at = utcnow()
-    await db.commit()
+    if commit:
+        await db.commit()
+    else:
+        await db.flush()
 
 
 async def reset_user_password(
@@ -243,6 +247,7 @@ async def reset_user_password(
     *,
     user_id: int,
     new_password: str,
+    commit: bool = True,
 ) -> None:
     """Replace the credential after an out-of-band step-up proof.
 
@@ -257,7 +262,10 @@ async def reset_user_password(
         new_password
     )
     credential.password_changed_at = utcnow()
-    await db.commit()
+    if commit:
+        await db.commit()
+    else:
+        await db.flush()
 
 
 async def list_password_login_aliases(
