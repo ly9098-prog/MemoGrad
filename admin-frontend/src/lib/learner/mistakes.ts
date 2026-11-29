@@ -16,6 +16,23 @@ export const WRONG_QUESTION_ERROR_TYPES = [
   { value: "unknown", label: "未分类" },
 ] as const;
 
+const ERROR_TYPE_LABELS: Record<string, string> = {
+  concept_mistake: "概念错误",
+  concept_confusion: "概念混淆",
+  concept: "概念混淆",
+  knowledge_gap: "知识点不会",
+  memory_error: "记忆错误",
+  calculation: "计算错误",
+  calculation_error: "计算错误",
+  careless: "粗心",
+  method: "方法错误",
+  reasoning_error: "推理或算法错误",
+  misread: "审题错误",
+  time_pressure: "时间不足",
+  other: "其他",
+  unknown: "未分类",
+};
+
 export const WRONG_QUESTION_GROUP_META: Record<
   string,
   { dot: string; description: string }
@@ -29,10 +46,7 @@ export const WRONG_QUESTION_GROUP_META: Record<
 
 export function errorTypeLabel(value: string | null | undefined): string {
   if (!value) return "其他";
-  return (
-    WRONG_QUESTION_ERROR_TYPES.find((item) => item.value === value)?.label ??
-    value
-  );
+  return ERROR_TYPE_LABELS[value] ?? "未分类";
 }
 
 export type MasteryStatus = "mastered" | "reviewing" | "unmastered";
