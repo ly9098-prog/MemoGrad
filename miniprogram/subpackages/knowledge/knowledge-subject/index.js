@@ -177,7 +177,12 @@ return raw.includes(rawQuery) || (compactQuery && compact.includes(compactQuery)
 }
 // Reading a theme must not move the next tap target. The full chooser retains
 // every theme; these shortcuts follow the same stable syllabus order.
-const buildQuickGroupChips = chips => (Array.isArray(chips) ? chips : []).slice(0, QUICK_THEME_LIMIT)
+const buildQuickGroupChips = (chips, activeGroupKey) => {
+  const groups = Array.isArray(chips) ? chips : []
+  const quick = groups.slice(0, QUICK_THEME_LIMIT)
+  const active = groups.find(group => group.key === activeGroupKey)
+  return active && !quick.includes(active) ? [...quick, active] : quick
+}
 const percent = value => value == null || !Number.isFinite(Number(value)) ? null : Math.max(0, Math.min(100, Math.round(Number(value))))
 const accuracyPercent = (value) => {
 const number = Number(value)
@@ -845,7 +850,7 @@ _buildViewPayload(activeGroupKey, indexScopeGroupKey, groupChips, availableGroup
   const visibleById = new Map(this._visibleNodes.map(node => [Number(node.knowledge_point_id), node]))
   const selectedVisible = visibleById.get(Number(this._selectedId)) || null
   const selectedBase = this._nodeById && this._nodeById.get(Number(this._selectedId))
-  const quickGroupChips = buildQuickGroupChips(groupChips)
+  const quickGroupChips = buildQuickGroupChips(groupChips, activeGroupKey)
   const themeSheetGroups = groupChips.filter(group => themeSearchMatch(group, viewData.themeQuery))
   const activeGroup = groupChips.find(group => group.key === activeGroupKey)
   const searchResultCount = availableGroups.reduce((count, group) => count + Number(group.matchCount || 0), 0)
