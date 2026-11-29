@@ -111,14 +111,14 @@ to{opacity:1;transform:translateY(0)}
 .submit-loading-card::before{content:'';position:absolute;top:0;left:0;right:0;height:8rpx}
 .submit-loading-title{margin-top:8rpx;font-size:31rpx;line-height:1.35;font-weight:600;text-align:center}
 .submit-loading-desc{margin-top:9rpx;font-size:22rpx;line-height:1.55;text-align:center}
-.submit-loading-dots{margin-top:22rpx;display:flex;align-items:center;gap:9rpx}
-.submit-loading-dots > view{width:8rpx;height:8rpx;border-radius:50%;animation:submitDot 1s ease-in-out infinite}
-.submit-loading-dots > view:nth-child(2){animation-delay:.14s}
-.submit-loading-dots > view:nth-child(3){animation-delay:.28s}
-
-@keyframes submitDot{0%,100%{opacity:.28;transform:translateY(0)}
-50%{opacity:1;transform:translateY(-7rpx)}
-}
+.submit-loading-wave{display:flex;align-items:center;justify-content:center;gap:8rpx;height:68rpx;margin-bottom:18rpx}
+.submit-loading-wave > view{width:6rpx;height:20rpx;flex:0 0 6rpx;border-radius:999rpx;transform-origin:center;animation:submitWaveBreath 1.4s ease-in-out infinite}
+.submit-loading-wave > view:nth-child(1),.submit-loading-wave > view:nth-child(7){animation-delay:-.6s}
+.submit-loading-wave > view:nth-child(2),.submit-loading-wave > view:nth-child(6){height:32rpx;animation-delay:-.4s}
+.submit-loading-wave > view:nth-child(3),.submit-loading-wave > view:nth-child(5){height:46rpx;animation-delay:-.2s}
+.submit-loading-wave > view:nth-child(4){height:60rpx}
+@keyframes submitWaveBreath{0%,100%{opacity:.5;transform:scaleY(.4)}50%{opacity:1;transform:scaleY(1)}}
+@media (prefers-reduced-motion:reduce){.submit-loading-wave > view{animation:none;transform:none;opacity:.85}}
 .loading-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:180rpx 0;min-height:60vh}
 .loading-wrap.launch-loading{min-height:100vh;box-sizing:border-box;padding:0 0 8vh}
 
@@ -168,9 +168,9 @@ to{opacity:1;transform:translateY(0)}
 .submit-loading-card::before{background:linear-gradient(90deg,#3A6F5B,#7ED8B5)}
 .submit-loading-title{color:#23483C}
 .submit-loading-desc{color:#78958A}
-.submit-loading-dots > view{background:#3A6F5B}
-.submit-loading-dots > view:nth-child(2){background:#7ED8B5}
-.submit-loading-dots > view:nth-child(3){background:#55C89B}
+.submit-loading-wave > view{background:#3A6F5B}
+.submit-loading-wave > view:nth-child(3),.submit-loading-wave > view:nth-child(5){background:#479B78}
+.submit-loading-wave > view:nth-child(4){background:#55C89B}
 .loading-wrap.launch-loading{background:radial-gradient(circle at 78% 18%,rgba(126,216,181,.18),transparent 34%),#F3FBF8}
 .practice{background:#F3FBF8}
 

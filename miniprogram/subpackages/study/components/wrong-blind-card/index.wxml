@@ -1,0 +1,52 @@
+<import src="../code-block/code-block.wxml" />
+<view class="{{enabled ? 'blind-card' : ''}}">
+<view class="{{enabled ? 'blind-stage recall-holder' : ''}} {{isFlipped ? 'is-flipped' : ''}}" bindtouchstart="onCardTouchStart" bindtouchmove="onCardTouchMove" bindtouchend="onCardTouchEnd" bindtouchcancel="onCardTouchCancel">
+<recall-flip-card enabled="{{enabled}}" angle="{{flipAngle}}" resetting="{{resetting}}">
+<view wx:if="{{enabled}}" class="recall-face recall-front blind-face" aria-hidden="{{isFlipped}}">
+<view class="blind-card-header"><text class="blind-subject">{{subject || '综合'}}</text><text class="blind-counter">{{currentIndex + 1}}/{{totalCount || 1}}</text></view>
+<scroll-view class="blind-scroll" scroll-y enhanced show-scrollbar="{{false}}" scroll-top="{{scrollTop}}">
+<view class="blind-prompt">
+<view class="blind-prompt-meta"><text class="blind-topic" wx:if="{{prompt.topic}}">考点：{{prompt.topic}}</text><text class="blind-type">{{prompt.typeLabel}}</text></view>
+<math-question wx:if="{{prompt._renderModel.mode === 'SEGMENTS'}}" segments="{{prompt._renderModel.segments}}" />
+<rich-text wx:elif="{{prompt._renderModel.mode === 'RICH_TEXT'}}" class="blind-stem" nodes="{{prompt._renderModel.richTextNodes}}" user-select="{{true}}" />
+<template wx:elif="{{prompt._renderModel.mode === 'CODE'}}" is="study-code-block" data="{{codeLines: prompt.codeLines, codeBlockClass: 'blind-code'}}" />
+<mp-html wx:elif="{{prompt._renderModel.mode === 'LATEX'}}" class="blind-stem" content="{{prompt._renderModel.html}}" set-title="{{false}}" copy-link="{{false}}" />
+<block wx:elif="{{prompt._renderModel.mode === 'MIXED'}}"><block wx:for="{{prompt.blocks}}" wx:key="index">
+<template wx:if="{{item.type === 'CODE'}}" is="study-code-block" data="{{codeLines: item.codeLines, codeBlockClass: 'blind-code'}}" />
+<mp-html wx:elif="{{item.type === 'LATEX'}}" class="blind-stem" content="{{item.html}}" set-title="{{false}}" copy-link="{{false}}" />
+<rich-text wx:else class="blind-stem" nodes="{{item.richTextNodes}}" user-select="{{true}}" />
+</block></block>
+<text wx:else class="blind-stem" user-select="{{true}}">{{prompt.content.text || prompt.content.stem || '题面暂时无法显示，请返回后重试。'}}</text>
+<image wx:for="{{prompt.images}}" wx:key="*this" class="blind-image" src="{{item}}" mode="widthFix" data-src="{{item}}" bindtap="previewImage" />
+<view class="blind-options" wx:if="{{prompt._optionList.length}}"><template is="blind-option" wx:for="{{prompt._optionList}}" wx:key="key" data="{{option: item}}" /></view>
+<view class="blind-options" wx:for="{{prompt._blankOptionGroups}}" wx:key="id"><text class="blind-blank-label">{{item.id}}</text><template is="blind-option" wx:for="{{item.options}}" wx:for-item="option" wx:key="key" data="{{option}}" /></view>
+</view>
+</scroll-view>
+<view class="blind-face-footer"><button class="blind-skip" bindtap="toggleCardFlip" disabled="{{isFlipped || switching}}" hover-class="blind-pressed">不会，直接看解析</button><button class="blind-flip" bindtap="toggleCardFlip" disabled="{{isFlipped || switching}}" aria-expanded="{{isFlipped}}" aria-label="翻面查看答案与解析" hover-class="blind-pressed"><image src="/assets/icons/wrong-detail/repeat.svg" aria-hidden="true" /><text>翻面</text></button></view>
+</view>
+<view class="{{enabled ? 'recall-face recall-back blind-face' : ''}}" aria-hidden="{{enabled && !isFlipped}}">
+<scroll-view class="{{enabled ? 'blind-scroll' : 'blind-flow'}}" scroll-y="{{enabled}}" enhanced show-scrollbar="{{false}}" scroll-top="{{scrollTop}}">
+<block wx:if="{{!enabled || isFlipped}}">
+<view wx:if="{{enabled}}" class="blind-review-actions"><slot name="actions" /></view>
+<view wx:if="{{enabled}}" class="blind-answer">
+<text class="blind-answer-label">参考答案</text>
+<mp-html wx:if="{{answer.needsRich}}" content="{{answer.html}}" set-title="{{false}}" copy-link="{{false}}" />
+<text wx:else class="blind-answer-value" user-select="{{true}}">{{answer.text}}</text>
+<text wx:if="{{!question.analysis && !question.ai_analysis}}" class="blind-hint">暂无已收录解析，可在下方生成 AI 复盘。</text>
+</view>
+<slot />
+</block>
+</scroll-view>
+<view wx:if="{{enabled}}" class="blind-face-footer"><button class="blind-flip blind-return" bindtap="toggleCardFlip" disabled="{{!isFlipped || switching}}" hover-class="blind-pressed">返回题面</button></view>
+</view>
+</recall-flip-card>
+</view>
+</view>
+
+<template name="blind-option">
+<view class="blind-option"><text class="blind-option-key">{{option.key}}</text><view class="blind-option-content">
+<math-question wx:if="{{option._segments.length}}" segments="{{option._segments}}" />
+<mp-html wx:elif="{{option._needsRich}}" content="{{option._html}}" set-title="{{false}}" copy-link="{{false}}" />
+<text wx:else user-select="{{true}}">{{option._text}}</text>
+</view></view>
+</template>

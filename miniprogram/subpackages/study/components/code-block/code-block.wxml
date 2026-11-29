@@ -5,6 +5,7 @@
     show-scrollbar="{{false}}"
     class="runner-code-wrapper {{codeBlockClass || ''}}"
     data-swipe-block="1"
+    catchtouchstart=""
   >
 <view class="runner-code-lines" data-swipe-block="1">
 <view class="runner-code-line" wx:for="{{codeLines}}" wx:for-item="codeLine" wx:key="no" data-swipe-block="1">

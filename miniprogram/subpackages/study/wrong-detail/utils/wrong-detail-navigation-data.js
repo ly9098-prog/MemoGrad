@@ -34,7 +34,7 @@ function _buildNavigateDataPatch(page, wq, raw, idx, { _isWqMastered, errorDiagn
     var wrongQuestions = []
     for (var wi = 0; wi < totalQ; wi++) wrongQuestions.push({ _answered: true })
     return {
-      wq, currentQuestion, wrongQuestions, currentIdx: idx,
+      wq, currentQuestion, wrongQuestions, currentIdx: idx, blindRevealed: false,
       runnerProgressPercent: totalQ > 0 ? Math.round((idx + 1) / totalQ * 100) : 0,
       subjectLabelText: raw.subjectLabelText, aiLoading: false, aiRegenerating: false,
       aiCards: null, aiRequested: false, aiFromCache: false, aiFromQuestionAnalysis: false,

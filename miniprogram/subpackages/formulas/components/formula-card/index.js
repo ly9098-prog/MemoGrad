@@ -1,3 +1,4 @@
+const recallFlip = require('../../../../utils/recall-flip')
 const formulaContent = require('../../utils/formula-content')
 const { prepareReadingLayout, readingViewport } = require('../../utils/formula-reading-layout')
 const katex = require('../../utils/katex/katex.min')
@@ -629,36 +630,12 @@ Component({
     toggleCardFlip() {
       if (!this.data.recitationMode || this.data.expandedBlock || this._readingOpening ||
           Date.now() < (this._flipTapSuppressedUntil || 0)) return
-      var currentAngle = Number(this.data.flipAngle)
-      if (!Number.isFinite(currentAngle)) currentAngle = 0
-      this.setData({
-        isFlipped: !this.data.isFlipped,
-        flipAngle: currentAngle + 180,
-      })
+      this.setData(recallFlip.nextFlipPatch(this.data))
     },
-    onCardTouchStart(event) {
-      var touches = event && event.touches || []
-      var touch = touches[0]
-      this._flipGesture = touch ? { x: touch.clientX, y: touch.clientY } : null
-      if (touches.length > 1) this._flipTapSuppressedUntil = Date.now() + 500
-    },
-    onCardTouchMove(event) {
-      var touches = event && event.touches || []
-      var touch = touches[0]
-      var start = this._flipGesture
-      if (touches.length > 1 || start && touch &&
-          Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > 10) {
-        this._flipTapSuppressedUntil = Date.now() + 500
-      }
-    },
-    onCardTouchEnd(event) {
-      this.onCardTouchMove({ touches: event && event.changedTouches || [] })
-      this._flipGesture = null
-    },
-    onCardTouchCancel() {
-      this._flipGesture = null
-      this._flipTapSuppressedUntil = Date.now() + 500
-    },
+    onCardTouchStart: recallFlip.onCardTouchStart,
+    onCardTouchMove: recallFlip.onCardTouchMove,
+    onCardTouchEnd: recallFlip.onCardTouchEnd,
+    onCardTouchCancel: recallFlip.onCardTouchCancel,
     cancelFormulaGesture() {
       if (!this._formulaTouchBlocksNavigation) return
       this._formulaTouchBlocksNavigation = false
