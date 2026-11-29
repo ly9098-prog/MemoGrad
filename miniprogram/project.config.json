@@ -147,6 +147,18 @@
         "value": "miniprogram_*_patch*/**"
       },
       {
+        "type": "file",
+        "value": "assets/icons/home-hero/top-card-background-cropped.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/icons/home-hero/smart-study-curve.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/icons/dashboard/knowledge-diagnosis.png"
+      },
+      {
         "type": "glob",
         "value": "icon.png"
       },
