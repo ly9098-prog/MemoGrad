@@ -1,0 +1,21 @@
+{
+  "preview": {
+    "eligible": 10,
+    "updated": 0
+  },
+  "upgrade": {
+    "eligible": 10,
+    "updated": 10
+  },
+  "unchanged_profiles_preserved": 5,
+  "idempotent": true,
+  "list_total": 15,
+  "user_types": {
+    "web": 4,
+    "miniprogram": 10,
+    "both": 1,
+    "unknown": 0
+  },
+  "admin_web_bound_users": 1,
+  "list_detail_filter_consistent": true
+}
