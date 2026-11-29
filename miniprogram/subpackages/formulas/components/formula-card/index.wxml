@@ -78,12 +78,13 @@
 
 <view class="formula-card-wrap template-{{card.template_type || 'standard'}} study-{{card.study_card_type || 'formula'}}">
   <view class="fc-flip-shell {{recitationMode ? 'is-recite' : ''}}">
-    <view class="fc-flip-stage {{recitationMode ? 'is-recite' : 'is-browse'}} {{recitationMode && isFlipped ? 'is-flipped' : ''}}"
+    <view class="fc-flip-stage {{recitationMode ? 'is-recite recall-holder' : 'is-browse'}} {{recitationMode && isFlipped ? 'is-flipped' : ''}}"
       style="{{recitationMode
-        ? 'transform:rotateY(' + flipAngle + 'deg);' + (readingHeight > 0 ? 'height:' + readingHeight + 'px;' : '')
+        ? (readingHeight > 0 ? 'height:' + readingHeight + 'px;' : '')
         : ''}}"
       bindtouchstart="onCardTouchStart" bindtouchmove="onCardTouchMove" bindtouchend="onCardTouchEnd" bindtouchcancel="onCardTouchCancel">
-      <view wx:if="{{recitationMode}}" class="fc-flip-face fc-flip-front" aria-hidden="{{isFlipped}}">
+      <recall-flip-card enabled="{{recitationMode}}" angle="{{flipAngle}}">
+      <view wx:if="{{recitationMode}}" class="fc-flip-face fc-flip-front recall-face recall-front" aria-hidden="{{isFlipped}}">
         <scroll-view class="fc-flip-front-scroll" scroll-y enhanced show-scrollbar="{{false}}" scroll-top="{{recitationScrollTop}}">
           <view class="fc-recall-question {{card.title.length > 48 ? 'is-long-question' : ''}}">
             <template is="card-heading" data="{{card: card, content: content}}" />
@@ -92,7 +93,7 @@
         <text class="fc-recall-prompt">回想要点与适用条件</text>
         <button class="fc-flip-action" bindtap="toggleCardFlip" hover-class="fc-control-pressed" aria-label="显示答案" aria-expanded="{{isFlipped}}" disabled="{{isFlipped}}">显示答案</button>
       </view>
-      <view class="fc-flip-face {{recitationMode ? 'fc-flip-back' : 'fc-browse-face'}}" aria-hidden="{{recitationMode && !isFlipped}}">
+      <view class="fc-flip-face {{recitationMode ? 'fc-flip-back recall-face recall-back' : 'fc-browse-face'}}" aria-hidden="{{recitationMode && !isFlipped}}">
         <block wx:if="{{recitationMode}}">
           <view class="fc-answer-heading"><text class="fc-face-label">答案</text><text class="fc-scroll-note">卡内上下滑动</text></view>
           <scroll-view class="fc-flip-back-scroll" scroll-y enhanced show-scrollbar="{{false}}" scroll-top="{{recitationScrollTop}}" catchtap="containFormulaReading">
@@ -106,6 +107,7 @@
           <template is="card-content" data="{{card: card, content: content, formulaBlocks: formulaBlocks, graphImageUrl: graphImageUrl, displayGraphUrl: displayGraphUrl, graphViewportRatio: graphViewportRatio, graphLoadError: graphLoadError}}" />
         </block>
       </view>
+      </recall-flip-card>
     </view>
   </view>
 </view>

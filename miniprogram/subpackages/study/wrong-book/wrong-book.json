@@ -1,14 +1,16 @@
 {
-  "backgroundColor": "#F4F4EE",
-  "backgroundColorTop": "#F4F4EE",
-  "backgroundColorBottom": "#F1F2EC",
+  "backgroundColor": "#F5F7F3",
+  "backgroundColorTop": "#F5F7F3",
+  "backgroundColorBottom": "#F5F7F3",
   "usingComponents": {
     "loading-lottie": "/subpackages/study/components/loading-lottie/loading-lottie",
     "premium-nav": "/components/premium-nav/premium-nav",
     "submit-confirm": "/components/submit-confirm/submit-confirm",
     "app-dialog": "/components/app-dialog/index",
     "wrong-book-empty": "../components/wrong-book-empty/index",
-    "question-filter-panel": "/components/question-filter-panel/index"
+    "question-filter-panel": "/components/question-filter-panel/index",
+    "mistake-workflow": "../components/mistake-workflow/index",
+    "wrong-review-mode": "../components/wrong-review-mode/index"
   },
   "navigationStyle": "custom"
 }

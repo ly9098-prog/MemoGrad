@@ -53,6 +53,7 @@ test('slow navigation keeps current content and only shows a delayed switching h
   const task = page._navigateTo(1, 150)
   assert.equal(page.data.wq.id, 1)
   assert.equal(page.data.loading, false)
+  assert.equal(page.data.questionSwitching, true, 'interaction locks before the delayed overlay')
   assert.equal(page.data.showSwitchMask, false)
   assert.equal(timers.get(1).delay, 350)
   timers.get(1).fn()
@@ -315,4 +316,16 @@ test('data preparation resolves the renderer and page flags after the pending re
   const result = await request
   assert.equal(result.raw, raw)
   assert.deepEqual(f.calls, [['current-render', wq, true], ['current-patch', 1]])
+})
+
+
+test('failed navigation releases the immediate interaction lock and preserves blind reveal', async () => {
+  const f = fixture()
+  f.page.data.blindTestMode = true; f.page.data.blindRevealed = true
+  f.page._armSwitchWatchdog = () => {}
+  f.api.get = async () => { throw Error('offline') }
+  await f.page._navigateTo(1, 150)
+  assert.equal(f.page._switching, false)
+  assert.equal(f.page.data.questionSwitching, false)
+  assert.equal(f.page.data.blindRevealed, true)
 })

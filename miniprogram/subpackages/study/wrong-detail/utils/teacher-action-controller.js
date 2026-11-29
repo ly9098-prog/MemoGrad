@@ -9,13 +9,14 @@ function createTeacherActionController(options) {
 
 async function runImpl(options, event) {
   const action = String(event.currentTarget.dataset.action || '')
+  const inline = event.currentTarget.dataset.inline === true || event.currentTarget.dataset.inline === 'true'
   if (!action) return
   if (options.getAiLoading() || options.getAiRegenerating()) {
     options.showToast({ title: 'AI 复盘生成中，请稍后', icon: 'none' })
     return
   }
   if (options.getTeacherLoadingAction()) {
-    options.setData({ teacherSheetVisible: true })
+    if (!inline) options.setData({ teacherSheetVisible: true })
     return
   }
   if (!options.getAiAvailabilityEnabled()) {
@@ -35,10 +36,10 @@ async function runImpl(options, event) {
   const ctx = buildRequestContext(options, wq, diagnosis, action, questionId)
   const cached = options.getCacheEntry(ctx.cacheKey)
   if (cached) {
-    options.setData(buildCachedPatch(action, cached))
+    options.setData(buildCachedPatch(action, cached, inline))
     return
   }
-  await performTeacherRequest(options, action, ctx)
+  await performTeacherRequest(options, action, ctx, inline)
 }
 
 function buildRequestContext(options, wq, diagnosis, action, questionId) {
@@ -55,14 +56,14 @@ function buildRequestContext(options, wq, diagnosis, action, questionId) {
   return { cacheKey, payload, sourceWqId: String(wq.id || '') }
 }
 
-function buildCachedPatch(action, cached) {
+function buildCachedPatch(action, cached, inline) {
   return {
     teacherLoadingAction: '', teacherLastAction: action, teacherErrorText: '',
-    teacherResult: cached, teacherSheetVisible: true,
+    teacherResult: cached, teacherSheetVisible: !inline,
   }
 }
 
-async function performTeacherRequest(options, action, ctx) {
+async function performTeacherRequest(options, action, ctx, inline) {
   const requestSeq = options.nextRequestSequence()
   let requestPromise = options.getInflight(ctx.cacheKey)
   if (!requestPromise) {
@@ -71,7 +72,7 @@ async function performTeacherRequest(options, action, ctx) {
   }
   options.setData({
     teacherLoadingAction: action, teacherLastAction: action, teacherErrorText: '',
-    teacherResult: null, teacherSheetVisible: true,
+    teacherResult: null, teacherSheetVisible: !inline,
   })
   try {
     const raw = await requestPromise

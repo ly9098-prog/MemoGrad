@@ -1,0 +1,4 @@
+@import "../../styles/recall-flip.wxss";
+:host { display: block; height: 100%; min-width: 0; }
+.recall-shell, .recall-stage { height: 100%; }
+.recall-resetting { transition: none; }
