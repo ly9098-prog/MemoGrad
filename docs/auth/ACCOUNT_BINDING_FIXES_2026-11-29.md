@@ -23,3 +23,12 @@
 ## 权限依据
 
 已核查项目 `backend/app/core/security.py:require_app_permission` 和用户资料权限读取。外部复核：[OWASP Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)，要求每次请求检查权限；本次继续实时查询，不依赖客户端缓存中的管理员标记。
+
+## 生产结果（2026-11-29 15:26 CST）
+
+- 代码提交 `9163c68c` 已发布，app/worker/scheduler 与 admin/web 镜像完成切换；8 个业务容器运行，0 重启，具有健康探针的 app/PostgreSQL/Redis 均健康。48 个前端路由、既有静态资源、984 个既有后端源文件和独立生产改动保持；构建缓存未清理。
+- 生产 15 个用户：Web 4、小程序 10、双端 1；有效管理员 Web 关联 1，列表/详情/筛选一致。并未合并管理员域与学习域，也未替真实用户执行解绑/账号合并。
+- 根据历史补齐凭证升级 10 个系统默认昵称，保留其他 5 个资料；再次预览 eligible=0。备份、字段恢复凭证及完整 23,713,878 字节数据库备份均已保存。
+- 公开健康与页面请求正常。匿名认证接口 401 是预期权限检查，不是登录用户故障。
+- 代码与镜像恢复脚本 `python3 /data/backups/account-binding-fixes-20261129/rollback.py` 已语法检查但未执行；保留数据库结构与用户数据。昵称可使用独立的条件字段恢复，避免整库回退覆盖后续业务。
+- 之前已被撤销的会话不会复活，需先重新登录一次；本次发布之后的管理员解绑不再强制退出学习登录。小程序修改已同步 Windows，尚未替代微信原生编译/发布验收。
