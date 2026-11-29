@@ -78,7 +78,7 @@ METADATA = {
     "_load_wrong_detail_view": "c03c916b600748fafa68170c6652ad4998289e46708db851868f97d8f3f7b190",
     "_enrich_single_wq_extra": "e58509ceead2b8f7058316c396dd0f3926569a46e778559a4affcc5b7d2b25fe",
     "_validate_wrong_book_dates": "da878b031608493f8819d47a94a4412dd363b5688a34a9fde0902e0a3c5459aa",
-    "list_wrong": "3877d52ad03eab14db2912edefd456ddf9391ecdaad9d3d2f6b0ca1ad249f41a",
+    "list_wrong": "3beb5e29b14ccc296c599cf4b068d7561c06d55ff3b9ce1ea60b4b926f8d5632",
     "get_stats": "51d2a8ac479a6f50f56e7ed22a1112068949f3ad2e79fd46263ae824c48d89df",
     "get_task_flow": "9eab847cfa8a2a72ec414666b2fcd3aa9641ea063d2b8e9cbb40a8884a18d571",
     "get_error_diagnosis_taxonomy": "edf14f3b6913620670a60652032b4f05250818f92196f68c1fc85decea96b15f",
@@ -176,8 +176,14 @@ def validate_routes(source):
             expected_args = [arg.arg for arg in node.args.args]
             if name == "enrich_wq":
                 expected_args.insert(0, "_wrong_book_port")
+            keyword_only = []
+            if name == "list_wrong":
+                # ``due_only`` is forwarded by name so the call stays readable.
+                keyword_only = ["due_only"]
+                expected_args = [arg for arg in expected_args if arg not in keyword_only]
             assert [ast.unparse(arg) for arg in value.args] == expected_args
             expected_kwargs = {arg.arg: arg.arg for arg in node.args.kwonlyargs}
+            expected_kwargs.update({arg: arg for arg in keyword_only})
             if name != "enrich_wq":
                 expected_kwargs["ports"] = "_wrong_book_port"
             if node.args.kwarg:

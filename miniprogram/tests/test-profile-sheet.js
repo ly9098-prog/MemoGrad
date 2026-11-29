@@ -35,6 +35,7 @@ function fixture(options = {}) {
     })[name], wx, clearTimeout,
   })
   const mocks = { '../../utils/user-avatar': require('../utils/user-avatar'), '../../utils/auth': auth, './utils/profile-sheet-controller': controller.exports,
+    './utils/exam-countdown-controller': { getExamCountdownSnapshot: () => ({}), examCountdownMethods: {} },
     './utils/growth-page-controller': { TODAY_GOAL_TOTAL: 30 }, './utils/home-canvas': {}, './utils/guest-login-guide': {} }
   vm.runInNewContext(fs.readFileSync(path.join(root, 'home.js'), 'utf8'), { Page: page => { definition = page },
     require: name => mocks[name], wx, setTimeout, clearTimeout, console })
