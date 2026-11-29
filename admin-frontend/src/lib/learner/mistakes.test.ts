@@ -13,6 +13,9 @@ import {
   masteryStatus,
   masteryStatusLabel,
   masteryTone,
+  isWrongQuestionDue,
+  shanghaiTodayEnd,
+  sortWrongQuestionsByDue,
   wrongQuestionExcerpt,
 } from "./mistakes";
 
@@ -125,6 +128,43 @@ describe("learner mistakes helpers", () => {
     expect(buildRedoHrefForItems(items)).toEqual({
       error: "跨科目错题需要按科目分批重练",
     });
+    expect(buildRedoHrefForItems(items, { subjectId: 1 })).toEqual({
+      href: "/practice?subject_id=1&mode=random&count=3&question_ids=101%2C102%2C103&autostart=1&return_to=%2Fmistakes",
+    });
+  });
+
+  it("selects and orders today-due review items", () => {
+    const end = shanghaiTodayEnd(new Date("2026-11-30T04:00:00Z"));
+    expect(end.toISOString()).toBe("2026-11-30T15:59:59.999Z");
+
+    const items = [
+      wrong({
+        id: 1,
+        next_review_at: "2026-11-30T12:00:00Z",
+        wrong_count: 1,
+      }),
+      wrong({
+        id: 2,
+        next_review_at: "2026-11-29T12:00:00Z",
+        wrong_count: 2,
+      }),
+      wrong({
+        id: 3,
+        next_review_at: "2026-12-01T12:00:00Z",
+        wrong_count: 9,
+      }),
+      wrong({ id: 4, next_review_at: null, is_mastered: true }),
+    ];
+    expect(items.filter((item) => isWrongQuestionDue(item, end)).map((item) => item.id)).toEqual([
+      1,
+      2,
+    ]);
+    expect(sortWrongQuestionsByDue(items).map((item) => item.id)).toEqual([
+      2,
+      1,
+      3,
+      4,
+    ]);
   });
 
   it("groups today items by subject before starting a redo batch", () => {
