@@ -15,7 +15,7 @@ function component(relative, ports = {}) {
   const filename = path.resolve(__dirname, '../subpackages/study/components', relative, 'index.js')
   const nativeRequire = createRequire(filename)
   let definition, now = 1000
-  const context = vm.createContext({ Component(value) { definition = value },
+  const context = vm.createContext({ getApp: () => ({ getRecallFlip: () => require('../utils/recall-flip') }), Component(value) { definition = value },
     Date: { now: () => now }, require(request) { return ports[request] || nativeRequire(request) } })
   vm.runInContext(fs.readFileSync(filename, 'utf8'), context, { filename })
   const c = { ...definition.methods, data: structuredClone(definition.data), events: [],
