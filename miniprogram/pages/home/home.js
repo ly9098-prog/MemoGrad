@@ -211,12 +211,6 @@ Page({
     this._prepareProfileSheet(user)
   },
 
-  openAdminBinding() {
-    if (this.data.profileSaving || this.data.profileBindingBusy) return
-    this.closeProfileSheet()
-    wx.navigateTo({ url: '/subpackages/account/admin-binding/index' })
-  },
-
   _ensureWechatProfilePrivacyAuthorized() {
     if (this.data.isDevtools || typeof wx.requirePrivacyAuthorize !== 'function') {
       return Promise.resolve(true)
