@@ -521,11 +521,18 @@ async def list_wrong_enriched(
     allowed_subject_ids: set[int] | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    due_only: bool = False,
 ) -> tuple[list[dict], int]:
     """Enhanced WQ list avoiding N+1 via correlated scalar subqueries."""
 
     conditions = _wrong_book_conditions(user_id, allowed_subject_ids)
     conditions.extend(_wrong_list_optional_conditions(error_type, date_from, date_to))
+    # Shared schedule projection: the list column, the due filter and the due
+    # ordering must all agree on which schedule counts as "next review".
+    next_review = _wrong_next_review_subquery()
+    if due_only:
+        _, today_end = shanghai_today_boundaries()
+        conditions.extend([~WrongQuestion.mastered, next_review <= today_end])
 
     base_query = _wrong_list_base_query(conditions)
 
@@ -537,9 +544,16 @@ async def list_wrong_enriched(
 
     # Stable pagination: many imported/updated rows can share the same DB
     # timestamp. Without an id tie-breaker, OFFSET pages may duplicate/skip rows.
-    base_query = base_query.order_by(
-        WrongQuestion.updated_at.desc(), WrongQuestion.id.desc()
-    )
+    if due_only:
+        base_query = base_query.order_by(
+            next_review.asc().nulls_last(),
+            WrongQuestion.review_count.desc(),
+            WrongQuestion.id.desc(),
+        )
+    else:
+        base_query = base_query.order_by(
+            WrongQuestion.updated_at.desc(), WrongQuestion.id.desc()
+        )
 
     # Count after filters
     total_q = select(func.count()).select_from(base_query.subquery())
