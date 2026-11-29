@@ -9,11 +9,15 @@ const originalWx = global.wx
 global.wx = { getWindowInfo: () => ({ windowWidth: 375 }), getDeviceInfo: () => ({ system: 'Node.js' }) }
 after(() => { global.wx = originalWx })
 
+const previousGetApp = global.getApp
+global.getApp = () => ({ getRecallFlip: () => require('../utils/recall-flip') })
 let definition
 const originalComponent = global.Component
 global.Component = value => { definition = value }
 require('../subpackages/formulas/components/formula-card/index')
 global.Component = originalComponent
+if (previousGetApp === undefined) delete global.getApp
+else global.getApp = previousGetApp
 
 function cardInstance(recitationMode = false) {
   return {
