@@ -78,7 +78,7 @@ export function ConfirmDialog({
         onCloseAutoFocus={(event) => {
           if (previousFocusRef.current?.isConnected) {
             event.preventDefault();
-            previousFocusRef.current.focus();
+            previousFocusRef.current.focus({ preventScroll: true });
           }
         }}
       >

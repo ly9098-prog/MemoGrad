@@ -17,12 +17,16 @@ import {
   initialPracticeState,
   isQuestionAnswered,
   loadPracticeDraft,
+  normalizePracticeCount,
   parsePracticeLaunchParams,
+  practiceModeLabel,
   practiceReducer,
   safeReturnTo,
   savePracticeDraft,
   serializeMultipleChoice,
+  shouldOfferPracticeResume,
   toggleMultipleChoice,
+  estimatePracticeMinutes,
   type PracticeState,
 } from "./practice";
 
@@ -280,7 +284,7 @@ describe("practice helpers", () => {
   it("parses deep links and builds practice hrefs", () => {
     const params = parsePracticeLaunchParams(
       new URLSearchParams(
-        "subject_id=2&mode=smart&count=999&knowledge_point_id=9&include_descendants=1&question_ids=3,4,4&autostart=1",
+        "subject_id=2&mode=smart&count=999&knowledge_point_id=9&knowledge_point_name=%E4%BA%8C%E5%8F%89%E6%A0%91&include_descendants=1&question_ids=3,4,4&autostart=1",
       ),
     );
     expect(params).toMatchObject({
@@ -288,6 +292,7 @@ describe("practice helpers", () => {
       mode: "smart",
       count: 50,
       knowledgePointId: 9,
+      knowledgePointName: "二叉树",
       includeDescendants: true,
       questionIds: [3, 4],
       autostart: true,
@@ -296,10 +301,14 @@ describe("practice helpers", () => {
       buildPracticeHref({
         subjectId: 2,
         mode: "random",
+        knowledgePointId: 9,
+        knowledgePointName: "二叉树",
         questionIds: [3, 4],
         autostart: true,
       }),
-    ).toBe("/practice?subject_id=2&mode=random&question_ids=3%2C4&autostart=1");
+    ).toBe(
+      "/practice?subject_id=2&mode=random&knowledge_point_id=9&knowledge_point_name=%E4%BA%8C%E5%8F%89%E6%A0%91&question_ids=3%2C4&autostart=1",
+    );
     expect(safeReturnTo("/mistakes")).toBe("/mistakes");
     expect(safeReturnTo("//evil.example")).toBeNull();
     expect(safeReturnTo("https://evil.example")).toBeNull();
@@ -336,6 +345,58 @@ describe("practice helpers", () => {
     savePracticeDraft(7, next, storage);
     clearPracticeDraft(7, storage);
     expect(loadPracticeDraft(7, Date.now(), storage)).toBeNull();
+  });
+
+  it("offers a saved draft only for a plain practice entry", () => {
+    const state = practiceReducer(initialPracticeState, {
+      type: "LOADED",
+      response: response([question({ id: 1 })]),
+      config: CONFIG,
+      startedAtMs: 1_000,
+    });
+
+    expect(shouldOfferPracticeResume({}, state)).toBe(true);
+    expect(shouldOfferPracticeResume({}, null)).toBe(false);
+    expect(shouldOfferPracticeResume({ subjectId: 2 }, state)).toBe(false);
+    expect(shouldOfferPracticeResume({ mode: "smart" }, state)).toBe(false);
+    expect(shouldOfferPracticeResume({ autostart: true }, state)).toBe(false);
+  });
+
+  it("tracks the active question index for draft resume", () => {
+    const state = practiceReducer(initialPracticeState, {
+      type: "LOADED",
+      response: response([question({ id: 1 }), question({ id: 2 })]),
+      config: CONFIG,
+      startedAtMs: 1_000,
+    });
+    const navigated = practiceReducer(state, { type: "NAVIGATE", index: 1 });
+    expect(navigated.session?.currentIndex).toBe(1);
+    expect(practiceReducer(navigated, { type: "NAVIGATE", index: 1 })).toBe(
+      navigated,
+    );
+    expect(
+      practiceReducer(navigated, { type: "NAVIGATE", index: 99 }).session
+        ?.currentIndex,
+    ).toBe(1);
+  });
+
+  it("normalizes practice count to the allowed discrete stops", () => {
+    expect(normalizePracticeCount(undefined)).toBe(5);
+    expect(normalizePracticeCount(0)).toBe(5);
+    expect(normalizePracticeCount(7)).toBe(5);
+    expect(normalizePracticeCount(8)).toBe(10);
+    expect(normalizePracticeCount(18)).toBe(20);
+    expect(normalizePracticeCount(50)).toBe(50);
+    expect(normalizePracticeCount(80)).toBe(50);
+    expect(estimatePracticeMinutes(5)).toBe(8);
+    expect(estimatePracticeMinutes(50)).toBe(75);
+  });
+
+  it("labels every practice mode consistently", () => {
+    expect(practiceModeLabel("random")).toBe("随机挑战");
+    expect(practiceModeLabel("sequential")).toBe("顺序推进");
+    expect(practiceModeLabel("smart")).toBe("智能推荐");
+    expect(practiceModeLabel("similar")).toBe("相似题");
   });
 
   it("builds result rows and keeps skipped items", () => {
