@@ -8,15 +8,16 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { MathFormula } from "@/components/ui/math-formula";
 import { QuestionContentRenderer } from "@/components/question-content-renderer";
+import { QuestionImageList } from "@/components/questions/question-image-list";
 import {
   MultiBlankQuestionOptions,
   QuestionOptions,
 } from "@/components/question-options";
-import { QuestionAnswerDisplay } from "@/app/(admin)/questions/components/question-answer-display";
+import { QuestionAnswerDisplay } from "@/components/questions/question-answer-display";
 import { QuestionAnalysis } from "@/components/questions/question-analysis";
 import { StatusBadge } from "@/components/status-badge";
 import { learnerGet } from "@/lib/learner/api";
-import { resolveAssetUrl } from "@/lib/asset-url";
+import { knowledgePointNames } from "@/lib/learner/knowledge-points";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import type {
   WrongQuestionBatchAction,
@@ -34,8 +35,8 @@ import {
   masteryStatus,
   masteryStatusLabel,
   masteryTone,
-  wrongQuestionText,
 } from "@/lib/learner/mistakes";
+import { questionText } from "@/lib/learner/question-text";
 
 export function MistakeDetailDrawer({
   wrongId,
@@ -157,38 +158,16 @@ export function MistakeDetailDrawer({
                 <div className="mt-2 whitespace-pre-wrap text-sm leading-7 text-foreground">
                   <QuestionContentRenderer
                     content={item.content ?? {}}
-                    fallbackText={wrongQuestionText(item.content)}
+                    fallbackText={questionText(item.content)}
                     showTableMetadata
                     preserveCodeText
                   />
                 </div>
-                {item.image_url?.length ? (
-                  <div className="mt-3 grid gap-2">
-                    {item.image_url.map((raw, index) => {
-                      const rawUrl =
-                        typeof raw === "string"
-                          ? raw
-                          : raw && typeof raw === "object"
-                            ? String(
-                                (raw as Record<string, unknown>).url ??
-                                  (raw as Record<string, unknown>).src ??
-                                  "",
-                              )
-                            : "";
-                      const src = resolveAssetUrl(rawUrl);
-                      if (!src) return null;
-                      return (
-                        // eslint-disable-next-line @next/next/no-img-element -- legacy question images
-                        <img
-                          key={`${src}-${index}`}
-                          src={src}
-                          alt={`题目图片 ${index + 1}`}
-                          className="max-h-80 max-w-full rounded-lg border border-border/60 object-contain"
-                        />
-                      );
-                    })}
-                  </div>
-                ) : null}
+                <QuestionImageList
+                  images={item.image_url}
+                  content={item.content}
+                  className="mt-3"
+                />
               </section>
 
               <section className="border-t border-border pt-3">
@@ -240,27 +219,16 @@ export function MistakeDetailDrawer({
                     知识点
                   </h3>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {item.knowledge_points.map((point, index) => {
-                      const label =
-                        typeof point === "string"
-                          ? point
-                          : point && typeof point === "object"
-                            ? String(
-                                (point as Record<string, unknown>).name ??
-                                  (point as Record<string, unknown>).knowledge_point ??
-                                  "",
-                              )
-                            : "";
-                      if (!label) return null;
-                      return (
+                    {knowledgePointNames(item.knowledge_points).map(
+                      (label, index) => (
                         <span
                           key={`${label}-${index}`}
                           className="rounded-md border border-border/70 bg-secondary/30 px-2 py-1 text-[11px] text-muted-foreground"
                         >
                           {label}
                         </span>
-                      );
-                    })}
+                      ),
+                    )}
                   </div>
                 </section>
               ) : null}

@@ -54,7 +54,7 @@ export type PracticeQuestion = {
   options?: Record<string, string> | null;
   knowledge_points?: unknown[] | null;
   difficulty: number;
-  image_url?: string[] | null;
+  image_url?: unknown[] | null;
   trace_id?: string | null;
   recommend_reason?: string | null;
   recommend_score?: number | null;
@@ -345,14 +345,6 @@ export type DashboardInsightsResponse = {
 
 // ── 错题本 ──
 
-export type WrongQuestionErrorType =
-  | "concept_mistake"
-  | "calculation"
-  | "careless"
-  | "method"
-  | "other"
-  | "unknown";
-
 export type WrongQuestionItem = {
   id: number;
   question_id: number;
@@ -370,7 +362,7 @@ export type WrongQuestionItem = {
   answer: string | null;
   analysis: string | null;
   knowledge_points: unknown[] | null;
-  image_url: string[] | null;
+  image_url: unknown[] | null;
   ai_analysis: Record<string, unknown> | null;
   ai_analysis_status: string | null;
   ai_analysis_generated_at: string | null;

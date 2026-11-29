@@ -19,10 +19,11 @@ import {
   X,
 } from "lucide-react";
 import { QuestionContentRenderer } from "@/components/question-content-renderer";
+import { QuestionImageList } from "@/components/questions/question-image-list";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { resolveAssetUrl } from "@/lib/asset-url";
+import { ProgressRing } from "@/components/ui/progress-ring";
 import { getQuestionTypeShortLabel } from "@/lib/question-types";
 import {
   countAnswered,
@@ -46,38 +47,6 @@ import {
   scrollPracticeQuestionIntoView,
   scrollPracticeToTop,
 } from "./practice-scroll";
-
-function LegacyQuestionImages({ question }: { question: PracticeQuestion }) {
-  const urls = (question.image_url ?? [])
-    .map((item) => {
-      if (typeof item === "string") return item;
-      if (item && typeof item === "object") {
-        const record = item as Record<string, unknown>;
-        const value = record.url ?? record.src ?? record.image_url;
-        return typeof value === "string" ? value : "";
-      }
-      return "";
-    })
-    .filter(Boolean);
-  if (urls.length === 0) return null;
-  return (
-    <div className="mt-3 grid gap-2">
-      {urls.map((raw, index) => {
-        const src = resolveAssetUrl(raw);
-        if (!src) return null;
-        return (
-          // eslint-disable-next-line @next/next/no-img-element -- legacy question images
-          <img
-            key={`${raw}-${index}`}
-            src={src}
-            alt={`题目图片 ${index + 1}`}
-            className="max-h-80 max-w-full rounded-lg border border-border/60 object-contain"
-          />
-        );
-      })}
-    </div>
-  );
-}
 
 /**
  * Tracks the question nearest the reading line. Question timings settle on
@@ -216,11 +185,20 @@ function PracticeSidebar({
         </span>
       </div>
 
-      <ProgressBar
-        value={progress}
-        ariaLabel="练习进度"
-        className="mt-3"
-      />
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-secondary/30 px-3 py-2.5">
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium text-foreground">完成度</p>
+          <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
+            还剩 {unanswered} 题未作答
+          </p>
+        </div>
+        <ProgressRing
+          value={progress}
+          size={56}
+          strokeWidth={5}
+          ariaLabel="练习进度"
+        />
+      </div>
 
       <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-border/60 pt-4 text-[11px]">
         <div>
@@ -372,7 +350,11 @@ const QuestionCard = memo(function QuestionCard({
           preserveCodeText
         />
       </div>
-      <LegacyQuestionImages question={question} />
+      <QuestionImageList
+        images={question.image_url}
+        content={question.content}
+        className="mt-3"
+      />
 
       <div className="mt-5 border-t border-border/70 pt-4">
         <PracticeQuestionInput
@@ -414,7 +396,7 @@ export function PracticeSessionView({
   onBackground: (ms: number) => void;
   onNavigate: (index: number) => void;
   onSubmit: (current?: { questionId: number; seconds: number }) => void;
-  onExit: () => void;
+  onExit: (current?: { questionId: number; seconds: number }) => void;
   onDismissError: () => void;
 }) {
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -436,7 +418,7 @@ export function PracticeSessionView({
   const unanswered = Math.max(0, total - answered);
   const markedCount = Object.values(session.marked).filter(Boolean).length;
   const progress = total > 0 ? Math.round((answered / total) * 100) : 0;
-  const { elapsed, settle: settleQuestionTimer } = useQuestionTimer({
+  const { elapsed } = useQuestionTimer({
     questionId: activeQuestion?.id ?? 0,
     onSettle: onSetUsedTime,
     onBackground,
@@ -541,17 +523,6 @@ export function PracticeSessionView({
             <Clock3 className="h-3 w-3" aria-hidden="true" />
             {formatDuration(elapsed)}
           </span>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => setSheetOpen(true)}
-            disabled={submitting}
-            className="lg:hidden"
-          >
-            <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-            答题卡
-          </Button>
         </div>
       </header>
 
@@ -591,7 +562,7 @@ export function PracticeSessionView({
         </div>
       ) : null}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_292px] xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_var(--practice-rail-width)]">
         <div className="space-y-4">
           {session.questions.map((question, index) => (
             <QuestionCard
@@ -737,8 +708,11 @@ export function PracticeSessionView({
         onConfirm={() => {
           if (submitting) return;
           setExitOpen(false);
-          settleQuestionTimer();
-          onExit();
+          onExit({
+            questionId: activeQuestion.id,
+            seconds:
+              (session.usedTime[String(activeQuestion.id)] ?? 0) + elapsed,
+          });
         }}
         onCancel={() => setExitOpen(false)}
       />

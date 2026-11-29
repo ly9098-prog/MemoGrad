@@ -56,14 +56,10 @@ export function MistakesOverview({
     due,
     reviewCount === "all" ? WRONG_REVIEW_MAX_QUESTIONS : reviewCount,
   );
-  const reviewCapped = due > WRONG_REVIEW_MAX_QUESTIONS;
   const canReview = due > 0 && !loading && !reviewLoading;
-  const reviewActionLabel =
-    reviewCount === "all"
-      ? reviewCapped
-        ? `开始复习 · 前 ${WRONG_REVIEW_MAX_QUESTIONS} 题`
-        : `开始复习 · 全部 ${effectiveReviewCount} 题`
-      : `开始复习 · ${effectiveReviewCount} 题`;
+  // 复习批次按一级科目分组后取数量最多的一组（练习只支持单科目），
+  // 实际题量可能少于所选上限，因此统一用“最多”描述。
+  const reviewActionLabel = `开始复习 · 最多 ${effectiveReviewCount} 题`;
 
   return (
     <LearnerSurface className="p-5">
@@ -205,8 +201,9 @@ export function MistakesOverview({
                 key={option}
                 type="button"
                 aria-pressed={active}
+                disabled={reviewLoading}
                 onClick={() => setReviewCount(option)}
-                className={`min-h-8 rounded-md text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`min-h-8 rounded-md text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 ${
                   active
                     ? "bg-card text-primary shadow-[0_1px_2px_rgba(37,99,138,0.12)]"
                     : "text-muted-foreground hover:text-foreground"
