@@ -31,12 +31,18 @@
 
   <!-- Editorial greeting -->
   <view class="editorial-head route-enter-page">
-    <text class="editorial-date">{{dateStr}}</text>
-    <view class="editorial-title-row">
-      <text class="editorial-title">{{greeting}}，{{displayName}}</text>
-      <view class="editorial-rule"></view>
+    <view class="editorial-copy">
+      <text class="editorial-date">{{dateStr}}</text>
+      <view class="editorial-title-row">
+        <text class="editorial-title" aria-label="{{greeting}}，{{displayName}}">{{greeting}}，{{displayName}}</text>
+      </view>
+      <text class="editorial-subtitle">错题优先，今天先把薄弱点补齐。</text>
     </view>
-    <text class="editorial-subtitle">错题优先，今天先把薄弱点补齐。</text>
+    <button class="editorial-countdown" bindtap="goStudyPlan" hover-class="editorial-countdown-pressed" aria-label="{{studyPlanConfigured ? '距离目标日期 ' + planTargetDateText + ' 还有 ' + planDaysRemaining + ' 天，调整学习计划' : '设置考研目标日期'}}">
+      <text class="editorial-countdown-label">考研倒计时</text>
+      <view wx:if="{{studyPlanConfigured}}" class="editorial-countdown-value"><text class="editorial-countdown-number">{{planDaysRemaining}}</text><text class="editorial-countdown-unit">天</text></view>
+      <view wx:else class="editorial-countdown-setup"><text>设置日期</text><view class="home-chevron" aria-hidden="true"></view></view>
+    </button>
   </view>
 
   <!-- Mint home: data-driven circular daily-goal hero -->

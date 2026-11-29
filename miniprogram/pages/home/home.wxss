@@ -297,8 +297,14 @@ page {
 
 /* Header */
 .editorial-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24rpx;
   padding: 28rpx 28rpx 26rpx;
 }
+
+.editorial-copy { flex: 1; min-width: 0; }
 
 .editorial-date,
 .route-eyebrow,
@@ -312,42 +318,71 @@ page {
 
 .editorial-date {
   color: #7A867D;
+  font-size: max(20rpx, 11px);
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 .editorial-title-row {
   display: flex;
   align-items: center;
-  gap: 18rpx;
-  margin-top: 14rpx;
+  margin-top: 8rpx;
 }
 
 .editorial-title {
-  flex-shrink: 0;
-  max-width: 590rpx;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: #132118;
-  font-size: 48rpx;
-  line-height: 1.12;
+  font-size: max(44rpx, 22px);
+  line-height: 1.25;
   font-weight: 950;
   letter-spacing: -1.2rpx;
 }
 
-.editorial-rule {
-  flex: 1;
-  height: 2rpx;
-  min-width: 20rpx;
-  background: #D5DAD2;
-}
-
 .editorial-subtitle {
   display: block;
-  margin-top: 13rpx;
+  margin-top: 8rpx;
   color: #68756C;
-  font-size: 26rpx;
+  font-size: max(22rpx, 12px);
   line-height: 1.5;
 }
+
+/* Keep native button sizing inside the small greeting-side countdown. */
+.editorial-head button.editorial-countdown {
+  display: flex;
+  flex: 0 0 152rpx;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  width: 152rpx;
+  max-width: 152rpx;
+  min-width: 0;
+  min-height: 116rpx;
+  margin: 0;
+  padding: 16rpx 12rpx;
+  border: 1rpx solid #CCE5D8;
+  border-radius: 32rpx;
+  background: #EAF5EF;
+  color: #23483C;
+  font: inherit;
+  line-height: 1.4;
+  box-sizing: border-box;
+}
+.editorial-countdown::after { border: 0; }
+.editorial-countdown-label { color: #3E7B5F; font-size: max(18rpx, 10px); white-space: nowrap; }
+.editorial-countdown-value { display: flex; align-items: baseline; gap: 3rpx; font-variant-numeric: tabular-nums; }
+.editorial-countdown-number { font-size: max(38rpx, 20px); line-height: 1.1; font-weight: 600; }
+.editorial-countdown-unit { font-size: max(21rpx, 11px); }
+.editorial-countdown-setup { display: flex; align-items: center; justify-content: center; gap: 6rpx; font-size: max(21rpx, 11px); }
+.editorial-countdown-setup .home-chevron { width: 8rpx; height: 8rpx; }
+.editorial-countdown-pressed { opacity: .72; }
+.editorial-countdown:focus-visible { outline: 2px solid #3E7B5F; outline-offset: 3px; }
 
 /* Main task */
 .focus-card {
@@ -2409,10 +2444,6 @@ page {
 
 .profile-level {
   color: #42604A;
-}
-
-.editorial-rule {
-  background: linear-gradient(90deg, #CDE2CF, rgba(205, 226, 207, 0));
 }
 
 .editorial-subtitle {
