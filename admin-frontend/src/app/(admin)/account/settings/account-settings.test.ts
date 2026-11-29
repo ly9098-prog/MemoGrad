@@ -41,7 +41,7 @@ describe("Web identity management", () => {
     expect(markup).toContain("绑定邮箱");
     expect(markup).toContain("绑定 GitHub");
     expect(markup).toContain("微信小程序账号");
-    expect(markup).toContain("网页与小程序使用同一份学习记录");
+    expect(markup).toContain("网页与小程序共享同一份学习记录");
     expect(markup).toContain("正在读取关联状态");
     expect(markup).not.toContain("微信网页绑定暂未开放");
   });
