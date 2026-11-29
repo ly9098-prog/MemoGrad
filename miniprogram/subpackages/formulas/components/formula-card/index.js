@@ -1,4 +1,4 @@
-const recallFlip = require('../../../../utils/recall-flip')
+const recallFlip = getApp().getRecallFlip()
 const formulaContent = require('../../utils/formula-content')
 const { prepareReadingLayout, readingViewport } = require('../../utils/formula-reading-layout')
 const katex = require('../../utils/katex/katex.min')
