@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   BookOpenCheck,
-  Check,
   Clock3,
   ListOrdered,
   Play,
@@ -41,6 +40,7 @@ import {
 } from "@/lib/learner/subjects";
 import { LearnerSurface } from "../ui/learner-ui";
 import { useResetPracticeScrollOnMount } from "./practice-scroll";
+import { SubjectTreePicker } from "./subject-tree-picker";
 
 const MODES: Array<{
   value: PracticeMode;
@@ -415,65 +415,19 @@ export function PracticeSetup({
                   当前没有可用科目，请联系管理员启用科目。
                 </p>
               ) : (
-                <div
-                  role="radiogroup"
-                  aria-label="选择科目"
-                  className="mt-4"
-                >
-                  {flatSubjects.map(({ node, depth }, index) => {
-                    const active = node.subject_id === effectiveSubjectId;
-                    const label =
+                <SubjectTreePicker
+                  nodes={subjects.data ?? []}
+                  selectedId={effectiveSubjectId}
+                  disabled={lockedByRedo}
+                  onSelect={(node) => {
+                    setSubjectId(node.subject_id);
+                    setSubjectName(
                       node.display_name ||
-                      node.subject_name ||
-                      "未命名科目";
-                    const meta =
-                      depth > 0
-                        ? "子科目"
-                        : node.children.length > 0
-                          ? `含 ${node.children.length} 个子科目`
-                          : null;
-                    return (
-                      <button
-                        key={node.subject_id}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        disabled={lockedByRedo}
-                        onClick={() => {
-                          setSubjectId(node.subject_id);
-                          setSubjectName(label);
-                        }}
-                        className={`grid w-full grid-cols-[30px_minmax(0,1fr)_20px] items-center gap-3 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 ${
-                          index > 0 ? "border-t border-border/60" : ""
-                        } ${active ? "bg-accent/25" : "hover:bg-secondary/20"}`}
-                      >
-                        <span className="font-mono text-[11px] text-muted-foreground">
-                          {String(index + 1).padStart(2, "0")}
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block truncate text-[14px] font-medium text-foreground">
-                            {label}
-                          </span>
-                          {meta ? (
-                            <span className="mt-0.5 block text-[11px] leading-4 text-muted-foreground">
-                              {meta}
-                            </span>
-                          ) : null}
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className={`grid h-5 w-5 place-items-center rounded-full border ${
-                            active
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-border bg-card text-transparent"
-                          }`}
-                        >
-                          <Check className="h-3 w-3" />
-                        </span>
-                      </button>
+                        node.subject_name ||
+                        "未命名科目",
                     );
-                  })}
-                </div>
+                  }}
+                />
               )}
             </section>
 
