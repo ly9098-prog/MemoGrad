@@ -31,7 +31,7 @@ function setup() {
 test('load initial patch preserves exact fields and insertion order', () => {
   const f = setup(), patch = f.page._loadDataInitialPatch()
   const expected = {
-    loading: true, errorText: '', aiFallback: false, aiErrorText: '',
+    blindRevealed: false, loading: true, errorText: '', aiFallback: false, aiErrorText: '',
     aiRetryable: true, aiRequested: false, aiFromCache: false,
     aiFromQuestionAnalysis: false, masterConfirmVisible: false,
     unmasterConfirmVisible: false, moreMenuVisible: false,

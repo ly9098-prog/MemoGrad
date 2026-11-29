@@ -52,7 +52,9 @@ getPlatform().setStorageSync('wrong_detail_nav', { ids, ts: Date.now() })
 } catch (e) {
 console.warn('保存错题详情导航上下文失败', e)
 }
-getPlatform().navigateTo({ url: `/subpackages/study/wrong-detail/wrong-detail?id=${encodeURIComponent(id)}&idx=${Math.max(0, idx)}&source=wrong-book` })
+const control = pageContext.selectComponent && pageContext.selectComponent('#wrongBookMode')
+const mode = control && control.getMode() === 'blind' ? 'blind' : 'read'
+getPlatform().navigateTo({ url: `/subpackages/study/wrong-detail/wrong-detail?id=${encodeURIComponent(id)}&idx=${Math.max(0, idx)}&source=wrong-book&mode=${mode}` })
 }
 
 function onExportSelected(pageContext, { getPlatform, getApplication }) {

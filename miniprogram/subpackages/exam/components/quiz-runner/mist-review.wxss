@@ -1,0 +1,32 @@
+/* Original-question surface: explicitly override the legacy wrong-detail list. */
+.runner-theme-mist-review.runner-mode-wrong-detail{border:0;background:transparent}
+.runner-theme-mist-review.runner-compact .runner-question-area{padding:0;background:transparent}
+.runner-theme-mist-review.runner-compact .runner-q-wrap{padding:0;color:#16241D}
+.runner-theme-mist-review .runner-q-card-head{display:none}
+.runner-theme-mist-review .runner-q-content,.runner-theme-mist-review .runner-mixed-text-block,.runner-theme-mist-review .runner-mixed-latex-block{color:#16241D;font-size:30rpx;line-height:1.7;font-weight:600}
+
+.runner-theme-mist-review.runner-mode-wrong-detail .runner-options,
+.runner-theme-mist-review.runner-mode-wrong-detail .runner-blank-group-options{gap:20rpx;border:0}
+.runner-theme-mist-review.runner-mode-wrong-detail .runner-option-item{display:flex;align-items:center;min-height:46px;padding:20rpx 24rpx;gap:16rpx;border:1rpx solid transparent;border-radius:28rpx;background:#F6F9F7;box-shadow:none;overflow:hidden;transition:none}
+/* Legacy ::before survives a border/shadow reset and produces a stray side rail. */
+.runner-theme-mist-review.runner-mode-wrong-detail .runner-option-item::before,
+.runner-theme-mist-review.runner-mode-wrong-detail .runner-option-item::after{display:none;content:none}
+.runner-theme-mist-review.runner-mode-wrong-detail .runner-option-item.runner-selected{border-color:transparent;background:#F6F9F7;box-shadow:none}
+.runner-theme-mist-review.runner-mode-wrong-detail .runner-option-item.runner-correct,
+.runner-theme-mist-review.runner-mode-wrong-detail .runner-option-item.runner-both{border-color:#C6E2D3;background:#E5F4EB;box-shadow:none}
+.runner-theme-mist-review.runner-mode-wrong-detail .runner-option-item.runner-user-answer{border-color:#F3CED0;background:#FDF1F0;box-shadow:none}
+.runner-theme-mist-review .runner-option-indicator{display:none}
+.runner-theme-mist-review .runner-option-body{flex:1;min-width:0;gap:10rpx;align-items:baseline}
+.runner-theme-mist-review .runner-option-key,
+.runner-theme-mist-review .runner-option-text{font-family:inherit;font-size:27rpx;line-height:1.65;font-weight:400;font-variant-numeric:tabular-nums;color:#3B4E43}
+.runner-theme-mist-review .runner-option-text{min-width:0;overflow-wrap:anywhere}
+.runner-theme-mist-review .runner-option-key{flex-shrink:0}
+.runner-theme-mist-review .runner-option-item.runner-correct .runner-option-key,
+.runner-theme-mist-review .runner-option-item.runner-both .runner-option-key,
+.runner-theme-mist-review .runner-option-item.runner-correct .runner-option-text,
+.runner-theme-mist-review .runner-option-item.runner-both .runner-option-text{color:#1D6141;font-weight:600}
+.runner-theme-mist-review .runner-option-item.runner-user-answer .runner-option-key,
+.runner-theme-mist-review .runner-option-item.runner-user-answer .runner-option-text{color:#9E4036;font-weight:600}
+.runner-theme-mist-review .runner-code-wrapper{border-color:#DCE8E0;background:#F2F7F4}
+.runner-theme-mist-review .runner-code-text{color:#214D3D}
+.runner-theme-mist-review .runner-code-no{color:#60786A;border-right-color:#D3E2D9}
