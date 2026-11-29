@@ -61,6 +61,7 @@ Page({
     subjectMastery: [],
     studyPlanConfigured: false,
     planDaysRemaining: 0,
+    planCountdownState: 'unset', planCountdownDays: null,
     planPhaseLabel: '',
     planTargetDateText: '',
     planTodayText: '尚未设置长期计划',
