@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
 const { createRequire } = require('node:module')
-const { buildPrompt, formatAnswer } = require('../subpackages/study/components/wrong-blind-card/view')
+const { buildPrompt, formatAnswer, choiceFeedback } = require('../subpackages/study/components/wrong-blind-card/view')
 const appendAnswerPatch = require('../subpackages/study/components/quiz-runner/question-answer-patch')
 const adapter = require('../subpackages/study/utils/question-runner-adapter')
 const lifecycle = require('../subpackages/study/wrong-detail/utils/wrong-detail-lifecycle')
@@ -42,6 +42,46 @@ function setQuestion(f, value, enabled = true) {
   Object.assign(f.c.data, { question: value, enabled })
   f.definition.observers['question, enabled'].call(f.c, value, enabled)
 }
+
+test('deliberate blind choices show green correct / red selected wrong without historical hints', () => {
+  for (const key of ['A', 'B']) {
+    const f = component('wrong-blind-card'), q = question(), before = structuredClone(q)
+    setQuestion(f, q)
+    const choose = value => f.c.chooseOption({ currentTarget: { dataset: { key: value, group: '' } } })
+    assert.equal(f.c.data.prompt._optionList[0].feedback, undefined)
+    choose(key)
+    assert.equal(f.c.data.prompt._optionList[0].feedback, 'correct')
+    assert.equal(f.c.data.prompt._optionList[1].feedback, key === 'B' ? 'wrong' : '')
+    assert.equal(f.c.data.isFlipped, false, 'feedback remains on the question face')
+    assert.equal(f.c.events.at(-1).detail.revealed, true)
+    const prompt = f.c.data.prompt
+    choose(key === 'A' ? 'B' : 'A')
+    assert.equal(f.c.data.prompt, prompt, 'an answered group is locked')
+    assert.deepEqual(q, before)
+    setQuestion(f, question(2))
+    assert.equal(f.c.data.prompt._optionList[0].feedback, undefined)
+    assert.equal(f.c.data.feedbackText, '')
+  }
+})
+
+test('blind feedback supports multiple choices, true/false and independent blank groups', () => {
+  const q = question()
+  q.question_type = 'multiple_choice'; q.answer = ['A', 'C']
+  q._optionList.push({ key: 'C', _text: '第三项' })
+  const feedback = choiceFeedback(q, buildPrompt(q), 'B', '')
+  assert.deepEqual(feedback.prompt._optionList.map(o => o.feedback), ['correct', 'wrong', 'correct'])
+  q.question_type = 'true_false'; q.answer = false
+  q._optionList = [{ key: 'A' }, { key: 'B' }]
+  assert.deepEqual(choiceFeedback(q, buildPrompt(q), 'A', '').prompt._optionList.map(o => o.feedback), ['wrong', 'correct'])
+  q.question_type = 'multi_blank_choice'; q.answer = { 1: 'B', 2: 'A' }
+  q._optionList = []; q._blankOptionGroups = [1, 2].map(id => ({ id, options: [{ key: 'A' }, { key: 'B' }] }))
+  const f = component('wrong-blind-card'); setQuestion(f, q)
+  for (const id of [1, 2]) f.c.chooseOption({ currentTarget: { dataset: { key: 'A', group: id } } })
+  assert.deepEqual(f.c.data.prompt._blankOptionGroups.map(g => g.options.map(o => o.feedback)), [['wrong', 'correct'], ['correct', '']])
+  assert.equal(choiceFeedback({ answer: null }, buildPrompt(question()), 'Z', ''), null)
+  const unknown = { ...question(), answer: null, _optionList: [{ key: 'A' }, { key: 'B' }] }
+  assert.equal(choiceFeedback(unknown, buildPrompt(unknown), 'A', ''), null)
+})
 
 test('blind prompt strips answer, history, recommendation and option correctness through the real runner', () => {
   const original = question(), prompt = buildPrompt(original), render = {}
@@ -299,6 +339,17 @@ if (process.argv[2]) {
       assert.equal(byClass(back, 'blind-answer').length, 1)
       assert.equal(nodes(back).some(node => node.tag === 'wx-slot'), true, 'review content mounts only after reveal')
     }
+    const f = component('wrong-blind-card'), q = question()
+    q.question_type = 'multi_blank_choice'; q.answer = { 1: 'A', 2: 'B' }
+    q._optionList = []; q._blankOptionGroups = [1, 2].map(id => ({ id, options: [{ key: 'A', _text: '甲' }, { key: 'B', _text: '乙' }] }))
+    setQuestion(f, q)
+    const before = byClass(render('subpackages/study/components/wrong-blind-card/index.wxml', f.c.data), 'blind-option')
+    assert.deepEqual(before.map(n => n.attr['data-group']), [1, 1, 2, 2], 'nested templates keep the outer blank id')
+    f.c.chooseOption({ currentTarget: { dataset: { key: before[0].attr['data-key'], group: before[0].attr['data-group'] } } })
+    const chosen = render('subpackages/study/components/wrong-blind-card/index.wxml', f.c.data)
+    assert.equal(byClass(chosen, 'is-correct').length, 1)
+    assert.equal(byClass(chosen, 'is-wrong').length, 0)
+    assert.equal(byClass(chosen, 'blind-option')[0].attr.ariaDisabled, true)
     const shell = render('components/recall-flip-card/index.wxml', { enabled: true, angle: 540 })
     assert.equal(byClass(shell, 'recall-stage')[0].attr.style, 'transform:rotateY(540deg);')
   })
