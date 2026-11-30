@@ -538,16 +538,23 @@ test('compiled sheet retains circular/one-page behavior, enabled grids, draft co
     for (const count of [5, 10, 20, 30]) {
       const settings = render({ ...base, subjectSheetVisible: false, settingsExpanded: true, selectedMode, count })
       const marks = byClass(settings, 'setting-check-icon')
-      assert.equal(marks.length, 2, 'only the selected mode and count receive a check')
+      assert.equal(marks.length, selectedMode === 'sequential' ? 1 : 2, 'automatic count has no manual check')
       assert.ok(marks.every(mark => mark.attr.src === '/assets/icons/mobile-controls/check.svg'))
       const activeMode = byClass(settings, 'mode-card').find(card => card.attr.class.split(/\s+/).includes('active'))
       const activeCount = byClass(settings, 'count-btn').find(card => card.attr.class.split(/\s+/).includes('active'))
       assert.equal(activeMode.attr['data-mode'], selectedMode)
-      assert.equal(Number(activeCount.attr['data-count']), count)
+      if (selectedMode !== 'sequential') assert.equal(Number(activeCount.attr['data-count']), count)
       assert.equal(byClass(activeMode, 'setting-check-icon').length, 1)
-      assert.equal(byClass(activeCount, 'setting-check-icon').length, 1)
+      if (selectedMode !== 'sequential') assert.equal(byClass(activeCount, 'setting-check-icon').length, 1)
       assert.equal(activeMode.attr.bindtap, 'chooseMode')
-      assert.equal(activeCount.attr.bindtap, 'setCount')
+      if (selectedMode !== 'sequential') assert.equal(activeCount.attr.bindtap, 'setCount')
+      else {
+        assert.equal(activeCount, undefined)
+        for (const button of byClass(settings, 'count-btn')) {
+          assert.equal(button.attr.bindtap, '')
+          assert.equal(button.attr.ariaDisabled, true)
+        }
+      }
       assert.equal(byClass(settings, 'hero-chevron-image').length, 2,
         'chapter mode starts from its diagnosis action instead of the generic hero button')
       assert.ok(byClass(settings, 'hero-chevron-image').every(icon => icon.attr.src === '/assets/icons/mobile-controls/chevron-right.svg'))

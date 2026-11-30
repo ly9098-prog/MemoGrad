@@ -40,15 +40,15 @@
 <view class="hero-metrics">
 <view class="hero-metric hero-metric-primary">
 <view class="hero-number-line">
-<text class="hero-number">{{countDisplay}}</text>
-<text class="hero-number-unit">题</text>
+<text class="hero-number">{{selectedMode === 'sequential' ? '自动' : countDisplay}}</text>
+<text class="hero-number-unit" wx:if="{{selectedMode !== 'sequential'}}">题</text>
 </view>
 <text class="hero-metric-label">本组题量</text>
 </view>
 <view class="hero-metric-divider"></view>
 <view class="hero-metric">
 <view class="hero-number-line hero-number-line-small">
-<text class="hero-number hero-number-small">{{estimatedMinutes}}</text>
+<text class="hero-number hero-number-small">{{selectedMode === 'sequential' ? '—' : estimatedMinutes}}</text>
 <text class="hero-number-unit">分钟</text>
 </view>
 <text class="hero-metric-label">预计完成时间</text>
@@ -114,24 +114,24 @@
 <view class="setting-block count-setting-block">
 <view class="setting-head">
 <text class="setting-title">题量选择</text>
-<text class="setting-desc">根据可用时间设定本组题量</text>
+<text class="setting-desc">{{selectedMode === 'sequential' ? '由章节诊断自动确定' : '根据可用时间设定本组题量'}}</text>
 </view>
-<view class="count-row">
-<view class="count-btn {{count===5 ? 'active' : ''}}" hover-class="option-pressed" bindtap="setCount" data-count="5">
+<view class="count-row {{selectedMode === 'sequential' ? 'count-row-disabled' : ''}}" aria-disabled="{{selectedMode === 'sequential'}}">
+<view class="count-btn {{selectedMode !== 'sequential' && count===5 ? 'active' : ''}}" hover-class="{{selectedMode === 'sequential' ? 'none' : 'option-pressed'}}" bindtap="{{selectedMode === 'sequential' ? '' : 'setCount'}}" aria-disabled="{{selectedMode === 'sequential'}}" data-count="5">
 <text class="count-main">5题</text><text class="count-time">约10分钟</text>
-<view class="option-check count-check" wx:if="{{count===5}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
+<view class="option-check count-check" wx:if="{{selectedMode !== 'sequential' && count===5}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
 </view>
-<view class="count-btn {{count===10 ? 'active' : ''}}" hover-class="option-pressed" bindtap="setCount" data-count="10">
+<view class="count-btn {{selectedMode !== 'sequential' && count===10 ? 'active' : ''}}" hover-class="{{selectedMode === 'sequential' ? 'none' : 'option-pressed'}}" bindtap="{{selectedMode === 'sequential' ? '' : 'setCount'}}" aria-disabled="{{selectedMode === 'sequential'}}" data-count="10">
 <text class="count-main">10题</text><text class="count-time">约20分钟</text>
-<view class="option-check count-check" wx:if="{{count===10}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
+<view class="option-check count-check" wx:if="{{selectedMode !== 'sequential' && count===10}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
 </view>
-<view class="count-btn {{count===20 ? 'active' : ''}}" hover-class="option-pressed" bindtap="setCount" data-count="20">
+<view class="count-btn {{selectedMode !== 'sequential' && count===20 ? 'active' : ''}}" hover-class="{{selectedMode === 'sequential' ? 'none' : 'option-pressed'}}" bindtap="{{selectedMode === 'sequential' ? '' : 'setCount'}}" aria-disabled="{{selectedMode === 'sequential'}}" data-count="20">
 <text class="count-main">20题</text><text class="count-time">约40分钟</text>
-<view class="option-check count-check" wx:if="{{count===20}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
+<view class="option-check count-check" wx:if="{{selectedMode !== 'sequential' && count===20}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
 </view>
-<view class="count-btn {{count===30 ? 'active' : ''}}" hover-class="option-pressed" bindtap="setCount" data-count="30">
+<view class="count-btn {{selectedMode !== 'sequential' && count===30 ? 'active' : ''}}" hover-class="{{selectedMode === 'sequential' ? 'none' : 'option-pressed'}}" bindtap="{{selectedMode === 'sequential' ? '' : 'setCount'}}" aria-disabled="{{selectedMode === 'sequential'}}" data-count="30">
 <text class="count-main">30题</text><text class="count-time">约60分钟</text>
-<view class="option-check count-check" wx:if="{{count===30}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
+<view class="option-check count-check" wx:if="{{selectedMode !== 'sequential' && count===30}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
 </view>
 </view>
 </view>
