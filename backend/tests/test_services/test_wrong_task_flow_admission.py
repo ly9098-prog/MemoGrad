@@ -14,6 +14,44 @@ from tests.test_features.test_wrong_question_batch import _add_user, _close_db, 
 
 
 @pytest.mark.asyncio
+async def test_recent_question_moves_into_rest_after_fourteen_days(monkeypatch):
+    engine, db, path = await _make_db()
+    clock = [datetime(2026, 11, 30, 3)]
+    created = clock[0] - timedelta(days=14)
+    monkeypatch.setattr(service, "utcnow", lambda: clock[0])
+    monkeypatch.setattr(service, "shanghai_today_boundaries", lambda: (clock[0], clock[0]))
+    monkeypatch.setattr(service, "load_question_kps", AsyncMock(return_value={}))
+    try:
+        await _add_user(db, 1)
+        db.add(Question(
+            id=1, subject_id=1, content={"text": "boundary"}, answer="A",
+            is_active=True, review_status="approved", current_version_id=900001,
+        ))
+        db.add(QuestionVersion(
+            id=900001, question_id=1, version=1,
+            content={"text": "boundary"}, answer="A", difficulty=3,
+        ))
+        db.add(WrongQuestion(
+            id=1, user_id=1, question_id=1, question_version_id=900001,
+            wrong_answer="B", review_count=1, mastered=False, is_active=True,
+            created_at=created, updated_at=created,
+        ))
+        await db.commit()
+        for advance, recent_total, rest_total in [(0, 1, 0), (1, 0, 1)]:
+            clock[0] += timedelta(seconds=advance)
+            flow = await service.get_task_flow(db, 1)
+            groups = {group["key"]: group for group in flow["groups"]}
+            assert groups["recent_added"]["total"] == recent_total
+            assert sum(groups[key]["total"] for key in ("today_due", "to_consolidate")) == rest_total
+            assert flow["summary"]["total_count"] == 1
+            queue = await service.get_navigation_ids(db, 1, group="rest")
+            assert queue == {"ids": [1] if rest_total else [], "total": rest_total}
+            assert [row["id"] for row in groups["to_consolidate"]["items"]] == queue["ids"]
+    finally:
+        await _close_db(engine, db, path)
+
+
+@pytest.mark.asyncio
 async def test_large_book_counts_all_rows_but_only_hydrates_group_previews(monkeypatch):
     engine, db, path = await _make_db()
     now = datetime(2026, 11, 19, 3)

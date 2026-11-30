@@ -50,7 +50,7 @@
         <view class="mw-item-body"><text class="mw-item-title">{{item.title}}</text><text class="mw-item-meta">{{item.subjectShort}} · {{item.meta}}</text></view>
         <view wx:if="{{!batchMode}}" class="mw-ring" style="{{item.ringStyle}}" aria-hidden="true"><view class="mw-ring-inner">{{item.mastery}}%</view></view>
       </view>
-      <view wx:if="{{!previewLists[activeTab].length}}" class="mw-empty"><text class="mw-empty-title">{{counts[activeTab] ? '当前预览暂无题目' : (activeTab === 'recent' ? '近 14 天没有新增错题' : (activeTab === 'mastered' ? '还没有已掌握的错题' : '其余错题已整理完'))}}</text><text class="mw-empty-desc">{{counts[activeTab] ? '可在全部错题中继续查看' : '可切换分类，继续复习'}}</text></view>
+      <view wx:if="{{!previewLists[activeTab].length}}" class="mw-empty"><text class="mw-empty-title">{{counts[activeTab] ? '当前预览暂无题目' : (activeTab === 'recent' ? '近 14 天没有新增错题' : (activeTab === 'mastered' ? '还没有已掌握的错题' : '暂无到期或待巩固错题'))}}</text><text class="mw-empty-desc">{{counts[activeTab] ? '可在全部错题中继续查看' : (activeTab === 'rest' ? '新增与高频错题已单独归类，可切换查看' : '可切换分类，继续复习')}}</text></view>
     </view>
     <button class="mw-queue-footer" bindtap="viewAll" hover-class="mw-pressed">查看全部错题<image class="mw-arrow" src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" /></button>
   </view>
