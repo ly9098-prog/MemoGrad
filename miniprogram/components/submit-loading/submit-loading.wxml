@@ -1,0 +1,7 @@
+<view wx:if="{{visible}}" class="submit-loading-mask" catchtap="noop">
+  <view class="submit-loading-card" aria-role="status" aria-live="polite" aria-label="{{label || title}}">
+    <view class="submit-loading-wave" aria-hidden="true"><view></view><view></view><view></view><view></view><view></view><view></view><view></view></view>
+    <text class="submit-loading-title">{{title}}</text>
+    <text class="submit-loading-desc">{{desc}}</text>
+  </view>
+</view>

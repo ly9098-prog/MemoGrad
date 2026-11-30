@@ -1,9 +1,7 @@
 const { readPayloadArrays, readDuration } = require('./payload-readers')
 const { getChinaDate } = require('../../../../utils/china-time')
-
 const ICON_ROOT = '/assets/icons/result-report/'
 const BADGE_ICONS = { first_learn: 'sparkles', streak_7: 'flame', streak_30: 'crown' }
-
 function nonNegative(value) {
   const number = Number(value)
   return Number.isFinite(number) ? Math.max(0, number) : 0
@@ -78,20 +76,22 @@ function buildReportView(data, source, now) {
   const items = buildReportItems(data.reviewItems, source)
   const trend = buildCapsuleTrend(data.trendData, data.reportTrendIndex)
   const badges = buildReportBadges(data.growth || {})
-  const visibleBadges = data.reportBadgesExpanded ? badges : badges.filter(badge => !badge.unlocked).slice(0, 4)
-  const submitted = nonNegative(data.correctCount) + nonNegative(data.wrongCount)
+  const primaryBadges = badges.filter(badge => !badge.unlocked).slice(0, 4)
+  const extraBadges = badges.filter(badge => !primaryBadges.some(primary => primary.key === badge.key))
+  const visibleBadges = data.reportBadgesExpanded ? primaryBadges.concat(extraBadges) : primaryBadges; const submitted = nonNegative(data.correctCount) + nonNegative(data.wrongCount)
   return {
     date: date.slice(5).replace('-', '/'),
     duration: clockText(duration), average: submitted > 0 && duration > 0 ? compactTime(duration / submitted) : '—',
     items, filteredItems: items.filter(item => data.questionFilter === 'all' || !data.questionFilter || item.status === data.questionFilter),
     distributionWidth: items.length > 12 ? items.length * 48 : 0,
     trendBars: trend.bars, selectedTrend: trend.selected,
-    badges, visibleBadges, hiddenBadgeCount: badges.length - visibleBadges.length,
+    badges, primaryBadges, extraBadges, visibleBadges,
+    hiddenBadgeCount: badges.length - primaryBadges.length, extraBadgesHeight: extraBadges.length ? Math.ceil(extraBadges.length / 2) * 168 + (Math.ceil(extraBadges.length / 2) - 1) * 20 : 0,
     totalExp: nonNegative((data.growth || {}).total_exp).toLocaleString('en-US'),
     compactExp: nonNegative((data.growth || {}).total_exp) >= 1000
       ? (nonNegative((data.growth || {}).total_exp) / 1000).toFixed(1).replace(/\.0$/, '') + 'k'
       : String(nonNegative((data.growth || {}).total_exp)),
-    selectedBadgeKey: visibleBadges.some(badge => badge.key === data.selectedBadgeKey) ? data.selectedBadgeKey : (visibleBadges[0] && visibleBadges[0].key) || '',
+    selectedBadgeKey: visibleBadges.some(badge => badge.key === data.selectedBadgeKey) ? data.selectedBadgeKey : (primaryBadges[0] && primaryBadges[0].key) || (visibleBadges[0] && visibleBadges[0].key) || '',
     total: nonNegative(data.totalCount), completed: submitted,
     title: data.guestMode ? '本组体验完成' : data.isReviewResult
       ? (data.reviewRemainingCount > 0 ? '本组复习完成' : (data.reviewSessionOnly ? '本次复习完成' : '今日复习完成'))

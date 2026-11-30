@@ -153,9 +153,15 @@
 </view>
 </view>
 <view wx:elif="{{phase === 'group-result'}}" class="page state-page">
-<view class="state-shell" aria-live="polite">
-<text class="state-title">{{resultContinuing ? (resultContinueError ? '下一组暂未加载' : '正在加载下一组…') : (resultOpenError ? '练习结果暂未打开' : '正在打开练习结果…')}}</text>
-<text class="state-desc" wx:if="{{resultOpenError}}">答题已提交，重试打开不会重复提交答案。</text>
+<submit-loading
+  visible="{{!resultContinueError && !resultOpenError}}"
+  title="{{resultContinuing ? '正在加载下一组' : '正在打开练习结果'}}"
+  desc="{{resultContinuing ? '本组作答已保存，正在准备下一组题目' : '答题已提交，正在生成成绩与复盘建议'}}"
+  label="{{resultContinuing ? '正在加载下一组，请稍候' : '正在打开练习结果，请稍候'}}"
+/>
+<view wx:if="{{resultContinueError || resultOpenError}}" class="state-shell" aria-live="polite">
+<text class="state-title">{{resultContinuing ? '下一组暂未加载' : '练习结果暂未打开'}}</text>
+<text class="state-desc">{{resultContinuing ? '本组作答已保存，重试不会重复提交答案。' : '答题已提交，重试打开不会重复提交答案。'}}</text>
 <button wx:if="{{resultContinueError}}" class="primary-action" bindtap="nextGroup">重试加载下一组</button>
 <button wx:elif="{{resultOpenError}}" class="primary-action" bindtap="retrySharedResult">重新打开结果</button>
 </view>

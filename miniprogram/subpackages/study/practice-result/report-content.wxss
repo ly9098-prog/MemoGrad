@@ -97,6 +97,8 @@ page { height: 100%; background: #FBFDFC; color: #0F172A; font-family: 'Report I
 .report-growth-level { padding: 4rpx 12rpx; border-radius: 5rpx; background: rgba(209,250,229,.9); color: #064E3B; font-family: 'Report JetBrains Mono', monospace; font-size: 19rpx; font-weight: 700; }
 .report-growth-exp { color: #047857; font: 700 20rpx 'Report JetBrains Mono', 'SFMono-Regular', monospace; }
 .report-badges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20rpx; margin-top: 24rpx; }
+.report-badges-extra { margin-top: 0; opacity: 0; transform: translateY(-8rpx); overflow: hidden; pointer-events: none; transition: max-height .32s cubic-bezier(.2,.8,.2,1), opacity .2s ease, transform .32s cubic-bezier(.2,.8,.2,1), margin-top .32s cubic-bezier(.2,.8,.2,1); }
+.report-badges-extra-open { margin-top: 20rpx; opacity: 1; transform: translateY(0); pointer-events: auto; }
 .report-scroll .report-badge { display: flex; align-items: center; gap: 20rpx; min-height: 156rpx; padding: 24rpx; border: 1rpx solid rgba(2,44,34,.12); border-radius: 24rpx; text-align: left; background: #FFFFFF; overflow: visible; }
 .report-scroll .report-badge-unlocked { background: #FFFFFF; }
 .report-scroll .report-badge-locked { background: rgba(249,250,251,.6); border-color: rgba(229,231,235,.8); }
@@ -136,8 +138,10 @@ page { height: 100%; background: #FBFDFC; color: #0F172A; font-family: 'Report I
   .report-nav-title { font-size: 17rpx; letter-spacing: 1rpx; }
   .report-nav .report-back { font-size: 24rpx; }
   .report-badges { gap: 14rpx; }
+  .report-badges-extra-open { margin-top: 14rpx; }
   .report-scroll .report-badge { gap: 14rpx; padding: 20rpx 16rpx; }
   .report-medal { flex-basis: 68rpx; height: 68rpx; }
   .report-medal-frame { width: 68rpx; height: 68rpx; }
   .report-medal-symbol { left: 20rpx; top: 20rpx; width: 28rpx; height: 28rpx; }
 }
+@media (prefers-reduced-motion: reduce) { .report-badges-extra { transition: none; } }

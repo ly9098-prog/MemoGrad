@@ -8,6 +8,7 @@
     "quiz-runner": "/subpackages/study/components/quiz-runner/quiz-runner",
     "submit-confirm": "/components/submit-confirm/submit-confirm",
     "premium-nav": "/components/premium-nav/premium-nav",
-    "root-back-guard": "/components/root-back-guard/index"
+    "root-back-guard": "/components/root-back-guard/index",
+    "submit-loading": "/components/submit-loading/submit-loading"
   }
 }

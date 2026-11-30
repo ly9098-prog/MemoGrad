@@ -600,9 +600,13 @@ test('growth shows at most four unfinished medals by default and can reveal the 
   page._syncReportView()
   assert.equal(page.data.report.visibleBadges.length, 4)
   assert.ok(page.data.report.visibleBadges.every(badge => !badge.unlocked))
+  assert.equal(page.data.report.primaryBadges.length, 4)
+  assert.equal(page.data.report.extraBadges.length, 3)
   assert.equal(page.data.report.hiddenBadgeCount, 3)
   page.toggleReportBadges()
   assert.equal(page.data.report.visibleBadges.length, 7)
+  assert.equal(page.data.report.visibleBadges[0].key, 'pending_0')
+  assert.ok(page.data.report.extraBadgesHeight >= 350)
   page.data.selectedBadgeKey = 'done'
   page.toggleReportBadges()
   assert.equal(page.data.report.selectedBadgeKey, 'pending_0')
@@ -610,6 +614,8 @@ test('growth shows at most four unfinished medals by default and can reveal the 
   page.data.growth.badges = [{ key: 'done', unlocked: true }]
   page._syncReportView()
   assert.equal(page.data.report.visibleBadges.length, 0)
+  assert.equal(page.data.report.primaryBadges.length, 0)
+  assert.equal(page.data.report.extraBadges.length, 1)
   assert.equal(page.data.report.hiddenBadgeCount, 1)
 })
 
