@@ -26,6 +26,13 @@ updates:
       - dependency-name: "typescript"
         update-types:
           - "version-update:semver-major"
+      # eslint-config-next 16.4.6 pins eslint-plugin-import / jsx-a11y / react,
+      # which still declare peer eslint ^9 only. An eslint 10 bump resolves to
+      # an invalid peer graph even though lint happens to run. Re-evaluate when
+      # the Next config ships plugin versions that accept eslint 10.
+      - dependency-name: "eslint"
+        update-types:
+          - "version-update:semver-major"
   - package-ecosystem: "npm"
     directory: "/miniprogram"
     schedule:
