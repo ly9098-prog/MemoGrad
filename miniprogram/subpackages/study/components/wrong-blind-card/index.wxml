@@ -18,8 +18,9 @@
 </block></block>
 <text wx:else class="blind-stem" user-select="{{true}}">{{prompt.content.text || prompt.content.stem || '题面暂时无法显示，请返回后重试。'}}</text>
 <image wx:for="{{prompt.images}}" wx:key="*this" class="blind-image" src="{{item}}" mode="widthFix" data-src="{{item}}" bindtap="previewImage" />
-<view class="blind-options" wx:if="{{prompt._optionList.length}}"><template is="blind-option" wx:for="{{prompt._optionList}}" wx:key="key" data="{{option: item}}" /></view>
-<view class="blind-options" wx:for="{{prompt._blankOptionGroups}}" wx:key="id"><text class="blind-blank-label">{{item.id}}</text><template is="blind-option" wx:for="{{item.options}}" wx:for-item="option" wx:key="key" data="{{option}}" /></view>
+<view class="blind-options" wx:if="{{prompt._optionList.length}}"><template is="blind-option" wx:for="{{prompt._optionList}}" wx:key="key" data="{{option: item, groupId: '', locked: answeredGroups['']}}" /></view>
+<view class="blind-options" wx:for="{{prompt._blankOptionGroups}}" wx:key="id"><text class="blind-blank-label">{{item.id}}</text><template is="blind-option" wx:for="{{item.options}}" wx:for-item="option" wx:key="key" data="{{option, groupId: item.id, locked: answeredGroups[item.id]}}" /></view>
+<text wx:if="{{feedbackText}}" class="blind-choice-feedback" aria-live="polite">{{feedbackText}}</text>
 </view>
 </scroll-view>
 <view class="blind-face-footer"><button class="blind-skip" bindtap="toggleCardFlip" disabled="{{isFlipped || switching}}" hover-class="blind-pressed">不会，直接看解析</button><button class="blind-flip" bindtap="toggleCardFlip" disabled="{{isFlipped || switching}}" aria-expanded="{{isFlipped}}" aria-label="翻面查看答案与解析" hover-class="blind-pressed"><image src="/assets/icons/wrong-detail/repeat.svg" aria-hidden="true" /><text>翻面</text></button></view>
@@ -44,9 +45,9 @@
 </view>
 
 <template name="blind-option">
-<view class="blind-option"><text class="blind-option-key">{{option.key}}</text><view class="blind-option-content">
+<view class="blind-option {{option.feedback ? 'is-' + option.feedback : ''}}" data-key="{{option.key}}" data-group="{{groupId}}" catchtap="chooseOption" aria-role="button" aria-disabled="{{locked}}" aria-label="{{option.key + '，' + option._text + (option.feedbackLabel ? '，' + option.feedbackLabel : '')}}"><text class="blind-option-key">{{option.key}}</text><view class="blind-option-content">
 <math-question wx:if="{{option._segments.length}}" segments="{{option._segments}}" />
 <mp-html wx:elif="{{option._needsRich}}" content="{{option._html}}" set-title="{{false}}" copy-link="{{false}}" />
 <text wx:else user-select="{{true}}">{{option._text}}</text>
-</view></view>
+<text wx:if="{{option.feedbackLabel}}" class="blind-option-result">{{option.feedbackLabel}}</text></view></view>
 </template>

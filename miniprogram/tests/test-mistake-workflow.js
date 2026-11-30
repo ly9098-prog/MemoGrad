@@ -15,11 +15,13 @@ const item = (id, extra = {}) => ({ id, question_id: id + 100, subject_id: 10,
 function component(groups = []) {
   let definition
   let timerId = 0
+  let now = 1000
   const timers = new Map()
   vm.runInNewContext(fs.readFileSync(path.join(directory, 'index.js'), 'utf8'), {
     Component: value => { definition = value }, require: request => require(path.join(directory, request)),
     setTimeout: callback => { timers.set(++timerId, callback); return timerId },
     clearTimeout: id => timers.delete(id),
+    Date: { now: () => now },
   })
   const events = []
   const instance = { ...definition.methods, data: { ...clone(definition.data), batchMode: false, launching: false },
@@ -29,6 +31,7 @@ function component(groups = []) {
   const update = next => definition.observers.groups.call(instance, next)
   update(groups)
   return { instance, events, update, timers,
+    time(value) { now = value },
     flushTimers() { for (const callback of [...timers.values()]) callback() },
     detach() { definition.lifetimes.detached.call(instance) },
     hide() { definition.pageLifetimes.hide.call(instance) },
@@ -38,6 +41,54 @@ function component(groups = []) {
 const step = (c, direction = 1) => c.stepHigh({ currentTarget: { dataset: { direction } } })
 const animationEnd = (c, name = 'mw-deck-arrive-next', role = 'current') => c.onDeckAnimationEnd({
   currentTarget: { dataset: { cardRole: role } }, detail: { animationName: name },
+})
+
+test('workflow gestures use left previous / right next, then suppress the synthetic tap', () => {
+  const { instance: c, events } = component([{ key: 'high', items: [item(1), item(2), item(3)] }])
+  const start = { clientX: 160, clientY: 80 }
+  for (const [dx, expected, direction] of [[-80, 3, 'prev'], [80, 1, 'next']]) {
+    c.onDeckTouchStart({ touches: [start] })
+    c.onDeckTouchEnd({ touches: [], changedTouches: [{ clientX: start.clientX + dx, clientY: 82 }] })
+    assert.equal(c.data.currentHigh.id, expected)
+    assert.equal(c.data.deckDirection, direction)
+    animationEnd(c)
+    const count = events.length
+    c.selectQuestion({ currentTarget: { dataset: { deck: true, id: expected } } })
+    assert.equal(events.length, count)
+  }
+})
+
+test('vertical scrolling, short drags, pinch, cancellation and busy decks never switch', () => {
+  for (const mode of ['vertical', 'short', 'pinch', 'cancel', 'launching', 'turning', 'single']) {
+    const { instance: c } = component([{ key: 'high', items: mode === 'single' ? [item(1)] : [item(1), item(2)] }])
+    if (mode === 'launching') c.data.launching = true
+    if (mode === 'turning') c.data.deckTurning = true
+    c.onDeckTouchStart({ touches: [{ clientX: 150, clientY: 80 }] })
+    if (mode === 'vertical') c.onDeckTouchMove({ touches: [{ clientX: 150, clientY: 130 }] })
+    if (mode === 'pinch') c.onDeckTouchMove({ touches: [{}, {}] })
+    if (mode === 'cancel') c.onDeckTouchCancel()
+    c.onDeckTouchEnd({ touches: [], changedTouches: [{ clientX: mode === 'short' ? 175 : 230, clientY: 80 }] })
+    assert.equal(c.data.currentHigh.id, 1, mode)
+  }
+})
+
+test('held scrolls and pinches stay tap-suppressed through their final finger release', () => {
+  for (const mode of ['scroll', 'pinch']) {
+    const f = component([{ key: 'high', items: [item(1), item(2)] }]), c = f.instance
+    const finger = { clientX: 150, clientY: 80 }
+    c.onDeckTouchStart({ touches: [finger] })
+    c.onDeckTouchMove({ touches: mode === 'pinch' ? [finger, finger] : [{ clientX: 150, clientY: 180 }] })
+    f.time(3000)
+    if (mode === 'pinch') c.onDeckTouchEnd({ touches: [finger], changedTouches: [finger] })
+    f.time(4000)
+    c.onDeckTouchEnd({ touches: [], changedTouches: [finger] })
+    const count = f.events.length
+    c.selectQuestion({ currentTarget: { dataset: { deck: true, id: 1 } } }); c.practiceCurrent()
+    assert.equal(f.events.length, count)
+    assert.equal(c.data.currentHigh.id, 1)
+    f.time(4501); c.practiceCurrent()
+    assert.equal(f.events.at(-1)[0], 'practice')
+  }
 })
 
 function practiceFixture() {
@@ -106,11 +157,11 @@ test('deck cycles in both directions, retains its current id across refresh and 
   assert.equal(c.data.highIndex, 0)
 })
 
-test('quiet deck motion commits once and rejects rapid taps without duplicating a question', () => {
+test('layered deck commits once and rejects input while its outgoing face departs', () => {
   const { instance: c, events } = component([{ key: 'high', items: [item(1), item(2), item(3)] }])
   step(c)
   assert.equal(c.data.deckDirection, 'next')
-  assert.equal(c.data.departingHigh, undefined)
+  assert.equal(c.data.departingHigh.id, 1)
   assert.equal(c.data.currentHigh.id, 2)
   assert.equal(c.data.deckTurning, true)
   assert.equal(c.getVisibleIds()[0], '2')
@@ -125,7 +176,7 @@ test('quiet deck motion commits once and rejects rapid taps without duplicating 
   assert.equal(c.data.deckTurning, true)
   animationEnd(c)
   assert.equal(c.data.deckTurning, false)
-  assert.equal(c.data.departingHigh, undefined)
+  assert.equal(c.data.departingHigh, null)
   c.practiceCurrent()
   assert.equal(events.at(-1)[1].item.question_id, 102)
   step(c, -1)
@@ -153,7 +204,7 @@ test('refresh, page hide and detachment discard transient animation work', () =>
   f.update([{ ...group, items: [item(3), item(2)] }])
   assert.equal(c.data.currentHigh.id, 2)
   assert.equal(c.data.highIndex, 1)
-  assert.equal(c.data.departingHigh, undefined)
+  assert.equal(c.data.departingHigh, null)
   assert.equal(c.data.deckTurning, false)
   assert.equal(f.timers.size, 0)
   step(c)
@@ -342,15 +393,19 @@ if (process.argv[2]) {
     assert.equal(text(empty.find(n => hasClass(n, 'overview-rate'))), '0.0%')
     assert.equal(empty.some(n => hasClass(n, 'insight-card')), false)
   })
-  test('native card template renders only the committed identity without an outgoing duplicate', () => {
+  test('native card renders an inert outgoing face only during its transition', () => {
     const { instance: c } = component([{ key: 'high', items: [item(1), item(2)] }])
     step(c)
     const all = nodes(render(c.data))
     const cards = all.filter(n => hasClass(n, 'mw-deck-front'))
-    assert.equal(cards.length, 1)
-    assert.equal(all.some(n => hasClass(n, 'mw-deck-depart')), false)
+    assert.equal(cards.length, 2)
+    const departing = all.find(n => hasClass(n, 'mw-deck-depart'))
+    assert.equal(departing.attr.ariaHidden, 'true')
+    assert.equal(nodes(departing).find(n => hasClass(n, 'mw-deck-question')).attr['data-id'], 1)
     assert.equal(nodes(cards[0]).find(n => hasClass(n, 'mw-deck-question')).attr['data-id'], 2)
     for (const arrow of all.filter(n => hasClass(n, 'mw-step-btn'))) assert.equal(arrow.attr.hoverClass, 'none')
+    animationEnd(c)
+    assert.equal(nodes(render(c.data)).filter(n => hasClass(n, 'mw-deck-front')).length, 1)
   })
   test('native queues render cached previews and a sliding pill without leaking hidden question ids', () => {
     const { instance: c } = component([{ key: 'high', items: [item(1)] },

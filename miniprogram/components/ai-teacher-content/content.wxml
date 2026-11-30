@@ -2,11 +2,14 @@
 <view class="teacher-content {{comfortable ? 'is-comfortable' : ''}}">
 <view wx:if="{{teacherResult.summary}}" class="teacher-summary-card">
 <text class="teacher-summary-label">{{teacherResult.fromFallback ? '生成状态' : '先看结论'}}</text>
-<text class="teacher-summary" user-select="true">{{teacherResult.summary}}</text>
+<mp-html wx:if="{{teacherResult.summaryRich.needsRich}}" class="teacher-summary teacher-math" content="{{teacherResult.summaryRich.html}}" set-title="{{false}}" copy-link="{{false}}" /><text wx:else class="teacher-summary" user-select="true">{{teacherResult.summary}}</text>
 </view>
 <view wx:for="{{teacherResult.sections}}" wx:key="key" class="teacher-result-section">
-<view class="teacher-section-head"><view class="teacher-section-rule" aria-hidden="true"></view><text class="teacher-result-heading">{{item.heading}}</text></view>
-<view class="teacher-point-list">
+<view class="teacher-section-head"><view class="teacher-section-rule" aria-hidden="true"></view><mp-html wx:if="{{item.headingRich.needsRich}}" class="teacher-result-heading teacher-math" content="{{item.headingRich.html}}" set-title="{{false}}" copy-link="{{false}}" /><text wx:else class="teacher-result-heading">{{item.heading}}</text></view>
+<view wx:if="{{item.richPoints}}" class="teacher-point-list">
+<view wx:for="{{item.richPoints}}" wx:for-item="point" wx:key="key" class="teacher-result-point"><view class="teacher-point-dot" aria-hidden="true"></view><mp-html wx:if="{{point.needsRich}}" class="teacher-point-text teacher-math" content="{{point.html}}" set-title="{{false}}" copy-link="{{false}}" /><text wx:else class="teacher-point-text" user-select="true">{{point.text}}</text></view>
+</view>
+<view wx:else class="teacher-point-list">
 <view wx:for="{{item.points}}" wx:for-item="point" wx:key="*this" class="teacher-result-point">
 <view class="teacher-point-dot" aria-hidden="true"></view><text class="teacher-point-text" user-select="true">{{point}}</text>
 </view>
@@ -15,28 +18,28 @@
 <view wx:if="{{teacherResult.knowledgePoints.length}}" class="teacher-result-section">
 <view class="teacher-section-head"><view class="teacher-section-rule" aria-hidden="true"></view><text class="teacher-result-heading">知识点串联</text></view>
 <view wx:for="{{teacherResult.knowledgePoints}}" wx:key="key" class="teacher-kp-row">
-<text class="teacher-kp-name">{{item.name}}</text>
+<mp-html wx:if="{{item.nameRich.needsRich}}" class="teacher-kp-name teacher-math" content="{{item.nameRich.html}}" set-title="{{false}}" copy-link="{{false}}" /><text wx:else class="teacher-kp-name">{{item.name}}</text>
 <view wx:if="{{item.relationItems.length}}" class="teacher-kp-relations">
 <view wx:for="{{item.relationItems}}" wx:for-item="relation" wx:key="key" class="teacher-kp-relation-chip">
 <text class="teacher-kp-relation-label">{{relation.label}}</text>
-<text class="teacher-kp-relation-value">{{relation.value}}</text>
+<mp-html wx:if="{{relation.valueRich.needsRich}}" class="teacher-kp-relation-value teacher-math" content="{{relation.valueRich.html}}" set-title="{{false}}" copy-link="{{false}}" /><text wx:else class="teacher-kp-relation-value">{{relation.value}}</text>
 </view>
 </view>
-<text wx:if="{{item.relationText || (!item.relationItems.length && item.relation)}}" class="teacher-kp-relation">{{item.relationText || item.relation}}</text>
+<mp-html wx:if="{{item.relationRich.needsRich && (item.relationText || !item.relationItems.length)}}" class="teacher-kp-relation teacher-math" content="{{item.relationRich.html}}" set-title="{{false}}" copy-link="{{false}}" /><text wx:elif="{{item.relationText || (!item.relationItems.length && item.relation)}}" class="teacher-kp-relation">{{item.relationText || item.relation}}</text>
 <view wx:if="{{item.masteryText || item.learningHint || item.masteryHint}}" class="teacher-kp-learning">
 <text wx:if="{{item.masteryText}}" class="teacher-kp-mastery">{{item.masteryText}}</text>
-<text wx:if="{{item.learningHint || item.masteryHint}}" class="teacher-kp-hint">{{item.learningHint || item.masteryHint}}</text>
+<mp-html wx:if="{{item.hintRich.needsRich}}" class="teacher-kp-hint teacher-math" content="{{item.hintRich.html}}" set-title="{{false}}" copy-link="{{false}}" /><text wx:elif="{{item.learningHint || item.masteryHint}}" class="teacher-kp-hint">{{item.learningHint || item.masteryHint}}</text>
 </view>
 </view>
 </view>
 <view wx:if="{{teacherResult.practiceQuestion}}" class="teacher-result-section">
 <view class="teacher-section-head"><view class="teacher-section-rule" aria-hidden="true"></view><text class="teacher-result-heading">立即检验</text></view>
-<text class="teacher-practice-stem" user-select="true">{{teacherResult.practiceQuestion.stem}}</text>
+<mp-html wx:if="{{teacherResult.practiceQuestion.stemRich.needsRich}}" class="teacher-practice-stem teacher-math" content="{{teacherResult.practiceQuestion.stemRich.html}}" set-title="{{false}}" copy-link="{{false}}" /><text wx:else class="teacher-practice-stem" user-select="true">{{teacherResult.practiceQuestion.stem}}</text>
 <view wx:for="{{teacherResult.practiceQuestion.options}}" wx:key="key" class="teacher-practice-option">
-<text class="teacher-practice-key">{{item.key}}</text><text user-select="true" class="teacher-practice-option-text">{{item.text}}</text>
+<text class="teacher-practice-key">{{item.key}}</text><mp-html wx:if="{{item.textRich.needsRich}}" class="teacher-practice-option-text teacher-math" content="{{item.textRich.html}}" set-title="{{false}}" copy-link="{{false}}" /><text wx:else user-select="true" class="teacher-practice-option-text">{{item.text}}</text>
 </view>
-<view class="teacher-practice-answer-row"><text class="teacher-practice-answer-label">答案</text><text class="teacher-practice-answer">{{teacherResult.practiceQuestion.answer}}</text></view>
-<text wx:if="{{teacherResult.practiceQuestion.analysis}}" class="teacher-practice-analysis" user-select="true">{{teacherResult.practiceQuestion.analysis}}</text>
+<view class="teacher-practice-answer-row"><text class="teacher-practice-answer-label">答案</text><mp-html wx:if="{{teacherResult.practiceQuestion.answerRich.needsRich}}" class="teacher-practice-answer teacher-math" content="{{teacherResult.practiceQuestion.answerRich.html}}" set-title="{{false}}" copy-link="{{false}}" /><text wx:else class="teacher-practice-answer">{{teacherResult.practiceQuestion.answer}}</text></view>
+<mp-html wx:if="{{teacherResult.practiceQuestion.analysisRich.needsRich}}" class="teacher-practice-analysis teacher-math" content="{{teacherResult.practiceQuestion.analysisRich.html}}" set-title="{{false}}" copy-link="{{false}}" /><text wx:elif="{{teacherResult.practiceQuestion.analysis}}" class="teacher-practice-analysis" user-select="true">{{teacherResult.practiceQuestion.analysis}}</text>
 </view>
 <text wx:if="{{!teacherResult.fromFallback}}" class="teacher-footnote">{{generatedNote}}</text>
 </view>

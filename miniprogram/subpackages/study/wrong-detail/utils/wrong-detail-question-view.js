@@ -6,6 +6,7 @@ opts = { A: '正确', B: '错误' }
 }
 const optionKeys = opts ? Object.keys(opts) : []
 var renderCfg = { enableMathImage: false, DEV: config.DEV }
+if (!safeMode) renderCfg.PREFER_MATH = true
 if (safeMode) renderCfg.SAFE_MODE = true
 const _renderModel = buildRenderModel(wq, opts, renderCfg)
 const _optionList = adapter.buildOptionListReadonly(wq, opts, optionKeys, wq.answer, wq.wrong_answer)

@@ -30,11 +30,17 @@ if (!text) return false
 var source = String(text)
 return /\\\([\s\S]*?\\\)/.test(source) || /\\\[[\s\S]*?\\\]/.test(source)
 }
+function _escapeMathHtml(text) {
+return String(text).replace(/&(?!(?:amp|lt|gt|quot|apos|nbsp|#\d+|#x[\da-f]+);)/gi, '&amp;')
+.replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
 function _textToHtml(text) {
 if (!text) return ''
 var parts = _normalizeLatexDelimiters(text).split(/(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)/)
 var out = parts.map(function (part, i) {
-if (i % 2 === 1) return part.replace(/\\(n|t|r)(?![a-zA-Z])/g, ' ')
+// mp-html decodes entities before its LaTeX hook. Escape formula bodies too:
+// a comparison such as a<b must not become an HTML tag before KaTeX sees it.
+if (i % 2 === 1) return _escapeMathHtml(part.replace(/\\(n|t|r)(?![a-zA-Z])/g, ' '))
 return _formatHtmlTextSegment(part)
 })
 return '<p>' + out.join('') + '</p>'
@@ -171,6 +177,7 @@ return [{ name: 'p', attrs: {}, children: children }]
 module.exports = {
   _formatHtmlTextSegment,
   _textToHtml,
+  _escapeMathHtml,
   _normalizeLatexDelimiters,
   _hasLatexDelimiters,
   _toCanonicalForm,
