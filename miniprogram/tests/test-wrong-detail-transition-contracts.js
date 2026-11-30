@@ -122,6 +122,23 @@ test('cancelling a blind landing releases its timer without a stale view update'
   assert.equal(page.data.contentTransitionClass, '')
 })
 
+test('a queued callback from a cancelled landing cannot unlock the next navigation', () => {
+  const f = fixture(), { page } = f
+  page._finishContentSwitchTransition('left')
+  const staleCallback = f.timers.get(page._contentTransitionTimer).fn
+  page._cancelContentSwitchTransition()
+  page._switching = true
+  page._armSwitchWatchdog(5000)
+  const watchdog = page._switchWatchdogTimer
+  page._beginContentSwitchTransition('right')
+  const count = f.patches.length
+  staleCallback()
+  assert.equal(page._switching, true)
+  assert.equal(page._switchWatchdogTimer, watchdog)
+  assert.equal(page.data.contentTransitionClass, 'content-slide-out-right')
+  assert.equal(f.patches.length, count)
+})
+
 test('incoming animation keeps lock until timer and invokes current clear method', () => {
   const f = fixture(), { page } = f
   page._switching = true
@@ -171,6 +188,19 @@ test('watchdog replacement uses default and callback sees current reset method',
   f.fire(second)
   assert.equal(page._switchWatchdogTimer, null)
   assert.equal(f.calls.at(-1)[0], 'current-reset')
+})
+
+test('a replaced watchdog cannot reset the current navigation', () => {
+  const f = fixture(), { page } = f
+  page._armSwitchWatchdog(40)
+  const staleCallback = f.timers.get(page._switchWatchdogTimer).fn
+  page._armSwitchWatchdog(5000)
+  const current = page._switchWatchdogTimer
+  const sequence = page._navigationSeq
+  staleCallback()
+  assert.equal(page._switchWatchdogTimer, current)
+  assert.equal(page._navigationSeq, sequence)
+  assert.deepEqual(f.calls, [])
 })
 
 test('forced reset invalidates navigation and clears all switch timers', () => {

@@ -1,4 +1,4 @@
-<view class="detail-layout {{blind ? 'is-blind' : ''}}">
+<view class="detail-layout {{blind ? 'is-blind' : ''}}" style="--detail-nav-height:{{navHeight}}px;">
   <view class="detail-content {{blind ? '' : contentTransitionClass}}">
     <view wx:if="{{!blind}}" class="detail-heading">
       <text class="detail-title">{{heading.title}}</text>

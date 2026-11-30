@@ -34,12 +34,14 @@ if (page._contentTransitionTimer) clearTimeout(page._contentTransitionTimer)
 page._contentTransitionStartedAt = 0
 page._contentTransitionDirection = ''
 page.setData({ contentTransitionClass: inClass })
-page._contentTransitionTimer = setTimeout(() => {
+const timer = setTimeout(() => {
+if (page._contentTransitionTimer !== timer) return
 page._contentTransitionTimer = null
 page._switching = false
 page._clearSwitchWatchdog()
 if (page._alive) page.setData({ contentTransitionClass: '', questionSwitching: false })
 }, page.data.blindTestMode ? 250 : QUESTION_SWITCH_IN_MS)
+page._contentTransitionTimer = timer
 }
 
 function _cancelContentSwitchTransition(page) {
@@ -56,11 +58,13 @@ function _armSwitchWatchdog(page, ms, { QUESTION_SWITCH_WATCHDOG_MS }) {
 page._clearSwitchWatchdog()
 var duration = Number(ms) > 0 ? Number(ms) : QUESTION_SWITCH_WATCHDOG_MS
 var self = page
-page._switchWatchdogTimer = setTimeout(function() {
+const timer = setTimeout(function() {
+if (self._switchWatchdogTimer !== timer) return
 self._switchWatchdogTimer = null
 console.warn('[wrong-detail] 切题锁看门狗触发，强制复位')
 self._forceResetSwitchLock()
 }, duration)
+page._switchWatchdogTimer = timer
 }
 
 function _clearSwitchWatchdog(page) {

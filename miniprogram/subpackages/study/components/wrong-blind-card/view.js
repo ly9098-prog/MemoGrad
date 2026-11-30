@@ -10,6 +10,7 @@ function pick(source, keys) {
 }
 function promptOption(option) {
   var result = pick(option, ['key', '_text', '_segments', '_html', '_needsRich'])
+  // Preserve adapter inputs for image/math options when blank groups are enriched.
   result.text = option._text || ''
   result.segments = option._segments || null
   return result
@@ -30,7 +31,6 @@ function buildPrompt(question) {
   prompt._blankOptionGroups = (question._blankOptionGroups || []).map(function (group) {
     return { id: group.id, options: (group.options || []).map(promptOption) }
   })
-  prompt._hasBlankOptionGroups = prompt._blankOptionGroups.length > 0
   return prompt
 }
 function formatAnswer(answer) {
@@ -48,7 +48,8 @@ function choiceFeedback(question, prompt, key, groupId) {
   if (!options || !options.some(option => option.key === key)) return null
   const original = groupId ? ((question._blankOptionGroups || []).find(group => String(group.id) === String(groupId)) || {}).options : question._optionList
   const answer = groupId ? answers.normalizeBlankAnswer(question.answer, groups.map(group => group.id))[groupId] : question.answer
-  const standard = answers.isTrueFalseType(question.question_type) ? [answers.normalizeTrueFalseAnswer(answer)] : answers.normalizeChoiceAnswer(answer)
+  const standard = groupId ? answers.normalizeSlotValue(answer).split(',')
+    : answers.isTrueFalseType(question.question_type) ? [answers.normalizeTrueFalseAnswer(answer)] : answers.normalizeChoiceAnswer(answer)
   const correct = options.filter(option => {
     const source = (original || []).find(item => item.key === option.key)
     return source && source._isCorrect === true || standard.includes(option.key)
