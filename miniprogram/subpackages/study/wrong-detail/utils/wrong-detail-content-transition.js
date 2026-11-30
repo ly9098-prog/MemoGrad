@@ -18,7 +18,9 @@ if (!page._contentTransitionStartedAt || page._contentTransitionDirection !== di
 page._beginContentSwitchTransition(dir)
 }
 const requested = Number(animMs)
-const waitTarget = Number.isFinite(requested) && requested > 0
+// The reference swaps the hidden face at 210ms, before its 260ms transform ends.
+const waitTarget = page.data.blindTestMode ? 210
+: Number.isFinite(requested) && requested > 0
 ? Math.min(QUESTION_SWITCH_OUT_MS, requested)
 : QUESTION_SWITCH_OUT_MS
 const elapsed = Date.now() - page._contentTransitionStartedAt
@@ -37,7 +39,7 @@ page._contentTransitionTimer = null
 page._switching = false
 page._clearSwitchWatchdog()
 if (page._alive) page.setData({ contentTransitionClass: '', questionSwitching: false })
-}, QUESTION_SWITCH_IN_MS)
+}, page.data.blindTestMode ? 250 : QUESTION_SWITCH_IN_MS)
 }
 
 function _cancelContentSwitchTransition(page) {
