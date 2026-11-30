@@ -1,10 +1,10 @@
 const { questionHeading } = require('../../utils/question-heading')
 const swipe = require('./swipe')
+const { getNavigationMetrics } = require('../../../../utils/navigation')
 Component({
   options: { multipleSlots: true },
   properties: {
     question: { type: Object, value: null },
-    subject: { type: String, value: '' },
     diagnosis: { type: Object, value: null },
     mastered: { type: Boolean, value: false },
     blind: { type: Boolean, value: false },
@@ -16,12 +16,14 @@ Component({
   },
   data: {
     heading: { title: '', typeLabel: '' }, activeTab: 'question', visitedTabs: { question: true }, pendingTab: '',
-    blindDots: [],
+    blindDots: [], navHeight: 88,
     tabs: [{ key: 'review', label: '复盘', icon: '/assets/icons/home-actions/sparkles.svg' },
       { key: 'question', label: '原题', icon: '/assets/icons/wrong-detail/file-text.svg' },
       { key: 'ask', label: '追问', icon: '/assets/icons/wrong-detail/message-square.svg' }],
   },
+  pageLifetimes: { resize() { this.measureNavigation() } },
   lifetimes: {
+    attached() { this.measureNavigation() },
     detached() { this._tabSwitchSeq = (this._tabSwitchSeq || 0) + 1; this._questionSwipe = null },
   },
   observers: {
@@ -47,6 +49,7 @@ Component({
     },
   },
   methods: {
+    measureNavigation() { this.setData({ navHeight: getNavigationMetrics().navHeight }) },
     switchTab(event) {
       this._questionSwipe = null
       const key = event.currentTarget.dataset.tab

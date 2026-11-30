@@ -11,9 +11,13 @@ function layout(platform = {}) {
   const filename = path.resolve(__dirname, '../subpackages/study/components/wrong-detail-layout/index.js')
   let definition
   const scrolls = []
+  const wx = { pageScrollTo(value) { scrolls.push(value) }, ...platform }
+  const navigation = { exports: {} }
+  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../utils/navigation.js'), 'utf8'), { module: navigation, wx })
+  const nativeRequire = createRequire(filename)
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
-    Component(value) { definition = value }, require: createRequire(filename),
-    wx: { pageScrollTo(value) { scrolls.push(value) }, ...platform },
+    Component(value) { definition = value },
+    require: request => request === '../../../../utils/navigation' ? navigation.exports : nativeRequire(request), wx,
   }, { filename })
   const c = { ...definition.methods, data: structuredClone(definition.data), events: [],
     setData(value, callback) { Object.assign(this.data, value); if (callback) callback() },
@@ -23,6 +27,18 @@ function layout(platform = {}) {
     c.data.question = value; definition.observers.question.call(c, value)
   } }
 }
+
+test('detail layout measures the same live navigation height on attach and resize', () => {
+  let status = 44
+  const f = layout({ getWindowInfo: () => ({ statusBarHeight: status, windowWidth: 393 }),
+    getMenuButtonBoundingClientRect: () => ({ top: status + 6, height: 32 }) })
+  f.definition.lifetimes.attached.call(f.c)
+  assert.equal(f.c.data.navHeight, 88)
+  status = 59
+  f.definition.pageLifetimes.resize.call(f.c)
+  assert.equal(f.c.data.navHeight, 103)
+  assert.equal(f.c.data.activeTab, 'question')
+})
 
 test('heading uses recorded knowledge metadata, rejects malformed values and does not invent a topic', () => {
   assert.equal(questionHeading({ knowledge_points: [{ name: '补码与规格化' }], question_type: 'multiple_choice' }).title, '补码与规格化')

@@ -2,7 +2,7 @@
 @import "../code-block/code-block.wxss";
 :host{display:block;min-width:0}
 .blind-card{max-width:382px;margin:0 20px 0 14px;color:#1F2924}
-.blind-stage{position:relative;isolation:isolate;height:min(520px,calc(100vh - 216px - env(safe-area-inset-bottom)));min-height:360px}
+.blind-stage{position:relative;isolation:isolate;height:min(520px,calc(100vh - var(--detail-nav-height,88px) - 128px - env(safe-area-inset-bottom)));min-height:0}
 .blind-main-card{position:relative;z-index:3;height:100%}
 .blind-peek{position:absolute;inset:0;border:1px solid #CCE2D4;border-radius:22px;pointer-events:none;box-sizing:border-box;transition:transform .32s cubic-bezier(.22,1,.36,1),opacity .28s ease}
 .blind-peek-back{z-index:0;background:#E6F2EB;transform:translate(16px,-16px) scale(.95);opacity:.88}
