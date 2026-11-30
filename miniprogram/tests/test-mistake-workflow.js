@@ -51,14 +51,16 @@ test('detail scope follows the clicked category while bulk selection stays visib
     { key: 'today_due', total: 8, items: [item(8)] },
   ])
   assert.equal(c.getNavigationGroup(2), 'high_frequency')
+  c.switchTab({ currentTarget: { dataset: { tab: 'recent' } } })
   assert.equal(c.getNavigationGroup(4), 'recent_added')
   assert.deepEqual(clone(c.getVisibleIds()), ['1', '4', '5', '6'])
   c.data.activeTab = 'mastered'
   assert.equal(c.getNavigationGroup(7), 'mastered')
   assert.equal(c.getNavigationGroup(4), '')
   assert.deepEqual(clone(c.getVisibleIds()), ['1', '7'])
-  c.data.activeTab = 'rest'
-  assert.equal(c.getNavigationGroup(8), 'rest')
+  c.switchTab({ currentTarget: { dataset: { tab: 'rest' } } })
+  assert.equal(c.data.activeTab, 'mastered')
+  assert.equal(c.getNavigationGroup(8), '')
   assert.equal(c.getNavigationGroup(999), '')
 })
 
@@ -127,7 +129,7 @@ function practiceFixture() {
   return { page, api, platform, calls, ports: { requestClient: api, getPlatform: () => platform } }
 }
 
-test('server and local buckets share three queues, preserving due priority and server totals', () => {
+test('server and local buckets expose only high, recent and mastered with server totals', () => {
   const groups = [
     { key: 'high_frequency', total: 8, items: [item(1)] },
     { key: 'recent_added', total: 36, items: [item(2)] },
@@ -137,9 +139,8 @@ test('server and local buckets share three queues, preserving due priority and s
   ]
   const before = clone(groups)
   const result = buildWorkflow(groups)
-  assert.deepEqual(result.counts, { high: 8, recent: 36, mastered: 250, rest: 282 })
-  assert.deepEqual(result.lists.rest.map(row => row.id), [4, 5])
-  assert.match(result.lists.rest[0].meta, /今天到期/)
+  assert.deepEqual(result.counts, { high: 8, recent: 36, mastered: 250 })
+  assert.deepEqual(Object.keys(result.lists), ['high', 'recent', 'mastered'])
   assert.equal(result.lists.high[0].subjectShort, '计组')
   assert.deepEqual(groups, before)
   const local = buildWorkflow(groups.map((group, i) => ({ ...group, key: ['high', 'recent', 'mastered', 'today', 'waiting'][i] })))
@@ -157,25 +158,22 @@ test('mastery geometry clamps bad values, keeps real zero and uses three thresho
   assert.match(result[2].ringStyle, /#2E8B57 100%/)
 })
 
-test('rest updates from zero to both due and consolidation totals without retaining an empty queue', () => {
-  const groups = [
-    { key: 'high_frequency', total: 4, items: [item(1)] },
-    { key: 'recent_added', total: 28, items: [item(2)] },
-    { key: 'mastered', total: 265, items: [item(3)] },
-  ]
-  const { instance: c, update } = component(groups)
-  c.switchTab({ currentTarget: { dataset: { tab: 'rest' } } })
-  assert.equal(c.data.counts.rest, 0)
-  assert.deepEqual(clone(c.data.previewLists.rest), [])
-  update([...groups,
+test('tabs are high, recent and mastered; high previews deduplicate the visible deck card', () => {
+  const { instance: c } = component([
+    { key: 'high_frequency', total: 40, items: [item(1), item(2), item(3)] },
     { key: 'today_due', total: 7, items: [item(4)] },
     { key: 'to_consolidate', total: 13, items: [item(5)] },
   ])
-  assert.equal(c.data.activeTab, 'rest')
-  assert.equal(c.data.counts.rest, 20)
-  assert.deepEqual(clone(c.data.previewLists.rest).map(row => row.id), [4, 5])
-  assert.equal(c.getNavigationGroup(4), 'rest')
-  assert.equal(c.getNavigationGroup(5), 'rest')
+  assert.deepEqual(clone(c.data.tabs), [
+    { key: 'high', label: '高频' }, { key: 'recent', label: '新增' }, { key: 'mastered', label: '已掌握' },
+  ])
+  assert.equal(c.data.activeTab, 'high')
+  assert.equal(c.data.counts.high, 40)
+  assert.deepEqual(clone(c.getVisibleIds()), ['1', '2', '3'])
+  assert.equal(c.getNavigationGroup(2), 'high_frequency')
+  assert.equal(c.getNavigationGroup(4), '')
+  assert.equal(c.getNavigationGroup(5), '')
+  assert.equal('rest' in c.data.previewLists, false)
 })
 
 test('deck cycles in both directions, retains its current id across refresh and resets safely', () => {
@@ -263,6 +261,7 @@ test('tabs preview three rows and report only actually visible ids for batch sel
     { key: 'recent', items: [item(3), item(4), item(5), item(6)] },
     { key: 'mastered', items: [item(7)] },
   ])
+  c.switchTab({ currentTarget: { dataset: { tab: 'recent' } } })
   assert.deepEqual(clone(c.getVisibleIds()), ['1', '3', '4', '5'])
   c.switchTab({ currentTarget: { dataset: { tab: 'mastered' } } })
   assert.deepEqual(clone(c.getVisibleIds()), ['1', '7'])
@@ -295,8 +294,8 @@ test('queue switching sends only its key across the bridge and reuses bounded pr
   const previews = c.data.previewLists, patches = []
   const setData = c.setData
   c.setData = function (patch, callback) { patches.push(clone(patch)); setData.call(this, patch, callback) }
-  for (const tab of ['mastered', 'rest', 'recent']) c.switchTab({ currentTarget: { dataset: { tab } } })
-  assert.deepEqual(patches, [{ activeTab: 'mastered' }, { activeTab: 'rest' }, { activeTab: 'recent' }])
+  for (const tab of ['mastered', 'high', 'recent']) c.switchTab({ currentTarget: { dataset: { tab } } })
+  assert.deepEqual(patches, [{ activeTab: 'mastered' }, { activeTab: 'high' }, { activeTab: 'recent' }])
   assert.equal(c.data.previewLists, previews)
   assert.equal(previews.recent.length, 3)
   assert.deepEqual(clone(c.getVisibleIds()), ['1', '2', '3'])
@@ -451,7 +450,7 @@ if (process.argv[2]) {
     const { instance: c } = component([{ key: 'high', items: [item(1)] },
       { key: 'recent', items: [item(2), item(3), item(4), item(5)] },
       { key: 'mastered', items: [item(6)] }])
-    for (const [tab, ids, offset] of [['recent', [2, 3, 4], 0], ['mastered', [6], 100], ['rest', [], 200]]) {
+    for (const [tab, ids, offset] of [['high', [1], 0], ['recent', [2, 3, 4], 100], ['mastered', [6], 200]]) {
       c.switchTab({ currentTarget: { dataset: { tab } } })
       const all = nodes(render(c.data))
       assert.deepEqual(all.filter(n => hasClass(n, 'mw-item')).map(n => n.attr['data-id']), ids)
@@ -460,19 +459,15 @@ if (process.argv[2]) {
       assert.equal(all.filter(n => hasClass(n, 'mw-empty')).length, ids.length ? 0 : 1)
     }
   })
-  test('native rest explains its scope when empty and renders a nonzero merged count after refresh', () => {
+  test('native high tab renders its real count and preview, with no rest tab', () => {
     const { instance: c, update } = component([])
-    c.switchTab({ currentTarget: { dataset: { tab: 'rest' } } })
     const empty = nodes(render(c.data))
-    assert.equal(text(empty.find(n => hasClass(n, 'mw-empty-title'))), '暂无到期或待巩固错题')
-    assert.match(text(empty.find(n => hasClass(n, 'mw-empty-desc'))), /新增与高频错题已单独归类/)
-    update([
-      { key: 'today_due', total: 7, items: [item(1)] },
-      { key: 'to_consolidate', total: 13, items: [item(2)] },
-    ])
+    assert.equal(text(empty.find(n => hasClass(n, 'mw-empty-title'))), '暂无高频错题')
+    update([{ key: 'high_frequency', total: 40, items: [item(1), item(2)] }])
     const loaded = nodes(render(c.data))
-    const rest = loaded.find(n => hasClass(n, 'mw-tab') && n.attr['data-tab'] === 'rest')
-    assert.equal(text(nodes(rest).find(n => hasClass(n, 'mw-tab-count'))), '20')
+    const tabs = loaded.filter(n => hasClass(n, 'mw-tab'))
+    assert.deepEqual(tabs.map(n => n.attr['data-tab']), ['high', 'recent', 'mastered'])
+    assert.equal(text(nodes(tabs[0]).find(n => hasClass(n, 'mw-tab-count'))), '40')
     assert.equal(loaded.some(n => hasClass(n, 'mw-empty')), false)
     assert.deepEqual(loaded.filter(n => hasClass(n, 'mw-item')).map(n => n.attr['data-id']), [1, 2])
   })
