@@ -28,3 +28,15 @@
 移除 Web 开局旧顺序取题／重置分支及其多余请求类型导入；删除没有业务读取者的 `EmptyPracticeBatchError.cycleCompleted` 属性，保留旧空批次提示语与恢复旧草稿仍使用的顺序进度字段。
 
 完整 Web 测试 2472 项通过、1 项已有个人中心文案断言失败（测试期望“使用同一份学习记录”，页面为“共享同一份学习记录”）；该文件与源码均未被本次修改。生产构建在隔离目录完成，TypeScript 通过。
+
+## 生产发布（2026-11-30）
+
+Web 学习端与管理端共用前端镜像，使用本机构建的 Next.js standalone 产物更新 `admin`、`web` 服务。构建时显式配置两个生产站点域名并验证 API 为同源路径。新镜像保留旧静态资源，以兼容缓存页面。
+
+验收额外发现并修复：空题目批次必须在请求层抛错，否则工作区虽显示错误却仍清除启动参数，导致顺序模式返回配置后恢复默认随机模式。空批次复用现有 `EmptyPracticeBatchError`；相关学习端测试现为 89 项全部通过。
+
+生产备份及回滚清单位于 `/data/backups/practice-diagnosed-count-20261130/`，旧镜像保留为 `deploy-admin:before-practice-diagnosed-count-20261130` 和对应 web 标签。部署仅重建前端容器并 reload Nginx；后端、任务进程、数据库、Redis 和 Nginx 容器身份不变，受保护配置与证书哈希不变，无数据库迁移。
+
+已同步四个小程序运行文件至 Windows 开发目录 `/mnt/d/workspace/postgraduate-ai/miniprogram`，原文件备份于其上级目录 `.codex-backups/practice-diagnosed-count-e20861e7`。这属于开发目录同步，不表示微信平台审核／发布。
+
+生产浏览器验收使用真实前端资源和隔离的模拟 API，验证禁用题量、随机模式保留手动偏好、诊断题量与章节传参，以及空批次后仍保留顺序配置；没有使用真实账号完成答题闭环。发布证据包含域名入口、静态资源哈希、身份域检查和浏览器验收日志。
