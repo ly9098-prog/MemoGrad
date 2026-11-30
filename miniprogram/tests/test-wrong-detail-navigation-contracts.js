@@ -178,8 +178,7 @@ test('navigation view preserves independent normalization, resets and raw refere
   assert.equal(patch.runnerProgressPercent, 100)
   assert.deepEqual(plain(patch.wrongQuestions), [{ _answered: true }, { _answered: true }])
   for (const name of ['aiLoading', 'aiRegenerating', 'masterSubmitting', 'removeSubmitting',
-    'diagnosisSheetVisible', 'diagnosisSaving', 'diagnosisSyncing', 'teacherSheetVisible',
-    'teacherActionsExpanded']) assert.equal(patch[name], false, name)
+    'diagnosisSheetVisible', 'diagnosisSaving', 'diagnosisSyncing', 'teacherSheetVisible']) assert.equal(patch[name], false, name)
   assert.deepEqual(f.calls.map(call => call[0]), ['normalize', 'normalize', 'next'])
   page.data.totalQuestions = 0
   assert.equal(page._buildNavigateDataPatch(wq, raw, 0).runnerProgressPercent, 100)

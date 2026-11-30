@@ -205,7 +205,7 @@ test('loaded field assembly preserves repeated diagnosis normalization and its e
   assert.equal(patch.isCurrentMastered, true)
   assert.equal(patch.errorDiagnosis.marker, 1)
   assert.deepEqual(f.calls, [['normalize'], ['normalize'], ['next', { marker: 2 }]])
-  assert.equal(patch.teacherActionsExpanded, false)
+  assert.equal('teacherActionsExpanded' in patch, false)
 })
 
 test('preferred analysis retains no-result, valid AI/question and invalid content branches', () => {
