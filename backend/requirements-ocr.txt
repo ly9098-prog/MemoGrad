@@ -21,10 +21,17 @@
 # 故 paddleocr 用 --no-deps 安装，其依赖在此显式声明（替换 opencv 为 headless）
 # paddleocr 本身需要单独用 --no-deps 安装（避免与 opencv-python-headless 冲突）
 # 见 run.sh 中 OCR 安装逻辑
+#
+# numpy 2.x 兼容性（2026-11 实测）：
+#   - opencv-python-headless 4.9 系列按 numpy 1.x ABI 编译，导入 numpy 2.x 会
+#     报 `_ARRAY_API not found`；5.x 起按 numpy 2 编译，可正常导入。
+#   - paddleocr 2.10.0 中只有 ppocr/data/imaug/unimernet_aug.py 使用
+#     `np.float_`（numpy 2 已移除），该模块只被训练期增强路径引用，推理链路
+#     不导入，实测 PaddleOCR 识别结果正常。
 paddlepaddle>=2.6.2
 Cython>=0.29.36
 stringzilla<4.6.2
-opencv-python-headless>=4.9.0.80
+opencv-python-headless>=5.1.0.95
 shapely
 scikit-image
 pyclipper
