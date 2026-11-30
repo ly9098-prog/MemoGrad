@@ -32,32 +32,50 @@ class IssuedPracticeBatch:
 
 
 async def issue_practice_questions(
-    db: AsyncSession, request: PracticeQuestionsRequest,
+    db: AsyncSession,
+    request: PracticeQuestionsRequest,
 ) -> IssuedPracticeBatch:
     prepared = await prepare_practice_request(db, request)
     candidate_request = prepared.candidate
     candidates = await select_practice_candidates(db, candidate_request)
     questions = await filter_due_candidates(
-        db, candidate_request, candidates.questions, mode=candidates.mode,
+        db,
+        candidate_request,
+        candidates.questions,
+        mode=candidates.mode,
     )
     final = await prepare_final_candidates(
-        db, candidate_request, questions,
-        mode=candidates.mode, metadata=candidates.metadata,
+        db,
+        candidate_request,
+        questions,
+        mode=candidates.mode,
+        metadata=candidates.metadata,
         request_id=candidates.request_id,
     )
     final_ids = {int(question.id) for question in final.questions}
     log_practice_scope(
-        prepared, include_children=request.include_children,
-        mode=candidates.mode, questions=final.questions,
+        prepared,
+        include_children=request.include_children,
+        mode=candidates.mode,
+        questions=final.questions,
     )
     response = await build_signed_practice_response(
-        db, candidate_request, candidates, final, prepared.issue_context,
+        db,
+        candidate_request,
+        candidates,
+        final,
+        prepared.issue_context,
     )
     log_practice_response(
-        prepared.issue_context.trace_id, request.subject_id, final.questions,
+        prepared.issue_context.trace_id,
+        request.subject_id,
+        final.questions,
     )
     return IssuedPracticeBatch(
-        response, candidates.mode, final_ids, candidates.reservation_request_id,
+        response,
+        candidates.mode,
+        final_ids,
+        candidates.reservation_request_id,
     )
 
 

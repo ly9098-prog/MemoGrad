@@ -27,7 +27,9 @@ async def start_recommendation_metrics_scheduler(logger: logging.Logger) -> None
     logger.info("Recommendation metrics scheduler started")
 
 
-def start_scheduler_outbox_tasks(registry: TaskRegistry, logger: logging.Logger) -> None:
+def start_scheduler_outbox_tasks(
+    registry: TaskRegistry, logger: logging.Logger
+) -> None:
     try:
         from app.services.outbox_service import (
             run_outbox_dispatcher,
@@ -46,7 +48,9 @@ def start_scheduler_outbox_tasks(registry: TaskRegistry, logger: logging.Logger)
         logger.warning("Outbox init failed (non-fatal): %s", e)
 
 
-def start_answer_projection_task(registry: TaskRegistry, logger: logging.Logger) -> None:
+def start_answer_projection_task(
+    registry: TaskRegistry, logger: logging.Logger
+) -> None:
     try:
         from app.services.practice.projection_reconciliation_service import (
             run_answer_projection_reconciler,

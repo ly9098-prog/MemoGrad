@@ -276,7 +276,9 @@ async def ai_explain(
     q_kps = kp_map.get(q.id, [])
 
     messages = _build_explain_messages(q, q_kps, user_answer, is_correct, focus)
-    reservation = await reserve_token_budget(db, user_id, estimate_chat_token_reservation(messages))
+    reservation = await reserve_token_budget(
+        db, user_id, estimate_chat_token_reservation(messages)
+    )
     if reservation is None:
         return _explain_unavailable_payload(question_id, q_kps, _EXPLAIN_LIMIT_COPY)
 
@@ -287,9 +289,21 @@ async def ai_explain(
 
     parsed = _parse_json_response(result["content"])
     if parsed is None:
-        parsed = {"explanation": result["content"], "solution_steps": [], "key_knowledge_points": [], "common_mistakes": []}
+        parsed = {
+            "explanation": result["content"],
+            "solution_steps": [],
+            "key_knowledge_points": [],
+            "common_mistakes": [],
+        }
 
-    await record_token_usage(db, user_id, "ai_explain", f"question_id={question_id} focus={focus}", result["content"], result)
+    await record_token_usage(
+        db,
+        user_id,
+        "ai_explain",
+        f"question_id={question_id} focus={focus}",
+        result["content"],
+        result,
+    )
     await settle_token_reservation(reservation, result["tokens_used"])
 
     return _explain_success_payload(question_id, parsed, result["tokens_used"])
@@ -381,14 +395,21 @@ async def ai_analyze_mistake(
 
     q = await _load_active_question(db, question_id)
     messages = _build_mistake_messages(q, correct_answer, user_answer)
-    reservation = await reserve_token_budget(db, user_id, estimate_chat_token_reservation(messages))
+    reservation = await reserve_token_budget(
+        db, user_id, estimate_chat_token_reservation(messages)
+    )
     if reservation is None:
         return _mistake_unavailable_payload(*_MISTAKE_LIMIT_PAYLOAD)
 
     result = await _call_ai_reserved(messages, db, reservation)
     if result is None:
         fallback = get_fallback_mistake_analysis()
-        return _mistake_unavailable_payload(fallback["error_type"], fallback["error_type_label"], fallback["analysis"], fallback["suggestion"])
+        return _mistake_unavailable_payload(
+            fallback["error_type"],
+            fallback["error_type_label"],
+            fallback["analysis"],
+            fallback["suggestion"],
+        )
 
     parsed = _parse_json_response(result["content"])
     if parsed is None:
@@ -400,7 +421,14 @@ async def ai_analyze_mistake(
 
     error_type = parsed.get("error_type", "unknown")
 
-    await record_token_usage(db, user_id, "mistake_analysis", f"question_id={question_id}", result["content"], result)
+    await record_token_usage(
+        db,
+        user_id,
+        "mistake_analysis",
+        f"question_id={question_id}",
+        result["content"],
+        result,
+    )
     await settle_token_reservation(reservation, result["tokens_used"])
 
     return _mistake_success_payload(error_type, parsed, result["tokens_used"])
@@ -871,18 +899,29 @@ async def generate_learning_report(
 
     # 数据太少时不调用 AI
     if total < 5:
-        return _low_volume_learning_report(subject_id, subject_code, subject_name, days, total, accuracy, kp_list)
+        return _low_volume_learning_report(
+            subject_id, subject_code, subject_name, days, total, accuracy, kp_list
+        )
 
     messages = build_report_prompt(subject_code, days, total, accuracy, kp_list)
-    reservation = await reserve_token_budget(db, user_id, estimate_chat_token_reservation(messages))
+    reservation = await reserve_token_budget(
+        db, user_id, estimate_chat_token_reservation(messages)
+    )
     if reservation is None:
-        return _token_limited_learning_report(subject_id, subject_code, subject_name, days, total, accuracy, kp_list)
+        return _token_limited_learning_report(
+            subject_id, subject_code, subject_name, days, total, accuracy, kp_list
+        )
 
     result = await _call_ai_reserved(messages, db, reservation)
     if result is None:
-        return _ai_fallback_learning_report(subject_id, subject_code, subject_name, days, total, accuracy)
+        return _ai_fallback_learning_report(
+            subject_id, subject_code, subject_name, days, total, accuracy
+        )
 
-    return await _complete_learning_report(db, user_id, subject_id, subject_code, subject_name, days, total, accuracy, result, reservation)
+    report_scope = (subject_id, subject_code, subject_name, days, total, accuracy)
+    return await _complete_learning_report(
+        db, user_id, *report_scope, result, reservation
+    )
 
 
 async def _complete_learning_report(

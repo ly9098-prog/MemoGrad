@@ -31,6 +31,7 @@ _SQLITE_SAFE_IN_CHUNK = 500
 
 _REQUIRED_COLUMNS = {"content", "answer", "subject_id"}
 
+
 @dataclass(slots=True)
 class ParsedQuestionRow:
     line_no: int
@@ -50,7 +51,9 @@ class QuestionCsvValidationError(ValueError):
     """Raised when the CSV cannot be imported safely as question rows."""
 
 
-def _chunks(values: list[Any], size: int = _SQLITE_SAFE_IN_CHUNK) -> Iterable[list[Any]]:
+def _chunks(
+    values: list[Any], size: int = _SQLITE_SAFE_IN_CHUNK
+) -> Iterable[list[Any]]:
     for index in range(0, len(values), size):
         yield values[index : index + size]
 
@@ -96,7 +99,9 @@ def _format_grouped_row_errors(
     return "\n".join(lines)
 
 
-def _optional_text(value: str | None, *, max_length: int | None = None, field: str = "字段") -> str | None:
+def _optional_text(
+    value: str | None, *, max_length: int | None = None, field: str = "字段"
+) -> str | None:
     text = (value or "").strip()
     if not text:
         return None
@@ -173,7 +178,11 @@ def _parse_json(
 
     if required and parsed is None:
         raise QuestionCsvValidationError(f"{field} 不能为 null")
-    if parsed is not None and expected_type is not None and not isinstance(parsed, expected_type):
+    if (
+        parsed is not None
+        and expected_type is not None
+        and not isinstance(parsed, expected_type)
+    ):
         type_name = "对象" if expected_type is dict else "数组"
         raise QuestionCsvValidationError(f"{field} 必须是 JSON {type_name}")
     return parsed
@@ -214,8 +223,12 @@ def _parse_datetime(value: str | None, *, field: str) -> datetime | None:
     return parsed
 
 
-def _parse_row(row: dict[str, str | None], line_no: int, subject_override: int | None) -> ParsedQuestionRow:
-    question_type = (row.get("question_type") or "single_choice").strip() or "single_choice"
+def _parse_row(
+    row: dict[str, str | None], line_no: int, subject_override: int | None
+) -> ParsedQuestionRow:
+    question_type = (
+        row.get("question_type") or "single_choice"
+    ).strip() or "single_choice"
     if question_type not in CANONICAL_TYPES:
         raise QuestionCsvValidationError(f"question_type 非法: {question_type}")
 
@@ -224,23 +237,24 @@ def _parse_row(row: dict[str, str | None], line_no: int, subject_override: int |
     )
     assert subject_id is not None
 
-    content = _parse_json(row.get("content"), field="content", required=True, expected_type=dict)
+    content = _parse_json(
+        row.get("content"), field="content", required=True, expected_type=dict
+    )
     options = _parse_json(row.get("options"), field="options", expected_type=dict)
     image_url = _parse_json(row.get("image_url"), field="image_url", expected_type=list)
 
     difficulty = _parse_int(
         row.get("difficulty"), field="difficulty", minimum=1, maximum=5
     )
-    year = _parse_int(
-        row.get("year"), field="year", minimum=-32768, maximum=32767
-    )
+    year = _parse_int(row.get("year"), field="year", minimum=-32768, maximum=32767)
     sync_version = _parse_int(
         row.get("sync_version"), field="sync_version", minimum=0, maximum=2147483647
     )
 
-    review_status = _optional_text(
-        row.get("review_status"), max_length=16, field="review_status"
-    ) or "approved"
+    review_status = (
+        _optional_text(row.get("review_status"), max_length=16, field="review_status")
+        or "approved"
+    )
     sync_uuid = _optional_text(row.get("sync_uuid"), max_length=36, field="sync_uuid")
     if sync_uuid is None:
         sync_uuid = str(uuid4())
@@ -255,13 +269,21 @@ def _parse_row(row: dict[str, str | None], line_no: int, subject_override: int |
         "content": content,
         "options": options,
         "answer": answer,
-        "question_hash": _optional_text(row.get("question_hash"), max_length=32, field="question_hash"),
+        "question_hash": _optional_text(
+            row.get("question_hash"), max_length=32, field="question_hash"
+        ),
         "analysis": _optional_text(row.get("analysis")),
         "difficulty": difficulty if difficulty is not None else 3,
         "source": _optional_text(row.get("source"), max_length=64, field="source"),
-        "source_type": _optional_text(row.get("source_type"), max_length=16, field="source_type"),
-        "source_file": _optional_text(row.get("source_file"), max_length=256, field="source_file"),
-        "import_batch_id": _optional_text(row.get("import_batch_id"), max_length=64, field="import_batch_id"),
+        "source_type": _optional_text(
+            row.get("source_type"), max_length=16, field="source_type"
+        ),
+        "source_file": _optional_text(
+            row.get("source_file"), max_length=256, field="source_file"
+        ),
+        "import_batch_id": _optional_text(
+            row.get("import_batch_id"), max_length=64, field="import_batch_id"
+        ),
         "raw_content": _optional_text(row.get("raw_content")),
         "image_url": image_url,
         "year": year,
@@ -282,7 +304,9 @@ def _parse_row(row: dict[str, str | None], line_no: int, subject_override: int |
     return ParsedQuestionRow(line_no=line_no, values=values)
 
 
-def parse_questions_csv(path: str, *, subject_override: int | None = None) -> list[ParsedQuestionRow]:
+def parse_questions_csv(
+    path: str, *, subject_override: int | None = None
+) -> list[ParsedQuestionRow]:
     """Parse and validate a questions CSV without touching the database."""
     file_path = Path(path)
     try:
@@ -303,6 +327,7 @@ def parse_questions_csv(path: str, *, subject_override: int | None = None) -> li
         samples = group["lines"]
         if isinstance(samples, list) and len(samples) < 12:
             samples.append(line_no)
+
     try:
         with handle:
             reader = csv.DictReader(handle)
@@ -313,7 +338,9 @@ def parse_questions_csv(path: str, *, subject_override: int | None = None) -> li
             if subject_override is not None:
                 missing = [name for name in missing if name != "subject_id"]
             if missing:
-                raise QuestionCsvValidationError(f"CSV 缺少必需列: {', '.join(missing)}")
+                raise QuestionCsvValidationError(
+                    f"CSV 缺少必需列: {', '.join(missing)}"
+                )
 
             for line_no, row in enumerate(reader, start=2):
                 if None in row:
@@ -345,11 +372,15 @@ def parse_questions_csv(path: str, *, subject_override: int | None = None) -> li
     return rows
 
 
-async def _load_existing_sync_uuids(db: AsyncSession, sync_uuids: list[str]) -> set[str]:
+async def _load_existing_sync_uuids(
+    db: AsyncSession, sync_uuids: list[str]
+) -> set[str]:
     existing: set[str] = set()
     unique_values = list(dict.fromkeys(sync_uuids))
     for chunk in _chunks(unique_values):
-        result = await db.execute(select(Question.sync_uuid).where(Question.sync_uuid.in_(chunk)))
+        result = await db.execute(
+            select(Question.sync_uuid).where(Question.sync_uuid.in_(chunk))
+        )
         existing.update(str(value) for value in result.scalars().all() if value)
     return existing
 
@@ -376,10 +407,13 @@ async def import_questions_csv(
             select(Subject.id).where(Subject.id.in_(subject_chunk))
         )
         existing_subjects.update(int(value) for value in subject_result.scalars().all())
-    missing_subjects = [value for value in subject_ids if value not in existing_subjects]
+    missing_subjects = [
+        value for value in subject_ids if value not in existing_subjects
+    ]
     if missing_subjects:
         raise QuestionCsvValidationError(
-            "以下 subject_id 在目标数据库中不存在: " + ", ".join(map(str, missing_subjects))
+            "以下 subject_id 在目标数据库中不存在: "
+            + ", ".join(map(str, missing_subjects))
         )
 
     incoming_sync_uuids = [str(item.values["sync_uuid"]) for item in parsed_rows]

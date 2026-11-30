@@ -13,7 +13,9 @@ def load_scanned_pdf(
     *,
     namespace: dict,
 ) -> ScannedPdfState:
-    state = ScannedPdfState(namespace, content_or_path, pipeline_id, page_start, page_end)
+    state = ScannedPdfState(
+        namespace, content_or_path, pipeline_id, page_start, page_end
+    )
     import gc
     import time
 
@@ -52,7 +54,9 @@ def initialize_scanned_pdf(state: ScannedPdfState) -> None:
     )
     state.port("set_tag")("ocr.source", ocr_source[:200])
     state.start_idx = state.port("max")(0, (state.page_start or 1) - 1)
-    state.end_idx = state.port("min")(state.total_pages, state.page_end or state.total_pages)
+    state.end_idx = state.port("min")(
+        state.total_pages, state.page_end or state.total_pages
+    )
     state.pages_in_range = state.end_idx - state.start_idx
     state.pages_to_process = (
         state.port("min")(state.pages_in_range, state.max_pages)
@@ -71,5 +75,7 @@ def initialize_scanned_pdf(state: ScannedPdfState) -> None:
         state.end_idx,
     )
     if state.pipeline_id:
-        state.port("_ocr_progress")[state.pipeline_id] = f"0/{state.pages_to_process} pages"
+        state.port("_ocr_progress")[state.pipeline_id] = (
+            f"0/{state.pages_to_process} pages"
+        )
         state.progress_started = True

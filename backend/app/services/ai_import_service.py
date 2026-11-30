@@ -415,7 +415,6 @@ def _persist_generated_questions(
     return generated_count
 
 
-
 async def _log_complete_fallback(
     db: AsyncSession,
     *,

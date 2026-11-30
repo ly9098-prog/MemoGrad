@@ -15,9 +15,7 @@ async def build_advice_snapshot(db, wrong_list, load_kps=load_question_kps) -> d
     question_ids = [int(w.question_id) for w in wrong_list if w.question_id]
     questions = {}
     if question_ids:
-        result = await db.execute(
-            select(Question).where(Question.id.in_(question_ids))
-        )
+        result = await db.execute(select(Question).where(Question.id.in_(question_ids)))
         questions = {int(q.id): q for q in result.scalars().all()}
     kp_map = await load_kps(db, question_ids)
 

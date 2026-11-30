@@ -446,8 +446,10 @@ async def upsert_question_embedding(
         existing = result.first()
 
         if (
-            existing and existing[1] == content_hash
-            and existing[2] == subject_id and existing[3] == question.question_type
+            existing
+            and existing[1] == content_hash
+            and existing[2] == subject_id
+            and existing[3] == question.question_type
             and not force
         ):
             return {
@@ -482,13 +484,25 @@ async def upsert_question_embedding(
         pg_literal = embedding_service.vector_to_pg_literal(validated)
         dim = _vs.emb.dim
 
-        await db.execute(_QUESTION_EMBEDDING_UPSERT_SQL, {
-            "hash": content_hash, "text": content_text, "emb": pg_literal,
-            "dim": dim, "subject_id": subject_id,
-            "qtype": question.question_type, "qid": qid, "model_id": model_config_id,
-        })
+        await db.execute(
+            _QUESTION_EMBEDDING_UPSERT_SQL,
+            {
+                "hash": content_hash,
+                "text": content_text,
+                "emb": pg_literal,
+                "dim": dim,
+                "subject_id": subject_id,
+                "qtype": question.question_type,
+                "qid": qid,
+                "model_id": model_config_id,
+            },
+        )
         await db.flush()
-        return {"question_id": qid, "status": "updated" if existing else "created", "reason": ""}
+        return {
+            "question_id": qid,
+            "status": "updated" if existing else "created",
+            "reason": "",
+        }
 
     except SQLAlchemyError:
         # 让调用方的 SAVEPOINT 看见数据库异常并正确回滚，避免事务停留在
@@ -634,7 +648,8 @@ async def backfill_question_embeddings(
             if existing is None:
                 status = "created"
             elif (
-                force or existing["content_hash"] != hashes[question.id]
+                force
+                or existing["content_hash"] != hashes[question.id]
                 or existing["subject_id"] != question.subject_id
                 or existing["question_type"] != question.question_type
             ):
@@ -747,7 +762,9 @@ async def _ensure_source_embedding(
     subject_code = await _resolve_question_subject_code(db, question)
     kp_map = await load_question_kps(db, [question.id])
     content_text = embedding_service.build_question_embedding_text(
-        question, subject_code=subject_code, knowledge_points=kp_map.get(question.id, []),
+        question,
+        subject_code=subject_code,
+        knowledge_points=kp_map.get(question.id, []),
     )
     content_hash = embedding_service.compute_content_hash(content_text)
     result = await db.execute(
@@ -759,7 +776,9 @@ async def _ensure_source_embedding(
     )
     row = result.first()
     if row and (row[1], row[2], row[3]) == (
-        content_hash, question.subject_id, question.question_type,
+        content_hash,
+        question.subject_id,
+        question.question_type,
     ):
         raw = row[0]
         try:
@@ -774,7 +793,9 @@ async def _ensure_source_embedding(
     from app.features.token_budget import estimate_tokens
 
     estimated_tokens = max(1, estimate_tokens(content_text))
-    reservation = await ai_token_budget.reserve_token_budget(db, user_id, estimated_tokens)
+    reservation = await ai_token_budget.reserve_token_budget(
+        db, user_id, estimated_tokens
+    )
     if reservation is None:
         return None
 
@@ -825,7 +846,9 @@ async def _ensure_source_embedding(
         )
         row = result.first()
         if row and (row[1], row[2], row[3]) == (
-            content_hash, question.subject_id, question.question_type,
+            content_hash,
+            question.subject_id,
+            question.question_type,
         ):
             raw = row[0]
             try:
@@ -959,12 +982,12 @@ async def search_similar_questions(
 
     # 确保源题有 embedding
     try:
-        source_identity = (await load_embedding_identities(db, [question_id])).get(question_id)
+        source_identity = (await load_embedding_identities(db, [question_id])).get(
+            question_id
+        )
         if source_identity is None:
             return base_result
-        source_embedding = await _ensure_source_embedding(
-            db, source_q, user_id=user_id
-        )
+        source_embedding = await _ensure_source_embedding(db, source_q, user_id=user_id)
     except SQLAlchemyError:
         logger.warning(
             "源题 embedding 读取或生成失败 question_id=%d",
@@ -982,7 +1005,9 @@ async def search_similar_questions(
         return base_result
 
     # 缓存检查（仅 use_result=True 时读写缓存）
-    refreshed_identity = (await load_embedding_identities(db, [question_id])).get(question_id)
+    refreshed_identity = (await load_embedding_identities(db, [question_id])).get(
+        question_id
+    )
     if refreshed_identity != source_identity:
         # An editor changed the encoded source while the provider was running.
         # The caller can use rule fallback and retry the new identity later.
@@ -994,7 +1019,9 @@ async def search_similar_questions(
     cache_key = f"vector:v2:similar:{source_identity['hash']}:{user_id}:{question_id}:{count}:{exclude_answered}:{no_repeat_days}:{answer_ver}:{model_id}:{policy_key}"
 
     if decision.use_result:
-        cached = await read_fresh_vector_cache(db, await cache.get(cache_key), [subject_id])
+        cached = await read_fresh_vector_cache(
+            db, await cache.get(cache_key), [subject_id]
+        )
         if cached is not None:
             return {
                 "enabled": True,
@@ -1212,7 +1239,11 @@ async def search_similar_questions(
     recommendations = scored[:count]
 
     # 写缓存
-    await cache.set(cache_key, pack_vector_cache(recommendations, candidates), ttl=_vs.vec.cache_ttl_sec)
+    await cache.set(
+        cache_key,
+        pack_vector_cache(recommendations, candidates),
+        ttl=_vs.vec.cache_ttl_sec,
+    )
 
     return {
         "enabled": True,
@@ -1267,7 +1298,9 @@ async def vector_recall_by_text(
     from app.features.token_budget import estimate_tokens
 
     estimated_tokens = max(1, estimate_tokens(query_text))
-    reservation = await ai_token_budget.reserve_token_budget(db, user_id, estimated_tokens)
+    reservation = await ai_token_budget.reserve_token_budget(
+        db, user_id, estimated_tokens
+    )
     if reservation is None:
         return []
     try:
@@ -1311,7 +1344,9 @@ async def vector_recall_by_text(
     cache_key = f"vector:v2:smart:{user_id}:{subject}:{count}:{exclude_answered}:{no_repeat_days}:{answer_ver}:{weak_hash}:{model_id}:{policy_key}"
 
     if decision.use_result:
-        cached = await read_fresh_vector_cache(db, await cache.get(cache_key), subject_ids)
+        cached = await read_fresh_vector_cache(
+            db, await cache.get(cache_key), subject_ids
+        )
         if cached is not None:
             return cached
 
@@ -1452,7 +1487,9 @@ async def vector_recall_by_text(
     results = results[:count]
 
     # 写缓存
-    await cache.set(cache_key, pack_vector_cache(results, candidates), ttl=_vs.vec.cache_ttl_sec)
+    await cache.set(
+        cache_key, pack_vector_cache(results, candidates), ttl=_vs.vec.cache_ttl_sec
+    )
 
     return results
 
@@ -1534,7 +1571,9 @@ async def get_embedding_status(db: AsyncSession) -> dict:
                     )
 
                 if _vs.emb.model_config_id is None:
-                    issues.append("embedding model config not resolved (model_id unknown)")
+                    issues.append(
+                        "embedding model config not resolved (model_id unknown)"
+                    )
                     info["total_embeddings"] = 0
                 else:
                     count_result = await db.execute(

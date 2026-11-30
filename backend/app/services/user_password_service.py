@@ -39,7 +39,9 @@ def normalize_username(value: str) -> tuple[str, str]:
         or display[0] in "._-"
         or display[-1] in "._-"
     ):
-        raise ValueError("账号仅支持中英文、数字、点、下划线和短横线，且不能以符号开头或结尾")
+        raise ValueError(
+            "账号仅支持中英文、数字、点、下划线和短横线，且不能以符号开头或结尾"
+        )
     return display, display.casefold()
 
 
@@ -228,13 +230,9 @@ async def change_user_password(
     credential = await _get_user_credential(db, user_id)
     if credential is None:
         raise PasswordAuthError("当前账号未设置登录密码")
-    if not await verify_user_password_async(
-        current_password, credential.password_hash
-    ):
+    if not await verify_user_password_async(current_password, credential.password_hash):
         raise PasswordAuthError("当前密码错误")
-    credential.password_hash = await hash_user_password_async(
-        new_password
-    )
+    credential.password_hash = await hash_user_password_async(new_password)
     credential.password_changed_at = utcnow()
     if commit:
         await db.commit()
@@ -258,9 +256,7 @@ async def reset_user_password(
     credential = await _get_user_credential(db, user_id)
     if credential is None:
         raise PasswordAuthError("当前账号未设置登录密码")
-    credential.password_hash = await hash_user_password_async(
-        new_password
-    )
+    credential.password_hash = await hash_user_password_async(new_password)
     credential.password_changed_at = utcnow()
     if commit:
         await db.commit()

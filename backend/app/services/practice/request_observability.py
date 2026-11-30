@@ -41,7 +41,9 @@ def log_practice_scope(
 
 
 def log_practice_response(
-    trace_id: str, subject_id: int, questions: list[Question],
+    trace_id: str,
+    subject_id: int,
+    questions: list[Question],
 ) -> None:
     debug_log(
         trace_id,

@@ -22,9 +22,7 @@ class RecommendationExperiment(Base):
     __tablename__ = "recommendation_experiments"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(
-        String(128), unique=True, nullable=False
-    )
+    name: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
 
     # practice_smart / similar / knowledge_path
     scene: Mapped[str] = mapped_column(String(32), nullable=False, index=True)

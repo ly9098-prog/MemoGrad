@@ -32,8 +32,7 @@ class OcrWorkerClient(Protocol):
         *,
         mode: str = "boxes",
         options: dict | None = None,
-    ) -> WorkerResult:
-        ...
+    ) -> WorkerResult: ...
 
     async def recognize_batch(
         self,
@@ -41,8 +40,7 @@ class OcrWorkerClient(Protocol):
         *,
         mode: str = "boxes",
         options: dict | None = None,
-    ) -> list[WorkerResult]:
-        ...
+    ) -> list[WorkerResult]: ...
 
     async def shutdown(
         self,

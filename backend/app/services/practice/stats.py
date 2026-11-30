@@ -77,8 +77,7 @@ async def load_daily_breakdown(
         .order_by(day_expr)
     )
     daily_map = {
-        str(row[0]): {"answered": row[1], "correct": row[2]}
-        for row in result.all()
+        str(row[0]): {"answered": row[1], "correct": row[2]} for row in result.all()
     }
 
     stats = []

@@ -215,7 +215,9 @@ async def _exam_year_report(
         ).all()
     )
 
-    known_years = sorted({int(paper.year) for paper in papers if paper.year is not None})
+    known_years = sorted(
+        {int(paper.year) for paper in papers if paper.year is not None}
+    )
     if year_from is None and known_years:
         year_from = min(known_years)
     if year_to is None and known_years:
@@ -318,7 +320,9 @@ async def _exam_year_report(
                 .group_by(ExamPaperQuestion.paper_id)
             )
         ).all()
-        missing_kp.update({int(paper_id): int(count or 0) for paper_id, count in kp_rows})
+        missing_kp.update(
+            {int(paper_id): int(count or 0) for paper_id, count in kp_rows}
+        )
 
     def validate_items(paper: ExamPaper, items: list[dict[str, Any]]) -> list[str]:
         errors: list[str] = []
@@ -341,7 +345,10 @@ async def _exam_year_report(
                 not item["is_active"] or item["review_status"] != "approved"
             ):
                 errors.append(f"{prefix} 当前不是 approved + active 可发布题目")
-            if paper.status == "draft" and item["current_version_id"] != item["question_version_id"]:
+            if (
+                paper.status == "draft"
+                and item["current_version_id"] != item["question_version_id"]
+            ):
                 errors.append(f"{prefix} 已产生新题目版本，请重新保存组卷后再发布")
             if canonical_408_code(item["subject_code"]) not in EXAM408_CORE_CODES:
                 errors.append(f"{prefix} 不属于 canonical 408 四科")
@@ -368,9 +375,7 @@ async def _exam_year_report(
         paper_items = items_by_paper.get(int(paper.id), [])
         errors = validate_items(paper, paper_items)
         analysis_missing = sum(
-            1
-            for item in paper_items
-            if not str(item.get("analysis") or "").strip()
+            1 for item in paper_items if not str(item.get("analysis") or "").strip()
         )
         kp_missing = int(missing_kp.get(int(paper.id), 0))
         warnings: list[str] = []
@@ -424,7 +429,9 @@ async def build_coverage_report(
     kp_ids = [int(member.knowledge_point_id) for member, _ in members]
     subject_ids = sorted({int(member.subject_id) for member, _ in members})
     outline = await load_outline(
-        db, subject_ids, {int(member.knowledge_point_id): member for member, _ in members}
+        db,
+        subject_ids,
+        {int(member.knowledge_point_id): member for member, _ in members},
     )
     scope_conditions = [
         Question.subject_id.in_(subject_ids),

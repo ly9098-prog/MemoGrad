@@ -41,7 +41,9 @@ def _source_options(binding: dict, blocks: list[dict]) -> dict | None:
     result = {}
     for entry in regions:
         options = entry.get("options")
-        if not isinstance(options, Mapping) or (options and not _valid_options(options)):
+        if not isinstance(options, Mapping) or (
+            options and not _valid_options(options)
+        ):
             reject_binding(binding, "invalid_frozen_options")
             return None
         if options:
@@ -55,7 +57,9 @@ def _valid_plan_envelope(plan: dict) -> bool:
     if type(plan["version"]) is not int or plan["version"] != 1:
         return False
     try:
-        return isinstance(plan["checksum"], str) and plan["checksum"] == binding_checksum(plan)
+        return isinstance(plan["checksum"], str) and plan[
+            "checksum"
+        ] == binding_checksum(plan)
     except (TypeError, ValueError, OverflowError, RecursionError):
         return False
 
@@ -174,7 +178,9 @@ def resolve_question_bindings(
     return resolved
 
 
-def question_bound_options(binding: dict, resolved: dict, start: int, *, grouped: bool) -> dict:
+def question_bound_options(
+    binding: dict, resolved: dict, start: int, *, grouped: bool
+) -> dict:
     options = resolved.get(start, {})
     if grouped and options:
         return reject_binding(binding, "grouped_options")

@@ -23,7 +23,9 @@ async def cleanup_failed_startup(
         await cleanup()
     except (Exception, asyncio.CancelledError) as exc:
         try:
-            logger.warning("Role %s startup cleanup failed: %s", role, exc, exc_info=True)
+            logger.warning(
+                "Role %s startup cleanup failed: %s", role, exc, exc_info=True
+            )
         except (Exception, asyncio.CancelledError):
             pass
 

@@ -23,7 +23,9 @@ logger = logging.getLogger("app.services.import_pipeline_service")
 
 
 def _resolve_document_range(
-    request: UploadRequest, validator: UploadValidator, is_pdf: bool,
+    request: UploadRequest,
+    validator: UploadValidator,
+    is_pdf: bool,
 ) -> PdfPageRangeInfo | None:
     page_range: PdfPageRangeInfo | None = None
     pdf_total_pages = 0
@@ -55,7 +57,8 @@ def _resolve_document_range(
 
 
 def _document_options(
-    request: UploadRequest, page_range: PdfPageRangeInfo | None,
+    request: UploadRequest,
+    page_range: PdfPageRangeInfo | None,
 ) -> dict:
     options = {
         "enable_ai_repair": request.enable_ai_repair,
@@ -105,7 +108,10 @@ async def _stage_document(
 
 
 async def start_document_upload(
-    request: UploadRequest, file_size: int, validator: UploadValidator, is_pdf: bool,
+    request: UploadRequest,
+    file_size: int,
+    validator: UploadValidator,
+    is_pdf: bool,
 ) -> PipelineUploadResponse:
     source_type = "pdf" if is_pdf else "txt"
     pipeline_id = (
@@ -124,26 +130,9 @@ async def start_document_upload(
         staging_obj = await _stage_document(
             request, pipeline_id, source_type, is_pdf, page_range
         )
-        from app.services.task_queue_worker import enqueue_import_pipeline
-
-        result = await enqueue_import_pipeline(
-            pipeline_id=pipeline_id,
-            staging_object_id=staging_obj.object_id,
-            source_type=source_type,
-            source_file=request.filename,
-            subject=request.subject,
-            subject_id=request.subject_id,
-            options=options,
-            created_by=request.created_by,
-            source_sha256=source_sha256,
+        await _enqueue_document(
+            request, pipeline_id, staging_obj, source_type, options, source_sha256
         )
-        require_known_enqueue_outcome(result, pipeline_id)
-        if not result:
-            await _set_pipeline_store(
-                pipeline_id,
-                {"status": "failed", "errors": [f"Queue rejected: {result.reason}"]},
-            )
-            raise ValueError(runtime._queue_rejection_message(result.reason))
         _log_accepted(request, pipeline_id, source_type, file_size)
         return PipelineUploadResponse(
             pipeline_id=pipeline_id,
@@ -156,11 +145,48 @@ async def start_document_upload(
         raise
 
 
+async def _enqueue_document(
+    request: UploadRequest,
+    pipeline_id: str,
+    staging_obj: StagingObject,
+    source_type: str,
+    options: dict,
+    source_sha256: str,
+) -> None:
+    from app.services.task_queue_worker import enqueue_import_pipeline
+
+    result = await enqueue_import_pipeline(
+        pipeline_id=pipeline_id,
+        staging_object_id=staging_obj.object_id,
+        source_type=source_type,
+        source_file=request.filename,
+        subject=request.subject,
+        subject_id=request.subject_id,
+        options=options,
+        created_by=request.created_by,
+        source_sha256=source_sha256,
+    )
+    require_known_enqueue_outcome(result, pipeline_id)
+    if not result:
+        await _set_pipeline_store(
+            pipeline_id,
+            {"status": "failed", "errors": [f"Queue rejected: {result.reason}"]},
+        )
+        raise ValueError(runtime._queue_rejection_message(result.reason))
+
+
 def _log_accepted(
-    request: UploadRequest, pipeline_id: str, source_type: str, file_size: int,
+    request: UploadRequest,
+    pipeline_id: str,
+    source_type: str,
+    file_size: int,
 ) -> None:
     log_event(
-        logger, "import.upload.accepted", pipeline_id=pipeline_id,
-        source_type=source_type, source_file=request.filename,
-        file_size=file_size, content_type=request.content_type or "-",
+        logger,
+        "import.upload.accepted",
+        pipeline_id=pipeline_id,
+        source_type=source_type,
+        source_file=request.filename,
+        file_size=file_size,
+        content_type=request.content_type or "-",
     )
