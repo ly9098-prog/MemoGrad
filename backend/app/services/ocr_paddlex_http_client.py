@@ -93,7 +93,9 @@ def _remote_failure_detail(exc: BaseException, config: OcrRuntimeConfig) -> str:
             f"total deadline={config.total_deadline}s)"
         )
     if isinstance(exc, _RetryableError):
-        return f"HTTP {exc.status_code}" if exc.status_code else "Transient HTTP failure"
+        return (
+            f"HTTP {exc.status_code}" if exc.status_code else "Transient HTTP failure"
+        )
     return type(exc).__name__
 
 
@@ -468,7 +470,9 @@ class PaddleXHttpOcrWorkerClient:
             self._metrics["failed"] += 1
             if backend_attempted:
                 await self._record_failure(
-                    remote_unavailable=bool((result.result or {}).get("remote_unavailable"))
+                    remote_unavailable=bool(
+                        (result.result or {}).get("remote_unavailable")
+                    )
                 )
             elif half_open_probe:
                 await self._abandon_half_open_probe()
@@ -782,7 +786,8 @@ class PaddleXHttpOcrWorkerClient:
                 # local profile, recover immediately instead of retrying a stopped
                 # service. Read/write/pool timeouts retain normal retry semantics.
                 if self._connection_fallback_enabled and isinstance(
-                    last_exc, (httpx.ConnectError, httpx.ConnectTimeout),
+                    last_exc,
+                    (httpx.ConnectError, httpx.ConnectTimeout),
                 ):
                     return self._make_error(
                         page_index,

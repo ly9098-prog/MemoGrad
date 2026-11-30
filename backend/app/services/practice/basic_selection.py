@@ -65,16 +65,22 @@ def bind_random_bucket(
             ports["_practice_revision_scope_condition"]([sid]),
         ]
         _extend_knowledge_filters(conditions, options)
-        return await _load_scheduled_questions(db, conditions, "random", bucket_count, options)
+        return await _load_scheduled_questions(
+            db, conditions, "random", bucket_count, options
+        )
 
     return load_bucket
 
 
 def _extend_knowledge_filters(conditions: list, options: BasicSelectionOptions) -> None:
     if options.knowledge_points:
-        conditions.extend(options.namespace["kp_exact_conditions"](options.knowledge_points))
+        conditions.extend(
+            options.namespace["kp_exact_conditions"](options.knowledge_points)
+        )
     if options.knowledge_point_ids:
-        condition = options.namespace["kp_id_any_condition"](options.knowledge_point_ids)
+        condition = options.namespace["kp_id_any_condition"](
+            options.knowledge_point_ids
+        )
         if condition is not None:
             conditions.append(condition)
 

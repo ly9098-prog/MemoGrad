@@ -94,7 +94,10 @@ def decode_token(token: str) -> int:
 
 
 def create_user_step_up_token(
-    user_id: int, *, identity_id: int, expires_in_sec: int = 300,
+    user_id: int,
+    *,
+    identity_id: int,
+    expires_in_sec: int = 300,
     issued_at: int | None = None,
 ) -> str:
     now = datetime.now(UTC)
@@ -119,7 +122,18 @@ def decode_user_step_up_token(token: str, *, user_id: int) -> dict[str, Any]:
             algorithms=["HS256"],
             audience=settings.USER_JWT_AUDIENCE,
             issuer=settings.JWT_ISSUER,
-            options={"require": ["sub", "identity_id", "type", "iss", "aud", "jti", "iat", "exp"]},
+            options={
+                "require": [
+                    "sub",
+                    "identity_id",
+                    "type",
+                    "iss",
+                    "aud",
+                    "jti",
+                    "iat",
+                    "exp",
+                ]
+            },
             leeway=2,
         )
         if (

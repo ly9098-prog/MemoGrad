@@ -284,7 +284,13 @@ def _apply_frozen_options(
     freeze_checksum: str | None = None,
     normalized_blocks: list[dict] | None = None,
 ) -> None:
-    return apply_frozen_options(raw_questions, frozen_option_registry, freeze_checksum, normalized_blocks, ports=partial(resolve_split_port, globals()))
+    return apply_frozen_options(
+        raw_questions,
+        frozen_option_registry,
+        freeze_checksum,
+        normalized_blocks,
+        ports=partial(resolve_split_port, globals()),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -321,7 +327,13 @@ def _compare_freeze_results(
     legacy_registry: dict[str, dict[str, str]],
     ir_registry: dict[str, list[FrozenOptionEntry]],
 ) -> dict:
-    return compare_freeze_results(legacy_result, ir_result, legacy_registry, ir_registry, ports=partial(resolve_split_port, globals()))
+    return compare_freeze_results(
+        legacy_result,
+        ir_result,
+        legacy_registry,
+        ir_registry,
+        ports=partial(resolve_split_port, globals()),
+    )
 
 
 def _safe_hash_preview(data: list[dict]) -> dict:
@@ -358,14 +370,18 @@ def _remap_frozen_registry_vl_rebuild(
     old_registry: dict,
     rebuilt_blocks: list[dict],
 ) -> dict:
-    return remap_frozen_registry(old_registry, rebuilt_blocks, ports=partial(resolve_split_port, globals()))
+    return remap_frozen_registry(
+        old_registry, rebuilt_blocks, ports=partial(resolve_split_port, globals())
+    )
 
 
 def _merge_cross_page_blocks(
     blocks: list[dict],
     doc_ir: Any = None,
 ) -> tuple[list[dict], list[dict], list[str], list[dict]]:
-    return merge_cross_page_blocks(blocks, doc_ir, ports=partial(resolve_split_port, globals()))
+    return merge_cross_page_blocks(
+        blocks, doc_ir, ports=partial(resolve_split_port, globals())
+    )
 
 
 def _apply_cross_page_block_merge(
@@ -373,7 +389,9 @@ def _apply_cross_page_block_merge(
     links: list,
     doc_ir: Any,
 ) -> tuple[list[dict], list[dict]]:
-    return apply_cross_page_block_merge(blocks, links, doc_ir, ports=partial(resolve_split_port, globals()))
+    return apply_cross_page_block_merge(
+        blocks, links, doc_ir, ports=partial(resolve_split_port, globals())
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -3691,9 +3709,7 @@ async def run_pipeline_background(
                 db,
                 pipeline_id,
                 status=result_status,
-                error_message=(
-                    str(result_errors[0])[:4000] if result_errors else None
-                ),
+                error_message=(str(result_errors[0])[:4000] if result_errors else None),
                 finished=result_status == "completed",
             )
         # Preserve page_range through the final store write (the pipeline
@@ -3858,15 +3874,18 @@ async def run_excel_pipeline_background(
     from app.features import pipeline_checkpoint as ckpt
 
     started_at = serialize_utc_datetime(utcnow())
-    await _set_pipeline_store(pipeline_id, {
-        "pipeline_id": pipeline_id,
-        "status": "parsing",
-        "source_type": "excel",
-        "stages": {"extract": {"status": "running"}},
-        "stats": {},
-        "errors": [],
-        "started_at": started_at,
-    })
+    await _set_pipeline_store(
+        pipeline_id,
+        {
+            "pipeline_id": pipeline_id,
+            "status": "parsing",
+            "source_type": "excel",
+            "stages": {"extract": {"status": "running"}},
+            "stats": {},
+            "errors": [],
+            "started_at": started_at,
+        },
+    )
 
     try:
         async with async_session() as db:

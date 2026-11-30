@@ -220,8 +220,12 @@ def build_dashboard_ai_payload(
     trend_days: int,
 ) -> dict:
     """Build the bounded aggregate payload sent to the learning LLM."""
-    strong_subj = max(subject_items, key=lambda item: item["accuracy"]) if subject_items else None
-    weak_subj = min(subject_items, key=lambda item: item["accuracy"]) if subject_items else None
+    strong_subj = (
+        max(subject_items, key=lambda item: item["accuracy"]) if subject_items else None
+    )
+    weak_subj = (
+        min(subject_items, key=lambda item: item["accuracy"]) if subject_items else None
+    )
     trend_total = sum(point.get("questions", 0) for point in trends)
     trend_correct = sum(point.get("correct", 0) for point in trends)
     trend_active = sum(1 for point in trends if point.get("questions", 0) > 0)
@@ -446,6 +450,8 @@ def build_rule_based_dashboard_analysis(
         "model": "rule-based",
         "generated": False,
     }
+
+
 def build_ai_diagnosis_messages(
     subject_rows,
     total_q: int,
@@ -455,7 +461,9 @@ def build_ai_diagnosis_messages(
     from app.ai.prompts_learning import build_report_prompt
 
     return build_report_prompt(
-        subject=(subject_rows[0][1] if len(subject_rows[0]) >= 4 else subject_rows[0][0])
+        subject=(
+            subject_rows[0][1] if len(subject_rows[0]) >= 4 else subject_rows[0][0]
+        )
         if subject_rows
         else "全科",
         days=60,

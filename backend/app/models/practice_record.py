@@ -48,7 +48,10 @@ class PracticeRecord(Base):
         Integer, ForeignKey("users.id"), nullable=False, index=True
     )
     question_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("questions.id", ondelete="CASCADE"), nullable=False, index=True
+        Integer,
+        ForeignKey("questions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     question_version_id: Mapped[int] = mapped_column(
         BigInteger().with_variant(Integer, "sqlite"),
@@ -83,7 +86,9 @@ class PracticeRecord(Base):
     practice_session_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("practice_sessions.id", ondelete="SET NULL"), nullable=True
     )
-    answer_timing: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    answer_timing: Mapped[dict | None] = mapped_column(
+        JSON(none_as_null=True), nullable=True
+    )
 
     # Session type is meaningful per answer and is used by behavior analytics.
     mode: Mapped[str | None] = mapped_column(String(16), nullable=True)

@@ -63,9 +63,11 @@ def prepare_v1_retry_task(task: Task, *, now: float | None = None) -> None:
 
 def build_v1_fail_dead_payload(task_or_id: Task | str) -> str:
     """Preserve the historical Task/full-object and string minimal payloads."""
-    data = task_or_id.to_dict() if isinstance(task_or_id, Task) else {
-        "task_id": task_or_id
-    }
+    data = (
+        task_or_id.to_dict()
+        if isinstance(task_or_id, Task)
+        else {"task_id": task_or_id}
+    )
     return json.dumps(data, default=str)
 
 

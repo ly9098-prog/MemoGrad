@@ -14,7 +14,9 @@ from app.schemas.adaptive_learning import (
 )
 from app.services import adaptive_learning_service as svc
 
-router = APIRouter(prefix=f"{API_V1_PREFIX}/adaptive-learning", tags=["adaptive-learning"])
+router = APIRouter(
+    prefix=f"{API_V1_PREFIX}/adaptive-learning", tags=["adaptive-learning"]
+)
 
 
 @router.get("/overview", response_model=AdaptiveOverviewResponse)

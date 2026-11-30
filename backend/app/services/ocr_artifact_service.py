@@ -57,7 +57,9 @@ def _root() -> Path:
     return Path(configured or Path(settings.STAGING_STORAGE_DIR) / "worker-artifacts")
 
 
-def verify_stored_artifact(job_id: str, output_artifact_key: str, output_sha256: str) -> None:
+def verify_stored_artifact(
+    job_id: str, output_artifact_key: str, output_sha256: str
+) -> None:
     """Check a completion claim against the artifact the upload flow stored.
 
     Raises ValueError unless the key is the job's canonical key and the stored

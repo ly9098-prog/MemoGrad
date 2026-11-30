@@ -99,9 +99,7 @@ async def shutdown_formula_pool() -> None:
         )
         logger.info("Formula render pool shut down")
     except TimeoutError:
-        logger.warning(
-            "Formula render pool shutdown timed out, forcing non-blocking"
-        )
+        logger.warning("Formula render pool shutdown timed out, forcing non-blocking")
         try:
             shutdown_formula_render_pool(wait=False, cancel_futures=True)
         except Exception as exc2:

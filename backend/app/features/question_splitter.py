@@ -1407,7 +1407,11 @@ def split_questions(
     questions: list[dict] = []
     bound_options = (
         resolve_question_bindings(
-            freeze_block_binding, normalized_blocks, page_map, filtered_boundaries, full_text
+            freeze_block_binding,
+            normalized_blocks,
+            page_map,
+            filtered_boundaries,
+            full_text,
         )
         if freeze_block_binding is not None
         else {}

@@ -31,7 +31,7 @@ async def execute_v1_fail_retry(
     token: str | None,
     delay: int,
     error: str,
-        metrics: dict[str, int],
+    metrics: dict[str, int],
 ) -> bool:
     """Run the retry Lua transition and return the historical boolean result."""
     client = await get_client()

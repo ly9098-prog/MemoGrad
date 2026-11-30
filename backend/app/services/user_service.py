@@ -72,13 +72,17 @@ async def _resolve_wechat_session(code: str) -> dict[str, str]:
             raise ValueError("微信登录服务暂时不可用") from exc
 
         if (
-            not isinstance(data, dict) or data.get("errcode")
-            or not isinstance(data.get("openid"), str) or not data["openid"].strip()
+            not isinstance(data, dict)
+            or data.get("errcode")
+            or not isinstance(data.get("openid"), str)
+            or not data["openid"].strip()
         ):
             raise ValueError("微信登录凭证无效")
         return {
             "openid": data["openid"],
-            "unionid": data.get("unionid") if isinstance(data.get("unionid"), str) else "",
+            "unionid": data.get("unionid")
+            if isinstance(data.get("unionid"), str)
+            else "",
         }
     if settings.APP_ENV.lower() in LOCAL_APP_ENVS:
         # 开发环境：从 code 派生 openid
@@ -96,7 +100,10 @@ async def resolve_wechat_subject(code: str) -> str:
 
 
 async def resolve_wechat_identity(
-    db: AsyncSession, code: str, *, allow_register: bool = True,
+    db: AsyncSession,
+    code: str,
+    *,
+    allow_register: bool = True,
     allow_detached_registration: bool = False,
 ) -> tuple[User, UserAuthIdentity]:
     profile = await _resolve_wechat_session(code)
@@ -105,18 +112,27 @@ async def resolve_wechat_identity(
         from app.services.wechat_union_service import resolve_verified_wechat
 
         return await resolve_verified_wechat(
-            db, provider="wechat", app_id=identity_service.wechat_namespace(),
-            openid=openid, unionid=profile["unionid"], allow_register=allow_register,
+            db,
+            provider="wechat",
+            app_id=identity_service.wechat_namespace(),
+            openid=openid,
+            unionid=profile["unionid"],
+            allow_register=allow_register,
             allow_detached_registration=allow_detached_registration,
         )
     return await _resolve_openid_identity(
-        db, openid, allow_register=allow_register,
+        db,
+        openid,
+        allow_register=allow_register,
         allow_detached_registration=allow_detached_registration,
     )
 
 
 async def _resolve_openid_identity(
-    db: AsyncSession, openid: str, *, allow_register: bool,
+    db: AsyncSession,
+    openid: str,
+    *,
+    allow_register: bool,
     allow_detached_registration: bool = False,
 ) -> tuple[User, UserAuthIdentity]:
     namespace = identity_service.wechat_namespace()
@@ -182,7 +198,9 @@ async def _resolve_openid_identity(
         raise ValueError(str(exc)) from exc
 
 
-async def wechat_login(db: AsyncSession, code: str, *, allow_detached_registration=False) -> tuple[str, int, User]:
+async def wechat_login(
+    db: AsyncSession, code: str, *, allow_detached_registration=False
+) -> tuple[str, int, User]:
     """Resolve a WeChat identity, then issue a user access token."""
     user, _identity = await resolve_wechat_identity(
         db, code, allow_detached_registration=allow_detached_registration
@@ -190,15 +208,21 @@ async def wechat_login(db: AsyncSession, code: str, *, allow_detached_registrati
     # Resolution can commit (legacy repair / UnionID backfill). Re-read the
     # identity under the same owner lock as unlink before issuing credentials.
     user = await identity_service._lock_user(db, user.id)
-    current = await db.scalar(select(UserAuthIdentity).where(
-        UserAuthIdentity.id == _identity.id,
-        UserAuthIdentity.user_id == user.id,
-        UserAuthIdentity.provider == "wechat",
-        UserAuthIdentity.verified_at.isnot(None),
-    ).execution_options(populate_existing=True))
+    current = await db.scalar(
+        select(UserAuthIdentity)
+        .where(
+            UserAuthIdentity.id == _identity.id,
+            UserAuthIdentity.user_id == user.id,
+            UserAuthIdentity.provider == "wechat",
+            UserAuthIdentity.verified_at.isnot(None),
+        )
+        .execution_options(populate_existing=True)
+    )
     if current is None:
         raise ValueError("微信登录方式已解除，请重新操作")
-    token, expires_at = await issue_user_token(user.id, expected_nbf=await read_user_nbf(user.id))
+    token, expires_at = await issue_user_token(
+        user.id, expected_nbf=await read_user_nbf(user.id)
+    )
     return token, expires_at, user
 
 

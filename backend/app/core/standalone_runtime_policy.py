@@ -44,7 +44,9 @@ def reject_standalone_http_launch(role: str) -> None:
 
 
 def create_standalone_failure_reporter(
-    profile: DeploymentProfile, config: Settings, logger: logging.Logger,
+    profile: DeploymentProfile,
+    config: Settings,
+    logger: logging.Logger,
 ) -> Callable[[str, Exception], None]:
     """Return a callable that reports component startup failures.
 

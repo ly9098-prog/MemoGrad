@@ -222,9 +222,12 @@ async def unbind_identity(
     if identity is None:
         raise IdentityUnavailableError("登录身份不存在")
     wechat = identity.provider in {"wechat", "wechat_web"}
-    removed = [item for item in identities if item.id == identity_id or (
-        wechat and item.provider in {"wechat", "wechat_web"}
-    )]
+    removed = [
+        item
+        for item in identities
+        if item.id == identity_id
+        or (wechat and item.provider in {"wechat", "wechat_web"})
+    ]
     if len(removed) == len(identities):
         raise IdentityConflictError("至少需要保留一种登录方式")
     if retained_identity_id is not None:
@@ -244,9 +247,11 @@ async def unbind_identity(
             await detached_wechat_service.remember(
                 db, user_id, item.provider, item.namespace, item.subject
             )
-        unions = await db.scalars(select(UserWechatUnionBinding).where(
-            UserWechatUnionBinding.user_id == user_id
-        ))
+        unions = await db.scalars(
+            select(UserWechatUnionBinding).where(
+                UserWechatUnionBinding.user_id == user_id
+            )
+        )
         for binding in unions:
             await detached_wechat_service.remember(
                 db, user_id, "wechat_union", binding.namespace, binding.unionid
@@ -310,17 +315,28 @@ async def replace_email_identity(
 async def tombstone_user_identities(db: AsyncSession, user_id: int) -> None:
     await _lock_user(db, user_id, require_active=False)
     identities = await list_user_identities(db, user_id)
-    bindings = list((await db.scalars(select(UserWechatUnionBinding).where(
-        UserWechatUnionBinding.user_id == user_id
-    ))).all())
+    bindings = list(
+        (
+            await db.scalars(
+                select(UserWechatUnionBinding).where(
+                    UserWechatUnionBinding.user_id == user_id
+                )
+            )
+        ).all()
+    )
     for binding in bindings:
-        if not await is_tombstoned(db, "wechat_union", binding.namespace, binding.unionid):
-            db.add(UserIdentityTombstone(
-                provider="wechat_union", namespace=binding.namespace,
-                subject_digest=identity_subject_digest(
-                    "wechat_union", binding.namespace, binding.unionid
-                ),
-            ))
+        if not await is_tombstoned(
+            db, "wechat_union", binding.namespace, binding.unionid
+        ):
+            db.add(
+                UserIdentityTombstone(
+                    provider="wechat_union",
+                    namespace=binding.namespace,
+                    subject_digest=identity_subject_digest(
+                        "wechat_union", binding.namespace, binding.unionid
+                    ),
+                )
+            )
         await db.delete(binding)
     for identity in identities:
         existing = await db.scalar(

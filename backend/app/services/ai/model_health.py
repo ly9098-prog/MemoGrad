@@ -42,9 +42,10 @@ def public_state(record: dict | None, *, now: float | None = None) -> dict:
     record = record or {}
     status = str(record.get("status") or "checking")
     reason = str(record.get("reason") or "checking")
-    enabled = status == "available" and float(
-        record.get("healthy_until", record.get("next_probe_at", 0))
-    ) > now
+    enabled = (
+        status == "available"
+        and float(record.get("healthy_until", record.get("next_probe_at", 0))) > now
+    )
     if status == "available" and not enabled:
         status, reason = "checking", "checking"
     retry_after_ms = max(1000, int((record.get("next_probe_at", now + 2) - now) * 1000))
@@ -90,7 +91,8 @@ async def claim_probe(runtime: Any, *, force: bool = False) -> tuple[dict, str |
     def change(previous: dict) -> dict:
         nonlocal claimed
         if previous.get("probe_until", 0) > now or (
-            previous.get("status") == "checking" and previous.get("next_probe_at", 0) > now
+            previous.get("status") == "checking"
+            and previous.get("next_probe_at", 0) > now
         ):
             return previous
         if not force and previous.get("next_probe_at", 0) > now:
@@ -105,7 +107,9 @@ async def claim_probe(runtime: Any, *, force: bool = False) -> tuple[dict, str |
             "probe_until": now + PROBE_TIMEOUT + 5,
         }
         if not force and public_state(previous, now=now)["enabled"]:
-            record.update(status="available", reason="", healthy_until=previous["healthy_until"])
+            record.update(
+                status="available", reason="", healthy_until=previous["healthy_until"]
+            )
         return record
 
     record = await _mutate(runtime, change)
@@ -158,7 +162,9 @@ async def finish_probe(runtime: Any, token: str, result: dict) -> bool:
 def _success_record() -> dict:
     now = time.time()
     return {
-        "status": "available", "reason": "", "failures": 0,
+        "status": "available",
+        "reason": "",
+        "failures": 0,
         "next_probe_at": now + REFRESH_INTERVAL,
         "healthy_until": now + SUCCESS_TTL,
         "updated_at": now,

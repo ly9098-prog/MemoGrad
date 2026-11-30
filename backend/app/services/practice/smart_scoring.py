@@ -110,9 +110,47 @@ def _build_smart_recommendation_reason(
     kp_mastery = kp_mastery or {}
     kp_observations = kp_observations or {}
     reason_set = set(reason_codes)
+    primary = _primary_reason(
+        reason_set,
+        kp_ids,
+        kp_names,
+        graph_candidates,
+        kp_mastery,
+        kp_observations,
+    )
+    if primary is not None:
+        return primary
+
     is_new = "new_question" in reason_set
     is_diverse = "diversity" in reason_set
     is_long_unpracticed = "long_unpracticed" in reason_set
+    has_wrong_history = "wrong_history" in reason_set
+
+    if has_wrong_history:
+        if is_long_unpracticed:
+            return "你之前在这类题目上出现过错误，而且已有一段时间没有练习，建议现在重做确认是否已经掌握。"
+        return "你之前在这类题目上出现过错误，建议再次练习确认是否已经掌握。"
+    return _coverage_or_blocked_reason(
+        reason_set,
+        kp_ids,
+        kp_names,
+        blocked_kps,
+        is_new=is_new,
+        is_diverse=is_diverse,
+        is_long_unpracticed=is_long_unpracticed,
+    )
+
+
+def _primary_reason(
+    reason_set: set[str],
+    kp_ids: list[int],
+    kp_names: dict[int, str],
+    graph_candidates: dict[int, dict],
+    kp_mastery: dict[int, tuple],
+    kp_observations: dict[int, tuple[int, int]],
+) -> str | None:
+    """Return the strongest graph, review, or weakness reason, if any."""
+    is_new = "new_question" in reason_set
     has_wrong_history = "wrong_history" in reason_set
 
     graph_reason = graph_prerequisite_reason(kp_ids, kp_names, graph_candidates, is_new)
@@ -123,21 +161,36 @@ def _build_smart_recommendation_reason(
             return "这道题已进入复习窗口，而且你之前在这类题目上出现过错误，现在重做有助于巩固记忆并确认是否已经掌握。"
         return "这道题已进入复习窗口，现在练习有助于巩固记忆。"
     if "weak_kp" in reason_set:
-        return weak_knowledge_reason(first_kp_name(kp_ids, kp_names), is_new, has_wrong_history)
+        return weak_knowledge_reason(
+            first_kp_name(kp_ids, kp_names), is_new, has_wrong_history
+        )
     if "observed_weak" in reason_set:
         observed_ids = _get_observed_weak_kp_ids(kp_ids, kp_mastery, kp_observations)
         name = first_kp_name(observed_ids, kp_names) or first_kp_name(kp_ids, kp_names)
         return observed_weakness_reason(name, is_new, has_wrong_history)
-    if has_wrong_history:
-        if is_long_unpracticed:
-            return "你之前在这类题目上出现过错误，而且已有一段时间没有练习，建议现在重做确认是否已经掌握。"
-        return "你之前在这类题目上出现过错误，建议再次练习确认是否已经掌握。"
+    return None
+
+
+def _coverage_or_blocked_reason(
+    reason_set: set[str],
+    kp_ids: list[int],
+    kp_names: dict[int, str],
+    blocked_kps: dict[int, list[dict]],
+    *,
+    is_new: bool,
+    is_diverse: bool,
+    is_long_unpracticed: bool,
+) -> str:
     blocked_reason = blocked_target_reason(kp_ids, kp_names, blocked_kps, is_new)
     if blocked_reason is not None:
         return blocked_reason
     return coverage_reason(
-        kp_ids, kp_names, path_ready="path_ready" in reason_set, is_new=is_new,
-        is_diverse=is_diverse, is_long_unpracticed=is_long_unpracticed,
+        kp_ids,
+        kp_names,
+        path_ready="path_ready" in reason_set,
+        is_new=is_new,
+        is_diverse=is_diverse,
+        is_long_unpracticed=is_long_unpracticed,
     )
 
 
@@ -162,12 +215,22 @@ def calculate_smart_score(
     thresholds = prerequisite_thresholds(graph_config)
     due, due_reasons = score_due_review(q_state, now)
     weakness, weak_reasons = score_weakness(
-        kp_ids, kp_mastery, kp_observations, _get_observed_weak_kp_ids,
+        kp_ids,
+        kp_mastery,
+        kp_observations,
+        _get_observed_weak_kp_ids,
     )
     wrong, new, history_reasons = score_answer_history(q_state)
     diversity, coverage_reasons = score_coverage(q_state, now, kp_ids, recent_kp_ids)
     path, path_reasons = score_prerequisite_path(
-        kp_ids, blocked_kps, graph_candidates, prerequisites_by_target, thresholds,
+        kp_ids,
+        blocked_kps,
+        graph_candidates,
+        prerequisites_by_target,
+        thresholds,
     )
     score = combine_score_groups((due, weakness, wrong, new, diversity, path), weights)
-    return score, due_reasons + weak_reasons + history_reasons + coverage_reasons + path_reasons
+    return (
+        score,
+        due_reasons + weak_reasons + history_reasons + coverage_reasons + path_reasons,
+    )

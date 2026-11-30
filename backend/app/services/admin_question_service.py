@@ -406,9 +406,7 @@ async def get_admin_question(db: AsyncSession, question_id: int) -> Question:
     return question
 
 
-async def get_publicly_visible_question(
-    db: AsyncSession, question_id: int
-) -> Question:
+async def get_publicly_visible_question(db: AsyncSession, question_id: int) -> Question:
     """Load a question that ordinary users may read.
 
     Visibility is enforced in SQL, before relationships or import metadata are

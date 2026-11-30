@@ -170,9 +170,11 @@ async def get_ai_diagnosis(
     current_user: User = Depends(get_current_user),
 ):
     if background or poll_only:
-        return AiDiagnosis(**await get_diagnosis(
-            db, current_user.id, refresh=refresh, poll_only=poll_only
-        ))
+        return AiDiagnosis(
+            **await get_diagnosis(
+                db, current_user.id, refresh=refresh, poll_only=poll_only
+            )
+        )
     cache_key = f"stats:ai_diagnosis:{current_user.id}"
     if not refresh:
         cached_data = await cache.get(cache_key)

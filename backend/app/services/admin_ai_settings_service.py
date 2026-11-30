@@ -200,9 +200,7 @@ def _transient_ai_settings() -> AdminAISettings:
     return row
 
 
-def _transient_usage(
-    limit: int, year_month: str | None = None
-) -> AdminAIUsageMonthly:
+def _transient_usage(limit: int, year_month: str | None = None) -> AdminAIUsageMonthly:
     return AdminAIUsageMonthly(
         year_month=year_month or current_year_month(),
         call_count=0,
@@ -305,9 +303,7 @@ async def get_ai_stats(
             return func.date(model.created_at, "+8 hours")
         return cast(model.created_at + text("INTERVAL '8 hours'"), Date)
 
-    async def aggregate(
-        model, start, end=None, *, has_success: bool
-    ) -> dict[str, int]:
+    async def aggregate(model, start, end=None, *, has_success: bool) -> dict[str, int]:
         conditions = [model.created_at >= start]
         if end is not None:
             conditions.append(model.created_at < end)
@@ -451,7 +447,9 @@ async def get_ai_stats(
             await db.execute(
                 select(model_usage.c.model)
                 .group_by(model_usage.c.model)
-                .order_by(func.sum(model_usage.c.calls).desc(), model_usage.c.model.asc())
+                .order_by(
+                    func.sum(model_usage.c.calls).desc(), model_usage.c.model.asc()
+                )
                 .limit(1)
             )
         ).scalar_one_or_none()
@@ -468,4 +466,3 @@ async def get_ai_stats(
         model_name=model_name,
         daily_trends=[DailyTrendPoint(**d) for d in daily_trends],
     )
-

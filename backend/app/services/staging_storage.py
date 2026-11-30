@@ -655,7 +655,10 @@ def store_file(
 
     if dest.exists():
         existing = _load_metadata(object_id)
-        if owner_user_id is not None and int(owner_user_id) not in existing.owner_user_ids:
+        if (
+            owner_user_id is not None
+            and int(owner_user_id) not in existing.owner_user_ids
+        ):
             existing.owner_user_ids.append(int(owner_user_id))
             _write_metadata(object_id, asdict(existing))
         touch_object(object_id)

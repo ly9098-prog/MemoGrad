@@ -15,7 +15,9 @@ class HttpWorkerTasks:
 
 
 async def start_http_worker_tasks(
-    tasks: HttpWorkerTasks, production_mode: bool, logger: logging.Logger,
+    tasks: HttpWorkerTasks,
+    production_mode: bool,
+    logger: logging.Logger,
     report_failure: StartupFailureReporter,
 ) -> None:
     """Publish each task immediately, preserving independent startup failures."""

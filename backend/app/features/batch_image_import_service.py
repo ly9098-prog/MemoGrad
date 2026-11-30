@@ -317,7 +317,10 @@ async def _batch_merge_commit(
 
 
 async def _fail_unfinished_items(
-    db: AsyncSession, job_id: str, message: str, finished_at: datetime,
+    db: AsyncSession,
+    job_id: str,
+    message: str,
+    finished_at: datetime,
 ) -> None:
     """Close unfinished items only after the owning batch has drained children."""
     job = await lock_batch_job(db, job_id)
@@ -329,8 +332,10 @@ async def _fail_unfinished_items(
             ImportBatchJobItem.status.in_(("pending", "processing")),
         )
         .values(
-            status="failed", error_message=message,
-            finished_at=finished_at, updated_at=finished_at,
+            status="failed",
+            error_message=message,
+            finished_at=finished_at,
+            updated_at=finished_at,
         )
     )
 
@@ -372,7 +377,10 @@ async def _set_job_status_with_trace(
             # A terminal batch cannot leave items waiting for work that will
             # never run. Preserve successes and make interrupted items retryable.
             await _fail_unfinished_items(
-                db, job_id, error_message or trace_message or "批量识别中断", job.finished_at,
+                db,
+                job_id,
+                error_message or trace_message or "批量识别中断",
+                job.finished_at,
             )
 
         # Map job status -> trace step/status (NEVER write "completed" into trace.status)
@@ -483,19 +491,28 @@ async def create_batch_job(
     1. request_id-based: duplicate request_id returns existing job.
     2. (batch_import_id, image_import_id)-based: backward compat for single-image.
     """
-    fingerprint = submission_fingerprint({
-        "source_type": source_type, "subject": subject, "subject_id": subject_id,
-        "concurrency": clamp_concurrency(concurrency), "created_by": created_by,
-        "batch_import_id": batch_import_id, "image_import_id": image_import_id,
-        "files": [
-            {"seq": src.seq, "name": src.source_file,
-             "sha256": (per_file_sha256 or [])[idx:idx + 1],
-             "image_id": (per_file_image_ids or [])[idx:idx + 1]}
-            for idx, src in enumerate(sources)
-        ],
-        "options": options or {},
-        "rejected_files": rejected_files or [],
-    })
+    fingerprint = submission_fingerprint(
+        {
+            "source_type": source_type,
+            "subject": subject,
+            "subject_id": subject_id,
+            "concurrency": clamp_concurrency(concurrency),
+            "created_by": created_by,
+            "batch_import_id": batch_import_id,
+            "image_import_id": image_import_id,
+            "files": [
+                {
+                    "seq": src.seq,
+                    "name": src.source_file,
+                    "sha256": (per_file_sha256 or [])[idx : idx + 1],
+                    "image_id": (per_file_image_ids or [])[idx : idx + 1],
+                }
+                for idx, src in enumerate(sources)
+            ],
+            "options": options or {},
+            "rejected_files": rejected_files or [],
+        }
+    )
     # The unique request_id constraint also arbitrates concurrent first submissions.
     if request_id:
         existing = await _find_job_by_request_id(db, request_id)
@@ -570,7 +587,9 @@ async def create_batch_job(
         existing = await _find_job_by_request_id(db, request_id) if request_id else None
         if existing:
             return await duplicate_submission(db, existing, fingerprint, created_by)
-        await reject_reused_image_ids(db, batch_import_id, per_file_image_ids or [image_import_id])
+        await reject_reused_image_ids(
+            db, batch_import_id, per_file_image_ids or [image_import_id]
+        )
         raise
     await _append_trace_event(
         job_id,
@@ -1394,7 +1413,11 @@ async def run_batch_job(
             async with async_session() as db:
                 task_id, owner_token, generation = execution_fence
                 if not await prepare_batch_reentry(
-                    db, job_id, task_id=task_id, owner_token=owner_token, generation=generation,
+                    db,
+                    job_id,
+                    task_id=task_id,
+                    owner_token=owner_token,
+                    generation=generation,
                 ):
                     return
         await _set_job_status_with_trace(
@@ -1408,14 +1431,16 @@ async def run_batch_job(
             rows = (
                 await db.execute(
                     select(
-                        ImportBatchJobItem.id, ImportBatchJobItem.seq, ImportBatchJobItem.status,
-                    ).where(
-                        ImportBatchJobItem.job_id == job_id
-                    )
+                        ImportBatchJobItem.id,
+                        ImportBatchJobItem.seq,
+                        ImportBatchJobItem.status,
+                    ).where(ImportBatchJobItem.job_id == job_id)
                 )
             ).all()
         seq_to_item = {seq: item_id for item_id, seq, _status in rows}
-        pending_seqs = {seq for _item_id, seq, item_status in rows if item_status == "pending"}
+        pending_seqs = {
+            seq for _item_id, seq, item_status in rows if item_status == "pending"
+        }
         source_seqs = [src.seq for src in sources]
         if (
             not source_seqs
@@ -1426,15 +1451,17 @@ async def run_batch_job(
 
         sem = asyncio.Semaphore(concurrency)
         tasks = [
-            asyncio.create_task(_process_source(
-                sem,
-                item_id=seq_to_item[src.seq],
-                src=src,
-                subject=subject,
-                subject_id=subject_id,
-                options=job_options,
-                job_id=job_id,
-            ))
+            asyncio.create_task(
+                _process_source(
+                    sem,
+                    item_id=seq_to_item[src.seq],
+                    src=src,
+                    subject=subject,
+                    subject_id=subject_id,
+                    options=job_options,
+                    job_id=job_id,
+                )
+            )
             for src in sources
             if src.seq in pending_seqs
         ]
@@ -1454,7 +1481,10 @@ async def run_batch_job(
             # Legacy or incomplete queue payloads may omit a staged source.
             # No child is running now; close those items so manual retry works.
             await _fail_unfinished_items(
-                db, job_id, "图片源文件未执行，请重新上传原图片重试", _now(),
+                db,
+                job_id,
+                "图片源文件未执行，请重新上传原图片重试",
+                _now(),
             )
             await db.commit()
             statuses = (

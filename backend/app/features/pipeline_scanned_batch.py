@@ -12,7 +12,9 @@ def render_scanned_batch(
     for i in state.port("range")(batch_start, batch_end):
         page_idx = state.start_idx + i
         # Read per page so runtime DPI changes keep their original timing.
-        _ocr_dpi = state.port("int")(state.port("os").environ.get("OCR_RENDER_DPI", "200"))
+        _ocr_dpi = state.port("int")(
+            state.port("os").environ.get("OCR_RENDER_DPI", "200")
+        )
         pix = state.doc[page_idx].get_pixmap(dpi=_ocr_dpi)
         png_bytes = pix.tobytes("png")
         state.page_dimensions[page_idx + 1] = (pix.width, pix.height)
@@ -43,9 +45,13 @@ def fallback_scanned_batch(
             reset_ocr_engine()
             fallback_results = state.ocr_pages(failed_images) if failed_images else {}
         except state.port("Exception") as exc2:
-            state.port("logger").warning("OCR text fallback retry also failed: %s", exc2)
+            state.port("logger").warning(
+                "OCR text fallback retry also failed: %s", exc2
+            )
             fallback_results = {}
-            state.ocr_text_fallback_unavailable_pages.update((idx for idx, _ in failed_images))
+            state.ocr_text_fallback_unavailable_pages.update(
+                (idx for idx, _ in failed_images)
+            )
     return fallback_results
 
 

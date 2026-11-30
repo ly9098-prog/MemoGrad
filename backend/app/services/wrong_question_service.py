@@ -448,9 +448,7 @@ def _wrong_list_ordering(base_query, next_review, due_only: bool):
             WrongQuestion.review_count.desc(),
             WrongQuestion.id.desc(),
         )
-    return base_query.order_by(
-        WrongQuestion.updated_at.desc(), WrongQuestion.id.desc()
-    )
+    return base_query.order_by(WrongQuestion.updated_at.desc(), WrongQuestion.id.desc())
 
 
 async def _apply_wrong_subject_scope(db: AsyncSession, base_query, subject_id: int):
@@ -921,52 +919,46 @@ def _task_flow_group_condition(group_key: str, today_end, fourteen_days_ago):
 def _task_flow_summary_statement(scope_query, today_end):
     """One aggregate SQL statement for the whole filtered wrong book."""
     scope = scope_query.subquery()
-    return (
-        select(
-            func.count().label("total_count"),
-            func.coalesce(
-                func.sum(case((scope.c.mastered, 1), else_=0)), 0
-            ).label("mastered_count"),
-            func.coalesce(
-                func.sum(
-                    case(
-                        (
-                            and_(
-                                ~scope.c.mastered,
-                                scope.c.review_count
-                                >= _TASK_FLOW_HIGH_FREQUENCY_MIN,
-                            ),
-                            1,
+    return select(
+        func.count().label("total_count"),
+        func.coalesce(func.sum(case((scope.c.mastered, 1), else_=0)), 0).label(
+            "mastered_count"
+        ),
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        and_(
+                            ~scope.c.mastered,
+                            scope.c.review_count >= _TASK_FLOW_HIGH_FREQUENCY_MIN,
                         ),
-                        else_=0,
-                    )
-                ),
-                0,
-            ).label("high_frequency_count"),
-            func.coalesce(
-                func.sum(
-                    case(
-                        (
-                            and_(
-                                ~scope.c.mastered,
-                                scope.c.next_review <= today_end,
-                            ),
-                            1,
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        ).label("high_frequency_count"),
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        and_(
+                            ~scope.c.mastered,
+                            scope.c.next_review <= today_end,
                         ),
-                        else_=0,
-                    )
-                ),
-                0,
-            ).label("today_due_count"),
-        )
-        .select_from(scope)
-    )
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        ).label("today_due_count"),
+    ).select_from(scope)
 
 
 async def _task_flow_aggregate(db: AsyncSession, scope_query, today_end) -> dict:
-    row = (
-        await db.execute(_task_flow_summary_statement(scope_query, today_end))
-    ).one()
+    row = (await db.execute(_task_flow_summary_statement(scope_query, today_end))).one()
     return {
         "total_count": int(row.total_count or 0),
         "mastered_count": int(row.mastered_count or 0),
@@ -980,9 +972,7 @@ async def _task_flow_group_counts(
 ) -> dict[str, int]:
     counts: dict[str, int] = {}
     for key, _title in _TASK_FLOW_GROUPS:
-        condition = _task_flow_group_condition(
-            key, today_end, fourteen_days_ago
-        )
+        condition = _task_flow_group_condition(key, today_end, fourteen_days_ago)
         subquery = scope_query.where(condition).subquery()
         value = (await db.execute(select(func.count()).select_from(subquery))).scalar()
         counts[key] = int(value or 0)
@@ -1118,9 +1108,7 @@ async def get_task_flow(
     fourteen_days_ago = utcnow() - timedelta(days=_TASK_FLOW_RECENT_DAYS)
 
     conditions = _wrong_book_conditions(user_id, allowed_subject_ids)
-    conditions.extend(
-        _wrong_list_optional_conditions(error_type, date_from, date_to)
-    )
+    conditions.extend(_wrong_list_optional_conditions(error_type, date_from, date_to))
     scope = _task_flow_scope_query(conditions)
     if subject_id:
         scope = await _apply_wrong_subject_scope(db, scope, subject_id)
@@ -1128,9 +1116,7 @@ async def get_task_flow(
         scope = _apply_wrong_topic_scope(scope, topic)
 
     aggregate = await _task_flow_aggregate(db, scope, today_end)
-    counts = await _task_flow_group_counts(
-        db, scope, today_end, fourteen_days_ago
-    )
+    counts = await _task_flow_group_counts(db, scope, today_end, fourteen_days_ago)
     previews = await _task_flow_preview_lists(
         db,
         user_id,

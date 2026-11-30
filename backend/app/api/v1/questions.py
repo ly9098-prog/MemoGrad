@@ -94,7 +94,9 @@ async def random_question(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    require_bounded_csv(exclude_ids, field="exclude_ids", max_items=200, max_length=4096)
+    require_bounded_csv(
+        exclude_ids, field="exclude_ids", max_items=200, max_length=4096
+    )
     exclude = []
     if exclude_ids:
         exclude = [int(x.strip()) for x in exclude_ids.split(",") if x.strip()]

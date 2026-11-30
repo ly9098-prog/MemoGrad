@@ -81,7 +81,8 @@ async def get_projection_backlog_metrics(
     now: datetime | None = None,
 ) -> dict[str, int | str | None]:
     current = normalize_to_naive_utc(now) if now is not None else utcnow()
-    cutoff = current - timedelta(seconds=reconciliation_grace(grace_sec, lambda: settings))
+    grace = reconciliation_grace(grace_sec, lambda: settings)
+    cutoff = current - timedelta(seconds=grace)
 
     aggregate = (
         await db.execute(
@@ -93,15 +94,14 @@ async def get_projection_backlog_metrics(
             )
         )
     ).one()
-    count = int(aggregate[0] or 0)
-    oldest = aggregate[1]
-    oldest_age_sec = (
-        max(0, int((current - oldest).total_seconds())) if oldest is not None else 0
-    )
+    count, oldest = int(aggregate[0] or 0), aggregate[1]
+    oldest_age = (current - oldest).total_seconds() if oldest is not None else 0
+    oldest_age_sec = max(0, int(oldest_age))
+    oldest_answered_at = serialize_utc_datetime(oldest) if oldest is not None else None
     return {
         "unprojected": count,
         "oldest_age_sec": oldest_age_sec,
-        "oldest_answered_at": serialize_utc_datetime(oldest) if oldest is not None else None,
+        "oldest_answered_at": oldest_answered_at,
     }
 
 

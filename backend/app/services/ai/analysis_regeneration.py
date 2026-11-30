@@ -147,11 +147,14 @@ async def _reserve_rolling_attempt(
     stored = await cache.get_strict(key)
     stored_question = await cache.get_strict(question_key)
     try:
-        events = sorted([
-            (float(at), int(qid))
-            for at, qid in (stored or [])
-            if float(at) > now - 86400
-        ], key=lambda event: event[0])
+        events = sorted(
+            [
+                (float(at), int(qid))
+                for at, qid in (stored or [])
+                if float(at) > now - 86400
+            ],
+            key=lambda event: event[0],
+        )
         # Seed a new per-question ledger from the previous shared format.
         question_events = sorted(
             float(at)
@@ -174,9 +177,7 @@ async def _reserve_rolling_attempt(
     account_limit = policy.regeneration_account_24h_limit
     if account_limit != -1 and len(events) >= account_limit:
         reset_at = events[len(events) - account_limit][0] + 86400
-        return RegenerationLimit(
-            "account", max(1, ceil(reset_at - now)), account_limit
-        )
+        return RegenerationLimit("account", max(1, ceil(reset_at - now)), account_limit)
     question_limit = policy.regeneration_question_24h_limit
     if question_limit != -1 and len(question_events) >= question_limit:
         reset_at = question_events[len(question_events) - question_limit] + 86400
@@ -192,19 +193,27 @@ async def _reserve_rolling_attempt(
     for evicted_id in {qid for _, qid in events[:-retention]} - {question_id}:
         evicted_key = f"{prefix}:question:{evicted_id}:rolling-day"
         if await cache.get_strict(evicted_key) is None:
-            migrated_values.append((
-                evicted_key,
-                [at for at, qid in events if qid == evicted_id],
-                86400,
-            ))
+            migrated_values.append(
+                (
+                    evicted_key,
+                    [at for at, qid in events if qid == evicted_id],
+                    86400,
+                )
+            )
     # The most recent maximum-limit events suffice for any supported future
     # limit. Other questions must never evict this question's live history.
     events = events[-retention:]
-    question_events = question_events[-POLICY_FIELD_MAX["regeneration_question_24h_limit"]:]
+    question_events = question_events[
+        -POLICY_FIELD_MAX["regeneration_question_24h_limit"] :
+    ]
     committed = await cache.commit_guarded_strict(
         locks=[(lock, owner)],
         expected={},
-        values=[(key, events, 86400), (question_key, question_events, 86400), *migrated_values],
+        values=[
+            (key, events, 86400),
+            (question_key, question_events, 86400),
+            *migrated_values,
+        ],
     )
     if not committed:
         raise CacheUnavailableError("Regeneration admission lease expired")

@@ -27,7 +27,9 @@ async def run_claimed_task(
     state = ClaimedTaskState(task, lease_sec, semaphore, namespace)
     primary: BaseException | None = None
     try:
-        bind_claimed_context(state, bind_context, generate_request_id, generate_trace_id)
+        bind_claimed_context(
+            state, bind_context, generate_request_id, generate_trace_id
+        )
         start_claimed_children(state)
         await supervise_claimed_task(state)
     except BaseException as error:

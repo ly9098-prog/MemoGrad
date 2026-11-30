@@ -18,7 +18,9 @@ async def project_question_regions(state: VisualCropState, q: dict) -> str:
             continue
         if region_id:
             seen_region_ids.add(region_id)
-        region, rt, region_types = reconstruct_region(vr_dict, region_id, state.visual_region_type)
+        region, rt, region_types = reconstruct_region(
+            vr_dict, region_id, state.visual_region_type
+        )
         if region.bbox:
             region = await state.crop_and_upload_region(
                 state.page_image_refs, region, state.virtual_import_id
@@ -57,7 +59,9 @@ def reconstruct_region(
         region_id=region_id,
         region_type=rt,
         source_page=vr_dict.get("source_page", 1),
-        bbox=tuple(bbox) if isinstance(bbox, (list, tuple)) and len(bbox) == 4 else None,
+        bbox=tuple(bbox)
+        if isinstance(bbox, (list, tuple)) and len(bbox) == 4
+        else None,
         coordinate_space=cs,
         confidence=vr_dict.get("confidence", 0.5),
         alt=vr_dict.get("alt", ""),
@@ -79,7 +83,10 @@ def append_region_image(
     matching_tables = []
     if rt == region_types.TABLE:
         for existing in segments:
-            if existing.get("type") == "table" and existing.get("region_id") == region_id:
+            if (
+                existing.get("type") == "table"
+                and existing.get("region_id") == region_id
+            ):
                 matching_tables.append(existing)
                 existing["source_image_url"] = region.image_url
                 existing["fallback_image_url"] = region.image_url
@@ -95,7 +102,9 @@ def append_region_image(
         for existing in segments
     ):
         segments.append(seg)
-    state.crop_warnings.append(f"visual region {region_id} cropped for page {region.source_page}")
+    state.crop_warnings.append(
+        f"visual region {region_id} cropped for page {region.source_page}"
+    )
 
 
 def flag_region_failure(q: dict, region: Any) -> None:
