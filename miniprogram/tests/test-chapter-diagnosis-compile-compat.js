@@ -76,7 +76,7 @@ async function checkBehavior(code) {
   const api = { async get(url, params) {
     calls.push({ url, params })
     if (url === '/study-hub/knowledge-diagnosis') return { subject_id: 301,
-      primary_recommendation: { knowledge_point_id: 3010, route_params: { include_descendants: 1 } } }
+      primary_recommendation: { knowledge_point_id: 3010, route_params: { count: 12, include_descendants: 1 } } }
     return { questions: [{ id: 1 }] }
   } }
   const batch = await request(page, api)
@@ -84,7 +84,7 @@ async function checkBehavior(code) {
   assert.strictEqual(calls.length, 2)
   assert.strictEqual(calls[0].params.subject_id, 301)
   assert.strictEqual(calls[1].params.knowledge_point_id, 3010)
-  assert.strictEqual(calls[1].params.count, 20)
+  assert.strictEqual(calls[1].params.count, 12)
   const result = request(page, { get: async () => { throw Error('offline') } })
   await assert.rejects(result, error => error.practiceMessage === '章节推荐暂不可用，请重试')
 }

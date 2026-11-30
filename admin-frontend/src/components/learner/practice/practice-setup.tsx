@@ -64,7 +64,7 @@ const MODES: Array<{
   {
     value: "sequential",
     label: PRACTICE_MODE_LABELS.sequential,
-    description: "按题库顺序逐轮完成",
+    description: "按章节诊断推进，题量自动确定",
     icon: ListOrdered,
   },
   {
@@ -160,6 +160,7 @@ export function PracticeSetup({
       ? initial.knowledgePointName?.trim() ||
         `知识点 #${scopedKnowledgePointId}`
       : "";
+  const automaticCount = !lockedByRedo && mode === "sequential";
   const effectiveCount = lockedByRedo
     ? Math.min(PRACTICE_MAX_QUESTIONS, initial.questionIds?.length ?? 0)
     : count;
@@ -216,7 +217,7 @@ export function PracticeSetup({
         </div>
         <span className="inline-flex w-fit items-center gap-1.5 rounded-md border border-border/70 bg-card px-2.5 py-1.5 text-[11px] tabular-nums text-muted-foreground">
           <Clock3 className="h-3 w-3" aria-hidden="true" />
-          约 {estimatedMinutes} 分钟
+          {automaticCount ? "题量由章节诊断确定" : `约 ${estimatedMinutes} 分钟`}
         </span>
       </header>
 
@@ -444,9 +445,9 @@ export function PracticeSetup({
                 </div>
                 <p className="shrink-0 text-right">
                   <span className="font-mono text-3xl font-medium tabular-nums text-foreground [@media(min-height:900px)]:text-4xl">
-                    {String(effectiveCount).padStart(2, "0")}
+                    {automaticCount ? "自动" : String(effectiveCount).padStart(2, "0")}
                   </span>
-                  <span className="ml-1 text-xs text-muted-foreground">题</span>
+                  <span className="ml-1 text-xs text-muted-foreground">{automaticCount ? "" : "题"}</span>
                 </p>
               </div>
               {lockedByRedo ? (
@@ -455,18 +456,19 @@ export function PracticeSetup({
                 </p>
               ) : (
                 <div className="mt-3 [@media(min-height:900px)]:mt-5">
+                  {automaticCount ? <p className="mb-3 text-xs text-muted-foreground">由章节诊断自动确定</p> : null}
                   <Slider
                     value={[countIndex]}
                     onValueChange={(values) => {
                       const next = PRACTICE_COUNT_STOPS[values[0] ?? 0];
-                      if (next !== undefined) setCount(next);
+                      if (!automaticCount && next !== undefined) setCount(next);
                     }}
                     min={0}
                     max={PRACTICE_COUNT_STOPS.length - 1}
                     step={1}
-                    disabled={loading}
+                    disabled={loading || automaticCount}
                     aria-label="选择题量"
-                    aria-valuetext={`${count} 题`}
+                    aria-valuetext={automaticCount ? "由章节诊断自动确定" : `${count} 题`}
                   />
                   <div
                     role="group"
@@ -478,10 +480,11 @@ export function PracticeSetup({
                         key={stop}
                         type="button"
                         aria-label={`${stop} 题`}
-                        aria-pressed={stop === count}
-                        onClick={() => setCount(stop)}
-                        className={`rounded px-1 py-0.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                          stop === count
+                        aria-pressed={!automaticCount && stop === count}
+                        disabled={loading || automaticCount}
+                        onClick={() => { if (!automaticCount) setCount(stop); }}
+                        className={`rounded px-1 py-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          !automaticCount && stop === count
                             ? "font-semibold text-primary"
                             : ""
                         }`}
@@ -513,14 +516,13 @@ export function PracticeSetup({
               </span>
             </div>
             <p className="mt-6 font-mono text-[76px] font-medium leading-[0.82] tracking-[-0.08em] text-foreground [@media(min-height:900px)]:text-[92px]">
-              {String(effectiveCount).padStart(2, "0")}
+              {automaticCount ? "自动" : String(effectiveCount).padStart(2, "0")}
               <span className="ml-2 font-sans text-xs font-normal tracking-normal text-muted-foreground">
-                题
+                {automaticCount ? "" : "题"}
               </span>
             </p>
             <p className="mt-3 text-xs text-muted-foreground">
-              {lockedByRedo ? "错题重练" : modeLabel} · 约 {estimatedMinutes}{" "}
-              分钟
+              {lockedByRedo ? "错题重练" : modeLabel} · {automaticCount ? "题量自动确定" : `约 ${estimatedMinutes} 分钟`}
             </p>
             <div className="my-5 h-px bg-border/60 [@media(min-height:900px)]:my-6" />
             <dl className="space-y-3 text-xs">
@@ -543,7 +545,7 @@ export function PracticeSetup({
                     ? "所选错题"
                     : scopeApplies
                       ? scopeLabel
-                      : "全科目"}
+                      : automaticCount ? "诊断推荐章节" : "全科目"}
                 </dd>
               </div>
             </dl>

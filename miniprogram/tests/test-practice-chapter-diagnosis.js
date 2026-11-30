@@ -81,7 +81,8 @@ test('the original start button resolves the current chapter internally and keep
   assert.deepEqual(h.calls[0].params, { subject_id: 301, days: 30 })
   const params = h.calls[1].params
   assert.equal(params.subject_id, 301)
-  assert.equal(params.count, 20)
+  assert.equal(params.count, 12)
+  assert.equal(h.page.data.count, 20, 'manual preference survives diagnosis count')
   assert.equal(params.mode, 'random')
   assert.equal(params.knowledge_point_id, 3010)
   assert.equal(params.include_descendants, true)
@@ -94,6 +95,19 @@ test('the original start button resolves the current chapter internally and keep
   assert.equal(h.page._practiceSession.requestId, 'submit')
   const session = buildSubmitSession({ finishedAtMs: 1000, duration: 1, mode: h.page._practiceSession.batchMode, total: 20, answeredCount: 20 })
   assert.equal(session.mode, 'random')
+})
+
+test('invalid diagnosed counts never request a batch or change the saved manual preference', async () => {
+  for (const count of [undefined, 0, -1, 1.5, 51]) {
+    const h = harness(), raw = diagnosis()
+    raw.primary_recommendation.route_params.count = count
+    h.raw(raw)
+    await h.page.startPractice()
+    assert.equal(h.calls.length, 1)
+    assert.equal(h.page.data.started, false)
+    assert.equal(h.page.data.count, 20)
+    assert.match(h.page.data.errorText, /题量无效/)
+  }
 })
 
 test('diagnosis failures, empty and mismatched responses use the existing setup retry flow', async () => {

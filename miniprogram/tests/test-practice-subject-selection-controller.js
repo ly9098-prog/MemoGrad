@@ -187,3 +187,16 @@ test('registered selection entries route sheet browsing and staging without comm
   assert.equal(state.overridesCleared, 0)
   assert.deepEqual(state.remembered, [])
 })
+
+ test('sequential blocks count changes and preserves the manual count when returning to random', () => {
+  const { controller, state } = createHarness()
+  controller.chooseMode(event({ mode: 'sequential' }))
+  const patches = state.patches.length, cleared = state.overridesCleared
+  controller.setCount(event({ count: 30 }))
+  assert.equal(state.patches.length, patches)
+  assert.equal(state.overridesCleared, cleared)
+  assert.equal(state.data.count, 5)
+  controller.chooseMode(event({ mode: 'random' }))
+  controller.setCount(event({ count: 20 }))
+  assert.equal(state.data.count, 20)
+})
