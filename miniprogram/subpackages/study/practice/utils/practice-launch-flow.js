@@ -1,3 +1,5 @@
+const setupPreferences = require('./setup-preferences')
+
 async function _applyFastLaunchPreset(page, dependencies) {
 const { applyLaunchOverrides, fastLaunchPresetView, launchPresetOverrides } = dependencies
 const preset = page._launchPreset
@@ -75,6 +77,7 @@ flattenSelectableSubjects: tree => page._flattenSelectableSubjects(tree),
 decorateRecentSubjects: subjects => page._decorateRecentSubjects(subjects),
 })
 if (selection) page.setData(selection.view)
+setupPreferences.restoreSubject(page, subjectTree)
 }
 
 function _clearLaunchOverridesForManualConfig(page) {

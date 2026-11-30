@@ -1,11 +1,13 @@
 const coldResume = require('./cold-resume-controller')
 const answerTiming = require('./answer-timing-collector')
+const setupPreferences = require('./setup-preferences')
 
 function onLoad(page, options, dependencies) {
 const { resetRenderGuard, setRenderGuardPage } = dependencies
 page._pageAlive = true
 page._visible = true
 page.setData({ guestMode: Boolean(options && String(options.guest) === '1') })
+setupPreferences.initialize(page)
 if (page.data.guestMode && String(options.fresh) === '1') coldResume.clear(page)
 page._coldResumeRequested = Boolean(options && String(options.resume) === '1')
 page._coldResumeOwner = coldResume.userId()

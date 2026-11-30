@@ -35,6 +35,11 @@ function fixture(sourcePath = process.env.PRACTICE_PAGE_SOURCE) {
   const api = { now: () => 1234, createTraceId: () => 'trace' }
   const config = { DEV: false, enableMathImage: false }
   const stubs = {
+    '../../../../utils/storage': {
+      get: key => context.wx.getStorageSync(key),
+      set: (key, value) => context.wx.setStorageSync(key, value),
+      ownerFingerprint: () => String((context.wx.getStorageSync('user') || {}).id || ''),
+    },
     './cold-resume-controller': {
       userId: () => '', persist() {}, restore: () => false, clear() {}, hasPending: () => false,
     },
