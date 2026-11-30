@@ -297,7 +297,7 @@ class Settings(BaseSettings):
 
     # Gunicorn
     GUNICORN_WORKERS: int = 4
-    GUNICORN_WORKER_CLASS: str = "uvicorn.workers.UvicornWorker"
+    GUNICORN_WORKER_CLASS: str = "uvicorn_worker.UvicornWorker"
     MAX_CONNECTIONS: int = 50
 
     # Internal API (worker auth)
