@@ -38,12 +38,10 @@ function createPage() {
       if (callback) callback()
     },
     _clearMasterUndo() { this.calls.push('clear-undo') },
-    _clearResultDockFadeTimer() { this.calls.push('clear-fade') },
     _syncReviewSessionDayIfNeeded() { this.calls.push('sync-day'); return true },
     _syncAnsweredFlags() { this.calls.push('sync-flags') },
     _showQuestion(index) { this.calls.push(['show', index]) },
     _startReviewTimer() { this.calls.push('start-timer') },
-    _showResultDockAndRefreshTimer() { this.calls.push('dock') },
   })
   return page
 }
@@ -58,9 +56,9 @@ test('lazily creates one next-group controller and delegates next', async () => 
   assert.deepEqual(page.calls, [])
 
   assert.equal((await page.nextGroup()).status, 'complete')
-  assert.deepEqual(page.calls, ['clear-undo', 'clear-fade', 'sync-day', 'dock'])
+  assert.deepEqual(page.calls, ['clear-undo', 'sync-day'])
   assert.equal(page.data.resultTransitioning, false)
-  assert.equal(page.data.resultDockVisible, true)
+  assert.equal(page.data.phase, 'empty')
 })
 
 test('lazily creates the retry-group controller with page ports', async () => {
@@ -76,7 +74,6 @@ test('lazily creates the retry-group controller with page ports', async () => {
   assert.ok(page._nextRetryGroup)
   assert.deepEqual(page.calls, [
     'clear-undo',
-    'clear-fade',
     'sync-day',
     'sync-flags',
     ['show', 0],
@@ -97,4 +94,42 @@ test('next-group controller delegates sub-controllers to dedicated accessors', (
   // Cached on second call.
   assert.equal(page._nextRetryGroupController(), retry)
   assert.equal(page._nextRemoteBatchController(), remote)
+})
+
+
+test('returning from the shared result exposes a retry after network failure and continues without grading again', async () => {
+  const page = createPage()
+  page.data.phase = 'group-result'
+  page.data.todayRemainingCount = 1
+  page._reviewResultPending = true
+  page._reviewSession.reportOpening = true
+  page._setDateStr = () => {}
+  let requests = 0
+  page._nextRemoteBatchController = () => ({ next: async () => {
+    requests++
+    if (requests === 1) throw new Error('offline')
+    page.setData({ phase: 'reviewing', resultTransitioning: false })
+    return { status: 'entered' }
+  } })
+  global.wx.showToast = () => {}
+  page.onShow()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(page._reviewResultPending, false)
+  assert.equal(page.data.resultContinuing, true)
+  assert.equal(page.data.resultContinueError, true)
+  assert.equal(page.data.resultTransitioning, false)
+  assert.equal(page._groupSubmitResult, undefined)
+  assert.equal((await page.nextGroup()).status, 'entered')
+  assert.equal(page.data.phase, 'reviewing')
+  assert.equal(page.data.resultContinueError, false)
+  assert.equal(requests, 2)
+})
+
+test('day-sync failure retains an actionable continuation state', async () => {
+  const page = createPage()
+  page.data.phase = 'group-result'
+  page._syncReviewSessionDayIfNeeded = async () => false
+  assert.equal((await page.nextGroup()).status, 'sync-failed')
+  assert.equal(page.data.resultContinueError, true)
+  assert.equal(page.data.resultTransitioning, false)
 })

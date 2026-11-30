@@ -6,6 +6,7 @@ const {
 
 function createGroupSubmitResultController(options) {
   return {
+    openResult: () => openPracticeResult(options),
     apply(input) {
       const session = options.getSession()
       // Drafts are removed only after the server confirms the immutable occurrence.
@@ -32,23 +33,24 @@ function createGroupSubmitResultController(options) {
         phase: 'group-result',
         ...outcome.view,
         groupResults: input.groupResults,
-        showGroupDetails: false,
         submittingGroup: false,
-        resultDockVisible: true,
+        resultContinuing: false,
+        resultContinueError: false,
+        resultOpenError: false,
       })
       if (!options.isGuestMode()) {
-        openPracticeResult(options, input, outcome.view.todayRemainingCount)
+        session.reportOpening = false
+        session.pendingReviewReport = createReportPayload(session, input, outcome.view.todayRemainingCount)
+        openPracticeResult(options)
       }
-      if (outcome.view.todayRemainingCount <= 0) options.showResultDockAndRefreshTimer()
       return outcome
     },
   }
 }
 
-function openPracticeResult(options, input, remainingCount) {
-  const session = options.getSession()
+function createReportPayload(session, input, remainingCount) {
   const continueReview = remainingCount > 0
-  const payload = buildReviewResultPayload({
+  return buildReviewResultPayload({
     groupResults: continueReview ? input.groupResults : session.allGroupResults,
     groupQuestions: continueReview ? input.groupQuestions : session.allQuestions,
     durationSec: Math.floor(Number(
@@ -57,16 +59,28 @@ function openPracticeResult(options, input, remainingCount) {
     reviewSessionOnly: Number(session.completedBeforeSession || 0) > 0,
     remainingCount,
   })
+}
+
+function openPracticeResult(options) {
+  const session = options.getSession()
+  const payload = session.pendingReviewReport
+  if (!payload || session.reportOpening) return false
+  options.setData({ resultOpenError: false })
   try {
     options.writeResultCache(payload)
   } catch (storageError) {
-    options.showToast({ title: '结果暂存失败，可在当前页继续复习', icon: 'none' })
+    options.setData({ resultOpenError: true })
+    options.showToast({ title: '结果暂存失败，请重试打开', icon: 'none' })
     return false
   }
   const resultUrl = buildReviewResultUrl(payload)
-  if (!resultUrl) return false
+  if (!resultUrl) { options.setData({ resultOpenError: true }); return false }
+  session.reportOpening = true
   options.markHomeGrowthRefresh()
-  options.openResultUrl(resultUrl, continueReview)
+  options.openResultUrl(resultUrl, payload.review_remaining_count > 0, () => {
+    session.reportOpening = false
+    options.setData({ resultOpenError: true })
+  })
   return true
 }
 

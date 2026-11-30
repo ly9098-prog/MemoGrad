@@ -78,7 +78,7 @@ function buildReportView(data, source, now) {
   const items = buildReportItems(data.reviewItems, source)
   const trend = buildCapsuleTrend(data.trendData, data.reportTrendIndex)
   const badges = buildReportBadges(data.growth || {})
-  const total = nonNegative(data.totalCount)
+  const visibleBadges = data.reportBadgesExpanded ? badges : badges.filter(badge => !badge.unlocked).slice(0, 4)
   const submitted = nonNegative(data.correctCount) + nonNegative(data.wrongCount)
   return {
     date: date.slice(5).replace('-', '/'),
@@ -86,13 +86,13 @@ function buildReportView(data, source, now) {
     items, filteredItems: items.filter(item => data.questionFilter === 'all' || !data.questionFilter || item.status === data.questionFilter),
     distributionWidth: items.length > 12 ? items.length * 48 : 0,
     trendBars: trend.bars, selectedTrend: trend.selected,
-    badges,
+    badges, visibleBadges, hiddenBadgeCount: badges.length - visibleBadges.length,
     totalExp: nonNegative((data.growth || {}).total_exp).toLocaleString('en-US'),
     compactExp: nonNegative((data.growth || {}).total_exp) >= 1000
       ? (nonNegative((data.growth || {}).total_exp) / 1000).toFixed(1).replace(/\.0$/, '') + 'k'
       : String(nonNegative((data.growth || {}).total_exp)),
-    selectedBadgeKey: data.selectedBadgeKey || (badges[0] && badges[0].key) || '',
-    total, completed: submitted,
+    selectedBadgeKey: visibleBadges.some(badge => badge.key === data.selectedBadgeKey) ? data.selectedBadgeKey : (visibleBadges[0] && visibleBadges[0].key) || '',
+    total: nonNegative(data.totalCount), completed: submitted,
     title: data.guestMode ? '本组体验完成' : data.isReviewResult
       ? (data.reviewRemainingCount > 0 ? '本组复习完成' : (data.reviewSessionOnly ? '本次复习完成' : '今日复习完成'))
       : '本组练习完成',

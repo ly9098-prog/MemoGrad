@@ -21,13 +21,13 @@ test('scans every governed review-today adapter and the real page', () => {
   const result = scanReviewToday()
   assert.deepEqual(result.violations, [])
   assert.ok(result.pageLines <= PAGE_MAX_LINES)
-  assert.equal(result.controllers, 24)
+  assert.equal(result.controllers, 23)
   assert.equal(Object.keys(MODULES).length, 9)
   assert.ok(result.moduleLines <= 760, `adapter lines grew to ${result.moduleLines}`)
   assert.equal(result.requires, 36)
 })
 
-test('page must lazily delegate all 24 controllers', () => {
+test('page must lazily delegate all 23 controllers', () => {
   const detached = pageSource.replace(
     'buildReviewTimerPageCapabilities(this, { api, _reviewMonotonicNow, _reviewServerNow })',
     'buildReviewTimerPageCapabilities(this, { api })'
@@ -36,17 +36,17 @@ test('page must lazily delegate all 24 controllers', () => {
     .includes('_reviewTimerController must lazily delegate to buildReviewTimerPageCapabilities'))
 
   const removed = pageSource.replace(
-    `${PAGE_CONTROLLERS.find(item => item[0] === '_resultDockController')[0]}() {
-return this._resultDockControllerInstance || (
-this._resultDockControllerInstance = createResultDockController(
-buildResultDockPageCapabilities(this, {})
+    `${PAGE_CONTROLLERS.find(item => item[0] === '_nextRetryGroupController')[0]}() {
+return this._nextRetryGroup || (
+this._nextRetryGroup = createNextRetryGroupController(
+buildNextRetryGroupPageCapabilities(this, {})
 )
 )
 },`,
     ''
   )
   assert.ok(pageViolations(removed)
-    .includes('_resultDockController must lazily delegate to buildResultDockPageCapabilities'))
+    .includes('_nextRetryGroupController must lazily delegate to buildNextRetryGroupPageCapabilities'))
 })
 
 test('page must not rebuild controller ports inline', () => {

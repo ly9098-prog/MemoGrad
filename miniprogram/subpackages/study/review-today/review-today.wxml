@@ -152,116 +152,12 @@
     />
 </view>
 </view>
-<view
-  wx:elif="{{phase === 'group-result'}}"
-  class="page result-page"
-  bindtouchstart="onResultPageInteraction"
-  bindtouchmove="onResultPageInteraction"
->
-<view class="result-shell motion-page-enter">
-<view class="result-celebrate-card">
-<view class="result-orbit"></view>
-<text class="result-kicker">GROUP {{currentGroupIdx + 1}} COMPLETE</text>
-<text class="result-title">这一组已经完成。</text>
-<text class="result-desc">记忆计划已更新，先看需要再巩固的内容。</text>
-<view class="result-score-row">
-<view class="result-score-main">
-<text class="result-score-num">{{groupAccuracyPercent}}</text>
-<text class="result-score-unit">%</text>
-</view>
-<view class="result-score-copy">
-<text class="result-score-label">本组正确率</text>
-<text class="result-score-note">{{groupWrong > 0 ? '错题已经进入后续复习安排' : '这组很稳，保持现在的节奏'}}</text>
-</view>
-</view>
-<view class="result-stat-strip">
-<view class="result-stat"><text class="result-stat-value success">{{groupCorrect}}</text><text>正确</text></view>
-<view class="result-stat"><text class="result-stat-value danger">{{groupWrong}}</text><text>需巩固</text></view>
-<view class="result-stat"><text class="result-stat-value muted">{{_groupSkipped}}</text><text>未提交</text></view>
-</view>
-</view>
-<view class="memory-update-card">
-<view class="memory-update-icon">
-<view class="memory-update-line l1"></view>
-<view class="memory-update-line l2"></view>
-<view class="memory-update-line l3"></view>
-</view>
-<view>
-<text class="memory-update-title">记忆计划已更新</text>
-<text class="memory-update-desc">掌握度已更新；达到 80% 的题目将退出复习计划，未掌握题会在更合适的时间再次出现。</text>
-</view>
-</view>
-<view class="wrong-summary-card" wx:if="{{groupWrongResults.length > 0}}">
-<view class="section-heading-row">
-<view>
-<text class="section-kicker">NEED ANOTHER LOOK</text>
-<text class="section-title">需要再看</text>
-</view>
-<text class="section-count">{{groupWrongResults.length}} 题</text>
-</view>
-<view wx:for="{{groupWrongResults}}" wx:key="schedule_id" class="wrong-summary-item">
-<text class="wrong-summary-index">{{index + 1}}</text>
-<view class="wrong-summary-body">
-<view class="wrong-summary-stem">
-<block wx:if="{{item._renderModel.mode === 'SEGMENTS'}}"><math-question segments="{{item._renderModel.segments}}" /></block>
-<rich-text wx:elif="{{item._renderModel.mode === 'RICH_TEXT'}}" nodes="{{item._renderModel.richTextNodes}}"></rich-text>
-<text wx:else>{{item._stemPreview}}</text>
-</view>
-<text class="wrong-summary-answer">你的 {{item.userAnswer || '未作答'}} · 正确 {{item.correctAnswer}}</text>
-</view>
-</view>
-</view>
-<view class="all-clear-card" wx:else>
-<view class="all-clear-mark">✓</view>
-<view><text class="all-clear-title">本组没有错题</text><text class="all-clear-desc">继续下一组，保持清晰的作答节奏。</text></view>
-</view>
-<view class="detail-fold-card">
-<view class="detail-fold-trigger" bindtap="toggleGroupDetails" hover-class="detail-fold-trigger-pressed">
-<view>
-<text class="detail-fold-title">完整答题详情</text>
-<text class="detail-fold-desc">查看正确题、跳过题和全部答案</text>
-</view>
-<text class="detail-fold-arrow {{showGroupDetails ? 'open' : ''}}">⌄</text>
-</view>
-<view class="detail-list" wx:if="{{showGroupDetails}}">
-<view
-          wx:for="{{groupResults}}" wx:key="schedule_id"
-          class="detail-item {{!item.wasSubmitted ? 'is-skipped' : (item.isCorrect ? 'is-correct' : 'is-wrong')}}"
-        >
-<view class="detail-status-dot"></view>
-<view class="detail-item-body">
-<view class="detail-stem">
-<block wx:if="{{item._renderModel.mode === 'SEGMENTS'}}"><math-question segments="{{item._renderModel.segments}}" /></block>
-<rich-text wx:elif="{{item._renderModel.mode === 'RICH_TEXT'}}" nodes="{{item._renderModel.richTextNodes}}"></rich-text>
-<text wx:else>{{item._stemPreview}}</text>
-</view>
-<text class="detail-answer" wx:if="{{item.submitFailed}}">{{item.submitError || '本题提交失败，已保留待重试'}}</text>
-<text class="detail-answer" wx:elif="{{item.wasSubmitted && !item.isCorrect}}">你的 {{item.userAnswer || '未作答'}} · 正确 {{item.correctAnswer}}</text>
-<text class="detail-answer" wx:elif="{{item.wasSkipped}}">本题未提交</text>
-</view>
-<view class="detail-status-stack">
-<text class="detail-status-text">{{item.submitFailed ? '提交失败' : (item.wasSkipped ? '未提交' : (item.isCorrect ? '正确' : '错误'))}}</text>
-<text wx:if="{{item.wasSubmitted && item.masteryPercent !== null}}" class="detail-mastery-text">掌握 {{item.masteryPercent}}%{{item.mastered ? ' · 已掌握' : ''}}</text>
-</view>
-</view>
-</view>
-</view>
-<button
-      wx:if="{{todayRemainingCount > 0}}"
-      class="primary-action result-next"
-      bindtap="nextGroup"
-      disabled="{{resultTransitioning}}"
-      loading="{{resultTransitioning}}"
-      hover-class="primary-action-pressed"
-    >
-<text>继续下一组</text>
-<text class="primary-action-arrow">↗</text>
-</button>
-<view wx:else class="result-complete-bottom-space"></view>
-</view>
-<view wx:if="{{todayRemainingCount <= 0}}" class="result-complete-actions {{resultDockVisible ? 'is-visible' : 'is-hidden'}}">
-<button class="result-complete-primary" bindtap="goWrongBook" hover-class="result-complete-pressed">复盘错题</button>
-<button class="result-complete-secondary" bindtap="goPractice" hover-class="result-complete-pressed">继续练习</button>
+<view wx:elif="{{phase === 'group-result'}}" class="page state-page">
+<view class="state-shell" aria-live="polite">
+<text class="state-title">{{resultContinuing ? (resultContinueError ? '下一组暂未加载' : '正在加载下一组…') : (resultOpenError ? '练习结果暂未打开' : '正在打开练习结果…')}}</text>
+<text class="state-desc" wx:if="{{resultOpenError}}">答题已提交，重试打开不会重复提交答案。</text>
+<button wx:if="{{resultContinueError}}" class="primary-action" bindtap="nextGroup">重试加载下一组</button>
+<button wx:elif="{{resultOpenError}}" class="primary-action" bindtap="retrySharedResult">重新打开结果</button>
 </view>
 </view>
 <view wx:elif="{{phase === 'empty'}}" class="page state-page empty-page">

@@ -31,7 +31,6 @@ function createNextRetryGroupController(options) {
         groupCorrect: 0,
         groupWrong: 0,
         groupAccuracyPercent: 0,
-        showGroupDetails: false,
         resultTransitioning: false,
       })
       options.syncAnsweredFlags()

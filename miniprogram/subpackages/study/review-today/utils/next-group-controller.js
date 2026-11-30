@@ -5,14 +5,13 @@ function createNextGroupController(options) {
   return {
     async next() {
       options.clearMasterUndo()
-      options.clearResultDockFadeTimer()
       if (options.getData().resultTransitioning) return { status: 'busy' }
 
       const flowSeq = options.nextFlowSeq()
-      options.setData({ resultTransitioning: true })
+      options.setData({ resultTransitioning: true, resultContinuing: true, resultContinueError: false })
       if (!await options.syncReviewSessionDay()) {
         if (options.isPageAlive() && options.isFlowCurrent(flowSeq)) {
-          options.setData({ resultTransitioning: false })
+          options.setData({ resultTransitioning: false, resultContinueError: true })
         }
         return { status: 'sync-failed' }
       }
@@ -23,12 +22,15 @@ function createNextGroupController(options) {
       if (options.getTodayRemainingCount() > 0) {
         try {
           const remoteBatch = await remoteBatchController.next(flowSeq)
-          if (remoteBatch.status !== 'complete') return { status: remoteBatch.status }
+          if (remoteBatch.status !== 'complete') {
+            if (remoteBatch.status === 'retry') options.setData({ resultContinueError: true })
+            return { status: remoteBatch.status }
+          }
         } catch (error) {
           if (!options.isPageAlive() || !options.isFlowCurrent(flowSeq)) return { status: 'dead' }
           options.logError('获取下一组失败', error)
           options.showToast({ title: '获取下一组失败', icon: 'none' })
-          options.setData({ resultTransitioning: false })
+          options.setData({ resultTransitioning: false, resultContinueError: true })
           return { status: 'error' }
         }
       }
@@ -36,8 +38,8 @@ function createNextGroupController(options) {
       options.setData({
         todayRemainingCount: 0,
         resultTransitioning: false,
-        resultDockVisible: true,
-      }, options.showResultDockAndRefreshTimer)
+        phase: 'empty',
+      })
       return { status: 'complete' }
     },
   }

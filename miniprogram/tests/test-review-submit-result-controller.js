@@ -22,7 +22,6 @@ function createHarness(overrides = {}) {
     clearedDrafts: [],
     toasts: [],
     paused: false,
-    resultDockShown: false,
     setPatches: [],
     cachedResults: [],
     resultUrls: [],
@@ -38,7 +37,6 @@ function createHarness(overrides = {}) {
     showToast: options => { state.toasts.push(options) },
     pauseTimer: () => { state.paused = true },
     setData: patch => { state.setPatches.push(patch); Object.assign(state.data, patch) },
-    showResultDockAndRefreshTimer: () => { state.resultDockShown = true },
     isGuestMode: () => false,
     writeResultCache: payload => { state.cachedResults.push(payload) },
     openResultUrl: (url, continueReview) => { state.resultUrls.push({ url, continueReview }) },
@@ -66,13 +64,12 @@ test('clears confirmed drafts, updates session, and writes result view', () => {
   assert.equal(state.paused, true)
   assert.equal(state.session.totalCorrect, 1)
   assert.equal(state.session.totalCompleted, 1)
-  assert.equal(state.setPatches.length, 1)
+  assert.equal(state.setPatches.length, 2)
   assert.equal(state.data.phase, 'group-result')
   assert.equal(state.data.submittingGroup, false)
-  assert.equal(state.data.resultDockVisible, true)
+  assert.equal(state.data.resultContinueError, false)
   assert.equal(state.data.todayRemainingCount, 5)
   assert.equal(outcome.view.todayRemainingCount, 5)
-  assert.equal(state.resultDockShown, false)
   assert.equal(state.cachedResults.length, 1)
   assert.equal(state.cachedResults[0].total, 1)
   assert.equal(state.cachedResults[0].review_remaining_count, 5)
@@ -81,7 +78,7 @@ test('clears confirmed drafts, updates session, and writes result view', () => {
   assert.equal(state.resultUrls[0].continueReview, true)
 })
 
-test('shows failure toast and completion dock', () => {
+test('shows submission failure feedback and opens the shared result', () => {
   const { controller, state } = createHarness()
   const failed = [{
     schedule_id: 1,
@@ -98,13 +95,11 @@ test('shows failure toast and completion dock', () => {
 
   assert.deepEqual(state.toasts, [{ title: '1 题任务已更新，将重新获取', icon: 'none' }])
   assert.equal(state.data.todayRemainingCount, 1)
-  assert.equal(state.resultDockShown, false)
 
   state.data.todayDueCount = 0
   state.session.todayTaskTotalCount = 0
   state.session.timerElapsedMs = 75000
   controller.apply({ groupQuestions: [question], groupResults: [] })
-  assert.equal(state.resultDockShown, true)
   assert.equal(state.cachedResults.length, 2)
   assert.equal(state.cachedResults.at(-1).partial, 1)
   assert.equal(state.resultUrls.length, 2)
@@ -202,4 +197,37 @@ test('guest sessions keep their separate result and storage boundary', () => {
   controller.apply({ groupQuestions: [question], groupResults })
   assert.equal(state.cachedResults.length, 0)
   assert.equal(state.resultUrls.length, 0)
+})
+
+test('opening a failed report retries the cached result without applying grading twice', () => {
+  let blocked = true
+  const { controller, state } = createHarness({
+    writeResultCache(payload) { if (blocked) throw new Error('full'); state.cachedResults.push(payload) },
+  })
+  controller.apply({ groupQuestions: [question], groupResults })
+  assert.equal(state.data.resultOpenError, true)
+  const completed = state.session.totalCompleted
+  blocked = false
+  controller.openResult()
+  controller.openResult()
+  assert.equal(state.data.resultOpenError, false)
+  assert.equal(state.session.totalCompleted, completed)
+  assert.equal(state.clearedDrafts.length, 1)
+  assert.equal(state.resultUrls.length, 1, 'opening is locked until navigation completes or fails')
+})
+
+test('navigation failure allows retry and never restores the old result contents', () => {
+  const failures = []
+  const { controller, state } = createHarness({ openResultUrl: (_url, _continue, failed) => failures.push(failed) })
+  controller.apply({ groupQuestions: [question], groupResults })
+  failures[0]()
+  assert.equal(state.data.resultOpenError, true)
+  controller.openResult()
+  assert.equal(failures.length, 2)
+  assert.equal(state.clearedDrafts.length, 1)
+  const fs = require('node:fs'), path = require('node:path')
+  const wxml = fs.readFileSync(path.join(__dirname, '../subpackages/study/review-today/review-today.wxml'), 'utf8')
+  assert.ok(!wxml.includes('result-celebrate-card'))
+  assert.ok(!wxml.includes('完整答题详情'))
+  assert.ok(wxml.includes('retrySharedResult'))
 })

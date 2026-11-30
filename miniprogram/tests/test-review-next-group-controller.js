@@ -16,7 +16,6 @@ function createHarness(overrides = {}) {
     retryEntered: false,
     remoteStatus: 'entered',
     undoCleared: 0,
-    fadeCleared: 0,
     callbacks: [],
     logged: [],
     toasts: [],
@@ -30,7 +29,6 @@ function createHarness(overrides = {}) {
       if (callback) callback()
     },
     clearMasterUndo: () => { state.undoCleared++ },
-    clearResultDockFadeTimer: () => { state.fadeCleared++ },
     nextFlowSeq: () => ++state.flowSeq,
     isPageAlive: () => state.alive,
     isFlowCurrent: seq => state.flowCurrent && seq === state.flowSeq,
@@ -56,7 +54,6 @@ function createHarness(overrides = {}) {
     },
     logError: (message, error) => { state.logged.push([message, error]) },
     showToast: options => { state.toasts.push(options) },
-    showResultDockAndRefreshTimer: () => { state.callbacks.push('dock') },
     ...overrides,
   })
   return { controller, state }
@@ -66,7 +63,6 @@ test('clears transient state and blocks duplicate transitions', async () => {
   const { controller, state } = createHarness()
   assert.equal((await controller.next()).status, 'entered')
   assert.equal(state.undoCleared, 1)
-  assert.equal(state.fadeCleared, 1)
 
   state.data.resultTransitioning = true
   assert.equal((await controller.next()).status, 'busy')
@@ -87,6 +83,7 @@ test('rolls back only a live current flow when day sync fails', async () => {
   state.syncDay = false
   assert.equal((await controller.next()).status, 'sync-failed')
   assert.equal(state.data.resultTransitioning, false)
+  assert.equal(state.data.resultContinueError, true)
 
   const dead = createHarness()
   dead.state.syncDay = false
@@ -109,6 +106,7 @@ test('returns remote statuses without overwriting them', async () => {
   const remote = createHarness()
   remote.state.remoteStatus = 'retry'
   assert.equal((await remote.controller.next()).status, 'retry')
+  assert.equal(remote.state.data.resultContinueError, true)
 
   const dead = createHarness()
   dead.state.remoteStatus = 'dead'
@@ -122,6 +120,7 @@ test('handles remote errors and completion state', async () => {
   assert.deepEqual(failed.state.logged, [['获取下一组失败', error]])
   assert.deepEqual(failed.state.toasts, [{ title: '获取下一组失败', icon: 'none' }])
   assert.equal(failed.state.data.resultTransitioning, false)
+  assert.equal(failed.state.data.resultContinueError, true)
 
   const staleError = createHarness({ throwOnRemote: true })
   staleError.state.flowCurrent = false
@@ -136,8 +135,8 @@ test('handles remote errors and completion state', async () => {
   assert.equal(result.status, 'complete')
   assert.equal(complete.state.data.todayRemainingCount, 0)
   assert.equal(complete.state.data.resultTransitioning, false)
-  assert.equal(complete.state.data.resultDockVisible, true)
-  assert.deepEqual(complete.state.callbacks, ['dock'])
+  assert.equal(complete.state.data.phase, 'empty')
+  assert.deepEqual(complete.state.callbacks, [])
 
   const noRemaining = createHarness()
   noRemaining.state.data.todayRemainingCount = 0

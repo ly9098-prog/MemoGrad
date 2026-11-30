@@ -44,7 +44,6 @@ buildGroupSubmitFlowPageCapabilities,
 buildGroupSubmitEntryPageCapabilities,
 buildGroupSubmitRequestPageCapabilities,
 buildGroupSubmitResultPageCapabilities,
-buildResultDockPageCapabilities,
 } = require('./utils/review-submit-page-adapter')
 const {
 buildReviewMasterPageCapabilities,
@@ -74,9 +73,6 @@ const {
 const {
   createNextGroupController,
 } = require('./utils/next-group-controller')
-const {
-  createResultDockController,
-} = require('./utils/result-dock-controller')
 const {
   createReviewTimerController,
   safeReviewTickDelta,
@@ -183,8 +179,8 @@ groupCorrect: 0,
 groupWrong: 0,
 _groupSkipped: 0,
 groupAccuracyPercent: 0,
-showGroupDetails: false,
-resultDockVisible: true,
+resultContinuing: false,
+resultContinueError: false,
 masterUndoVisible: false,
 masterUndoText: '',
 _dateStr: '',
@@ -312,7 +308,6 @@ String(options.autostart || '').toLowerCase() === 'true'
 )
 this._reviewSession = this._createReviewSession()
 this._timerInterval = null
-this._resultDockFadeTimer = null
 this._userSelectedReviewBatchSize = false
 setRenderGuardPage('review-today')
 this._setDateStr()
@@ -323,6 +318,7 @@ this._setDateStr()
 const phase = this.data.phase
 if (phase === 'group-result' && this._reviewResultPending) {
 this._reviewResultPending = false
+this._reviewSession.reportOpening = false
 this.nextGroup()
 return
 }
@@ -332,17 +328,10 @@ this.loadTodayReviewOverview()
 if (phase === 'reviewing' && this._reviewSession && this._reviewSession.timerStartedAt > 0 && !this._reviewSession.timerRunning) {
 this._resumeReviewTimer()
 }
-if (phase === 'group-result' && this.data.todayRemainingCount <= 0) {
-this._showResultDockAndRefreshTimer()
-}
 },
 onHide() {
 if (typeof this._persistReviewDraft === 'function') this._persistReviewDraft()
 this._pauseReviewTimer()
-if (this._resultDockFadeTimer) {
-clearTimeout(this._resultDockFadeTimer)
-this._resultDockFadeTimer = null
-}
 },
 onUnload() {
 if (typeof this._persistReviewDraft === 'function') this._persistReviewDraft()
@@ -353,10 +342,6 @@ this._autoStartPending = false
 resetRenderGuard()
 this._clearMasterUndo()
 this._clearReviewTimer()
-if (this._resultDockFadeTimer) {
-clearTimeout(this._resultDockFadeTimer)
-this._resultDockFadeTimer = null
-}
 },
 _setDateStr() {
 this._reviewSessionController().setDateStr()
@@ -503,7 +488,8 @@ buildGroupSubmitRequestPageCapabilities(this, { api })
 )
 )
 },
-  _groupSubmitResultController() {
+retrySharedResult() { this._groupSubmitResultController().openResult() },
+_groupSubmitResultController() {
 return this._groupSubmitResult || (
 this._groupSubmitResult = createGroupSubmitResultController(
 buildGroupSubmitResultPageCapabilities(this, {})
@@ -534,36 +520,10 @@ buildNextRemoteBatchPageCapabilities(this, { api })
 )
 )
 },
-_clearResultDockFadeTimer() {
-if (this._resultDockFadeTimer) {
-clearTimeout(this._resultDockFadeTimer)
-this._resultDockFadeTimer = null
-}
-},
-_showResultDockAndRefreshTimer() {
-this._resultDockController().show()
-},
-_resultDockController() {
-return this._resultDockControllerInstance || (
-this._resultDockControllerInstance = createResultDockController(
-buildResultDockPageCapabilities(this, {})
-)
-)
-},
-onResultPageInteraction() {
-this._showResultDockAndRefreshTimer()
-},
-onPageScroll() {
-this._showResultDockAndRefreshTimer()
-},
 goWrongBook() { wx.navigateTo({ url: `/subpackages/study/wrong-book/wrong-book${this._guestMode ? '?guest=1' : ''}` }) },
 goPractice() { wx.navigateTo({ url: `/subpackages/study/practice/practice${this._guestMode ? '?guest=1' : ''}` }) },
 onNavBack() {
 this._navBackController().onNavBack()
-},
-toggleGroupDetails() {
-this._showResultDockAndRefreshTimer()
-this.setData({ showGroupDetails: !this.data.showGroupDetails })
 },
 retryLoad() {
 this.loadTodayReviewOverview()

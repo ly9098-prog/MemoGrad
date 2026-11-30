@@ -100,7 +100,6 @@ const PAGE_CONTROLLERS = [
   ['_nextRetryGroupController', '_nextRetryGroup', 'createNextRetryGroupController', 'buildNextRetryGroupPageCapabilities', '{}'],
   ['_nextRemoteBatchController', '_nextRemoteBatch', 'createNextRemoteBatchController', 'buildNextRemoteBatchPageCapabilities', '{ api }'],
   ['_reviewTimerController', '_reviewTimer', 'createReviewTimerController', 'buildReviewTimerPageCapabilities', '{ api, _reviewMonotonicNow, _reviewServerNow }'],
-  ['_resultDockController', '_resultDockControllerInstance', 'createResultDockController', 'buildResultDockPageCapabilities', '{}'],
 ]
 
 function lineCount(source) {
