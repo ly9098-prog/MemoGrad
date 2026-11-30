@@ -216,6 +216,7 @@ return serializeChoiceAnswer(userAnswer) === serializeChoiceAnswer(correctAnswer
 return String(userAnswer).trim().toUpperCase() === String(correctAnswer).trim().toUpperCase()
 }
 module.exports = {
+normalizeSlotValue: normalizeSlotValue,
 normalizeChoiceAnswer: normalizeChoiceAnswer,
 serializeChoiceAnswer: serializeChoiceAnswer,
 normalizeAnswerSet: normalizeAnswerSet,
