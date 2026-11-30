@@ -9,11 +9,11 @@ Component({
     launching: { type: Boolean, value: false },
   },
   data: {
-    activeTab: 'recent', highIndex: 0, currentHigh: null, highList: [],
+    activeTab: 'high', highIndex: 0, currentHigh: null, highList: [],
     deckTurning: false, deckDirection: '', departingHigh: null, departingIndex: 0,
-    previewLists: { recent: [], mastered: [], rest: [] },
-    counts: { high: 0, recent: 0, mastered: 0, rest: 0 },
-    tabs: [{ key: 'recent', label: '新增' }, { key: 'mastered', label: '已掌握' }, { key: 'rest', label: '其余' }],
+    previewLists: { high: [], recent: [], mastered: [] },
+    counts: { high: 0, recent: 0, mastered: 0 },
+    tabs: [{ key: 'high', label: '高频' }, { key: 'recent', label: '新增' }, { key: 'mastered', label: '已掌握' }],
   },
   observers: {
     groups(groups) {
@@ -22,12 +22,11 @@ Component({
       const currentId = this.data.currentHigh && this.data.currentHigh.id
       const retained = model.lists.high.findIndex(item => String(item.id) === String(currentId))
       const highIndex = retained >= 0 ? retained : 0
-      this._lists = model.lists
       this.setData({
         counts: model.counts, highList: model.lists.high, highIndex,
         currentHigh: model.lists.high[highIndex] || null,
         deckTurning: false, deckDirection: '', departingHigh: null,
-        previewLists: { recent: model.lists.recent.slice(0, 3), mastered: model.lists.mastered.slice(0, 3), rest: model.lists.rest.slice(0, 3) },
+        previewLists: { high: model.lists.high.slice(0, 3), recent: model.lists.recent.slice(0, 3), mastered: model.lists.mastered.slice(0, 3) },
       }, () => this.triggerEvent('visiblechange'))
     },
   },
@@ -55,7 +54,13 @@ Component({
     getVisibleIds() {
       const preview = this.data.previewLists[this.data.activeTab] || []
       const rows = this.data.currentHigh ? [this.data.currentHigh, ...preview] : preview
-      return rows.map(item => String(item.id))
+      return Array.from(new Set(rows.map(item => String(item.id))))
+    },
+    getNavigationGroup(id) {
+      const matches = item => String(item.id) === String(id)
+      if (this.data.highList.some(matches)) return 'high_frequency'
+      if (!(this.data.previewLists[this.data.activeTab] || []).some(matches)) return ''
+      return { high: 'high_frequency', recent: 'recent_added', mastered: 'mastered' }[this.data.activeTab]
     },
     stepHigh(event) {
       const length = this.data.highList.length
@@ -104,7 +109,7 @@ Component({
     onDeckTouchCancel() { this._deckGesture = null; this._deckTapSuppressedUntil = Date.now() + 500 },
     switchTab(event) {
       const activeTab = event.currentTarget.dataset.tab
-      if (!['recent', 'mastered', 'rest'].includes(activeTab) || activeTab === this.data.activeTab || this.data.launching) return
+      if (!['high', 'recent', 'mastered'].includes(activeTab) || activeTab === this.data.activeTab || this.data.launching) return
       this.setData({ activeTab }, () => this.triggerEvent('visiblechange'))
     },
     selectQuestion(event) {

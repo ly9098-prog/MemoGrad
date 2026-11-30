@@ -38,7 +38,7 @@ const filterFlow = require('./utils/wrong-book-filter-flow')
 const workflowPractice = require('./utils/wrong-book-workflow-practice')
 Page({
 data: {
-workflowLaunching: false,
+workflowLaunching: false, detailOpening: false,
 list: [],
 listTotal: 0,
 stats: { total: 0 },
@@ -250,7 +250,7 @@ onQuestionLongPress(e) {
 return selectionFlow.onQuestionLongPress(this, e, { getPlatform: () => wx })
 },
 _navigateToDetail(id) {
-return navigationFlow._navigateToDetail(this, id, { getPlatform: () => wx })
+return navigationFlow._navigateToDetail(this, id, { getPlatform: () => wx, requestClient: api })
 },
 _toggleQuestionSelection(id) {
 return selectionFlow._toggleQuestionSelection(this, id)

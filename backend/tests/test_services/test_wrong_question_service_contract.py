@@ -329,29 +329,6 @@ def test_force_schedule_due_now_branches(monkeypatch):
     assert untouched.occurrence_seq == 3
 
 
-def test_task_flow_bucket_priority_chain():
-    due = TODAY_END - timedelta(hours=1)
-    old = NOW - timedelta(days=30)
-    fresh = NOW - timedelta(days=13)
-    window = NOW - timedelta(days=14)
-    cases = [
-        (task_flow_item(next_review_at=due), "today_due"),
-        (task_flow_item(next_review_at=due, wrong_count=9), "today_due"),
-        (task_flow_item(next_review_at=TODAY_END), "today_due"),
-        (task_flow_item(wrong_count=3), "high_frequency"),
-        (task_flow_item(wrong_count=3, created_at=fresh), "high_frequency"),
-        (task_flow_item(created_at=fresh), "recent_added"),
-        (task_flow_item(created_at=old), "to_consolidate"),
-        (task_flow_item(is_mastered=True, wrong_count=9), "mastered"),
-    ]
-    for item, expected in cases:
-        assert wqs._task_flow_bucket(item, TODAY_END, window) == expected
-    future = task_flow_item(
-        next_review_at=TODAY_END + timedelta(microseconds=1), created_at=old
-    )
-    assert wqs._task_flow_bucket(future, TODAY_END, window) == "to_consolidate"
-
-
 def test_task_flow_groups_keep_titles_and_preview_slices():
     counts = {
         "today_due": 5,

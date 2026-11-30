@@ -61,3 +61,11 @@ test('responsibility modules reject new imports, direct platform access and dyna
   ]) assert.notEqual(moduleViolations(text, 'fixture.js').length, 0, text)
   assert.deepEqual(moduleViolations('function load({ getPlatform }) { return getPlatform().getStorageSync("user") }', 'fixture.js'), [])
 })
+
+test('setup preference import is limited to its three integration modules', () => {
+  for (const name of ['practice-lifecycle-flow', 'practice-launch-flow', 'practice-subject-page-adapter']) {
+    assert.deepEqual(moduleViolations("const preferences = require('./setup-preferences')", name), [])
+    assert.notEqual(moduleViolations("const other = require('./other')", name).length, 0)
+  }
+  assert.notEqual(moduleViolations("require('./setup-preferences')", 'practice-submit-page-adapter').length, 0)
+})

@@ -6,12 +6,11 @@ Component({
   properties: {
     enabled: { type: Boolean, value: false },
     question: { type: Object, value: null },
-    subject: { type: String, value: '' },
-    currentIndex: { type: Number, value: 0 },
     totalCount: { type: Number, value: 1 },
     switching: { type: Boolean, value: false },
+    contentTransitionClass: { type: String, value: '' },
   },
-  data: { prompt: null, answer: null, isFlipped: false, flipAngle: 0, scrollTop: 0, resetting: false, answeredGroups: {}, feedbackText: '' },
+  data: { prompt: null, answer: null, isFlipped: false, flipAngle: 0, scrollTop: 0, resetting: false, answeredGroups: {} },
   observers: {
     'question, enabled': function (question) {
       // A committed new question (including cached navigation) starts unrevealed.
@@ -20,7 +19,7 @@ Component({
       this._flipBusyUntil = 0
       var revision = this._revision = (this._revision || 0) + 1
       this.setData({ prompt: buildPrompt(question), answer: buildAiRichText(formatAnswer(question && question.answer)),
-        isFlipped: false, flipAngle: 0, scrollTop: 1, resetting: true, answeredGroups: {}, feedbackText: '' }, () => {
+        isFlipped: false, flipAngle: 0, scrollTop: 1, resetting: true, answeredGroups: {} }, () => {
         if (!this._detached && revision === this._revision) this.setData({ scrollTop: 0 })
       })
       if (question) this.triggerEvent('reveal', { revealed: false, id: question.id })

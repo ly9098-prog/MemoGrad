@@ -38,13 +38,17 @@ async function requestChapterPractice(page, api) {
   if (!Number.isInteger(knowledgePointId) || knowledgePointId <= 0) {
     throw chapterError('章节推荐暂不可用，请重试')
   }
+  const params = primary.route_params || {}
+  const count = Number(params.count)
+  if (!Number.isSafeInteger(count) || count < 1 || count > 50) {
+    throw chapterError('章节推荐题量无效，请重试')
+  }
   page._clearLaunchOverridesForManualConfig()
   page._launchKnowledgePointId = knowledgePointId
-  const params = primary.route_params || {}
   page._launchIncludeDescendants = params.include_descendants === true || Number(params.include_descendants) === 1
   page._launchAllowRepeat = true
   page._launchSource = 'knowledge_diagnosis'
-  const response = await api.get('/practice/questions', page._buildQuestionRequestParams())
+  const response = await api.get('/practice/questions', { ...page._buildQuestionRequestParams(), count })
   if (!isCurrent(page, context)) throw chapterError('练习设置已变更，请重新开始')
   return response
 }

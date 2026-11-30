@@ -11,9 +11,13 @@ function layout(platform = {}) {
   const filename = path.resolve(__dirname, '../subpackages/study/components/wrong-detail-layout/index.js')
   let definition
   const scrolls = []
+  const wx = { pageScrollTo(value) { scrolls.push(value) }, ...platform }
+  const navigation = { exports: {} }
+  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../utils/navigation.js'), 'utf8'), { module: navigation, wx })
+  const nativeRequire = createRequire(filename)
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
-    Component(value) { definition = value }, require: createRequire(filename),
-    wx: { pageScrollTo(value) { scrolls.push(value) }, ...platform },
+    Component(value) { definition = value },
+    require: request => request === '../../../../utils/navigation' ? navigation.exports : nativeRequire(request), wx,
   }, { filename })
   const c = { ...definition.methods, data: structuredClone(definition.data), events: [],
     setData(value, callback) { Object.assign(this.data, value); if (callback) callback() },
@@ -23,6 +27,18 @@ function layout(platform = {}) {
     c.data.question = value; definition.observers.question.call(c, value)
   } }
 }
+
+test('detail layout measures the same live navigation height on attach and resize', () => {
+  let status = 44
+  const f = layout({ getWindowInfo: () => ({ statusBarHeight: status, windowWidth: 393 }),
+    getMenuButtonBoundingClientRect: () => ({ top: status + 6, height: 32 }) })
+  f.definition.lifetimes.attached.call(f.c)
+  assert.equal(f.c.data.navHeight, 88)
+  status = 59
+  f.definition.pageLifetimes.resize.call(f.c)
+  assert.equal(f.c.data.navHeight, 103)
+  assert.equal(f.c.data.activeTab, 'question')
+})
 
 test('heading uses recorded knowledge metadata, rejects malformed values and does not invent a topic', () => {
   assert.equal(questionHeading({ knowledge_points: [{ name: '补码与规格化' }], question_type: 'multiple_choice' }).title, '补码与规格化')
@@ -100,6 +116,28 @@ test('diagnosis and navigation cannot bypass blind reveal, switching locks or se
   c.navigate(1); assert.equal(c.events.length, count)
   c.data.switching = true; c.navigate(-1); c.openMore(); c.openDiagnosis()
   assert.equal(c.events.length, count)
+})
+
+test('blind dock windows its progress dots and reuses guarded question navigation', () => {
+  const { c, definition } = layout()
+  const update = (currentIndex, totalCount) => {
+    Object.assign(c.data, { currentIndex, totalCount })
+    definition.observers['currentIndex, totalCount'].call(c, currentIndex, totalCount)
+    return c.data.blindDots.map(dot => dot.index)
+  }
+  assert.deepEqual(Array.from(update(0, 4)), [0, 1, 2, 3])
+  assert.deepEqual(Array.from(update(55, 100)), [53, 54, 55, 56, 57])
+  assert.deepEqual(Array.from(update(99, 100)), [95, 96, 97, 98, 99])
+  c.stepBlind({ currentTarget: { dataset: { step: 1 } } })
+  assert.equal(c.events.length, 0, 'last question cannot advance')
+  c.stepBlind({ currentTarget: { dataset: { step: -1 } } })
+  assert.equal(c.events.at(-1).name, 'prev')
+  assert.equal(c.events.at(-1).value.index, 98)
+  c.data.switching = true
+  const count = c.events.length
+  c.stepBlind({ currentTarget: { dataset: { step: -1 } } })
+  assert.equal(c.events.length, count)
+  assert.deepEqual(Array.from(update(0, 0)), [0])
 })
 
 test('mastery action closes the more sheet before confirmation and requires blind reveal', () => {
@@ -252,6 +290,14 @@ if (process.argv[2]) {
     assert.deepEqual(nodes(front).filter(n => n.tag === 'wx-slot').map(n => n.attr.name), ['blind'])
     assert.doesNotMatch(text(front), /不能提前泄露的知识点|错因：/)
     assert.equal(nodes(front).some(n => String(n.attr && n.attr.class).includes('detail-tabbar')), false)
+    const dockButtons = nodes(front).filter(n => n.attr && n.attr.bindtap === 'stepBlind')
+    assert.equal(dockButtons.length, 2)
+    assert.deepEqual(dockButtons.map(n => n.attr['data-step']), ['-1', '1'])
+    assert.equal(nodes(front).filter(n => n.attr && n.attr.class === 'blind-dock').length, 1)
+    const first = render({ ...base, blind: true, currentIndex: 0, totalCount: 4, switching: false })
+    assert.deepEqual(nodes(first).filter(n => n.attr && n.attr.bindtap === 'stepBlind').map(n => n.attr.disabled), [true, false])
+    const lockedDock = render({ ...base, blind: true, switching: true })
+    assert(nodes(lockedDock).filter(n => n.attr && n.attr.bindtap === 'stepBlind').every(n => n.attr.disabled))
     assert.doesNotMatch(text(render({ ...base, blind: true, revealed: true, mastered: true })), /不能提前泄露的知识点|错因：/, 'blind actions belong inside the answer face to avoid shifting the card')
   })
   test('native layout observes touches once and keeps the tabbar outside the changing content', () => {

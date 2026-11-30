@@ -84,9 +84,13 @@ function moduleViolations(source, name) {
         ['./cold-resume-controller', './answer-timing-collector'].includes(parent.arguments[0].text) &&
         ['practice-lifecycle-flow', 'practice-question-page-adapter', 'practice-submit-page-adapter']
           .includes(name)
+      const preferencesImport = node.text === 'require' && ts.isCallExpression(parent) &&
+        parent.expression === node && parent.arguments.length === 1 &&
+        ts.isStringLiteral(parent.arguments[0]) && parent.arguments[0].text === './setup-preferences' &&
+        ['practice-lifecycle-flow', 'practice-launch-flow', 'practice-subject-page-adapter'].includes(name)
       const propertyName = (ts.isPropertyAccessExpression(parent) && parent.name === node) ||
         (ts.isPropertyAssignment(parent) && parent.name === node)
-      if (!propertyName && !resumeImport) errors.push('module global dependency: ' + node.text)
+      if (!propertyName && !resumeImport && !preferencesImport) errors.push('module global dependency: ' + node.text)
     }
     ts.forEachChild(node, walk)
   }

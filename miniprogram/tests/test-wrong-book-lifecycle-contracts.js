@@ -169,29 +169,35 @@ test('capability initial write stays outside try and a success formatter failure
   assert.equal(next.page.data.exportUnavailableText, 'recovered'); assert.equal(calls, 2)
 })
 
-test('detail navigation stores the live task ID array, prepends missing ID and keeps raw list IDs', () => {
-  const f = fixture(), ids = ['2', '1']
-  f.page._getVisibleIds = function () { assert.equal(this, f.page); return ids }
-  f.page._navigateToDetail('3&x')
-  assert.deepEqual(ids, ['3&x', '2', '1'])
-  assert.equal(f.calls[0][1], 'wrong_detail_nav'); assert.equal(f.calls[0][2].ids, ids)
-  assert.equal(f.calls[0][2].ts, 12345)
-  assert.ok(f.calls[1][1].url.includes('id=3%26x&idx=0&source=wrong-book'))
-  f.page.data.activeView = 'all'; f.page.data.list = [{ id: 2 }, { id: '2' }, { id: 4 }]
-  f.page._navigateToDetail('2')
-  assert.deepEqual(plain(f.calls[2][2].ids), [2, '2', 4])
-  assert.ok(f.calls[3][1].url.includes('&idx=0&'))
+test('detail navigation requests the full filtered queue and preserves server order', async () => {
+  const f = fixture()
+  f.page._alive = true
+  f.page.data.activeView = 'all'
+  f.stubs['../../../utils/api'].get = async (url, params) => {
+    assert.equal(url, '/wrong-questions/navigation')
+    assert.equal(params.group, 'all')
+    assert.equal(params.product_scope, 'exam408')
+    return { ids: [9, 2, 4], total: 3 }
+  }
+  f.context.wx.navigateTo = options => { f.calls.push(['navigate', options]); options.success() }
+  await f.page._navigateToDetail('2')
+  const stored = f.calls.find(call => call[0] === 'store')[2]
+  assert.deepEqual(plain(stored.ids), [9, 2, 4])
+  assert.equal(stored.source, 'wrong-book')
+  assert.equal(stored.ts, 12345)
+  assert.match(f.calls.find(call => call[0] === 'navigate')[1].url, /id=2&idx=1&source=wrong-book/)
+  assert.equal(f.page.data.detailOpening, false)
 })
 
-test('detail storage failure logs then uses current platform navigation while navigation errors propagate', () => {
-  const f = fixture(), error = Error('navigate')
-  f.page._getVisibleIds = () => []
-  f.context.wx.setStorageSync = () => {
-    f.context.wx = { navigateTo() { f.calls.push(['lateNavigate']); throw error } }
-    throw Error('storage')
-  }
-  assert.throws(() => f.page._navigateToDetail(1), value => value === error)
-  assert.deepEqual(f.calls.map(c => c[0]), ['warn', 'lateNavigate'])
+test('detail storage failure does not open a misleading one-question queue', async () => {
+  const f = fixture()
+  f.page._alive = true; f.page.data.activeView = 'all'
+  f.stubs['../../../utils/api'].get = async () => ({ ids: [1] })
+  f.context.wx.setStorageSync = () => { throw Error('storage') }
+  await f.page._navigateToDetail(1)
+  assert.equal(f.calls.some(call => call[0] === 'navigate'), false)
+  assert.equal(f.calls.at(-2)[0], 'toast')
+  assert.equal(f.page.data.detailOpening, false)
 })
 
 test('export selected validates availability and positive-or-negative finite nonzero IDs before app access', () => {

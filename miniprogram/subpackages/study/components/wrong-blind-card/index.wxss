@@ -1,31 +1,34 @@
 @import "../../../../styles/recall-flip.wxss";
 @import "../code-block/code-block.wxss";
 :host{display:block;min-width:0}
-.blind-card{margin:20rpx 28rpx 24rpx;color:#183B2A}
-.blind-stage{height:min(1000rpx,calc(100vh - 132px - env(safe-area-inset-bottom)));min-height:320px}
-.blind-face{overflow:hidden;border:1rpx solid #CFE3D6;border-radius:48rpx;background:#FFF;box-shadow:0 16rpx 44rpx rgba(22,49,34,.07)}
-.blind-card-header{display:flex;align-items:center;gap:24rpx;min-width:0;flex-shrink:0;min-height:96rpx;padding:24rpx 36rpx;box-sizing:border-box;background:#EDF7F1;border-bottom:1rpx solid #E1EEE6}
-.blind-subject{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#426553;font-size:23rpx;font-weight:600}
-.blind-counter{flex-shrink:0;padding:4rpx 16rpx;border-radius:999rpx;background:#FFF;color:#285B46;font-size:24rpx;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums}
+.blind-card{max-width:382px;margin:0 20px 0 14px;color:#1F2924}
+.blind-stage{position:relative;isolation:isolate;height:min(520px,calc(100vh - var(--detail-nav-height,88px) - 128px - env(safe-area-inset-bottom)));min-height:0}
+.blind-main-card{position:relative;z-index:3;height:100%}
+.blind-peek{position:absolute;inset:0;border:1px solid #CCE2D4;border-radius:22px;pointer-events:none;box-sizing:border-box;transition:transform .32s cubic-bezier(.22,1,.36,1),opacity .28s ease}
+.blind-peek-back{z-index:0;background:#E6F2EB;transform:translate(16px,-16px) scale(.95);opacity:.88}
+.blind-peek-near{z-index:1;background:#F3FAF5;transform:translate(8px,-8px) scale(.975);opacity:.96}
+.is-flipped .blind-peek{transform:scale(.96);opacity:0}
+.blind-face{overflow:hidden;border:1px solid #D7E8DD;border-radius:22px;background:#FFF;box-shadow:0 16px 36px -12px rgba(27,77,56,.16),0 4px 12px rgba(27,77,56,.05)}
 .blind-scroll{flex:1;height:0;min-height:0;width:100%}
 .blind-flow{display:block;height:auto}
-.blind-prompt{padding:32rpx 36rpx;overflow-wrap:anywhere}
-.blind-prompt-meta{display:flex;align-items:flex-start;justify-content:space-between;gap:12rpx;margin:4rpx 0 20rpx}
-.blind-topic{flex:1;min-width:0;color:#278457;font-size:max(23rpx,12px);line-height:1.5;font-weight:600}
-.blind-type{margin-left:auto;flex-shrink:0;color:#60786A;font-size:22rpx;line-height:1.5}
-.blind-stem{display:block;color:#162F22;font-size:max(30rpx,16px);line-height:1.65;font-weight:600}
+.blind-prompt{padding:18px 18px 14px;overflow-wrap:anywhere}
+.blind-prompt-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;min-height:22px}
+.blind-topic{display:flex;align-items:center;gap:6px;flex:1;min-width:0;color:#2E6F52;font-size:13px;line-height:1.5;font-weight:600}
+.blind-topic text{min-width:0}
+.blind-topic-dot{flex:0 0 6px;width:6px;height:6px;border-radius:50%;background:#2E6F52}
+.blind-type{margin-left:auto;padding:3px 9px;border-radius:999px;background:#F4F7F5;flex-shrink:0;color:#64756C;font-size:12px;line-height:1.2}
+.blind-stem{display:block;color:#1F2924;font-size:15px;line-height:1.52;font-weight:600}
 .blind-image{display:block;width:100%;margin:20rpx 0}
-.blind-options{display:flex;flex-direction:column;gap:16rpx;margin-top:28rpx}
-.blind-option{display:flex;align-items:center;gap:20rpx;min-height:84rpx;padding:18rpx 28rpx;border-radius:32rpx;background:#F5F9F6;box-sizing:border-box;color:#2D493A;font-size:max(27rpx,14px);line-height:1.6}
-.blind-option-key{display:flex;align-items:center;justify-content:center;flex:0 0 44rpx;width:44rpx;height:44rpx;border-radius:50%;background:#FFF;color:#577062;font-size:22rpx;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;box-shadow:0 2rpx 4rpx rgba(20,34,27,.04)}
+.blind-options{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.blind-option{display:flex;align-items:center;gap:12px;min-height:44px;padding:9px 12px;border:1px solid transparent;border-radius:12px;background:#F6F8F7;box-sizing:border-box;color:#1F2924;font-size:14.5px;line-height:1.5;transition:background-color .16s ease,border-color .16s ease}
+.blind-option-key{display:flex;align-items:center;justify-content:center;flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:#FFF;color:#64756C;font-size:12px;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .blind-option-content{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:500}
 .blind-blank-label{display:block;font-size:26rpx;font-weight:500}
-.blind-face-footer{display:flex;align-items:center;justify-content:space-between;gap:12rpx;flex-shrink:0;min-height:64px;margin:0 36rpx;padding:12rpx 0;border-top:1rpx solid #E0EBE4;box-sizing:border-box}
+.blind-face-footer{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-shrink:0;min-height:64px;margin:0 18px;padding:10px 0 12px;border-top:1px solid #EEF3F0;box-sizing:border-box}
 .blind-card button{margin:0;min-width:0;width:auto;max-width:100%;padding:0;border:0;box-sizing:border-box;background:transparent;font:inherit;line-height:1.5}
 .blind-card button::after{border:0}
-.blind-card button.blind-skip{display:flex;align-items:center;min-height:44px;color:#607E6D;font-size:max(23rpx,12px);font-weight:600;text-align:left}
-.blind-card button.blind-flip{display:flex;align-items:center;justify-content:center;gap:10rpx;flex-shrink:0;min-height:40px;padding:0 28rpx;border-radius:999rpx;background:#E5F0E9;color:#285B46;font-size:25rpx;font-weight:600}
-.blind-flip image{display:block;width:28rpx;height:28rpx}
+.blind-card button.blind-flip{display:flex;align-items:center;justify-content:center;gap:6px;flex-shrink:0;min-height:40px;padding:0 15px;border:1px solid #D5E5DC;border-radius:999px;background:#F4FAF6;color:#1B4D38;font-size:13.5px;font-weight:600}
+.blind-flip image{display:block;width:16px;height:16px}
 .blind-card button.blind-return{margin-left:auto;min-height:44px}
 .blind-card button[disabled]{opacity:.5}
 .blind-pressed{opacity:.72}
@@ -37,11 +40,27 @@
 .runner-code-wrapper.blind-code{background:#F1F6F2;border:0;border-radius:16rpx}
 .blind-code .runner-code-text{color:#214D3D;font-size:max(25rpx,13px)}
 .blind-code .runner-code-no{color:#526E61;opacity:1;border-right-color:#CFDBCE;font-size:max(23rpx,12px)}
-@media(max-width:350px){.blind-card{margin-left:20rpx;margin-right:20rpx}.blind-card-header,.blind-prompt{padding-left:28rpx;padding-right:28rpx}.blind-face-footer{margin-left:28rpx;margin-right:28rpx}.blind-subject{font-size:22rpx}.blind-option{padding-left:20rpx;padding-right:20rpx;gap:16rpx}}
+@media(min-width:416px){.blind-card{margin-left:auto;margin-right:auto}}
+@media(max-width:350px){.blind-prompt{padding-left:16px;padding-right:16px}.blind-face-footer{margin-left:16px;margin-right:16px}.blind-option{padding-left:10px;padding-right:10px;gap:10px}}
+@media(prefers-reduced-motion:reduce){.blind-peek,.blind-option{transition:none}}
 
 .blind-option.is-correct{background:#E0F2E6;color:#1A6943;box-shadow:inset 0 0 0 1px #ABD6BC}
 .blind-option.is-wrong{background:#FBE7E4;color:#A7352D;box-shadow:inset 0 0 0 1px #E9B7B1}
 .blind-option.is-correct .blind-option-key{background:#1F8050;color:#FFF}
 .blind-option.is-wrong .blind-option-key{background:#B84238;color:#FFF}
-.blind-option-result{display:block;margin-top:4rpx;font-size:11px;font-weight:500;line-height:1.4}
-.blind-choice-feedback{display:block;margin-top:20rpx;color:#426553;font-size:12px;line-height:1.5}
+
+/* Match the reference deck: extract, advance the stack, then settle the new card. */
+.content-slide-out-left .blind-main-card{animation:blindExitLeft .26s cubic-bezier(.22,1,.36,1) both,blindFadeOut .2s ease both}
+.content-slide-out-right .blind-main-card{animation:blindExitRight .26s cubic-bezier(.22,1,.36,1) both,blindFadeOut .2s ease both}
+.content-slide-out-left:not(.is-flipped) .blind-peek-near{transform:translate(0,0) scale(1)}
+.content-slide-out-left:not(.is-flipped) .blind-peek-back{transform:translate(8px,-8px) scale(.975)}
+.content-slide-in-left .blind-main-card{animation:blindEnterLeft .25s cubic-bezier(.22,1,.36,1) both,blindFadeIn .2s ease both}
+.content-slide-in-right .blind-main-card{animation:blindEnterRight .25s cubic-bezier(.22,1,.36,1) both,blindFadeIn .2s ease both}
+.content-slide-in-left .blind-peek,.content-slide-in-right .blind-peek{transition:none}
+@keyframes blindExitLeft{from{transform:translate3d(0,0,0) rotate(0)}to{transform:translate3d(-340px,16px,0) rotate(-9deg)}}
+@keyframes blindExitRight{from{transform:translate3d(0,0,0) rotate(0)}to{transform:translate3d(340px,16px,0) rotate(9deg)}}
+@keyframes blindEnterLeft{from{transform:translate3d(-36px,12px,0) scale(.97)}to{transform:translate3d(0,0,0) scale(1)}}
+@keyframes blindEnterRight{from{transform:translate3d(36px,-12px,0) scale(.97)}to{transform:translate3d(0,0,0) scale(1)}}
+@keyframes blindFadeOut{from{opacity:1}to{opacity:0}}
+@keyframes blindFadeIn{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.blind-stage .blind-main-card{animation:none}.blind-stage .blind-peek{transform:none;transition:none}}
