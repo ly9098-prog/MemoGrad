@@ -58,7 +58,7 @@ async def seed_v1_task(client, task_id: str, task_type: str) -> None:
 @pytest.fixture
 def inject_writer_failure(request):
     async def inject(client, *, fail_on=1, message="simulated writer failure"):
-        connection = await client.connection_pool.get_connection("EVALSHA")
+        connection = await client.connection_pool.get_connection()
         socket = connection._sock
         await client.connection_pool.release(connection)
         runtime = socket._get_server_runtime(socket._server)
