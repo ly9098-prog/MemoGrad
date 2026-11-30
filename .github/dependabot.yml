@@ -17,6 +17,15 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
+    ignore:
+      # TypeScript 7 is the native-port rewrite: its package root only exports
+      # lib/version.cjs and the AST API moved to `typescript/unstable/ast`.
+      # 11 scripts under miniprogram/scripts/architecture still consume the
+      # classic AST surface, and typescript-eslint 8.x peers TS <6.1.0.
+      # Track the migration manually instead of auto-bumping the major.
+      - dependency-name: "typescript"
+        update-types:
+          - "version-update:semver-major"
   - package-ecosystem: "npm"
     directory: "/miniprogram"
     schedule:

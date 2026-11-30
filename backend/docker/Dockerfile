@@ -67,7 +67,7 @@ EXPOSE 8000
 # local PaddleOCR is not installed in the production image; tune with the DB
 # connection-pool budget in mind.
 CMD gunicorn app.main:app \
-    -k uvicorn.workers.UvicornWorker \
+    -k uvicorn_worker.UvicornWorker \
     -w ${GUNICORN_WORKERS:-4} \
     --bind 0.0.0.0:8000 \
     --forwarded-allow-ips=* \
