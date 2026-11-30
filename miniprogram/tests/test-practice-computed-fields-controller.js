@@ -79,10 +79,10 @@ test('count changes keep the gauge pointer, selectable stops and ruler aligned',
     controller.update()
     const patch = state.patches.at(-1)
     Object.assign(view, patch)
-    const svg = decodeURIComponent(patch.setupGaugeImage.split(',')[1])
-    const circle = svg.match(/<circle cx="([\d.]+)" cy="([\d.]+)"/)
-    assert.ok(circle, 'manual count has a visible pointer')
-    const [x, y] = circle.slice(1).map(Number)
+    const svg = decodeURIComponent(view.setupGaugeImage.split(',')[1])
+    assert.equal(patch.setupGaugeActive, true)
+    const angle = (patch.setupGaugeAngle - 180) * Math.PI / 180
+    const [x, y] = [150 + 100 * Math.cos(angle), 150 + 100 * Math.sin(angle)]
     assert.ok(Math.abs(Math.hypot(x - 150, y - 150) - 100) < 0.02, 'pointer stays on the arc')
     assert.ok(x > previousX, 'larger counts advance the pointer from left to right')
     previousX = x
@@ -101,7 +101,7 @@ test('answer progress updates do not resend setup diagrams over the native data 
   controller.update()
   const patch = state.patches.at(-1)
   assert.equal(patch.progressPercent, 40)
-  for (const key of ['setupGaugeImage', 'setupCountOptions', 'setupRulerTicks', 'setupRulerLeft']) {
+  for (const key of ['setupGaugeImage', 'setupGaugeArcImage', 'setupGaugeAngle', 'setupGaugeActive', 'setupCountOptions', 'setupRulerTicks', 'setupRulerLeft']) {
     assert.equal(Object.hasOwn(patch, key), false)
   }
 })
@@ -110,15 +110,28 @@ test('sequential gauge hides the manual pointer and restores it after mode chang
   const { controller, state } = createHarness()
   state.data.count = 30
   controller.update()
-  const manualImage = state.patches.at(-1).setupGaugeImage
+  const manualAngle = state.patches.at(-1).setupGaugeAngle
   state.data.selectedMode = 'sequential'
   controller.update()
-  const automaticSvg = decodeURIComponent(state.patches.at(-1).setupGaugeImage.split(',')[1])
-  assert.ok(!automaticSvg.includes('<circle'), 'automatic count must not imply the saved manual count')
-  assert.ok(!automaticSvg.includes('stroke-dashoffset'))
+  assert.equal(state.patches.at(-1).setupGaugeActive, false, 'automatic mode hides the saved manual pointer')
+  assert.equal(Object.hasOwn(state.patches.at(-1), 'setupGaugeImage'), false)
   assert.equal(state.data.count, 30)
   state.data.selectedMode = 'smart'
   controller.update()
-  assert.equal(state.patches.at(-1).setupGaugeImage, manualImage)
+  assert.equal(state.patches.at(-1).setupGaugeAngle, manualAngle)
+  assert.equal(state.patches.at(-1).setupGaugeActive, true)
   assert.equal(state.patches.at(-1).setupRulerLeft, 87.5)
+})
+
+test('rapid forward and backward count changes only send the new rotation target', () => {
+  const { controller, state } = createHarness()
+  controller.update()
+  for (const count of [30, 10, 20, 5, 30]) {
+    state.data.count = count
+    controller.update()
+    const patch = state.patches.at(-1)
+    assert.ok(patch.setupGaugeAngle > 0 && patch.setupGaugeAngle < 180)
+    assert.equal(Object.hasOwn(patch, 'setupGaugeImage'), false)
+    assert.equal(Object.hasOwn(patch, 'setupGaugeArcImage'), false)
+  }
 })

@@ -2,7 +2,6 @@ const assert = require('node:assert/strict')
 const { test } = require('node:test')
 const {
   createSubjectSheetController,
-  SUBJECT_DOUBLE_TAP_INTERVAL,
 } = require('../subpackages/study/practice/utils/subject-sheet-controller')
 
 function createHarness(overrides = {}) {
@@ -11,11 +10,9 @@ function createHarness(overrides = {}) {
     visible: false,
     closing: false,
     closeTimer: null,
-    lastTap: null,
     patches: [],
     callbacks: [],
     timers: [],
-    closed: 0,
     cleared: [],
   }
   const controller = createSubjectSheetController({
@@ -34,10 +31,6 @@ function createHarness(overrides = {}) {
       state.timers.push(timer)
       return timer
     },
-    getLastTap: () => state.lastTap,
-    setLastTap: value => { state.lastTap = value },
-    now: () => 1000,
-    closeSheet: () => { state.closed += 1 },
     ...overrides,
   })
   return { controller, state }
@@ -113,35 +106,6 @@ test('hide is idempotent while closing and ignores page death', () => {
   assert.equal(state.patches.length, patchCount + 1)
 })
 
-test('option tap tracks source and closes on same-key double tap', () => {
-  const { controller, state } = createHarness()
-  state.visible = true
-
-  controller.handleOptionTap(408, 'parent')
-  assert.deepEqual(state.lastTap, { key: 'parent:408', time: 1000 })
-  assert.equal(state.closed, 0)
-
-  controller.handleOptionTap(408, 'parent')
-  assert.equal(state.lastTap, null)
-  assert.equal(state.closed, 1)
-  assert.equal(SUBJECT_DOUBLE_TAP_INTERVAL, 320)
-})
-
-test('option tap ignores hidden, closing and invalid targets', () => {
-  const { controller, state } = createHarness()
-  controller.handleOptionTap(408, 'parent')
-  assert.equal(state.lastTap, null)
-
-  state.visible = true
-  state.closing = true
-  controller.handleOptionTap(408, 'parent')
-  assert.equal(state.lastTap, null)
-
-  state.closing = false
-  controller.handleOptionTap(0, 'parent')
-  assert.equal(state.lastTap, null)
-})
-
 function sheetHarness() {
   const tree = require('../subpackages/study/practice/utils/subject-tree')
   const state = {
@@ -164,7 +128,6 @@ function sheetHarness() {
     getSelectedSubjectId: () => 72,
     getSheetPages: () => state.data.subjectSheetPages,
     getCurrentIndex: () => state.data.subjectSheetCurrent,
-    getDraft: () => state.data.subjectSheetDraft,
     getCloseTimer: () => null, setCloseTimer() {}, clearTimeout() {},
     setData(patch, callback) { state.writes.push(patch); Object.assign(state.data, patch); if (callback) callback() },
     isVisible: () => state.data.subjectSheetVisible,
@@ -180,7 +143,6 @@ function sheetHarness() {
 test('native swipe clears only the draft; programmatic, repeated and invalid change events preserve it', () => {
   const { state, controller } = sheetHarness()
   assert.equal(state.data.subjectSheetPages[1].node_id, 71, 'opening restores the selected descendant path')
-  controller.stage(71)
   const draft = state.data.subjectSheetDraft
   const before = state.writes.length
   for (const detail of [
@@ -194,7 +156,6 @@ test('native swipe clears only the draft; programmatic, repeated and invalid cha
   controller.change({ detail: { current: 0, source: 'touch' } })
   assert.equal(state.data.subjectSheetCurrent, 0)
   assert.equal(state.data.subjectSheetDraft, null)
-  controller.stage(11)
   const mathDraft = state.data.subjectSheetDraft
   const after = state.writes.length
   controller.change({ detail: { current: 0, source: 'touch' } })
@@ -207,20 +168,18 @@ test('native swipe clears only the draft; programmatic, repeated and invalid cha
   assert.equal(state.data.subjectSheetDraft, null)
 })
 
-test('cross-discipline swipe prevents confirmation until a subject on the current page is staged', () => {
+test('cross-discipline swipe rejects offscreen selection and selects the current scope immediately', () => {
   const { state, controller } = sheetHarness()
-  controller.stage(71)
   controller.change({ detail: { current: 0, source: 'touch' } })
-  controller.confirm()
+  controller.stage(71)
   assert.deepEqual(state.selections, [], 'the offscreen subject cannot be committed')
   assert.equal(state.data.subjectSheetClosing, false)
   controller.stage(10)
-  controller.confirm()
   assert.deepEqual(state.selections, [[10, '数学（全部）', 10, true]])
   assert.equal(state.data.subjectSheetClosing, true)
 })
 
-test('browsing a subject never selects all; only explicit scope staging plus confirmation commits', () => {
+test('browsing a branch never selects all; an explicit scope tap commits and closes once', () => {
   const { state, controller } = sheetHarness()
   controller.browse(70)
   assert.equal(state.data.subjectSheetPages[1].grid_rows, 2, 'four subjects use the compact two-row height')
@@ -239,19 +198,16 @@ test('browsing a subject never selects all; only explicit scope staging plus con
   controller.chooseCard(71)
   controller.stage(71)
   assert.equal(state.data.subjectSheetDraft.display_name, '数据结构（全部）')
-  assert.deepEqual(state.selections, [])
-  controller.confirm()
   assert.deepEqual(state.selections, [[71, '数据结构（全部）', 70, true]])
   assert.equal(state.data.subjectSheetClosing, true)
-  controller.confirm()
+  controller.stage(71)
   assert.equal(state.selections.length, 1)
 })
 
-test('cancel discards a draft; foreign or disabled subjects cannot be confirmed', () => {
+test('close after browsing preserves selection; foreign or disabled subjects cannot be selected', () => {
   const { state, controller } = sheetHarness()
   controller.browse(70)
-  controller.chooseCard(73)
-  assert.equal(state.data.subjectSheetDraft.subject_id, 73)
+  controller.chooseCard(71)
   controller.hide()
   state.timers.at(-1).callback()
   controller.open()
@@ -259,7 +215,7 @@ test('cancel discards a draft; foreign or disabled subjects cannot be confirmed'
   controller.chooseCard(11)
   assert.equal(state.data.subjectSheetDraft.subject_id, 72)
   state.subjectTree = []
-  controller.confirm()
+  controller.stage(71)
   assert.deepEqual(state.selections, [])
 })
 
@@ -291,7 +247,7 @@ function practicePageHarness(guestMode) {
 }
 
 for (const guestMode of [false, true]) {
-  test(`${guestMode ? 'guest' : 'signed-in'}: real page confirms IDs and scope, retains count/mode, and loads only on start`, async () => {
+  test(`${guestMode ? 'guest' : 'signed-in'}: real page selects IDs and scope immediately, retains count/mode, and loads only on start`, async () => {
     const { page, requests, timers } = practicePageHarness(guestMode)
     await page.loadPracticeSubjects({ skipAutostart: true })
     assert.equal(requests[0][0], guestMode ? '/guest/practice/subjects' : '/practice/subjects')
@@ -304,7 +260,6 @@ for (const guestMode of [false, true]) {
     assert.equal(page.data.subjectSheetDraft.subject_id, 70)
     page.toggleParentExpansion({ detail: { current: 1, source: 'touch' } })
     assert.equal(page.data.subjectSheetDraft, null)
-    page.chooseChildSubject({ currentTarget: { dataset: { action: 'confirm' } } })
     assert.equal(page.data.selectedSubjectId, 70, 'swiping cannot change the committed practice subject')
     assert.equal(page._launchKnowledgePointId, 999)
     page.closeSubjectSheet()
@@ -313,15 +268,13 @@ for (const guestMode of [false, true]) {
     assert.equal(page.data.subjectSheetCurrent, 0, 'cancel and reopen restore the committed discipline')
     assert.equal(page.data.subjectSheetDraft.subject_id, 70)
     page.chooseChildSubject({ currentTarget: { dataset: { subjectId: 71 } } })
-    assert.equal(page.data.selectedSubjectId, 70, 'a card tap only previews')
-    assert.equal(page._launchKnowledgePointId, 999)
-    page.chooseChildSubject({ currentTarget: { dataset: { action: 'confirm' } } })
     assert.equal(page.data.selectedSubjectId, 71)
+    assert.equal(page.data.subjectSheetClosing, true, 'a leaf tap selects and starts closing immediately')
     assert.equal(page.data.selectedSubjectHasChildren, false)
     assert.equal(page._launchKnowledgePointId, null, 'changing the confirmed scope clears old launch constraints')
     assert.equal(page.data.count, 20)
     assert.equal(page.data.selectedMode, 'random')
-    assert.equal(requests.length, 1, 'confirmation never prematurely loads a question batch')
+    assert.equal(requests.length, 1, 'selecting a subject never prematurely loads a question batch')
     const params = page._buildQuestionRequestParams()
     assert.equal(params.subject_id, 71)
     assert.equal(params.include_children, false)
@@ -331,7 +284,6 @@ for (const guestMode of [false, true]) {
     page.openSubjectSheet()
     assert.equal(page.data.subjectSheetDraft.subject_id, 71)
     page.chooseParentSubject({ currentTarget: { dataset: { subjectId: 70 } } })
-    page.chooseChildSubject({ currentTarget: { dataset: { action: 'confirm' } } })
     assert.equal(page._buildQuestionRequestParams().include_children, true)
     assert.deepEqual(Array.from(page._getPracticeSubjectScopeIds(70, true)).sort(), [70, 71, 72, 73, 74])
     page._readPendingSubmission = () => null
@@ -352,7 +304,7 @@ test('sheet keeps native swiping, compact text options and image controls withou
   const sharedCss = fs.readFileSync(path.resolve(__dirname, '../styles/choice-grid-sheet.wxss'), 'utf8')
   assert.match(wxml, /<swiper[^>]*circular="\{\{subjectSheetPages\.length > 1\}\}"[^>]*autoplay="\{\{false\}\}"[^>]*display-multiple-items="1"/)
   assert.match(wxml, /bindchange="toggleParentExpansion"/)
-  assert.match(wxml, /data-action="confirm">确定选择/)
+  assert.ok(!wxml.includes('subject-sheet-confirm'))
   const gridMarkup = wxml.slice(wxml.indexOf('<view class="subject-options-grid"'), wxml.indexOf('</swiper>'))
   assert.ok(!/subject-option-action|subject-option-icon|>选择科目<\/text>|>已预选<\/text>/.test(gridMarkup),
     'subject cards have no repeated icons or action captions')
@@ -372,10 +324,9 @@ test('sheet keeps native swiping, compact text options and image controls withou
   assert.match(css, /\.subject-sheet \.subject-discipline-scroll\{[^}]*height:100%;width:100%/)
   assert.match(css, /\.subject-sheet \.sheet-close\{[^}]*width:44px;height:44px/)
   assert.match(css, /\.subject-discipline-heading\{[^}]*min-height:44px/)
-  assert.match(css, /\.subject-sheet-confirm\{[^}]*width:auto;min-width:144px;max-width:100%;min-height:44px/)
   assert.match(css, /\.subject-scope-option\{[^}]*display:inline-flex[^}]*min-width:44px;min-height:44px[^}]*background:transparent/)
   assert.match(css, /\.subject-empty-hint\{[^}]*font-size:max\(24rpx,12px\)/)
-  for (const selector of ['subject-option-name', 'subject-sheet-confirm']) {
+  for (const selector of ['subject-option-name']) {
     assert.ok(new RegExp(`\\.${selector}\\{[^}]*font-size:max\\(28rpx,14px\\)`).test(css),
       `${selector} remains at least 14px on narrow devices`)
   }
@@ -414,23 +365,19 @@ test('two-row sheet keeps a stable swiper height while retaining compact safe-ar
   assert.equal(twoRows - oneRow, px(item['min-height']) + gap,
     'page-local row counts remain available while the view binds to the shared maximum')
   const dots = rule('.subject-discipline-dots')
-  const footer = rule('.subject-sheet-footer')
-  const confirm = rule('.subject-sheet-confirm')
-  assert.ok(header >= 44 && px(heading['min-height']) >= 44 && px(confirm['min-height']) >= 44)
+  assert.ok(header >= 44 && px(heading['min-height']) >= 44)
   for (const safeArea of [0, 34]) {
     const height = 28 + Number(padding[1]) + header + twoRows + px(dots['min-height']) + px(dots['margin-top']) +
       px(dots['margin-bottom']) +
-      px(footer['margin-top']) + px(footer['padding-top']) + px(confirm['min-height']) +
       Number(padding[3]) + safeArea
-    assert.ok(height >= 300 && height <= 390, `sheet including ${safeArea}px safe area: ${height}px`)
+    assert.ok(height >= 270 && height <= 340, `sheet including ${safeArea}px safe area: ${height}px`)
     assert.ok(height <= 568 * .8, 'short screens retain the footer outside the scroll viewport')
   }
   assert.match(css, /\.subject-discipline-dots\{[^}]*gap:8px;min-height:8px;margin-top:12px;margin-bottom:12px;/,
     'page dots use a readable, evenly spaced pagination group')
   assert.match(css, /\.subject-discipline-dot\{[^}]*width:8px;height:8px;/,
     'page dots remain legible on a phone')
-  assert.match(css, /\.subject-sheet-footer\{[^}]*margin-top:12px;padding-top:0px/,
-    'the shared action rhythm replaces the old duplicated footer padding')
+  assert.ok(!css.includes('.subject-sheet-footer'), 'the removed footer reserves no space')
   const itemPadding = item.padding.split(' ').map(px)
   for (const width of [320, 390, 430]) {
     const tileWidth = (width - 2 * Number(padding[2]) - gap) / 2
@@ -442,7 +389,7 @@ test('two-row sheet keeps a stable swiper height while retaining compact safe-ar
   }
 })
 
-test('compiled sheet retains circular/one-page behavior, enabled grids, draft confirmation and empty states', {
+test('compiled sheet retains circular/one-page behavior, enabled grids, immediate selection and empty states', {
   skip: !process.env.PRACTICE_SUBJECT_WXML && 'set PRACTICE_SUBJECT_WXML to the native WXML compiler output',
 }, () => {
   const fs = require('node:fs'), vm = require('node:vm')
@@ -476,15 +423,12 @@ test('compiled sheet retains circular/one-page behavior, enabled grids, draft co
   assert.equal(text(byClass(computer, 'subject-scope-option')[0]), '选整科')
   assert.equal(byClass(many, 'subject-discipline-dot').length, 4)
   assert.equal(byClass(many, 'subject-discipline-dot').filter(dot => dot.attr.class.includes('active')).length, 1)
-  assert.equal(text(byClass(many, 'subject-sheet-footer')[0]), '确定选择')
-  assert.equal(byClass(many, 'subject-sheet-confirm')[0].attr.ariaLabel, '确认选择数据结构')
+  assert.equal(byClass(many, 'subject-sheet-footer').length, 0)
   assert.equal(byClass(many, 'subject-option-check').length, 1)
   assert.equal(byClass(byClass(many, 'subject-option-check')[0], 'mini-choice-selection-icon')[0].attr.src,
     '/assets/icons/practice-subject/check.svg')
-  assert.equal(byClass(many, 'subject-sheet-confirm')[0].attr.disabled, false)
   const swiped = render({ ...base, ...buildSubjectSheetView(catalog, 71), subjectSheetCurrent: 1, subjectSheetDraft: null })
-  assert.equal(byClass(swiped, 'subject-sheet-confirm')[0].attr.disabled, true,
-    'swiping to another available discipline disables confirmation until explicit staging')
+  assert.equal(byClass(swiped, 'subject-option').filter(option => option.attr.ariaPressed).length, 0)
   const single = render({ ...base, ...buildSubjectSheetView(catalog.slice(0, 1), 70) })
   assert.equal(byClass(single, 'subject-discipline-swiper')[0].attr.circular, false)
   assert.equal(byClass(single, 'subject-discipline-dots').length, 0)
@@ -494,7 +438,7 @@ test('compiled sheet retains circular/one-page behavior, enabled grids, draft co
   const fresh = render({ ...base, ...buildSubjectSheetView(catalog) })
   assert.equal(byClass(fresh, 'subject-discipline-swiper')[0].attr.current, 0, 'fresh selection still opens the canonical 408 discipline')
   assert.equal(byClass(fresh, 'subject-option').filter(option => option.attr.ariaPressed).length, 0)
-  assert.equal(byClass(fresh, 'subject-sheet-confirm')[0].attr.disabled, true, 'browsing the default discipline does not stage it')
+  assert.equal(byClass(fresh, 'subject-sheet-confirm').length, 0)
   const rawBranch = subjectCatalogFixture()
   rawBranch[1].children[0].children = [{ subject_id: 83, display_name: '微积分', children: [] }]
   const branchCatalog = tree.normalizeSubjectTree(rawBranch)
@@ -532,7 +476,7 @@ test('compiled sheet retains circular/one-page behavior, enabled grids, draft co
   assert.ok(byClass(empty, 'subject-sheet')[0].attr.class.includes('subject-sheet-rows-0'))
   assert.equal(byClass(empty, 'subject-discipline-swiper').length, 0)
   assert.equal(byClass(empty, 'subject-empty').length, 1)
-  assert.equal(byClass(empty, 'subject-sheet-confirm')[0].attr.disabled, true)
+  assert.equal(byClass(empty, 'subject-sheet-confirm').length, 0)
 
   for (const selectedMode of ['random', 'sequential', 'smart']) {
     for (const count of [5, 10, 20, 30]) {
@@ -553,6 +497,11 @@ test('compiled sheet retains circular/one-page behavior, enabled grids, draft co
       assert.equal(byClass(activeMode, 'setting-check-icon').length, 1)
       assert.equal(byClass(settings, 'count-btn').length, 4)
       assert.equal(byClass(settings, 'gauge-stop').length, 4)
+      const orbit = byClass(settings, 'gauge-orbit')[0]
+      const arc = byClass(settings, 'gauge-arc')[0]
+      assert.ok(orbit.attr.style.includes(`rotate(${computed.setupGaugeAngle}deg)`))
+      assert.ok(arc.attr.style.includes(`rotate(${computed.setupGaugeAngle - 180}deg)`))
+      assert.equal(byClass(settings, 'gauge-progress-active').length, selectedMode === 'sequential' ? 0 : 1)
       assert.equal(byClass(settings, 'ruler-hit').length, 4)
       assert.equal(activeMode.attr.bindtap, 'chooseMode')
       if (selectedMode !== 'sequential') assert.equal(activeCount.attr.bindtap, 'setCount')

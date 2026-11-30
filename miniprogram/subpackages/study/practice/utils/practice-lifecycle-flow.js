@@ -14,7 +14,6 @@ page._coldResumeOwner = coldResume.userId()
 page._coldResumeCreatedAt = undefined
 page._subjectsRequestSeq = 0
 page._questionsRequestSeq = 0
-page._lastSubjectOptionTap = null
 page._exitConfirmInFlight = false
 page._systemBackPromptQueued = false
 page._systemBackRearming = false
@@ -65,7 +64,6 @@ page._systemBackRearmTimer = null
 }
 page._subjectsRequestSeq++
 page._questionsRequestSeq++
-page._lastSubjectOptionTap = null
 resetRenderGuard()
 page._clearTimer()
 if (page._feedbackTimer) {

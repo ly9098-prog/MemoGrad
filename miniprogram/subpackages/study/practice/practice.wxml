@@ -46,6 +46,11 @@
 </view>
 <view class="setup-gauge" aria-label="{{selectedMode === 'sequential' ? '题量由章节诊断自动确定' : '本组' + count + '题，约' + estimatedMinutes + '分钟'}}">
 <image class="gauge-image" src="{{setupGaugeImage}}" mode="scaleToFill" aria-hidden="true" />
+<view class="gauge-progress {{setupGaugeActive ? 'gauge-progress-active' : ''}}" aria-hidden="true">
+<view class="gauge-arc-clip"><image class="gauge-arc" src="{{setupGaugeArcImage}}" mode="scaleToFill" style="transform:rotate({{setupGaugeAngle - 180}}deg);" /></view>
+<view class="gauge-start-cap"></view>
+<view class="gauge-orbit" style="transform:rotate({{setupGaugeAngle}}deg);"><view class="gauge-pointer"></view></view>
+</view>
 <view wx:for="{{setupCountOptions}}" wx:key="count" class="gauge-stop {{selectedMode !== 'sequential' && count === item.count ? 'active' : ''}}" style="left:{{item.gaugeLeft}}%;top:{{item.gaugeTop}}%;" aria-role="button" aria-label="{{item.count + '题'}}" aria-pressed="{{selectedMode !== 'sequential' && count === item.count}}" aria-disabled="{{selectedMode === 'sequential'}}" bindtap="{{selectedMode === 'sequential' ? '' : 'setCount'}}" data-count="{{item.count}}"><text>{{item.count}}</text></view>
 <view class="gauge-readout">
 <view class="gauge-number-line"><text class="gauge-number {{selectedMode === 'sequential' ? 'gauge-number-auto' : ''}}">{{selectedMode === 'sequential' ? '自动' : count}}</text><text class="gauge-unit" wx:if="{{selectedMode !== 'sequential'}}">题</text></view>
@@ -90,7 +95,7 @@
 </view>
 </view>
 <view class="setup-actions">
-<button class="hero-start motion-press" bindtouchstart="{{press.start}}" bindtouchend="{{press.end}}" bindtouchcancel="{{press.end}}" data-motion-disabled="{{!selectedSubjectId}}" disabled="{{!selectedSubjectId}}" hover-class="{{!selectedSubjectId ? 'none' : 'hero-start-pressed'}}" bindtap="startPractice"><view class="hero-start-spacer" aria-hidden="true"></view><text>{{selectedSubjectId ? '开始本组练习' : '请先选择科目'}}</text><view class="hero-start-arrow"><image src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" /></view></button>
+<button class="hero-start motion-press" bindtouchstart="{{press.start}}" bindtouchend="{{press.end}}" bindtouchcancel="{{press.end}}" data-motion-disabled="{{!selectedSubjectId}}" disabled="{{!selectedSubjectId}}" hover-class="{{!selectedSubjectId ? 'none' : 'hero-start-pressed'}}" bindtap="startPractice"><text class="hero-start-label">{{selectedSubjectId ? '开始本组练习' : '请先选择科目'}}</text><view class="hero-start-arrow"><image src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" /></view></button>
 <view class="reward-strip" wx:if="{{!guestMode && selectedSubjectId}}"><image class="reward-strip-icon" src="/assets/icons/practice/notebook-tabs.svg" mode="aspectFit" aria-hidden="true" /><text class="reward-strip-text">完成后查看本组复盘与成长反馈</text></view>
 </view>
 </view>
@@ -103,7 +108,7 @@
 <view class="mini-choice-sheet-heading">
 <text class="sheet-title mini-choice-sheet-title">选择科目</text>
 </view>
-<view class="sheet-close mini-choice-sheet-close" aria-role="button" aria-label="取消选科" hover-class="soft-pressed" catchtap="closeSubjectSheet"><image class="sheet-close-icon mini-choice-sheet-close-icon" src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" aria-hidden="true" /></view>
+<view class="sheet-close mini-choice-sheet-close" aria-role="button" aria-label="关闭科目选择" hover-class="soft-pressed" catchtap="closeSubjectSheet"><image class="sheet-close-icon mini-choice-sheet-close-icon" src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" aria-hidden="true" /></view>
 </view>
 <view class="subject-empty" wx:if="{{!subjectSheetPages || subjectSheetPages.length === 0}}">
 <text class="subject-empty-text">暂无可练习科目</text>
@@ -136,9 +141,6 @@
 </swiper>
 <view class="subject-discipline-dots" wx:if="{{subjectSheetPages.length > 1}}" aria-label="第{{subjectSheetCurrent + 1}}个学科，共{{subjectSheetPages.length}}个，可左右滑动切换">
 <view wx:for="{{subjectSheetPages}}" wx:key="root_id" class="subject-discipline-dot {{subjectSheetCurrent === index ? 'active' : ''}}" aria-hidden="true"></view>
-</view>
-<view class="subject-sheet-footer mini-choice-sheet-actions is-single">
-<button class="subject-sheet-confirm mini-choice-sheet-action mini-choice-sheet-action-primary motion-press" bindtouchstart="{{press.start}}" bindtouchend="{{press.end}}" bindtouchcancel="{{press.end}}" disabled="{{!subjectSheetDraft}}" data-motion-disabled="{{!subjectSheetDraft}}" aria-label="{{subjectSheetDraft ? '确认选择' + subjectSheetDraft.display_name : '请先选择科目'}}" hover-class="subject-option-pressed mini-choice-sheet-action-pressed" catchtap="chooseChildSubject" data-action="confirm">确定选择</button>
 </view>
 </view>
 </motion-sheet>

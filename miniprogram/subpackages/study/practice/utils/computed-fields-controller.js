@@ -22,7 +22,7 @@ for (var tick = 0; tick < 37; tick++) {
   rulerTicks.push({ index: tick, major: tick % 12 === 0, mid: tick % 6 === 0 })
 }
 
-function gaugeImage(stop) {
+function gaugeImage() {
   var ticks = ''
   for (var i = 0; i <= 48; i++) {
     var angle = -Math.PI + i / 48 * Math.PI
@@ -37,27 +37,19 @@ function gaugeImage(stop) {
       '" stroke-width="' + (major ? '1.6' : '1') + '" stroke-linecap="round"/>'
   }
   var path = 'M50 150 A100 100 0 0 1 250 150'
-  var progress = ''
-  if (stop) {
-    var pointerAngle = Math.PI * (stop.ratio - 1)
-    progress = '<path d="' + path + '" fill="none" stroke="#64C48E" stroke-width="14"' +
-      ' stroke-linecap="round" stroke-dasharray="' + Math.PI * 100 +
-      '" stroke-dashoffset="' + Math.PI * 100 * (1 - stop.ratio) + '"/>' +
-      '<circle cx="' + (150 + 100 * Math.cos(pointerAngle)).toFixed(2) +
-      '" cy="' + (150 + 100 * Math.sin(pointerAngle)).toFixed(2) +
-      '" r="8" fill="#64C48E" stroke="white" stroke-width="3"/>'
-  }
   return 'data:image/svg+xml,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 185">' + ticks +
     '<path d="' + path + '" fill="none" stroke="white" stroke-opacity="0.16"' +
-    ' stroke-width="14" stroke-linecap="round"/>' + progress + '</svg>'
+    ' stroke-width="14" stroke-linecap="round"/></svg>'
   )
 }
 
-// Cache the four diagrams and neutral automatic-count state instead of rebuilding
-// SVG on every answer/progress update that shares this computed-fields controller.
-var gaugeImages = { auto: gaugeImage(null) }
-countStops.forEach(function (stop) { gaugeImages[stop.count] = gaugeImage(stop) })
+var gaugeTrackImage = gaugeImage()
+var gaugeArcImage = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 214 214">' +
+  '<path d="M7 107 A100 100 0 0 1 207 107" fill="none" stroke="#64C48E"' +
+  ' stroke-width="14" stroke-linecap="round"/></svg>'
+)
 
 function createComputedFieldsController(options) {
   var lastGaugeKey
@@ -75,10 +67,13 @@ function createComputedFieldsController(options) {
       if (lastGaugeKey === undefined) {
         data.setupCountOptions = countOptions
         data.setupRulerTicks = rulerTicks
+        data.setupGaugeImage = gaugeTrackImage
+        data.setupGaugeArcImage = gaugeArcImage
       }
       if (lastGaugeKey !== gaugeKey) {
         var stop = countStops.filter(function (item) { return item.count === count })[0]
-        data.setupGaugeImage = gaugeImages[gaugeKey] || gaugeImages.auto
+        data.setupGaugeAngle = stop ? stop.ratio * 180 : 0
+        data.setupGaugeActive = gaugeKey !== 'auto' && !!stop
         data.setupRulerLeft = stop ? stop.rulerLeft : 12.5
         lastGaugeKey = gaugeKey
       }
