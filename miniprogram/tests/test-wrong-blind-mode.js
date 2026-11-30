@@ -331,6 +331,8 @@ if (process.argv[2]) {
       assert.equal(nodes(tree).some(node => node.tag === 'wx-quiz-runner'), false)
       assert.equal(byClass(tree, 'blind-option').length, 2)
       assert.equal(byClass(tree, 'blind-answer').length, 0)
+      assert.equal(byClass(tree, 'blind-card-header').length, 0, 'subject and sequence belong in navigation')
+      assert.equal(byClass(tree, 'blind-main-card').length, 1, 'main flip shell owns its stacking context')
       if (model.mode === 'CODE') assert.equal(byClass(tree, 'runner-code-line').length, 2)
       if (model.mode === 'MIXED') assert.equal(byClass(tree, 'runner-code-line').length, 1)
       if (model.mode === 'SEGMENTS') assert.equal(nodes(tree).some(node => node.tag === 'wx-math-question'), true)
@@ -340,10 +342,12 @@ if (process.argv[2]) {
       assert.equal(nodes(back).some(node => node.tag === 'wx-slot'), true, 'review content mounts only after reveal')
     }
     const f = component('wrong-blind-card'), q = question()
+    f.c.data.totalCount = 4
     q.question_type = 'multi_blank_choice'; q.answer = { 1: 'A', 2: 'B' }
     q._optionList = []; q._blankOptionGroups = [1, 2].map(id => ({ id, options: [{ key: 'A', _text: '甲' }, { key: 'B', _text: '乙' }] }))
     setQuestion(f, q)
     const before = byClass(render('subpackages/study/components/wrong-blind-card/index.wxml', f.c.data), 'blind-option')
+    assert.equal(byClass(render('subpackages/study/components/wrong-blind-card/index.wxml', f.c.data), 'blind-peek').length, 2)
     assert.deepEqual(before.map(n => n.attr['data-group']), [1, 1, 2, 2], 'nested templates keep the outer blank id')
     f.c.chooseOption({ currentTarget: { dataset: { key: before[0].attr['data-key'], group: before[0].attr['data-group'] } } })
     const chosen = render('subpackages/study/components/wrong-blind-card/index.wxml', f.c.data)
