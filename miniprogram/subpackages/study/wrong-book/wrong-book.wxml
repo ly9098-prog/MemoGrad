@@ -35,19 +35,19 @@ module.exports.percent = percent;
           hover-class="top-action-pressed"
           bindtap="toggleFilter" aria-role="button" aria-label="筛选错题" aria-expanded="{{showFilter}}"
         >
-<image class="top-action-icon" src="/assets/icons/wrong-book/sliders.svg" aria-hidden="true" /><text>筛选</text>
-<text class="action-count" wx:if="{{filterCount > 0}}">{{filterCount}}</text>
+<view class="top-action-surface"><image class="top-action-icon" src="/assets/icons/wrong-book/sliders.svg" aria-hidden="true" /><text>筛选</text>
+<text class="action-count" wx:if="{{filterCount > 0}}">{{filterCount}}</text></view>
 </view>
 <view
           class="top-action manage icon-only" aria-role="button" aria-label="批量选择错题"
           hover-class="top-action-pressed"
           bindtap="toggleBatchMode"
-        ><image class="top-action-icon" src="/assets/icons/wrong-book/square-check.svg" aria-hidden="true" /></view>
+        ><view class="top-action-surface"><image class="top-action-icon" src="/assets/icons/wrong-book/square-check.svg" aria-hidden="true" /></view></view>
 <view
           class="top-action icon-only {{exportAvailable ? '' : 'export-unavailable'}}"
           hover-class="{{exportAvailable ? 'top-action-pressed' : 'none'}}"
           bindtap="onViewExportRecords" aria-role="button" aria-label="{{exportAvailable ? '查看导出记录' : '导出不可用'}}" aria-disabled="{{!exportAvailable}}"
-        ><image class="top-action-icon" src="/assets/icons/wrong-book/download.svg" aria-hidden="true" /></view>
+        ><view class="top-action-surface"><image class="top-action-icon" src="/assets/icons/wrong-book/download.svg" aria-hidden="true" /></view></view>
 </view>
 </block>
 <block wx:else>

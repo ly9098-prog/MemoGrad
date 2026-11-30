@@ -1,5 +1,6 @@
 
 var stemRender = require('./stem-render')
+var { _escapeMathHtml } = require('./stem-render-text')
 var mathFormat = require('./math-format')
 var CONTROL_PREFIX = {
 8: 'b',
@@ -61,8 +62,8 @@ return delimiter + _repairFormulaInner(inner) + delimiter
 function hasDelimitedMath(value) {
 return /(\$\$|\$)[\s\S]*?\1/.test(normalizeAiMathDelimiters(value))
 }
-// Bare script runs (2^{32}, a_1) that the model left outside $...$ while other
-// formulas in the same passage were delimited. Math-mode braces here are
+// Bare script runs (2^{32}, a_1) that the model left outside $...$.
+// Math-mode braces here are
 // almost always formulas, so wrap them for the mp-html KaTeX plugin instead
 // of leaking literal ^{...} next to rendered math. The base must not continue
 // a preceding letter, letter+digit pair, backslash, underscore or opening
@@ -136,14 +137,16 @@ if (!original) {
 return { raw: '', text: '', html: '', needsRich: false }
 }
 var repaired = repairAiLatexControlEscapes(original)
-var alreadyHtml = /<\/?[a-z][\s\S]*>/i.test(repaired)
-var containsMath = hasDelimitedMath(repaired)
-if (containsMath) {
+// Ignore formula bodies when recognizing HTML (a<b is not markup).
+var prose = repaired.replace(/(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)/g, '')
+var alreadyHtml = /<\/?[a-z][\s\S]*>/i.test(prose)
 var katexSource = alreadyHtml ? wrapBareScriptMathInHtml(repaired) : wrapBareScriptMath(repaired)
+var containsMath = hasDelimitedMath(katexSource)
+if (containsMath) {
 return {
 raw: original,
 text: _plainMathFallback(repaired),
-html: alreadyHtml ? katexSource : stemRender.textToHtml(katexSource),
+html: alreadyHtml ? katexSource.replace(/(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)/g, _escapeMathHtml) : stemRender.textToHtml(katexSource),
 needsRich: true,
 }
 }

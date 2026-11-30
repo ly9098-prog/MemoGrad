@@ -1,3 +1,4 @@
+const answers = require('../../utils/answer')
 const { splitCodeLines } = require('../../utils/code-block-render')
 const { computeExtraImages } = require('../../utils/question-adapter-images')
 const { knowledgeTitle, questionTypeLabel } = require('../../utils/question-heading')
@@ -40,4 +41,28 @@ function formatAnswer(answer) {
   }).join('；')
   return String(answer)
 }
-module.exports = { buildPrompt, formatAnswer }
+// Derive feedback only after a deliberate choice. Stored wrong answers never participate.
+function choiceFeedback(question, prompt, key, groupId) {
+  const groups = prompt._blankOptionGroups || []
+  const options = groupId ? (groups.find(group => String(group.id) === String(groupId)) || {}).options : prompt._optionList
+  if (!options || !options.some(option => option.key === key)) return null
+  const original = groupId ? ((question._blankOptionGroups || []).find(group => String(group.id) === String(groupId)) || {}).options : question._optionList
+  const answer = groupId ? answers.normalizeBlankAnswer(question.answer, groups.map(group => group.id))[groupId] : question.answer
+  const standard = answers.isTrueFalseType(question.question_type) ? [answers.normalizeTrueFalseAnswer(answer)] : answers.normalizeChoiceAnswer(answer)
+  const correct = options.filter(option => {
+    const source = (original || []).find(item => item.key === option.key)
+    return source && source._isCorrect === true || standard.includes(option.key)
+  }).map(option => option.key)
+  if (!correct.length) return null
+  const decorated = options.map(option => Object.assign({}, option, {
+    feedback: correct.includes(option.key) ? 'correct' : option.key === key ? 'wrong' : '',
+    feedbackLabel: correct.includes(option.key) ? '正确答案' : option.key === key ? '本次选择错误' : '',
+  }))
+  return {
+    prompt: Object.assign({}, prompt, groupId
+      ? { _blankOptionGroups: groups.map(group => String(group.id) === String(groupId) ? Object.assign({}, group, { options: decorated }) : group) }
+      : { _optionList: decorated }),
+    feedbackText: correct.includes(key) ? '回答正确' : '已标出正确答案，可翻面查看解析',
+  }
+}
+module.exports = { buildPrompt, formatAnswer, choiceFeedback }
