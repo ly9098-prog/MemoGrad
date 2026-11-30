@@ -22,7 +22,7 @@ const ts = createRequire(path.resolve(MINI, '../admin-frontend/package.json'))('
 const STUDY = 'subpackages/study/utils/answer.js'
 const EXAM = 'subpackages/exam/utils/answer.js'
 const EXPORT_KEYS = [
-  'normalizeChoiceAnswer', 'serializeChoiceAnswer', 'normalizeAnswerSet',
+  'normalizeSlotValue', 'normalizeChoiceAnswer', 'serializeChoiceAnswer', 'normalizeAnswerSet',
   'isMultipleChoiceType', 'isTrueFalseType', 'isMultiBlankType',
   'isMultiBlankMultipleType', 'normalizeTrueFalseAnswer', 'normalizeBlankAnswer',
   'serializeBlankAnswer', 'isAnswerCorrect',

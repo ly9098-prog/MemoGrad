@@ -4,7 +4,7 @@ const answer = require('../subpackages/exam/utils/answer')
 
 test('exam answer exports retain their names and order', () => {
   assert.deepEqual(Object.keys(answer), [
-    'normalizeChoiceAnswer', 'serializeChoiceAnswer', 'normalizeAnswerSet',
+    'normalizeSlotValue', 'normalizeChoiceAnswer', 'serializeChoiceAnswer', 'normalizeAnswerSet',
     'isMultipleChoiceType', 'isTrueFalseType', 'isMultiBlankType',
     'isMultiBlankMultipleType', 'normalizeTrueFalseAnswer', 'normalizeBlankAnswer',
     'serializeBlankAnswer', 'isAnswerCorrect',
