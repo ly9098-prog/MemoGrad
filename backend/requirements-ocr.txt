@@ -40,7 +40,7 @@ tqdm
 rapidfuzz
 pyyaml
 beautifulsoup4
-fonttools>=4.24.0
-fire>=0.3.0
+fonttools>=4.69.1
+fire>=0.7.1
 requests
 albumentations
