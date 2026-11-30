@@ -34,6 +34,12 @@ describe("diagnosed practice launch", () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 
+  it("rejects empty chapter batches before the workspace clears the setup URL", async () => {
+    get.mockResolvedValueOnce(diagnosis).mockResolvedValueOnce({ ...batch, questions: [] });
+    await expect(requestPracticeBatch(config, new AbortController().signal)).rejects.toThrow("当前范围暂无可用题目");
+    expect(config).toMatchObject({ mode: "sequential", count: 30 });
+  });
+
   it("rejects mismatched subject or chapter and stops after cancellation", async () => {
     get.mockResolvedValueOnce({ ...diagnosis, subject_id: 302 });
     await expect(requestPracticeBatch(config, new AbortController().signal)).rejects.toThrow("学科不匹配");

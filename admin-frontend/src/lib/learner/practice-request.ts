@@ -1,6 +1,6 @@
 import type { PracticeQuestionsResponse } from "@/lib/api/learner-types";
 import { learnerGet } from "./api";
-import { PRACTICE_MAX_QUESTIONS, type PracticeSetupConfig } from "./practice";
+import { EmptyPracticeBatchError, PRACTICE_MAX_QUESTIONS, type PracticeSetupConfig } from "./practice";
 
 export class ChapterPracticeError extends Error {}
 
@@ -55,6 +55,10 @@ export async function requestPracticeBatch(config: PracticeSetupConfig, signal: 
     { signal },
   );
   signal.throwIfAborted();
+  // Fail before the workspace treats the launch as successful and clears its URL.
+  if (response.questions.length === 0) {
+    throw new EmptyPracticeBatchError(Boolean(response.sequential_progress?.cycle_completed));
+  }
   if (chapterMode) {
     const scope = response.knowledge_scope;
     if (!scope || scope.root_knowledge_point_id !== effective.knowledgePointId ||
