@@ -1,12 +1,12 @@
 <import src="../code-block/code-block.wxml" />
 <view class="{{enabled ? 'blind-card' : ''}}">
 <view class="{{enabled ? 'blind-stage recall-holder' : ''}} {{isFlipped ? 'is-flipped' : ''}}" bindtouchstart="onCardTouchStart" bindtouchmove="onCardTouchMove" bindtouchend="onCardTouchEnd" bindtouchcancel="onCardTouchCancel">
-<recall-flip-card enabled="{{enabled}}" angle="{{flipAngle}}" resetting="{{resetting}}">
+<block wx:if="{{enabled && totalCount > 1}}"><view wx:if="{{totalCount > 2}}" class="blind-peek blind-peek-back" aria-hidden="true"></view><view class="blind-peek blind-peek-near" aria-hidden="true"></view></block>
+<view class="{{enabled ? 'blind-main-card' : ''}}"><recall-flip-card enabled="{{enabled}}" angle="{{flipAngle}}" resetting="{{resetting}}">
 <view wx:if="{{enabled}}" class="recall-face recall-front blind-face" aria-hidden="{{isFlipped}}">
-<view class="blind-card-header"><text class="blind-subject">{{subject || '综合'}}</text><text class="blind-counter">{{currentIndex + 1}}/{{totalCount || 1}}</text></view>
 <scroll-view class="blind-scroll" scroll-y enhanced show-scrollbar="{{false}}" scroll-top="{{scrollTop}}">
 <view class="blind-prompt">
-<view class="blind-prompt-meta"><text class="blind-topic" wx:if="{{prompt.topic}}">考点：{{prompt.topic}}</text><text class="blind-type">{{prompt.typeLabel}}</text></view>
+<view class="blind-prompt-meta"><view class="blind-topic" wx:if="{{prompt.topic}}"><view class="blind-topic-dot" aria-hidden="true"></view><text>考点：{{prompt.topic}}</text></view><text class="blind-type">{{prompt.typeLabel}}</text></view>
 <math-question wx:if="{{prompt._renderModel.mode === 'SEGMENTS'}}" segments="{{prompt._renderModel.segments}}" />
 <rich-text wx:elif="{{prompt._renderModel.mode === 'RICH_TEXT'}}" class="blind-stem" nodes="{{prompt._renderModel.richTextNodes}}" user-select="{{true}}" />
 <template wx:elif="{{prompt._renderModel.mode === 'CODE'}}" is="study-code-block" data="{{codeLines: prompt.codeLines, codeBlockClass: 'blind-code'}}" />
@@ -40,7 +40,7 @@
 </scroll-view>
 <view wx:if="{{enabled}}" class="blind-face-footer"><button class="blind-flip blind-return" bindtap="toggleCardFlip" disabled="{{!isFlipped || switching}}" hover-class="blind-pressed">返回题面</button></view>
 </view>
-</recall-flip-card>
+</recall-flip-card></view>
 </view>
 </view>
 
