@@ -131,7 +131,6 @@ const REMOVE_DELEGATES = {
   "removeFromWrongBook": "async removeFromWrongBook() {\nreturn removeFlow.removeFromWrongBook(this, { requestClient: api, get platform() { return wx } })\n}"
 }
 const REMAINING_DELEGATES = {
-  "toggleTeacherActions": "toggleTeacherActions() {\nreturn teacherInteraction.toggleTeacherActions(this)\n}",
   "_teacherCacheKeyForWrong": "_teacherCacheKeyForWrong(wq, diagnosis, action) {\nreturn teacherInteraction._teacherCacheKeyForWrong(wq, diagnosis, action)\n}",
   "close408TeacherSheet": "close408TeacherSheet() {\nreturn teacherInteraction.close408TeacherSheet(this)\n}",
   "_checkRenderInvariant": "_checkRenderInvariant(renderModel) {\nreturn renderSafety._checkRenderInvariant(this, renderModel)\n}",
