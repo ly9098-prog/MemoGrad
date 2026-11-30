@@ -64,8 +64,10 @@ jobs:
           pip install -r backend/requirements.txt
           # app.main imports the DOCX export stack during router import.
           pip install python-docx pytest pytest-asyncio
-          # Reliability tests import fakeredis; pin matches pyproject [test] extra.
-          pip install "fakeredis[lua]==2.37.0"
+          # Reliability tests import fakeredis; install from pyproject so the
+          # version can never drift from the declared [test] extra again
+          # (fakeredis 2.37 cannot parse redis-py 8 responses).
+          pip install -e "./backend[test]"
 
       - name: Compile backend
         run: python -m compileall -q backend/app
