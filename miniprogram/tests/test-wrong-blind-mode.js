@@ -102,6 +102,20 @@ test('blind prompt strips answer, history, recommendation and option correctness
   assert.equal(original._optionList[0]._isCorrect, true, 'review data is not mutated')
 })
 
+test('blank feedback preserves whole option keys and reuses slot normalization', () => {
+  const q = question()
+  q.question_type = 'multi_blank_multiple_choice'
+  q._optionList = []
+  q._blankOptionGroups = [{ id: '①', options: ['I', 'II', 'VII', 'Ⅲ'].map(key => ({ key, _text: key })) }]
+  for (const answer of [{ '①': 'VII,Ⅲ' }, { '①': ['VII', 'Ⅲ'] }, '①:VII,Ⅲ']) {
+    q.answer = answer
+    const prompt = buildPrompt(q)
+    const feedback = choiceFeedback(q, prompt, 'I', '①')
+    assert.deepEqual(feedback.prompt._blankOptionGroups[0].options.map(o => o.feedback), ['wrong', '', 'correct', 'correct'])
+    assert.equal(prompt._blankOptionGroups[0].options[0].feedback, undefined)
+  }
+})
+
 test('multi-blank, image and math options remain visible without answer hints', () => {
   const q = question()
   q.question_type = 'multi_blank_multiple_choice'

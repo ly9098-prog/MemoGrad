@@ -19,12 +19,16 @@ function getNavigationMetrics() {
 
   const menuTop = menu && menu.top ? Number(menu.top) : statusBarHeight + 6
   const menuHeight = menu && menu.height ? Number(menu.height) : 32
+  const menuRight = menu && menu.right ? Math.max(12, windowWidth - Number(menu.right)) : 12
+  const menuWidth = menu && menu.width ? Number(menu.width) : 88
   const menuLeft = menu && menu.left ? Number(menu.left) : windowWidth - 100
   const verticalGap = Math.max(4, menuTop - statusBarHeight)
   const navContentHeight = menuHeight + verticalGap * 2
 
   return {
     statusBarHeight,
+    menuRight,
+    menuWidth,
     navContentHeight,
     navHeight: statusBarHeight + navContentHeight,
     navRightPadding: Math.max(102, windowWidth - menuLeft + 8),

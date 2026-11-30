@@ -6,8 +6,6 @@ Component({
   properties: {
     enabled: { type: Boolean, value: false },
     question: { type: Object, value: null },
-    subject: { type: String, value: '' },
-    currentIndex: { type: Number, value: 0 },
     totalCount: { type: Number, value: 1 },
     switching: { type: Boolean, value: false },
     contentTransitionClass: { type: String, value: '' },
