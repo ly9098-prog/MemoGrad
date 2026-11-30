@@ -992,7 +992,9 @@ async def _run_staging_cleanup(source: str) -> TaskRunOutcome:
 
         removed = await async_cleanup_orphans()
         artifacts = await asyncio.to_thread(cleanup_expired_artifacts)
-        return f"清理 {removed} 个过期/孤立 staging 条目，{artifacts} 个 OCR worker 产物"
+        return (
+            f"清理 {removed} 个过期/孤立 staging 条目，{artifacts} 个 OCR worker 产物"
+        )
 
     return await _run_with_lock(
         "staging_cleanup", source, "staging:cleanup", work, ttl=900

@@ -61,7 +61,10 @@ def initialize_http_ocr_gateway(resources: HttpOcrResources, role: str) -> None:
         set_gateway(resources.gateway)
         logger.info(
             "OCR Gateway initialized (role=%s mode=gateway exec_backend=%s profile=%s env=%s)",
-            role, cfg.execution_backend, cfg.profile, cfg.environment,
+            role,
+            cfg.execution_backend,
+            cfg.profile,
+            cfg.environment,
         )
     else:
         logger.info("OCR not enabled, skipping Gateway initialization")

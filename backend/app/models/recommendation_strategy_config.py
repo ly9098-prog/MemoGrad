@@ -13,9 +13,7 @@ class RecommendationStrategyConfig(Base):
     __tablename__ = "recommendation_strategy_configs"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(
-        String(64), unique=True, nullable=False
-    )
+    name: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     display_name: Mapped[str] = mapped_column(String(128), nullable=False, default="")
     description: Mapped[str | None] = mapped_column(String(512), nullable=True)
 

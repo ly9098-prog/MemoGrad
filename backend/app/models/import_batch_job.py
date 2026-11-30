@@ -61,7 +61,9 @@ class ImportBatchJob(Base):
     )
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     request_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    submission_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    submission_fingerprint: Mapped[str | None] = mapped_column(
+        String(64), nullable=True
+    )
     queued_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     started_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), nullable=False

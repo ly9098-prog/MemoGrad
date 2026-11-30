@@ -69,7 +69,9 @@ async def check_redis(*, redis_url: str, production_mode: bool) -> bool:
 
 
 async def check_alembic_head(
-    session_factory: SessionFactory, *, script_location: str,
+    session_factory: SessionFactory,
+    *,
+    script_location: str,
 ) -> bool:
     """Verify the database migration is at the head revision."""
     try:

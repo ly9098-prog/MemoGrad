@@ -393,8 +393,12 @@ async def _card_to_dict(db: AsyncSession, card: FormulaCard) -> dict:
     effective_payload = _asset_to_min(effective)
     base["graph_asset"] = effective_payload
     base["graph_assets"] = [_asset_to_min(a) for a in assets]
-    base["graph_image_url"] = effective_payload.get("image_url") if effective_payload else None
-    base["graph_thumbnail_url"] = effective_payload.get("thumbnail_url") if effective_payload else None
+    base["graph_image_url"] = (
+        effective_payload.get("image_url") if effective_payload else None
+    )
+    base["graph_thumbnail_url"] = (
+        effective_payload.get("thumbnail_url") if effective_payload else None
+    )
     base["is_function_graph"] = is_function_graph(card, effective_asset=effective)
 
     # Load multi-graph specs (FormulaGraphSpec)
@@ -869,6 +873,7 @@ async def soft_delete_formula_card(
 # ════════════════════════════════════════════════════════════
 # State Machine
 # ════════════════════════════════════════════════════════════
+
 
 def _apply_formula_action(
     card: FormulaCard,

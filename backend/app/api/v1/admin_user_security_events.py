@@ -111,9 +111,7 @@ async def list_security_events(
 async def get_security_event(
     event_id: int,
     request: Request,
-    current_admin: AdminPrincipal = Depends(
-        require_permissions("user-security:read")
-    ),
+    current_admin: AdminPrincipal = Depends(require_permissions("user-security:read")),
     db: AsyncSession = Depends(get_db),
 ):
     try:

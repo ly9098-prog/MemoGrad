@@ -258,9 +258,7 @@ def _check_browser_auth_endpoints(errors: list[str]) -> None:
     if user and admin and user[0] == admin[0]:
         errors.append("USER_WEB_BASE_URL 与 ADMIN_WEB_BASE_URL 必须使用不同站点")
 
-    allowed_hosts = {
-        str(value).strip().lower() for value in settings.ALLOWED_HOSTS
-    }
+    allowed_hosts = {str(value).strip().lower() for value in settings.ALLOWED_HOSTS}
     for label, parsed in (
         ("USER_WEB_BASE_URL", user),
         ("ADMIN_WEB_BASE_URL", admin),

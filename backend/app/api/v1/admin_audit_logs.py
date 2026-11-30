@@ -13,7 +13,9 @@ from app.schemas.admin_audit import AdminAuditLogDetail, AdminAuditLogListItem
 from app.schemas.common import paginated_response
 from app.services.admin_audit_service import get_admin_audit_log, list_admin_audit_logs
 
-router = APIRouter(prefix=f"{API_ADMIN_V1_PREFIX}/audit-logs", tags=["admin-audit-logs"])
+router = APIRouter(
+    prefix=f"{API_ADMIN_V1_PREFIX}/audit-logs", tags=["admin-audit-logs"]
+)
 
 
 def _build_detail_summary(log: AuditLog) -> dict | None:
@@ -60,9 +62,7 @@ async def list_audit_logs(
     created_from: datetime | None = Query(default=None, alias="from"),
     created_to: datetime | None = Query(default=None, alias="to"),
     keyword: str | None = Query(default=None),
-    category: str | None = Query(
-        default=None, pattern="^(management|system)$"
-    ),
+    category: str | None = Query(default=None, pattern="^(management|system)$"),
     _=Depends(require_permissions("audit:read")),
     db: AsyncSession = Depends(get_db),
 ):

@@ -8,13 +8,17 @@ from typing import Any
 
 
 def normalize_session_timing(
-    session_meta: dict, *, ports: Callable[[str], Any],
+    session_meta: dict,
+    *,
+    ports: Callable[[str], Any],
 ) -> tuple[datetime, datetime, int]:
     """Resolve UTC instants before validating elapsed and reported duration."""
     started_at = ports("parse_session_datetime")(session_meta.get("started_at"))
     finished_at = ports("parse_session_datetime")(session_meta.get("finished_at"))
     if started_at is None or finished_at is None:
-        raise ports("ValueError")("session.start_at / session.finished_at 必须为合法 ISO 时间")
+        raise ports("ValueError")(
+            "session.start_at / session.finished_at 必须为合法 ISO 时间"
+        )
     if finished_at < started_at:
         raise ports("ValueError")("session.finished_at 不得早于 session.started_at")
 
@@ -37,7 +41,9 @@ def normalize_session_timing(
 
 
 def normalize_session_identity(
-    session_meta: dict, *, ports: Callable[[str], Any],
+    session_meta: dict,
+    *,
+    ports: Callable[[str], Any],
 ) -> tuple[str | None, int | None, str]:
     """Validate request identity and scope only after the timing contract."""
     request_id = ports("normalize_practice_request_id")(session_meta.get("request_id"))
@@ -54,7 +60,10 @@ def normalize_session_identity(
 
 
 def normalize_session_question_count(
-    session_meta: dict, answered_count: int, *, ports: Callable[[str], Any],
+    session_meta: dict,
+    answered_count: int,
+    *,
+    ports: Callable[[str], Any],
 ) -> int:
     """Require matching answer counts while tolerating malformed question counts."""
     reported_answered_count = session_meta.get("answered_count")
@@ -68,7 +77,9 @@ def normalize_session_question_count(
     question_count = session_meta.get("question_count")
     try:
         question_count = (
-            ports("int")(question_count) if question_count is not None else answered_count
+            ports("int")(question_count)
+            if question_count is not None
+            else answered_count
         )
     except (ports("TypeError"), ports("ValueError")):
         question_count = answered_count
@@ -88,11 +99,14 @@ def normalize_session_values(
     if not session_meta:
         raise ports("ValueError")("session 不能为空")
     started_at, finished_at, duration_sec = normalize_session_timing(
-        session_meta, ports=ports,
+        session_meta,
+        ports=ports,
     )
     request_id, subject_id, mode = normalize_session_identity(session_meta, ports=ports)
     question_count = normalize_session_question_count(
-        session_meta, answered_count, ports=ports,
+        session_meta,
+        answered_count,
+        ports=ports,
     )
     return {
         "user_id": user_id,

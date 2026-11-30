@@ -668,7 +668,6 @@ class DurableTaskQueue:
         self._local_tasks[tid] = task
         return EnqueueResult(accepted=True, task_id=tid)
 
-
     # ── dequeue ──
 
     async def dequeue(
@@ -690,9 +689,7 @@ class DurableTaskQueue:
                 if client is None:
                     return None
                 await self._load_scripts(client)
-                return await self._dequeue_from_redis(
-                    client, task_type, lease_sec
-                )
+                return await self._dequeue_from_redis(client, task_type, lease_sec)
             except redis_exc.ConnectionError:
                 logger.warning(
                     "Redis dequeue failed (connection): task_type=%s", task_type
@@ -805,9 +802,7 @@ class DurableTaskQueue:
         )
         return task
 
-    def _dequeue_local_fallback(
-        self, task_type: str, lease_sec: int
-    ) -> Task | None:
+    def _dequeue_local_fallback(self, task_type: str, lease_sec: int) -> Task | None:
         """Claim the first matching pending local task (dev only)."""
         if not self._allow_local_fallback:
             return None
@@ -818,7 +813,6 @@ class DurableTaskQueue:
                 task.owner_token = uuid.uuid4().hex
                 return task
         return None
-
 
     async def _dequeue_retry(
         self,
@@ -2260,13 +2254,16 @@ class DurableTaskQueue:
             pipeline.lrem(_v2_dead_key(task_type), 0, task_id)
             pipeline.lrem(_v2_corrupt_key(task_type), 0, task_id)
             pipeline.delete(
-                _v2_task_hash_key(task_id), _v2_heartbeat_key(task_id),
+                _v2_task_hash_key(task_id),
+                _v2_heartbeat_key(task_id),
                 _v2_fencing_key(task_id),
                 _v2_idempotent_key(task_id),
             )
             return sum(int(value or 0) for value in await pipeline.execute())
         except redis_exc.RedisError as exc:
-            raise QueueHealthError(f"Redis error purging task {task_id}: {exc}") from exc
+            raise QueueHealthError(
+                f"Redis error purging task {task_id}: {exc}"
+            ) from exc
         finally:
             try:
                 await client.aclose()

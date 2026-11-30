@@ -777,7 +777,10 @@ class OpenAICompatibleClient:
                     else:
                         try:
                             async with asyncio.timeout_at(request_deadline):
-                                sem, queue_wait_ms = await ai_runtime_guard.acquire_slot()
+                                (
+                                    sem,
+                                    queue_wait_ms,
+                                ) = await ai_runtime_guard.acquire_slot()
                         except TimeoutError as exc:
                             raise AIResourceRejectedError(
                                 "ai_overloaded", retry_after_sec=1

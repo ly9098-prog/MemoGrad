@@ -148,10 +148,7 @@ def _to_visible_subject(node: dict) -> VisibleSubjectNode:
         name=str(node["name"]),
         level=int(node["level"]),
         path=str(node["path"]),
-        children=[
-            _to_visible_subject(child)
-            for child in (node.get("children") or [])
-        ],
+        children=[_to_visible_subject(child) for child in (node.get("children") or [])],
     )
 
 
@@ -380,10 +377,7 @@ async def list_questions(
     kp_map = await load_question_kps(db, [q.id for q in questions])
     serializer = _to_visible_item if learner_view else _to_admin_item
     return paginated_response(
-        [
-            serializer(question, kp_map.get(question.id, []))
-            for question in questions
-        ],
+        [serializer(question, kp_map.get(question.id, [])) for question in questions],
         total,
         page,
         page_size,

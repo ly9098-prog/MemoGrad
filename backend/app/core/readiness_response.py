@@ -20,7 +20,9 @@ class ReadinessSnapshot:
 
 
 def _readiness_checks(
-    snapshot: ReadinessSnapshot, *, include_redis: bool,
+    snapshot: ReadinessSnapshot,
+    *,
+    include_redis: bool,
 ) -> dict[str, Any]:
     checks: dict[str, Any] = {
         "database": "ok" if snapshot.database_ok else "unavailable",
@@ -43,15 +45,20 @@ def _readiness_checks(
 
 
 def build_readiness_response(
-    snapshot: ReadinessSnapshot, *, production_mode: bool, redis_configured: bool,
+    snapshot: ReadinessSnapshot,
+    *,
+    production_mode: bool,
+    redis_configured: bool,
 ) -> tuple[int, dict[str, Any]]:
     checks = _readiness_checks(
-        snapshot, include_redis=redis_configured or production_mode,
+        snapshot,
+        include_redis=redis_configured or production_mode,
     )
     critical_failures = [
         k
         for k, v in checks.items()
-        if isinstance(v, str) and v in {"unavailable", "stale"}
+        if isinstance(v, str)
+        and v in {"unavailable", "stale"}
         and k
         in (
             "database",
@@ -67,7 +74,8 @@ def build_readiness_response(
     all_ok = len(critical_failures) == 0
     content: dict[str, Any] = {
         "status": "ok" if all_ok else "unavailable",
-        "degraded": snapshot.ocr_status == "degraded" or snapshot.queue_status == "degraded",
+        "degraded": snapshot.ocr_status == "degraded"
+        or snapshot.queue_status == "degraded",
     }
     if not production_mode:
         content["checks"] = checks

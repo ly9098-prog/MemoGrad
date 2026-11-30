@@ -427,9 +427,9 @@ async def _load_challenge(
     challenge = await attempt.read(key)
     if not isinstance(challenge, dict):
         raise SliderCaptchaError("安全验证已失效，请刷新后重试")
-    if challenge.get("domain") != domain or challenge.get(
-        "ip_digest"
-    ) != _ip_digest(client_ip):
+    if challenge.get("domain") != domain or challenge.get("ip_digest") != _ip_digest(
+        client_ip
+    ):
         raise SliderCaptchaError("安全验证已失效，请刷新后重试")
     if (
         not isinstance(challenge.get("purpose"), str)

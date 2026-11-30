@@ -156,9 +156,7 @@ def _practice_minutes(
     return ceil_minutes(smart_sec), ceil_minutes(other_sec), activity_spans
 
 
-async def _load_exam_rows(
-    db: AsyncSession, user_id: int, *, start_utc, end_utc
-):
+async def _load_exam_rows(db: AsyncSession, user_id: int, *, start_utc, end_utc):
     return (
         await db.execute(
             select(

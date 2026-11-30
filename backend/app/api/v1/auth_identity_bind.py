@@ -77,8 +77,7 @@ async def start_email_bind(
     except email_otp_service.OtpError as exc:
         _raise_otp(exc)
     if any(
-        item.provider == "email" and item.namespace == "user"
-        for item in identities
+        item.provider == "email" and item.namespace == "user" for item in identities
     ):
         raise HTTPException(
             status_code=409, detail="当前账号已绑定邮箱，请使用更换流程"

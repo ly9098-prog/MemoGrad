@@ -159,7 +159,9 @@ async def _fetch_subject_mastery_rows(
             func.coalesce(func.sum(UserKnowledgeState.wrong_count), 0),
             func.count(UserKnowledgeState.id),
         )
-        .join(KnowledgePoint, KnowledgePoint.id == UserKnowledgeState.knowledge_point_id)
+        .join(
+            KnowledgePoint, KnowledgePoint.id == UserKnowledgeState.knowledge_point_id
+        )
         .where(
             UserKnowledgeState.user_id == user_id,
             KnowledgePoint.subject_id.in_(core_ids),
@@ -194,7 +196,11 @@ def _subject_mastery_entry(subject: Subject, row) -> dict:
     if raw_score is not None and raw_confidence >= 0.3:
         label = get_mastery_label(raw_score, raw_confidence)
         status = "developing" if label == "normal" else label
-    score = round(raw_score, 1) if raw_score is not None and status != "insufficient" else None
+    score = (
+        round(raw_score, 1)
+        if raw_score is not None and status != "insufficient"
+        else None
+    )
     return {
         "subject_id": int(subject.id),
         "subject_code": str(subject.code),

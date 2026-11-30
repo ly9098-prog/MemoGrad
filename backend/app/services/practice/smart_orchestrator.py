@@ -38,7 +38,9 @@ async def run_smart_practice(request: SmartPracticeRequest) -> RecommendationRes
     """Resolve the active strategy, then delegate to its compatibility branch."""
     strategy, experiment_info = await _resolve_strategy(request)
     if strategy == "scored":
-        result = await request.run_scored(experiment_info, strategy, request.subject_ids)
+        result = await request.run_scored(
+            experiment_info, strategy, request.subject_ids
+        )
         if result is not None:
             return result
     if strategy == "path":

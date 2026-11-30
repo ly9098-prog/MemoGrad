@@ -52,7 +52,9 @@ def retain_claimed_cleanup_failure(
     if primary is None:
         return error
     try:
-        BaseException.add_note(primary, f"v2 claimed cleanup also failed ({type(error).__name__})")
+        BaseException.add_note(
+            primary, f"v2 claimed cleanup also failed ({type(error).__name__})"
+        )
     except BaseException:
         # Diagnostic annotation failures cannot abandon the owned slot.
         pass

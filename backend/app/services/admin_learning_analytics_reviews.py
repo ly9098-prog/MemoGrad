@@ -60,9 +60,7 @@ async def get_learning_reviews(
         ReviewSchedule.mastered.is_(False),
     )
     schedule_total = int(
-        await db.scalar(
-            select(func.count(ReviewSchedule.id)).where(*active_condition)
-        )
+        await db.scalar(select(func.count(ReviewSchedule.id)).where(*active_condition))
         or 0
     )
     due_count = int(

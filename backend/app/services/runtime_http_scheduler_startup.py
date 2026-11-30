@@ -32,21 +32,30 @@ def _create_periodic_tasks(tasks: HttpSchedulerTasks, logger: logging.Logger) ->
     )
 
     tasks.cleanup_task = asyncio.create_task(run_token_cleanup(), name="token-cleanup")
-    tasks.staging_cleanup_task = asyncio.create_task(run_staging_cleanup(), name="staging-cleanup")
+    tasks.staging_cleanup_task = asyncio.create_task(
+        run_staging_cleanup(), name="staging-cleanup"
+    )
     tasks.export_processor_task = asyncio.create_task(
-        run_export_processor_loop(logger), name="export-processor")
-    tasks.export_cleanup_task = asyncio.create_task(run_export_cleanup(), name="export-cleanup")
+        run_export_processor_loop(logger), name="export-processor"
+    )
+    tasks.export_cleanup_task = asyncio.create_task(
+        run_export_cleanup(), name="export-cleanup"
+    )
 
 
-async def _create_outbox_tasks(tasks: HttpSchedulerTasks, logger: logging.Logger) -> None:
+async def _create_outbox_tasks(
+    tasks: HttpSchedulerTasks, logger: logging.Logger
+) -> None:
     from app.services.outbox_service import run_outbox_dispatcher, run_outbox_reconciler
     from app.services.task_queue_service import task_queue
 
     enqueue = build_outbox_enqueue(task_queue)  # uses module-level import
     tasks.outbox_dispatcher_task = asyncio.create_task(
-        run_outbox_dispatcher(enqueue), name="outbox-dispatcher")
+        run_outbox_dispatcher(enqueue), name="outbox-dispatcher"
+    )
     tasks.outbox_reconciler_task = asyncio.create_task(
-        run_outbox_reconciler(), name="outbox-reconciler")
+        run_outbox_reconciler(), name="outbox-reconciler"
+    )
     logger.info("Outbox dispatcher + reconciler started")
 
 
@@ -58,7 +67,8 @@ def _create_monitor_tasks(tasks: HttpSchedulerTasks, logger: logging.Logger) -> 
         )
 
         tasks.answer_projection_task = asyncio.create_task(
-            run_answer_projection_reconciler(), name="answer-projection-reconciler")
+            run_answer_projection_reconciler(), name="answer-projection-reconciler"
+        )
         logger.info("Answer projection business reconciler started")
     except Exception as e:
         logger.warning("Answer projection reconciler init failed (non-fatal): %s", e)
@@ -67,14 +77,17 @@ def _create_monitor_tasks(tasks: HttpSchedulerTasks, logger: logging.Logger) -> 
         from app.services.task_observability_service import run_task_health_monitor
 
         tasks.health_monitor_task = asyncio.create_task(
-            run_task_health_monitor(), name="async-task-health-monitor")
+            run_task_health_monitor(), name="async-task-health-monitor"
+        )
         logger.info("Async task health monitor started")
     except Exception as e:
         logger.warning("Async task health monitor init failed (non-fatal): %s", e)
 
 
 async def start_http_scheduler_tasks(
-    tasks: HttpSchedulerTasks, production_mode: bool, logger: logging.Logger,
+    tasks: HttpSchedulerTasks,
+    production_mode: bool,
+    logger: logging.Logger,
     report_failure: StartupFailureReporter,
 ) -> None:
     """Start scheduler services and publish each task reference immediately."""
@@ -82,7 +95,8 @@ async def start_http_scheduler_tasks(
         from app.services.system_task_service import run_scheduler_heartbeat
 
         tasks.scheduler_heartbeat_task = asyncio.create_task(
-            run_scheduler_heartbeat(), name="scheduler-heartbeat")
+            run_scheduler_heartbeat(), name="scheduler-heartbeat"
+        )
     except Exception as e:
         report_failure("Scheduler heartbeat", e, production_mode)
 

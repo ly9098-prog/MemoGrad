@@ -17,16 +17,19 @@ from app.services.ai_learning_service import (
 
 
 async def lock_active_user(db: AsyncSession, user_id: int) -> bool:
-    return await db.scalar(
-        select(User.id)
-        .where(
-            User.id == user_id,
-            User.deleted_at.is_(None),
-            User.is_banned.is_(False),
-            User.lifecycle_status == "active",
+    return (
+        await db.scalar(
+            select(User.id)
+            .where(
+                User.id == user_id,
+                User.deleted_at.is_(None),
+                User.is_banned.is_(False),
+                User.lifecycle_status == "active",
+            )
+            .with_for_update()
         )
-        .with_for_update()
-    ) is not None
+        is not None
+    )
 
 
 async def call_metered_stats_ai(
@@ -39,7 +42,9 @@ async def call_metered_stats_ai(
     session_type: str,
 ) -> dict | None:
     reservation = await reserve_token_budget(
-        db, user_id, estimate_chat_token_reservation(messages, max_output_tokens=max_tokens)
+        db,
+        user_id,
+        estimate_chat_token_reservation(messages, max_output_tokens=max_tokens),
     )
     if reservation is None:
         return None
@@ -55,8 +60,12 @@ async def call_metered_stats_ai(
         await cancel_token_reservation(reservation)
         return None
     await record_token_usage(
-        db, user_id, session_type, session_type,
-        str(response.get("content") or ""), response,
+        db,
+        user_id,
+        session_type,
+        session_type,
+        str(response.get("content") or ""),
+        response,
     )
     await settle_token_reservation(reservation, int(response.get("tokens_used") or 0))
     return response
@@ -64,19 +73,28 @@ async def call_metered_stats_ai(
 
 def unavailable_diagnosis(summary: str = "账号已注销，无法生成诊断。") -> dict:
     return {
-        "weak_points": [], "strong_points": [], "learning_suggestions": [],
-        "summary": summary, "generated": False,
+        "weak_points": [],
+        "strong_points": [],
+        "learning_suggestions": [],
+        "summary": summary,
+        "generated": False,
     }
 
 
 def empty_dashboard_payload(trend_days: int) -> dict:
     return {
         "overview": {
-            "today_questions": 0, "today_accuracy": 0.0, "due_review_count": 0,
-            "consecutive_days": 0, "total_questions": 0, "total_accuracy": 0.0,
+            "today_questions": 0,
+            "today_accuracy": 0.0,
+            "due_review_count": 0,
+            "consecutive_days": 0,
+            "total_questions": 0,
+            "total_accuracy": 0.0,
         },
         "trends": {
-            "days": trend_days, "total_questions": 0, "active_days": 0,
+            "days": trend_days,
+            "total_questions": 0,
+            "active_days": 0,
             "avg_accuracy": 0.0,
         },
         "subjects": {"strongest": None, "weakest": None, "items": []},

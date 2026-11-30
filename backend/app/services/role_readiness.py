@@ -36,17 +36,13 @@ def _check_scheduler_dependencies(settings: "Settings") -> bool:
             settings.RECOMMENDATION_METRICS_AGG_ENABLED
             and not recommendation_metrics_scheduler._running
         ):
-            logger.warning(
-                "role_deps: recommendation metrics scheduler not running"
-            )
+            logger.warning("role_deps: recommendation metrics scheduler not running")
             return False
     except ImportError:
         logger.warning("role_deps: recommendation_metrics_scheduler import failed")
         return False
     except Exception as e:
-        logger.warning(
-            "role_deps: recommendation metrics scheduler check error: %s", e
-        )
+        logger.warning("role_deps: recommendation metrics scheduler check error: %s", e)
         return False
 
     return True

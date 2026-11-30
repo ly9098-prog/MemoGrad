@@ -28,8 +28,12 @@ def focus_duration_for_subject_scope(
     total = 0
     for seconds in split.values():
         if allocations:
-            weights = [max(0, int(item.weight_basis_points or 0)) for item in allocations]
-            denominator = sum(int(item.weight_basis_points or 0) for item in allocations)
+            weights = [
+                max(0, int(item.weight_basis_points or 0)) for item in allocations
+            ]
+            denominator = sum(
+                int(item.weight_basis_points or 0) for item in allocations
+            )
             if denominator <= 0:
                 continue
             exact = [seconds * weight / denominator for weight in weights]

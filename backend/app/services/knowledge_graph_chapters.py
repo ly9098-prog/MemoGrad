@@ -16,11 +16,15 @@ def build_graph_chapter_metadata(
 ) -> dict[int, dict]:
     outline = build_outline(points, edges, memberships)
     chapter_ids = {
-        key for key, entry in outline.items()
-        if key != subject_root_id and (
+        key
+        for key, entry in outline.items()
+        if key != subject_root_id
+        and (
             entry["chapter_id"] == key
-            or (subject_root_id is not None
-                and entry["parent_knowledge_point_id"] == subject_root_id)
+            or (
+                subject_root_id is not None
+                and entry["parent_knowledge_point_id"] == subject_root_id
+            )
         )
     }
     ordered_ids = sorted(
@@ -36,7 +40,8 @@ def build_graph_chapter_metadata(
     assignments: dict[int, int | None] = {}
     for key, entry in outline.items():
         assignments[key] = (
-            key if key in chapter_ids
+            key
+            if key in chapter_ids
             else assignments.get(entry["parent_knowledge_point_id"])
         )
     return {
