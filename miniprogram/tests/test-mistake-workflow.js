@@ -157,6 +157,27 @@ test('mastery geometry clamps bad values, keeps real zero and uses three thresho
   assert.match(result[2].ringStyle, /#2E8B57 100%/)
 })
 
+test('rest updates from zero to both due and consolidation totals without retaining an empty queue', () => {
+  const groups = [
+    { key: 'high_frequency', total: 4, items: [item(1)] },
+    { key: 'recent_added', total: 28, items: [item(2)] },
+    { key: 'mastered', total: 265, items: [item(3)] },
+  ]
+  const { instance: c, update } = component(groups)
+  c.switchTab({ currentTarget: { dataset: { tab: 'rest' } } })
+  assert.equal(c.data.counts.rest, 0)
+  assert.deepEqual(clone(c.data.previewLists.rest), [])
+  update([...groups,
+    { key: 'today_due', total: 7, items: [item(4)] },
+    { key: 'to_consolidate', total: 13, items: [item(5)] },
+  ])
+  assert.equal(c.data.activeTab, 'rest')
+  assert.equal(c.data.counts.rest, 20)
+  assert.deepEqual(clone(c.data.previewLists.rest).map(row => row.id), [4, 5])
+  assert.equal(c.getNavigationGroup(4), 'rest')
+  assert.equal(c.getNavigationGroup(5), 'rest')
+})
+
 test('deck cycles in both directions, retains its current id across refresh and resets safely', () => {
   const group = { key: 'high', total: 5, items: [item(1), item(2), item(3)] }
   const { instance: c, update } = component([group])
@@ -438,5 +459,21 @@ if (process.argv[2]) {
       assert.match(all.find(n => hasClass(n, 'mw-tab-indicator')).attr.style, new RegExp(`translateX\\(${offset}%\\)`))
       assert.equal(all.filter(n => hasClass(n, 'mw-empty')).length, ids.length ? 0 : 1)
     }
+  })
+  test('native rest explains its scope when empty and renders a nonzero merged count after refresh', () => {
+    const { instance: c, update } = component([])
+    c.switchTab({ currentTarget: { dataset: { tab: 'rest' } } })
+    const empty = nodes(render(c.data))
+    assert.equal(text(empty.find(n => hasClass(n, 'mw-empty-title'))), '暂无到期或待巩固错题')
+    assert.match(text(empty.find(n => hasClass(n, 'mw-empty-desc'))), /新增与高频错题已单独归类/)
+    update([
+      { key: 'today_due', total: 7, items: [item(1)] },
+      { key: 'to_consolidate', total: 13, items: [item(2)] },
+    ])
+    const loaded = nodes(render(c.data))
+    const rest = loaded.find(n => hasClass(n, 'mw-tab') && n.attr['data-tab'] === 'rest')
+    assert.equal(text(nodes(rest).find(n => hasClass(n, 'mw-tab-count'))), '20')
+    assert.equal(loaded.some(n => hasClass(n, 'mw-empty')), false)
+    assert.deepEqual(loaded.filter(n => hasClass(n, 'mw-item')).map(n => n.attr['data-id']), [1, 2])
   })
 }
