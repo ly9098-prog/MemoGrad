@@ -2,7 +2,7 @@ const { getSubjectShortName } = require('../../utils/subject-meta')
 
 const BUCKETS = {
   high: 'high', high_frequency: 'high', recent: 'recent', recent_added: 'recent',
-  mastered: 'mastered', today: 'rest', today_due: 'rest', waiting: 'rest', to_consolidate: 'rest',
+  mastered: 'mastered',
 }
 
 function questionView(item) {
@@ -22,11 +22,12 @@ function questionView(item) {
 }
 
 function buildWorkflow(groups = []) {
-  const lists = { high: [], recent: [], mastered: [], rest: [] }
-  const counts = { high: 0, recent: 0, mastered: 0, rest: 0 }
+  const lists = { high: [], recent: [], mastered: [] }
+  const counts = { high: 0, recent: 0, mastered: 0 }
   const seen = new Set()
   groups.forEach(group => {
-    const key = BUCKETS[group.key] || 'rest'
+    const key = BUCKETS[group.key]
+    if (!Object.prototype.hasOwnProperty.call(lists, key)) return
     counts[key] += Math.max(0, Number(group.total) || (group.items || []).length)
     ;(group.items || []).forEach(item => {
       if (!item || item.id == null || seen.has(String(item.id))) return
