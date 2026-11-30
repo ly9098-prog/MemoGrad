@@ -60,7 +60,7 @@ test('deliberate blind choices show green correct / red selected wrong without h
     assert.deepEqual(q, before)
     setQuestion(f, question(2))
     assert.equal(f.c.data.prompt._optionList[0].feedback, undefined)
-    assert.equal(f.c.data.feedbackText, '')
+    assert.equal(Object.hasOwn(f.c.data, 'feedbackText'), false)
   }
 })
 
@@ -354,6 +354,16 @@ if (process.argv[2]) {
     assert.equal(byClass(chosen, 'is-correct').length, 1)
     assert.equal(byClass(chosen, 'is-wrong').length, 0)
     assert.equal(byClass(chosen, 'blind-option')[0].attr.ariaDisabled, true)
+    const textContent = node => typeof node === 'string' ? node : (node && node.children || []).map(textContent).join('')
+    const visibleText = textContent(chosen)
+    assert.match(visibleText, /甲/)
+    assert.doesNotMatch(visibleText, /正确答案|本次选择错误|已标出正确答案|不会[，,]?/)
+    assert.equal(byClass(chosen, 'blind-skip').length, 0)
+    assert.equal(byClass(byClass(chosen, 'recall-front')[0], 'blind-flip').length, 1, 'one explicit flip action remains on the front')
+    assert.match(byClass(chosen, 'blind-option')[0].attr.ariaLabel, /正确答案/, 'result remains available to screen readers')
+    f.c.data.contentTransitionClass = 'content-slide-out-left'
+    const outgoing = render('subpackages/study/components/wrong-blind-card/index.wxml', f.c.data)
+    assert.equal(byClass(outgoing, 'content-slide-out-left')[0], byClass(outgoing, 'blind-stage')[0], 'only the card deck receives the transition')
     const shell = render('components/recall-flip-card/index.wxml', { enabled: true, angle: 540 })
     assert.equal(byClass(shell, 'recall-stage')[0].attr.style, 'transform:rotateY(540deg);')
   })

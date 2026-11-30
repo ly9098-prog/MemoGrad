@@ -2,7 +2,7 @@
 @import "../code-block/code-block.wxss";
 :host{display:block;min-width:0}
 .blind-card{max-width:382px;margin:0 20px 0 14px;color:#1F2924}
-.blind-stage{position:relative;isolation:isolate;height:min(416px,calc(100vh - 200px - env(safe-area-inset-bottom)));min-height:280px}
+.blind-stage{position:relative;isolation:isolate;height:min(580px,calc(100vh - 216px - env(safe-area-inset-bottom)));min-height:360px}
 .blind-main-card{position:relative;z-index:3;height:100%}
 .blind-peek{position:absolute;inset:0;border:1px solid #CCE2D4;border-radius:22px;pointer-events:none;box-sizing:border-box;transition:transform .32s cubic-bezier(.22,1,.36,1),opacity .28s ease}
 .blind-peek-back{z-index:0;background:#E6F2EB;transform:translate(16px,-16px) scale(.95);opacity:.88}
@@ -24,10 +24,9 @@
 .blind-option-key{display:flex;align-items:center;justify-content:center;flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:#FFF;color:#64756C;font-size:12px;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .blind-option-content{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:500}
 .blind-blank-label{display:block;font-size:26rpx;font-weight:500}
-.blind-face-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;min-height:64px;margin:0 18px;padding:10px 0 12px;border-top:1px solid #EEF3F0;box-sizing:border-box}
+.blind-face-footer{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-shrink:0;min-height:64px;margin:0 18px;padding:10px 0 12px;border-top:1px solid #EEF3F0;box-sizing:border-box}
 .blind-card button{margin:0;min-width:0;width:auto;max-width:100%;padding:0;border:0;box-sizing:border-box;background:transparent;font:inherit;line-height:1.5}
 .blind-card button::after{border:0}
-.blind-card button.blind-skip{display:flex;align-items:center;min-height:44px;color:#64756C;font-size:12.5px;font-weight:400;text-align:left}
 .blind-card button.blind-flip{display:flex;align-items:center;justify-content:center;gap:6px;flex-shrink:0;min-height:40px;padding:0 15px;border:1px solid #D5E5DC;border-radius:999px;background:#F4FAF6;color:#1B4D38;font-size:13.5px;font-weight:600}
 .blind-flip image{display:block;width:16px;height:16px}
 .blind-card button.blind-return{margin-left:auto;min-height:44px}
@@ -49,5 +48,19 @@
 .blind-option.is-wrong{background:#FBE7E4;color:#A7352D;box-shadow:inset 0 0 0 1px #E9B7B1}
 .blind-option.is-correct .blind-option-key{background:#1F8050;color:#FFF}
 .blind-option.is-wrong .blind-option-key{background:#B84238;color:#FFF}
-.blind-option-result{display:block;margin-top:4rpx;font-size:11px;font-weight:500;line-height:1.4}
-.blind-choice-feedback{display:block;margin-top:20rpx;color:#426553;font-size:12px;line-height:1.5}
+
+/* Match the reference deck: extract, advance the stack, then settle the new card. */
+.content-slide-out-left .blind-main-card{animation:blindExitLeft .26s cubic-bezier(.22,1,.36,1) both,blindFadeOut .2s ease both}
+.content-slide-out-right .blind-main-card{animation:blindExitRight .26s cubic-bezier(.22,1,.36,1) both,blindFadeOut .2s ease both}
+.content-slide-out-left:not(.is-flipped) .blind-peek-near{transform:translate(0,0) scale(1)}
+.content-slide-out-left:not(.is-flipped) .blind-peek-back{transform:translate(8px,-8px) scale(.975)}
+.content-slide-in-left .blind-main-card{animation:blindEnterLeft .25s cubic-bezier(.22,1,.36,1) both,blindFadeIn .2s ease both}
+.content-slide-in-right .blind-main-card{animation:blindEnterRight .25s cubic-bezier(.22,1,.36,1) both,blindFadeIn .2s ease both}
+.content-slide-in-left .blind-peek,.content-slide-in-right .blind-peek{transition:none}
+@keyframes blindExitLeft{from{transform:translate3d(0,0,0) rotate(0)}to{transform:translate3d(-340px,16px,0) rotate(-9deg)}}
+@keyframes blindExitRight{from{transform:translate3d(0,0,0) rotate(0)}to{transform:translate3d(340px,16px,0) rotate(9deg)}}
+@keyframes blindEnterLeft{from{transform:translate3d(-36px,12px,0) scale(.97)}to{transform:translate3d(0,0,0) scale(1)}}
+@keyframes blindEnterRight{from{transform:translate3d(36px,-12px,0) scale(.97)}to{transform:translate3d(0,0,0) scale(1)}}
+@keyframes blindFadeOut{from{opacity:1}to{opacity:0}}
+@keyframes blindFadeIn{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.blind-stage .blind-main-card{animation:none}.blind-stage .blind-peek{transform:none;transition:none}}
