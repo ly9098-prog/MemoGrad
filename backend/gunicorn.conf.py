@@ -25,3 +25,4 @@ daemon = False
 pidfile = None
 user = None
 group = None
+control_socket_disable = True
