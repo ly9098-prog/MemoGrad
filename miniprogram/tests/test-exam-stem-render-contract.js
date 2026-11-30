@@ -96,6 +96,43 @@ test('visual-only segments prepend the canonical stem text', () => {
   assert.equal(model.segments[0].text, '见下表，选出正确选项')
 })
 
+test('production #2828 retains prose and code-only segments independently of math images', () => {
+  const fixture = require('./render_regression/q2828_code_only_segments.json')
+  for (const enableMathImage of [false, true]) {
+    for (const stemField of ['text', 'stem']) {
+      const question = plain(fixture.question)
+      const stem = question.content[stemField]
+      delete question.content[stemField === 'text' ? 'stem' : 'text']
+      question.content.segments.unshift({ type: 'text', text: '  ' }, { type: 'newline' })
+      const before = JSON.stringify(question)
+      const { renderer } = loadRenderer()
+      const model = renderer.buildRenderModel(question, question.options, { enableMathImage })
+      assert.equal(model.mode, 'SEGMENTS')
+      assert.deepEqual(plain(model.segments.filter(segment => segment.type === 'code')),
+        fixture.question.content.segments)
+      assert.deepEqual(plain(model.segments.filter(segment =>
+        segment.type === 'text' && segment.text.trim())), [{ type: 'text', text: stem }])
+      assert.equal(JSON.stringify(question), before, 'rendering must not change API or cached content')
+    }
+  }
+})
+
+test('code extensions still reject stale prose and avoid duplicating a code-only canonical stem', () => {
+  const { renderer } = loadRenderer()
+  const code = 'int x = 1;'
+  const stale = renderer.buildRenderModel({ content: {
+    text: 'current question', render_mode: 'segments',
+    segments: [{ type: 'text', text: 'old question' }, { type: 'code', code }],
+  } }, null, {})
+  assert.equal(stale.mode, 'RICH_TEXT')
+  assert.equal(stale.segments.length, 0)
+  const codeOnly = renderer.buildRenderModel({ content: {
+    text: code, render_mode: 'segments', segments: [{ type: 'code', code }],
+  } }, null, {})
+  assert.equal(codeOnly.mode, 'SEGMENTS')
+  assert.deepEqual(plain(codeOnly.segments), [{ type: 'code', code }])
+})
+
 test('math_image segments stay gated when enableMathImage is false', () => {
   const { renderer } = loadRenderer()
   const model = renderer.buildRenderModel({ id: 22, content: {

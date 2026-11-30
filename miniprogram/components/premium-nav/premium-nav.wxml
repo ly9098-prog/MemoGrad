@@ -19,7 +19,7 @@
       aria-role="button"
       aria-label="返回上一页"
     >
-      <image wx:if="{{variant === 'mist'}}" class="premium-nav-back-image" src="/assets/icons/mobile-controls/chevron-left.svg" aria-hidden="true" />
+      <image wx:if="{{variant === 'mist' || variant === 'forest'}}" class="premium-nav-back-image" src="/assets/icons/mobile-controls/chevron-left.svg" aria-hidden="true" />
       <text wx:else class="premium-nav-back-icon">‹</text>
     </view>
 

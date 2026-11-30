@@ -1,14 +1,6 @@
-const {
-  KF,
-  reviewFailureNeedsRefresh,
-} = require('./review-runner-support')
+const { KF, reviewFailureNeedsRefresh } = require('./review-runner-support')
 const adapter = require('../../utils/question-runner-adapter')
-const { createGroupSubmitFlowController } = require('./group-submit-flow-controller')
-const { createGroupSubmitEntryController } = require('./submit-entry-controller')
 const { createGroupSubmitConfirmController } = require('./submit-confirm-controller')
-const { createGroupSubmitRequestController } = require('./submit-request-controller')
-const { createGroupSubmitResultController } = require('./submit-result-controller')
-const { createResultDockController } = require('./result-dock-controller')
 const { createReviewStateWriter } = require('./review-active-state')
 const { createSubmitConfirmPort } = require('./submit-confirm-page-adapter')
 
@@ -80,7 +72,14 @@ function buildGroupSubmitResultPageCapabilities(page, deps) {
       setData: createReviewStateWriter(page),
       showResultDockAndRefreshTimer: () => page._showResultDockAndRefreshTimer(),
       writeResultCache: payload => wx.setStorageSync('lastPracticeResult', payload),
-      openResultUrl: url => wx.redirectTo({ url, fail: () => wx.navigateTo({ url }) }),
+      openResultUrl: (url, continueReview) => {
+        if (!continueReview) return wx.redirectTo({ url, fail: () => wx.navigateTo({ url }) })
+        page._reviewResultPending = true
+        wx.navigateTo({ url, fail: () => {
+          page._reviewResultPending = false
+          wx.showToast({ title: '结果页打开失败，可在当前页继续复习', icon: 'none' })
+        } })
+      },
       markHomeGrowthRefresh: () => {
         const app = typeof getApp === 'function' ? getApp() : null
         if (!app) return

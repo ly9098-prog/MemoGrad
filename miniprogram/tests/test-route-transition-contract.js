@@ -85,7 +85,7 @@ test('remaining pages use a single classified transition system', () => {
     'subpackages/study/wrong-book/wrong-book.wxml': ['route-enter-opacity'],
     'subpackages/study/wrong-detail/wrong-detail.wxml': ['route-enter-opacity'],
     'subpackages/study/review-today/review-today.wxml': ['route-enter-task'],
-    'subpackages/study/practice-result/index.wxml': ['route-enter-page'],
+    'subpackages/study/practice-result/report-content.wxml': ['route-enter-page'],
     'subpackages/exam/exam-runner/index.wxml': ['route-enter-opacity'],
   }
 

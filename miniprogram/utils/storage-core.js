@@ -20,6 +20,7 @@ const BUSINESS_CACHE_KEYS = [
   'pomodoro_task_type_records_v1',
   'pomodoro_task_type_selection_v1',
   'wrong_detail_nav',
+  'correct_detail_nav',
   'wrong_book_review_mode_v1',
   'pomodoro_running_state',
   'pomodoro_pause',

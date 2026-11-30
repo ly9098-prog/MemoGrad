@@ -1,9 +1,9 @@
 {
   "navigationStyle": "custom",
   "navigationBarTitleText": "练习结果",
-  "backgroundColor": "#F3FBF8",
-  "backgroundColorTop": "#EAF9F4",
-  "backgroundColorBottom": "#F3FBF8",
+  "backgroundColor": "#FBFDFC",
+  "backgroundColorTop": "#F2FAF5",
+  "backgroundColorBottom": "#FBFDFC",
   "disableScroll": true,
   "usingComponents": {
     "fit-scroll": "/components/fit-scroll/index",

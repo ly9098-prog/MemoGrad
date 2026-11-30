@@ -26,6 +26,7 @@ const cleared = [
   'exam_attempt_pending_v2:12',
   'review_today_draft_v1:8:2026-10-23',
   'lastPracticeResult',
+  'correct_detail_nav',
   'guest_trial_draft_v1',
   'guestPracticeResult',
   'reader_sequence',

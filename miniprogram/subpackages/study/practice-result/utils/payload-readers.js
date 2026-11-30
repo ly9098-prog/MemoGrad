@@ -36,7 +36,32 @@ function readSummaryFromOptions(options) {
     duration: Math.max(0, Number(options.duration) || 0),
     subject_id: options.subject_id != null ? Number(options.subject_id) : null,
     subject_name: subjectName,
+    ...(options.source === 'review_today' ? {
+      _source: 'review_today',
+      review_session_only: options.review_session_only === '1',
+      review_remaining_count: Math.max(0, Number(options.review_remaining_count) || 0),
+    } : {}),
   }
 }
 
-module.exports = { hasDetailedPracticePayload, readSummaryFromOptions }
+function readPayloadArrays(source) {
+  const pick = keys => {
+    for (const key of keys) if (Array.isArray(source[key])) return source[key]
+    return []
+  }
+  return { questions: pick(['questions', 'questionList']),
+    results: pick(['results', 'submitResults', 'resultList']),
+    answers: pick(['answers', 'answerList']) }
+}
+
+function readDuration(source) {
+  for (const key of ['used_time', 'usedTime', 'duration', 'durationSec', 'elapsed']) {
+    if (source[key] != null && Number.isFinite(Number(source[key]))) return Math.max(0, Number(source[key]))
+  }
+  return readPayloadArrays(source).answers.reduce((sum, item) => {
+    const value = Number(item && (item.used_time ?? item.usedTime))
+    return sum + (Number.isFinite(value) ? Math.max(0, value) : 0)
+  }, 0)
+}
+
+module.exports = { hasDetailedPracticePayload, readSummaryFromOptions, readPayloadArrays, readDuration }

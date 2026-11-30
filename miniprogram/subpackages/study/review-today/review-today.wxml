@@ -327,7 +327,7 @@
 <view
         wx:for="{{batchSizeOptions}}"
         wx:key="*this"
-        class="batch-size-option {{item === pendingBatchSize ? 'is-pending' : ''}} {{item === reviewBatchSize && item !== pendingBatchSize ? 'is-current' : ''}}"
+        class="batch-size-option {{item === reviewBatchSize ? 'is-selected' : ''}}"
         data-value="{{item}}"
         catchtap="selectPendingBatchSize"
         aria-role="button"
@@ -336,7 +336,7 @@
 <view class="batch-size-option-top">
 <text class="batch-size-num">{{item}}</text>
 <text class="batch-size-unit">道</text>
-<view wx:if="{{item === pendingBatchSize}}" class="batch-size-check">✓</view>
+<view wx:if="{{item === reviewBatchSize}}" class="batch-size-check">✓</view>
 </view>
 <text class="batch-size-label">
 <block wx:if="{{item === 5}}">快速复习</block>
@@ -346,10 +346,6 @@
 </text>
 <view wx:if="{{item === 10}}" class="batch-size-badge">推荐</view>
 </view>
-</view>
-<view class="batch-sheet-actions">
-<button class="batch-sheet-action batch-sheet-cancel" bindtap="closeBatchSizeSheet">取消</button>
-<button class="batch-sheet-action batch-sheet-confirm" bindtap="confirmBatchSize">确认使用</button>
 </view>
 </view>
 </motion-sheet>

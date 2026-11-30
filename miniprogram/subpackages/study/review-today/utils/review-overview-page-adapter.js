@@ -1,6 +1,5 @@
 const {
   REVIEW_BATCH_SIZE_OPTIONS,
-  normalizeReviewBatchSize,
 } = require('./review-runner-support')
 const { createOverviewVMController } = require('./overview-vm-controller')
 const { createBatchSizeSheetController } = require('./batch-size-sheet-controller')
@@ -23,10 +22,7 @@ function buildBatchSizeSheetPageCapabilities(page, deps) {
       getPhase: () => page.data.phase,
       isStarting: () => page.data.isStarting,
       isContinuing: () => page.data.isContinuing,
-      getReviewBatchSize: () => page.data.reviewBatchSize,
-      getPendingBatchSize: () => page.data.pendingBatchSize,
       getBatchSizeOptions: () => REVIEW_BATCH_SIZE_OPTIONS,
-      normalizeBatchSize: v => normalizeReviewBatchSize(v),
       markUserSelected: () => { page._userSelectedReviewBatchSize = true },
       setData: patch => page.setData(patch),
   }

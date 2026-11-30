@@ -24,6 +24,11 @@ function _getVisibleText(result) {
   if (result.mode === 'RICH_TEXT') return _extractRichTextText(result.richTextNodes)
   if (result.mode === 'LATEX') return result.html.replace(/<[^>]+>/g, '')
   if (result.mode === 'CODE') return result.rawText
+  if (result.mode === 'SEGMENTS') {
+    return result.segments.map(function (segment) {
+      return segment.type === 'code' ? (segment.code || segment.text || '') : (segment.text || '')
+    }).join('\n')
+  }
   if (result.mode === 'MIXED' && Array.isArray(result.blocks)) {
     return result.blocks.map(function (b) {
       if (b.type === 'RICH_TEXT') return _extractRichTextText(b.richTextNodes)
@@ -98,6 +103,15 @@ files.forEach(function (file) {
     var visible = _getVisibleText(result)
     assert(visible.indexOf(fixture.expected.visibleTextContains) >= 0,
       'visibleText contains: ' + fixture.expected.visibleTextContains)
+  }
+
+  if (fixture.expected.codeSegments) {
+    var codeSegments = result.segments.filter(function (segment) { return segment.type === 'code' })
+    assertEq(JSON.stringify(codeSegments.map(function (segment) { return segment.code })),
+      JSON.stringify(fixture.expected.codeSegments), 'code segments preserve every instruction and line break')
+    var textSegments = result.segments.filter(function (segment) { return segment.type === 'text' })
+    assertEq(textSegments.map(function (segment) { return segment.text }).join('\n'),
+      fixture.expected.stemText, 'canonical prose is prepended exactly once')
   }
 
   // MIXED mode: blocks must be non-empty and each block must have valid type

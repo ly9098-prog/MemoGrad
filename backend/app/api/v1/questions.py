@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -130,6 +132,7 @@ async def get_similar_questions(
 @router.get("/{question_id}/detail")
 async def get_question_detail(
     question_id: int,
+    question_version_id: Annotated[int | None, Query(gt=0)] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -153,6 +156,11 @@ async def get_question_detail(
         raise HTTPException(
             status_code=403,
             detail="请先完成答题后再查看答案",
+        )
+
+    if question_version_id is not None and int(record) != question_version_id:
+        raise HTTPException(
+            status_code=409, detail="题目版本与本次作答不一致，请返回重新练习"
         )
 
     from app.services.ai_teacher_408_service import (
@@ -206,6 +214,7 @@ async def get_question_detail(
     kp_map = await load_question_kps(db, [q.id])
     return {
         "id": q.id,
+        "question_version_id": int(revision.id),
         "subject_id": q.subject_id,
         "subject_code": q.subject_ref.code if q.subject_ref else None,
         "subject_name": q.subject_ref.name if q.subject_ref else None,

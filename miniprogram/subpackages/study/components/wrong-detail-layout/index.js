@@ -5,6 +5,7 @@ Component({
   options: { multipleSlots: true },
   properties: {
     question: { type: Object, value: null },
+      preview: { type: Boolean, value: false },
     diagnosis: { type: Object, value: null },
     mastered: { type: Boolean, value: false },
     blind: { type: Boolean, value: false },
@@ -71,9 +72,9 @@ Component({
       else commit(null)
     },
     openDiagnosis() {
-      if (!this.data.switching && (!this.data.blind || this.data.revealed)) this.triggerEvent('diagnosis')
+      if (!this.data.preview && !this.data.switching && (!this.data.blind || this.data.revealed)) this.triggerEvent('diagnosis')
     },
-    openMore() { if (!this.data.switching) this.triggerEvent('more') },
+    openMore() { if (!this.data.preview && !this.data.switching) this.triggerEvent('more') },
     onSwipeStart: swipe.onSwipeStart,
     onSwipeMove: swipe.onSwipeMove,
     onSwipeEnd: swipe.onSwipeEnd,

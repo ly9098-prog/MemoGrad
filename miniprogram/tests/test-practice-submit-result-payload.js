@@ -63,6 +63,8 @@ test('builds the local result payload from snapshot and server result', () => {
     total: 3,
     subject_id: 12,
     subject_name: '数据结构',
+    mode: undefined,
+    include_children: false,
     duration: 120,
     traceId: 'trace-server',
     results: [
@@ -106,4 +108,15 @@ test('falls back to recovery questions, page trace and snapshot counts', () => {
   assert.equal(payload.duration, 0)
   assert.equal(payload.traceId, 'trace-page')
   assert.deepEqual(payload.questions, [{ id: 3, stem: 'Q3' }])
+})
+
+test('result and recovered result preserve the immutable practice launch context', () => {
+  const { buildRecoveredResultPayload } = require('../subpackages/study/practice-result/utils/recovered-payload-builder')
+  const snapshot = { ...submission, session: { mode: 'random' }, selectedMode: 'smart', includeChildren: true }
+  const payload = build({ submission: snapshot, submitResult, questions: [] })
+  const recovered = buildRecoveredResultPayload(snapshot, submitResult, 'cache')
+  for (const result of [payload, recovered]) {
+    assert.equal(result.mode, 'smart')
+    assert.equal(result.include_children, true)
+  }
 })

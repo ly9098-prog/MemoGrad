@@ -80,6 +80,7 @@ aiRetryable: regenerationRejected ? false : availability ? true
 }
 
 function onTapAiAnalysis(page, { showToast, runWhenAvailable }) {
+if (page.data.questionPreview) return
 if (page.data.aiLoading || page.data.aiRegenerating) return
 if (page.data.aiAvailabilityStatus === 'checking' && page.data.aiAvailabilityEnabled !== true) {
 const wqId = page._currentWqId || (page.data.wq && page.data.wq.id)

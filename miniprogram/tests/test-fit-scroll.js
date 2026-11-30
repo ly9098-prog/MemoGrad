@@ -127,7 +127,7 @@ test('all teacher surfaces fit their body while ordinary review keeps its fixed 
     assert.doesNotMatch(css, /\.teacher-sheet-scroll\s*\{[^{}]*flex:\s*1 1 auto/)
     assert.equal(JSON.parse(read(base + '.json')).usingComponents['fit-scroll'], '/components/fit-scroll/index')
   }
-  assert.match(read('subpackages/study/practice-result/index.wxss'), /\.result-reader-sheet\.review-dialog-sheet\{height:/)
+  assert.match(read('subpackages/study/practice-result/result-reader.wxss'), /\.result-reader-sheet\.review-dialog-sheet\{height:/)
 })
 
 test('old summary-only responses become truthful uncached failures', () => {

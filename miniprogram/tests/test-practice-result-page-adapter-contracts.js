@@ -5,6 +5,31 @@ const vm = require('node:vm')
 const { test } = require('node:test')
 
 const root = path.resolve(__dirname, '../subpackages/study/practice-result')
+const { buildReportView, buildCapsuleTrend, buildNextPracticeUrl } = require(path.join(root, 'utils/report-view'))
+
+function withReport(data, source = {}) {
+  return { ...data, report: buildReportView(data, source, Date.UTC(2026, 10, 30, 16)) }
+}
+
+if (process.argv[2]) test('native review reports distinguish group continuation from daily completion', () => {
+  const context = vm.createContext({ window: { __webview_engine_version__: 0.02 }, console })
+  vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), context)
+  const render = context.$gwx('subpackages/study/practice-result/index.wxml')
+  const all = node => [node, ...(node.children || []).flatMap(child => child && typeof child === 'object' ? all(child) : [])]
+  const base = { ...fixture().page.data, isReviewResult: true, reviewSessionOnly: false }
+  const title = nodes => nodes.find(node => (node.attr || {}).class === 'hero-title').children.join('')
+  const actions = nodes => nodes.filter(node => ((node.attr || {}).class || '').split(' ').includes('review-result-continue'))
+  const group = all(render(withReport({ ...base, reviewRemainingCount: 8 })))
+  assert.equal(title(group), '本组复习完成 · 还有 8 题待复习')
+  assert.equal(actions(group).length, 1)
+  assert.equal(actions(group)[0].attr.bindtap, 'continueFromReport')
+  assert.ok(actions(group)[0].children.some(node => node.children && node.children.join('') === '继续复习'))
+  const final = all(render(withReport({ ...base, reviewRemainingCount: 0 })))
+  assert.equal(title(final), '今日复习完成')
+  assert.equal(actions(final).length, 0)
+  assert.equal(title(all(render(withReport({ ...base, reviewRemainingCount: 0, reviewSessionOnly: true })))), '本次复习完成')
+  assert.equal(actions(all(render(withReport({ ...base, isReviewResult: false, reviewRemainingCount: 8 })))).length, 0)
+})
 
 if (process.argv[2]) test('native teacher chooser, loading, result and failure retain distinct views', () => {
   const context = vm.createContext({ window: { __webview_engine_version__: 0.02 }, console })
@@ -36,8 +61,8 @@ if (process.argv[2]) test('native teacher chooser, loading, result and failure r
   assert.ok(visibleText.includes('next[j]'))
   assert.ok(visibleText.includes('parent[i]'))
   assert.ok(visibleText.includes('child = next[j]'))
-  const wrongTree = render({ ...base, activeTab: 'wrong',
-    wrongReviewItems: [{ questionId: 12, wrongQuestionId: null, status: 'wrong' }] })
+  const wrongTree = render(withReport({ ...base, questionFilter: 'wrong',
+    reviewItems: [{ questionId: 12, wrongQuestionId: null, status: 'wrong' }] }))
   const wrongRow = all(wrongTree).find(node => (node.attr || {}).bindtap === 'onWrongRowTap')
   assert.equal(wrongRow.attr['data-id'], 12, 'native wrong row must retain question identity even without a cached wrong ID')
 })
@@ -93,7 +118,7 @@ function fixture() {
     data: JSON.parse(JSON.stringify(definition.data)),
     _pageAlive: true, _resultVisible: true, _teacherRequestSeq: 0,
     _diagnosisRefreshSeq: 0, _dashboardLoadId: 1,
-    setData(patch) { Object.assign(this.data, patch) },
+    setData(patch, done) { Object.assign(this.data, patch); if (done) done() },
   })
   const adapter = (name, builder, deps = {}) => load(
     path.join(root, 'utils', `practice-result-${name}-page-adapter.js`)
@@ -182,11 +207,12 @@ test('trend controller reaches live page request port and drops late response', 
   const pending = controller.load(1)
   assert.equal(request[0], '/api/v1/stats/trends')
   assert.equal(request[1].days, 7)
+  const initialPatchCount = patches.length
   page._dashboardLoadId = 2
   resolve([{ date: '2026-10-28', accuracy: 80, questions: 5 }])
   await pending
   assert.equal(page.data.trendAvailable, false)
-  assert.equal(patches.length, 1, 'stale response must not commit success or final loading state')
+  assert.equal(patches.length, initialPatchCount, 'stale response must not commit success, report or final loading state')
   assert.equal(patches[0].trendLoading, true)
 })
 
@@ -516,4 +542,252 @@ test('wrong detail recovery rejects mismatched lookup identities and never queri
   page._guestMode = true
   await page.onWrongRowTap(event)
   assert.equal(queries, 1)
+})
+
+test('report keeps Beijing date, real totals and only supplied per-question time', () => {
+  const report = buildReportView({ totalCount: 3, correctCount: 1, wrongCount: 1,
+    questionFilter: 'all', reviewItems: [
+      { questionId: 11, status: 'correct', knowledgePoint: '系统总线' },
+      { questionId: 12, status: 'wrong', knowledgePoint: '中断' },
+      { questionId: 13, status: 'skipped', knowledgePoint: 'I/O' },
+    ] }, { _createdAt: Date.UTC(2026, 10, 30, 17), duration: 120,
+    results: [{ question_id: 11, used_time: 45 }] }, Date.UTC(2026, 9, 1))
+  assert.equal(report.date, '12/01')
+  assert.equal(report.total, 3)
+  assert.equal(report.duration, '2:00')
+  assert.equal(report.average, '1m00s')
+  assert.equal(report.items[0].meta, '系统总线 · 0m45s')
+  assert.equal(report.items[1].meta, '中断', 'missing timing must not be invented from the average')
+  assert.equal(report.items[2].reportStatus, '已跳过')
+})
+
+test('capsule chart distinguishes answered zero from no answers and clamps impossible percentages', () => {
+  const trend = buildCapsuleTrend([
+    { date: '2026-11-28', accuracy: 0, questions: 3 },
+    { date: '2026-11-29', accuracy: 0, questions: 0 },
+    { date: '2026-11-30', accuracy: 100, questions: 6 },
+  ], 0)
+  assert.equal(trend.selected.label, '0%')
+  assert.equal(trend.selected.height, 0)
+  assert.equal(trend.bars[1].label, '无作答')
+  assert.equal(trend.bars[1].hasAnswers, false)
+  assert.equal(trend.bars[2].height, 100)
+  assert.equal(buildCapsuleTrend([], 4).selected, null)
+  assert.equal(buildCapsuleTrend([{ accuracy: 170, questions: 1 }], -1).selected.accuracy, 100)
+})
+
+test('report badges preserve zero progress without inventing reward values', () => {
+  const report = buildReportView({ growth: { total_exp: 450, badges: [
+    { key: 'first_learn', title: '首次学习', unlocked: true, progress: 100 },
+    { key: 'streak_7', title: '连续7天', unlocked: false, progress: 0, progress_text: '0/7天' },
+  ] } }, { answers: {} }, Date.now())
+  assert.equal(report.totalExp, '450')
+  assert.equal(report.badges[1].progress, 0)
+  assert.equal(report.badges[1].progress_text, '0/7天')
+  assert.equal(report.selectedBadgeKey, 'first_learn')
+  assert.equal(report.compactExp, '450')
+  assert.match(report.badges[0].icon, /sparkles-white\.svg$/)
+  assert.ok(!('reward' in report.badges[0]))
+  assert.equal(report.average, '—')
+})
+
+test('next practice carries subject, count and the actual knowledge scope into a fresh batch', () => {
+  const input = { subjectId: 42, subjectName: '计算机组成原理', count: 6,
+    knowledgePointId: 19, includeDescendants: false, source: 'knowledge_map',
+    returnTo: '/subpackages/knowledge/knowledge-detail/index?id=19' }
+  const url = new URL(buildNextPracticeUrl(input), 'https://example.invalid')
+  assert.equal(url.searchParams.get('fresh'), '1')
+  assert.equal(url.searchParams.get('autostart'), '1')
+  assert.equal(url.searchParams.get('subject_name'), input.subjectName)
+  assert.equal(url.searchParams.get('count'), '6')
+  assert.equal(url.searchParams.get('knowledge_point_id'), '19')
+  assert.equal(url.searchParams.get('include_descendants'), '0')
+  assert.equal(url.searchParams.get('return_to'), input.returnTo)
+  assert.match(buildNextPracticeUrl({ ...input, includeDescendants: true }), /include_descendants=1/)
+  assert.equal(buildNextPracticeUrl({ subjectId: 0 }), '/subpackages/study/practice/practice?fresh=1')
+})
+
+test('report filter exits batch mode and footer repeatedly locates the correct question list', () => {
+  const { page } = fixture()
+  page.data.reviewItems = [
+    { questionId: 11, status: 'correct' }, { questionId: 12, status: 'wrong' },
+    { questionId: 13, status: 'partial' },
+  ]
+  page.data.wrongReviewItems = [page.data.reviewItems[1]]
+  page.data.batchDiagnosisMode = true
+  page.data.batchSelectedCount = 1
+  page.viewReportWrongAnswers()
+  assert.equal(page.data.questionFilter, 'wrong')
+  assert.equal(page.data.report.filteredItems.length, 1)
+  assert.equal(page.data.reportScrollTarget, 'result-question-index')
+  page.switchQuestionFilter({ currentTarget: { dataset: { key: 'all' } } })
+  assert.equal(page.data.report.filteredItems.length, 3)
+  assert.equal(page.data.batchDiagnosisMode, false)
+  assert.equal(page.data.batchSelectedCount, 0)
+  page.viewReportWrongAnswers()
+  assert.equal(page.data.reportScrollTarget, 'result-question-index')
+})
+
+test('continue report deduplicates next-batch navigation and allows a failed transition to retry', () => {
+  const { page, calls } = fixture()
+  page._sessionPayload = { subject_id: 42 }
+  page.data.totalCount = 6
+  page.continueFromReport()
+  page.continueFromReport()
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0][0], 'redirect')
+  assert.match(calls[0][1].url, /subject_id=42&autostart=1&count=6/)
+  calls[0][1].fail()
+  assert.equal(page._navigationLocked, false)
+  page.continueFromReport()
+  assert.equal(calls.filter(call => call[0] === 'redirect').length, 2)
+})
+
+test('report continue delegates review and guest to their existing isolated flows', () => {
+  const { page } = fixture()
+  let reviews = 0, guests = 0
+  page.handleBack = () => { reviews++ }
+  page.repeatGuestPractice = () => { guests++ }
+  page.data.isReviewResult = true
+  page.continueFromReport()
+  assert.equal(reviews, 1)
+  page._guestMode = true
+  page.continueFromReport()
+  assert.equal(guests, 1)
+  assert.equal(reviews, 1)
+})
+
+test('report trend and medal selection update only valid real entries', () => {
+  const { page, calls } = fixture()
+  page.data.trendData = [
+    { date: '2026-11-29', accuracy: 30, questions: 10 },
+    { date: '2026-11-30', accuracy: 70, questions: 10 },
+  ]
+  page.data.growth = { total_exp: 24295, badges: [
+    { key: 'first_learn', title: '首次学习', unlocked: true, progress: 100 },
+    { key: 'streak_7', title: '连续7天', unlocked: false, progress: 0, progress_text: '0/7天' },
+  ] }
+  page._syncReportView()
+  assert.equal(page.data.report.compactExp, '24.3k')
+  assert.equal(page.data.report.selectedBadgeKey, 'first_learn')
+  page.selectReportTrend({ currentTarget: { dataset: { index: 0 } } })
+  assert.equal(page.data.report.selectedTrend.accuracy, 30)
+  page.selectReportTrend({ currentTarget: { dataset: { index: 100 } } })
+  assert.equal(page.data.report.selectedTrend.accuracy, 30)
+  page.selectReportBadge({ currentTarget: { dataset: { key: 'streak_7' } } })
+  assert.equal(page.data.report.selectedBadgeKey, 'streak_7')
+  assert.equal(calls.at(-1)[1].title, '连续7天 · 0/7天')
+  assert.equal(page.onShareAppMessage().path, '/pages/home/home')
+})
+
+if (process.argv[2]) test('native report renders every question, true chart endpoints and guest privacy', () => {
+  const context = vm.createContext({ window: { __webview_engine_version__: 0.02 }, console })
+  vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), context)
+  const render = context.$gwx('subpackages/study/practice-result/index.wxml')
+  const all = node => [node, ...(node.children || []).flatMap(child => child && typeof child === 'object' ? all(child) : [])]
+  const byClass = (nodes, name) => nodes.filter(node => ((node.attr || {}).class || '').split(' ').includes(name))
+  const data = { ...fixture().page.data, trendAvailable: true, trendLoading: false, growthAvailable: true,
+    reviewItems: Array.from({ length: 30 }, (_, index) => ({ questionId: index + 1,
+      displayIndex: String(index + 1), title: '真实题目 ' + (index + 1), status: index === 29 ? 'partial' : 'correct' })),
+    trendData: [{ date: '2026-11-29', accuracy: 0, questions: 1 }, { date: '2026-11-30', accuracy: 100, questions: 1 }],
+    growth: { level: 1, total_exp: 10, streak_days: 1, badges: [{ key: 'streak_7', title: '连续7天', progress: 0, progress_text: '0/7天' }] },
+  }
+  const nodes = all(render(withReport(data)))
+  assert.equal(byClass(nodes, 'report-question').length, 30)
+  assert.equal(byClass(nodes, 'report-segment').length, 30)
+  assert.equal(byClass(nodes, 'report-question-partial').length, 1)
+  const bars = byClass(nodes, 'report-capsule')
+  assert.match(bars[0].attr.style, /height: 0%/)
+  assert.match(bars[1].attr.style, /height: 100%/)
+  assert.match(byClass(nodes, 'report-progress-fill')[0].attr.style, /width: 0%/)
+  assert.equal(nodes.filter(node => (node.attr || {}).openType === 'share').length, 1)
+  const guest = all(render(withReport({ ...data, guestMode: true })))
+  assert.equal(byClass(guest, 'report-growth').length, 0)
+  assert.equal(byClass(guest, 'report-trend').length, 0)
+  assert.equal(byClass(guest, 'report-level-pill').length, 0)
+  assert.equal(byClass(guest, 'report-guest-note').length, 1)
+})
+
+test('correct entries preview only the ordered correct group, while wrong entries retain their wrong group', async () => {
+  for (const entry of ['distribution', 'list']) {
+    const f = fixture(), { page, context, calls } = f, stored = new Map()
+    context.wx.setStorageSync = (key, value) => stored.set(key, JSON.parse(JSON.stringify(value)))
+    context.wx.navigateTo = value => calls.push(['navigate', value])
+    page.data.reviewItems = [
+      { questionId: 10, status: 'correct', questionVersionId: 100, userAnswer: 'A' },
+      { questionId: 11, status: 'wrong', wrongQuestionId: 71 },
+      { questionId: 12, status: 'skipped' }, { questionId: 13, status: 'partial' },
+      { questionId: 14, status: 'correct', questionVersionId: 104, userAnswer: 'B' },
+      { questionId: 10, status: 'correct' },
+    ]
+    page.data.wrongReviewItems = [page.data.reviewItems[1], { questionId: 18, status: 'wrong', wrongQuestionId: 78 }]
+    page._sessionPayload = { questions: [{ id: 14, stem: '原题', options: { B: '答案' } }],
+      results: [{ question_id: 14, correct_answer: ['B'], user_answer: ['A'] },
+        { question_id: 14, correct_answer: ['B'], user_answer: ['B'] }] }
+    const event = { currentTarget: { dataset: { id: 14 } } }
+    await (entry === 'list' ? page.onWrongRowTap(event) : page.openQuestionDetail(event))
+    const preview = stored.get('correct_detail_nav')
+    assert.deepEqual(preview.items.map(item => item.id), [10, 14])
+    assert.deepEqual(preview.items[1].wrong_answer, ['B'], 'preserve raw structured answers')
+    assert.equal(preview.items[1].stem, '原题')
+    assert.equal(preview.items[1].question_version_id, 104)
+    assert.equal(page.data.reviewDialogVisible, false)
+    assert.match(calls.at(-1)[1].url, /wrong-detail\/wrong-detail\?id=14&source=practice-result-correct/)
+    assert.equal(calls.some(call => call[0] === 'get'), false)
+    await page.openQuestionDetail(event)
+    assert.equal(calls.filter(call => call[0] === 'navigate').length, 1, 'deduplicate taps')
+    calls.at(-1)[1].fail(); assert.equal(page._navigationLocked, false)
+    await page.openQuestionDetail({ currentTarget: { dataset: { id: 11 } } })
+    assert.deepEqual(stored.get('wrong_detail_nav').ids, [71, 78])
+    assert.match(calls.at(-1)[1].url, /id=71&idx=0&source=practice-result$/)
+    assert.deepEqual(stored.get('correct_detail_nav').items.map(item => item.id), [10, 14])
+  }
+})
+
+test('correct preview handles storage failure and carries explicit guest isolation', () => {
+  const { page, context, calls } = fixture()
+  page.data.reviewItems = [{ questionId: 10, status: 'correct' }]
+  const event = { currentTarget: { dataset: { id: 10 } } }
+  context.wx.setStorageSync = () => { throw new Error('quota') }
+  page.openQuestionDetail(event)
+  assert.equal(page._navigationLocked, undefined)
+  assert.equal(calls.at(-1)[1].title, '题目预览准备失败，请重试')
+  page._guestMode = true
+  let snapshot
+  context.wx.setStorageSync = (_, value) => { snapshot = value }
+  context.wx.navigateTo = value => calls.push(['navigate', value])
+  page.openQuestionDetail(event)
+  assert.equal(snapshot.guest, true)
+  assert.match(calls.at(-1)[1].url, /&guest=1$/)
+})
+
+test('report uses the shared payload aliases for total and per-question duration', () => {
+  for (const [questionKey, resultKey, answerKey] of [
+    ['questions', 'results', 'answers'], ['questionList', 'submitResults', 'answerList'],
+    ['questionList', 'resultList', 'answerList'],
+  ]) {
+    const { page } = fixture(); page._resultVisible = false
+    page.applyPracticePayload({ [questionKey]: [{ id: 42, stem: '题目' }],
+      [resultKey]: [{ question_id: 42, is_correct: true }],
+      [answerKey]: [{ question_id: 42, used_time: 90 }] })
+    assert.equal(page.data.durationSeconds, 90)
+    assert.equal(page.data.report.duration, '1:30')
+    assert.equal(page.data.report.items[0].reportTime, '1m30s')
+  }
+})
+
+test('continue round-trips the original mode and child-subject range through the real launch parser', () => {
+  const { parseLaunchPreset, fastLaunchPresetView } = require('../subpackages/study/practice/utils/launch-preset')
+  for (const [mode, includeChildren] of [['smart', true], ['sequential', false], ['random', true]]) {
+    const { page, context } = fixture(); let destination
+    page._sessionPayload = { subject_id: 4, mode, include_children: includeChildren }
+    Object.assign(page.data, { subjectName: '408', totalCount: 10 })
+    context.wx.redirectTo = value => { destination = value.url }
+    page.continueFromReport()
+    const params = Object.fromEntries(new URL('https://mini.invalid' + destination).searchParams)
+    const preset = parseLaunchPreset(params, value => String(value || ''))
+    const next = fastLaunchPresetView(preset, 'random', 5)
+    assert.equal(next.selectedMode, mode)
+    assert.equal(next.selectedSubjectHasChildren, includeChildren)
+  }
 })

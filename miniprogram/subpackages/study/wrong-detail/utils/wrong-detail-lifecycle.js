@@ -37,6 +37,10 @@ function _initWrongDetailFromOptions(page, options) {
     }
     const questionIds = page._resolveQuestionIds(options, currentId)
     const currentIdx = questionIds.indexOf(currentId)
+    if (page.data.questionPreview && !questionIds.length) {
+      page.setData({ loading: false, errorText: '题目预览已过期，请返回结果页重新打开', wq: null })
+      return
+    }
     page.setData({
       blindTestMode: options.mode === 'blind', blindRevealed: false,
       questionIds,
@@ -46,8 +50,21 @@ function _initWrongDetailFromOptions(page, options) {
     page.loadData(currentId)
   }
 
-function _resolveQuestionIds(options, currentId, deps) {
+function _resolveQuestionIds(page, options, currentId, deps) {
     let questionIds = []
+    if (options && options.source === 'practice-result-correct') {
+      page.setData({ questionPreview: true })
+      try {
+        const nav = deps.platform.getStorageSync('correct_detail_nav')
+        const age = Date.now() - Number(nav && nav.ts)
+        if (!nav || !Array.isArray(nav.items) || !(age >= 0 && age < 1800000)) return []
+        const items = nav.items.filter(item => item && item.status === 'correct' && Number.isInteger(item.id) && item.id > 0)
+        if (!items.some(item => item.id === currentId)) return []
+        page._previewItems = new Map(items.map(item => [item.id, item]))
+        page._previewGuest = nav.guest === true
+        return Array.from(page._previewItems.keys())
+      } catch (_) { return [] }
+    }
     try {
       if (options.source === 'wrong-book' || options.source === 'practice-result' || options.source === 'exam-result') {
         const nav = deps.platform.getStorageSync('wrong_detail_nav')

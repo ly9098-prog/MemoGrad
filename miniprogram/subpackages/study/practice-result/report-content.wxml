@@ -1,0 +1,110 @@
+<view class="report-nav" style="padding-top: {{reportStatusBarHeight}}px;">
+  <view class="report-nav-row" style="height: {{reportNavigationHeight}}px; padding-right: {{reportCapsuleInset}}px;">
+    <button class="report-back" bindtap="handleBack" aria-label="返回" hover-class="report-pressed">
+      <image class="report-icon" src="/assets/icons/result-report/arrow-left.svg" />
+      <text>返回</text>
+    </button>
+    <view class="report-nav-title"><view class="report-live-dot"></view><text>{{isReviewResult ? 'REVIEW' : 'PRACTICE'}} · {{report.date}}</text></view>
+    <button class="report-share" open-type="share" aria-label="分享练习结果" hover-class="report-pressed">
+      <image class="report-icon" src="/assets/icons/result-report/share.svg" />
+      <text>分享</text>
+    </button>
+  </view>
+</view>
+<scroll-view class="report-scroll route-enter-page" scroll-y="{{!reviewDialogVisible && !teacherSheetVisible}}" enhanced bounces="{{false}}" show-scrollbar="{{false}}" scroll-into-view="{{reportScrollTarget}}" scroll-with-animation>
+  <view class="report-hero">
+    <view class="report-context">
+      <view class="report-subject"><text>{{subjectName || '本次练习'}}</text><text class="report-subject-count">· {{totalCount}}题{{isReviewResult ? '复习' : '专项'}}</text></view>
+      <view wx:if="{{!guestMode && growthAvailable}}" class="report-level-pill"><text>Lv{{growth.level}} {{growth.levelTitle}}</text><text class="report-level-separator">|</text><text>{{report.compactExp}}</text></view>
+    </view>
+    <text wx:if="{{isReviewResult || guestMode}}" class="hero-title">{{report.title}}{{isReviewResult && reviewRemainingCount > 0 ? ' · 还有 ' + reviewRemainingCount + ' 题待复习' : ''}}</text>
+    <text class="report-accuracy-label">ACCURACY RATE</text>
+    <view class="report-score-row">
+      <view class="report-score" aria-label="作答正确率 {{accuracyPct}}%"><text class="report-score-value">{{accuracyPct}}</text><text class="report-score-unit">%</text></view>
+      <view class="report-timing">
+        <view class="report-duration"><image class="report-icon" src="/assets/icons/result-report/clock.svg" /><text>{{report.duration}}</text></view>
+        <text class="report-average">均速 <text>{{report.average}}</text>/题</text>
+      </view>
+    </view>
+    <view class="report-distribution-heading"><text>本组作答分布</text><text>{{correctCount}} 对 · {{wrongCount}} 错<text wx:if="{{partialCount > 0}}"> · {{partialCount}} {{partialLabel}}</text></text></view>
+    <scroll-view class="report-distribution-scroll" scroll-x="{{report.distributionWidth > 0}}" show-scrollbar="{{false}}" enhanced>
+      <view class="report-distribution" style="{{report.distributionWidth ? 'width:' + report.distributionWidth + 'rpx;' : ''}}">
+        <button wx:for="{{report.items}}" wx:key="questionId" class="report-segment report-segment-{{item.status}}" data-id="{{item.questionId}}" bindtap="openQuestionDetail" aria-label="第 {{item.displayIndex}} 题，{{item.reportStatus}}" hover-class="report-pressed">
+          <view class="report-segment-bar"></view><text>{{item.displayIndex}}</text>
+        </button>
+        <text wx:if="{{!report.items.length}}" class="report-inline-empty">详细作答记录暂不可用</text>
+      </view>
+    </scroll-view>
+  </view>
+  <view class="report-stats">
+    <view class="report-stat"><text class="report-stat-value">{{correctCount}}</text><text>答对</text></view>
+    <view class="report-stat report-stat-wrong"><text class="report-stat-value">{{wrongCount}}</text><text>答错</text></view>
+    <view class="report-stat"><text class="report-stat-value">{{skippedCount}}</text><text>跳过</text></view>
+    <view class="report-stat" wx:if="{{!guestMode}}"><text class="report-stat-value">{{growthAvailable ? growth.streak_days : '—'}}<text wx:if="{{growthAvailable}}" class="report-stat-unit">天</text></text><text>连续学习</text></view>
+    <view class="report-stat" wx:else><text class="report-stat-value">{{totalCount}}</text><text>总题数</text></view>
+  </view>
+  <view class="report-trend report-section" wx:if="{{!guestMode}}">
+    <view class="report-section-heading">
+      <view class="report-trend-title"><view class="report-live-dot"></view><text>01 / 近七日正确率<text wx:if="{{report.selectedTrend}}"> · {{report.selectedTrend.dateLabel}}</text></text></view>
+      <text class="report-trend-value" wx:if="{{trendAvailable && report.selectedTrend}}">{{report.selectedTrend.hasAnswers ? report.selectedTrend.accuracy : '—'}}<text wx:if="{{report.selectedTrend.hasAnswers}}">%</text></text>
+    </view>
+    <view class="report-capsules" wx:if="{{trendAvailable && !trendLoading}}">
+      <button wx:for="{{report.trendBars}}" wx:key="key" class="report-trend-column {{item.selected ? 'report-trend-selected' : ''}}" data-index="{{item.index}}" bindtap="selectReportTrend" aria-label="{{item.dateLabel}}，{{item.label}}" hover-class="report-pressed">
+        <view class="report-bar-area">
+          <view class="report-capsule {{!item.hasAnswers ? 'report-no-answers' : (item.height === 0 ? 'report-zero' : '')}}" style="height: {{item.height}}%;">
+            <text wx:if="{{item.selected}}" class="report-bar-label">{{item.label}}</text>
+          </view>
+        </view>
+        <text class="report-bar-date">{{item.day}}</text>
+      </button>
+    </view>
+    <view wx:else class="report-empty report-trend-empty">{{trendLoading ? '正在加载近七日记录…' : trendSummary}}</view>
+  </view>
+  <view id="result-question-index" class="report-index report-section">
+    <view class="report-section-heading">
+      <text class="report-section-title">{{guestMode ? '01' : '02'}} / 题目索引</text>
+      <view class="report-filters">
+        <button class="report-filter {{questionFilter === 'all' ? 'report-filter-selected' : ''}}" data-key="all" bindtap="switchQuestionFilter" hover-class="report-pressed">全部</button>
+        <button class="report-filter report-filter-wrong {{questionFilter === 'wrong' ? 'report-filter-selected' : ''}}" data-key="wrong" bindtap="switchQuestionFilter" hover-class="report-pressed">错题</button>
+      </view>
+    </view>
+    <view wx:if="{{!guestMode && questionFilter === 'wrong' && batchSelectableCount > 0}}" class="report-batch-entry">
+      <text>共 {{wrongCount}} 道待订正</text><button class="report-text-action" disabled="{{batchDiagnosisSaving}}" bindtap="toggleBatchDiagnosisMode">{{batchDiagnosisMode ? '完成选择' : '批量标记错因'}}</button>
+    </view>
+    <view wx:if="{{batchDiagnosisMode && questionFilter === 'wrong'}}" class="report-batch-toolbar">
+      <text>已选 {{batchSelectedCount}} 题</text>
+      <button class="report-text-action" disabled="{{batchDiagnosisSaving}}" bindtap="toggleSelectAllWrong">{{batchSelectedCount === batchSelectableCount ? '取消全选' : '全选'}}</button>
+      <button class="report-batch-apply" loading="{{batchDiagnosisSaving}}" disabled="{{batchDiagnosisSaving || batchSelectedCount === 0}}" bindtap="applyBatchDiagnosis">设置错因</button>
+    </view>
+    <view class="report-question-list">
+      <view wx:for="{{report.filteredItems}}" wx:key="questionId" class="report-question report-question-{{item.status}}" role="button" aria-label="第 {{item.displayIndex}} 题，{{item.title}}，{{item.reportStatus}}" hover-class="report-row-pressed" hover-stay-time="80" data-id="{{item.questionId}}" data-wqid="{{item.wrongQuestionId}}" bindtap="onWrongRowTap">
+        <view wx:if="{{batchDiagnosisMode && questionFilter === 'wrong'}}" class="report-checkbox {{batchSelectedMap[item.wrongQuestionId] ? 'report-checkbox-selected' : ''}}" data-wqid="{{item.wrongQuestionId}}" catchtap="toggleBatchWrong"><image wx:if="{{batchSelectedMap[item.wrongQuestionId]}}" src="/assets/icons/result-report/check-white.svg" /></view>
+        <text class="report-question-number">{{item.displayIndex}}</text>
+        <view class="report-question-copy"><text class="report-question-title">{{item.title}}</text><view wx:if="{{item.meta}}" class="report-question-meta"><text>{{item.knowledgePoint}}</text><text wx:if="{{item.knowledgePoint && item.reportTime}}"> · </text><text class="report-question-time" wx:if="{{item.reportTime}}">{{item.reportTime}}</text></view></view>
+        <view class="report-question-state"><view class="report-status-dot"></view><text>{{item.reportStatus}}</text></view>
+        <image class="report-chevron" src="/assets/icons/result-report/chevron-right.svg" />
+      </view>
+      <wrong-book-empty variant="compact" wx:if="{{!report.filteredItems.length && questionFilter === 'wrong'}}" title="本组没有错题" description="{{partialCount > 0 ? '尚有题目未完成，可切回全部查看' : (skippedCount > 0 ? '跳过的题目可切回全部查看' : '本组全部答对，继续保持')}}" />
+      <view wx:elif="{{!report.filteredItems.length}}" class="report-empty">详细题目记录暂不可用</view>
+    </view>
+  </view>
+  <view class="report-growth report-section" wx:if="{{!guestMode}}">
+    <view class="report-section-heading report-growth-heading">
+      <view class="report-growth-title"><text class="report-section-title">03 / 成长勋章馆</text><text wx:if="{{growthAvailable}}" class="report-growth-level">Lv{{growth.level}} {{growth.level >= 5 ? '满级' : growth.levelTitle}}</text></view>
+      <text wx:if="{{growthAvailable}}" class="report-growth-exp">{{report.totalExp}} EXP · {{unlockedBadgeCount}} 勋章</text>
+    </view>
+    <view class="report-badges" wx:if="{{growthAvailable && report.badges.length}}">
+      <button wx:for="{{report.badges}}" wx:key="key" class="report-badge {{item.unlocked ? 'report-badge-unlocked' : 'report-badge-locked'}} {{report.selectedBadgeKey === item.key ? 'report-badge-selected' : ''}}" data-key="{{item.key}}" bindtap="selectReportBadge" aria-label="{{item.title}}，{{item.desc}}，{{item.unlocked ? '已解锁' : item.progress_text}}" hover-class="report-row-pressed">
+        <view class="report-medal"><image class="report-medal-frame" src="{{item.unlocked ? '/assets/icons/result-report/hexagon-green.svg' : '/assets/icons/result-report/hexagon.svg'}}" /><image class="report-medal-symbol" src="{{item.icon}}" /></view>
+        <view class="report-badge-copy"><text class="report-badge-title">{{item.title}}</text><text class="report-badge-desc">{{item.desc}}</text><view class="report-badge-progress"><view class="report-progress-track"><view class="report-progress-fill" style="width: {{item.progress}}%;"></view></view><text>{{item.unlocked ? '已解锁' : item.progress_text}}</text></view></view>
+      </button>
+    </view>
+    <view wx:else class="report-empty">{{growthAvailable ? '暂无勋章记录，继续练习逐步解锁' : '成长数据暂不可用，不影响本次作答记录'}}</view>
+  </view>
+  <view class="report-guest-note" wx:if="{{guestMode}}">本次体验不记入学习记录。本组结果仅保存在本机，登录入口位于首页顶部。</view>
+  <view class="report-end-space"></view>
+</scroll-view>
+<view class="report-footer">
+  <button class="report-footer-wrong" bindtap="viewReportWrongAnswers" hover-class="report-pressed"><image class="report-icon" src="/assets/icons/result-report/book-open-check.svg" /><text>{{wrongCount > 0 ? '详看错题 (' + wrongCount + ')' : '查看本组题目'}}</text></button>
+  <button class="report-footer-next {{isReviewResult && reviewRemainingCount > 0 ? 'review-result-continue' : ''}}" bindtap="continueFromReport" hover-class="report-footer-pressed"><text>{{report.nextLabel}}</text><image class="report-icon" src="/assets/icons/result-report/arrow-right-white.svg" /></button>
+</view>

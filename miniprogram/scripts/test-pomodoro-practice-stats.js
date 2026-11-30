@@ -224,7 +224,6 @@ const practiceContractFiles = [
   '../tests/test-practice-result-counts.js',
   '../tests/test-practice-payload-mapper.js',
   '../tests/test-practice-result-recovered-payload.js',
-  '../tests/test-practice-result-tips.js',
   '../tests/test-practice-result-url-builder.js',
   '../tests/test-practice-exit-guard-controller.js',
   '../tests/test-practice-exit-request-controller.js',
@@ -259,7 +258,15 @@ t('趋势接口失败不伪造历史 0 数据，未完成题不显示全部答�
   assert.strictEqual(resultJs.indexOf('buildFallbackTrend'), -1, '不得生成虚假的历史趋势 fallback')
   assert.ok(resultJs.indexOf('trendAvailable: false') >= 0, '趋势不可用需有明确状态')
   assert.ok(resultWxml.indexOf('趋势暂不可用') === -1 || resultJs.indexOf('趋势暂不可用') >= 0, '趋势失败需明确提示不可用')
-  assert.ok(resultWxml.indexOf('partialCount > 0') >= 0, '未完成题存在时不得显示本组全部答对')
+  const { buildReportView } = require('../subpackages/study/practice-result/utils/report-view')
+  const report = buildReportView({
+    totalCount: 2, correctCount: 1, wrongCount: 0,
+    reviewItems: [{ questionId: 1, status: 'correct' }, { questionId: 2, status: 'partial' }],
+    trendData: [],
+  }, {}, Date.now())
+  assert.deepStrictEqual(report.trendBars, [], '趋势不可用时不生成历史数据')
+  assert.strictEqual(report.items[1].reportStatus, '未完成')
+  assert.ok(!report.title.includes('全部答对'), '未完成题存在时不得显示本组全部答对')
 })
 
 t('结果缓存失败可通过同一 requestId 重放 canonical response 恢复', () => {

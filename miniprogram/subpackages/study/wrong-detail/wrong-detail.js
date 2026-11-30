@@ -72,7 +72,7 @@ return aiState._resolvePreferredAnalysis(wq, _hasStoredAnalysisValue, _normalize
 }
 Page({
 data: {
-wq: null, blindTestMode: false, blindRevealed: false,
+wq: null, questionPreview: false, blindTestMode: false, blindRevealed: false,
 aiLoading: false,
 aiFallback: false,
 aiErrorText: '',
@@ -106,6 +106,9 @@ diagnosisOptions: errorDiagnosis.TAXONOMY.filter(item => item.type !== 'unknown'
 diagnosisSheetVisible: false,
 diagnosisPrimary: 'unknown',
 diagnosisSecondaryMap: {},
+diagnosisTab: 'primary',
+diagnosisFocusedType: 'knowledge_gap',
+diagnosisSecondaryCount: 0,
 diagnosisSaving: false,
 diagnosisSyncing: false,
 nextErrorAction: null,
@@ -147,7 +150,7 @@ return lifecycle._initWrongDetailState(this, { setRenderGuardPage })
 return lifecycle._initWrongDetailFromOptions(this, options)
 },
   _resolveQuestionIds(options, currentId) {
-return lifecycle._resolveQuestionIds(options, currentId, { get platform() { return wx } })
+return lifecycle._resolveQuestionIds(this, options, currentId, { get platform() { return wx } })
 },
 onShow() {
 return lifecycle.onShow(this, { resumeAvailability: () => aiAvailability.resumeAvailability(this) })
@@ -159,7 +162,10 @@ onUnload() {
 return lifecycle.onUnload(this, { resetRenderGuard })
 },
   async loadData(wqId) {
-return loadFlow.loadData(this, wqId, { requestClient: api })
+return loadFlow.loadData(this, wqId)
+},
+_fetchDetail(id) {
+return loadFlow.fetchDetail(this, id, api)
 },
   _loadDataInitialPatch() {
 return loadFlow._loadDataInitialPatch()
@@ -416,7 +422,7 @@ return navigationFlow._navigateTo(this, idx, animMs, direction)
 },
 
   async _prepareNavigationData(idx, navigationSeq) {
-return navigationData._prepareNavigationData(this, idx, navigationSeq, { fetchWrongQuestion: wqId => api.get(`/wrong-questions/${wqId}`), _processWqData: (wq, safeMode) => _processWqData(wq, safeMode), _resolvePreferredAnalysis: wq => _resolvePreferredAnalysis(wq), _normalizeAiResult: result => _normalizeAiResult(result) })
+return navigationData._prepareNavigationData(this, idx, navigationSeq, { fetchWrongQuestion: id => this._fetchDetail(id), _processWqData: (wq, safeMode) => _processWqData(wq, safeMode), _resolvePreferredAnalysis: wq => _resolvePreferredAnalysis(wq), _normalizeAiResult: result => _normalizeAiResult(result) })
 },
 
   _buildNavigateDataPatch(wq, raw, idx) {
@@ -453,6 +459,6 @@ return diagnosisFlow._refreshDiagnosisFromServer(this, wqId, fallbackRaw, { requ
 },
 noop() {},
 _prefetchWrongQuestion(idx) {
-return loadFlow._prefetchWrongQuestion(this, idx, { requestClient: api })
+return loadFlow._prefetchWrongQuestion(this, idx)
 },
 })

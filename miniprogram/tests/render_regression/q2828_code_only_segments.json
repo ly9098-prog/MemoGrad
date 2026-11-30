@@ -1,0 +1,36 @@
+{
+  "_bug": "Production #2828: prose in text/stem with code-only segments was rejected as stale, hiding all five instructions",
+  "question": {
+    "id": 2828,
+    "question_type": "single_choice",
+    "content": {
+      "text": "【2023 统考真题】在采用\"取指、译码/取数、执行、访存、写回\"5 段流水线的 RISC 处理器中，执行如下指令序列（第一列为指令序号），其中 S_0、S_1、S_2、S_3 和 t_2 表示寄存器编号。若采用转发（旁路）技术处理数据冒险，采用硬件阻塞方式处理控制冒险，则在 I_1~I_4 执行过程中，发生流水线阻塞的指令有（ ）。",
+      "render_mode": "segments",
+      "stem": "【2023 统考真题】在采用\"取指、译码/取数、执行、访存、写回\"5 段流水线的 RISC 处理器中，执行如下指令序列（第一列为指令序号），其中 S_0、S_1、S_2、S_3 和 t_2 表示寄存器编号。若采用转发（旁路）技术处理数据冒险，采用硬件阻塞方式处理控制冒险，则在 I_1~I_4 执行过程中，发生流水线阻塞的指令有（ ）。",
+      "segments": [
+        {
+          "type": "code",
+          "code": "I1    add s2, s1, s0   // R[s2] ← R[s1] + R[s0]\nI2    load s3, 0(s2)   // R[s3] ← M[R[s2] + 0]\nI3    beq t2, s3, L1   // if R[t2] = R[s3] jump to L1\nI4    addi t2, t2, 20  // R[t2] ← R[t2] + 20\nI5 L1:",
+          "language": ""
+        }
+      ]
+    },
+    "options": {
+      "A": "仅 I_3",
+      "B": "仅 I_2 和 I_4",
+      "C": "仅 I_3 和 I_4",
+      "D": "仅 I_2、I_3 和 I_4"
+    }
+  },
+  "expected": {
+    "mode": "SEGMENTS",
+    "hasHtml": false,
+    "hasRawText": false,
+    "hasRichTextNodes": false,
+    "visibleTextContains": "I5 L1:",
+    "codeSegments": [
+      "I1    add s2, s1, s0   // R[s2] ← R[s1] + R[s0]\nI2    load s3, 0(s2)   // R[s3] ← M[R[s2] + 0]\nI3    beq t2, s3, L1   // if R[t2] = R[s3] jump to L1\nI4    addi t2, t2, 20  // R[t2] ← R[t2] + 20\nI5 L1:"
+    ],
+    "stemText": "【2023 统考真题】在采用\"取指、译码/取数、执行、访存、写回\"5 段流水线的 RISC 处理器中，执行如下指令序列（第一列为指令序号），其中 S_0、S_1、S_2、S_3 和 t_2 表示寄存器编号。若采用转发（旁路）技术处理数据冒险，采用硬件阻塞方式处理控制冒险，则在 I_1~I_4 执行过程中，发生流水线阻塞的指令有（ ）。"
+  }
+}

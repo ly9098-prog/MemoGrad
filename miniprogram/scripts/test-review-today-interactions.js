@@ -256,7 +256,6 @@ if (!capturedPageConfig) {
       isStarting: false,
       isContinuing: false,
       reviewBatchSize: 10,
-      pendingBatchSize: 10,
       showBatchSizeSheet: false,
       batchSizeOptions: [5, 10, 20, 30],
       elapsedText: '00:00',
@@ -301,7 +300,7 @@ if (!capturedPageConfig) {
     '_startReviewTimer', '_pauseReviewTimer', '_resumeReviewTimer',
     '_resetReviewTimer', '_clearReviewTimer', '_buildReviewTimingSession',
     'showBatchSizeSelector', 'closeBatchSizeSheet',
-    'selectPendingBatchSize', 'confirmBatchSize',
+    'selectPendingBatchSize',
     '_reviewTimerController', '_batchSizeSheetController',
     '_overviewVMController', '_reviewSessionController',
   ]
@@ -394,65 +393,48 @@ if (!capturedPageConfig) {
 
   // ═══ Batch size — custom bottom sheet tests ═══
 
-  t('showBatchSizeSelector opens sheet, sets pendingBatchSize to current', function () {
+  t('showBatchSizeSelector opens sheet with the current batch size', function () {
     mockPage._userSelectedReviewBatchSize = false
     mockPage.data.phase = 'overview'
     mockPage.data.reviewBatchSize = 20
-    mockPage.data.pendingBatchSize = 10
     mockPage.data.showBatchSizeSheet = false
 
     mockPage.showBatchSizeSelector()
 
     assert.strictEqual(mockPage.data.showBatchSizeSheet, true)
-    assert.strictEqual(mockPage.data.pendingBatchSize, 20)
+    assert.strictEqual(mockPage.data.reviewBatchSize, 20)
   })
 
-  t('selectPendingBatchSize(5) updates only pendingBatchSize, not reviewBatchSize', function () {
+  t('selectPendingBatchSize(5) applies immediately and closes the sheet', function () {
     mockPage.data.reviewBatchSize = 10
-    mockPage.data.pendingBatchSize = 10
     mockPage.data.showBatchSizeSheet = true
 
     mockPage.selectPendingBatchSize({ currentTarget: { dataset: { value: 5 } } })
 
-    assert.strictEqual(mockPage.data.pendingBatchSize, 5)
-    assert.strictEqual(mockPage.data.reviewBatchSize, 10, 'reviewBatchSize must not change')
+    assert.strictEqual(mockPage.data.reviewBatchSize, 5)
+    assert.strictEqual(mockPage.data.showBatchSizeSheet, false)
+    assert.strictEqual(mockPage._userSelectedReviewBatchSize, true)
   })
 
-  t('selectPendingBatchSize(30) updates only pendingBatchSize', function () {
+  t('selectPendingBatchSize(30) applies immediately', function () {
     mockPage.data.reviewBatchSize = 10
-    mockPage.data.pendingBatchSize = 10
 
     mockPage.selectPendingBatchSize({ currentTarget: { dataset: { value: 30 } } })
 
-    assert.strictEqual(mockPage.data.pendingBatchSize, 30)
-    assert.strictEqual(mockPage.data.reviewBatchSize, 10)
+    assert.strictEqual(mockPage.data.reviewBatchSize, 30)
   })
 
   t('selectPendingBatchSize ignores invalid values', function () {
-    mockPage.data.pendingBatchSize = 10
+    mockPage.data.reviewBatchSize = 10
 
     mockPage.selectPendingBatchSize({ currentTarget: { dataset: { value: 99 } } })
 
-    assert.strictEqual(mockPage.data.pendingBatchSize, 10)
-  })
-
-  t('confirmBatchSize applies pendingBatchSize and closes sheet', function () {
-    mockPage._userSelectedReviewBatchSize = false
-    mockPage.data.reviewBatchSize = 10
-    mockPage.data.pendingBatchSize = 30
-    mockPage.data.showBatchSizeSheet = true
-
-    mockPage.confirmBatchSize()
-
-    assert.strictEqual(mockPage.data.reviewBatchSize, 30)
-    assert.strictEqual(mockPage.data.showBatchSizeSheet, false)
-    assert.strictEqual(mockPage._userSelectedReviewBatchSize, true)
+    assert.strictEqual(mockPage.data.reviewBatchSize, 10)
   })
 
   t('closeBatchSizeSheet closes without modifying reviewBatchSize', function () {
     mockPage._userSelectedReviewBatchSize = false
     mockPage.data.reviewBatchSize = 10
-    mockPage.data.pendingBatchSize = 20
     mockPage.data.showBatchSizeSheet = true
 
     mockPage.closeBatchSizeSheet()
@@ -529,6 +511,23 @@ if (!capturedPageConfig) {
     assert.ok(src.indexOf('_nextGroupController().next()') >= 0)
     var remoteSrc = fs.readFileSync(path.join(__dirname, '../subpackages/study/review-today/utils/next-remote-batch-controller.js'), 'utf8')
     assert.ok(remoteSrc.indexOf('batch_size: options.getBatchSize()') >= 0)
+  })
+
+  t('returning from the shared group report continues exactly once', function () {
+    var advances = 0
+    var page = {
+      data: { phase: 'group-result', todayRemainingCount: 3 },
+      _reviewResultPending: true,
+      _setDateStr: function () {},
+      nextGroup: function () { advances++ },
+    }
+    capturedPageConfig.onShow.call(page)
+    capturedPageConfig.onShow.call(page)
+    assert.strictEqual(advances, 1)
+    assert.strictEqual(page._reviewResultPending, false)
+    page._reviewResultPending = false
+    capturedPageConfig.onShow.call(page)
+    assert.strictEqual(advances, 1, 'failed result navigation must preserve the manual continuation')
   })
 
   t('review request id is stable for one immutable schedule occurrence', function () {

@@ -72,3 +72,13 @@ test('readSummaryFromOptions: subject_id null when not provided', () => {
   const summary = readSummaryFromOptions({ correct: 0 })
   assert.equal(summary.subject_id, null)
 })
+
+test('readSummaryFromOptions: review continuation survives a missing result cache', () => {
+  const summary = readSummaryFromOptions({
+    correct: '2', total: '3', source: 'review_today',
+    review_session_only: '1', review_remaining_count: '8',
+  })
+  assert.equal(summary._source, 'review_today')
+  assert.equal(summary.review_session_only, true)
+  assert.equal(summary.review_remaining_count, 8)
+})

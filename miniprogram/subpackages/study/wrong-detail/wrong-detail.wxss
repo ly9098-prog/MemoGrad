@@ -108,21 +108,33 @@ button:focus-visible{outline:2px solid #1D4B37;outline-offset:2px}
 .teacher-scroll-space{height:calc(40rpx + env(safe-area-inset-bottom))}
 .teacher-sheet-loading,.teacher-sheet-error{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24rpx;min-height:300rpx;padding:36rpx 24rpx;text-align:center;color:#4E6659;font-size:27rpx;line-height:1.8}
 .teacher-retry{min-height:44px;margin:24rpx auto;padding:18rpx 32rpx;border-radius:999rpx;background:#1D4B37;color:#FFF;font-size:26rpx}
-.diagnosis-sheet-shell{display:flex;flex-direction:column;max-height:calc(90vh - 28px);background:#FAFDFB}
-.diagnosis-sheet-scroll{min-height:0;max-height:calc(90vh - 92px - env(safe-area-inset-bottom));flex:1;box-sizing:border-box}
-.diagnosis-sheet-header{padding:12rpx 32rpx 0}
-.diagnosis-sheet-label{display:block;margin:28rpx 32rpx 18rpx;color:#4E6659;font-size:26rpx;font-weight:500}
-.diagnosis-option-grid{margin:0 32rpx}
-.diagnosis-option{min-height:112rpx;padding:20rpx;border-radius:24rpx}
-.diagnosis-option.has-trailing{padding-right:20rpx}
-.diagnosis-option.has-trailing .diagnosis-option-title{padding-right:28rpx}
-.diagnosis-option.selected{border-color:#719C82;background:#E7F2EA}
-.diagnosis-secondary-options{display:flex;flex-wrap:wrap;gap:12rpx;margin:0 32rpx}
-.diagnosis-secondary-option{display:flex;align-items:center;min-height:44px;padding:10rpx 24rpx;border:1rpx solid #DCE8E0;border-radius:999rpx;background:#FFF;color:#4E6659;font-size:26rpx;box-sizing:border-box}
-.diagnosis-secondary-option.selected{border-color:#1D4B37;background:#E2EFE6;color:#1D4B37}
-.diagnosis-sheet-scroll-space{height:24rpx}
-.diagnosis-sheet-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16rpx;flex-shrink:0;margin-top:0;padding:10px 32rpx calc(10px + env(safe-area-inset-bottom));border-top:1rpx solid #E5EFE9;background:#FAFDFB;box-sizing:border-box}
-.diagnosis-sheet-footer button{width:100%;height:44px;min-height:44px;margin:0;padding:0 16rpx;line-height:1.4}
+.diagnosis-sheet-shell{display:flex;flex-direction:column;max-height:calc(90vh - 28px);background:#FFFFFF;box-sizing:border-box}
+.diagnosis-sheet-header{display:flex;align-items:center;justify-content:space-between;gap:12rpx;padding:8rpx 32rpx 26rpx;flex-shrink:0}
+.diagnosis-sheet-title{display:block;min-width:0;color:#161E19;font-size:36rpx;font-weight:600;line-height:1.4}
+.diagnosis-tabs{display:flex;align-items:center;flex-shrink:0;padding:5rpx;border:1rpx solid #E2E8E3;border-radius:999rpx;background:#EFF3F0;box-sizing:border-box}
+.diagnosis-tab{display:flex;align-items:center;justify-content:center;min-height:60rpx;padding:0 22rpx;border-radius:999rpx;color:#5A675E;font-size:26rpx;line-height:1.4;white-space:nowrap;box-sizing:border-box}
+.diagnosis-tab.active{background:#FFFFFF;color:#161E19;font-weight:600;box-shadow:0 2rpx 6rpx rgba(28,36,31,.08)}
+.diagnosis-sheet-scroll{min-height:0;max-height:calc(90vh - 230rpx - env(safe-area-inset-bottom));flex:1;box-sizing:border-box}
+.diagnosis-option-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18rpx 20rpx;margin:0 32rpx}
+.diagnosis-option{display:flex;align-items:center;justify-content:center;min-width:0;min-height:80rpx;padding:12rpx 16rpx;border:1rpx solid #DFE6E1;border-radius:24rpx;background:#FFFFFF;box-sizing:border-box}
+.diagnosis-option-title{display:block;color:#202923;font-size:28rpx;line-height:1.4;text-align:center;overflow-wrap:anywhere}
+.diagnosis-option.selected{border-color:#4D8B63;background:#E3EFE6}
+.diagnosis-option.selected .diagnosis-option-title{color:#275E3C;font-weight:600}
+.diagnosis-option.is-locked{border-color:#E8EDE9;background:#F5F7F5}
+.diagnosis-option.is-locked .diagnosis-option-title{color:#78877D}
+.diagnosis-explanation{display:flex;align-items:center;gap:12rpx;margin:24rpx 32rpx 0;padding:14rpx 20rpx;border-radius:20rpx;background:#F3F7F4;box-sizing:border-box}
+.diagnosis-explanation-icon{display:block;width:30rpx;height:30rpx;flex-shrink:0}
+.diagnosis-explanation-copy{min-width:0;color:#3E5D4B;font-size:25rpx;line-height:1.5;overflow-wrap:anywhere}
+.diagnosis-explanation-label{font-weight:600;color:#275E3C}
+.diagnosis-sheet-scroll-space{height:26rpx}
+.diagnosis-sheet-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20rpx;flex-shrink:0;margin:0;padding:0 32rpx calc(28rpx + env(safe-area-inset-bottom));background:#FFFFFF;box-sizing:border-box}
+.diagnosis-sheet-footer button{display:flex;align-items:center;justify-content:center;min-width:0;width:100%;height:88rpx;min-height:44px;margin:0;padding:0 16rpx;border-radius:999rpx;font-size:30rpx;font-weight:600;line-height:1.4;box-sizing:border-box}
+.diagnosis-sheet-footer button::after{border:0}
+.diagnosis-cancel{border:1rpx solid #D3DFD6;background:#FFFFFF;color:#42564A}
+.diagnosis-save{border:0;background:#1F472E;color:#FFFFFF}
+.diagnosis-sheet-footer button[disabled]{opacity:.6}
+.diagnosis-control-pressed{opacity:.75}
+@media (max-width:360px){.diagnosis-sheet-header{gap:10rpx}.diagnosis-sheet-title{font-size:32rpx}.diagnosis-tab{padding:0 16rpx;font-size:24rpx;min-height:64rpx}}
 .decision-sheet{padding:36rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));border-radius:36rpx 36rpx 0 0;background:#FAFDFB}
 .decision-title{display:block;font-size:36rpx;font-weight:600;line-height:1.4;color:#16241D}
 .decision-desc{display:block;margin-top:18rpx;font-size:27rpx;line-height:1.8;color:#4E6659;overflow-wrap:anywhere}

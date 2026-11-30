@@ -41,7 +41,7 @@ function createHarness(overrides = {}) {
     showResultDockAndRefreshTimer: () => { state.resultDockShown = true },
     isGuestMode: () => false,
     writeResultCache: payload => { state.cachedResults.push(payload) },
-    openResultUrl: url => { state.resultUrls.push(url) },
+    openResultUrl: (url, continueReview) => { state.resultUrls.push({ url, continueReview }) },
     markHomeGrowthRefresh: () => { state.homeRefreshMarks += 1 },
     ...overrides,
   })
@@ -73,8 +73,12 @@ test('clears confirmed drafts, updates session, and writes result view', () => {
   assert.equal(state.data.todayRemainingCount, 5)
   assert.equal(outcome.view.todayRemainingCount, 5)
   assert.equal(state.resultDockShown, false)
-  assert.equal(state.cachedResults.length, 0)
-  assert.equal(state.resultUrls.length, 0)
+  assert.equal(state.cachedResults.length, 1)
+  assert.equal(state.cachedResults[0].total, 1)
+  assert.equal(state.cachedResults[0].review_remaining_count, 5)
+  assert.equal(state.resultUrls.length, 1)
+  assert.match(state.resultUrls[0].url, /^\/subpackages\/study\/practice-result\/index\?/)
+  assert.equal(state.resultUrls[0].continueReview, true)
 })
 
 test('shows failure toast and completion dock', () => {
@@ -101,12 +105,13 @@ test('shows failure toast and completion dock', () => {
   state.session.timerElapsedMs = 75000
   controller.apply({ groupQuestions: [question], groupResults: [] })
   assert.equal(state.resultDockShown, true)
-  assert.equal(state.cachedResults.length, 1)
-  assert.equal(state.cachedResults[0].partial, 1)
-  assert.equal(state.resultUrls.length, 1)
-  assert.match(state.resultUrls[0], /source=review_today/)
-  assert.equal(state.homeRefreshMarks, 1)
-  assert.equal(state.cachedResults[0].duration, 75)
+  assert.equal(state.cachedResults.length, 2)
+  assert.equal(state.cachedResults.at(-1).partial, 1)
+  assert.equal(state.resultUrls.length, 2)
+  assert.match(state.resultUrls.at(-1).url, /source=review_today/)
+  assert.equal(state.resultUrls.at(-1).continueReview, false)
+  assert.equal(state.homeRefreshMarks, 2)
+  assert.equal(state.cachedResults.at(-1).duration, 75)
 })
 
 test('final review result aggregates every group completed in the session', () => {
@@ -155,7 +160,9 @@ test('final review result aggregates every group completed in the session', () =
     }],
   })
 
-  const payload = state.cachedResults[0]
+  assert.equal(state.cachedResults[0].total, 1, 'intermediate report covers the submitted group')
+  assert.equal(state.cachedResults[0].duration, 30)
+  const payload = state.cachedResults.at(-1)
   assert.equal(payload.total, 2)
   assert.equal(payload.correct, 1)
   assert.equal(payload.wrong, 1)
@@ -167,4 +174,32 @@ test('final review result aggregates every group completed in the session', () =
   assert.equal(payload._source, 'review_today')
   assert.equal(payload.duration, 75)
   assert.equal(state.session.reviewTotalElapsedMs, 75000)
+})
+
+test('partial submissions open a shared group report while preserving retry work', () => {
+  const { controller, state } = createHarness()
+  controller.apply({ groupQuestions: [question], groupResults: [{
+    ...groupResults[0], wasSubmitted: false, submitFailed: true, retryable: true,
+  }] })
+  assert.equal(state.cachedResults[0].partial, 1)
+  assert.equal(state.cachedResults[0].wrong, 0)
+  assert.deepEqual(state.data.groups, [[question]])
+  assert.equal(state.resultUrls[0].continueReview, true)
+})
+
+test('storage failure keeps the local continuation available without resubmitting', () => {
+  const { controller, state } = createHarness({ writeResultCache() { throw new Error('full') } })
+  controller.apply({ groupQuestions: [question], groupResults })
+  assert.equal(state.data.phase, 'group-result')
+  assert.equal(state.data.submittingGroup, false)
+  assert.equal(state.session.totalCompleted, 1)
+  assert.equal(state.resultUrls.length, 0)
+  assert.ok(state.toasts.some(toast => /结果/.test(toast.title)))
+})
+
+test('guest sessions keep their separate result and storage boundary', () => {
+  const { controller, state } = createHarness({ isGuestMode: () => true })
+  controller.apply({ groupQuestions: [question], groupResults })
+  assert.equal(state.cachedResults.length, 0)
+  assert.equal(state.resultUrls.length, 0)
 })

@@ -1,4 +1,5 @@
 function openDiagnosisSheet(page) {
+if (page.data.questionPreview) return
 const diagnosis = page.data.errorDiagnosis
 const primary = diagnosis && diagnosis.primaryType && diagnosis.primaryType !== 'unknown'
 ? diagnosis.primaryType
@@ -12,6 +13,9 @@ page.setData({
 diagnosisSheetVisible: true,
 diagnosisPrimary: primary,
 diagnosisSecondaryMap: secondaryMap,
+  diagnosisTab: 'primary',
+  diagnosisFocusedType: primary,
+  diagnosisSecondaryCount: Object.keys(secondaryMap).length,
 })
 }
 
@@ -21,14 +25,24 @@ page.setData({ diagnosisSheetVisible: false })
 }
 
 function selectDiagnosisPrimary(page, e) {
+  if (page.data.diagnosisSaving) return
+  const tab = e.currentTarget.dataset.tab
+  if (tab === 'primary' || tab === 'secondary') {
+  page.setData({ diagnosisTab: tab, diagnosisFocusedType: page.data.diagnosisPrimary })
+  return
+  }
 const type = e.currentTarget.dataset.type
 if (!type) return
 const secondaryMap = Object.assign({}, page.data.diagnosisSecondaryMap || {})
 delete secondaryMap[type]
-page.setData({ diagnosisPrimary: type, diagnosisSecondaryMap: secondaryMap })
+  page.setData({
+  diagnosisPrimary: type, diagnosisSecondaryMap: secondaryMap,
+  diagnosisFocusedType: type, diagnosisSecondaryCount: Object.keys(secondaryMap).length,
+  })
 }
 
 function toggleDiagnosisSecondary(page, e, ports) {
+  if (page.data.diagnosisSaving) return
 const type = e.currentTarget.dataset.type
 if (!type || type === page.data.diagnosisPrimary) return
 const secondaryMap = Object.assign({}, page.data.diagnosisSecondaryMap || {})
@@ -40,10 +54,14 @@ return
 }
 secondaryMap[type] = true
 }
-page.setData({ diagnosisSecondaryMap: secondaryMap })
+  page.setData({
+  diagnosisSecondaryMap: secondaryMap, diagnosisFocusedType: type,
+  diagnosisSecondaryCount: Object.keys(secondaryMap).length,
+  })
 }
 
 async function saveDiagnosis(page, ports) {
+if (page.data.questionPreview) return
 const wqId = Number(page._currentWqId || (page.data.wq && page.data.wq.id))
 if (!wqId || page.data.diagnosisSaving) return
 const primaryType = page.data.diagnosisPrimary || 'unknown'
@@ -127,6 +145,7 @@ ports.platform.navigateTo({ url: `/subpackages/study/practice/practice${query ? 
 }
 
 async function _refreshDiagnosisFromServer(page, wqId, fallbackRaw, ports) {
+if (page.data.questionPreview) return
 const id = Number(wqId)
 if (!id) return
 const requestSeq = ++page._diagnosisRequestSeq

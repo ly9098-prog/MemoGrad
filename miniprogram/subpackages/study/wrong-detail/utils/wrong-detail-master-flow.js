@@ -1,4 +1,5 @@
 function openMasterConfirm(page) {
+if (page.data.questionPreview) return
 if (page.data.masterSubmitting || page.data.isCurrentMastered) return
 page.setData({ masterConfirmVisible: true })
 }
@@ -9,6 +10,7 @@ page.setData({ masterConfirmVisible: false })
 }
 
 function openUnmasterConfirm(page) {
+if (page.data.questionPreview) return
 if (page.data.masterSubmitting || !page.data.isCurrentMastered) return
 page.setData({ unmasterConfirmVisible: true })
 }
@@ -19,6 +21,7 @@ page.setData({ unmasterConfirmVisible: false })
 }
 
 function onMasterAction(page) {
+if (page.data.questionPreview) return
 if (page.data.masterSubmitting || page.data.showSwitchMask || (page.data.blindTestMode && !page.data.blindRevealed)) return
 if (page.data.moreMenuVisible) page.setData({ moreMenuVisible: false })
 if (page.data.isCurrentMastered) {
@@ -29,6 +32,7 @@ page.openMasterConfirm()
 }
 
 async function confirmMastered(page, deps) {
+if (page.data.questionPreview) return
     const wqId = page._currentWqId || (page.data.wq && page.data.wq.id)
     if (!wqId || page.data.masterSubmitting) return
     page.setData({ masterSubmitting: true, masterConfirmVisible: false })
@@ -87,6 +91,7 @@ function _applyMasterChanged(page, wqId) {
   }
 
 async function confirmUnmastered(page, deps) {
+if (page.data.questionPreview) return
 const wqId = page._currentWqId || (page.data.wq && page.data.wq.id)
 if (!wqId || page.data.masterSubmitting) return
 page.setData({ masterSubmitting: true, unmasterConfirmVisible: false })

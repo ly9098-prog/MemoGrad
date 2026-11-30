@@ -29,7 +29,7 @@ const TRANSITION_DELEGATES = {
   "_forceResetSwitchLock": "_forceResetSwitchLock() {\nreturn contentTransition._forceResetSwitchLock(this)\n}"
 }
 const NAVIGATION_DELEGATES = {
-  "_prepareNavigationData": "async _prepareNavigationData(idx, navigationSeq) {\nreturn navigationData._prepareNavigationData(this, idx, navigationSeq, { fetchWrongQuestion: wqId => api.get(`/wrong-questions/${wqId}`), _processWqData: (wq, safeMode) => _processWqData(wq, safeMode), _resolvePreferredAnalysis: wq => _resolvePreferredAnalysis(wq), _normalizeAiResult: result => _normalizeAiResult(result) })\n}",
+  "_prepareNavigationData": "async _prepareNavigationData(idx, navigationSeq) {\nreturn navigationData._prepareNavigationData(this, idx, navigationSeq, { fetchWrongQuestion: id => this._fetchDetail(id), _processWqData: (wq, safeMode) => _processWqData(wq, safeMode), _resolvePreferredAnalysis: wq => _resolvePreferredAnalysis(wq), _normalizeAiResult: result => _normalizeAiResult(result) })\n}",
   "_buildNavigateDataPatch": "_buildNavigateDataPatch(wq, raw, idx) {\nreturn navigationData._buildNavigateDataPatch(this, wq, raw, idx, { _isWqMastered, errorDiagnosis })\n}",
   "_dropQuestionFromNavigation": "_dropQuestionFromNavigation(wqId) {\nreturn navigationFlow._dropQuestionFromNavigation(this, wqId, { writeNavigation: value => wx.setStorageSync('wrong_detail_nav', value) })\n}",
   "_navigateTo": "async _navigateTo(idx, animMs, direction) {\nreturn navigationFlow._navigateTo(this, idx, animMs, direction)\n}",
@@ -86,20 +86,21 @@ const DIAGNOSIS_DELEGATES = {
   "_refreshDiagnosisFromServer": "async _refreshDiagnosisFromServer(wqId, fallbackRaw) {\nreturn diagnosisFlow._refreshDiagnosisFromServer(this, wqId, fallbackRaw, { requestClient: api, errorDiagnosis })\n}"
 }
 const LOAD_DELEGATES = {
-  "loadData": "async loadData(wqId) {\nreturn loadFlow.loadData(this, wqId, { requestClient: api })\n}",
+  "_fetchDetail": "_fetchDetail(id) {\nreturn loadFlow.fetchDetail(this, id, api)\n}",
+  "loadData": "async loadData(wqId) {\nreturn loadFlow.loadData(this, wqId)\n}",
   "_loadDataInitialPatch": "_loadDataInitialPatch() {\nreturn loadFlow._loadDataInitialPatch()\n}",
   "_buildLoadedDataPatch": "_buildLoadedDataPatch(wq, wqId, loadSeq) {\nreturn loadFlow._buildLoadedDataPatch(this, wq, wqId, loadSeq, { _processWqData: (wq, safeMode) => _processWqData(wq, safeMode), _generationMarker })\n}",
   "_buildLoadedDataFields": "_buildLoadedDataFields(wq, currentQuestion, wrongQuestions, raw, totalQ) {\nreturn loadFlow._buildLoadedDataFields(this, wq, currentQuestion, wrongQuestions, raw, totalQ, { _isWqMastered, errorDiagnosis })\n}",
   "_applyPreferredAnalysisToData": "_applyPreferredAnalysisToData(data, wq) {\nreturn loadFlow._applyPreferredAnalysisToData(this, data, wq, { _resolvePreferredAnalysis: wq => _resolvePreferredAnalysis(wq), _hasAiContent: value => _hasAiContent(value), _normalizeAiResult: value => _normalizeAiResult(value) })\n}",
   "_checkLoadedRenderInvariant": "_checkLoadedRenderInvariant(data) {\nreturn loadFlow._checkLoadedRenderInvariant(this, data)\n}",
   "_handleLoadDataError": "_handleLoadDataError(e, loadSeq) {\nreturn loadFlow._handleLoadDataError(this, e, loadSeq)\n}",
-  "_prefetchWrongQuestion": "_prefetchWrongQuestion(idx) {\nreturn loadFlow._prefetchWrongQuestion(this, idx, { requestClient: api })\n}"
+  "_prefetchWrongQuestion": "_prefetchWrongQuestion(idx) {\nreturn loadFlow._prefetchWrongQuestion(this, idx)\n}"
 }
 const LIFECYCLE_DELEGATES = {
   "onLoad": "onLoad(options) {\nreturn lifecycle.onLoad(this, options)\n}",
   "_initWrongDetailState": "_initWrongDetailState() {\nreturn lifecycle._initWrongDetailState(this, { setRenderGuardPage })\n}",
   "_initWrongDetailFromOptions": "_initWrongDetailFromOptions(options) {\nreturn lifecycle._initWrongDetailFromOptions(this, options)\n}",
-  "_resolveQuestionIds": "_resolveQuestionIds(options, currentId) {\nreturn lifecycle._resolveQuestionIds(options, currentId, { get platform() { return wx } })\n}",
+  "_resolveQuestionIds": "_resolveQuestionIds(options, currentId) {\nreturn lifecycle._resolveQuestionIds(this, options, currentId, { get platform() { return wx } })\n}",
   "onShow": "onShow() {\nreturn lifecycle.onShow(this, { resumeAvailability: () => aiAvailability.resumeAvailability(this) })\n}",
   "onHide": "onHide() {\nreturn lifecycle.onHide(this, { pauseAvailability: () => aiAvailability.pauseAvailability(this) })\n}",
   "onUnload": "onUnload() {\nreturn lifecycle.onUnload(this, { resetRenderGuard })\n}"
