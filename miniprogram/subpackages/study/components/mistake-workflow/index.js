@@ -10,7 +10,7 @@ Component({
   },
   data: {
     activeTab: 'recent', highIndex: 0, currentHigh: null, highList: [],
-    deckTurning: false, deckDirection: '',
+    deckTurning: false, deckDirection: '', departingHigh: null, departingIndex: 0,
     previewLists: { recent: [], mastered: [], rest: [] },
     counts: { high: 0, recent: 0, mastered: 0, rest: 0 },
     tabs: [{ key: 'recent', label: '新增' }, { key: 'mastered', label: '已掌握' }, { key: 'rest', label: '其余' }],
@@ -26,7 +26,7 @@ Component({
       this.setData({
         counts: model.counts, highList: model.lists.high, highIndex,
         currentHigh: model.lists.high[highIndex] || null,
-        deckTurning: false, deckDirection: '',
+        deckTurning: false, deckDirection: '', departingHigh: null,
         previewLists: { recent: model.lists.recent.slice(0, 3), mastered: model.lists.mastered.slice(0, 3), rest: model.lists.rest.slice(0, 3) },
       }, () => this.triggerEvent('visiblechange'))
     },
@@ -41,13 +41,14 @@ Component({
     clearDeckTimer() {
       clearTimeout(this._deckTimer)
       this._deckTimer = null
+      this._deckGesture = null
     },
     finishDeckTurn() {
       this.clearDeckTimer()
-      if (this.data.deckTurning) this.setData({ deckTurning: false, deckDirection: '' })
+      if (this.data.deckTurning) this.setData({ deckTurning: false, deckDirection: '', departingHigh: null })
     },
     onDeckAnimationEnd(event) {
-      // Only the card root completes the brief directional transition.
+      // Departing/rear layers must never unlock the current card early.
       const name = event.detail && event.detail.animationName
       if (event.currentTarget.dataset.cardRole === 'current' && /^mw-deck-arrive/.test(name || '')) this.finishDeckTurn()
     },
@@ -62,33 +63,64 @@ Component({
       const direction = Number(event.currentTarget.dataset.direction) === -1 ? -1 : 1
       const highIndex = (this.data.highIndex + direction + length) % length
       this.clearDeckTimer()
-      // animationend may be skipped when the WebView is interrupted.
-      this._deckTimer = setTimeout(() => this.finishDeckTurn(), 280)
-      // Commit once; the opaque card moves just a few pixels without a duplicate layer.
+      // Allow the setData bridge a frame margin; animationend normally ends
+      // the 280ms motion, while this fallback handles interrupted WebViews.
+      this._deckTimer = setTimeout(() => this.finishDeckTurn(), 360)
+      // Keep the outgoing face while the new face and rear layers advance together.
       this.setData({
+        departingHigh: this.data.currentHigh, departingIndex: this.data.highIndex,
         highIndex, currentHigh: this.data.highList[highIndex],
         deckTurning: true, deckDirection: direction === 1 ? 'next' : 'prev',
       }, () => this.triggerEvent('visiblechange'))
     },
+    onDeckTouchStart(event) {
+      this._deckGesture = null
+      const touches = event.touches || []
+      if (this.data.launching || this.data.deckTurning || this.data.highList.length < 2) return
+      if (touches.length !== 1) { this._deckGesture = { cancelled: true }; return }
+      this._deckGesture = { x: touches[0].clientX, y: touches[0].clientY, at: Date.now(), vertical: false }
+    },
+    onDeckTouchMove(event) {
+      const gesture = this._deckGesture, touches = event.touches || []
+      if (!gesture) return
+      if (touches.length !== 1) { gesture.cancelled = true; return }
+      if (gesture.cancelled) return
+      const dx = Math.abs(touches[0].clientX - gesture.x), dy = Math.abs(touches[0].clientY - gesture.y)
+      if (dy > 10 && dy >= dx) gesture.vertical = true
+      if (dx > 10 || dy > 10) { gesture.moved = true; this._deckTapSuppressedUntil = Date.now() + 500 }
+    },
+    onDeckTouchEnd(event) {
+      const gesture = this._deckGesture, touches = event.changedTouches || []
+      if (!gesture) return
+      if (gesture.moved || gesture.cancelled) this._deckTapSuppressedUntil = Date.now() + 500
+      if (event.touches && event.touches.length) { gesture.cancelled = true; return }
+      this._deckGesture = null
+      if (gesture.cancelled || gesture.vertical || touches.length !== 1 || Date.now() - gesture.at > 900) return
+      const dx = touches[0].clientX - gesture.x, dy = touches[0].clientY - gesture.y
+      if (!Number.isFinite(dx) || !Number.isFinite(dy) || Math.abs(dx) < 56 || Math.abs(dx) <= Math.abs(dy) * 1.35) return
+      this._deckTapSuppressedUntil = Date.now() + 500
+      this.stepHigh({ currentTarget: { dataset: { direction: dx < 0 ? -1 : 1 } } })
+    },
+    onDeckTouchCancel() { this._deckGesture = null; this._deckTapSuppressedUntil = Date.now() + 500 },
     switchTab(event) {
       const activeTab = event.currentTarget.dataset.tab
       if (!['recent', 'mastered', 'rest'].includes(activeTab) || activeTab === this.data.activeTab || this.data.launching) return
       this.setData({ activeTab }, () => this.triggerEvent('visiblechange'))
     },
     selectQuestion(event) {
-      if (this.data.launching || (event.currentTarget.dataset.deck && this.data.deckTurning)) return
+      if (this.data.launching || (event.currentTarget.dataset.deck && (this.data.deckTurning || Date.now() < (this._deckTapSuppressedUntil || 0)))) return
       this.triggerEvent('select', { id: event.currentTarget.dataset.id })
     },
     longPressQuestion(event) {
-      if (this.data.launching || (event.currentTarget.dataset.deck && this.data.deckTurning)) return
+      if (this.data.launching || (event.currentTarget.dataset.deck && (this.data.deckTurning || Date.now() < (this._deckTapSuppressedUntil || 0)))) return
       this.triggerEvent('questionlongpress', { id: event.currentTarget.dataset.id })
     },
     toggleSelection(event) {
-      if (this.data.launching || (event.currentTarget.dataset.deck && this.data.deckTurning)) return
+      if (this.data.launching || (event.currentTarget.dataset.deck && (this.data.deckTurning || Date.now() < (this._deckTapSuppressedUntil || 0)))) return
       this.triggerEvent('selectcontrol', { id: event.currentTarget.dataset.id })
     },
     practiceCurrent() {
-      if (this.data.launching || this.data.deckTurning || !this.data.currentHigh || this.data.batchMode) return
+      if (this.data.launching || this.data.deckTurning || !this.data.currentHigh || this.data.batchMode || Date.now() < (this._deckTapSuppressedUntil || 0)) return
       this.triggerEvent('practice', { item: this.data.currentHigh })
     },
     practiceAll() {

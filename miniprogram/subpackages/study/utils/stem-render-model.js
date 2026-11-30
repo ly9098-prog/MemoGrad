@@ -61,7 +61,12 @@ function renderSegments(state, modes, config) {
   state.blocks = []
 }
 
-function renderRichTextBlock(text) {
+function preferMath(text, config) {
+  return !!config.PREFER_MATH && (/\$[^$\n]+?\$|\$\$[\s\S]*?\$\$/.test(text) || _hasLatexDelimiters(text))
+}
+
+function renderRichTextBlock(text, config) {
+  if (preferMath(text, config)) return renderLatexBlock(text)
   var plain = _toPlainInlineMathText(text) || _toPlainSimpleInlineMathText(text) || text
   return { type: 'RICH_TEXT', richTextNodes: _buildRichTextNodes(plain) }
 }
@@ -92,7 +97,7 @@ function renderMixed(state, stemBlocks, config, modes) {
     } else if (block.type === 'LATEX') {
       state.blocks.push(renderLatexBlock(block.text))
     } else {
-      state.blocks.push(renderRichTextBlock(block.text))
+      state.blocks.push(renderRichTextBlock(block.text, config))
     }
   }
   state.richTextNodes = []
@@ -148,9 +153,10 @@ function renderSingle(state, q, config, modes) {
     _toPlainSimpleInlineMathText(state.cleanedStem)
   var converted = typeof plainStem === 'string' && plainStem.length > 0 &&
     !containsUnresolvedLatex(plainStem)
-  if (converted && !stemHasCode) {
+  var keepMath = !stemHasCode && preferMath(state.cleanedStem, config)
+  if (converted && !stemHasCode && !keepMath) {
     renderPlain(state, plainStem, modes)
-  } else if (hasLatex && !selfHealCode) {
+  } else if ((hasLatex || keepMath) && !selfHealCode) {
     state.mode = modes.LATEX
     state.html = _textToHtml(state.cleanedStem)
     state.richTextNodes = []
