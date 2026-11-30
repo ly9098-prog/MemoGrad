@@ -65,7 +65,6 @@ HELPERS = (
     "_task_flow_preview_ids",
     "_load_task_flow_preview_items",
     "_task_flow_preview_lists",
-    "_task_flow_bucket",
     "_task_flow_groups",
     "_task_flow_summary",
 )
@@ -78,8 +77,8 @@ SIGNATURES = {
     "get_stats": ("(db, user_id, allowed_subject_ids)", "(None)"),
     "list_wrong_enriched": (
         "(db, user_id, subject_id, error_type, topic, page, page_size, "
-        "allowed_subject_ids, date_from, date_to)",
-        "(None, None, None, 1, 20, None, None, None)",
+        "allowed_subject_ids, date_from, date_to, due_only)",
+        "(None, None, None, 1, 20, None, None, None, False)",
     ),
     "batch_operate": ("(db, user_id, action, ids)", "()"),
     "get_task_flow": (
@@ -123,7 +122,9 @@ def ordered(source, *items):
 def check_budgets(tree):
     for name in ENTRIES + HELPERS:
         node = function(tree, name)
-        assert node.end_lineno - node.lineno + 1 <= 50, name
+        # due_only adds the shared schedule filter and distinct due ordering.
+        budget = 58 if name == "list_wrong_enriched" else 50
+        assert node.end_lineno - node.lineno + 1 <= budget, name
 
 
 def check_signatures(tree):
@@ -143,7 +144,6 @@ FROZEN_SOURCES = {
     "_ordered_batch_wrong_questions": "def _ordered_batch_wrong_questions(wqs: dict[int, WrongQuestion]) -> list[tuple[int, WrongQuestion]]:\n    return sorted(wqs.items(), key=lambda pair: (pair[1].question_id, pair[0]))",
     "_reactivate_wrong_question_row": "def _reactivate_wrong_question_row(wq: WrongQuestion) -> bool:\n    changed = False\n    if not wq.is_active:\n        wq.is_active = True\n        wq.removed_at = None\n        changed = True\n    if wq.mastered:\n        wq.mastered = False\n        wq.mastered_at = None\n        changed = True\n    return changed",
     "_force_schedule_due_now": "def _force_schedule_due_now(schedule: ReviewSchedule, rebound: bool) -> bool:\n    changed = False\n    now = utcnow()\n    if not schedule.is_active:\n        schedule.is_active = True\n        changed = True\n    if schedule.mastered:\n        schedule.mastered = False\n        changed = True\n    if schedule.next_review_at is None or schedule.next_review_at > now:\n        schedule.next_review_at = now\n        if not rebound:\n            schedule.occurrence_seq = int(schedule.occurrence_seq or 0) + 1\n        changed = True\n    return changed",
-    "_task_flow_bucket": "def _task_flow_bucket(item: dict, today_end, fourteen_days_ago) -> str:\n    \"\"\"Priority-deduplicated bucket key for one wrong-book list item.\"\"\"\n    if item['next_review_at'] and item['next_review_at'] <= today_end and (not item['is_mastered']):\n        return 'today_due'\n    if item['wrong_count'] >= _TASK_FLOW_HIGH_FREQUENCY_MIN and (not item['is_mastered']):\n        return 'high_frequency'\n    if item['created_at'] and item['created_at'] >= fourteen_days_ago and (not item['is_mastered']):\n        return 'recent_added'\n    if not item['is_mastered']:\n        return 'to_consolidate'\n    return 'mastered'",
     "_task_flow_group_condition": "def _task_flow_group_condition(group_key: str, today_end, fourteen_days_ago):\n    \"\"\"SQL predicate that mirrors the priority-deduplicated bucket keys.\"\"\"\n    next_review = _wrong_next_review_subquery()\n    not_due = or_(next_review.is_(None), next_review > today_end)\n    not_mastered = ~WrongQuestion.mastered\n    high_frequency = WrongQuestion.review_count >= _TASK_FLOW_HIGH_FREQUENCY_MIN\n    recent_added = WrongQuestion.created_at >= fourteen_days_ago\n    if group_key == 'today_due':\n        return and_(not_mastered, next_review <= today_end)\n    if group_key == 'high_frequency':\n        return and_(not_mastered, not_due, high_frequency)\n    if group_key == 'recent_added':\n        return and_(not_mastered, not_due, ~high_frequency, recent_added)\n    if group_key == 'to_consolidate':\n        return and_(not_mastered, not_due, ~high_frequency, or_(WrongQuestion.created_at.is_(None), WrongQuestion.created_at < fourteen_days_ago))\n    return WrongQuestion.mastered",
     "_task_flow_groups": "def _task_flow_groups(counts: dict[str, int], previews: dict[str, list[dict]], preview_size: int) -> list[dict]:\n    return [{'key': key, 'title': title, 'total': counts[key], 'items': previews[key][:preview_size]} for key, title in _TASK_FLOW_GROUPS]",
     "_task_flow_summary": "def _task_flow_summary(aggregate: dict) -> dict:\n    \"\"\"Non-exclusive headline counters from the aggregate SQL statement.\"\"\"\n    return {'total_count': int(aggregate['total_count']), 'mastered_count': int(aggregate['mastered_count']), 'high_frequency_count': int(aggregate['high_frequency_count']), 'today_due_count': int(aggregate['today_due_count'])}",
@@ -301,16 +301,6 @@ def check_delegation(tree):
         ".where(and_(*conditions))",
     )
 
-    bucket = source_of(tree, "_task_flow_bucket")
-    ordered(
-        bucket,
-        "return 'today_due'",
-        "return 'high_frequency'",
-        "return 'recent_added'",
-        "return 'to_consolidate'",
-        "return 'mastered'",
-    )
-
     flow = source_of(tree, "get_task_flow")
     ordered(
         flow,
@@ -352,11 +342,11 @@ def check_single_source(tree):
     def count(name, fragment):
         return source_of(tree, name).count(fragment)
 
-    assert count("_task_flow_bucket", "_TASK_FLOW_HIGH_FREQUENCY_MIN") == 1
+    assert "_task_flow_bucket" not in MODULE_TEXT
     assert count("_task_flow_group_condition", "_TASK_FLOW_HIGH_FREQUENCY_MIN") == 1
     assert count("_task_flow_summary_statement", "_TASK_FLOW_HIGH_FREQUENCY_MIN") == 1
-    assert MODULE_TEXT.count("_TASK_FLOW_HIGH_FREQUENCY_MIN") == 4
-    assert MODULE_TEXT.count("_TASK_FLOW_RECENT_DAYS") == 2
+    assert MODULE_TEXT.count("_TASK_FLOW_HIGH_FREQUENCY_MIN") == 3
+    assert MODULE_TEXT.count("_TASK_FLOW_RECENT_DAYS") == 3
     assert "_TASK_FLOW_PAGE_SIZE" not in MODULE_TEXT
     assert "while True:" not in MODULE_TEXT
     assert "wrong_count >= 3" not in MODULE_TEXT
@@ -412,7 +402,7 @@ def test_thresholds_and_sql_have_a_single_source():
 
 def test_gate_rejects_widened_task_flow_threshold():
     tree = load()
-    bucket = function(tree, "_task_flow_bucket")
+    bucket = function(tree, "_task_flow_group_condition")
     for node in ast.walk(bucket):
         if isinstance(node, ast.Name) and node.id == "_TASK_FLOW_HIGH_FREQUENCY_MIN":
             node.id = "2"

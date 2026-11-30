@@ -58,7 +58,7 @@ const params = { ...page._filterParams(), group }, view = page.data.activeView
 const seq = page._listRequestSeq
 const token = page._detailOpenSeq = (page._detailOpenSeq || 0) + 1
 const control = page.selectComponent && page.selectComponent('#wrongBookMode')
-const mode = control && control.getMode() === 'blind' ? 'blind' : 'read'
+const getMode = () => control && control.getMode() === 'blind' ? 'blind' : 'read'
 const isCurrent = () => page._alive && !page._destroyed && !page.data.batchMode &&
   token === page._detailOpenSeq && seq === page._listRequestSeq && page.data.activeView === view && navigationGroup(page, id) === group &&
   JSON.stringify(params) === JSON.stringify({ ...page._filterParams(), group })
@@ -75,7 +75,7 @@ return
 // Persist only after the complete scope is available; never degrade to a preview queue.
 getPlatform().setStorageSync('wrong_detail_nav', { ids, source: 'wrong-book', group, ts: Date.now() })
 await new Promise((resolve, reject) => getPlatform().navigateTo({
-url: `/subpackages/study/wrong-detail/wrong-detail?id=${id}&idx=${idx}&source=wrong-book&mode=${mode}`,
+url: `/subpackages/study/wrong-detail/wrong-detail?id=${id}&idx=${idx}&source=wrong-book&mode=${getMode()}`,
 success: resolve, fail: reject,
 }))
 } catch (error) {
