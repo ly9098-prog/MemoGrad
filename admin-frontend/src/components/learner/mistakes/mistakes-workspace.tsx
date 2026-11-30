@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   keepPreviousData,
@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  Download,
   ListChecks,
   RotateCcw,
   Trash2,
@@ -51,6 +52,7 @@ import { MistakesFilters } from "./mistakes-filters";
 import { GroupedMistakeList, TaskFlowGroup } from "./mistakes-list";
 import { MistakeDetailDrawer } from "./mistake-detail-drawer";
 import { MistakesOverview } from "./mistakes-overview";
+import { MistakesExportDialog } from "./mistakes-export-dialog";
 
 type MistakesView = "task" | "all";
 type ToastState = { message: string; tone: "success" | "danger" } | null;
@@ -69,6 +71,9 @@ export function MistakesWorkspace() {
   const [detailId, setDetailId] = useState<number | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [toast, setToast] = useState<ToastState>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportSelectedIds, setExportSelectedIds] = useState<number[]>([]);
+  const exportErrorRef = useRef<string | null>(null);
   const [confirmBatch, setConfirmBatch] = useState<
     WrongQuestionBatchAction | null
   >(null);
@@ -132,6 +137,8 @@ export function MistakesWorkspace() {
     () => flattenSubjectTree(subjects.data ?? []),
     [subjects.data],
   );
+
+  const exportSubjects = useMemo(() => subjects.data ?? [], [subjects.data]);
 
   const taskFlowGroups = useMemo(
     () => (taskFlow.data?.groups ?? []).filter((group) => group.items.length > 0),
@@ -323,6 +330,18 @@ export function MistakesWorkspace() {
     setPendingGroup(groupKey);
   };
 
+  const openExport = (ids: number[] = []) => {
+    exportErrorRef.current = null;
+    setExportSelectedIds(ids);
+    setExportOpen(true);
+  };
+
+  const reportExportError = useCallback((message: string) => {
+    if (exportErrorRef.current === message) return;
+    exportErrorRef.current = message;
+    setToast({ message, tone: "danger" });
+  }, []);
+
   return (
     <div className="mx-auto w-full max-w-[1480px] space-y-5">
       <LearnerPageHeader
@@ -330,19 +349,32 @@ export function MistakesWorkspace() {
         title="把错题变成得分点"
         description="按到期、错因和掌握度整理复习队列。先处理今天到期的题，再回看高频错题。"
         actions={
-          <LearnerSegmented
-            ariaLabel="错题视图"
-            value={view}
-            onChange={changeView}
-            items={[
-              {
-                value: "task",
-                label: "任务流",
-                icon: <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />,
-              },
-              { value: "all", label: "全部错题" },
-            ]}
-          />
+          <>
+            {view === "task" ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => openExport()}
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                导出
+              </Button>
+            ) : null}
+            <LearnerSegmented
+              ariaLabel="错题视图"
+              value={view}
+              onChange={changeView}
+              items={[
+                {
+                  value: "task",
+                  label: "任务流",
+                  icon: <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />,
+                },
+                { value: "all", label: "全部错题" },
+              ]}
+            />
+          </>
         }
       />
 
@@ -427,6 +459,21 @@ export function MistakesWorkspace() {
                     >
                       <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
                       {batchMode ? "退出批量" : "批量管理"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        openExport(
+                          batchMode && selectedIds.size > 0
+                            ? Array.from(selectedIds)
+                            : [],
+                        )
+                      }
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      导出
                     </Button>
                     {batchMode ? (
                       <>
@@ -616,6 +663,15 @@ export function MistakesWorkspace() {
         message={toast?.message ?? null}
         tone={toast?.tone}
         onClose={() => setToast(null)}
+      />
+
+      <MistakesExportDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        filters={filters}
+        subjects={exportSubjects}
+        selectedIds={exportSelectedIds}
+        onError={reportExportError}
       />
     </div>
   );

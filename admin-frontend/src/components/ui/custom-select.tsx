@@ -274,10 +274,10 @@ export function CustomSelect({
         aria-controls={open ? listboxId : undefined}
         aria-keyshortcuts={clearable && value ? "Delete Backspace" : undefined}
         className={cn(
-          "inline-flex h-11 w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-[9px] border bg-muted pl-3 pr-2 text-sm outline-none transition-[background-color,border-color,box-shadow] duration-150 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 motion-reduce:transition-none",
+          "inline-flex h-11 w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-[9px] border bg-card pl-3 pr-2 text-sm outline-none transition-[background-color,border-color,box-shadow] duration-150 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 motion-reduce:transition-none",
           "cursor-pointer disabled:cursor-default disabled:opacity-50",
           open
-            ? "border-primary bg-card ring-2 ring-primary/15"
+            ? "border-primary ring-2 ring-primary/15"
             : "border-border hover:border-primary",
           className,
         )}
@@ -535,7 +535,7 @@ function PortalDropdown({
           <Search className="absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/70" />
           <input
             ref={searchRef}
-            className="h-8 w-full rounded-lg border border-border bg-muted pl-7 pr-2 text-xs text-foreground outline-none focus:border-primary"
+            className="h-8 w-full rounded-lg border border-border bg-card pl-7 pr-2 text-xs text-foreground outline-none hover:border-primary/45 focus:border-primary"
             placeholder={searchPlaceholder}
             value={search}
             onChange={(e) => {

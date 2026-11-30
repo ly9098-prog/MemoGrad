@@ -67,7 +67,7 @@ export function DateRangePicker({
           disablePressMotion
           aria-label={from || to ? `${dateLabel}：${label}` : `选择${dateLabel}`}
           className={cn(
-            "h-10 w-full justify-start gap-2 px-3 text-left font-normal sm:w-[250px]",
+            "h-10 w-full justify-start gap-2 border-input bg-card px-3 text-left font-normal hover:border-primary/45 hover:bg-card sm:w-[250px]",
             !from && !to && "text-muted-foreground",
             className,
           )}
