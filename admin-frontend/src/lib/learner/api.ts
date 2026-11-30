@@ -1,4 +1,9 @@
-import { apiRequest, toQuery } from "@/lib/api/client";
+import {
+  apiRequest,
+  apiRequestBlob,
+  toQuery,
+  type ApiBlobResponse,
+} from "@/lib/api/client";
 
 /**
  * 用户端 API 封装。
@@ -59,3 +64,18 @@ export function learnerPut<T>(
     ...options,
   });
 }
+
+export function learnerBlob(
+  path: string,
+  init: RequestInit & LearnerRequestOptions = {},
+): Promise<ApiBlobResponse> {
+  const { timeoutMs, signal, exposeErrorDetail, ...fetchInit } = init;
+  return apiRequestBlob(path, {
+    ...fetchInit,
+    scope: "user",
+    timeoutMs,
+    signal,
+    exposeErrorDetail,
+  });
+}
+
