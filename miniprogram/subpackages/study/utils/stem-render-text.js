@@ -165,6 +165,21 @@ return /\\[a-zA-Z]+/.test(value) ? '$' + inner + '$' : value
 })
 return /\$[^$\n]+?\$/.test(plain) ? null : plain
 }
+// Format only standalone numeric scripts in prose. Whole-string math formatting
+// also rewrites paths, hyphens and whitespace, so keep it confined to tokens.
+function _formatSegmentInlineMathText(text) {
+return String(text || '').replace(
+/(`[^`\n]*`|https?:\/\/[^\s，。；！？]+|\$\$[\s\S]*?\$\$|\$[^$\n]+?\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\))|(^|[^A-Za-z0-9_.\/\\])([A-Za-z](?:[_^](?:\{\d+\}|\d+))+)(?![A-Za-z0-9_\/\\]|\.[A-Za-z0-9])/g,
+function (match, protectedSpan, prefix, script) {
+if (protectedSpan) {
+// Preserve literal code/URLs and leave unflattenable formulas for KaTeX.
+if (/^`|^https?:\/\/|\\[a-zA-Z]/.test(protectedSpan)) return protectedSpan
+return _toPlainInlineMathText(protectedSpan) || protectedSpan
+}
+var normalized = script.replace(/([_^])(\d+)/g, '$1{$2}')
+return prefix + formatInlineMathText(normalized)
+})
+}
 function _buildRichTextNodes(text) {
 var lines = String(text || '').split('\n')
 var children = []
@@ -189,4 +204,5 @@ module.exports = {
   _toPlainInlineMathText,
   _toPlainSimpleInlineMathText,
   _buildRichTextNodes,
+  _formatSegmentInlineMathText,
 }

@@ -1,4 +1,5 @@
 var stemRender = require('../../utils/stem-render')
+var { _formatSegmentInlineMathText } = require('../../utils/stem-render-text')
 var tableStructure = require('../../utils/table-structure')
 var codeBlockRender = require('../../utils/code-block-render')
 var { isImageLikeSegmentType } = require('../../utils/segment-types')
@@ -16,8 +17,6 @@ this.setData({
 localSegments: arr
 })
 }
-},
-attached: function() {
 },
 methods: {
 _normalizeSegments: function(val) {
@@ -57,6 +56,7 @@ continue
 }
 if (type === 'text') {
 copy.text = String(s.text != null ? s.text : '')
+copy.text = _formatSegmentInlineMathText(copy.text)
 copy.needsRich = stemRender.needsRichRender(copy.text)
 copy.html = copy.needsRich ? stemRender.textToHtml(copy.text) : ''
 result.push(copy)
