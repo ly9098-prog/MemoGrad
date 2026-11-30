@@ -49,9 +49,7 @@ async def filter_questions_to_revision_scope(
         )
         return []
 
-    revisions, subjects = await _load_revision_context(
-        db, version_ids, scope
-    )
+    revisions, subjects = await _load_revision_context(db, version_ids, scope)
     return _apply_revision_guard(
         questions,
         scope,
@@ -135,9 +133,7 @@ def _inspect_question(
     answerable_types: frozenset[str],
 ) -> dict | None:
     qid = int(question.id)
-    q_subject_id = (
-        int(question.subject_id) if question.subject_id is not None else None
-    )
+    q_subject_id = int(question.subject_id) if question.subject_id is not None else None
     version_id = revision_ids.get(qid)
     revision = revisions.get(version_id) if version_id else None
     revision_subject_id = (

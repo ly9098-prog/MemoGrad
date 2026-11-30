@@ -64,7 +64,9 @@ async def prepare_v2_task(
     fence_token = None
     if fence_record_id and task_type in namespace["_FENCING_TASK_TYPES"]:
         fence_token = set_context(
-            task_id=task.task_id, owner_token=task.owner_token, generation=task.generation
+            task_id=task.task_id,
+            owner_token=task.owner_token,
+            generation=task.generation,
         )
     return WorkerTaskState(
         task, task_type, payload, pipeline_id, fence_record_id, namespace, fence_token
@@ -81,7 +83,10 @@ async def verify_active_account_owner(task: Any) -> None:
     if not isinstance(payload, dict):
         return
     task_type = getattr(task, "task_type", "")
-    if _app_owner_user_id(payload) is None and task_type not in BUSINESS_OWNER_TASK_TYPES:
+    if (
+        _app_owner_user_id(payload) is None
+        and task_type not in BUSINESS_OWNER_TASK_TYPES
+    ):
         return
     from app.core.database import async_session
     from app.models.user import User
@@ -120,11 +125,15 @@ async def cleanup_v2_resources(
         raise first_error
 
 
-def retain_cleanup_failure(primary: BaseException | None, error: BaseException) -> BaseException:
+def retain_cleanup_failure(
+    primary: BaseException | None, error: BaseException
+) -> BaseException:
     if primary is None:
         return error
     try:
-        BaseException.add_note(primary, f"v2 worker cleanup also failed ({type(error).__name__})")
+        BaseException.add_note(
+            primary, f"v2 worker cleanup also failed ({type(error).__name__})"
+        )
     except BaseException:
         # A broken diagnostic annotation must not interrupt remaining cleanup.
         pass
@@ -132,7 +141,10 @@ def retain_cleanup_failure(primary: BaseException | None, error: BaseException) 
 
 
 async def verify_post_execution_fence(state: WorkerTaskState) -> None:
-    if state.fence_record_id and state.task_type in state.namespace["_FENCING_TASK_TYPES"]:
+    if (
+        state.fence_record_id
+        and state.task_type in state.namespace["_FENCING_TASK_TYPES"]
+    ):
         from app.core.database import async_session
         from app.services.db_fencing import (
             FENCING_TABLES,

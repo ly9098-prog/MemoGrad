@@ -34,9 +34,7 @@ def _prepare_image(request: UploadRequest) -> tuple[str, str, int, int, str]:
         request.file_path
     )
     image_hash = runtime._sha256_of_file(request.file_path)
-    pipeline_id = (
-        f"img_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{image_hash[:8]}_{uuid.uuid4().hex[:12]}"
-    )
+    pipeline_id = f"img_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{image_hash[:8]}_{uuid.uuid4().hex[:12]}"
     return (pipeline_id, image_hash, image_width, image_height, image_format)
 
 
@@ -93,8 +91,36 @@ async def _begin_image_admission(
     await runtime._acquire_pipeline_reservation(pipeline_id, "image_pipeline")
 
 
+async def _enqueue_image(
+    request: UploadRequest,
+    pipeline_id: str,
+    staging_object_id: str,
+    options: dict,
+) -> None:
+    from app.services.task_queue_worker import enqueue_image_pipeline
+
+    result = await enqueue_image_pipeline(
+        pipeline_id=pipeline_id,
+        staging_object_id=staging_object_id,
+        source_file=request.filename,
+        subject=request.subject,
+        subject_id=request.subject_id,
+        options=options,
+        created_by=request.created_by,
+    )
+    require_known_enqueue_outcome(result, pipeline_id)
+    if not result:
+        await runtime._set_image_pipeline_status(
+            pipeline_id,
+            status="failed",
+            errors=[f"Queue rejected: {result.reason}"],
+        )
+        raise ValueError(runtime._queue_rejection_message(result.reason))
+
+
 async def start_image_upload(
-    request: UploadRequest, file_size: int,
+    request: UploadRequest,
+    file_size: int,
 ) -> PipelineUploadResponse:
     pipeline_id, image_hash, image_width, image_height, image_format = _prepare_image(
         request
@@ -110,24 +136,7 @@ async def start_image_upload(
             image_format,
             file_size,
         )
-        from app.services.task_queue_worker import enqueue_image_pipeline
-        result = await enqueue_image_pipeline(
-            pipeline_id=pipeline_id,
-            staging_object_id=staging_obj.object_id,
-            source_file=request.filename,
-            subject=request.subject,
-            subject_id=request.subject_id,
-            options=options,
-            created_by=request.created_by,
-        )
-        require_known_enqueue_outcome(result, pipeline_id)
-        if not result:
-            await runtime._set_image_pipeline_status(
-                pipeline_id,
-                status="failed",
-                errors=[f"Queue rejected: {result.reason}"],
-            )
-            raise ValueError(runtime._queue_rejection_message(result.reason))
+        await _enqueue_image(request, pipeline_id, staging_obj.object_id, options)
         log_event(
             logger,
             "import.upload.accepted",

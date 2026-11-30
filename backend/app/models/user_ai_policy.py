@@ -37,15 +37,11 @@ class UserAIPolicyDefault(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    regeneration_cooldown_seconds: Mapped[int] = mapped_column(
-        Integer, nullable=False
-    )
+    regeneration_cooldown_seconds: Mapped[int] = mapped_column(Integer, nullable=False)
     regeneration_question_24h_limit: Mapped[int] = mapped_column(
         Integer, nullable=False
     )
-    regeneration_account_24h_limit: Mapped[int] = mapped_column(
-        Integer, nullable=False
-    )
+    regeneration_account_24h_limit: Mapped[int] = mapped_column(Integer, nullable=False)
     daily_token_limit: Mapped[int] = mapped_column(Integer, nullable=False)
     monthly_token_limit: Mapped[int] = mapped_column(Integer, nullable=False)
     rpm_limit: Mapped[int] = mapped_column(Integer, nullable=False)

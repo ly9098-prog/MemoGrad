@@ -47,7 +47,8 @@ async def _close_after_failure(client: Any, error: BaseException) -> None:
     except BaseException as cleanup_error:
         try:
             BaseException.add_note(
-                error, f"v2 heartbeat cleanup also failed ({type(cleanup_error).__name__})"
+                error,
+                f"v2 heartbeat cleanup also failed ({type(cleanup_error).__name__})",
             )
         except BaseException:
             # A diagnostic annotation must not replace the original queue failure.
@@ -72,5 +73,7 @@ def _apply_result(
         )
         namespace["queue_metrics"]["owner_fencing_rejected"] += 1
     else:
-        namespace["apply_v2_heartbeat_result"](task_or_id, result=result, lease_sec=lease_sec)
+        namespace["apply_v2_heartbeat_result"](
+            task_or_id, result=result, lease_sec=lease_sec
+        )
     return result

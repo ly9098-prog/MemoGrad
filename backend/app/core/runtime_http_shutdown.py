@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import sys
+from collections.abc import Awaitable
 
 logger = logging.getLogger("postgraduate-ai")
 
@@ -26,6 +27,17 @@ async def stop_export_processor(role: str) -> None:
         logger.info("export_processor_stopped role=%s", role)
     except Exception as e:
         logger.warning("Export processor stop signal failed: %s", e)
+
+
+async def run_shutdown_step(
+    step: Awaitable[None], error: Exception | None
+) -> Exception | None:
+    """Await one shutdown step and keep the first failure for the final raise."""
+    try:
+        await step
+    except Exception as exc:
+        return error if error is not None else exc
+    return error
 
 
 def raise_after_http_shutdown(error: Exception | None) -> None:

@@ -425,7 +425,8 @@ async def run_prewarm_worker(
                         task.max_retries = task.retry_count + 1
 
                     fail_result = await task_queue.fail_v2(
-                        task, f"{exc.error_code}: {exc.detail or exc.model}",
+                        task,
+                        f"{exc.error_code}: {exc.detail or exc.model}",
                         retry_delay=exc.retry_after,
                     )
                     task_status = str(getattr(task.status, "value", task.status or ""))

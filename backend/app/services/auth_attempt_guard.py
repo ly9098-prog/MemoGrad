@@ -42,11 +42,7 @@ class AuthAttempt:
     ) -> bool:
         attempt_key = f"{challenge_key}:attempts"
         attempts = int(await self.read(attempt_key) or 0) + 1
-        failures = (
-            int(await self.read(failure_key) or 0) + 1
-            if enforce_ip_lock
-            else 0
-        )
+        failures = int(await self.read(failure_key) or 0) + 1 if enforce_ip_lock else 0
         max_failures = (
             ip_lock_max_failures
             if ip_lock_max_failures is not None
@@ -57,11 +53,7 @@ class AuthAttempt:
         await self.commit(
             increments=[
                 (attempt_key, challenge_ttl),
-                *(
-                    [(failure_key, lock_ttl)]
-                    if enforce_ip_lock
-                    else []
-                ),
+                *([(failure_key, lock_ttl)] if enforce_ip_lock else []),
             ],
             values=[(ip_lock_key, "1", lock_ttl)] if locked else [],
             deletes=[challenge_key, attempt_key] if attempts >= max_attempts else [],

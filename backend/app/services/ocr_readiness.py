@@ -28,7 +28,9 @@ def _ocr_config_issues(settings: "Settings", exec_backend: str) -> list[str]:
     return issues
 
 
-async def check_ocr_config(settings: "Settings", state: OcrReadinessState) -> str | None:
+async def check_ocr_config(
+    settings: "Settings", state: OcrReadinessState
+) -> str | None:
     """Check OCR configuration. Returns status string or None if not applicable.
 
     Returns "ok", "degraded", "unavailable", or None (no OCR configured).

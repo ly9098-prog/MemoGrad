@@ -149,7 +149,9 @@ async def get_paper_by_public_id(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(db, public_id)
+        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(
+            db, public_id
+        )
         return await admin_exam_service.get_exam_paper_detail(db, paper_id)
     except ValueError as exc:
         _raise_exam_error(exc)
@@ -198,7 +200,9 @@ async def update_paper_by_public_id(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(db, public_id)
+        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(
+            db, public_id
+        )
         await admin_exam_service.update_exam_paper(
             db, paper_id, data, current_admin, request
         )
@@ -235,7 +239,9 @@ async def delete_paper_by_public_id(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(db, public_id)
+        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(
+            db, public_id
+        )
         paper = await admin_exam_service.soft_delete_exam_paper(
             db, paper_id, current_admin, request
         )
@@ -277,7 +283,9 @@ async def replace_items_by_public_id(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(db, public_id)
+        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(
+            db, public_id
+        )
         await admin_exam_service.replace_exam_paper_items(
             db, paper_id, data, current_admin, request
         )
@@ -320,7 +328,9 @@ async def quick_fill_past_exam_items_by_public_id(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(db, public_id)
+        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(
+            db, public_id
+        )
         await admin_exam_service.quick_fill_past_exam_paper_items(
             db, paper_id, current_admin, request
         )
@@ -363,7 +373,9 @@ async def refresh_past_exam_items_by_public_id(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(db, public_id)
+        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(
+            db, public_id
+        )
         await admin_exam_service.refresh_past_exam_paper_items(
             db, paper_id, current_admin, request
         )
@@ -403,7 +415,9 @@ async def clear_items_by_public_id(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(db, public_id)
+        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(
+            db, public_id
+        )
         await admin_exam_service.clear_exam_paper_items(
             db, paper_id, current_admin, request
         )
@@ -443,7 +457,9 @@ async def publish_paper_by_public_id(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(db, public_id)
+        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(
+            db, public_id
+        )
         await admin_exam_service.publish_exam_paper(
             db, paper_id, current_admin, request
         )
@@ -483,7 +499,9 @@ async def restore_paper_by_public_id(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(db, public_id)
+        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(
+            db, public_id
+        )
         await admin_exam_service.restore_and_publish_exam_paper(
             db, paper_id, current_admin, request
         )
@@ -523,7 +541,9 @@ async def archive_paper_by_public_id(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(db, public_id)
+        paper_id = await admin_exam_service.get_exam_paper_id_by_public_id(
+            db, public_id
+        )
         await admin_exam_service.archive_exam_paper(
             db, paper_id, current_admin, request
         )

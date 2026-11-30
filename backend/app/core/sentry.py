@@ -58,7 +58,13 @@ def _redact_sentry_event(event, _hint):
                 headers.pop(name.title(), None)
     tags = event.get("tags")
     if isinstance(tags, dict):
-        for key in ("log.user_id", "user_id", "log.source_file", "source_file", "upload.filename"):
+        for key in (
+            "log.user_id",
+            "user_id",
+            "log.source_file",
+            "source_file",
+            "upload.filename",
+        ):
             tags.pop(key, None)
     event.pop("user", None)
     return event

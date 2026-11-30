@@ -157,10 +157,14 @@ async def validate_question_kp_subjects(
     if not ids:
         return
     rows = await db.execute(
-        select(KnowledgePoint.id, KnowledgePoint.subject_id).where(KnowledgePoint.id.in_(ids))
+        select(KnowledgePoint.id, KnowledgePoint.subject_id).where(
+            KnowledgePoint.id.in_(ids)
+        )
     )
     subjects = dict(rows.all())
-    if set(subjects) != ids or any(sid != question.subject_id for sid in subjects.values()):
+    if set(subjects) != ids or any(
+        sid != question.subject_id for sid in subjects.values()
+    ):
         raise ApiError(
             ErrorCode.VALIDATION_ERROR,
             message="题目知识点与科目不一致，请同时修正科目和知识点后保存",
@@ -168,7 +172,9 @@ async def validate_question_kp_subjects(
 
 
 async def revision_matches_projection(
-    db: AsyncSession, question: Question, revision: QuestionVersion,
+    db: AsyncSession,
+    question: Question,
+    revision: QuestionVersion,
     kp_links: list[tuple] | None = None,
 ) -> bool:
     """Compare actual immutable fields/links; historical checksums may be stale."""
@@ -180,10 +186,14 @@ async def revision_matches_projection(
     if revision.question_id != question.id:
         return False
     payload = _canonical_state_payload(question, kp_links)
-    snapshot = SimpleNamespace(id=revision.question_id, **{
-        key: getattr(revision, key)
-        for key in payload if key not in ("question_id", "knowledge_points")
-    })
+    snapshot = SimpleNamespace(
+        id=revision.question_id,
+        **{
+            key: getattr(revision, key)
+            for key in payload
+            if key not in ("question_id", "knowledge_points")
+        },
+    )
     links = (await load_revision_kp_links(db, [revision.id])).get(revision.id, [])
     frozen_links = [
         (link.knowledge_point_id, link.position, link.role, link.weight, link.source)
@@ -227,7 +237,9 @@ async def ensure_question_revision(
     # because its state hash happens to equal the mutable projection.  Re-point
     # to the newest matching revision, or append a new monotonic revision when
     # the projection represents an older state.
-    if latest is not None and await revision_matches_projection(db, question, latest, kp_links):
+    if latest is not None and await revision_matches_projection(
+        db, question, latest, kp_links
+    ):
         if int(question.current_version_id or 0) != int(latest.id):
             question.current_version_id = int(latest.id)
             await db.flush()

@@ -241,11 +241,7 @@ async def get_knowledge_graph(
             "overview_topics": [],
             "focus_id": None,
         }
-        return (
-            _visible_graph_payload(empty_payload)
-            if learner_view
-            else empty_payload
-        )
+        return _visible_graph_payload(empty_payload) if learner_view else empty_payload
 
     qcount_result = await db.execute(
         select(
@@ -256,11 +252,7 @@ async def get_knowledge_graph(
         .where(
             QuestionKnowledgePoint.knowledge_point_id.in_(kp_ids),
             Question.is_active == True,  # noqa: E712
-            *(
-                (Question.review_status == "approved",)
-                if learner_view
-                else ()
-            ),
+            *((Question.review_status == "approved",) if learner_view else ()),
         )
         .group_by(QuestionKnowledgePoint.knowledge_point_id)
     )

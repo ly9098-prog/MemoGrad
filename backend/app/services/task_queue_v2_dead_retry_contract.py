@@ -35,10 +35,7 @@ def parse_v2_dead_retry_payload(
         raise V2DeadRetryPayloadError("corrupt_payload") from exc
     if not isinstance(task_data, dict):
         raise V2DeadRetryPayloadError("payload_not_object")
-    if (
-        task_data.get("task_id") != task_id
-        or task_data.get("task_type") != task_type
-    ):
+    if task_data.get("task_id") != task_id or task_data.get("task_type") != task_type:
         raise V2DeadRetryPayloadError("identity_mismatch")
     return task_data
 

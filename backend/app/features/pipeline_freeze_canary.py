@@ -35,7 +35,8 @@ def project_canary_freeze(state: FreezeState) -> dict:
         binding_lost_count=comparison.get("binding_lost_count", 0),
         exception_occurred=state.port("bool")(
             state.port("any")(
-                w.startswith("ir_freeze_error") for w in state.ir_result.get("warnings", [])
+                w.startswith("ir_freeze_error")
+                for w in state.ir_result.get("warnings", [])
             )
         ),
     )

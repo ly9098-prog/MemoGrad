@@ -117,7 +117,8 @@ async def get_practice_questions(
 
 
 async def _issue_questions_response(
-    db: AsyncSession, request: PracticeQuestionsRequest,
+    db: AsyncSession,
+    request: PracticeQuestionsRequest,
 ) -> PracticeQuestionsResponse:
     try:
         batch = await issue_practice_questions(db, request)
@@ -131,7 +132,10 @@ async def _issue_questions_response(
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     if batch.mode == "sequential":
         await release_unissued_reservations(
-            db, user_id=request.user_id, subject_id=request.subject_id, batch=batch,
+            db,
+            user_id=request.user_id,
+            subject_id=request.subject_id,
+            batch=batch,
         )
         # Commit only after signing, serialization and diagnostics all succeed.
         # The request dependency rolls back failures before this point.

@@ -6,7 +6,12 @@ from typing import Any
 
 
 async def execute_v2_mark_corrupt(
-    queue: Any, task_id: str, task_type: str, error_summary: str, *, namespace: dict[str, Any]
+    queue: Any,
+    task_id: str,
+    task_type: str,
+    error_summary: str,
+    *,
+    namespace: dict[str, Any],
 ) -> bool:
     client = await queue._get_script_client()
     if client is None:
@@ -69,7 +74,9 @@ async def execute_v2_cancel(
     return result
 
 
-async def execute_v2_reclaim(queue: Any, task_type: str, *, namespace: dict[str, Any]) -> int:
+async def execute_v2_reclaim(
+    queue: Any, task_type: str, *, namespace: dict[str, Any]
+) -> int:
     client = await queue._get_script_client()
     if client is None:
         return 0
@@ -99,7 +106,9 @@ async def execute_v2_reclaim(queue: Any, task_type: str, *, namespace: dict[str,
         raise
     await client.aclose()
     if namespace["apply_v2_reaper_result"](reclaimed):
-        namespace["logger"].info("v2 Reclaimed %d expired tasks for %s", reclaimed, task_type)
+        namespace["logger"].info(
+            "v2 Reclaimed %d expired tasks for %s", reclaimed, task_type
+        )
         namespace["queue_metrics"]["reaper_reclaimed"] += reclaimed
     return reclaimed
 

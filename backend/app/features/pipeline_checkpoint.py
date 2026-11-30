@@ -456,9 +456,7 @@ async def _execute_chunk_update(
         await db.rollback()
         from app.services.db_fencing import FencingRejectedError
 
-        raise FencingRejectedError(
-            f"Chunk update rejected (fence lost): {pipeline_id}"
-        )
+        raise FencingRejectedError(f"Chunk update rejected (fence lost): {pipeline_id}")
     await db.commit()
 
 

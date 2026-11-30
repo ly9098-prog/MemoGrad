@@ -6,7 +6,10 @@ from fastapi import HTTPException, Request
 
 
 def require_observability_access(
-    request: Request, *, production_mode: bool, token: str,
+    request: Request,
+    *,
+    production_mode: bool,
+    token: str,
 ) -> None:
     """Protect detailed runtime metrics in restricted environments.
 

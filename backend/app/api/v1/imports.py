@@ -506,8 +506,12 @@ async def resume_pipeline(
         )
 
         await submit_public_resume(
-            db, pipeline_row, _resume_staging.object_id,
-            subject, options, enqueue_resume_pipeline,
+            db,
+            pipeline_row,
+            _resume_staging.object_id,
+            subject,
+            options,
+            enqueue_resume_pipeline,
         )
 
         return PipelineResumeResponse(

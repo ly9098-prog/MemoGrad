@@ -39,23 +39,51 @@ _RENAME_INDEXES = {
 # name -> (table, columns, options).  All are intentional query indexes present
 # in the migration chain and are not duplicates of a unique/primary index.
 _INDEXES = {
-    "idx_answer_behavior_user_date": ("answer_behaviors", ("user_id", "created_at"), {}),
+    "idx_answer_behavior_user_date": (
+        "answer_behaviors",
+        ("user_id", "created_at"),
+        {},
+    ),
     "idx_audit_logs_resource": ("audit_logs", ("resource_type", "resource_id"), {}),
     "ix_export_tasks_status_created": ("export_tasks", ("status", "created_at"), {}),
     "ix_export_tasks_user_status": ("export_tasks", ("user_id", "status"), {}),
     "ix_formula_cards_exam_study_type_status": (
-        "formula_cards", ("exam_scope", "study_card_type", "status"), {}
+        "formula_cards",
+        ("exam_scope", "study_card_type", "status"),
+        {},
     ),
-    "ix_import_batch_jobs_execution_status": ("import_batch_jobs", ("execution_status",), {}),
+    "ix_import_batch_jobs_execution_status": (
+        "import_batch_jobs",
+        ("execution_status",),
+        {},
+    ),
     "ix_import_batch_jobs_subject_id": ("import_batch_jobs", ("subject_id",), {}),
-    "ix_import_pipelines_created_by_status": ("import_pipelines", ("created_by", "status"), {}),
-    "ix_import_pipelines_execution_status": ("import_pipelines", ("execution_status",), {}),
+    "ix_import_pipelines_created_by_status": (
+        "import_pipelines",
+        ("created_by", "status"),
+        {},
+    ),
+    "ix_import_pipelines_execution_status": (
+        "import_pipelines",
+        ("execution_status",),
+        {},
+    ),
     "idx_pr_user_question": ("practice_records", ("user_id", "question_id"), {}),
-    "idx_practice_records_user_date": ("practice_records", ("user_id", "answered_at"), {}),
-    "ix_practice_records_user_created": ("practice_records", ("user_id", "created_at"), {}),
+    "idx_practice_records_user_date": (
+        "practice_records",
+        ("user_id", "answered_at"),
+        {},
+    ),
+    "ix_practice_records_user_created": (
+        "practice_records",
+        ("user_id", "created_at"),
+        {},
+    ),
     "ix_question_imports_question_id": ("question_imports", ("question_id",), {}),
     "idx_qkp_knowledge_point_question": (
-        "question_knowledge_points", ("knowledge_point_id", "question_id"), {}
+        "question_knowledge_points",
+        ("knowledge_point_id", "question_id"),
+        {},
     ),
     "idx_questions_subject_id_active": (
         "questions",
@@ -67,24 +95,38 @@ _INDEXES = {
     ),
     "ix_questions_import_batch_id": ("questions", ("import_batch_id",), {}),
     "ix_questions_review_status_is_active": (
-        "questions", ("review_status", "is_active"), {}
+        "questions",
+        ("review_status", "is_active"),
+        {},
     ),
     "ix_rl_created_at": ("recommendation_logs", ("created_at",), {}),
     "ix_rl_shown_at": ("recommendation_logs", ("shown_at",), {}),
     "ix_rl_shown_at_subject_scene_strategy": (
-        "recommendation_logs", ("shown_at", "subject_id", "scene", "strategy"), {}
+        "recommendation_logs",
+        ("shown_at", "subject_id", "scene", "strategy"),
+        {},
     ),
     "ix_rl_user_request": ("recommendation_logs", ("user_id", "request_id"), {}),
     "ix_rl_user_scene_created": (
-        "recommendation_logs", ("user_id", "scene", "created_at"), {}
+        "recommendation_logs",
+        ("user_id", "scene", "created_at"),
+        {},
     ),
-    "ix_review_records_user_reviewed": ("review_records", ("user_id", "reviewed_at"), {}),
+    "ix_review_records_user_reviewed": (
+        "review_records",
+        ("user_id", "reviewed_at"),
+        {},
+    ),
     "ix_review_schedules_user_next_review": (
-        "review_schedules", ("user_id", "next_review_at"), {}
+        "review_schedules",
+        ("user_id", "next_review_at"),
+        {},
     ),
     "idx_uks_user_mastery": ("user_knowledge_states", ("user_id", "mastery_score"), {}),
     "idx_uks_user_mastery_conf": (
-        "user_knowledge_states", ("user_id", "mastery_score", "confidence"), {}
+        "user_knowledge_states",
+        ("user_id", "mastery_score", "confidence"),
+        {},
     ),
     "idx_uqs_user_box": ("user_question_state", ("user_id", "box_level"), {}),
     "ix_users_is_banned": ("users", ("is_banned",), {}),

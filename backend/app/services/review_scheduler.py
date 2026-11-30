@@ -214,9 +214,7 @@ def _latest_revision_view(latest_views: dict, latest_version_id, schedule):
     """Return the current approved revision view, or ``None`` if withdrawn."""
     if latest_version_id is None:
         return None
-    view = latest_views.get(
-        int(latest_version_id or int(schedule.question_version_id))
-    )
+    view = latest_views.get(int(latest_version_id or int(schedule.question_version_id)))
     if view is None:
         return None
     if "is_active" in vars(view) and view.is_active is not True:
@@ -1130,9 +1128,7 @@ def _batch_review_success_payload(
         "question_id": item["question_id"],
         "question_version_id": version_id,
         "wrong_question_id": (
-            result.get("wrong_question_id")
-            if not bool(result["is_correct"])
-            else None
+            result.get("wrong_question_id") if not bool(result["is_correct"]) else None
         ),
         "occurrence_seq": occurrence_seq,
         "request_id": request_id,

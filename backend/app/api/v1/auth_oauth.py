@@ -88,7 +88,9 @@ def _redirect_error(code: str, mode: str | None = None) -> RedirectResponse:
         target = f"/account/settings?{key}={quote(code)}"
     else:
         target = f"/account/login?auth_error={quote(code)}"
-    response = RedirectResponse(f"{settings.USER_WEB_BASE_URL}{target}", status_code=303)
+    response = RedirectResponse(
+        f"{settings.USER_WEB_BASE_URL}{target}", status_code=303
+    )
     response.delete_cookie(_STATE_COOKIE, path="/api/v1/auth/github")
     return response
 
@@ -126,9 +128,7 @@ async def start_github_link(
     enforce_trusted_browser_origin(request, settings.USER_WEB_BASE_URL)
     # Adding a new login method requires proof of an existing one; otherwise a
     # stolen access token can be turned into persistent account access.
-    await user_auth_service.consume_step_up_token(
-        data.step_up_token, current_user.id
-    )
+    await user_auth_service.consume_step_up_token(data.step_up_token, current_user.id)
     return_to = _safe_return_to(data.return_to or "/settings")
     try:
         url, state = await github_oauth_service.start_github_oauth(

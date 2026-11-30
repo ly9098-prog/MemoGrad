@@ -94,7 +94,11 @@ def create_guest_batch_token(
     resolved_count = requested_count
     if resolved_count is None:
         resolved_count = next(
-            (count for count in sorted(GUEST_PRACTICE_COUNTS) if count >= len(revisions)),
+            (
+                count
+                for count in sorted(GUEST_PRACTICE_COUNTS)
+                if count >= len(revisions)
+            ),
             0,
         )
     if resolved_count not in GUEST_PRACTICE_COUNTS or len(revisions) > resolved_count:
@@ -140,7 +144,10 @@ def _parse_payload(payload: object) -> GuestPracticeBatch:
     if not isinstance(payload, dict) or payload.get("v") != _GUEST_TOKEN_VERSION:
         raise GuestPracticeError("体验批次版本不支持")
     raw_pairs = payload.get("qs")
-    if not isinstance(raw_pairs, list) or not 0 < len(raw_pairs) <= GUEST_PRACTICE_MAX_QUESTIONS:
+    if (
+        not isinstance(raw_pairs, list)
+        or not 0 < len(raw_pairs) <= GUEST_PRACTICE_MAX_QUESTIONS
+    ):
         raise GuestPracticeError("体验批次题目数量无效")
     revisions: dict[int, int] = {}
     for pair in raw_pairs:
@@ -236,7 +243,9 @@ async def load_guest_questions(
     resolved = await resolve_subject_id_to_code(db, subject_id)
     if resolved is None:
         raise GuestSubjectUnavailableError("科目不存在或暂不可体验")
-    _has_children, scope_ids = await resolve_practice_subject_scope(db, subject_id, True)
+    _has_children, scope_ids = await resolve_practice_subject_scope(
+        db, subject_id, True
+    )
     if not scope_ids:
         raise GuestSubjectUnavailableError("科目不存在或暂不可体验")
     ranked_revision = aliased(QuestionVersion)
@@ -297,7 +306,9 @@ async def _build_items(
                 options=sanitize_question_options(
                     ensure_true_false_options(view.question_type, view.options)
                 ),
-                knowledge_points=knowledge_points.get(int(view.question_version_id), []),
+                knowledge_points=knowledge_points.get(
+                    int(view.question_version_id), []
+                ),
                 difficulty=int(view.difficulty or 3),
                 image_url=view.image_url,
             )

@@ -37,7 +37,9 @@ logger = logging.getLogger(__name__)
 _TERMINAL_EXPIRABLE = (ExportTaskStatus.COMPLETED, ExportTaskStatus.FAILED)
 
 
-def export_cleanup_condition(now: datetime, retention_cutoff: datetime) -> ColumnElement[bool]:
+def export_cleanup_condition(
+    now: datetime, retention_cutoff: datetime
+) -> ColumnElement[bool]:
     """One eligibility definition for dry-run CLI and the mutating cleanup."""
     return or_(
         and_(

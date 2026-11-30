@@ -119,9 +119,15 @@ class PomodoroSubjectAllocation(Base):
             unique=True,
         ),
         Index("ix_pomodoro_subject_allocations_subject", "subject_id"),
-        CheckConstraint("weight_basis_points > 0", name="ck_pomodoro_allocation_weight_positive"),
-        CheckConstraint("subject_code_snapshot <> ''", name="ck_pomodoro_allocation_code_present"),
-        CheckConstraint("subject_name_snapshot <> ''", name="ck_pomodoro_allocation_name_present"),
+        CheckConstraint(
+            "weight_basis_points > 0", name="ck_pomodoro_allocation_weight_positive"
+        ),
+        CheckConstraint(
+            "subject_code_snapshot <> ''", name="ck_pomodoro_allocation_code_present"
+        ),
+        CheckConstraint(
+            "subject_name_snapshot <> ''", name="ck_pomodoro_allocation_name_present"
+        ),
         {"sqlite_autoincrement": True},
     )
 

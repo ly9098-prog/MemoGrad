@@ -168,9 +168,7 @@ async def _get_paper(
     return paper
 
 
-async def get_exam_paper_id_by_public_id(
-    db: AsyncSession, public_id: str
-) -> int:
+async def get_exam_paper_id_by_public_id(db: AsyncSession, public_id: str) -> int:
     value = (public_id or "").strip()
     if not value:
         raise ExamPaperNotFoundError("试卷不存在")
@@ -313,7 +311,10 @@ async def validate_exam_paper(db: AsyncSession, paper_id: int) -> list[str]:
 
         for item in items:
             position = int(item["position"])
-            if Decimal(str(item["score"])).quantize(Decimal("0.01")) != EXAM408_CHOICE_SCORE:
+            if (
+                Decimal(str(item["score"])).quantize(Decimal("0.01"))
+                != EXAM408_CHOICE_SCORE
+            ):
                 score_mismatch_positions.append(position)
 
             expected_code = _expected_408_subject_code(position)
@@ -419,8 +420,10 @@ def _text_has_past_exam_marker(value: object, year: int) -> bool:
     text = re.sub(r"\s+", "", str(value))
     if str(year) not in text:
         return False
-    return "统考真题" in text or "408真题" in text or bool(
-        re.search(rf"{year}[^\n\r]{{0,12}}真题", text)
+    return (
+        "统考真题" in text
+        or "408真题" in text
+        or bool(re.search(rf"{year}[^\n\r]{{0,12}}真题", text))
     )
 
 
@@ -503,7 +506,9 @@ def _matching_past_exam_content(
     # label is stored separately.  Requiring both the exact year and an explicit
     # "真题" source marker avoids pulling ordinary practice questions from the same
     # year into the official-paper shortcut.
-    year_matches = int(revision.year or 0) == int(year) or int(question.year or 0) == int(year)
+    year_matches = int(revision.year or 0) == int(year) or int(
+        question.year or 0
+    ) == int(year)
     source_values = (
         revision.source,
         question.source,
@@ -551,7 +556,10 @@ def _exam_item_validation_error(
         return "current revision 绑定异常"
     if int(revision.subject_id or 0) != int(question.subject_id):
         return "current revision 科目不一致"
-    if not subject.is_active or canonical_408_code(subject.code) not in EXAM408_CORE_CODES:
+    if (
+        not subject.is_active
+        or canonical_408_code(subject.code) not in EXAM408_CORE_CODES
+    ):
         return "不属于启用的 canonical 408 四科"
     if not isinstance(revision.options, dict) or len(revision.options) < 2:
         return "当前题目版本缺少有效选择题选项"
@@ -754,7 +762,10 @@ def _select_official_408_candidates(items: list[dict]) -> tuple[list[dict], list
         for position in range(slot_start, slot_end + 1):
             item = exact_by_number.get(position)
             if item is None:
-                while fallback_index < len(unnumbered) and id(unnumbered[fallback_index]) in used_ids:
+                while (
+                    fallback_index < len(unnumbered)
+                    and id(unnumbered[fallback_index]) in used_ids
+                ):
                     fallback_index += 1
                 if fallback_index < len(unnumbered):
                     item = unnumbered[fallback_index]
@@ -835,8 +846,7 @@ def _is_direct_past_exam_source(
     expected_file = f"{int(year)}408.pdf".lower()
     return any(
         value is not None
-        and str(value).replace("\\", "/").rsplit("/", 1)[-1].lower()
-        == expected_file
+        and str(value).replace("\\", "/").rsplit("/", 1)[-1].lower() == expected_file
         for value in (revision.source_file, question.source_file)
     )
 
@@ -851,9 +861,8 @@ def _past_exam_candidate_priority(
         for value in (revision.source_type, question.source_type)
     }
     direct_type = "past_exam" in source_types
-    exact_year = (
-        int(revision.year or 0) == int(year)
-        or int(question.year or 0) == int(year)
+    exact_year = int(revision.year or 0) == int(year) or int(question.year or 0) == int(
+        year
     )
     return (
         0 if direct_file else 1,
@@ -951,9 +960,7 @@ def _apply_canonical_subject_to_candidate(
     return True
 
 
-async def _discover_past_exam_candidate_pool(
-    db: AsyncSession, year: int
-) -> list[dict]:
+async def _discover_past_exam_candidate_pool(db: AsyncSession, year: int) -> list[dict]:
     """Discover the official 408 source block first, then safe legacy fallbacks.
 
     A direct ``YYYY408.pdf`` import is authoritative.  Its Q1..Q40 positions define
@@ -1083,9 +1090,7 @@ async def _discover_past_exam_candidate_pool(
 
     direct_ids = {int(item["question_id"]) for item in normalized_direct}
     return normalized_direct + [
-        item
-        for item in fallback_items
-        if int(item["question_id"]) not in direct_ids
+        item for item in fallback_items if int(item["question_id"]) not in direct_ids
     ]
 
 
@@ -1315,7 +1320,8 @@ async def replace_exam_paper_items(
                     "question_id": int(input_item.question_id),
                     "subject_code": subject.code,
                     "_source_question_no": _source_question_no(
-                        _revision.content, _revision.raw_content or _question.raw_content
+                        _revision.content,
+                        _revision.raw_content or _question.raw_content,
                     ),
                     "_input": input_item,
                 }
@@ -1362,7 +1368,6 @@ async def replace_exam_paper_items(
         },
         request=request,
     )
-
 
 
 async def _fill_past_exam_paper_items(
@@ -1442,8 +1447,7 @@ async def _fill_past_exam_paper_items(
         .where(Question.id.in_(candidate_ids))
     )
     by_id = {
-        int(question.id): (question, revision)
-        for question, revision in rows.all()
+        int(question.id): (question, revision) for question, revision in rows.all()
     }
     if len(by_id) != len(candidate_ids):
         raise ValueError("快速匹配题目在写入前发生变化，已取消操作并保留原试卷。")
@@ -1522,9 +1526,7 @@ async def _fill_past_exam_paper_items(
         shown = "；".join(validation_errors[:4])
         if len(validation_errors) > 4:
             shown += f"；另有 {len(validation_errors) - 4} 项"
-        raise ValueError(
-            f"自动组卷结果未通过发布校验，操作已回滚并保留原试卷：{shown}"
-        )
+        raise ValueError(f"自动组卷结果未通过发布校验，操作已回滚并保留原试卷：{shown}")
 
     action = (
         "exam.paper.items.refresh_past_exam"
@@ -1727,7 +1729,9 @@ async def restore_and_publish_exam_paper(
     errors = await validate_exam_paper(db, paper_id)
     if errors:
         raise ValueError(
-            "当前归档试卷未通过发布校验：" + "；".join(errors) + "。请处理后再尝试还原发布。"
+            "当前归档试卷未通过发布校验："
+            + "；".join(errors)
+            + "。请处理后再尝试还原发布。"
         )
 
     before = {
@@ -1772,9 +1776,7 @@ async def publish_exam_paper(
         return paper
     if paper.status != "draft":
         raise ExamPaperStateError("只有草稿试卷可以发布")
-    conflict = await _same_year_past_exam_conflict(
-        db, paper, statuses=("published",)
-    )
+    conflict = await _same_year_past_exam_conflict(db, paper, statuses=("published",))
     if conflict is not None:
         raise ExamPaperStateError(
             f"{paper.year} 年已有已发布真题试卷《{conflict.title}》，请先归档后再发布当前试卷。"

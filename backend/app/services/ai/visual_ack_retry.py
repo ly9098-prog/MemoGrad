@@ -30,11 +30,7 @@ class VisualAckResult:
 def should_retry_visual_ack(
     *, parsed_valid: bool, grounding_valid: bool, duration_ms: int
 ) -> bool:
-    return (
-        parsed_valid
-        and grounding_valid
-        and duration_ms <= ACK_MAIN_BUDGET_MS
-    )
+    return parsed_valid and grounding_valid and duration_ms <= ACK_MAIN_BUDGET_MS
 
 
 async def retry_visual_ack(

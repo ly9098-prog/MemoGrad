@@ -171,7 +171,9 @@ def ocr_pages(page_images: list[tuple[int, bytes]]) -> dict[int, str]:
             logger.warning("Gateway OCR failed, using local fallback: %s", exc)
 
     if is_restricted_ocr_environment():
-        raise RuntimeError("OCR gateway is unavailable; local OCR fallback is forbidden")
+        raise RuntimeError(
+            "OCR gateway is unavailable; local OCR fallback is forbidden"
+        )
     return _legacy_ocr_pages(page_images)
 
 
@@ -430,7 +432,9 @@ def _legacy_ocr_raw_text(image_bytes: bytes) -> str:
 def _worker_result_to_page_result(r) -> OcrPageResult:
     """Convert a WorkerResult (or similar) from Gateway to OcrPageResult."""
     if r is None:
-        return OcrPageResult(page_index=0, text="", boxes=[], failed=True, error="No result")
+        return OcrPageResult(
+            page_index=0, text="", boxes=[], failed=True, error="No result"
+        )
 
     if getattr(r, "status", "success") != "success":
         return OcrPageResult(
@@ -438,7 +442,8 @@ def _worker_result_to_page_result(r) -> OcrPageResult:
             text="",
             boxes=[],
             failed=True,
-            error=getattr(r, "stable_error_code", None) or "ocr.gateway_execution_failed",
+            error=getattr(r, "stable_error_code", None)
+            or "ocr.gateway_execution_failed",
         )
 
     result_data = r.result if hasattr(r, "result") else r

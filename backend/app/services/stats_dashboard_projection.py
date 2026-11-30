@@ -18,9 +18,7 @@ def build_dashboard_overview(overview: dict[str, Any]) -> dict[str, Any]:
         "accuracy": overview["accuracy"],
         "today_questions": today_questions,
         "today_correct": overview["today_correct"],
-        "today_accuracy": round(
-            overview["today_correct"] / max(1, today_questions), 4
-        )
+        "today_accuracy": round(overview["today_correct"] / max(1, today_questions), 4)
         if today_questions > 0
         else 0.0,
         "today_duration_sec": overview["today_duration_sec"],
@@ -75,13 +73,19 @@ def build_dashboard_trends(
 
 def build_dashboard_subjects(subject_items: list[dict[str, Any]]) -> dict[str, Any]:
     """Project subject rows and preserve min/max tie behavior."""
-    strongest = max(subject_items, key=lambda item: item["accuracy"]) if subject_items else None
-    weakest = min(subject_items, key=lambda item: item["accuracy"]) if subject_items else None
+    strongest = (
+        max(subject_items, key=lambda item: item["accuracy"]) if subject_items else None
+    )
+    weakest = (
+        min(subject_items, key=lambda item: item["accuracy"]) if subject_items else None
+    )
     return {
         "items": subject_items,
         "strongest": strongest,
         "weakest": weakest,
-        "total_questions": sum(item.get("total_questions", 0) for item in subject_items),
+        "total_questions": sum(
+            item.get("total_questions", 0) for item in subject_items
+        ),
     }
 
 
@@ -149,7 +153,9 @@ def build_dashboard_adaptive(adaptive: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def build_dashboard_yearly_summary(yearly_trends: list[dict[str, Any]]) -> dict[str, Any]:
+def build_dashboard_yearly_summary(
+    yearly_trends: list[dict[str, Any]],
+) -> dict[str, Any]:
     """Aggregate the 365-day trend into the compact yearly card."""
     active_days = sum(1 for point in yearly_trends if point.get("questions", 0) > 0)
     total_questions = sum(point.get("questions", 0) for point in yearly_trends)

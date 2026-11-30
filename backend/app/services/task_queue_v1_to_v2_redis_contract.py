@@ -48,11 +48,20 @@ async def execute_v1_to_v2_drain(
         await load_scripts(client)
         for _ in range(batch_size):
             raw = await evalsha(
-                client, "_lua_drain_one_v1_to_v2", 6,
-                _q_key(task_type), _TASK_PREFIX, _v2_q_key(task_type),
-                _V2_TASK_PREFIX, _V2_IDEMPOTENCY_PREFIX, _v2_corrupt_key(task_type),
-                task_type, str(idempotent_ttl), str(max_ready),
-                str(corrupt_max), str(tombstone_ttl),
+                client,
+                "_lua_drain_one_v1_to_v2",
+                6,
+                _q_key(task_type),
+                _TASK_PREFIX,
+                _v2_q_key(task_type),
+                _V2_TASK_PREFIX,
+                _V2_IDEMPOTENCY_PREFIX,
+                _v2_corrupt_key(task_type),
+                task_type,
+                str(idempotent_ttl),
+                str(max_ready),
+                str(corrupt_max),
+                str(tombstone_ttl),
             )
             step = parse_v1_to_v2_result(raw)
             if not step.should_continue or step.should_stop:

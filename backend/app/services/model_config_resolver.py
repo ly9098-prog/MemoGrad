@@ -307,11 +307,7 @@ class AIModelConfigResolver:
         in context, artifacts, or logs.
         """
         model = await self._db.get(AdminAiModelConfig, int(config.model_config_id))
-        if (
-            model is None
-            or model.deleted_at is not None
-            or not model.api_key_encrypted
-        ):
+        if model is None or model.deleted_at is not None or not model.api_key_encrypted:
             raise ValueError(
                 AIConfigErrorCode.AI_CONFIG_SECRET_MISSING.value,
                 f"No secret configured for model config {config.model_config_id}",

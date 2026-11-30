@@ -8,7 +8,10 @@ if TYPE_CHECKING:
 
 
 def append_system_metrics(
-    lines: list[str], sys_metrics: "SystemMetrics", *, event_loop_lag_ms: float,
+    lines: list[str],
+    sys_metrics: "SystemMetrics",
+    *,
+    event_loop_lag_ms: float,
 ) -> None:
     _append = lines.append
     _append(f"system_rss_mb {sys_metrics.rss_mb:.1f}")
@@ -53,12 +56,14 @@ def append_db_query_metrics(lines: list[str]) -> None:
 
 
 def append_process_metrics(
-    lines: list[str], *, role: str, environment: str, uptime_seconds: float,
+    lines: list[str],
+    *,
+    role: str,
+    environment: str,
+    uptime_seconds: float,
 ) -> None:
     _append = lines.append
-    _append(
-        f'process_info{{role="{role}",env="{environment}"}} 1'
-    )
+    _append(f'process_info{{role="{role}",env="{environment}"}} 1')
     _append(f"process_uptime_seconds {uptime_seconds:.0f}")
 
 

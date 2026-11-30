@@ -30,7 +30,9 @@ from app.schemas.recommendation import (
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix=f"{API_ADMIN_V1_PREFIX}/recommendation", tags=["admin-recommendation"])
+router = APIRouter(
+    prefix=f"{API_ADMIN_V1_PREFIX}/recommendation", tags=["admin-recommendation"]
+)
 
 
 # ── 策略配置 ──

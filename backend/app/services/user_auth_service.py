@@ -190,9 +190,7 @@ async def issue_session(
             request,
             auth_provider=auth_provider,
         )
-    return await issue_miniprogram_session(
-        db, user, auth_provider=auth_provider
-    )
+    return await issue_miniprogram_session(db, user, auth_provider=auth_provider)
 
 
 async def issue_step_up_token(user_id: int, identity_id: int) -> str:

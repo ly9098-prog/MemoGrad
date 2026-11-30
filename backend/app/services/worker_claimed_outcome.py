@@ -12,7 +12,8 @@ async def supervise_claimed_task(state: ClaimedTaskState) -> None:
         if was_cancelled or state.owner_lost.is_set():
             if was_cancelled:
                 state.namespace["logger"].warning(
-                    "v2 Owner lost, skipping complete/fail: task_id=%s", state.task.task_id
+                    "v2 Owner lost, skipping complete/fail: task_id=%s",
+                    state.task.task_id,
                 )
         else:
             await complete_claimed_task(state)
@@ -28,7 +29,9 @@ async def supervise_claimed_task(state: ClaimedTaskState) -> None:
         state.namespace["queue_metrics"]["owner_fencing_rejected"] += 1
     except Exception as e:
         state.namespace["logger"].exception(
-            "v2 Task failed: task_id=%s type=%s", state.task.task_id, state.task.task_type
+            "v2 Task failed: task_id=%s type=%s",
+            state.task.task_id,
+            state.task.task_type,
         )
         if state.owner_lost.is_set():
             state.namespace["queue_metrics"]["owner_fencing_rejected"] += 1
@@ -67,7 +70,9 @@ async def wait_for_claimed_business(state: ClaimedTaskState) -> None:
             )
         except Exception as fe:
             state.namespace["logger"].warning(
-                "v2 Fail after hard deadline error: task_id=%s error=%s", state.task.task_id, fe
+                "v2 Fail after hard deadline error: task_id=%s error=%s",
+                state.task.task_id,
+                fe,
             )
 
 
@@ -75,7 +80,9 @@ async def complete_claimed_task(state: ClaimedTaskState) -> None:
     try:
         ok = await state.namespace["_complete_with_retry_v2"](state.task)
         if ok == 1:
-            state.namespace["logger"].info("v2 Task completed: task_id=%s", state.task.task_id)
+            state.namespace["logger"].info(
+                "v2 Task completed: task_id=%s", state.task.task_id
+            )
         elif ok == 0:
             state.namespace["logger"].warning(
                 "v2 Complete owner mismatch: task_id=%s", state.task.task_id

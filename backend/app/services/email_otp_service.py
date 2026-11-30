@@ -128,9 +128,7 @@ async def _enforce_budgets(
             if domain == "admin"
             else settings.OTP_USER_UNKNOWN_EMAIL_DAILY_LIMIT
         )
-        limits.append(
-            (_unknown_recipient_key(domain), unknown_daily_limit, 86400)
-        )
+        limits.append((_unknown_recipient_key(domain), unknown_daily_limit, 86400))
     try:
         reserved = await cache.reserve_rate_limits_strict(limits)
     except CacheUnavailableError as exc:
@@ -325,9 +323,8 @@ async def _consume_otp(
         raise OtpRateLimitError("验证请求过于频繁，请稍后重试")
     attempt.locks.append((lock_key, owner))
     try:
-        if (
-            enforce_ip_lock
-            and await attempt.read(_ip_lock_key(domain, purpose, client_ip))
+        if enforce_ip_lock and await attempt.read(
+            _ip_lock_key(domain, purpose, client_ip)
         ):
             raise OtpIpLockedError("验证码尝试次数过多，请稍后再试")
         challenge = await attempt.read(key)
@@ -339,10 +336,7 @@ async def _consume_otp(
             raise OtpError("验证码无效或已过期")
         if challenge.get("domain") != domain or challenge.get("purpose") != purpose:
             raise OtpError("验证码用途不匹配")
-        if (
-            client is not None
-            and challenge.get("metadata", {}).get("client") != client
-        ):
+        if client is not None and challenge.get("metadata", {}).get("client") != client:
             raise OtpError("验证码客户端不匹配")
         await _verify_code(
             challenge_id,

@@ -346,9 +346,7 @@ def request_remote_bytes(
                 while current_method != "HEAD":
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
-                        raise RemoteFetchTimeoutError(
-                            "remote resource fetch timed out"
-                        )
+                        raise RemoteFetchTimeoutError("remote resource fetch timed out")
                     if connection.sock is not None:
                         connection.sock.settimeout(remaining)
                     remaining_bytes = max_bytes + 1 - total

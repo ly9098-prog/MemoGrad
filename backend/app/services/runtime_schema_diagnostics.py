@@ -34,8 +34,8 @@ async def _find_missing_runtime_columns(session_factory: SessionFactory) -> list
                 _row = (
                     await _s.execute(
                         text(
-                            'SELECT column_name FROM information_schema.columns WHERE '
-                            'table_name=:tbl AND column_name=ANY(:cols)'
+                            "SELECT column_name FROM information_schema.columns WHERE "
+                            "table_name=:tbl AND column_name=ANY(:cols)"
                         ),
                         {"tbl": _tbl, "cols": _cols},
                     )

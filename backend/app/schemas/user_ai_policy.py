@@ -24,12 +24,8 @@ class UserAIPolicyValues(BaseModel):
     regeneration_account_24h_limit: int = Field(
         ge=-1, le=POLICY_FIELD_MAX["regeneration_account_24h_limit"]
     )
-    daily_token_limit: int = Field(
-        ge=-1, le=POLICY_FIELD_MAX["daily_token_limit"]
-    )
-    monthly_token_limit: int = Field(
-        ge=-1, le=POLICY_FIELD_MAX["monthly_token_limit"]
-    )
+    daily_token_limit: int = Field(ge=-1, le=POLICY_FIELD_MAX["daily_token_limit"])
+    monthly_token_limit: int = Field(ge=-1, le=POLICY_FIELD_MAX["monthly_token_limit"])
     rpm_limit: int = Field(ge=-1, le=POLICY_FIELD_MAX["rpm_limit"])
 
     @model_validator(mode="after")
@@ -56,15 +52,15 @@ class UserAIPolicyOverrides(BaseModel):
     monthly_token_limit: int | None = Field(
         default=None, ge=-1, le=POLICY_FIELD_MAX["monthly_token_limit"]
     )
-    rpm_limit: int | None = Field(
-        default=None, ge=-1, le=POLICY_FIELD_MAX["rpm_limit"]
-    )
+    rpm_limit: int | None = Field(default=None, ge=-1, le=POLICY_FIELD_MAX["rpm_limit"])
 
     @model_validator(mode="after")
     def reject_zero(self):
         for name in POLICY_FIELDS:
             if getattr(self, name) == 0:
-                raise ValueError(f"{name} 必须大于 0，使用 -1 表示不限，或使用 null 继承默认")
+                raise ValueError(
+                    f"{name} 必须大于 0，使用 -1 表示不限，或使用 null 继承默认"
+                )
         return self
 
 

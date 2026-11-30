@@ -67,8 +67,13 @@ async def _run_random_fallback(
         conditions.append(Question.id.notin_(request.excluded_subquery))
     fill_questions = await request.random_fill(request.db, conditions, remaining)
     request.merge_fill(
-        request.selected, request.selected_ids, fill_questions, request.metadata,
-        "随机补齐", "random_fallback", request.metadata_factory,
+        request.selected,
+        request.selected_ids,
+        fill_questions,
+        request.metadata,
+        "随机补齐",
+        "random_fallback",
+        request.metadata_factory,
         skip_duplicates=False,
     )
     return max(fallback_level, 3)
@@ -88,11 +93,19 @@ async def _run_repeat_fallback(
         Question.id.notin_(request.selected_ids),
     ]
     repeat_questions = await request.repeat_fill(
-        request.db, conditions, remaining, request.sample_query,
+        request.db,
+        conditions,
+        remaining,
+        request.sample_query,
     )
     request.merge_fill(
-        request.selected, request.selected_ids, repeat_questions, request.metadata,
-        "题量不足，放宽重复限制补齐", "repeat_window_fallback",
-        request.metadata_factory, skip_duplicates=True,
+        request.selected,
+        request.selected_ids,
+        repeat_questions,
+        request.metadata,
+        "题量不足，放宽重复限制补齐",
+        "repeat_window_fallback",
+        request.metadata_factory,
+        skip_duplicates=True,
     )
     return max(fallback_level, 4)

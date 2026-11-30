@@ -24,13 +24,9 @@ class UserSecurityAction(StrEnum):
     IDENTITY_WECHAT_VERIFICATION_FAILED = "user.identity.wechat_verification_failed"
 
     SECURITY_password_CHANGED = "user.security.password_changed"
-    SECURITY_password_CHANGE_FAILED = (
-        "user.security.password_change_failed"
-    )
+    SECURITY_password_CHANGE_FAILED = "user.security.password_change_failed"
     SECURITY_password_RESET = "user.security.password_reset"
-    SECURITY_password_RESET_FAILED = (
-        "user.security.password_reset_failed"
-    )
+    SECURITY_password_RESET_FAILED = "user.security.password_reset_failed"
 
 
 USER_SECURITY_ACTIONS = frozenset(action.value for action in UserSecurityAction)

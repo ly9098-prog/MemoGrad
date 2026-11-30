@@ -43,36 +43,36 @@ from app.services.export.space_allocator import get_answer_space_mm
 
 class TestSanitizeFilename:
     def test_removes_invalid_chars(self):
-        result = _sanitize_filename('bad/name:file*')
-        assert '/' not in result
-        assert ':' not in result
-        assert '*' not in result
+        result = _sanitize_filename("bad/name:file*")
+        assert "/" not in result
+        assert ":" not in result
+        assert "*" not in result
 
     def test_trims_spaces_and_dots(self):
-        result = _sanitize_filename('  my title.  ')
-        assert result == 'my title'
+        result = _sanitize_filename("  my title.  ")
+        assert result == "my title"
 
     def test_fallback_on_empty(self):
-        result = _sanitize_filename('')
-        assert result == '错题巩固练习'
+        result = _sanitize_filename("")
+        assert result == "错题巩固练习"
 
     def test_limits_length(self):
-        long_name = 'a' * 500
+        long_name = "a" * 500
         result = _sanitize_filename(long_name)
-        assert len(result.encode('utf-8')) <= 200
+        assert len(result.encode("utf-8")) <= 200
 
 
 class TestBuildFilename:
     def test_normal_case(self):
-        result = _build_filename('数学错题巩固练习', '20260725', 'pdf')
-        assert result.startswith('数学错题巩固练习_20260725')
-        assert result.endswith('.pdf')
+        result = _build_filename("数学错题巩固练习", "20260725", "pdf")
+        assert result.startswith("数学错题巩固练习_20260725")
+        assert result.endswith(".pdf")
 
     def test_invalid_chars_cleaned(self):
-        result = _build_filename('bad/file:name', '20260725', 'pdf')
-        assert '/' not in result
-        assert ':' not in result
-        assert result.endswith('.pdf')
+        result = _build_filename("bad/file:name", "20260725", "pdf")
+        assert "/" not in result
+        assert ":" not in result
+        assert result.endswith(".pdf")
 
 
 # ═══════════════════════════════════════════════════
@@ -85,14 +85,24 @@ class TestBuildTitle:
         assert _build_title([{"label": "数学"}]) == "数学错题巩固练习"
 
     def test_two_subjects(self):
-        assert _build_title([{"label": "数学"}, {"label": "英语"}]) == "数学、英语错题巩固练习"
+        assert (
+            _build_title([{"label": "数学"}, {"label": "英语"}])
+            == "数学、英语错题巩固练习"
+        )
 
     def test_three_subjects(self):
         result = _build_title([{"label": "数学"}, {"label": "英语"}, {"label": "政治"}])
         assert result == "数学、英语、政治错题巩固练习"
 
     def test_more_than_three(self):
-        result = _build_title([{"label": "数学"}, {"label": "英语"}, {"label": "政治"}, {"label": "专业课"}])
+        result = _build_title(
+            [
+                {"label": "数学"},
+                {"label": "英语"},
+                {"label": "政治"},
+                {"label": "专业课"},
+            ]
+        )
         assert result == "数学、英语、政治等错题巩固练习"
 
     def test_empty(self):
@@ -163,8 +173,10 @@ class TestLatexFindSegments:
 def mock_db():
     db = MagicMock()
     result = MagicMock()
+
     async def async_execute(*args, **kwargs):
         return result
+
     db.execute = async_execute
     db._result = result
     return db
@@ -181,7 +193,9 @@ class TestRangeResolver:
     async def test_all_range_ignores_filters(self, mock_db):
         mock_db._result.fetchall.return_value = [(1,), (2,)]
         result = await resolve_range(
-            mock_db, 1, ExportRangeType.ALL,
+            mock_db,
+            1,
+            ExportRangeType.ALL,
             filters={"subject": "math", "error_type": "careless"},
         )
         assert result == [1, 2]
@@ -192,7 +206,9 @@ class TestRangeResolver:
         # Any invalid ID raises ValueError (opaque error)
         with pytest.raises(ValueError, match="部分题目无法导出"):
             await resolve_range(
-                mock_db, 1, ExportRangeType.SELECTED,
+                mock_db,
+                1,
+                ExportRangeType.SELECTED,
                 selected_ids=[1, 2, 3, 4],
             )
 
@@ -200,7 +216,9 @@ class TestRangeResolver:
     async def test_selected_all_valid_passes(self, mock_db):
         mock_db._result.fetchall.return_value = [(1,), (2,), (3,)]
         result = await resolve_range(
-            mock_db, 1, ExportRangeType.SELECTED,
+            mock_db,
+            1,
+            ExportRangeType.SELECTED,
             selected_ids=[1, 2, 3],
         )
         assert result == [1, 2, 3]
@@ -216,6 +234,30 @@ class TestRangeResolver:
         mock_db._result.fetchall.return_value = [(i,) for i in range(101)]
         result = await resolve_range(mock_db, 1, ExportRangeType.ALL)
         assert len(result) == 101
+
+    @pytest.mark.asyncio
+    async def test_filtered_range_ignores_malformed_dates(self, mock_db):
+        """A malformed date filter must not break the export range query."""
+        mock_db._result.fetchall.return_value = [(1,), (2,)]
+        result = await resolve_range(
+            mock_db,
+            1,
+            ExportRangeType.FILTERED,
+            filters={"date_from": "not-a-date", "date_to": ""},
+        )
+        assert result == [1, 2]
+
+    @pytest.mark.asyncio
+    async def test_filtered_range_accepts_iso_date_bounds(self, mock_db):
+        """ISO date bounds are accepted and compiled into the range query."""
+        mock_db._result.fetchall.return_value = [(1,)]
+        result = await resolve_range(
+            mock_db,
+            1,
+            ExportRangeType.FILTERED,
+            filters={"date_from": "2026-10-14", "date_to": "2026-10-14"},
+        )
+        assert result == [1]
 
 
 # ═══════════════════════════════════════════════════
@@ -301,6 +343,7 @@ class TestTaskStatus:
 class TestPdfGeneration:
     def test_generate_minimal_pdf(self):
         from fpdf import FPDF
+
         pdf = FPDF(orientation="P", unit="mm", format="A4")
         pdf.add_font("WenQuanYi", "", "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc")
         pdf.add_page()
@@ -315,6 +358,7 @@ class TestPdfGeneration:
 
     def test_blank_question_returns_empty_text(self):
         from app.services.export.pdf_exporter import PdfExporter
+
         exporter = PdfExporter()
         result = exporter._get_question_text({"content": {}})
         assert result == ""
@@ -361,6 +405,7 @@ class TestCapabilityService:
 
     def test_ensure_format_allowed_pdf_always(self):
         from app.services.export.capability import ensure_format_allowed
+
         # pdf should never raise
         ensure_format_allowed("pdf")
 
@@ -368,6 +413,7 @@ class TestCapabilityService:
         from fastapi import HTTPException
 
         from app.services.export.capability import validate_export_range
+
         with pytest.raises(HTTPException) as exc:
             validate_export_range("all", None, 0)
         assert exc.value.status_code == 400
@@ -377,6 +423,7 @@ class TestCapabilityService:
         from fastapi import HTTPException
 
         from app.services.export.capability import validate_export_range
+
         with pytest.raises(HTTPException) as exc:
             validate_export_range("all", None, 999)
         assert exc.value.status_code == 400
@@ -393,6 +440,7 @@ class TestLocalFileStorage:
     async def test_upload_and_delete(self, tmp_path, monkeypatch):
         """Upload a file, verify it exists, delete it, verify it's gone."""
         from app.services.storage_backend import LocalFileStorage
+
         prefix = str(tmp_path / "exports")
         storage = LocalFileStorage(prefix=prefix)
         data = b"test pdf content"
@@ -413,6 +461,7 @@ class TestLocalFileStorage:
     async def test_delete_nonexistent_returns_true(self, tmp_path):
         """Deleting a file that doesn't exist should return True (idempotent)."""
         from app.services.storage_backend import LocalFileStorage
+
         storage = LocalFileStorage(prefix=str(tmp_path))
         deleted = await storage.delete("nonexistent/file.pdf")
         assert deleted is True
@@ -420,6 +469,7 @@ class TestLocalFileStorage:
     @pytest.mark.asyncio
     async def test_exists_after_upload(self, tmp_path):
         from app.services.storage_backend import LocalFileStorage
+
         storage = LocalFileStorage(prefix=str(tmp_path))
         await storage.upload("exists/test.pdf", b"data")
         exists = await storage.exists("exists/test.pdf")
@@ -428,6 +478,7 @@ class TestLocalFileStorage:
     @pytest.mark.asyncio
     async def test_exists_nonexistent(self, tmp_path):
         from app.services.storage_backend import LocalFileStorage
+
         storage = LocalFileStorage(prefix=str(tmp_path))
         exists = await storage.exists("ghost/file.pdf")
         assert exists is False
@@ -435,6 +486,7 @@ class TestLocalFileStorage:
     @pytest.mark.asyncio
     async def test_path_traversal_blocked(self):
         from app.services.storage_backend import LocalFileStorage
+
         storage = LocalFileStorage(prefix="/safe/prefix")
         # Path traversal with ".." should be rejected
         deleted = await storage.delete("../../etc/passwd")
@@ -443,6 +495,7 @@ class TestLocalFileStorage:
     def test_relative_key_joins_with_prefix(self):
         """Keys without prefix should be joined with prefix in _resolve_delete_path."""
         from app.services.storage_backend import LocalFileStorage
+
         storage = LocalFileStorage(prefix="var/exports")
         result = storage._resolve_delete_path("42/test.pdf")
         assert result is not None
@@ -451,6 +504,7 @@ class TestLocalFileStorage:
     def test_prefixed_key_used_as_is(self):
         """Keys that already contain the prefix should be used as-is."""
         from app.services.storage_backend import LocalFileStorage
+
         storage = LocalFileStorage(prefix="var/exports")
         result = storage._resolve_delete_path("var/exports/42/test.pdf")
         assert result is not None
@@ -461,6 +515,7 @@ class TestCOSStorageKeyNormalization:
     def test_normalize_key_adds_prefix(self):
 
         from app.services.storage_backend import COSStorage
+
         storage = COSStorage.__new__(COSStorage)
         storage._cos_prefix = "var/exports/"
         storage._bucket = "test-bucket"
@@ -471,17 +526,21 @@ class TestCOSStorageKeyNormalization:
 
     def test_normalize_key_keeps_full_url(self):
         from app.services.storage_backend import COSStorage
+
         storage = COSStorage.__new__(COSStorage)
         storage._cos_prefix = "var/exports/"
         storage._bucket = "test-bucket"
         storage._region = "ap-guangzhou"
 
-        url = "https://test-bucket.cos.ap-guangzhou.myqcloud.com/var/exports/42/test.pdf"
+        url = (
+            "https://test-bucket.cos.ap-guangzhou.myqcloud.com/var/exports/42/test.pdf"
+        )
         key = storage._normalize_key(url)
         assert key == "var/exports/42/test.pdf"
 
     def test_normalize_key_already_prefixed(self):
         from app.services.storage_backend import COSStorage
+
         storage = COSStorage.__new__(COSStorage)
         storage._cos_prefix = "var/exports/"
         storage._bucket = "test-bucket"
@@ -500,16 +559,20 @@ class TestSnapshotLifecycle:
     @pytest.mark.asyncio
     async def test_create_and_load_snapshot(self, mock_db):
         from app.services.export.snapshot_service import create_snapshot
+
         mock_db.flush = AsyncMock()
         mock_db.add = MagicMock()
 
-        sid = await create_snapshot(mock_db, 1, {"questions": [], "config": {}, "total_count": 0})
+        sid = await create_snapshot(
+            mock_db, 1, {"questions": [], "config": {}, "total_count": 0}
+        )
         assert sid is not None
         assert len(sid) == 36  # UUID length
 
     @pytest.mark.asyncio
     async def test_load_nonexistent_snapshot(self, mock_db):
         from app.services.export.snapshot_service import load_snapshot
+
         mock_db._result.scalar_one_or_none.return_value = None
         result = await load_snapshot(mock_db, "nonexistent-id", 1)
         assert result is None
@@ -517,6 +580,7 @@ class TestSnapshotLifecycle:
     @pytest.mark.asyncio
     async def test_delete_snapshot(self, mock_db):
         from app.services.export.snapshot_service import delete_snapshot
+
         mock_snap = MagicMock()
         mock_db._result.scalar_one_or_none.return_value = mock_snap
         mock_db.delete = AsyncMock()
@@ -549,11 +613,13 @@ class TestExportStorageRoot:
 class TestExportSecurity:
     def test_resolve_local_path_traversal_blocked(self):
         from app.api.v1.exports import _resolve_local_path
+
         result = _resolve_local_path("../../etc/passwd")
         assert result is None
 
     def test_resolve_local_path_normal(self):
         from app.api.v1.exports import _resolve_local_path
+
         # A normal key should resolve to a valid path under export root
         result = _resolve_local_path("42/test.pdf")
         assert result is not None

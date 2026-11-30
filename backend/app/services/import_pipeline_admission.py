@@ -45,21 +45,24 @@ async def admit_pipeline_record(
             source_sha256=source_sha256,
             status="queued",
         )
-    await save_recovery_context(pipeline_id, {
-        "source_type": source_type,
-        "source_file": request.filename,
-        "subject": request.subject,
-        "subject_id": request.subject_id,
-        "created_by": request.created_by,
-        "owner_user_id": request.owner_user_id,
-        "source_sha256": source_sha256,
-        "options": {
-            "enable_ai_repair": request.enable_ai_repair,
-            "confidence_threshold": request.confidence_threshold,
-            "image_fast_mode": request.image_fast_mode,
-            "import_mode": request.import_mode,
-            "page_start": request.page_start,
-            "page_end": request.page_end,
+    await save_recovery_context(
+        pipeline_id,
+        {
+            "source_type": source_type,
+            "source_file": request.filename,
+            "subject": request.subject,
+            "subject_id": request.subject_id,
+            "created_by": request.created_by,
+            "owner_user_id": request.owner_user_id,
+            "source_sha256": source_sha256,
+            "options": {
+                "enable_ai_repair": request.enable_ai_repair,
+                "confidence_threshold": request.confidence_threshold,
+                "image_fast_mode": request.image_fast_mode,
+                "import_mode": request.import_mode,
+                "page_start": request.page_start,
+                "page_end": request.page_end,
+            },
         },
-    })
+    )
     return source_sha256

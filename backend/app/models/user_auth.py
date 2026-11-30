@@ -103,8 +103,13 @@ class UserDetachedWechatIdentity(Base):
 
     __tablename__ = "user_detached_wechat_identities"
     __table_args__ = (
-        UniqueConstraint("provider", "namespace", "subject_digest", "user_id",
-                         name="uq_detached_wechat_subject"),
+        UniqueConstraint(
+            "provider",
+            "namespace",
+            "subject_digest",
+            "user_id",
+            name="uq_detached_wechat_subject",
+        ),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(

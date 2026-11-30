@@ -205,7 +205,9 @@ def _estimate_log_size(node) -> float:
     if isinstance(node, ast.UnaryOp):
         return _estimate_log_size(node.operand)
     if isinstance(node, ast.Call):
-        return max((_estimate_log_size(arg) for arg in node.args), default=_MIN_LOG_SIZE)
+        return max(
+            (_estimate_log_size(arg) for arg in node.args), default=_MIN_LOG_SIZE
+        )
     if isinstance(node, ast.BinOp):
         left = _estimate_log_size(node.left)
         right = _estimate_log_size(node.right)
