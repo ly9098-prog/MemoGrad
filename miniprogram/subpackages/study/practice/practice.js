@@ -145,7 +145,6 @@ const PRACTICE_ANSWERABLE_TYPES = new Set(['single_choice', 'multiple_choice', '
 Page({
 _pageAlive: false,
 _practiceSession: {},
-_lastSubjectOptionTap: null,
 data: {
 guestMode: false,
 guestNotice: '',
@@ -317,16 +316,13 @@ openSubjectSheet() {
 this._subjectSheetController().open()
 },
 _subjectSheetController() {
-return subjectPage._subjectSheetController(this, { createSubjectSheetController, getClearTimeout: () => clearTimeout, getDate: () => Date, getSetTimeout: () => setTimeout })
+return subjectPage._subjectSheetController(this, { createSubjectSheetController, getClearTimeout: () => clearTimeout, getSetTimeout: () => setTimeout })
 },
 _hideSubjectSheet(afterClose) {
 this._subjectSheetController().hide(afterClose)
 },
 closeSubjectSheet(event) {
 this._subjectSheetController().hide(undefined, Boolean(event && event.detail && event.detail.completed))
-},
-_handleSubjectOptionTap(subjectId, source) {
-this._subjectSheetController().handleOptionTap(subjectId, source)
 },
 _clearLaunchOverridesForManualConfig() {
 return launchFlow._clearLaunchOverridesForManualConfig(this)

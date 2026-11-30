@@ -36,11 +36,6 @@
 .subject-discipline-dots{display:flex;align-items:center;justify-content:center;gap:8px;min-height:8px;margin-top:12px;margin-bottom:12px;flex-shrink:0}
 .subject-discipline-dot{width:8px;height:8px;border-radius:50%;background:#C6D8CF}
 .subject-discipline-dot.active{background:#3A6F5B}
-.subject-sheet-footer{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;flex-shrink:0;width:100%;margin-top:12px;padding-top:0px}
-.subject-sheet-confirm{display:flex;align-items:center;justify-content:center;width:auto;min-width:144px;max-width:100%;min-height:44px;box-sizing:border-box;margin:0;padding:12rpx 24rpx;border:0;border-radius:20rpx;background:#3A6F5B;color:#FFFFFF;font-size:max(28rpx,14px);line-height:1.4;font-weight:500}
-.subject-sheet-confirm::after{border:0}
-.subject-sheet-confirm[disabled]{background:#EDF3EF;color:#61796C}
-.subject-sheet-confirm.subject-option-pressed{background:#315D4D}
 .submit-loading-mask{position:fixed;inset:0;z-index:180;display:flex;align-items:center;justify-content:center;padding:32rpx;backdrop-filter:blur(16rpx);-webkit-backdrop-filter:blur(16rpx);box-sizing:border-box}
 .submit-loading-card{position:relative;width:430rpx;padding:42rpx 36rpx 38rpx;border:1rpx solid rgba(255,255,255,.82);border-radius:38rpx;display:flex;flex-direction:column;align-items:center;overflow:hidden;box-sizing:border-box}
 .submit-loading-title{margin-top:8rpx;font-size:31rpx;line-height:1.35;font-weight:600;text-align:center}
@@ -98,6 +93,13 @@ page,.page{min-height:100vh;background:#F3FBF8;color:#1E2E26;overflow-x:hidden}
 .recent-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#E0EFE7;font-size:24rpx;line-height:1.4}
 .setup-gauge{position:relative;width:580rpx;max-width:100%;height:358rpx;margin:46rpx auto 0}
 .gauge-image{display:block;width:100%;height:100%}
+.gauge-progress{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity 160ms ease}
+.gauge-progress-active{opacity:1}
+.gauge-arc-clip{position:absolute;left:14.333333%;top:23.243243%;width:71.333333%;height:57.837838%;overflow:hidden}
+.gauge-arc{display:block;width:100%;height:200%;transform-origin:50% 50%;transition:transform 360ms cubic-bezier(.22,1,.36,1)}
+.gauge-start-cap{position:absolute;left:16.666667%;top:81.081081%;width:27.066667rpx;height:27.066667rpx;border-radius:50%;background:#64C48E;transform:translate(-50%,-50%)}
+.gauge-orbit{position:absolute;left:0;top:0;width:100%;height:162.162162%;transform-origin:50% 50%;transition:transform 360ms cubic-bezier(.22,1,.36,1)}
+.gauge-pointer{position:absolute;left:16.666667%;top:50%;width:6.333333%;height:6.333333%;border:5.8rpx solid #FFFFFF;border-radius:50%;background:#64C48E;box-sizing:border-box;transform:translate(-50%,-50%)}
 .gauge-stop{position:absolute;display:flex;align-items:center;justify-content:center;width:64rpx;height:64rpx;transform:translate(-50%,-50%);color:#D7E9DF;font-size:22rpx;font-weight:500}
 .gauge-stop text{display:flex;align-items:center;justify-content:center;min-width:44rpx;height:44rpx;border-radius:50%;line-height:1}
 .gauge-stop.active text{background:#64C48E;color:#173527;font-weight:600}
@@ -143,14 +145,14 @@ page,.page{min-height:100vh;background:#F3FBF8;color:#1E2E26;overflow-x:hidden}
 .count-btn.active .count-main{background:#2E5E49;color:#FFFFFF}
 .count-btn.active .count-time{color:#2E5E49;font-weight:600}
 .count-row-disabled{opacity:.42}
-.hero-start{display:flex;align-items:center;justify-content:space-between;width:100%;height:100rpx;margin:0;padding:0 22rpx;border:0;border-radius:999rpx;background:#2E5E49;color:#FFFFFF;font-size:32rpx;font-weight:600;line-height:1.4;box-sizing:border-box}
+.settings-panel .hero-start{position:relative;display:flex;align-items:center;justify-content:center;width:100%;max-width:none;min-height:100rpx;height:100rpx;margin:0;padding:0 104rpx;border:0;border-radius:999rpx;background:#2E5E49;color:#FFFFFF;font-size:32rpx;font-weight:600;line-height:1.4;white-space:nowrap;box-sizing:border-box}
+.hero-start-label{display:block;flex-shrink:0;white-space:nowrap;line-height:1.4}
 .hero-start::after{border:0}
-.hero-start-spacer,.hero-start-arrow{width:68rpx;height:68rpx;flex-shrink:0}
-.hero-start-arrow{display:flex;align-items:center;justify-content:center;border-radius:50%;background:#64C48E}
+.hero-start-arrow{position:absolute;right:22rpx;top:50%;transform:translateY(-50%);width:68rpx;height:68rpx;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#64C48E}
 .hero-start-arrow image{display:block;width:32rpx;height:32rpx}
 .hero-start[disabled]{background:#E2ECE6;color:#667B6D}
 .hero-start[disabled] .hero-start-arrow{background:#D1E1D7}
-.hero-start-pressed{background:#244B3A;transform:scale(.99)}
+.hero-start.hero-start-pressed{background:#244B3A;transform:scale(.99)}
 .reward-strip{display:flex;align-items:center;justify-content:center;gap:10rpx;margin-top:22rpx}
 .reward-strip-icon{display:block;width:22rpx;height:22rpx;flex-shrink:0;opacity:.7}
 .reward-strip-text{min-width:0;color:#637A6C;font-size:22rpx;line-height:1.5}
@@ -160,4 +162,4 @@ page,.page{min-height:100vh;background:#F3FBF8;color:#1E2E26;overflow-x:hidden}
 .setup-error-text{color:#A85648;font-size:26rpx;line-height:1.5;text-align:center}
 .setup-error-retry{display:flex;align-items:center;justify-content:center;min-height:88rpx;margin-top:8rpx;padding:16rpx 48rpx;border-radius:999rpx;background:#B66758;color:#FFFFFF;font-size:26rpx;line-height:1.4}
 @media (max-width:350px){.practice-hero{padding-left:28rpx;padding-right:28rpx}.hero-head{gap:12rpx}.hero-subject-action{padding:0 20rpx;gap:10rpx}.recent-card{padding:0 18rpx}.mode-row{gap:16rpx}.settings-panel{padding-left:30rpx;padding-right:30rpx}.mode-title{font-size:27rpx}.setting-head{gap:12rpx}}
-@media (prefers-reduced-motion:reduce){.ruler-pin,.mode-card,.hero-start{transition:none}.setup.route-enter-task{animation:none;transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.gauge-arc,.gauge-orbit,.gauge-progress,.ruler-pin,.mode-card,.hero-start{transition:none}.setup.route-enter-task{animation:none;transform:none;opacity:1}}

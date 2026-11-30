@@ -44,7 +44,6 @@ function chooseRecent(options, event) {
   if (!subjectId || !subjectName) return
   const parentId = options.findParentSubjectId(subjectId)
   select(options, subjectId, subjectName, parentId || subjectId, hasChildren)
-  options.handleSubjectOptionTap(subjectId, 'recent')
 }
 
 function chooseParent(options, event) {
@@ -56,7 +55,6 @@ function chooseParent(options, event) {
   if (!subjectId || !subjectName) return
   const selectedName = hasChildren ? `${subjectName}（全部）` : subjectName
   select(options, subjectId, selectedName, undefined, hasChildren)
-  options.handleSubjectOptionTap(subjectId, 'parent')
 }
 
 function toggleExpansion(options, event) {
@@ -74,14 +72,13 @@ function toggleExpansion(options, event) {
 function chooseChild(options, event) {
   const ds = dataset(event)
   if (options.isSheetVisible && options.isSheetVisible()) {
-    return ds.action === 'confirm' ? options.confirmSheetSubject() : options.chooseSheetCard(ds.subjectId)
+    return options.chooseSheetCard(ds.subjectId)
   }
   const subjectId = Number(ds.subjectId)
   const subjectName = ds.subjectName
   const hasChildren = ds.hasChildren === true || ds.hasChildren === 'true'
   if (!subjectId || !subjectName) return
   select(options, subjectId, subjectName, options.findParentSubjectId(subjectId), hasChildren)
-  options.handleSubjectOptionTap(subjectId, 'child')
 }
 
 function chooseMode(options, event) {

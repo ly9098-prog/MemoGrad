@@ -16,7 +16,6 @@ function createHarness(overrides = {}) {
     callbacks: [],
     overridesCleared: 0,
     remembered: [],
-    taps: [],
     computedUpdates: 0,
   }
   const controller = createSubjectSelectionController({
@@ -28,7 +27,6 @@ function createHarness(overrides = {}) {
     subjectHasChildren: id => id === 408,
     clearLaunchOverrides: () => { state.overridesCleared += 1 },
     queueRememberSubject: (id, name) => state.remembered.push({ id, name }),
-    handleSubjectOptionTap: (id, source) => state.taps.push({ id, source }),
     setData: (patch, callback) => {
       state.patches.push(patch)
       Object.assign(state.data, patch)
@@ -71,7 +69,7 @@ test('select validates input, resolves children and expands parent subjects', ()
   })
 })
 
-test('recent selection expands to parent or itself and records the option tap', () => {
+test('recent selection expands to parent or itself', () => {
   const { controller, state } = createHarness()
 
   controller.chooseRecent(event({ subjectId: 7, subjectName: '数据结构', hasChildren: 'false' }))
@@ -79,10 +77,6 @@ test('recent selection expands to parent or itself and records the option tap', 
 
   assert.deepEqual(state.patches[0].expandedSubjectId, 408)
   assert.deepEqual(state.patches[1].expandedSubjectId, 408)
-  assert.deepEqual(state.taps, [
-    { id: 7, source: 'recent' },
-    { id: 408, source: 'recent' },
-  ])
 })
 
 test('parent selection appends the all-scope label only for parents with children', () => {
@@ -110,7 +104,7 @@ test('expansion toggles only the requested parent id', () => {
   assert.equal(state.patches.length, 2)
 })
 
-test('child selection expands its parent and records the child tap', () => {
+test('child selection expands its parent', () => {
   const { controller, state } = createHarness()
 
   controller.chooseChild(event({ subjectId: 7, subjectName: '数据结构', hasChildren: false }))
@@ -121,7 +115,6 @@ test('child selection expands its parent and records the child tap', () => {
     selectedSubjectHasChildren: false,
     expandedSubjectId: 408,
   }])
-  assert.deepEqual(state.taps, [{ id: 7, source: 'child' }])
 })
 
 test('manual mode and count changes clear overrides and update computed fields', () => {
@@ -175,14 +168,12 @@ test('registered selection entries route sheet browsing and staging without comm
     chooseSheetCard: id => routed.push(['card', id]),
     browseSheetSubject: id => routed.push(['browse', id]),
     changeSheetDiscipline: e => routed.push(['swipe', e.detail.current]),
-    confirmSheetSubject: () => routed.push(['confirm']),
   })
   controller.chooseParent(event({ subjectId: 70 }))
   controller.chooseChild(event({ subjectId: 71 }))
   controller.toggleExpansion(event({ subjectId: 70 }))
   controller.toggleExpansion({ detail: { current: 1, source: 'touch' } })
-  controller.chooseChild(event({ action: 'confirm' }))
-  assert.deepEqual(routed, [['stage', 70], ['card', 71], ['browse', 70], ['swipe', 1], ['confirm']])
+  assert.deepEqual(routed, [['stage', 70], ['card', 71], ['browse', 70], ['swipe', 1]])
   assert.deepEqual(state.patches, [])
   assert.equal(state.overridesCleared, 0)
   assert.deepEqual(state.remembered, [])
