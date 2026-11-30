@@ -24,8 +24,6 @@ const PRACTICE_DRAFT_PREFIX = "learner:practice:draft";
 const PRACTICE_DRAFT_VERSION = 3;
 
 export class EmptyPracticeBatchError extends Error {
-  readonly cycleCompleted: boolean;
-
   constructor(cycleCompleted: boolean) {
     super(
       cycleCompleted
@@ -33,7 +31,6 @@ export class EmptyPracticeBatchError extends Error {
         : "当前范围暂无可用题目，请更换科目或知识点后重试。",
     );
     this.name = "EmptyPracticeBatchError";
-    this.cycleCompleted = cycleCompleted;
   }
 }
 

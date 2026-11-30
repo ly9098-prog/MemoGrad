@@ -1,3 +1,5 @@
+const setupPreferences = require('./setup-preferences')
+
 function _recentSubjectController(page, dependencies) {
 const { createRecentSubjectController, getConsole, getPlatform } = dependencies
 return page._recentSubjectControllerInstance || (
@@ -63,7 +65,10 @@ queueRememberSubject: (id, name) => {
 if (!page.data.guestMode) page._queueRememberSubject(id, name)
 },
 handleSubjectOptionTap: (id, source) => page._handleSubjectOptionTap(id, source),
-setData: (patch, callback) => page.setData(patch, callback),
+setData: (patch, callback) => {
+page.setData(patch, callback)
+if (['selectedSubjectId', 'selectedMode', 'count'].some(key => key in patch)) setupPreferences.save(page)
+},
 updateComputedFields: () => page._updateComputedFields(),
 })
 )

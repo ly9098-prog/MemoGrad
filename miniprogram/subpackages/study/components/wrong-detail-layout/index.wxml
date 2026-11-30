@@ -1,5 +1,5 @@
-<view class="detail-layout {{blind ? 'is-blind' : ''}}">
-  <view class="detail-content {{contentTransitionClass}}">
+<view class="detail-layout {{blind ? 'is-blind' : ''}}" style="--detail-nav-height:{{navHeight}}px;">
+  <view class="detail-content {{blind ? '' : contentTransitionClass}}">
     <view wx:if="{{!blind}}" class="detail-heading">
       <text class="detail-title">{{heading.title}}</text>
       <view class="detail-status-row">
@@ -8,12 +8,19 @@
       </view>
     </view>
     <view class="detail-sheet {{blind ? 'is-blind' : ''}}" bindtouchstart="onSwipeStart" bindtouchmove="onSwipeMove" bindtouchend="onSwipeEnd" bindtouchcancel="onSwipeCancel">
-      <view wx:if="{{blind}}"><slot name="blind" /></view>
+      <view wx:if="{{blind}}" class="detail-blind-slot"><slot name="blind" /></view>
       <block wx:else>
         <view wx:if="{{visitedTabs.review}}" hidden="{{activeTab !== 'review'}}" class="detail-panel {{activeTab === 'review' ? 'is-active' : ''}}" id="review-panel" aria-role="tabpanel" aria-label="错题复盘"><slot name="review" /></view>
         <view wx:if="{{visitedTabs.question}}" hidden="{{activeTab !== 'question'}}" class="detail-panel {{activeTab === 'question' ? 'is-active' : ''}}" id="question-panel" aria-role="tabpanel" aria-label="题目原貌"><view class="detail-panel-heading"><text>题目原貌</text><text class="detail-panel-note">{{heading.typeLabel}}</text></view><slot name="question" /></view>
         <view wx:if="{{visitedTabs.ask}}" hidden="{{activeTab !== 'ask'}}" class="detail-panel {{activeTab === 'ask' ? 'is-active' : ''}}" id="ask-panel" aria-role="tabpanel" aria-label="针对性追问"><slot name="ask" /></view>
       </block>
+    </view>
+  </view>
+  <view wx:if="{{blind}}" class="blind-dock">
+    <view class="blind-dock-capsule" aria-label="盲测切题">
+      <button class="blind-dock-arrow" data-step="-1" bindtap="stepBlind" disabled="{{switching || currentIndex <= 0}}" hover-class="detail-pressed" aria-label="上一题"><view class="blind-dock-arrow-surface"><image src="/assets/icons/mobile-controls/chevron-left.svg" aria-hidden="true" /></view></button>
+      <view class="blind-dock-dots" aria-label="第 {{currentIndex + 1}} 题，共 {{totalCount || 1}} 题" aria-live="polite"><view wx:for="{{blindDots}}" wx:key="index" class="blind-dock-dot {{item.index === currentIndex ? 'is-active' : ''}}" aria-hidden="true"></view></view>
+      <button class="blind-dock-arrow" data-step="1" bindtap="stepBlind" disabled="{{switching || currentIndex + 1 >= totalCount}}" hover-class="detail-pressed" aria-label="下一题"><view class="blind-dock-arrow-surface"><image src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" /></view></button>
     </view>
   </view>
   <view wx:if="{{!blind}}" class="detail-tabbar" aria-role="tablist" aria-label="错题详情视图">

@@ -4,10 +4,10 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { ApiError, getErrorMessage } from "@/lib/api/errors";
-import { learnerGet, learnerPost } from "@/lib/learner/api";
+import { learnerPost } from "@/lib/learner/api";
+import { ChapterPracticeError, requestPracticeBatch } from "@/lib/learner/practice-request";
 import type {
   PracticeBatchSubmitResponse,
-  PracticeQuestionsResponse,
 } from "@/lib/api/learner-types";
 import {
   buildPracticeConfigFromLaunch,
@@ -91,45 +91,13 @@ export function PracticeWorkspace() {
       setResumeDraft(null);
       dispatch({ type: "START_LOADING", config: effectiveConfig });
 
-      const fetchQuestions = () =>
-        learnerGet<PracticeQuestionsResponse>(
-          "/practice/questions",
-          {
-            subject_id: effectiveConfig.subjectId,
-            count: effectiveConfig.count,
-            mode: effectiveConfig.questionIds?.length
-              ? "random"
-              : effectiveConfig.mode,
-            knowledge_point_id: effectiveConfig.knowledgePointId,
-            include_descendants:
-              effectiveConfig.includeDescendants &&
-              effectiveConfig.knowledgePointId != null
-                ? 1
-                : undefined,
-            question_ids: effectiveConfig.questionIds?.length
-              ? effectiveConfig.questionIds.join(",")
-              : undefined,
-          },
-          { signal: controller.signal },
-        );
-
       try {
-        let response = await fetchQuestions();
-        if (
-          response.questions.length === 0 &&
-          effectiveConfig.mode === "sequential" &&
-          response.sequential_progress?.cycle_completed
-        ) {
-          await learnerPost("/practice/sequential/reset", {
-            subject_id: effectiveConfig.subjectId,
-          });
-          response = await fetchQuestions();
-        }
+        const { response, config: batchConfig } = await requestPracticeBatch(effectiveConfig, controller.signal);
         if (controller.signal.aborted || !mountedRef.current) return;
         dispatch({
           type: "LOADED",
           response,
-          config: effectiveConfig,
+          config: batchConfig,
           startedAtMs: Date.now(),
         });
         setResumeDraft(null);
@@ -141,7 +109,9 @@ export function PracticeWorkspace() {
           error:
             error instanceof EmptyPracticeBatchError
               ? error.message
-              : getErrorMessage(error),
+              : error instanceof ChapterPracticeError
+                ? error.message
+                : getErrorMessage(error),
         });
         // 取题失败时旧草稿仍在本地，重新提供“继续练习”，避免一次失败的
         // 开局把未交卷的进度从界面上藏掉。

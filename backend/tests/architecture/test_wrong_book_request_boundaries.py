@@ -27,6 +27,7 @@ OWNERS = {
     "_validate_wrong_book_dates": "wrong_book_queries",
     "list_wrong": "wrong_book_reading",
     "get_task_flow": "wrong_book_reading",
+    "get_navigation_ids": "wrong_book_reading",
     "get_wrong": "wrong_book_reading",
     "update_wrong": "wrong_book_mutations",
     "batch_operate": "wrong_book_mutations",
@@ -54,7 +55,7 @@ FUNCTIONS = {
         "_validate_wrong_book_dates",
         "project_detail_review_fields",
     ],
-    "wrong_book_reading": ["list_wrong", "get_task_flow", "get_wrong"],
+    "wrong_book_reading": ["list_wrong", "get_navigation_ids", "get_task_flow", "get_wrong"],
     "wrong_book_sanitization": [
         "_contains_code",
         "_fix_code_operator_splits",
@@ -65,6 +66,7 @@ FUNCTIONS = {
     ],
 }
 METADATA = {
+    "get_navigation_ids": "b5a40c18cbf1773418430d4808b5ff0d287e9ea7a1637aae73b10ac92e102a26",
     "find_wrong_question": "d3f579a5dd19159156761f0dee070c160acaa04ec37da009ae1a2b098928bf7e",
     "_contains_code": "5928609535e258f783ce7a34ee69f0babdfd25254c5124d2032155f5237dad79",
     "_resolve_product_subject_ids": "7b70f8295b27a3714a332805bf3157d411d88176b2be1c42205343ae982cb35a",

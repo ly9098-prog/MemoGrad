@@ -46,11 +46,12 @@ pageContext.loadList(true),
 
 function onHide(pageContext) {
 pageContext._alive = false
+pageContext._detailOpenSeq = (pageContext._detailOpenSeq || 0) + 1
 pageContext._aiDiagnosisResumePending = !!(pageContext.data.aiDiagnosisLoading || pageContext.data.aiDiagnosisRefreshing)
 pageContext._aiDiagnosisRequestId++
 pageContext._aiDiagnosisPromise = null
 pageContext._aiDiagnosisPollPromise = null
-pageContext.setData({ aiDiagnosisLoading: false, aiDiagnosisRefreshing: false })
+pageContext.setData({ aiDiagnosisLoading: false, aiDiagnosisRefreshing: false, detailOpening: false })
 pageContext._clearBatchCapsuleIdleTimer()
 }
 

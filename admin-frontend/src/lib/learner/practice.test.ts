@@ -204,7 +204,6 @@ describe("practice helpers", () => {
       );
     } catch (error) {
       expect(error).toBeInstanceOf(EmptyPracticeBatchError);
-      expect((error as EmptyPracticeBatchError).cycleCompleted).toBe(true);
       expect((error as Error).message).toContain("重新开始一轮");
     }
   });

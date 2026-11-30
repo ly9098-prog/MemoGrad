@@ -1,10 +1,10 @@
 const { questionHeading } = require('../../utils/question-heading')
 const swipe = require('./swipe')
+const { getNavigationMetrics } = require('../../../../utils/navigation')
 Component({
   options: { multipleSlots: true },
   properties: {
     question: { type: Object, value: null },
-    subject: { type: String, value: '' },
     diagnosis: { type: Object, value: null },
     mastered: { type: Boolean, value: false },
     blind: { type: Boolean, value: false },
@@ -16,14 +16,23 @@ Component({
   },
   data: {
     heading: { title: '', typeLabel: '' }, activeTab: 'question', visitedTabs: { question: true }, pendingTab: '',
+    blindDots: [], navHeight: 88,
     tabs: [{ key: 'review', label: '复盘', icon: '/assets/icons/home-actions/sparkles.svg' },
       { key: 'question', label: '原题', icon: '/assets/icons/wrong-detail/file-text.svg' },
       { key: 'ask', label: '追问', icon: '/assets/icons/wrong-detail/message-square.svg' }],
   },
+  pageLifetimes: { resize() { this.measureNavigation() } },
   lifetimes: {
+    attached() { this.measureNavigation() },
     detached() { this._tabSwitchSeq = (this._tabSwitchSeq || 0) + 1; this._questionSwipe = null },
   },
   observers: {
+    'currentIndex, totalCount': function (index, total) {
+      const count = Math.max(1, Math.floor(Number(total) || 1))
+      const current = Math.max(0, Math.min(count - 1, Math.floor(Number(index) || 0)))
+      const start = Math.max(0, Math.min(current - 2, count - 5))
+      this.setData({ blindDots: Array.from({ length: Math.min(5, count) }, (_, offset) => ({ index: start + offset })) })
+    },
     switching(locked) {
       if (locked && this.data.pendingTab) {
         this._tabSwitchSeq = (this._tabSwitchSeq || 0) + 1
@@ -40,6 +49,7 @@ Component({
     },
   },
   methods: {
+    measureNavigation() { this.setData({ navHeight: getNavigationMetrics().navHeight }) },
     switchTab(event) {
       this._questionSwipe = null
       const key = event.currentTarget.dataset.tab
@@ -68,6 +78,7 @@ Component({
     onSwipeMove: swipe.onSwipeMove,
     onSwipeEnd: swipe.onSwipeEnd,
     onSwipeCancel: swipe.onSwipeCancel,
+    stepBlind(event) { this.navigate(Number(event.currentTarget.dataset.step) === -1 ? -1 : 1) },
     navigate(step) {
       const index = this.data.currentIndex + step
       if (this.data.switching || index < 0 || index >= this.data.totalCount) return

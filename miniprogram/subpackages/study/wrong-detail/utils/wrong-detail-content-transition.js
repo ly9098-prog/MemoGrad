@@ -18,7 +18,9 @@ if (!page._contentTransitionStartedAt || page._contentTransitionDirection !== di
 page._beginContentSwitchTransition(dir)
 }
 const requested = Number(animMs)
-const waitTarget = Number.isFinite(requested) && requested > 0
+// The reference swaps the hidden face at 210ms, before its 260ms transform ends.
+const waitTarget = page.data.blindTestMode ? 210
+: Number.isFinite(requested) && requested > 0
 ? Math.min(QUESTION_SWITCH_OUT_MS, requested)
 : QUESTION_SWITCH_OUT_MS
 const elapsed = Date.now() - page._contentTransitionStartedAt
@@ -32,12 +34,14 @@ if (page._contentTransitionTimer) clearTimeout(page._contentTransitionTimer)
 page._contentTransitionStartedAt = 0
 page._contentTransitionDirection = ''
 page.setData({ contentTransitionClass: inClass })
-page._contentTransitionTimer = setTimeout(() => {
+const timer = setTimeout(() => {
+if (page._contentTransitionTimer !== timer) return
 page._contentTransitionTimer = null
 page._switching = false
 page._clearSwitchWatchdog()
 if (page._alive) page.setData({ contentTransitionClass: '', questionSwitching: false })
-}, QUESTION_SWITCH_IN_MS)
+}, page.data.blindTestMode ? 250 : QUESTION_SWITCH_IN_MS)
+page._contentTransitionTimer = timer
 }
 
 function _cancelContentSwitchTransition(page) {
@@ -54,11 +58,13 @@ function _armSwitchWatchdog(page, ms, { QUESTION_SWITCH_WATCHDOG_MS }) {
 page._clearSwitchWatchdog()
 var duration = Number(ms) > 0 ? Number(ms) : QUESTION_SWITCH_WATCHDOG_MS
 var self = page
-page._switchWatchdogTimer = setTimeout(function() {
+const timer = setTimeout(function() {
+if (self._switchWatchdogTimer !== timer) return
 self._switchWatchdogTimer = null
 console.warn('[wrong-detail] 切题锁看门狗触发，强制复位')
 self._forceResetSwitchLock()
 }, duration)
+page._switchWatchdogTimer = timer
 }
 
 function _clearSwitchWatchdog(page) {

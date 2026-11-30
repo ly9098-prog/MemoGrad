@@ -60,7 +60,7 @@ test('deliberate blind choices show green correct / red selected wrong without h
     assert.deepEqual(q, before)
     setQuestion(f, question(2))
     assert.equal(f.c.data.prompt._optionList[0].feedback, undefined)
-    assert.equal(f.c.data.feedbackText, '')
+    assert.equal(Object.hasOwn(f.c.data, 'feedbackText'), false)
   }
 })
 
@@ -100,6 +100,20 @@ test('blind prompt strips answer, history, recommendation and option correctness
   assert.equal(prompt._renderModel, original._renderModel, 'code/math/table render model is preserved')
   assert.deepEqual(prompt.content.image_url, ['/stem.png'])
   assert.equal(original._optionList[0]._isCorrect, true, 'review data is not mutated')
+})
+
+test('blank feedback preserves whole option keys and reuses slot normalization', () => {
+  const q = question()
+  q.question_type = 'multi_blank_multiple_choice'
+  q._optionList = []
+  q._blankOptionGroups = [{ id: '①', options: ['I', 'II', 'VII', 'Ⅲ'].map(key => ({ key, _text: key })) }]
+  for (const answer of [{ '①': 'VII,Ⅲ' }, { '①': ['VII', 'Ⅲ'] }, '①:VII,Ⅲ']) {
+    q.answer = answer
+    const prompt = buildPrompt(q)
+    const feedback = choiceFeedback(q, prompt, 'I', '①')
+    assert.deepEqual(feedback.prompt._blankOptionGroups[0].options.map(o => o.feedback), ['wrong', '', 'correct', 'correct'])
+    assert.equal(prompt._blankOptionGroups[0].options[0].feedback, undefined)
+  }
 })
 
 test('multi-blank, image and math options remain visible without answer hints', () => {
@@ -233,12 +247,14 @@ test('list mode persists per owner, restores on show and resets across account s
   assert.equal(f.c.getMode(), 'read')
 })
 
-test('wrong-book detail route carries chosen mode and keeps the visible navigation queue', () => {
+test('wrong-book detail route carries chosen mode and the full category queue', async () => {
   for (const mode of ['read', 'blind']) {
     const calls = [], ids = [7, 8]
-    navigation._navigateToDetail({ data: { activeView: 'task' }, _getVisibleIds: () => ids.slice(),
-      selectComponent: () => ({ getMode: () => mode }) }, 8, { getPlatform: () => ({
-      setStorageSync: (_, value) => calls.push(value), navigateTo: value => calls.push(value),
+    const page = { _alive: true, data: { activeView: 'task' }, _syncDateFilter() {}, _filterParams: () => ({}),
+      setData(patch) { Object.assign(this.data, patch) },
+      selectComponent: name => name === '#wrongBookMode' ? { getMode: () => mode } : { getNavigationGroup: () => 'recent_added' } }
+    await navigation._navigateToDetail(page, 8, { requestClient: { get: async () => ({ ids }) }, getPlatform: () => ({
+      setStorageSync: (_, value) => calls.push(value), navigateTo: value => { calls.push(value); value.success() },
     }) })
     assert.deepEqual(calls[0].ids, [7, 8])
     assert.match(calls[1].url, new RegExp('idx=1&source=wrong-book&mode=' + mode + '$'))
@@ -331,6 +347,8 @@ if (process.argv[2]) {
       assert.equal(nodes(tree).some(node => node.tag === 'wx-quiz-runner'), false)
       assert.equal(byClass(tree, 'blind-option').length, 2)
       assert.equal(byClass(tree, 'blind-answer').length, 0)
+      assert.equal(byClass(tree, 'blind-card-header').length, 0, 'subject and sequence belong in navigation')
+      assert.equal(byClass(tree, 'blind-main-card').length, 1, 'main flip shell owns its stacking context')
       if (model.mode === 'CODE') assert.equal(byClass(tree, 'runner-code-line').length, 2)
       if (model.mode === 'MIXED') assert.equal(byClass(tree, 'runner-code-line').length, 1)
       if (model.mode === 'SEGMENTS') assert.equal(nodes(tree).some(node => node.tag === 'wx-math-question'), true)
@@ -340,16 +358,28 @@ if (process.argv[2]) {
       assert.equal(nodes(back).some(node => node.tag === 'wx-slot'), true, 'review content mounts only after reveal')
     }
     const f = component('wrong-blind-card'), q = question()
+    f.c.data.totalCount = 4
     q.question_type = 'multi_blank_choice'; q.answer = { 1: 'A', 2: 'B' }
     q._optionList = []; q._blankOptionGroups = [1, 2].map(id => ({ id, options: [{ key: 'A', _text: '甲' }, { key: 'B', _text: '乙' }] }))
     setQuestion(f, q)
     const before = byClass(render('subpackages/study/components/wrong-blind-card/index.wxml', f.c.data), 'blind-option')
+    assert.equal(byClass(render('subpackages/study/components/wrong-blind-card/index.wxml', f.c.data), 'blind-peek').length, 2)
     assert.deepEqual(before.map(n => n.attr['data-group']), [1, 1, 2, 2], 'nested templates keep the outer blank id')
     f.c.chooseOption({ currentTarget: { dataset: { key: before[0].attr['data-key'], group: before[0].attr['data-group'] } } })
     const chosen = render('subpackages/study/components/wrong-blind-card/index.wxml', f.c.data)
     assert.equal(byClass(chosen, 'is-correct').length, 1)
     assert.equal(byClass(chosen, 'is-wrong').length, 0)
     assert.equal(byClass(chosen, 'blind-option')[0].attr.ariaDisabled, true)
+    const textContent = node => typeof node === 'string' ? node : (node && node.children || []).map(textContent).join('')
+    const visibleText = textContent(chosen)
+    assert.match(visibleText, /甲/)
+    assert.doesNotMatch(visibleText, /正确答案|本次选择错误|已标出正确答案|不会[，,]?/)
+    assert.equal(byClass(chosen, 'blind-skip').length, 0)
+    assert.equal(byClass(byClass(chosen, 'recall-front')[0], 'blind-flip').length, 1, 'one explicit flip action remains on the front')
+    assert.match(byClass(chosen, 'blind-option')[0].attr.ariaLabel, /正确答案/, 'result remains available to screen readers')
+    f.c.data.contentTransitionClass = 'content-slide-out-left'
+    const outgoing = render('subpackages/study/components/wrong-blind-card/index.wxml', f.c.data)
+    assert.equal(byClass(outgoing, 'content-slide-out-left')[0], byClass(outgoing, 'blind-stage')[0], 'only the card deck receives the transition')
     const shell = render('components/recall-flip-card/index.wxml', { enabled: true, angle: 540 })
     assert.equal(byClass(shell, 'recall-stage')[0].attr.style, 'transform:rotateY(540deg);')
   })

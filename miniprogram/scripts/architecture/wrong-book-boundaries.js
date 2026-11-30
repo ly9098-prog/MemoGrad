@@ -64,7 +64,7 @@ const LIFECYCLE_DELEGATES = {
   "onUnload": "onUnload() {\nreturn lifecycle.onUnload(this)\n}",
   "_checkExportCapability": "async _checkExportCapability() {\nreturn navigationFlow._checkExportCapability(this, { settings: config, exportClient: exportApi })\n}",
   "goBack": "goBack() {\nreturn navigationFlow.goBack({ getPlatform: () => wx })\n}",
-  "_navigateToDetail": "_navigateToDetail(id) {\nreturn navigationFlow._navigateToDetail(this, id, { getPlatform: () => wx })\n}",
+  "_navigateToDetail": "_navigateToDetail(id) {\nreturn navigationFlow._navigateToDetail(this, id, { getPlatform: () => wx, requestClient: api })\n}",
   "onExportSelected": "onExportSelected() {\nreturn navigationFlow.onExportSelected(this, { getPlatform: () => wx, getApplication: () => getApp() })\n}",
   "onViewExportRecords": "onViewExportRecords() {\nreturn navigationFlow.onViewExportRecords({ getPlatform: () => wx })\n}",
   "goDetail": "goDetail(e) {\nreturn navigationFlow.goDetail(this, e)\n}",

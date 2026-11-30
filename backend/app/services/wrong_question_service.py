@@ -1043,28 +1043,6 @@ async def _task_flow_preview_lists(
     }
 
 
-def _task_flow_bucket(item: dict, today_end, fourteen_days_ago) -> str:
-    """Priority-deduplicated bucket key for one wrong-book list item."""
-
-    if (
-        item["next_review_at"]
-        and item["next_review_at"] <= today_end
-        and not item["is_mastered"]
-    ):
-        return "today_due"
-    if item["wrong_count"] >= _TASK_FLOW_HIGH_FREQUENCY_MIN and not item["is_mastered"]:
-        return "high_frequency"
-    if (
-        item["created_at"]
-        and item["created_at"] >= fourteen_days_ago
-        and not item["is_mastered"]
-    ):
-        return "recent_added"
-    if not item["is_mastered"]:
-        return "to_consolidate"
-    return "mastered"
-
-
 def _task_flow_groups(
     counts: dict[str, int],
     previews: dict[str, list[dict]],
@@ -1089,6 +1067,40 @@ def _task_flow_summary(aggregate: dict) -> dict:
         "high_frequency_count": int(aggregate["high_frequency_count"]),
         "today_due_count": int(aggregate["today_due_count"]),
     }
+
+
+async def get_navigation_ids(
+    db: AsyncSession,
+    user_id: int,
+    group: str = "all",
+    subject_id: int | None = None,
+    error_type: str | None = None,
+    topic: str | None = None,
+    allowed_subject_ids: set[int] | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+) -> dict:
+    """Snapshot the full filtered queue without hydrating question content."""
+    if group not in {"all", "high_frequency", "recent_added", "mastered", "rest"}:
+        raise ValueError("Unknown wrong-book navigation group")
+    conditions = _wrong_book_conditions(user_id, allowed_subject_ids)
+    conditions.extend(_wrong_list_optional_conditions(error_type, date_from, date_to))
+    scope = _task_flow_scope_query(conditions)
+    if subject_id:
+        scope = await _apply_wrong_subject_scope(db, scope, subject_id)
+    if topic:
+        scope = _apply_wrong_topic_scope(scope, topic)
+    if group != "all":
+        _, today_end = shanghai_today_boundaries()
+        recent_since = utcnow() - timedelta(days=_TASK_FLOW_RECENT_DAYS)
+        keys = ("today_due", "to_consolidate") if group == "rest" else (group,)
+        scope = scope.where(or_(*[
+            _task_flow_group_condition(key, today_end, recent_since) for key in keys
+        ]))
+    rows = scope.subquery()
+    query = select(rows.c.wq_id).order_by(rows.c.updated_at.desc(), rows.c.wq_id.desc())
+    ids = [int(value) for value in (await db.execute(query)).scalars().all()]
+    return {"ids": ids, "total": len(ids)}
 
 
 async def get_task_flow(
