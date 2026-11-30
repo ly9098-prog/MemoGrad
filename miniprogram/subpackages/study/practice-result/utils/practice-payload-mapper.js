@@ -1,34 +1,30 @@
+const { readPayloadArrays, readDuration } = require('./payload-readers')
 // Pure mapper for applyPracticePayload. Extracted from
 // subpackages/study/practice-result/index.js to keep the page a thin delegate.
-// All helpers are injected as ports so the mapper has no page state.
+// Shared payload readers normalize transport aliases; domain helpers use ports.
 function mapPracticePayload(payload, ports) {
   const source = extractSource(payload)
   const embeddedKnowledgeSession = source.knowledge_session || source.knowledgeSession || null
-  const results = pickArray(source, ['results', 'submitResults', 'resultList'])
-  const questions = pickArray(source, ['questions', 'questionList'])
-  const answers = pickArray(source, ['answers', 'answerList'])
+  const { results, questions, answers } = readPayloadArrays(source)
   const resultMap = buildIdMap(results)
   const answerMap = buildIdMap(answers)
   const reviewItems = buildReviewItems(source, results, questions, resultMap, answerMap, ports)
   const counts = resolveCounts(source, reviewItems, ports)
   const accuracyPct = computeAccuracy(source, counts, ports)
-  const usedTime = computeUsedTime(source, answers)
+  const usedTime = readDuration(source)
   const subjectName = computeSubjectName(source, questions)
-  const growthGain = Number(source.growthGain ?? source.expGain ?? source.exp_gain ?? source.expAdded ?? 0) || 0
   const embeddedGrowth = ports.normalizeGrowthProfile(
     source.growth || source.growth_profile || source.growthProfile ||
     (source.stats && source.stats.growth) || null
   )
   const wrongReviewItems = reviewItems.filter(item => item.status === 'wrong')
-  const localErrorDistribution = ports.buildLocalErrorDistribution(wrongReviewItems)
-  const resultTip = ports.getResultTip(accuracyPct, counts.wrongCount, counts.skippedCount, counts.partialCount, counts.totalCount)
   const knowledge = resolveKnowledge(source, embeddedKnowledgeSession, counts, ports)
   return {
     source, reviewItems, counts, accuracyPct, usedTime, subjectName,
-    growthGain, embeddedGrowth, wrongReviewItems, localErrorDistribution,
-    resultTip, knowledge,
+    embeddedGrowth, wrongReviewItems, knowledge,
     isReviewResult: source._source === 'review_today' || source.source === 'review_today',
     reviewSessionOnly: [true, 1, '1'].includes(source.review_session_only ?? source.reviewSessionOnly),
+    reviewRemainingCount: Math.max(0, Number(source.review_remaining_count) || 0),
   }
 }
 
@@ -36,13 +32,6 @@ function extractSource(payload) {
   return payload && payload.data && !payload.results && typeof payload.data === 'object'
     ? payload.data
     : (payload || {})
-}
-
-function pickArray(source, keys) {
-  for (const key of keys) {
-    if (Array.isArray(source[key])) return source[key]
-  }
-  return []
 }
 
 function buildIdMap(arr) {
@@ -82,14 +71,6 @@ function computeAccuracy(source, counts, ports) {
     : (counts.answeredTotal ? Math.round(counts.correctCount / counts.answeredTotal * 100) : 0)
 }
 
-function computeUsedTime(source, answers) {
-  return (
-    source.used_time ?? source.usedTime ?? source.duration ??
-    source.durationSec ?? source.elapsed ??
-    answers.reduce((sum, item) => sum + (Number(item.used_time ?? item.usedTime) || 0), 0)
-  )
-}
-
 function computeSubjectName(source, questions) {
   return (
     source.subjectName || source.subject_name || source.subject ||
@@ -118,21 +99,19 @@ function resolveKnowledge(source, embeddedKnowledgeSession, counts, ports) {
   }
 }
 
-function buildPracticeDataPatch(mapped, ports) {
-  const { counts, accuracyPct, usedTime, subjectName, growthGain,
-    embeddedGrowth, reviewItems, wrongReviewItems, localErrorDistribution, resultTip } = mapped
+function buildPracticeDataPatch(mapped) {
+  const { counts, accuracyPct, usedTime, subjectName,
+    embeddedGrowth, reviewItems, wrongReviewItems } = mapped
   return {
     isReviewResult: mapped.isReviewResult, reviewSessionOnly: mapped.reviewSessionOnly, subjectName,
+    reviewRemainingCount: mapped.isReviewResult ? mapped.reviewRemainingCount : 0,
     correctCount: counts.correctCount,
     wrongCount: counts.wrongCount,
     skippedCount: counts.skippedCount,
     partialCount: counts.partialCount,
     totalCount: counts.totalCount,
     accuracyPct,
-    accuracyDotDeg: Math.round(accuracyPct * 3.6 - 90),
-    durationText: ports.formatDuration(usedTime),
-    resultTip,
-    growthGain,
+    durationSeconds: usedTime,
     ...(embeddedGrowth ? {
       growth: embeddedGrowth,
       growthAvailable: true,
@@ -140,16 +119,12 @@ function buildPracticeDataPatch(mapped, ports) {
     } : {}),
     reviewItems,
     filteredReviewItems: reviewItems,
-    questionListHeightRpx: ports.getQuestionListHeightRpx(reviewItems.length),
     wrongReviewItems,
     batchDiagnosisMode: false,
     batchSelectedMap: {},
     batchSelectedCount: 0,
     batchSelectableCount: wrongReviewItems.filter(item => Number(item.wrongQuestionId) > 0).length,
     batchDiagnosisSaving: false,
-    errorDistribution: localErrorDistribution,
-    errorDonutGradient: ports.buildErrorDonutGradient(localErrorDistribution),
-    errorDonutSvg: ports.buildErrorDonutSvg(localErrorDistribution),
   }
 }
 
@@ -176,7 +151,7 @@ function applyPracticePayloadOrchestration(payload, ports, pageState) {
   pageState.setSessionPayload(mapped.source)
   maybeRecordKnowledgeSync(mapped, ports)
   if (!pageState.isPageAlive()) return
-  pageState.setData(buildPracticeDataPatch(mapped, ports))
+  pageState.setData(buildPracticeDataPatch(mapped))
   if (pageState.isResultVisible()) pageState.refreshWrongDiagnoses()
 }
 

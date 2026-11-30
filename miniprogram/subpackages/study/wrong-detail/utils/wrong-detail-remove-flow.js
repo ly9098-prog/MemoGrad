@@ -1,4 +1,5 @@
 function openMoreMenu(page) {
+if (page.data.questionPreview) return
 page.setData({ moreMenuVisible: true })
 }
 
@@ -7,6 +8,7 @@ page.setData({ moreMenuVisible: false })
 }
 
 function openRemoveConfirm(page) {
+if (page.data.questionPreview) return
 page.setData({ moreMenuVisible: false, removeConfirmVisible: true })
 }
 
@@ -16,6 +18,7 @@ page.setData({ removeConfirmVisible: false })
 }
 
 async function removeFromWrongBook(page, deps) {
+if (page.data.questionPreview) return
 const wqId = page._currentWqId || (page.data.wq && page.data.wq.id)
 if (!wqId || page.data.removeSubmitting) return
 page._clearMasterUndo()

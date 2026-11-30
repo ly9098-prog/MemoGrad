@@ -20,161 +20,79 @@
 </view>
 </view>
 <view class="setup route-enter-task" wx:if="{{entryResolved && !started && !launchingPreset}}">
-<premium-nav title="刷题" variant="mint" fixed="{{false}}" bind:back="goBack" />
-<scroll-view class="setup-scroll" scroll-y enhanced show-scrollbar="{{true}}" bounces="{{false}}">
+<premium-nav title="刷题" variant="forest" fixed="{{false}}" bind:back="goBack" />
+<scroll-view class="setup-scroll" scroll-y enhanced show-scrollbar="{{false}}" bounces="{{false}}">
 <view class="setup-error-card" wx:if="{{errorText}}">
 <image class="setup-error-icon" src="/assets/icons/mobile-controls/circle-exclamation-point.svg" mode="aspectFit" aria-hidden="true" />
 <text class="setup-error-text">{{errorText}}</text>
 <button class="setup-error-retry" bindtap="startPractice">{{guestMode ? '重新加载科目' : '重试'}}</button>
 </view>
-<view class="setup-content" wx:if="{{!errorText || selectedMode === 'sequential'}}">
+<view class="setup-content" style="min-height:calc(100vh - {{statusBarHeight + navBarHeight}}px);" wx:if="{{!errorText || selectedMode === 'sequential'}}">
 <view class="guest-notice" wx:if="{{guestNotice}}">{{guestNotice}}</view>
 <view class="practice-hero">
 <view class="hero-head">
-<view id="practice-subject-trigger" class="hero-subject-action motion-press" bindtouchstart="{{press.start}}" bindtouchend="{{press.end}}" bindtouchcancel="{{press.end}}" hover-class="soft-pressed" bindtap="openSubjectSheet">
+<view id="practice-subject-trigger" class="hero-subject-action motion-press" aria-role="button" aria-label="{{'选择刷题科目，当前' + (selectedSubjectName || '未选择')}}" bindtouchstart="{{press.start}}" bindtouchend="{{press.end}}" bindtouchcancel="{{press.end}}" hover-class="soft-pressed" bindtap="openSubjectSheet">
+<image class="hero-book-icon" src="/assets/icons/practice/notebook-tabs.svg" mode="aspectFit" aria-hidden="true" />
 <text class="hero-subject">{{selectedSubjectName || '选择科目'}}</text>
-<view class="hero-subject-arrow"><image class="hero-chevron-image" src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" /></view>
+<image class="hero-subject-arrow" src="/assets/icons/mobile-controls/chevron-down.svg" mode="aspectFit" aria-hidden="true" />
 </view>
-<view class="hero-mode"><image src="/assets/icons/practice/{{selectedMode === 'sequential' ? 'list-ordered' : (selectedMode === 'smart' ? 'target' : 'shuffle')}}.svg" mode="aspectFit" aria-hidden="true" /><text>{{selectedModeLabel}}</text></view>
-</view>
-<view class="hero-metrics">
-<view class="hero-metric hero-metric-primary">
-<view class="hero-number-line">
-<text class="hero-number">{{selectedMode === 'sequential' ? '自动' : countDisplay}}</text>
-<text class="hero-number-unit" wx:if="{{selectedMode !== 'sequential'}}">题</text>
-</view>
-<text class="hero-metric-label">本组题量</text>
-</view>
-<view class="hero-metric-divider"></view>
-<view class="hero-metric">
-<view class="hero-number-line hero-number-line-small">
-<text class="hero-number hero-number-small">{{selectedMode === 'sequential' ? '—' : estimatedMinutes}}</text>
-<text class="hero-number-unit">分钟</text>
-</view>
-<text class="hero-metric-label">预计完成时间</text>
-</view>
-</view>
-<button
-          class="hero-start motion-press"
-          bindtouchstart="{{press.start}}" bindtouchend="{{press.end}}" bindtouchcancel="{{press.end}}" data-motion-disabled="{{!selectedSubjectId}}"
-          disabled="{{!selectedSubjectId}}"
-          hover-class="{{!selectedSubjectId ? 'none' : 'hero-start-pressed'}}"
-          bindtap="startPractice"
-        >
-<text>{{selectedSubjectId ? '开始本组练习' : '请先选择科目'}}</text>
-<view class="hero-start-arrow"><image class="hero-chevron-image" src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" /></view>
-</button>
-<view class="hero-config" hover-class="soft-pressed" bindtap="toggleSettings">
-<text class="hero-config-text">练习设置</text>
-<view class="hero-config-edit">
-<text>{{settingsExpanded ? '收起' : '调整'}}</text>
-<image class="config-chevron {{settingsExpanded ? 'up' : ''}}" src="/assets/icons/mobile-controls/chevron-down.svg" mode="aspectFit" aria-hidden="true" />
+<view class="recent-scroll" wx:if="{{!guestMode && recentSubjects.length > 0 && (recentSubjects.length > 1 || recentSubjects[0].subject_id !== selectedSubjectId)}}">
+<view class="recent-list">
+<view wx:for="{{recentSubjects}}" wx:key="subject_id" wx:if="{{item.subject_id !== selectedSubjectId && (index === 0 || (index === 1 && recentSubjects[0].subject_id === selectedSubjectId))}}" class="recent-card" aria-role="button" aria-label="{{'切换到最近科目，' + item.display_name}}" hover-class="soft-pressed" bindtap="chooseRecentSubject" data-subject-id="{{item.subject_id}}" data-subject-name="{{item.display_name}}" data-has-children="{{item.has_children}}">
+<text class="recent-label">最近:</text><text class="recent-name">{{item.display_name}}</text>
 </view>
 </view>
 </view>
-<view class="settings-panel" wx:if="{{settingsExpanded}}">
-<view class="panel-heading">
-<view>
-<text class="panel-title">练习设置</text>
 </view>
-<view class="panel-collapse" hover-class="soft-pressed" bindtap="toggleSettings">
-<text>收起</text><image class="panel-collapse-arrow up" src="/assets/icons/mobile-controls/chevron-down.svg" mode="aspectFit" aria-hidden="true" />
+<view class="setup-gauge" aria-label="{{selectedMode === 'sequential' ? '题量由章节诊断自动确定' : '本组' + count + '题，约' + estimatedMinutes + '分钟'}}">
+<image class="gauge-image" src="{{setupGaugeImage}}" mode="scaleToFill" aria-hidden="true" />
+<view wx:for="{{setupCountOptions}}" wx:key="count" class="gauge-stop {{selectedMode !== 'sequential' && count === item.count ? 'active' : ''}}" style="left:{{item.gaugeLeft}}%;top:{{item.gaugeTop}}%;" aria-role="button" aria-label="{{item.count + '题'}}" aria-pressed="{{selectedMode !== 'sequential' && count === item.count}}" aria-disabled="{{selectedMode === 'sequential'}}" bindtap="{{selectedMode === 'sequential' ? '' : 'setCount'}}" data-count="{{item.count}}"><text>{{item.count}}</text></view>
+<view class="gauge-readout">
+<view class="gauge-number-line"><text class="gauge-number {{selectedMode === 'sequential' ? 'gauge-number-auto' : ''}}">{{selectedMode === 'sequential' ? '自动' : count}}</text><text class="gauge-unit" wx:if="{{selectedMode !== 'sequential'}}">题</text></view>
+<text class="gauge-duration">{{selectedMode === 'sequential' ? '由章节诊断确定' : '约 ' + estimatedMinutes + ' 分钟'}}</text>
 </view>
 </view>
+</view>
+<view class="settings-panel">
+<view class="settings-fields">
 <view class="setting-block">
-<view class="setting-head">
-<text class="setting-title">练习模式</text>
-<text class="setting-desc">选择适合当前复习阶段的出题方式</text>
-</view>
+<view class="setting-head"><text class="setting-title">练习模式</text><text class="setting-desc">{{selectedMode === 'sequential' ? '按章节诊断推进' : (selectedMode === 'smart' ? '薄弱知识点优先巩固' : '综合查漏，全面检验')}}</text></view>
 <view class="mode-row">
-<!-- (5) Plain-text choices can safely use the shared staggered rise. -->
-<view class="mode-card motion-list-item {{selectedMode==='random' ? 'active' : ''}}" hover-class="option-pressed" bindtap="chooseMode" data-mode="random">
-<image class="mode-icon-image" src="/assets/icons/practice/shuffle.svg" mode="aspectFit" aria-hidden="true"></image>
-<text class="mode-title">随机挑战</text>
-<text class="mode-desc">综合查漏</text>
-<view class="option-check" wx:if="{{selectedMode==='random'}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
+<view class="mode-card {{selectedMode === 'random' ? 'active' : ''}}" aria-role="button" aria-label="随机挑战，综合查漏" aria-pressed="{{selectedMode === 'random'}}" hover-class="option-pressed" bindtap="chooseMode" data-mode="random">
+<image class="mode-icon-image" src="/assets/icons/practice/shuffle.svg" mode="aspectFit" aria-hidden="true" /><text class="mode-title">随机挑战</text><text class="mode-desc">综合查漏</text>
+<view class="option-check" wx:if="{{selectedMode === 'random'}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
 </view>
-<view class="mode-card motion-list-item {{guestMode || selectedSubjectHasChildren ? 'mode-card-locked' : (selectedMode==='sequential' ? 'active' : '')}}" style="animation-delay:42ms;" hover-class="{{guestMode || selectedSubjectHasChildren ? '' : 'option-pressed'}}" bindtap="{{guestMode || selectedSubjectHasChildren ? '' : 'chooseMode'}}" data-mode="sequential" aria-disabled="{{guestMode || selectedSubjectHasChildren}}">
-<image class="mode-icon-image" src="/assets/icons/practice/list-ordered.svg" mode="aspectFit" aria-hidden="true"></image>
-<text class="mode-title">顺序推进</text>
-<text class="mode-desc">{{selectedSubjectHasChildren ? '请先选择单门学科' : '按章节诊断推进'}}</text>
+<view class="mode-card {{guestMode || selectedSubjectHasChildren ? 'mode-card-locked' : (selectedMode === 'sequential' ? 'active' : '')}}" aria-role="button" aria-label="{{selectedSubjectHasChildren ? '顺序推进，请先选择单门学科' : '顺序推进，按章节诊断推进'}}" aria-pressed="{{selectedMode === 'sequential'}}" aria-disabled="{{guestMode || selectedSubjectHasChildren}}" hover-class="{{guestMode || selectedSubjectHasChildren ? 'none' : 'option-pressed'}}" bindtap="{{guestMode || selectedSubjectHasChildren ? '' : 'chooseMode'}}" data-mode="sequential">
+<image class="mode-icon-image" src="/assets/icons/practice/list-ordered.svg" mode="aspectFit" aria-hidden="true" /><text class="mode-title">顺序推进</text><text class="mode-desc">{{selectedSubjectHasChildren ? '请先选择单门学科' : '按章节'}}</text>
 <image class="mode-lock" wx:if="{{guestMode || selectedSubjectHasChildren}}" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
-<view class="option-check" wx:if="{{!guestMode && !selectedSubjectHasChildren && selectedMode==='sequential'}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
+<view class="option-check" wx:if="{{!guestMode && !selectedSubjectHasChildren && selectedMode === 'sequential'}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
 </view>
-<view class="mode-card motion-list-item {{guestMode ? 'mode-card-locked' : (selectedMode==='smart' ? 'active' : '')}}" style="animation-delay:84ms;" hover-class="{{guestMode ? '' : 'option-pressed'}}" bindtap="{{guestMode ? '' : 'chooseMode'}}" data-mode="smart" aria-disabled="{{guestMode}}">
-<image class="mode-icon-image" src="/assets/icons/practice/target.svg" mode="aspectFit" aria-hidden="true"></image>
-<text class="mode-title">智能推荐</text>
-<text class="mode-desc">薄弱优先</text>
+<view class="mode-card {{guestMode ? 'mode-card-locked' : (selectedMode === 'smart' ? 'active' : '')}}" aria-role="button" aria-label="智能推荐，薄弱优先" aria-pressed="{{selectedMode === 'smart'}}" aria-disabled="{{guestMode}}" hover-class="{{guestMode ? 'none' : 'option-pressed'}}" bindtap="{{guestMode ? '' : 'chooseMode'}}" data-mode="smart">
+<image class="mode-icon-image" src="/assets/icons/practice/target.svg" mode="aspectFit" aria-hidden="true" /><text class="mode-title">智能推荐</text><text class="mode-desc">薄弱优先</text>
 <image class="mode-lock" wx:if="{{guestMode}}" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
-<view class="option-check" wx:if="{{!guestMode && selectedMode==='smart'}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
+<view class="option-check" wx:if="{{!guestMode && selectedMode === 'smart'}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
 </view>
 </view>
 <text class="guest-mode-note" wx:if="{{guestMode}}">顺序推进和智能推荐依赖个人练习数据，登录后可用。</text>
 </view>
 <view class="setting-block count-setting-block">
-<view class="setting-head">
-<text class="setting-title">题量选择</text>
-<text class="setting-desc">{{selectedMode === 'sequential' ? '由章节诊断自动确定' : '根据可用时间设定本组题量'}}</text>
+<view class="setting-head"><text class="setting-title">题量选择</text><text class="setting-desc">{{selectedMode === 'sequential' ? '由章节诊断自动确定' : '点击刻度或数字切换'}}</text></view>
+<view class="count-control {{selectedMode === 'sequential' ? 'count-row-disabled' : ''}}" aria-disabled="{{selectedMode === 'sequential'}}">
+<view class="count-ruler">
+<view class="ruler-ticks" aria-hidden="true"><view wx:for="{{setupRulerTicks}}" wx:key="index" class="ruler-tick {{item.major ? 'is-major' : (item.mid ? 'is-mid' : '')}}"></view></view>
+<view class="ruler-hit-areas"><view wx:for="{{setupCountOptions}}" wx:key="count" class="ruler-hit" aria-role="button" aria-label="{{'选择' + item.count + '题'}}" aria-disabled="{{selectedMode === 'sequential'}}" bindtap="{{selectedMode === 'sequential' ? '' : 'setCount'}}" data-count="{{item.count}}"></view></view>
+<view class="ruler-pin" wx:if="{{selectedMode !== 'sequential'}}" style="left:{{setupRulerLeft}}%;" aria-hidden="true"><view class="ruler-pin-dot"></view><view class="ruler-pin-stem"></view></view>
 </view>
-<view class="count-row {{selectedMode === 'sequential' ? 'count-row-disabled' : ''}}" aria-disabled="{{selectedMode === 'sequential'}}">
-<view class="count-btn {{selectedMode !== 'sequential' && count===5 ? 'active' : ''}}" hover-class="{{selectedMode === 'sequential' ? 'none' : 'option-pressed'}}" bindtap="{{selectedMode === 'sequential' ? '' : 'setCount'}}" aria-disabled="{{selectedMode === 'sequential'}}" data-count="5">
-<text class="count-main">5题</text><text class="count-time">约10分钟</text>
-<view class="option-check count-check" wx:if="{{selectedMode !== 'sequential' && count===5}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
-</view>
-<view class="count-btn {{selectedMode !== 'sequential' && count===10 ? 'active' : ''}}" hover-class="{{selectedMode === 'sequential' ? 'none' : 'option-pressed'}}" bindtap="{{selectedMode === 'sequential' ? '' : 'setCount'}}" aria-disabled="{{selectedMode === 'sequential'}}" data-count="10">
-<text class="count-main">10题</text><text class="count-time">约20分钟</text>
-<view class="option-check count-check" wx:if="{{selectedMode !== 'sequential' && count===10}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
-</view>
-<view class="count-btn {{selectedMode !== 'sequential' && count===20 ? 'active' : ''}}" hover-class="{{selectedMode === 'sequential' ? 'none' : 'option-pressed'}}" bindtap="{{selectedMode === 'sequential' ? '' : 'setCount'}}" aria-disabled="{{selectedMode === 'sequential'}}" data-count="20">
-<text class="count-main">20题</text><text class="count-time">约40分钟</text>
-<view class="option-check count-check" wx:if="{{selectedMode !== 'sequential' && count===20}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
-</view>
-<view class="count-btn {{selectedMode !== 'sequential' && count===30 ? 'active' : ''}}" hover-class="{{selectedMode === 'sequential' ? 'none' : 'option-pressed'}}" bindtap="{{selectedMode === 'sequential' ? '' : 'setCount'}}" aria-disabled="{{selectedMode === 'sequential'}}" data-count="30">
-<text class="count-main">30题</text><text class="count-time">约60分钟</text>
-<view class="option-check count-check" wx:if="{{selectedMode !== 'sequential' && count===30}}"><image class="setting-check-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" /></view>
+<view class="count-row">
+<view wx:for="{{setupCountOptions}}" wx:key="count" class="count-btn {{selectedMode !== 'sequential' && count === item.count ? 'active' : ''}}" aria-role="button" aria-label="{{item.count + '题，约' + item.minutes + '分钟'}}" aria-pressed="{{selectedMode !== 'sequential' && count === item.count}}" aria-disabled="{{selectedMode === 'sequential'}}" hover-class="{{selectedMode === 'sequential' ? 'none' : 'option-pressed'}}" bindtap="{{selectedMode === 'sequential' ? '' : 'setCount'}}" data-count="{{item.count}}"><text class="count-main">{{item.count}}题</text><text class="count-time">{{item.minutes}}分</text></view>
 </view>
 </view>
 </view>
 </view>
-<view class="recent-section" wx:if="{{!guestMode && recentSubjects && recentSubjects.length > 0}}">
-<view class="section-heading-row">
-<view>
-<text class="surface-title">最近使用科目</text>
+<view class="setup-actions">
+<button class="hero-start motion-press" bindtouchstart="{{press.start}}" bindtouchend="{{press.end}}" bindtouchcancel="{{press.end}}" data-motion-disabled="{{!selectedSubjectId}}" disabled="{{!selectedSubjectId}}" hover-class="{{!selectedSubjectId ? 'none' : 'hero-start-pressed'}}" bindtap="startPractice"><view class="hero-start-spacer" aria-hidden="true"></view><text>{{selectedSubjectId ? '开始本组练习' : '请先选择科目'}}</text><view class="hero-start-arrow"><image src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" /></view></button>
+<view class="reward-strip" wx:if="{{!guestMode && selectedSubjectId}}"><image class="reward-strip-icon" src="/assets/icons/practice/notebook-tabs.svg" mode="aspectFit" aria-hidden="true" /><text class="reward-strip-text">完成后查看本组复盘与成长反馈</text></view>
 </view>
-<view class="surface-action" hover-class="soft-pressed" bindtap="openSubjectSheet">
-<text>科目</text><image class="surface-action-arrow" src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" />
-</view>
-</view>
-<scroll-view scroll-x enhanced enable-flex bounces="{{false}}" show-scrollbar="{{false}}" class="recent-scroll">
-<view class="recent-list">
-<view
-              wx:for="{{recentSubjects}}"
-              wx:key="subject_id"
-              class="recent-card {{selectedSubjectId === item.subject_id ? 'active' : ''}}"
-              aria-role="button"
-              aria-label="{{item.display_name}}，{{selectedSubjectId === item.subject_id ? '当前科目' : '切换科目'}}"
-              aria-pressed="{{selectedSubjectId === item.subject_id}}"
-              hover-class="recent-card-pressed"
-              bindtap="chooseRecentSubject"
-              data-subject-id="{{item.subject_id}}"
-              data-subject-name="{{item.display_name}}"
-              data-has-children="{{item.has_children}}"
-            >
-<view class="recent-mark">
-<image wx:if="{{item.icon_src}}" class="recent-subject-icon" src="{{item.icon_src}}" mode="aspectFit" aria-hidden="true" />
-<text wx:else>{{item.mark}}</text>
-</view>
-<view class="recent-card-copy">
-<text class="recent-name">{{item.display_name}}</text>
-</view>
-
-</view>
-</view>
-</scroll-view>
-</view>
-<view class="reward-strip" wx:if="{{!guestMode && selectedSubjectId}}">
-<image class="reward-strip-icon" src="/assets/icons/practice/notebook-tabs.svg" mode="aspectFit" aria-hidden="true" />
-<text class="reward-strip-text">完成后查看本组复盘与成长反馈</text>
 </view>
 </view>
 </scroll-view>

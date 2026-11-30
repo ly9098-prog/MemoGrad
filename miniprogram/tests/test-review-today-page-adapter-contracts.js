@@ -49,7 +49,7 @@ const EXPECTED_PORTS = {
   RenderSafety: ['enterSafeMode', 'getRenderTraces', 'isDev', 'isSafeModeActive', 'setRenderTraces'],
   ReviewDraft: ['getCurrentDate', 'getCurrentQuestion', 'getDraftKey', 'getGroupQuestions', 'getPhase', 'getSession', 'now', 'readStorage', 'removeStorage', 'writeStorage'],
   OverviewVM: ['getBatchSizeOptions', 'getCurrentUserBatchSize', 'getDefaultBatchSize', 'isUserBatchSizeSelected'],
-  BatchSizeSheet: ['getBatchSizeOptions', 'getPendingBatchSize', 'getPhase', 'getReviewBatchSize', 'isContinuing', 'isStarting', 'markUserSelected', 'normalizeBatchSize', 'setData'],
+  BatchSizeSheet: ['getBatchSizeOptions', 'getPhase', 'isContinuing', 'isStarting', 'markUserSelected', 'setData'],
   OverviewLoad: ['adjustVmForActiveSession', 'applyOverviewToSession', 'buildOverviewVM', 'getOverview', 'isAutoStartPending', 'isPageAlive', 'isRequestCurrent', 'logError', 'nextRequestSeq', 'setAutoStartPending', 'setData', 'setOverviewLoading', 'startReview'],
   ReviewDaySync: ['applyOverviewWithDayReset', 'buildOverviewVM', 'getOverview', 'isPageAlive', 'isSameDay', 'logError', 'setData', 'setDateStr', 'showFailureToast', 'showSuccessToast'],
   OverviewSync: ['getPhase', 'getSession', 'getTodayDueCount'],
@@ -111,7 +111,6 @@ function recordingPage() {
       totalBatchCount: 1,
       currentBatchNo: 0,
       reviewBatchSize: 10,
-      pendingBatchSize: 10,
       resultDockVisible: true,
       isStarting: false,
       isContinuing: false,
@@ -231,6 +230,32 @@ test('completed review results mark home growth data for a fresh refresh', () =>
   }
   assert.equal(typeof app.globalData.homeGrowthRefreshAfterReview, 'number')
   assert.ok(app.globalData.homeGrowthRefreshAfterReview > 0)
+})
+
+test('group reports preserve the review page and failed navigation cannot trigger a continuation', () => {
+  const { page } = recordingPage()
+  const result = buildGroupSubmitResultPageCapabilities(page, deps())
+  const calls = []
+  const oldWx = global.wx
+  global.wx = {
+    navigateTo: options => calls.push(['push', options]),
+    redirectTo: options => calls.push(['replace', options]),
+    showToast: options => calls.push(['toast', options]),
+  }
+  try {
+    result.openResultUrl('/report', true)
+    assert.equal(calls[0][0], 'push')
+    assert.equal(page._reviewResultPending, true)
+    calls[0][1].fail()
+    assert.equal(page._reviewResultPending, false)
+    assert.equal(calls[1][0], 'toast')
+    result.openResultUrl('/final-report', false)
+    assert.equal(calls[2][0], 'replace')
+    calls[2][1].fail()
+    assert.equal(calls[3][0], 'push')
+  } finally {
+    global.wx = oldWx
+  }
 })
 
 test('nav-back exit confirm uses the shared dialog selector and degrades to a toast', async () => {

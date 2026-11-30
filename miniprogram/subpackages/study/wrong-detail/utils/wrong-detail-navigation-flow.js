@@ -5,7 +5,7 @@ const nextIds = oldIds.filter(id => String(id) !== String(wqId))
 if (nextIds.length === oldIds.length) return false
 if (page._wqCache) delete page._wqCache[wqId]
 try {
-writeNavigation({ ids: nextIds, ts: Date.now() })
+if (!page.data.questionPreview) writeNavigation({ ids: nextIds, ts: Date.now() })
 } catch (_) {}
 let nextCurrentIdx = nextIds.findIndex(id => String(id) === String(currentId))
 if (nextCurrentIdx < 0) nextCurrentIdx = 0
@@ -88,7 +88,7 @@ function _handleNavigateError(page, e, navigationSeq, { showToast }) {
       page._dropQuestionFromNavigation(page._pendingNavigationWqId)
       page._pendingNavigationWqId = null
       page.setData({ showSwitchMask: false, questionSwitching: false, aiRegenerating: false })
-      showToast({ title: '该错题已被移除，已更新题目列表', icon: 'none' })
+      showToast({ title: page.data.questionPreview ? '该题暂不可用，已更新题目列表' : '该错题已被移除，已更新题目列表', icon: 'none' })
       return
     }
     showToast({ title: '加载失败', icon: 'none' })

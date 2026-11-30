@@ -36,8 +36,8 @@ function createGroupSubmitResultController(options) {
         submittingGroup: false,
         resultDockVisible: true,
       })
-      if (outcome.view.todayRemainingCount <= 0 && !options.isGuestMode()) {
-        openPracticeResult(options)
+      if (!options.isGuestMode()) {
+        openPracticeResult(options, input, outcome.view.todayRemainingCount)
       }
       if (outcome.view.todayRemainingCount <= 0) options.showResultDockAndRefreshTimer()
       return outcome
@@ -45,23 +45,28 @@ function createGroupSubmitResultController(options) {
   }
 }
 
-function openPracticeResult(options) {
+function openPracticeResult(options, input, remainingCount) {
   const session = options.getSession()
+  const continueReview = remainingCount > 0
   const payload = buildReviewResultPayload({
-    groupResults: session.allGroupResults,
-    groupQuestions: session.allQuestions,
-    durationSec: Math.floor(Number(session.reviewTotalElapsedMs || 0) / 1000),
+    groupResults: continueReview ? input.groupResults : session.allGroupResults,
+    groupQuestions: continueReview ? input.groupQuestions : session.allQuestions,
+    durationSec: Math.floor(Number(
+      (continueReview ? session.timerElapsedMs : session.reviewTotalElapsedMs) || 0
+    ) / 1000),
     reviewSessionOnly: Number(session.completedBeforeSession || 0) > 0,
+    remainingCount,
   })
   try {
     options.writeResultCache(payload)
   } catch (storageError) {
+    options.showToast({ title: '结果暂存失败，可在当前页继续复习', icon: 'none' })
     return false
   }
   const resultUrl = buildReviewResultUrl(payload)
   if (!resultUrl) return false
   options.markHomeGrowthRefresh()
-  options.openResultUrl(resultUrl)
+  options.openResultUrl(resultUrl, continueReview)
   return true
 }
 

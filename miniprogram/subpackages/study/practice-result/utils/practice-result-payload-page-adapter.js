@@ -4,9 +4,6 @@
 const { resolveResultCounts } = require('./result-counts')
 const {
   normalizePercent,
-  formatDuration,
-  getQuestionListHeightRpx,
-  buildErrorDonutGradient,
 } = require('./format-helpers')
 const { normalizeGrowthProfile } = require('./growth-helpers')
 
@@ -22,20 +19,13 @@ function buildPracticePayloadPageState(page) {
 }
 
 function buildPracticePayloadPageCapabilities(page, deps) {
-  const { knowledgePracticeSync, buildErrorDonutSvg } = deps
+  const { knowledgePracticeSync } = deps
   return {
     buildReviewItem: (q, r, a, i) => page.buildReviewItem(q, r, a, i),
     normalizeReviewItem: (item, index) => page.normalizeReviewItem(item, index),
     resolveResultCounts: (source, reviewItems) => resolveResultCounts(source, reviewItems),
     normalizePercent,
-    formatDuration,
-    getQuestionListHeightRpx,
-    buildErrorDonutGradient,
-    buildErrorDonutSvg,
     normalizeGrowthProfile,
-    buildLocalErrorDistribution: items => page.buildLocalErrorDistribution(items),
-    getResultTip: (acc, wrong, skipped, partial, total) =>
-      page.getResultTip(acc, wrong, skipped, partial, total),
     getLaunchKnowledgePointId: () => page._launchKnowledgePointId,
     getLaunchSource: () => page._launchSource,
     getLaunchSubjectId: () => page._launchSubjectId,

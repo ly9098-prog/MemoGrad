@@ -107,7 +107,7 @@ test('paired drawer actions allow both native buttons to shrink inside the sheet
     ['subpackages/formulas/library/index.wxss', 'fl-filter-footer'],
     ['subpackages/study/review-today/review-today.wxss', 'decision-actions'],
     ['subpackages/study/wrong-detail/wrong-detail.wxss', 'decision-actions'],
-    ['subpackages/study/practice-result/index.wxss', 'review-dialog-footer-ai'],
+    ['subpackages/study/practice-result/result-reader.wxss', 'review-dialog-footer-ai'],
   ]
   for (const [file, selector] of pairs) {
     const rules = [...read(file).matchAll(new RegExp('\\.' + selector + '\\s*\\{([^}]*)\\}', 'g'))]
@@ -118,7 +118,7 @@ test('paired drawer actions allow both native buttons to shrink inside the sheet
 })
 
 test('AI teacher actions keep visible gutters', () => {
-  const teacherStyles = read('subpackages/study/practice-result/index.wxss')
+  const teacherStyles = read('subpackages/study/practice-result/result-reader.wxss')
   const footer = teacherStyles.match(/\.teacher-sheet-footer\s*\{([^}]*)\}/)
   assert.ok(footer)
   assert.match(footer[1], /gap:\s*32rpx/)

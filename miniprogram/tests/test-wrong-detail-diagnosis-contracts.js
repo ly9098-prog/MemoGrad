@@ -26,7 +26,79 @@ test('sheet builds primary and deduplicated secondary selection with defaults', 
       diagnosisPrimary: diagnosis && diagnosis.primaryType === 'misread' ? 'misread' : 'knowledge_gap',
       diagnosisSecondaryMap: diagnosis && diagnosis.primaryType === 'misread'
         ? { careless: true, memory_error: true } : {},
+      diagnosisTab: 'primary',
+      diagnosisFocusedType: diagnosis && diagnosis.primaryType === 'misread' ? 'misread' : 'knowledge_gap',
+      diagnosisSecondaryCount: diagnosis && diagnosis.primaryType === 'misread' ? 2 : 0,
     })
+  }
+})
+
+test('tabs keep the draft intact, track secondary count and reset when reopened', () => {
+  const { page } = setup()
+  page.openDiagnosisSheet()
+  page.selectDiagnosisPrimary(event('misread'))
+  page.selectDiagnosisPrimary({ currentTarget: { dataset: { tab: 'secondary' } } })
+  assert.equal(page.data.diagnosisTab, 'secondary')
+  page.toggleDiagnosisSecondary(event('memory_error'))
+  assert.equal(page.data.diagnosisPrimary, 'misread')
+  assert.equal(page.data.diagnosisFocusedType, 'memory_error')
+  assert.equal(page.data.diagnosisSecondaryCount, 1)
+  page.selectDiagnosisPrimary({ currentTarget: { dataset: { tab: 'primary' } } })
+  assert.equal(page.data.diagnosisFocusedType, 'misread')
+  page.selectDiagnosisPrimary(event('memory_error'))
+  assert.equal(page.data.diagnosisSecondaryCount, 0, 'new primary is removed from secondary choices')
+  page.closeDiagnosisSheet()
+  page.openDiagnosisSheet()
+  assert.equal(page.data.diagnosisTab, 'primary')
+  assert.equal(page.data.diagnosisPrimary, 'knowledge_gap', 'cancelled changes never replace the saved diagnosis')
+  assert.equal(page.data.diagnosisSecondaryCount, 0)
+})
+
+test('saving locks tabs and all diagnosis options until the request finishes', () => {
+  const { page, calls } = setup()
+  page.openDiagnosisSheet()
+  const before = plain(page.data)
+  calls.length = 0
+  page.data.diagnosisSaving = true
+  page.selectDiagnosisPrimary({ currentTarget: { dataset: { tab: 'secondary' } } })
+  page.selectDiagnosisPrimary(event('misread'))
+  page.toggleDiagnosisSecondary(event('careless'))
+  assert.deepEqual(calls, [])
+  assert.deepEqual(plain(page.data), { ...before, diagnosisSaving: true })
+})
+
+test('compiled sheet keeps eight options, tab selection, focused explanation and fixed actions', {
+  skip: !process.env.WRONG_DIAGNOSIS_WXML && 'set WRONG_DIAGNOSIS_WXML to the native compiler output',
+}, () => {
+  const fs = require('node:fs'), vm = require('node:vm')
+  const context = vm.createContext({ window: { __webview_engine_version__: 0.02 }, console })
+  vm.runInContext(fs.readFileSync(process.env.WRONG_DIAGNOSIS_WXML, 'utf8'), context)
+  const render = context.$gwx('subpackages/study/wrong-detail/wrong-detail.wxml')
+  const all = node => [node, ...(node.children || []).flatMap(child => child && typeof child === 'object' ? all(child) : [])]
+  const byClass = (tree, cls) => all(tree).filter(node => String(node.attr?.class || '').split(/\s+/).includes(cls))
+  const text = node => typeof node === 'object' ? (node.children || []).map(text).join('') : String(node)
+  for (const diagnosisTab of ['primary', 'secondary']) {
+    for (const diagnosisSaving of [false, true]) {
+      const tree = render({
+        diagnosisOptions: realDiagnosis.TAXONOMY.filter(item => item.type !== 'unknown'),
+        diagnosisPrimary: 'knowledge_gap', diagnosisTab, diagnosisSaving,
+        diagnosisSecondaryMap: { memory_error: true, careless: true },
+        diagnosisSecondaryCount: 2, diagnosisFocusedType: 'memory_error',
+      })
+      const options = byClass(tree, 'diagnosis-option')
+      assert.equal(options.length, 8)
+      assert.equal(byClass(tree, 'diagnosis-option-desc').length, 0)
+      assert.equal(byClass(tree, 'diagnosis-secondary-options').length, 0)
+      assert.equal(byClass(tree, 'diagnosis-tab').length, 2)
+      assert.equal(byClass(tree, 'diagnosis-explanation').length, 1)
+      assert.ok(text(byClass(tree, 'diagnosis-explanation')[0]).includes('定义、公式或固定结论记错/忘记'))
+      assert.equal(options.filter(node => node.attr.ariaPressed).length, diagnosisTab === 'primary' ? 1 : 2)
+      assert.equal(byClass(tree, 'is-locked').length, diagnosisTab === 'secondary' ? 1 : 0)
+      assert.ok(options.every(node => node.attr.bindtap === (diagnosisTab === 'secondary' ? 'toggleDiagnosisSecondary' : 'selectDiagnosisPrimary')))
+      for (const cls of ['diagnosis-save', 'diagnosis-cancel']) {
+        assert.equal(byClass(tree, cls)[0].attr.disabled, diagnosisSaving)
+      }
+    }
   }
 })
 

@@ -157,8 +157,8 @@ test('mastery action closes the more sheet before confirmation and requires blin
 const touch = (x, y, dataset = {}) => ({ touches: [{ clientX: x, clientY: y }], target: { dataset } })
 const release = (x, y) => ({ changedTouches: [{ clientX: x, clientY: y }], touches: [] })
 
-test('horizontal swipes navigate once in all panels and on either blind card face, respecting queue bounds', () => {
-  for (const state of [{ activeTab: 'review' }, { activeTab: 'question' }, { activeTab: 'ask' },
+test('original-question swipes navigate once and respect queue bounds, including either blind card face', () => {
+  for (const state of [{ activeTab: 'question' },
     { blind: true, revealed: false }, { blind: true, revealed: true }]) {
     const f = layout(); f.setQuestion({ id: 1 })
     Object.assign(f.c.data, { currentIndex: 1, totalCount: 3 }, state)
@@ -410,4 +410,61 @@ test('delayed setData callbacks cannot restore an obsolete tab scroll position',
   const count = f.scrolls.length
   callbacks.shift()()
   assert.equal(f.scrolls.length, count)
+})
+
+test('side tabs return to original only toward the center, without changing the question', () => {
+  for (const [tab, dx] of [['review', -100], ['ask', 100]]) {
+    const f = layout(); f.setQuestion({ id: 1 }); const c = f.c
+    Object.assign(c.data, { currentIndex: 0, totalCount: 1, activeTab: tab })
+    c.onSwipeStart(touch(200, 100)); c.onSwipeEnd(release(200 - dx, 100))
+    assert.equal(c.data.activeTab, tab, 'outward swipe must do nothing')
+    c.onSwipeStart(touch(200, 100)); c.onSwipeEnd(release(200 + dx, 100))
+    c.onSwipeEnd(release(200 + dx, 100))
+    assert.equal(c.data.activeTab, 'question')
+    assert.equal(c.data.currentIndex, 0)
+    assert.equal(c.events.length, 0, 'a tab swipe must never also navigate')
+    assert.equal(f.scrolls.at(-1).scrollTop, 0)
+  }
+})
+
+test('side-tab swipes reuse scroll restoration and ignore stale asynchronous commits', () => {
+  const pending = []
+  const f = layout({ createSelectorQuery() { const q = { selectViewport: () => q,
+    scrollOffset(cb) { pending.push(cb); return q }, exec() {} }; return q } })
+  const c = f.c; f.setQuestion({ id: 1 })
+  c.switchTab({ currentTarget: { dataset: { tab: 'review' } } }); pending.shift()({ scrollTop: 240 })
+  c.onSwipeStart(touch(200, 100)); c.onSwipeEnd(release(100, 100))
+  pending.shift()({ scrollTop: 420 })
+  assert.equal(c.data.activeTab, 'question')
+  assert.equal(f.scrolls.at(-1).scrollTop, 240)
+  c.switchTab({ currentTarget: { dataset: { tab: 'ask' } } }); pending.shift()({ scrollTop: 240 })
+  c.onSwipeStart(touch(100, 100)); c.onSwipeEnd(release(200, 100))
+  f.setQuestion({ id: 2 }); pending.shift()({ scrollTop: 800 })
+  assert.equal(c.data.activeTab, 'question')
+  assert.equal(c.events.length, 0)
+})
+
+if (process.argv[2]) test('native correct preview hides wrong-book operations and uses neutral analysis labels', () => {
+  const context = vm.createContext({ window: { __webview_engine_version__: .02 }, console })
+  vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), context)
+  const nodes = node => [node, ...(node.children || []).flatMap(child => child && typeof child === 'object' ? nodes(child) : [])]
+  const text = node => typeof node === 'object' ? (node.children || []).map(text).join('') : String(node || '')
+  const f = fixture(), renderPage = context.$gwx('subpackages/study/wrong-detail/wrong-detail.wxml')
+  const base = { ...f.page.data, loading: false, questionPreview: true, wq: { id: 24 },
+    aiAvailabilityEnabled: true, aiAvailabilityChecking: false, aiFromQuestionAnalysis: true,
+    aiCards: { mistakeDiagnosis: { raw: '推导', text: '依据选项计算' }, knowledgePatch: {}, reviewTask: {} } }
+  const page = nodes(renderPage(base))
+  const shell = page.find(node => node.tag === 'wx-wrong-detail-layout')
+  assert.equal(shell.attr.preview, true)
+  const review = shell.children.find(node => node.attr && node.attr.slot === 'review')
+  assert.match(text(review), /题目解析.*解题思路.*依据选项计算/)
+  assert.doesNotMatch(text(review), /错误诊断|重新生成|开始复盘/)
+  const l = layout(); l.setQuestion(base.wq); l.c.data.preview = true
+  const visible = nodes(context.$gwx('subpackages/study/components/wrong-detail-layout/index.wxml')(l.c.data))
+  assert.match(text(visible[0]), /已答对/)
+  assert.equal(visible.some(node => ['openDiagnosis', 'openMore'].includes((node.attr || {}).bindtap)), false)
+  l.c.openDiagnosis(); l.c.openMore(); assert.equal(l.c.events.length, 0)
+  const empty = nodes(renderPage({ ...base, aiCards: null, aiRequested: false }))
+  assert.match(text(empty[0]), /暂无题库解析/)
+  assert.equal(empty.some(node => (node.attr || {}).bindtap === 'onTapAiAnalysis'), false)
 })

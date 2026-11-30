@@ -6,9 +6,7 @@ buildRenderModel, resetRenderGuard, setRenderGuardPage,
 stripLeadingOptionLabel, toPlainInlineMathText, needsRichRender,
 textToHtml
 } = require('../utils/stem-render')
-const {
-isTrueFalseType,
-} = require('../utils/answer')
+const { isTrueFalseType } = require('../utils/answer')
 const adapter = require('../utils/question-runner-adapter')
 const { getSubjectName } = require('../utils/subject-meta')
 const { getChinaWallParts, getChinaDate } = require('../../../utils/china-time')
@@ -193,7 +191,6 @@ _dateStr: '',
 _groupProgressStyle: '',
 batchSizeOptions: [5, 10, 20, 30],
 showBatchSizeSheet: false,
-pendingBatchSize: 10,
 skeletonOptions: [1, 2, 3, 4],
 },
 _createReviewSession() {
@@ -324,6 +321,11 @@ this.loadTodayReviewOverview()
 onShow() {
 this._setDateStr()
 const phase = this.data.phase
+if (phase === 'group-result' && this._reviewResultPending) {
+this._reviewResultPending = false
+this.nextGroup()
+return
+}
 if (phase === 'overview' || phase === 'empty') {
 this.loadTodayReviewOverview()
 }
@@ -613,9 +615,6 @@ this._batchSizeSheetController().close()
 },
 selectPendingBatchSize(e) {
 this._batchSizeSheetController().selectPending(e)
-},
-confirmBatchSize() {
-this._batchSizeSheetController().confirm()
 },
 })
 if (typeof module !== 'undefined' && module.exports) {

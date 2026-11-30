@@ -1,4 +1,5 @@
 async function regenerateAiAnalysis(page, { _generationMarker, runWhenAvailable }) {
+if (page.data.questionPreview) return
     const wqId = page._currentWqId || (page.data.wq && page.data.wq.id)
     if (!wqId || page.data.aiLoading || page.data.aiRegenerating) return
     if (page.data.aiAvailabilityEnabled !== true) {

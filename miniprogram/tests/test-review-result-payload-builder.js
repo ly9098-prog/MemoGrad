@@ -93,6 +93,15 @@ test('marks results as session-only when review work was completed earlier today
   assert.ok(buildReviewResultUrl(payload).includes('&review_session_only=1'))
 })
 
+test('carries remaining tasks to the shared group result without claiming the day is complete', () => {
+  const payload = buildReviewResultPayload({
+    groupResults, groupQuestions, remainingCount: 12, now: 1, random: 0.5,
+  })
+  assert.equal(payload.review_remaining_count, 12)
+  assert.ok(buildReviewResultUrl(payload).includes('&review_remaining_count=12'))
+  assert.equal(buildReviewResultPayload({ groupResults, remainingCount: -2 }).review_remaining_count, 0)
+})
+
 test('uses enriched cumulative results when older group question payloads are unavailable', () => {
   const payload = buildReviewResultPayload({
     groupResults: [

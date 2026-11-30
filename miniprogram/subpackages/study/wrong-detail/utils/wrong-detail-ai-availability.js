@@ -14,7 +14,7 @@ function _checkingState() {
 }
 
 function _applyAvailability(page, state) {
-  if (!page._alive || page._aiAvailabilityPaused) return false
+  if (!page._alive || page._aiAvailabilityPaused || page._previewGuest) return false
   page._aiAvailabilitySeq = (page._aiAvailabilitySeq || 0) + 1
   _clearAiAvailabilityRetry(page)
   const value = state && typeof state === 'object' ? state : {}
@@ -54,7 +54,7 @@ function _availabilityCacheFresh(page) {
 }
 
 async function _refreshAiAvailability(page, { requestClient, force, silent } = {}) {
-  if (!page._alive || page._aiAvailabilityPaused) return false
+  if (!page._alive || page._aiAvailabilityPaused || page._previewGuest) return false
   if (!force && _availabilityCacheFresh(page) && !page.data.aiAvailabilityChecking) {
     _resumeAvailabilityRetry(page)
     return page.data.aiAvailabilityEnabled
@@ -176,6 +176,7 @@ function pauseAvailability(page) {
 
 function resumeAvailability(page) {
   page._aiAvailabilityPaused = false
+  if (page._previewGuest) { page.setData({ aiAvailabilityChecking: false, aiAvailabilityEnabled: false, aiAvailabilityMessage: '登录后可使用 AI 追问' }); return }
   if (page._alive && page.data.wq) return page._refreshAiAvailability({ silent: true })
 }
 

@@ -11,7 +11,7 @@ const teacherContent = 'components/ai-teacher-content/content.wxml'
 test('native result template paints one reader for review, teacher and guest states', t => {
   if (!fs.existsSync(compiler)) return t.skip('WeChat WXML compiler is unavailable')
   const file = 'subpackages/study/practice-result/index.wxml'
-  const compiled = spawnSync(compiler, [file, teacherContent], { cwd: root, encoding: 'utf8', timeout: 30000, maxBuffer: 4e6 })
+  const compiled = spawnSync(compiler, [file, teacherContent, 'subpackages/study/practice-result/report-content.wxml'], { cwd: root, encoding: 'utf8', timeout: 30000, maxBuffer: 4e6 })
   assert.equal(compiled.status, 0, compiled.stderr)
   const context = vm.createContext({ window: { __webview_engine_version__: .02 }, console })
   vm.runInContext(compiled.stdout, context)
@@ -65,7 +65,7 @@ test('both teacher pages render shared lessons without losing raw or presented k
   if (!fs.existsSync(compiler)) return t.skip('WeChat WXML compiler is unavailable')
   const files = ['subpackages/study/practice-result/index.wxml',
     'subpackages/study/wrong-detail/wrong-detail.wxml']
-  const compiled = spawnSync(compiler, [...files, teacherContent, 'components/ai-teacher-content/actions.wxml'],
+  const compiled = spawnSync(compiler, [...files, teacherContent, 'subpackages/study/practice-result/report-content.wxml', 'components/ai-teacher-content/actions.wxml'],
     { cwd: root, encoding: 'utf8', timeout: 30000, maxBuffer: 4e6 })
   assert.equal(compiled.status, 0, compiled.stderr)
   const context = vm.createContext({ window: { __webview_engine_version__: .02 }, console })

@@ -69,3 +69,56 @@ test('update merges extras', () => {
   assert.equal(state.patches[0].customField, 'value')
   assert.equal(state.patches[0].selectedModeLabel, '随机挑战')
 })
+
+test('count changes keep the gauge pointer, selectable stops and ruler aligned', () => {
+  const { controller, state } = createHarness()
+  let previousX = -Infinity
+  const view = {}
+  for (const [index, count] of [5, 10, 20, 30].entries()) {
+    state.data.count = count
+    controller.update()
+    const patch = state.patches.at(-1)
+    Object.assign(view, patch)
+    const svg = decodeURIComponent(patch.setupGaugeImage.split(',')[1])
+    const circle = svg.match(/<circle cx="([\d.]+)" cy="([\d.]+)"/)
+    assert.ok(circle, 'manual count has a visible pointer')
+    const [x, y] = circle.slice(1).map(Number)
+    assert.ok(Math.abs(Math.hypot(x - 150, y - 150) - 100) < 0.02, 'pointer stays on the arc')
+    assert.ok(x > previousX, 'larger counts advance the pointer from left to right')
+    previousX = x
+    assert.equal(patch.setupRulerLeft, 12.5 + 25 * index)
+    assert.equal(view.setupCountOptions[index].count, count)
+    assert.equal(view.setupCountOptions[index].minutes, patch.estimatedMinutes)
+    assert.equal(view.setupRulerTicks.length, 37)
+    assert.equal((svg.match(/<line /g) || []).length, 49)
+  }
+})
+
+test('answer progress updates do not resend setup diagrams over the native data bridge', () => {
+  const { controller, state } = createHarness()
+  controller.update()
+  state.data.answeredCount = 4
+  controller.update()
+  const patch = state.patches.at(-1)
+  assert.equal(patch.progressPercent, 40)
+  for (const key of ['setupGaugeImage', 'setupCountOptions', 'setupRulerTicks', 'setupRulerLeft']) {
+    assert.equal(Object.hasOwn(patch, key), false)
+  }
+})
+
+test('sequential gauge hides the manual pointer and restores it after mode changes', () => {
+  const { controller, state } = createHarness()
+  state.data.count = 30
+  controller.update()
+  const manualImage = state.patches.at(-1).setupGaugeImage
+  state.data.selectedMode = 'sequential'
+  controller.update()
+  const automaticSvg = decodeURIComponent(state.patches.at(-1).setupGaugeImage.split(',')[1])
+  assert.ok(!automaticSvg.includes('<circle'), 'automatic count must not imply the saved manual count')
+  assert.ok(!automaticSvg.includes('stroke-dashoffset'))
+  assert.equal(state.data.count, 30)
+  state.data.selectedMode = 'smart'
+  controller.update()
+  assert.equal(state.patches.at(-1).setupGaugeImage, manualImage)
+  assert.equal(state.patches.at(-1).setupRulerLeft, 87.5)
+})

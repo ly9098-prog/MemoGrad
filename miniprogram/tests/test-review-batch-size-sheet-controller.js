@@ -12,7 +12,6 @@ function createHarness(overrides = {}) {
     isStarting: false,
     isContinuing: false,
     reviewBatchSize: 10,
-    pendingBatchSize: 10,
     showBatchSizeSheet: false,
     userSelected: false,
     patches: [],
@@ -22,9 +21,7 @@ function createHarness(overrides = {}) {
     isStarting: () => state.isStarting,
     isContinuing: () => state.isContinuing,
     getReviewBatchSize: () => state.reviewBatchSize,
-    getPendingBatchSize: () => state.pendingBatchSize,
     getBatchSizeOptions: () => OPTIONS,
-    normalizeBatchSize: v => OPTIONS.includes(Number(v)) ? Number(v) : 10,
     markUserSelected: () => { state.userSelected = true },
     setData: patch => { state.patches.push(patch); Object.assign(state, patch) },
     ...overrides,
@@ -36,7 +33,6 @@ test('show opens sheet in overview phase', () => {
   const { controller, state } = createHarness()
   controller.show()
   assert.equal(state.showBatchSizeSheet, true)
-  assert.equal(state.pendingBatchSize, 10)
 })
 
 test('show is no-op outside overview phase', () => {
@@ -60,23 +56,17 @@ test('close hides sheet', () => {
   assert.equal(state.showBatchSizeSheet, false)
 })
 
-test('selectPending sets valid value', () => {
+test('selectPending applies valid value immediately and closes the sheet', () => {
   const { controller, state } = createHarness()
   controller.selectPending({ currentTarget: { dataset: { value: 20 } } })
-  assert.equal(state.pendingBatchSize, 20)
+  assert.equal(state.reviewBatchSize, 20)
+  assert.equal(state.showBatchSizeSheet, false)
+  assert.equal(state.userSelected, true)
 })
 
 test('selectPending ignores invalid value', () => {
   const { controller, state } = createHarness()
   controller.selectPending({ currentTarget: { dataset: { value: 7 } } })
-  assert.equal(state.pendingBatchSize, 10)
-})
-
-test('confirm applies pending size and marks user-selected', () => {
-  const { controller, state } = createHarness()
-  state.pendingBatchSize = 20
-  controller.confirm()
-  assert.equal(state.reviewBatchSize, 20)
-  assert.equal(state.showBatchSizeSheet, false)
-  assert.equal(state.userSelected, true)
+  assert.equal(state.reviewBatchSize, 10)
+  assert.equal(state.userSelected, false)
 })

@@ -27,6 +27,8 @@ function buildSubmitResultPayload(options) {
     total,
     subject_id: submission.selectedSubjectId,
     subject_name: submission.selectedSubjectName,
+    mode: submission.selectedMode || (submission.session && submission.session.mode),
+    include_children: submission.includeChildren === true,
     duration: Number(submission.duration) || 0,
     traceId: submitResult.trace_id || submission.traceId || options.traceId || '',
     results: storedResults,

@@ -42,13 +42,8 @@ function buildTrendSuccessPatch(options, list) {
     questions: Number(item.questions ?? item.answer_count ?? item.answered ?? 0) || 0,
   }))
   const trendSummary = computeTrendSummary(trendData)
-  const plot = options.buildTrendPlot(trendData)
   return {
     trendData,
-    trendPoints: plot.points,
-    trendSegments: plot.segments,
-    trendLastPoint: plot.lastPoint,
-    trendAreaStyle: plot.areaStyle,
     trendSummary,
     trendAvailable: true,
   }
@@ -69,10 +64,6 @@ function computeTrendSummary(trendData) {
 function buildTrendEmptyPatch(summary, available) {
   return {
     trendData: [],
-    trendPoints: [],
-    trendSegments: [],
-    trendLastPoint: null,
-    trendAreaStyle: '',
     trendSummary: summary,
     trendAvailable: available,
   }

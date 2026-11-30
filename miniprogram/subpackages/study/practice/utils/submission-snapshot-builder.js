@@ -20,6 +20,8 @@ function buildSubmissionSnapshot(options) {
     unanswered: options.unanswered,
     selectedSubjectId: options.selectedSubjectId,
     selectedSubjectName: options.selectedSubjectName,
+    includeChildren: options.includeChildren === true,
+    selectedMode: options.selectedMode || null,
     comboCount: options.comboCount,
     answerMap: Object.assign({}, options.answerMap),
     answeredFlags: Object.assign({}, options.answeredFlags),

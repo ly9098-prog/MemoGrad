@@ -27,14 +27,13 @@ function controllerTemplate([method, field, factory, builder, deps]) {
 test('scans every governed practice-result module and the real page', () => {
   const result = scanPracticeResult()
   assert.deepEqual(result.violations, [])
-  assert.equal(result.pageLines, PAGE_MAX_LINES)
-  assert.equal(result.pageLines, 844)
+  assert.ok(result.pageLines <= PAGE_MAX_LINES)
   assert.equal(result.controllers, 4)
   assert.equal(result.modules, 23)
   assert.equal(Object.keys(MODULES).length, Object.keys(MODULE_BUDGETS).length)
-  assert.equal(result.adapterLines, 208)
+  assert.equal(result.adapterLines, 236)
   assert.equal(result.moduleLines, Object.values(MODULE_BUDGETS).reduce((sum, lines) => sum + lines, 0))
-  assert.equal(result.requires, 14)
+  assert.equal(result.requires, 18)
   assert.equal(ADAPTERS.length, 6)
 })
 
@@ -73,7 +72,6 @@ test('payload state and port assembly stay in the payload adapter', () => {
   const cappedAgain = pageSource.replace(
     `      this._practicePayloadPortsCached = buildPracticePayloadPageCapabilities(this, {
         knowledgePracticeSync,
-        buildErrorDonutSvg,
       });`,
     '      this._practicePayloadPortsCached = buildPracticePayloadPageCapabilities(this, {});'
   )

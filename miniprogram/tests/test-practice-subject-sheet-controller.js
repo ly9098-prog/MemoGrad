@@ -536,31 +536,38 @@ test('compiled sheet retains circular/one-page behavior, enabled grids, draft co
 
   for (const selectedMode of ['random', 'sequential', 'smart']) {
     for (const count of [5, 10, 20, 30]) {
-      const settings = render({ ...base, subjectSheetVisible: false, settingsExpanded: true, selectedMode, count })
+      const computed = {}
+      require('../subpackages/study/practice/utils/computed-fields-controller').createComputedFieldsController({
+        getSelectedMode: () => selectedMode, getCount: () => count,
+        getTotalQuestions: () => 0, getAnsweredCount: () => 0,
+        setData: patch => Object.assign(computed, patch),
+      }).update()
+      const settings = render({ ...base, ...computed, subjectSheetVisible: false, selectedMode, count, selectedSubjectId: 71 })
       const marks = byClass(settings, 'setting-check-icon')
-      assert.equal(marks.length, selectedMode === 'sequential' ? 1 : 2, 'automatic count has no manual check')
+      assert.equal(marks.length, 1, 'only the active mode carries a check; count selection uses a pill and pointer')
       assert.ok(marks.every(mark => mark.attr.src === '/assets/icons/mobile-controls/check.svg'))
       const activeMode = byClass(settings, 'mode-card').find(card => card.attr.class.split(/\s+/).includes('active'))
       const activeCount = byClass(settings, 'count-btn').find(card => card.attr.class.split(/\s+/).includes('active'))
       assert.equal(activeMode.attr['data-mode'], selectedMode)
       if (selectedMode !== 'sequential') assert.equal(Number(activeCount.attr['data-count']), count)
       assert.equal(byClass(activeMode, 'setting-check-icon').length, 1)
-      if (selectedMode !== 'sequential') assert.equal(byClass(activeCount, 'setting-check-icon').length, 1)
+      assert.equal(byClass(settings, 'count-btn').length, 4)
+      assert.equal(byClass(settings, 'gauge-stop').length, 4)
+      assert.equal(byClass(settings, 'ruler-hit').length, 4)
       assert.equal(activeMode.attr.bindtap, 'chooseMode')
       if (selectedMode !== 'sequential') assert.equal(activeCount.attr.bindtap, 'setCount')
       else {
         assert.equal(activeCount, undefined)
-        for (const button of byClass(settings, 'count-btn')) {
+        for (const button of [...byClass(settings, 'count-btn'), ...byClass(settings, 'gauge-stop'), ...byClass(settings, 'ruler-hit')]) {
           assert.equal(button.attr.bindtap, '')
           assert.equal(button.attr.ariaDisabled, true)
         }
       }
-      assert.equal(byClass(settings, 'hero-chevron-image').length, 2,
-        'chapter mode starts from its diagnosis action instead of the generic hero button')
-      assert.ok(byClass(settings, 'hero-chevron-image').every(icon => icon.attr.src === '/assets/icons/mobile-controls/chevron-right.svg'))
-      assert.equal(byClass(settings, 'config-chevron')[0].attr.src, '/assets/icons/mobile-controls/chevron-down.svg')
-      assert.ok(byClass(settings, 'config-chevron')[0].attr.class.includes('up'))
-      assert.ok(byClass(settings, 'panel-collapse-arrow')[0].attr.class.includes('up'))
+      assert.equal(byClass(settings, 'ruler-pin').length, selectedMode === 'sequential' ? 0 : 1)
+      assert.equal(byClass(settings, 'gauge-number')[0].children.join(''), selectedMode === 'sequential' ? '自动' : String(count))
+      assert.equal(byClass(settings, 'hero-start')[0].attr.bindtap, 'startPractice', 'every mode retains the existing launch path')
+      assert.equal(byClass(settings, 'hero-subject-arrow')[0].attr.src, '/assets/icons/mobile-controls/chevron-down.svg')
+      assert.equal(byClass(settings, 'hero-config').length, 0, 'mode and count controls stay expanded')
     }
   }
   const guest = render({ ...base, subjectSheetVisible: false, settingsExpanded: true, guestMode: true, selectedMode: 'random', count: 5 })
@@ -569,7 +576,8 @@ test('compiled sheet retains circular/one-page behavior, enabled grids, draft co
   assert.ok(byClass(guest, 'mode-lock').every(icon => icon.attr.src === '/assets/icons/lock.svg'), 'existing guest lock images remain')
   const collapsed = render({ ...base, subjectSheetVisible: false, settingsExpanded: false })
   assert.equal(byClass(collapsed, 'panel-collapse-arrow').length, 0)
-  assert.ok(!byClass(collapsed, 'config-chevron')[0].attr.class.includes('up'))
+  assert.equal(byClass(collapsed, 'settings-panel').length, 1, 'legacy saved collapse state cannot hide the new controls')
+  assert.equal(byClass(collapsed, 'config-chevron').length, 0)
   const error = render({ ...base, subjectSheetVisible: false, errorText: '科目加载失败' })
   assert.equal(byClass(error, 'setup-error-icon')[0].attr.src, '/assets/icons/mobile-controls/circle-exclamation-point.svg')
   assert.equal(byClass(error, 'setup-error-retry')[0].attr.bindtap, 'startPractice')

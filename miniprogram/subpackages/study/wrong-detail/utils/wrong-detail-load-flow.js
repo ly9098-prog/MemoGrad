@@ -1,4 +1,4 @@
-async function loadData(page, wqId, { requestClient }) {
+async function loadData(page, wqId) {
     var loadSeq = ++page._aiRequestId
     page._resetAiLoadingState()
     page._aiResult = null
@@ -6,7 +6,7 @@ async function loadData(page, wqId, { requestClient }) {
     page._diagnosisRequestSeq++
     page._teacherRequestSeq++
     try {
-      const wq = await requestClient.get(`/wrong-questions/${wqId}`)
+      const wq = await page._fetchDetail(wqId)
       if (loadSeq !== page._aiRequestId || !page._alive) return
       if (!wq) throw new Error('not found')
       if (page._wqCache) page._wqCache[wqId] = { data: wq, ts: Date.now() }
@@ -69,9 +69,9 @@ function _buildLoadedDataFields(page, wq, currentQuestion, wrongQuestions, raw, 
       nextErrorAction: errorDiagnosis.buildNextAction(wq, errorDiagnosis.normalizeDiagnosis(wq.error_diagnosis)),
       diagnosisSyncing: false, teacherLoadingAction: '', teacherLastAction: '',
       teacherResult: null, teacherSheetVisible: false, teacherErrorText: '',
-      aiAvailabilityChecking: true, aiAvailabilityEnabled: false,
+      aiAvailabilityChecking: !page._previewGuest, aiAvailabilityEnabled: false,
       aiAvailabilityStatus: 'checking', aiAvailabilityReason: 'checking',
-      aiAvailabilityMessage: '正在检查 AI 服务',
+      aiAvailabilityMessage: page._previewGuest ? '登录后可使用 AI 追问' : '正在检查 AI 服务',
     }
   }
 
@@ -111,12 +111,12 @@ function _handleLoadDataError(page, e, loadSeq) {
     console.error('加载错题详情失败', e)
     page._aiResult = null
     page.setData({
-      loading: false, errorText: '错题不存在或已被移除', wq: null,
+      loading: false, errorText: page.data.questionPreview ? '题目暂不可用，请返回结果页重试' : '错题不存在或已被移除', wq: null,
       aiLoading: false, aiFallback: false,
     })
   }
 
-function _prefetchWrongQuestion(page, idx, { requestClient }) {
+function _prefetchWrongQuestion(page, idx) {
 if (idx < 0 || idx >= page.data.questionIds.length) return
 var wqId = page.data.questionIds[idx]
 if (!wqId) return
@@ -124,7 +124,7 @@ var cached = page._wqCache[wqId]
 if (cached && Date.now() - cached.ts < 300000) return
 var requestStartedAt = Date.now()
 var self = page
-requestClient.get(`/wrong-questions/${wqId}`).then(function(wq) {
+page._fetchDetail(wqId).then(function(wq) {
 if (!wq || !self._alive || !self._wqCache) return
 var latest = self._wqCache[wqId]
 if (latest && Number(latest.ts || 0) >= requestStartedAt) return
@@ -132,4 +132,18 @@ self._wqCache[wqId] = { data: wq, ts: Date.now() }
 }).catch(function() {})
 }
 
-module.exports = { loadData, _loadDataInitialPatch, _buildLoadedDataPatch, _buildLoadedDataFields, _applyPreferredAnalysisToData, _checkLoadedRenderInvariant, _handleLoadDataError, _prefetchWrongQuestion }
+function fetchDetail(page, id, client) {
+  if (!page.data.questionPreview) return client.get(`/wrong-questions/${id}`)
+  const snapshot = page._previewItems && page._previewItems.get(Number(id))
+  if (!snapshot) throw new Error('Question outside preview group')
+  const version = Number(snapshot.question_version_id) || 0
+  const request = page._previewGuest ? Promise.resolve(snapshot)
+    : client.get(`/questions/${id}/detail`, version > 0 ? { question_version_id: version } : {})
+  return request.then(question => {
+    if (!question || Number(question.id) !== Number(id)) throw new Error('Mismatched question')
+    return { ...question, id: Number(id), question_id: Number(id),
+      question_version_id: question.question_version_id || snapshot.question_version_id, wrong_answer: snapshot.wrong_answer }
+  })
+}
+
+module.exports = { fetchDetail, loadData, _loadDataInitialPatch, _buildLoadedDataPatch, _buildLoadedDataFields, _applyPreferredAnalysisToData, _checkLoadedRenderInvariant, _handleLoadDataError, _prefetchWrongQuestion }

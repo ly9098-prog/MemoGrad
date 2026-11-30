@@ -19,8 +19,8 @@ for (const importPath of ['../../../../styles/tokens.wxss', '../code-block/code-
 }
 assert.ok(setupCss.includes("@import '../../../styles/tokens.wxss'"), 'setup keeps icon primitives')
 assert.ok(setupCss.includes('.reward-strip'), 'live reward-strip styling is retained during source budget cleanup')
-const resultCss = read('subpackages/study/practice-result/index.wxss')
-for (const cls of ['compact-list-content-all', 'review-status-correct', 'review-answer-user-partial']) {
+const resultCss = read('subpackages/study/practice-result/report-content.wxss') + read('subpackages/study/practice-result/result-reader.wxss')
+for (const cls of ['report-question-wrong', 'review-status-correct', 'review-answer-user-partial']) {
   assert.ok(resultCss.includes('.' + cls), 'dynamic result status class is preserved: ' + cls)
 }
 
@@ -50,15 +50,13 @@ assert.ok(/\.runner-reference:not\(\.runner-compact\) \.runner-bottom-bar\s*\{[^
 assert.ok(theme.includes('env(safe-area-inset-bottom)'))
 assert.ok(/\.runner-reference \.runner-bottom-inner > \.runner-next,[\s\S]*?background:\s*linear-gradient\(110deg,\s*#32AF8B 0%,\s*#3A6F5B 100%\)/.test(theme), 'mint primary matches legacy selector specificity')
 assert.ok(!/(?:color|background(?:-color)?):[^;]*!important/.test(theme), 'palette overrides are scoped without forced colors')
-assert.ok(hasCss(setupCss, '.mode-card.active .mode-title, .count-btn.active .count-main { color: #23483C; }'))
-assert.ok(hasCss(setupCss, '.mode-card.active .mode-desc, .count-btn.active .count-time { color: #507568; }'))
-assert.ok(hasCss(setupCss, '.config-chevron.up,.panel-collapse-arrow.up { transform: rotate(180deg); }'), 'expanded settings rotate the official chevron up')
-assert.ok(setup.includes('<image class="panel-collapse-arrow up" src="/assets/icons/mobile-controls/chevron-down.svg"'), 'collapse uses the official chevron image')
+assert.ok(hasCss(setupCss, '.mode-card.active{border-color:#2E5E49;background:#EDF6F1}'))
+assert.ok(hasCss(setupCss, '.count-btn.active .count-main{background:#2E5E49;color:#FFFFFF}'))
+assert.ok(setup.includes('src="{{setupGaugeImage}}"'), 'count gauge uses the cached real setting diagram')
+assert.ok(setup.includes('wx:for="{{setupCountOptions}}"') && setup.includes('data-count="{{item.count}}"'))
+assert.ok(!setup.includes('panel-collapse-arrow'), 'reference settings remain visible')
 assert.ok(!setup.includes('line-icon'), 'practice page no longer uses CSS icon primitives')
-assert.ok(!/>(?:›|⌄|⌃|↝|≡|◎|✓)<\//.test(setup), 'setup controls do not substitute font glyphs for icons')
-assert.strictEqual((setup.match(/<image class="setting-check-icon" src="\/assets\/icons\/mobile-controls\/check.svg"/g) || []).length, 7,
-  'all three mode and four count marks use the official check image')
-assert.ok(hasCss(setupCss, '.hero-chevron-image { display: block; width: 16px; height: 16px; }'), 'hero image has explicit dimensions')
+assert.ok(!/>(?:›|⌄|⌃|↝|≡|◎|✓)<\//.test(setup), 'setup controls use official assets')
 assert.ok(hasCss(theme, 'left: 50%; top: 50%; width: 12rpx; height: 12rpx;'), 'runner component retains its existing chevron layout')
 for (const name of ['chevron-left', 'chevron-right', 'chevron-down', 'x', 'check', 'circle-exclamation-point']) {
   assert.ok(fs.existsSync(path.join(root, 'assets/icons/mobile-controls/' + name + '.svg')), 'official resource exists: ' + name)
@@ -142,7 +140,7 @@ assert.ok(review.includes('reviewNavigationHeight'), 'review viewport accounts f
 for (const icon of ['shuffle', 'list-ordered', 'target', 'clock', 'notebook-tabs']) {
   assert.ok(fs.existsSync(path.join(root, 'assets/icons/practice/' + icon + '.svg')))
 }
-assert.ok(setup.includes('hero-mode'), 'setup heading carries the selected practice mode')
+assert.ok(setup.includes('class="mode-row"') && setup.includes('data-mode="smart"'), 'setup keeps all practice modes visible')
 const confirmationCss = read('components/submit-confirm/submit-confirm.wxss')
 assert.ok(confirmationCss.includes('.sc-icon-line.icon-exclamation::before'), 'confirmation owns its component-scoped drawn icon primitives')
 assert.ok(/\.sc-theme-mint \.sc-card \.sc-top-accent\s*\{[^}]*#7ED8B5/.test(confirmationCss), 'mint accent matches legacy scenario specificity')

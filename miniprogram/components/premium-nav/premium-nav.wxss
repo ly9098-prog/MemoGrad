@@ -119,6 +119,12 @@
 .premium-nav-mint .premium-nav-back { background: #FFFFFF; border: 1rpx solid #D8EEE6; }
 .premium-nav-mint .premium-nav-caption { color: #507568; }
 
+/* Opt-in practice setup stage; the native WeChat capsule stays platform-owned. */
+.premium-nav-forest { background: #2E5E49; color: #FFFFFF; }
+.premium-nav-forest .premium-nav-back { width: 44px; height: 44px; margin-right: 0; }
+.premium-nav-forest .premium-nav-back-image { width: 36rpx; height: 36rpx; filter: brightness(0) invert(1); }
+.premium-nav-forest .premium-nav-title { font-size: 32rpx; font-weight: 600; letter-spacing: 0; }
+
 /* Mist variant belongs to the wrong-question analysis surface. */
 .premium-nav-mist { background: #E2F1E8; color: #16241D; }
 .premium-nav-mist .premium-nav-back { width: 44px; height: 44px; margin-right: 0; border: 1rpx solid #CBDFD3; background: #F3FAF6; box-sizing: border-box; }

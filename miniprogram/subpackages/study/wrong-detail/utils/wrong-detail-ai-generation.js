@@ -1,4 +1,5 @@
 async function loadAiAnalysis(page, wqId, { _generationMarker }) {
+if (page.data.questionPreview) return
     if (!wqId || page.data.aiLoading) return
     const baselineGeneratedAt = String(page._aiGenerationMarker || _generationMarker(page.data.wq) || '')
     const requestId = ++page._aiRequestId

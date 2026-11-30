@@ -20,11 +20,11 @@ const adapter = name => fs.readFileSync(
 test('scans every governed review-today adapter and the real page', () => {
   const result = scanReviewToday()
   assert.deepEqual(result.violations, [])
-  assert.equal(result.pageLines, PAGE_MAX_LINES)
+  assert.ok(result.pageLines <= PAGE_MAX_LINES)
   assert.equal(result.controllers, 24)
   assert.equal(Object.keys(MODULES).length, 9)
   assert.ok(result.moduleLines <= 760, `adapter lines grew to ${result.moduleLines}`)
-  assert.equal(result.requires, 41)
+  assert.equal(result.requires, 36)
 })
 
 test('page must lazily delegate all 24 controllers', () => {

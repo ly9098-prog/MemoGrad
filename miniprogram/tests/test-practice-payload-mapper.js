@@ -13,13 +13,7 @@ function ports(overrides = {}) {
     normalizeReviewItem: (item, i) => ({ ...item, index: i, status: item.status || 'wrong' }),
     resolveResultCounts: () => ({ correctCount: 2, wrongCount: 1, skippedCount: 0, partialCount: 0, totalCount: 3 }),
     normalizePercent: v => Math.round(Number(v) * 100),
-    formatDuration: () => '5:00',
-    getQuestionListHeightRpx: n => n * 100,
-    buildErrorDonutGradient: () => 'gradient',
-    buildErrorDonutSvg: () => '<svg/>',
     normalizeGrowthProfile: () => null,
-    buildLocalErrorDistribution: () => ({ items: [] }),
-    getResultTip: () => 'tip',
     getLaunchKnowledgePointId: () => 0,
     getLaunchSource: () => 'practice',
     getLaunchSubjectId: () => 0,
@@ -83,9 +77,8 @@ test('builds data patch with all expected fields', () => {
   assert.equal(patch.subjectName, '数学')
   assert.equal(patch.correctCount, 2)
   assert.equal(patch.accuracyPct, 67)
-  assert.equal(patch.durationText, '5:00')
+  assert.equal(patch.durationSeconds, 300)
   assert.equal(patch.batchDiagnosisMode, false)
-  assert.equal(patch.errorDonutSvg, '<svg/>')
   assert.ok(patch.reviewItems.length === 2)
 })
 
@@ -108,6 +101,15 @@ test('marks the shared result page as a review-day summary when requested', () =
     _source: 'review_today',
     review_session_only: '0',
   }, p).reviewSessionOnly, false)
+})
+
+test('shared review reports expose remaining tasks only for review sessions', () => {
+  const { ports: p } = ports()
+  const review = mapPracticePayload({ ...samplePayload(), _source: 'review_today', review_remaining_count: 7 }, p)
+  assert.equal(buildPracticeDataPatch(review, p).reviewRemainingCount, 7)
+  assert.equal(buildPracticeDataPatch(mapPracticePayload(samplePayload(), p), p).reviewRemainingCount, 0)
+  const practice = mapPracticePayload({ ...samplePayload(), review_remaining_count: 7 }, p)
+  assert.equal(buildPracticeDataPatch(practice, p).reviewRemainingCount, 0)
 })
 
 test('knowledge sync is recorded when launch conditions are met', () => {

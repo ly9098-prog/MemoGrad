@@ -720,7 +720,6 @@ jobs:
           node --test miniprogram/tests/test-exam-result-view.js
           node --test miniprogram/tests/test-exam-paper-list-page-wiring.js
           node --test miniprogram/tests/test-study-result-helper-boundaries.js
-          node --test miniprogram/tests/test-practice-result-tips.js
           node --test miniprogram/tests/test-practice-result-payload-readers.js
           node --test miniprogram/tests/test-practice-payload-mapper.js
           node --test miniprogram/tests/test-practice-result-cache-validation.js
@@ -728,7 +727,6 @@ jobs:
           node --test miniprogram/tests/test-practice-result-review-item-builder.js
           node --test miniprogram/tests/test-practice-result-format-helpers.js
           node --test miniprogram/tests/test-practice-result-growth-helpers.js
-          node --test miniprogram/tests/test-practice-result-trend-plot.js
           node --test miniprogram/tests/test-practice-result-module-boundaries.js
           node --test miniprogram/tests/test-practice-result-page-adapter-contracts.js
           node --test miniprogram/tests/test-wrong-book-module-boundaries.js
@@ -740,6 +738,8 @@ jobs:
           node --test miniprogram/tests/test-wrong-book-ai-state-contracts.js
           node --test miniprogram/tests/test-wrong-book-ai-request-contracts.js
           node --test miniprogram/tests/test-wrong-book-filter-contracts.js
+          node --test miniprogram/tests/test-wrong-detail-question-preview.js
+          node --test miniprogram/tests/test-wrong-detail-layout.js
           node --test miniprogram/tests/test-wrong-detail-module-boundaries.js
           node --test miniprogram/tests/test-wrong-detail-state-contracts.js
           node --test miniprogram/tests/test-wrong-detail-transition-contracts.js

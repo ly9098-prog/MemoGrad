@@ -180,6 +180,8 @@ App({
     if ((page.route === 'subpackages/study/practice/practice' ||
       page.route === 'subpackages/study/practice-result/index') &&
       String(page.options && page.options.guest) === '1') return
+    if (page.route === 'subpackages/study/wrong-detail/wrong-detail' &&
+      page.options && page.options.source === 'practice-result-correct' && String(page.options.guest) === '1') return
     if (require('./utils/login-gate').hasPromptedPage(page)) return
     this._guardedPage = page
     try {

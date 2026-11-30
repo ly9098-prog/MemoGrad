@@ -1,13 +1,10 @@
 const api = require('../../../utils/api');
 const { knowledgePracticeSync } = require('../../../utils/storage');
-const { getChinaDate } = require('../../../utils/china-time');
 const errorDiagnosis = require('../utils/error-diagnosis');
-const { buildLocalErrorDistribution: _buildLocalErrorDistribution, getResultTip: _getResultTip } = require('./utils/result-tips');
 const { hasDetailedPracticePayload: _hasDetailedPayload, readSummaryFromOptions: _readSummaryFromOptions } = require('./utils/payload-readers');
 const { isPayloadRequestValid: _isPayloadRequestValid, extractCreatedAtFromCacheKey } = require('./utils/cache-validation');
 const { buildReviewItem: _buildReviewItem, normalizeReviewItem: _normalizeReviewItem } = require('./utils/review-item-builder');
-const { getQuestionListHeightRpx: _getQuestionListHeightRpx, buildErrorDonutGradient: _buildErrorDonutGradient } = require('./utils/format-helpers');
-const { stripLevelPrefix: _stripLevelPrefix, growthFromTotalExp: _growthFromTotalExp, normalizeGrowthProfile: _normalizeGrowthProfile, growthFromOverview: _growthFromOverview } = require('./utils/growth-helpers');
+const { normalizeGrowthProfile: _normalizeGrowthProfile } = require('./utils/growth-helpers');
 const { buildRecoveredResultPayload: _buildRecoveredResultPayload } = require('./utils/recovered-payload-builder');
 const { normalizePracticeReturnRoute: _normalizePracticeReturnRoute, safeDecodeJson: _safeDecodeJson } = require('./utils/route-helpers');
 const aiTeacher408 = require('../../../utils/ai-teacher-408');
@@ -29,9 +26,9 @@ const { buildBatchDiagnosisPageCapabilities } = require('./utils/practice-result
 const { buildTrendLoadPageCapabilities } = require('./utils/practice-result-trend-page-adapter');
 const { buildReview408TeacherPageCapabilities } = require('./utils/practice-result-teacher-page-adapter');
 const { buildBackNavigationPageCapabilities } = require('./utils/practice-result-navigation-page-adapter');
-const { openResultWrongDetail } = require('./utils/practice-result-wrong-detail-page-adapter');
+const { openResultWrongDetail, openResultCorrectDetail } = require('./utils/practice-result-wrong-detail-page-adapter');
 const { readGuestResult } = require('../../../utils/launch-session-store');
-const ERROR_COLORS = ['#7ED8B5', '#55C89B', '#3DA880', '#2F8066', '#8BCDB8', '#B7EBD9'];
+const { createReportPageMethods } = require('./utils/report-page-methods');
 const RESULT_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const PRACTICE_PENDING_SUBMISSION_KEY_PREFIX = 'practice_pending_submission_v1';
 const PRACTICE_PENDING_SUBMISSION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -49,77 +46,21 @@ daily_boost: '',
 badges: []
 };
 function normalizePracticeReturnRoute(value) { return _normalizePracticeReturnRoute(value) }
-function getQuestionListHeightRpx(count) { return _getQuestionListHeightRpx(count) }
-function buildErrorDonutGradient(distribution) { return _buildErrorDonutGradient(distribution) }
-function getErrorDonutMetrics() {
-let windowWidth = 375;
-try {
-if (typeof wx !== 'undefined') {
-const info = wx.getWindowInfo ? wx.getWindowInfo() : null;
-if (info && Number(info.windowWidth) > 0) windowWidth = Number(info.windowWidth);
-}
-} catch (e) {}
-const size = Math.max(1, windowWidth * 210 / 750);
-const cx = size / 2;
-const cy = size / 2;
-const radius = Math.max(1, size / 2 - 8);
-const lineWidth = Math.max(13, radius * .25);
-const pathRadius = Math.max(1, radius - lineWidth / 2);
-return { size, cx, cy, radius, lineWidth, pathRadius };
-}
-function buildErrorDonutSvg(distribution) {
-const list = Array.isArray(distribution)
-? distribution.filter(item => Number(item && item.count) > 0)
-: [];
-const total = list.reduce((sum, item) => sum + Number(item.count || 0), 0);
-if (!total) return '';
-const { size, cx, cy, lineWidth, pathRadius } = getErrorDonutMetrics();
-const pointOnCircle = angle => ({
-x: cx + pathRadius * Math.cos(angle),
-y: cy + pathRadius * Math.sin(angle)
-});
-let start = -Math.PI / 2;
-const paths = list.map((item, index) => {
-const ratio = Number(item.count || 0) / total;
-const gap = Math.min(.035, ratio * .12);
-const segmentEnd = start + Math.PI * 2 * ratio;
-const drawStart = start + gap;
-const drawEnd = segmentEnd - gap;
-start = segmentEnd;
-if (drawEnd <= drawStart) return '';
-const p1 = pointOnCircle(drawStart);
-const p2 = pointOnCircle(drawEnd);
-const sweep = drawEnd - drawStart;
-const largeArc = sweep > Math.PI ? 1 : 0;
-const color = String(item.color || ERROR_COLORS[index % ERROR_COLORS.length]);
-return `<path d="M ${p1.x.toFixed(3)} ${p1.y.toFixed(3)} A ${pathRadius.toFixed(3)} ${pathRadius.toFixed(3)} 0 ${largeArc} 1 ${p2.x.toFixed(3)} ${p2.y.toFixed(3)}" fill="none" stroke="${color}" stroke-width="${lineWidth.toFixed(3)}" stroke-linecap="round"/>`;
-}).join('');
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size.toFixed(3)} ${size.toFixed(3)}" shape-rendering="geometricPrecision"><circle cx="${cx.toFixed(3)}" cy="${cy.toFixed(3)}" r="${pathRadius.toFixed(3)}" fill="none" stroke="#EEF2EF" stroke-width="${lineWidth.toFixed(3)}"/>${paths}</svg>`;
-return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-}
 function safeDecodeJson(value) { return _safeDecodeJson(value) }
-function stripLevelPrefix(title, level) { return _stripLevelPrefix(title, level) }
-function growthFromTotalExp(totalExp, streakDays, badges) { return _growthFromTotalExp(totalExp, streakDays, badges) }
 function normalizeGrowthProfile(raw) { return _normalizeGrowthProfile(raw) }
-function growthFromOverview(overview) { return _growthFromOverview(overview) }
 Page({
+...createReportPageMethods({ api, wx }),
 data: {
+report: {},
+durationSeconds: 0,
+reportTrendIndex: -1,
+selectedBadgeKey: '',
+reportScrollTarget: '',
+reportStatusBarHeight: 20,
+reportNavigationHeight: 44,
+reportCapsuleInset: 12,
 guestMode: false,
-tabs: [
-{ key: 'overview', label: '结果概览' },
-{ key: 'wrong', label: '错题分析' },
-{ key: 'growth', label: '成长记录' }
-],
-activeTab: 'overview',
-questionFilters: [
-{ key: 'all', label: '全部' },
-{ key: 'correct', label: '答对' },
-{ key: 'wrong', label: '答错' },
-{ key: 'skipped', label: '跳过' },
-{ key: 'partial', label: '未完成' }
-],
 questionFilter: 'all',
-questionListHeightRpx: 96,
 subjectName: '',
 correctCount: 0,
 wrongCount: 0,
@@ -128,9 +69,6 @@ partialCount: 0,
 partialLabel: '未完成',
 totalCount: 0,
 accuracyPct: 0,
-accuracyDotDeg: -90,
-durationText: '00分00秒',
-resultTip: '完成练习后及时复盘，效果会更好。',
 reviewItems: [],
 filteredReviewItems: [],
 wrongReviewItems: [],
@@ -139,18 +77,10 @@ batchSelectedMap: {},
 batchSelectedCount: 0,
 batchSelectableCount: 0,
 batchDiagnosisSaving: false,
-errorDistribution: [],
 trendData: [],
-trendPoints: [],
-trendSegments: [],
-trendLastPoint: null,
-trendAreaStyle: '',
 trendSummary: '近 7 天',
 trendLoading: true,
 trendAvailable: false,
-errorDonutGradient: '#EEF2EF',
-errorDonutSvg: '',
-growthGain: 0,
 growth: DEFAULT_GROWTH,
 growthAvailable: false,
 unlockedBadgeCount: 0,
@@ -232,16 +162,7 @@ this._returnTo = '/pages/home/home';
 const payload = readGuestResult();
 this.setData({
 guestMode: true,
-tabs: [{ key: 'overview', label: '体验结果' }],
-questionFilters: [
-{ key: 'all', label: '全部' },
-{ key: 'correct', label: '答对' },
-{ key: 'wrong', label: '答错' },
-{ key: 'skipped', label: '未作答' },
-{ key: 'partial', label: '参考自查' },
-],
 partialLabel: '参考自查',
-activeTab: 'overview',
 });
 if (!payload) {
 wx.showToast({ title: '体验结果已过期，请重新试做', icon: 'none' });
@@ -292,20 +213,6 @@ reviewItems: update(this.data.reviewItems),
 filteredReviewItems: update(this.data.filteredReviewItems),
 wrongReviewItems: update(this.data.wrongReviewItems),
 });
-},
-measureSafeNavigation() {
-let statusBarHeight = 20;
-let menuTop = 0;
-try {
-const info = wx.getWindowInfo ? wx.getWindowInfo() : {};
-statusBarHeight = Math.max(0, Number(info.statusBarHeight) || 20);
-} catch (e) {}
-try {
-const menu = wx.getMenuButtonBoundingClientRect && wx.getMenuButtonBoundingClientRect();
-if (menu && Number(menu.top) > 0) menuTop = Number(menu.top);
-} catch (e) {}
-const heroTopPaddingPx = Math.round(Math.max(statusBarHeight + 6, menuTop || 0));
-this.setData({ heroTopPaddingPx });
 },
 bindEventChannel() {
 try {
@@ -469,7 +376,9 @@ wx.showToast({ title: '详细复盘恢复失败，可稍后重试', icon: 'none'
 }
 },
   applyPracticePayload(payload) {
-    return this._practicePayloadController().apply(payload)
+    const result = this._practicePayloadController().apply(payload)
+    this._syncReportView()
+    return result
   },
 
   _practicePayloadController() {
@@ -491,7 +400,6 @@ wx.showToast({ title: '详细复盘恢复失败，可稍后重试', icon: 'none'
     if (!this._practicePayloadPortsCached) {
       this._practicePayloadPortsCached = buildPracticePayloadPageCapabilities(this, {
         knowledgePracticeSync,
-        buildErrorDonutSvg,
       });
     }
     return this._practicePayloadPortsCached;
@@ -509,7 +417,7 @@ return dialog.showOptions(opts || {});
 },
 onWrongRowTap(e) {
 if (this.data.batchDiagnosisMode) this.toggleBatchWrong(e);
-else return this.openWrongDetail(e);
+else return this.openQuestionDetail(e);
 },
 toggleBatchDiagnosisMode() {
 if (this.data.batchDiagnosisSaving) return;
@@ -555,12 +463,6 @@ batchSelectedCount: Object.keys(selected).length,
     }
     return this._batchDiagnosis
   },
-buildLocalErrorDistribution(wrongItems) {
-return _buildLocalErrorDistribution(wrongItems);
-},
-getResultTip(accuracy, wrongCount, skippedCount, partialCount, totalCount) {
-return _getResultTip(accuracy, wrongCount, skippedCount, partialCount, totalCount);
-},
 async loadDashboardData() {
 if (!this._pageAlive) return;
 if (this._guestMode) return;
@@ -626,57 +528,11 @@ growth: resolved,
 growthAvailable: true,
 unlockedBadgeCount
 });
-},
-async loadBehavior(loadId = this._dashboardLoadId) {
-if (!this._isDashboardLoadCurrent(loadId)) return;
-try {
-const raw = await this.requestApi('/api/v1/stats/behavior');
-if (!this._isDashboardLoadCurrent(loadId)) return;
-const dist = raw && Array.isArray(raw.error_type_distribution)
-? raw.error_type_distribution
-: [];
-if (!dist.length) return;
-const normalized = dist
-.filter(item => item && Number(item.count) > 0)
-.sort((a, b) => Number(b.count) - Number(a.count))
-.slice(0, 5);
-const total = normalized.reduce((sum, item) => sum + Number(item.count || 0), 0);
-const errorDistribution = normalized.map((item, index) => ({
-label: this.formatErrorType(item.type),
-count: Number(item.count) || 0,
-percent: total ? Math.round(Number(item.count || 0) / total * 100) : 0,
-color: ERROR_COLORS[index % ERROR_COLORS.length]
-}));
-if (errorDistribution.length) {
-this.setData({
-errorDistribution,
-errorDonutGradient: buildErrorDonutGradient(errorDistribution),
-errorDonutSvg: buildErrorDonutSvg(errorDistribution)
-});
-}
-} catch (e) {}
-},
-formatErrorType(type) {
-const map = {
-concept: '知识概念',
-calculation: '计算失误',
-careless: '粗心审题',
-memory: '记忆偏差',
-logic: '逻辑推理',
-unknown: '其他',
-null: '其他',
-'': '其他'
-};
-return map[String(type)] || String(type || '其他');
+this._syncReportView();
 },
 requestApi(path, data = {}) {
 const normalizedPath = String(path || '').replace(/^\/api\/v1(?=\/|$)/, '') || '/'
 return api.get(normalizedPath, data)
-},
-switchTab(e) {
-const key = e.currentTarget.dataset.key;
-if (!key || key === this.data.activeTab) return;
-this.setData({ activeTab: key });
 },
 switchQuestionFilter(e) {
 const key = e.currentTarget.dataset.key || 'all';
@@ -689,19 +545,23 @@ if (key === 'partial') filteredReviewItems = filteredReviewItems.filter(item => 
 this.setData({
 questionFilter: key,
 filteredReviewItems,
-questionListHeightRpx: getQuestionListHeightRpx(filteredReviewItems.length)
+batchDiagnosisMode: false,
+batchSelectedMap: {},
+batchSelectedCount: 0,
 });
+this._syncReportView();
 },
 openQuestionDetail(e) {
 const id = e.currentTarget.dataset.id;
 const target = this.data.reviewItems.find(item => String(item.questionId) === String(id));
 if (!target) return;
+if (target.status === 'correct') return openResultCorrectDetail(this, target, wx);
 if (!this._guestMode && target.status === 'wrong') {
 return openResultWrongDetail(this, { api }, target);
 } else {
 const statusLabel = target.statusLabel === '参考自查' ? '参考自查'
 : (target.status === 'partial' ? '未完成'
-  : (target.status === 'skipped' ? '已跳过' : '已答对'));
+  : (target.status === 'skipped' ? '已跳过' : '未答对'));
 const title = target.statusLabel === '参考自查' ? '参考题复盘'
 : (target.status === 'partial'
 ? '未完成题复盘'
@@ -821,11 +681,6 @@ wx.showToast({ title: '暂时无法打开题目详情', icon: 'none' });
 }
 }
 });
-},
-openWrongDetail(e) {
-const { id, wqid } = e.currentTarget.dataset;
-const target = this.data.reviewItems.find(item => String(item.questionId) === String(id));
-return openResultWrongDetail(this, { api }, target || { wrongQuestionId: wqid });
 },
   handleBack() {
     return this._backNavigationController().back()

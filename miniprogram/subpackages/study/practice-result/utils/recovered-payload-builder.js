@@ -31,6 +31,8 @@ function buildRecoveredResultPayload(submission, submitResult, cacheKey) {
     total: Number(submission.total) || results.length,
     subject_id: submission.selectedSubjectId != null ? submission.selectedSubjectId : (submission.session && submission.session.subject_id != null ? submission.session.subject_id : null),
     subject_name: submission.selectedSubjectName || '',
+    mode: submission.selectedMode || (submission.session && submission.session.mode),
+    include_children: submission.includeChildren === true,
     duration: Number(submission.duration != null ? submission.duration : (submission.session && submission.session.duration_sec)) || 0,
     traceId: submitResult.trace_id || submission.traceId || '',
     results: results,

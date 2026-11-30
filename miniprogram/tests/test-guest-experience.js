@@ -90,7 +90,7 @@ test('home hero uses the existing practice route and no duplicate guest card or 
   const practiceTemplate = fs.readFileSync(
     path.join(miniRoot, 'subpackages/study/practice/practice.wxml'), 'utf8')
   assert.doesNotMatch(practiceTemplate, /先体验，再决定|guest-intro"/)
-  assert.match(practiceTemplate, /count-btn[\s\S]*data-count="30"/)
+  assert.match(practiceTemplate, /count-btn[\s\S]*data-count="\{\{item.count\}\}"/)
   assert.match(practiceTemplate, /mode-card-locked/)
   assert.match(practiceTemplate, /assets\/icons\/lock\.svg/)
   assert.doesNotMatch(practiceTemplate, /每组最多 5 道/)
@@ -133,7 +133,7 @@ test('practice mode cards lock guest choices and aggregate sequential mode', () 
         assert.equal(rendered.class.split(/\s+/).includes('active'),
           !locked && selectedMode === mode)
         assert.equal(rendered['aria-disabled'] === 'true', locked)
-        assert.equal(rendered['hover-class'] || '', locked ? '' : 'option-pressed')
+        assert.equal(rendered['hover-class'] || '', locked ? 'none' : 'option-pressed')
       }
     }
   }
@@ -222,9 +222,9 @@ test('guest result persists for the existing result page with bounded TTL and re
   assert.equal(item.status, 'partial')
   assert.equal(item.statusLabel, '参考自查')
   const resultTemplate = fs.readFileSync(
-    path.join(miniRoot, 'subpackages/study/practice-result/index.wxml'), 'utf8')
-  assert.ok(resultTemplate.includes('guestMode ? \'GUEST REPORT\''))
-  assert.ok(resultTemplate.includes('bindtap="repeatGuestPractice"'))
+    path.join(miniRoot, 'subpackages/study/practice-result/report-content.wxml'), 'utf8')
+  assert.ok(resultTemplate.includes('class="report-guest-note"'))
+  assert.ok(resultTemplate.includes('bindtap="continueFromReport"'))
   assert.ok(!resultTemplate.includes('guest-result-primary'))
 })
 
@@ -783,5 +783,20 @@ test('guest practice and result routes remain browseable without a login prompt'
     assert.equal(calls.modals, 0)
     assert.deepEqual(calls.homes, [])
     assert.equal(pages.at(-1), guest)
+  }
+})
+
+test('only the explicit correct-preview route bypasses login for guest question details', () => {
+  for (const [options, allowed] of [
+    [{ source: 'practice-result-correct', guest: '1' }, true],
+    [{ source: 'practice-result', guest: '1' }, false],
+    [{ source: 'wrong-book', guest: '1' }, false],
+    [{ source: 'practice-result-correct' }, false],
+  ]) {
+    const pages = [{ route: 'subpackages/study/wrong-detail/wrong-detail', options }]
+    const { app, calls } = routeGuardHarness(pages)
+    app._guardPersonalRoute()
+    assert.equal(calls.homes.length, allowed ? 0 : 1)
+    assert.equal(calls.modals, 0)
   }
 })

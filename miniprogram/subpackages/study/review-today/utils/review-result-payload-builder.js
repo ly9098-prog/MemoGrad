@@ -1,5 +1,5 @@
-// Builds a practice-result compatible payload for a completed review day.
-// Mirrors the `lastPracticeResult` cache contract so the final review group can
+// Builds a practice-result compatible payload for a review group or session.
+// Mirrors the `lastPracticeResult` cache contract so every review group can
 // hand off to the shared result page without maintaining a second result UI.
 
 function buildCacheKey(now, random) {
@@ -101,10 +101,8 @@ function buildReviewResultPayload(input) {
     results: storedResults,
     questions: lightQuestions,
     answers: [],
-    comboCount: 0,
-    knowledge_session: null,
-    request_id: '',
     review_session_only: Boolean(options.reviewSessionOnly),
+    review_remaining_count: Math.max(0, Number(options.remainingCount) || 0),
     _cacheKey: cacheKey,
     _createdAt: now,
     _source: 'review_today',
@@ -128,6 +126,7 @@ function buildReviewResultUrl(payload) {
     '&_recover=0',
     '&source=review_today',
     '&review_session_only=' + (payload.review_session_only ? '1' : '0'),
+    '&review_remaining_count=' + payload.review_remaining_count,
     '&return_to=',
   ].join('')
 }

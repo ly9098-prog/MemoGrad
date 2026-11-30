@@ -26,7 +26,7 @@ async function verifySubmitRetry(firstError, loginDecision) {
     },
     data: {
       questions: [{ id: 1 }, { id: 2 }], selectedSubjectId: 7,
-      selectedSubjectName: 'Test subject', submitting: false,
+      selectedSubjectName: 'Test subject', selectedMode: 'smart', selectedSubjectHasChildren: true, submitting: false,
     },
     setData(patch) { Object.assign(this.data, patch) },
     _clearTimer() {},
@@ -83,6 +83,8 @@ async function verifySubmitRetry(firstError, loginDecision) {
   await flow.submit(true)
   assert.equal(page.data.submitting, false)
   assert.equal(page.data.submitted, undefined)
+  assert.equal(page._practiceSession.submissionSnapshot.includeChildren, true)
+  assert.equal(page._practiceSession.submissionSnapshot.selectedMode, 'smart')
   assert.equal(posted[0].session.duration_sec, 13)
   assert.equal(posted[0].session.finished_at, new Date(200000).toISOString())
   assert.equal(posted[0].session.subject_id, 7)

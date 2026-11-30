@@ -31,7 +31,10 @@ function onSwipeEnd(event) {
     gesture.tab !== this.data.activeTab || Date.now() - gesture.at > 900) return
   const dx = touches[0].clientX - gesture.x, dy = touches[0].clientY - gesture.y
   if (!Number.isFinite(dx) || !Number.isFinite(dy) || Math.abs(dx) < 56 || Math.abs(dx) <= Math.abs(dy) * 1.35) return
-  this.navigate(dx < 0 ? 1 : -1)
+  if (this.data.blind || gesture.tab === 'question') this.navigate(dx < 0 ? 1 : -1)
+  else if (gesture.tab === 'review' && dx < 0 || gesture.tab === 'ask' && dx > 0) {
+    this.switchTab({ currentTarget: { dataset: { tab: 'question' } } })
+  }
 }
 
 function onSwipeCancel() { this._questionSwipe = null }

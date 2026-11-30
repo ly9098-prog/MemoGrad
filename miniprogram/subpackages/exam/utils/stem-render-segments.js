@@ -102,7 +102,13 @@ var type = String(segment.type || '').trim().toLowerCase()
 if (ignoreMathImage && type === 'math_image') return false
 return keepType(type)
 })
-if (!_segmentsHaveComparableStemPayload(candidateSegments)) return false
+if (!_segmentsHaveComparableStemPayload(candidateSegments)) {
+// Code-only segments supplement content.text; there is no prose to compare.
+return candidateSegments.every(function (segment) {
+var type = String(segment.type || '').trim().toLowerCase()
+return type === 'newline' || (type === 'text' && !String(segment.text || '').trim())
+})
+}
 var candidateGuard = _normalizeComparableForGuard(
 _cleanStemText(_repairFalseNumberMarkerBreaks(_segmentsToText(candidateSegments)), options, optionKeys))
 return _normalizeComparableForGuard(cleanedStem) === candidateGuard
