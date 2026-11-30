@@ -47,6 +47,59 @@ def question(**overrides):
     return SimpleNamespace(**values)
 
 
+@pytest.mark.asyncio
+async def test_navigation_uses_owned_product_scope_and_validates_dates(monkeypatch):
+    db, user = object(), SimpleNamespace(id=7)
+    scope = AsyncMock(return_value={1, 2})
+    queue = AsyncMock(return_value={"ids": [5, 4], "total": 2})
+    monkeypatch.setattr(api, "_resolve_product_subject_ids", scope)
+    monkeypatch.setattr(api.svc, "get_navigation_ids", queue)
+    result = await api.get_navigation_ids(
+        "rest", 1, "careless", "Cache", "exam408", date(2026, 11, 1), date(2026, 11, 30), db, user,
+    )
+    assert result == {"ids": [5, 4], "total": 2}
+    scope.assert_awaited_once_with(db, "exam408")
+    queue.assert_awaited_once_with(
+        db, 7, group="rest", subject_id=1, error_type="careless", topic="Cache",
+        allowed_subject_ids={1, 2}, date_from=date(2026, 11, 1), date_to=date(2026, 11, 30),
+    )
+    queue.reset_mock()
+    with pytest.raises(HTTPException) as exc:
+        await api.get_navigation_ids(
+            "all", None, None, None, None, date(2026, 11, 30), date(2026, 11, 1), db, user,
+        )
+    assert exc.value.status_code == 422
+    queue.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_navigation_http_route_validates_group_and_requires_auth(monkeypatch):
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+
+    app = FastAPI()
+    app.include_router(api.router)
+    app.dependency_overrides[api.get_db] = lambda: object()
+    url = f"{api.API_V1_PREFIX}/wrong-questions/navigation"
+    queue = AsyncMock(return_value={"ids": [9, 8], "total": 2})
+    scope = AsyncMock(return_value={1})
+    monkeypatch.setattr(api.svc, "get_navigation_ids", queue)
+    monkeypatch.setattr(api, "_resolve_product_subject_ids", scope)
+    async with AsyncClient(transport=ASGITransport(app), base_url="http://test") as client:
+        unauthenticated = await client.get(url)
+        assert unauthenticated.status_code in (401, 403)
+        queue.assert_not_awaited()
+        app.dependency_overrides[api.get_current_user] = lambda: SimpleNamespace(id=7)
+        invalid = await client.get(url, params={"group": "unknown"})
+        assert invalid.status_code == 422
+        queue.assert_not_awaited()
+        response = await client.get(url, params={"group": "mastered", "product_scope": "exam408"})
+        assert response.status_code == 200
+        assert response.json() == {"ids": [9, 8], "total": 2}
+        assert queue.await_args.args[1] == 7
+        assert queue.await_args.kwargs["group"] == "mastered"
+
+
 @pytest.mark.parametrize("value", [None, 5, "", "return x;", "int x = 1;\nx +=\n 2;"])
 def test_text_non_strings_and_code_preserve_dedup_boundary(monkeypatch, value):
     dedup = Mock(side_effect=lambda text: text)

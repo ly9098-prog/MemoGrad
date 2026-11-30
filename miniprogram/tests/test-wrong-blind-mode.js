@@ -247,12 +247,14 @@ test('list mode persists per owner, restores on show and resets across account s
   assert.equal(f.c.getMode(), 'read')
 })
 
-test('wrong-book detail route carries chosen mode and keeps the visible navigation queue', () => {
+test('wrong-book detail route carries chosen mode and the full category queue', async () => {
   for (const mode of ['read', 'blind']) {
     const calls = [], ids = [7, 8]
-    navigation._navigateToDetail({ data: { activeView: 'task' }, _getVisibleIds: () => ids.slice(),
-      selectComponent: () => ({ getMode: () => mode }) }, 8, { getPlatform: () => ({
-      setStorageSync: (_, value) => calls.push(value), navigateTo: value => calls.push(value),
+    const page = { _alive: true, data: { activeView: 'task' }, _syncDateFilter() {}, _filterParams: () => ({}),
+      setData(patch) { Object.assign(this.data, patch) },
+      selectComponent: name => name === '#wrongBookMode' ? { getMode: () => mode } : { getNavigationGroup: () => 'recent_added' } }
+    await navigation._navigateToDetail(page, 8, { requestClient: { get: async () => ({ ids }) }, getPlatform: () => ({
+      setStorageSync: (_, value) => calls.push(value), navigateTo: value => { calls.push(value); value.success() },
     }) })
     assert.deepEqual(calls[0].ids, [7, 8])
     assert.match(calls[1].url, new RegExp('idx=1&source=wrong-book&mode=' + mode + '$'))

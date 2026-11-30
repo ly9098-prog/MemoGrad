@@ -27,6 +27,7 @@ OWNERS = {
     "_validate_wrong_book_dates": "wrong_book_queries",
     "list_wrong": "wrong_book_reading",
     "get_task_flow": "wrong_book_reading",
+    "get_navigation_ids": "wrong_book_reading",
     "get_wrong": "wrong_book_reading",
     "update_wrong": "wrong_book_mutations",
     "batch_operate": "wrong_book_mutations",
@@ -54,7 +55,7 @@ FUNCTIONS = {
         "_validate_wrong_book_dates",
         "project_detail_review_fields",
     ],
-    "wrong_book_reading": ["list_wrong", "get_task_flow", "get_wrong"],
+    "wrong_book_reading": ["list_wrong", "get_navigation_ids", "get_task_flow", "get_wrong"],
     "wrong_book_sanitization": [
         "_contains_code",
         "_fix_code_operator_splits",
@@ -65,6 +66,7 @@ FUNCTIONS = {
     ],
 }
 METADATA = {
+    "get_navigation_ids": "b5a40c18cbf1773418430d4808b5ff0d287e9ea7a1637aae73b10ac92e102a26",
     "find_wrong_question": "d3f579a5dd19159156761f0dee070c160acaa04ec37da009ae1a2b098928bf7e",
     "_contains_code": "5928609535e258f783ce7a34ee69f0babdfd25254c5124d2032155f5237dad79",
     "_resolve_product_subject_ids": "7b70f8295b27a3714a332805bf3157d411d88176b2be1c42205343ae982cb35a",
@@ -78,7 +80,7 @@ METADATA = {
     "_load_wrong_detail_view": "c03c916b600748fafa68170c6652ad4998289e46708db851868f97d8f3f7b190",
     "_enrich_single_wq_extra": "e58509ceead2b8f7058316c396dd0f3926569a46e778559a4affcc5b7d2b25fe",
     "_validate_wrong_book_dates": "da878b031608493f8819d47a94a4412dd363b5688a34a9fde0902e0a3c5459aa",
-    "list_wrong": "3877d52ad03eab14db2912edefd456ddf9391ecdaad9d3d2f6b0ca1ad249f41a",
+    "list_wrong": "3beb5e29b14ccc296c599cf4b068d7561c06d55ff3b9ce1ea60b4b926f8d5632",
     "get_stats": "51d2a8ac479a6f50f56e7ed22a1112068949f3ad2e79fd46263ae824c48d89df",
     "get_task_flow": "9eab847cfa8a2a72ec414666b2fcd3aa9641ea063d2b8e9cbb40a8884a18d571",
     "get_error_diagnosis_taxonomy": "edf14f3b6913620670a60652032b4f05250818f92196f68c1fc85decea96b15f",
@@ -174,10 +176,15 @@ def validate_routes(source):
             assert isinstance(value, ast.Call), name
             assert ast.unparse(value.func) == "_wrong_" + OWNERS[name] + "." + name
             expected_args = [arg.arg for arg in node.args.args]
+            # The existing list entrypoint forwards due_only by keyword.
+            if name == "list_wrong":
+                expected_args.remove("due_only")
             if name == "enrich_wq":
                 expected_args.insert(0, "_wrong_book_port")
             assert [ast.unparse(arg) for arg in value.args] == expected_args
             expected_kwargs = {arg.arg: arg.arg for arg in node.args.kwonlyargs}
+            if name == "list_wrong":
+                expected_kwargs["due_only"] = "due_only"
             if name != "enrich_wq":
                 expected_kwargs["ports"] = "_wrong_book_port"
             if node.args.kwarg:

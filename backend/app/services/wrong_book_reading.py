@@ -41,6 +41,19 @@ async def list_wrong(
     )
 
 
+async def get_navigation_ids(
+    group, subject_id, error_type, topic, product_scope, date_from, date_to,
+    db, current_user, *, ports,
+):
+    ports("_validate_wrong_book_dates")(date_from, date_to)
+    allowed = await ports("_resolve_product_subject_ids")(db, product_scope)
+    return await ports("svc").get_navigation_ids(
+        db, current_user.id, group=group, subject_id=subject_id,
+        error_type=error_type, topic=topic, allowed_subject_ids=allowed,
+        date_from=date_from, date_to=date_to,
+    )
+
+
 async def get_task_flow(
     subject_id,
     error_type,

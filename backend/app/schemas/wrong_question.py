@@ -130,3 +130,8 @@ class TaskFlowSummary(BaseModel):
 class TaskFlowResponse(BaseModel):
     summary: TaskFlowSummary
     groups: list[TaskFlowGroup]
+
+
+class WrongQuestionNavigation(BaseModel):
+    ids: list[int]
+    total: int

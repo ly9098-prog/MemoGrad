@@ -41,20 +41,48 @@ function goBack({ getPlatform }) {
 getPlatform().navigateBack({ fail: () => getPlatform().reLaunch({ url: '/pages/home/home' }) })
 }
 
-function _navigateToDetail(pageContext, id, { getPlatform }) {
-const ids = pageContext.data.activeView === 'task'
-? pageContext._getVisibleIds()
-: (pageContext.data.list || []).map(item => item.id)
-if (!ids.some(itemId => String(itemId) === String(id))) ids.unshift(id)
-const idx = ids.findIndex(itemId => String(itemId) === String(id))
-try {
-getPlatform().setStorageSync('wrong_detail_nav', { ids, ts: Date.now() })
-} catch (e) {
-console.warn('保存错题详情导航上下文失败', e)
+function navigationGroup(page, id) {
+if (page.data.activeView === 'all') return 'all'
+const workflow = page.selectComponent && page.selectComponent('#mistakeWorkflow')
+return workflow && workflow.getNavigationGroup ? workflow.getNavigationGroup(id) : ''
 }
-const control = pageContext.selectComponent && pageContext.selectComponent('#wrongBookMode')
+
+async function _navigateToDetail(page, id, { getPlatform, requestClient }) {
+if (!page._alive || page._destroyed || page.data.detailOpening || page.data.workflowLaunching || page.data.batchMode) return
+id = Number(id)
+if (!Number.isSafeInteger(id) || id <= 0) return
+const group = navigationGroup(page, id)
+if (!group) return
+page._syncDateFilter()
+const params = { ...page._filterParams(), group }, view = page.data.activeView
+const seq = page._listRequestSeq
+const token = page._detailOpenSeq = (page._detailOpenSeq || 0) + 1
+const control = page.selectComponent && page.selectComponent('#wrongBookMode')
 const mode = control && control.getMode() === 'blind' ? 'blind' : 'read'
-getPlatform().navigateTo({ url: `/subpackages/study/wrong-detail/wrong-detail?id=${encodeURIComponent(id)}&idx=${Math.max(0, idx)}&source=wrong-book&mode=${mode}` })
+const isCurrent = () => page._alive && !page._destroyed && !page.data.batchMode &&
+  token === page._detailOpenSeq && seq === page._listRequestSeq && page.data.activeView === view && navigationGroup(page, id) === group &&
+  JSON.stringify(params) === JSON.stringify({ ...page._filterParams(), group })
+page.setData({ detailOpening: true })
+try {
+const result = await requestClient.get('/wrong-questions/navigation', params)
+if (!isCurrent()) return
+const ids = Array.from(new Set((result.ids || []).map(Number).filter(value => Number.isSafeInteger(value) && value > 0)))
+const idx = ids.indexOf(id)
+if (idx < 0) {
+getPlatform().showToast({ title: '该题已移出当前分组，请刷新列表', icon: 'none' })
+return
+}
+// Persist only after the complete scope is available; never degrade to a preview queue.
+getPlatform().setStorageSync('wrong_detail_nav', { ids, source: 'wrong-book', group, ts: Date.now() })
+await new Promise((resolve, reject) => getPlatform().navigateTo({
+url: `/subpackages/study/wrong-detail/wrong-detail?id=${id}&idx=${idx}&source=wrong-book&mode=${mode}`,
+success: resolve, fail: reject,
+}))
+} catch (error) {
+if (isCurrent()) getPlatform().showToast({ title: '打开错题组失败，请重试', icon: 'none' })
+} finally {
+if (!page._destroyed && token === page._detailOpenSeq) page.setData({ detailOpening: false })
+}
 }
 
 function onExportSelected(pageContext, { getPlatform, getApplication }) {
