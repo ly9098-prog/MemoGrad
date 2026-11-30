@@ -159,7 +159,6 @@ test('starts a batch and restores draft state without changing ordering', async 
     groupWrong: 0,
     _groupSkipped: 0,
     groupAccuracyPercent: 0,
-    showGroupDetails: false,
     masterConfirmId: null,
     submittingGroup: false,
     resultTransitioning: false,

@@ -50,7 +50,6 @@ function buildNextGroupPageCapabilities(page, deps) {
       getData: () => page.data,
       setData: (patch, callback) => page.setData(patch, callback),
       clearMasterUndo: () => page._clearMasterUndo(),
-      clearResultDockFadeTimer: () => page._clearResultDockFadeTimer(),
       nextFlowSeq: () => ++page._flowRequestSeq,
       isPageAlive: () => page._alive,
       isFlowCurrent: seq => seq === page._flowRequestSeq,
@@ -61,7 +60,6 @@ function buildNextGroupPageCapabilities(page, deps) {
       remoteBatchController: page._nextRemoteBatchController(),
       logError: (message, error) => console.error(message, error),
       showToast: options => wx.showToast(options),
-      showResultDockAndRefreshTimer: () => page._showResultDockAndRefreshTimer(),
   }
 }
 

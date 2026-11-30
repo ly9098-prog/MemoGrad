@@ -70,15 +70,18 @@ function buildGroupSubmitResultPageCapabilities(page, deps) {
       showToast: options => wx.showToast(options),
       pauseTimer: () => page._pauseReviewTimer(),
       setData: createReviewStateWriter(page),
-      showResultDockAndRefreshTimer: () => page._showResultDockAndRefreshTimer(),
       writeResultCache: payload => wx.setStorageSync('lastPracticeResult', payload),
-      openResultUrl: (url, continueReview) => {
-        if (!continueReview) return wx.redirectTo({ url, fail: () => wx.navigateTo({ url }) })
-        page._reviewResultPending = true
-        wx.navigateTo({ url, fail: () => {
-          page._reviewResultPending = false
-          wx.showToast({ title: '结果页打开失败，可在当前页继续复习', icon: 'none' })
-        } })
+      openResultUrl: (url, continueReview, failed) => {
+        const navigate = () => {
+          page._reviewResultPending = true
+          wx.navigateTo({ url, fail: () => {
+            page._reviewResultPending = false
+            failed()
+            wx.showToast({ title: '结果页打开失败，请重试打开', icon: 'none' })
+          } })
+        }
+        if (!continueReview) return wx.redirectTo({ url, fail: navigate })
+        navigate()
       },
       markHomeGrowthRefresh: () => {
         const app = typeof getApp === 'function' ? getApp() : null
@@ -90,25 +93,9 @@ function buildGroupSubmitResultPageCapabilities(page, deps) {
   }
 }
 
-function buildResultDockPageCapabilities(page, deps) {
-  return {
-      getPhase: () => page.data.phase,
-      getTodayRemainingCount: () => page.data.todayRemainingCount,
-      getResultDockVisible: () => page.data.resultDockVisible,
-      setData: patch => page.setData(patch),
-      clearFadeTimer: () => page._clearResultDockFadeTimer(),
-      setFadeTimer: timer => { page._resultDockFadeTimer = timer },
-      setTimeout,
-      clearTimeout,
-      isPageAlive: () => page._alive,
-      getFadeDelay: () => 5000,
-  }
-}
-
 module.exports = {
   buildGroupSubmitFlowPageCapabilities,
   buildGroupSubmitEntryPageCapabilities,
   buildGroupSubmitRequestPageCapabilities,
   buildGroupSubmitResultPageCapabilities,
-  buildResultDockPageCapabilities,
 }

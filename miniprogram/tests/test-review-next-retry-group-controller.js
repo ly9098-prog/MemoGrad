@@ -47,7 +47,6 @@ test('enters an existing retry group and restores only its answers', () => {
     groupCorrect: 0,
     groupWrong: 0,
     groupAccuracyPercent: 0,
-    showGroupDetails: false,
     resultTransitioning: false,
   })
   assert.equal(state.synced, true)

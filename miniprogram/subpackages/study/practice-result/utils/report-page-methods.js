@@ -20,13 +20,15 @@ const methods = {
     page._syncReportView()
     wx.showToast({ title: badge.title + ' · ' + (badge.progress_text || (badge.unlocked ? '已解锁' : '未解锁')), icon: 'none' })
   },
-
+  toggleReportBadges(page) {
+    page.setData({ reportBadgesExpanded: !page.data.reportBadgesExpanded })
+    page._syncReportView()
+  },
   viewReportWrongAnswers(page) {
     const wrong = page.data.wrongReviewItems || []
     page.switchQuestionFilter({ currentTarget: { dataset: { key: wrong.length ? 'wrong' : 'all' } } })
     page.setData({ reportScrollTarget: '' }, () => page.setData({ reportScrollTarget: 'result-question-index' }))
   },
-
   continueFromReport(page, { wx }) {
     if (page._guestMode) return page.repeatGuestPractice()
     if (page.data.isReviewResult) return page.handleBack()
@@ -47,11 +49,9 @@ const methods = {
       wx.showToast({ title: '下一组打开失败，请重试', icon: 'none' })
     } })
   },
-
   onShareAppMessage(page) {
     return { title: 'MemoGrad · ' + (page.data.report.title || '本组练习完成') + '，正确率 ' + page.data.accuracyPct + '%', path: '/pages/home/home' }
   },
-
   measureSafeNavigation(page, { wx }) {
     let statusBarHeight = 20;
     let menuTop = 0;

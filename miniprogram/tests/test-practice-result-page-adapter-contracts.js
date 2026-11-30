@@ -584,11 +584,33 @@ test('report badges preserve zero progress without inventing reward values', () 
   assert.equal(report.totalExp, '450')
   assert.equal(report.badges[1].progress, 0)
   assert.equal(report.badges[1].progress_text, '0/7天')
-  assert.equal(report.selectedBadgeKey, 'first_learn')
+  assert.equal(report.selectedBadgeKey, 'streak_7')
   assert.equal(report.compactExp, '450')
   assert.match(report.badges[0].icon, /sparkles-white\.svg$/)
   assert.ok(!('reward' in report.badges[0]))
   assert.equal(report.average, '—')
+})
+
+test('growth shows at most four unfinished medals by default and can reveal the rest', () => {
+  const { page } = fixture()
+  page.data.growth = { badges: [
+    { key: 'done', title: '已完成', unlocked: true, progress: 100 },
+    ...Array.from({ length: 6 }, (_, index) => ({ key: 'pending_' + index, progress: index * 10, unlocked: false })),
+  ] }
+  page._syncReportView()
+  assert.equal(page.data.report.visibleBadges.length, 4)
+  assert.ok(page.data.report.visibleBadges.every(badge => !badge.unlocked))
+  assert.equal(page.data.report.hiddenBadgeCount, 3)
+  page.toggleReportBadges()
+  assert.equal(page.data.report.visibleBadges.length, 7)
+  page.data.selectedBadgeKey = 'done'
+  page.toggleReportBadges()
+  assert.equal(page.data.report.selectedBadgeKey, 'pending_0')
+  assert.equal(page.data.report.visibleBadges.length, 4)
+  page.data.growth.badges = [{ key: 'done', unlocked: true }]
+  page._syncReportView()
+  assert.equal(page.data.report.visibleBadges.length, 0)
+  assert.equal(page.data.report.hiddenBadgeCount, 1)
 })
 
 test('next practice carries subject, count and the actual knowledge scope into a fresh batch', () => {
@@ -669,7 +691,7 @@ test('report trend and medal selection update only valid real entries', () => {
   ] }
   page._syncReportView()
   assert.equal(page.data.report.compactExp, '24.3k')
-  assert.equal(page.data.report.selectedBadgeKey, 'first_learn')
+  assert.equal(page.data.report.selectedBadgeKey, 'streak_7')
   page.selectReportTrend({ currentTarget: { dataset: { index: 0 } } })
   assert.equal(page.data.report.selectedTrend.accuracy, 30)
   page.selectReportTrend({ currentTarget: { dataset: { index: 100 } } })

@@ -32,7 +32,6 @@ const {
   buildGroupSubmitEntryPageCapabilities,
   buildGroupSubmitRequestPageCapabilities,
   buildGroupSubmitResultPageCapabilities,
-  buildResultDockPageCapabilities,
 } = require('../subpackages/study/review-today/utils/review-submit-page-adapter')
 const {
   buildReviewMasterPageCapabilities,
@@ -54,7 +53,7 @@ const EXPECTED_PORTS = {
   ReviewDaySync: ['applyOverviewWithDayReset', 'buildOverviewVM', 'getOverview', 'isPageAlive', 'isSameDay', 'logError', 'setData', 'setDateStr', 'showFailureToast', 'showSuccessToast'],
   OverviewSync: ['getPhase', 'getSession', 'getTodayDueCount'],
   ReviewMaster: ['armUndoExpiry', 'clearReviewActivity', 'clearReviewTimer', 'clearTimeout', 'clearUndo', 'decrementMasteredCount', 'getData', 'getMasterUndoTimer', 'getPendingMasterUndo', 'getSession', 'getTodayRemainingCount', 'incrementMasteredCount', 'isMasterSubmitting', 'isMasterUndoInFlight', 'isPageAlive', 'isSubmittingGroup', 'logError', 'postMaster', 'postUnmaster', 'refreshOverviewStatsSilently', 'setData', 'setMasterUndoInFlight', 'setMasterUndoTimer', 'setPendingMasterUndo', 'setTimeout', 'showQuestion', 'showToast', 'startReviewTimer', 'syncAnsweredFlags', 'syncReviewSessionDay'],
-  NextGroup: ['clearMasterUndo', 'clearResultDockFadeTimer', 'getCurrentGroupIdx', 'getData', 'getTodayRemainingCount', 'isFlowCurrent', 'isPageAlive', 'logError', 'nextFlowSeq', 'remoteBatchController', 'retryGroupController', 'setData', 'showResultDockAndRefreshTimer', 'showToast', 'syncReviewSessionDay'],
+  NextGroup: ['clearMasterUndo', 'getCurrentGroupIdx', 'getData', 'getTodayRemainingCount', 'isFlowCurrent', 'isPageAlive', 'logError', 'nextFlowSeq', 'remoteBatchController', 'retryGroupController', 'setData', 'showToast', 'syncReviewSessionDay'],
   NextRetryGroup: ['getGroups', 'getSession', 'setData', 'showQuestion', 'startReviewTimer', 'syncAnsweredFlags'],
   NextRemoteBatch: ['getBatchSize', 'getCurrentBatchNo', 'getSession', 'getTodayCompletedCount', 'getTodayDueCount', 'getTodayRemainingCount', 'getTotalBatchCount', 'isFlowCurrent', 'isPageAlive', 'normalizeQuestion', 'postNextBatch', 'refreshOverviewStatsSilently', 'restoreDraft', 'setData', 'showQuestion', 'showToast', 'startReviewTimer', 'syncAnsweredFlags'],
   ReviewTimer: ['clearInterval', 'createRequestId', 'formatElapsed', 'getSession', 'getTimerId', 'isPageAlive', 'monotonicNow', 'serverNow', 'setData', 'setInterval', 'setTimerId'],
@@ -65,8 +64,7 @@ const EXPECTED_PORTS = {
   GroupSubmitFlow: ['applyResult', 'begin', 'buildTimingSession', 'confirm', 'enrichForResult', 'failureNeedsRefresh', 'getGroupQuestions', 'getRequestId', 'isPageAlive', 'isQuestionAnswered', 'logError', 'request', 'setSubmitting', 'showResultFailureToast'],
   GroupSubmitEntry: ['clearMasterUndo', 'computeAnsweredCount', 'confirmController', 'getData', 'getSession', 'isConfirmPending', 'isMasterUndoInFlight', 'isPageAlive', 'setSubmitting', 'showToast', 'syncReviewSessionDay'],
   GroupSubmitRequest: ['isPageAlive', 'postGrade', 'setSubmitting', 'showToast'],
-  GroupSubmitResult: ['clearSubmittedDraft', 'getCurrentGroupIdx', 'getGroups', 'getSession', 'getTodayCompletedCount', 'getTodayDueCount', 'isGuestMode', 'markHomeGrowthRefresh', 'openResultUrl', 'pauseTimer', 'setData', 'showResultDockAndRefreshTimer', 'showToast', 'writeResultCache'],
-  ResultDock: ['clearFadeTimer', 'clearTimeout', 'getFadeDelay', 'getPhase', 'getResultDockVisible', 'getTodayRemainingCount', 'isPageAlive', 'setData', 'setFadeTimer', 'setTimeout'],
+  GroupSubmitResult: ['clearSubmittedDraft', 'getCurrentGroupIdx', 'getGroups', 'getSession', 'getTodayCompletedCount', 'getTodayDueCount', 'isGuestMode', 'markHomeGrowthRefresh', 'openResultUrl', 'pauseTimer', 'setData', 'showToast', 'writeResultCache'],
 }
 
 const BUILDERS = {
@@ -88,7 +86,6 @@ const BUILDERS = {
   GroupSubmitEntry: buildGroupSubmitEntryPageCapabilities,
   GroupSubmitRequest: buildGroupSubmitRequestPageCapabilities,
   GroupSubmitResult: buildGroupSubmitResultPageCapabilities,
-  ResultDock: buildResultDockPageCapabilities,
   ReviewMaster: buildReviewMasterPageCapabilities,
   NextGroup: buildNextGroupPageCapabilities,
   NextRetryGroup: buildNextRetryGroupPageCapabilities,
@@ -111,7 +108,6 @@ function recordingPage() {
       totalBatchCount: 1,
       currentBatchNo: 0,
       reviewBatchSize: 10,
-      resultDockVisible: true,
       isStarting: false,
       isContinuing: false,
       submittingGroup: false,
@@ -121,7 +117,6 @@ function recordingPage() {
     setData: (...args) => calls.push(['setData', ...args]),
     _createReviewSession: () => ({ taskDate: '2026-10-29', answers: {} }),
     _clearMasterUndo: (...args) => calls.push(['clearMasterUndo', ...args]),
-    _clearResultDockFadeTimer: (...args) => calls.push(['clearResultDockFadeTimer', ...args]),
     _syncReviewSessionDayIfNeeded: (...args) => calls.push(['syncDay', ...args]),
     _syncAnsweredFlags: (...args) => calls.push(['syncAnsweredFlags', ...args]),
     _showQuestion: (...args) => calls.push(['showQuestion', ...args]),
@@ -205,12 +200,6 @@ test('controller ports stay delegated to the page helpers', () => {
   assert.equal(flow.failureNeedsRefresh({ success: true }), false)
   assert.equal(flow.getGroupQuestions(), page.data.groupQuestions)
 
-  const resultDock = buildResultDockPageCapabilities(page, deps())
-  resultDock.clearFadeTimer()
-  resultDock.setFadeTimer('timer')
-  assert.ok(calls.some(call => call[0] === 'clearResultDockFadeTimer'))
-  assert.equal(page._resultDockFadeTimer, 'timer')
-
   const overviewSync = buildOverviewSyncPageCapabilities(page, deps())
   assert.equal(overviewSync.getTodayDueCount(), 5)
   assert.equal(overviewSync.getPhase(), 'reviewing')
@@ -243,16 +232,23 @@ test('group reports preserve the review page and failed navigation cannot trigge
     showToast: options => calls.push(['toast', options]),
   }
   try {
-    result.openResultUrl('/report', true)
+    let failed = false
+    result.openResultUrl('/report', true, () => { failed = true })
     assert.equal(calls[0][0], 'push')
     assert.equal(page._reviewResultPending, true)
     calls[0][1].fail()
     assert.equal(page._reviewResultPending, false)
+    assert.equal(failed, true)
     assert.equal(calls[1][0], 'toast')
-    result.openResultUrl('/final-report', false)
+    failed = false
+    result.openResultUrl('/final-report', false, () => { failed = true })
     assert.equal(calls[2][0], 'replace')
     calls[2][1].fail()
     assert.equal(calls[3][0], 'push')
+    assert.equal(page._reviewResultPending, true)
+    calls[3][1].fail()
+    assert.equal(page._reviewResultPending, false)
+    assert.equal(failed, true)
   } finally {
     global.wx = oldWx
   }
