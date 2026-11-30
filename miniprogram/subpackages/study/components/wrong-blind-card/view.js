@@ -62,7 +62,6 @@ function choiceFeedback(question, prompt, key, groupId) {
     prompt: Object.assign({}, prompt, groupId
       ? { _blankOptionGroups: groups.map(group => String(group.id) === String(groupId) ? Object.assign({}, group, { options: decorated }) : group) }
       : { _optionList: decorated }),
-    feedbackText: correct.includes(key) ? '回答正确' : '已标出正确答案，可翻面查看解析',
   }
 }
 module.exports = { buildPrompt, formatAnswer, choiceFeedback }

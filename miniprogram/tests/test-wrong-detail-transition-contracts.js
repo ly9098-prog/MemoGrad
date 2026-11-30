@@ -87,6 +87,41 @@ test('waiting for a changed direction starts a fresh outgoing transition', async
   await pending
 })
 
+test('blind navigation waits for the reference exit before committing and locks through landing', async () => {
+  for (const direction of ['left', 'right']) {
+    const f = fixture(), { page } = f
+    page.data.blindTestMode = true
+    page._switching = true
+    page.data.questionSwitching = true
+    page._beginContentSwitchTransition(direction)
+    f.advance(30)
+    // Legacy callers request 150ms; the blind face must stay mounted until 210ms.
+    const pending = page._waitForContentSwitchOut(direction, 150)
+    assert.equal(f.timers.get(1).ms, 180)
+    assert.equal(page.data.contentTransitionClass, `content-slide-out-${direction}`)
+    f.fire(1)
+    await pending
+    page._finishContentSwitchTransition(direction)
+    const incoming = page._contentTransitionTimer
+    assert.equal(f.timers.get(incoming).ms, 250)
+    assert.equal(page.data.contentTransitionClass, `content-slide-in-${direction === 'left' ? 'right' : 'left'}`)
+    assert.equal(page._switching, true)
+    f.fire(incoming)
+    assert.equal(page._switching, false)
+    assert.equal(page.data.questionSwitching, false)
+    assert.equal(page.data.contentTransitionClass, '')
+  }
+})
+
+test('cancelling a blind landing releases its timer without a stale view update', () => {
+  const f = fixture(), { page } = f
+  page.data.blindTestMode = true
+  page._finishContentSwitchTransition('left')
+  page._cancelContentSwitchTransition()
+  assert.equal(f.timers.size, 0)
+  assert.equal(page.data.contentTransitionClass, '')
+})
+
 test('incoming animation keeps lock until timer and invokes current clear method', () => {
   const f = fixture(), { page } = f
   page._switching = true
