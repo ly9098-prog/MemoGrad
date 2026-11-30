@@ -24,7 +24,7 @@
 paddlepaddle>=2.6.2
 Cython>=0.29.36
 stringzilla<4.6.2
-opencv-python-headless>=4.9.0.80
+opencv-python-headless>=5.1.0.95
 shapely
 scikit-image
 pyclipper
