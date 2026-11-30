@@ -3,7 +3,7 @@
 Usage::
 
     uvicorn app.web_main:app --host 0.0.0.0 --port 8000
-    gunicorn app.web_main:app -k uvicorn.workers.UvicornWorker
+    gunicorn app.web_main:app -k uvicorn_worker.UvicornWorker
 
 Sets PROCESS_ROLE=web and constructs the full FastAPI application with
 API routes, middleware, and static file serving.

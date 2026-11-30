@@ -1,8 +1,3 @@
-function toggleTeacherActions(page) {
-if (page.data.teacherLoadingAction) return
-page.setData({ teacherActionsExpanded: !page.data.teacherActionsExpanded })
-}
-
 function _teacherCacheKeyForWrong(wq, diagnosis, action) {
 const item = wq || {}
 const d = diagnosis || {}
@@ -20,4 +15,4 @@ function close408TeacherSheet(page) {
 page.setData({ teacherSheetVisible: false })
 }
 
-module.exports = { toggleTeacherActions, _teacherCacheKeyForWrong, close408TeacherSheet }
+module.exports = { _teacherCacheKeyForWrong, close408TeacherSheet }

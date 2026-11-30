@@ -185,18 +185,12 @@ test('safe-mode missing question/model skips projection; renderer errors propaga
   assert.equal(page.data.safeModeActive, true)
 })
 
-test('teacher action toggling and closing preserve independent busy guards and exact patches', () => {
+test('all teacher directions stay visible without obsolete toggle state', () => {
   const f = setup(), page = f.page
+  assert.equal(page.toggleTeacherActions, undefined)
   page.data.teacherLoadingAction = 'busy'
-  page.toggleTeacherActions(); assert.deepEqual(f.calls, [])
   page.close408TeacherSheet()
-  page.data.teacherLoadingAction = ''
-  page.toggleTeacherActions(); page.toggleTeacherActions()
-  assert.deepEqual(plain(f.calls), [
-    ['setData', { teacherSheetVisible: false }],
-    ['setData', { teacherActionsExpanded: true }],
-    ['setData', { teacherActionsExpanded: false }],
-  ])
+  assert.deepEqual(plain(f.calls), [['setData', { teacherSheetVisible: false }]])
 })
 
 test('teacher cache keys retain six fields, fallback priority, coercion and falsey behavior', () => {

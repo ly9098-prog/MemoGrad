@@ -38,3 +38,10 @@
 .blind-code .runner-code-text{color:#214D3D;font-size:max(25rpx,13px)}
 .blind-code .runner-code-no{color:#526E61;opacity:1;border-right-color:#CFDBCE;font-size:max(23rpx,12px)}
 @media(max-width:350px){.blind-card{margin-left:20rpx;margin-right:20rpx}.blind-card-header,.blind-prompt{padding-left:28rpx;padding-right:28rpx}.blind-face-footer{margin-left:28rpx;margin-right:28rpx}.blind-subject{font-size:22rpx}.blind-option{padding-left:20rpx;padding-right:20rpx;gap:16rpx}}
+
+.blind-option.is-correct{background:#E0F2E6;color:#1A6943;box-shadow:inset 0 0 0 1px #ABD6BC}
+.blind-option.is-wrong{background:#FBE7E4;color:#A7352D;box-shadow:inset 0 0 0 1px #E9B7B1}
+.blind-option.is-correct .blind-option-key{background:#1F8050;color:#FFF}
+.blind-option.is-wrong .blind-option-key{background:#B84238;color:#FFF}
+.blind-option-result{display:block;margin-top:4rpx;font-size:11px;font-weight:500;line-height:1.4}
+.blind-choice-feedback{display:block;margin-top:20rpx;color:#426553;font-size:12px;line-height:1.5}

@@ -1,5 +1,5 @@
 const flip = getApp().getRecallFlip()
-const { buildPrompt, formatAnswer } = require('./view')
+const { buildPrompt, formatAnswer, choiceFeedback } = require('./view')
 const { buildAiRichText } = require('../../utils/ai-math-render')
 Component({
   options: { multipleSlots: true },
@@ -11,7 +11,7 @@ Component({
     totalCount: { type: Number, value: 1 },
     switching: { type: Boolean, value: false },
   },
-  data: { prompt: null, answer: null, isFlipped: false, flipAngle: 0, scrollTop: 0, resetting: false },
+  data: { prompt: null, answer: null, isFlipped: false, flipAngle: 0, scrollTop: 0, resetting: false, answeredGroups: {}, feedbackText: '' },
   observers: {
     'question, enabled': function (question) {
       // A committed new question (including cached navigation) starts unrevealed.
@@ -20,7 +20,7 @@ Component({
       this._flipBusyUntil = 0
       var revision = this._revision = (this._revision || 0) + 1
       this.setData({ prompt: buildPrompt(question), answer: buildAiRichText(formatAnswer(question && question.answer)),
-        isFlipped: false, flipAngle: 0, scrollTop: 1, resetting: true }, () => {
+        isFlipped: false, flipAngle: 0, scrollTop: 1, resetting: true, answeredGroups: {}, feedbackText: '' }, () => {
         if (!this._detached && revision === this._revision) this.setData({ scrollTop: 0 })
       })
       if (question) this.triggerEvent('reveal', { revealed: false, id: question.id })
@@ -28,6 +28,15 @@ Component({
   },
   lifetimes: { attached() { this._detached = false }, detached() { this._detached = true; this._revision++ } },
   methods: {
+    chooseOption(event) {
+      const dataset = event.currentTarget.dataset, groupId = String(dataset.group == null ? '' : dataset.group), key = String(dataset.key || '')
+      if (!this.data.enabled || this.data.isFlipped || this.data.switching || !this.data.question ||
+          this.data.answeredGroups[groupId] || Date.now() < (this._flipTapSuppressedUntil || 0) || Date.now() < (this._flipBusyUntil || 0)) return
+      const feedback = choiceFeedback(this.data.question, this.data.prompt, key, groupId)
+      if (!feedback) return
+      this.setData(Object.assign({}, feedback, { answeredGroups: Object.assign({}, this.data.answeredGroups, { [groupId]: true }) }))
+      this.triggerEvent('reveal', { revealed: true, id: this.data.question.id })
+    },
     toggleCardFlip() {
       if (!this.data.enabled || !this.data.question || this.data.switching ||
         Date.now() < (this._flipTapSuppressedUntil || 0) || Date.now() < (this._flipBusyUntil || 0)) return

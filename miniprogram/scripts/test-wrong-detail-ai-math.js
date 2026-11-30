@@ -160,9 +160,10 @@ const htmlSourceCard = buildAiRichText('<p>地址宽度 2^{32}MB，公式 $2^{32
 assert(htmlSourceCard.html.includes('$2^{32}$MB'), 'HTML text nodes must be wrapped: ' + htmlSourceCard.html)
 assert(htmlSourceCard.html.includes('<p>') && htmlSourceCard.html.includes('</p>'), 'HTML tags must stay intact')
 
-// Prose-only bare text without any $ delimiter keeps the lightweight path.
+// Bare script formulas render consistently even without another delimited formula.
 const bareOnlyCard = buildAiRichText('增长到 2^{32} 数量级')
-assert.strictEqual(bareOnlyCard.needsRich, false, 'bare-only prose keeps the lightweight <text> path')
+assert.strictEqual(bareOnlyCard.needsRich, true)
+assertKatexParses(bareOnlyCard.html, 'standalone bare exponent')
 
 // Other JSON control escapes that can damage common LaTeX commands.
 const structural = '$' + '\f' + 'rac{a}{b}=' + '\b' + 'eta,' + '\r' + 'ight)$'
@@ -295,6 +296,60 @@ assert(JSON.stringify(sqrtNodes).includes('katex-svg'), 'SVG-based KaTeX glyphs 
 const examNodes = parseAiHtmlThroughLatex(ExamLatex, card.html)
 assertNativeRichTextTree(examNodes)
 assert.ok(countKatexNodes(examNodes) > 0, 'exam latex plugin must render a katex tree')
+
+// The original tab and AI review share this HTML bridge. Literal comparisons
+// must survive the HTML tokenizer, and ampersands must still separate matrix columns.
+const stemRender = require('../subpackages/study/utils/stem-render')
+const comparison = '$a<b$，$c>d$，$\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}$'
+for (const html of [stemRender.textToHtml(comparison), buildAiRichText(comparison).html,
+  buildAiRichText('<p>' + comparison + '</p>').html,
+  buildAiRichText('<p>' + comparison.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</p>').html]) {
+  assert(html.includes('&lt;') && html.includes('&gt;') && html.includes('&amp;'))
+  const nodes = parseAiHtmlThroughLatex(StudyLatex, html)
+  assertNativeRichTextTree(nodes)
+  assert.equal(countKatexNodes(nodes), 3, 'all three formulas must reach the actual mp-html plugin')
+}
+// Exercise the real original-question entry as well as the HTML bridge: its
+// normal plain-text optimization must not flatten formulas on the detail page.
+const { processWqData } = require('../subpackages/study/wrong-detail/utils/wrong-detail-question-view')
+const answerLib = require('../subpackages/study/utils/answer')
+const adapter = require('../subpackages/study/utils/question-runner-adapter')
+const rawQuestion = { id: 6789, question_type: 'single_choice', content: { text: comparison }, options: { A: '$x^2$', B: '$\\frac{1}{2}$' }, answer: 'A' }
+const ports = { isTrueFalseType: answerLib.isTrueFalseType, config: { DEV: false },
+  buildRenderModel: stemRender.buildRenderModel, adapter, _subjectLabel: () => '', _errorTypeLabel: () => '' }
+stemRender.resetRenderGuard()
+const detailQuestion = processWqData(rawQuestion, false, ports)
+assert.equal(detailQuestion._renderModel.mode, 'LATEX')
+assert.equal(countKatexNodes(parseAiHtmlThroughLatex(StudyLatex, detailQuestion._renderModel.html)), 3)
+assert.equal(detailQuestion._optionList[0]._needsRich, true)
+assert(countKatexNodes(parseAiHtmlThroughLatex(StudyLatex, detailQuestion._optionList[0]._html)) > 0)
+let safeConfig
+processWqData(rawQuestion, true, { ...ports, buildRenderModel: (_, __, config) => { safeConfig = config; return {} } })
+assert.equal(safeConfig.PREFER_MATH, undefined)
+assert.equal(safeConfig.SAFE_MODE, true)
+
+// The ask tab decorates the shared presentation model locally. Cached source
+// strings and non-study consumers keep the original presentation contract.
+const { prepareTeacherMath } = require('../subpackages/study/utils/teacher-math-view')
+const teacher = {
+  summary: '结论：\\(a<b\\)', sections: [{ key: 's', heading: '$x^2$', points: ['复杂度 $O(n\\log n)$', '普通说明'] }],
+  knowledgePoints: [{ name: '$C_n$', relationText: '$a<b$', learningHint: '容量 2^{32}', relationItems: [{ key: 'r', value: '$n^2$' }] }],
+  practiceQuestion: { stem: '$a<b$', answer: '$x^2$', analysis: '$\\frac{1}{2}$', options: [{ key: 'A', text: '$n^2$' }] },
+}
+const originalTeacher = JSON.stringify(teacher), richTeacher = prepareTeacherMath(teacher)
+assert.equal(JSON.stringify(teacher), originalTeacher, 'decoration must not mutate cached results')
+const richFields = [richTeacher.summaryRich, richTeacher.sections[0].headingRich,
+  richTeacher.sections[0].richPoints[0], richTeacher.knowledgePoints[0].nameRich,
+  richTeacher.knowledgePoints[0].relationRich, richTeacher.knowledgePoints[0].hintRich,
+  richTeacher.knowledgePoints[0].relationItems[0].valueRich, richTeacher.practiceQuestion.stemRich,
+  richTeacher.practiceQuestion.answerRich, richTeacher.practiceQuestion.analysisRich,
+  richTeacher.practiceQuestion.options[0].textRich]
+for (const field of richFields) {
+  assert.equal(field.needsRich, true)
+  assert(countKatexNodes(parseAiHtmlThroughLatex(StudyLatex, field.html)) > 0, field.raw)
+}
+assert.equal(richTeacher.sections[0].richPoints[1].needsRich, false)
+assert.equal(prepareTeacherMath(null), null)
 
 const studyLatexSrc = fs.readFileSync(path.join(__dirname, '../subpackages/study/components/mp-html/latex/index.js'), 'utf8')
 assert(studyLatexSrc.includes('katex-span'), 'study latex adapter must preserve katex-mini compatibility classes')

@@ -137,7 +137,7 @@ test('question rendering keeps true-false defaults and live config safe-mode fla
   const result = rules._processWqData(question, false)
   assert.equal(result.wq, question)
   assert.deepEqual(clone(result._opts), { A: '正确', B: '错误' })
-  assert.deepEqual(clone(calls[0][3]), { enableMathImage: false, DEV: true })
+  assert.deepEqual(clone(calls[0][3]), { enableMathImage: false, DEV: true, PREFER_MATH: true })
   config.DEV = false
   rules._processWqData(question, true)
   assert.deepEqual(clone(calls[1][3]), { enableMathImage: false, DEV: false, SAFE_MODE: true })
