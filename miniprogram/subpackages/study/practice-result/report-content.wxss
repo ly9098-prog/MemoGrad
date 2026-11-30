@@ -51,6 +51,7 @@ page { height: 100%; background: #FBFDFC; color: #0F172A; font-family: 'Report I
 .report-stat-wrong .report-stat-value { color: #D92F3E; }
 .report-stat-wrong::after { content: ''; position: absolute; left: 16%; right: 16%; bottom: 0; height: 2rpx; background: #FA8E9A; }
 .report-section { padding: 32rpx 40rpx; border-bottom: 1rpx solid #D7E5DE; }
+.report-section-last { border-bottom: 0; }
 .report-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 14rpx; min-height: 44rpx; }
 .report-section-title { flex: 0 0 auto; white-space: nowrap; color: #111827; font-size: 22rpx; font-weight: 800; letter-spacing: 1rpx; line-height: 1.5; }
 .report-trend-title { display: flex; align-items: center; gap: 16rpx; min-width: 0; color: #6B7280; font-size: 22rpx; font-weight: 700; letter-spacing: .7rpx; }
@@ -75,7 +76,8 @@ page { height: 100%; background: #FBFDFC; color: #0F172A; font-family: 'Report I
 .report-scroll .report-filter-selected { background: #FFFFFF; color: #064E3B; font-weight: 700; }
 .report-scroll .report-filter-wrong.report-filter-selected { color: #DC2626; }
 .report-question-list { margin-top: 16rpx; }
-.report-question { display: flex; align-items: center; gap: 24rpx; min-height: 104rpx; padding: 20rpx 0; box-sizing: border-box; border-bottom: 1rpx solid #E1E8E3; border-radius: 16rpx 16rpx 0 0; }
+.report-question { display: flex; align-items: center; gap: 24rpx; min-height: 104rpx; max-height: 200rpx; overflow: hidden; padding: 20rpx 0; box-sizing: border-box; border-bottom: 1rpx solid #E1E8E3; border-radius: 16rpx 16rpx 0 0; transition: min-height .3s cubic-bezier(.2,.8,.2,1), max-height .3s cubic-bezier(.2,.8,.2,1), opacity .2s ease, padding-top .3s cubic-bezier(.2,.8,.2,1), padding-bottom .3s cubic-bezier(.2,.8,.2,1), border-bottom-color .2s ease, border-bottom-width .2s ease; }
+.report-question-collapsed { min-height: 0; max-height: 0; padding-top: 0; padding-bottom: 0; border-bottom-color: transparent; border-bottom-width: 0; opacity: 0; pointer-events: none; }
 .report-question:last-child { border-bottom: 0; }
 .report-question-number { flex: 0 0 40rpx; color: #047857; font: 800 24rpx 'Report JetBrains Mono', 'SFMono-Regular', monospace; }
 .report-question-copy { flex: 1; min-width: 0; }
@@ -116,7 +118,7 @@ page { height: 100%; background: #FBFDFC; color: #0F172A; font-family: 'Report I
 .report-scroll .report-badge-toggle { display: block; width: 100%; min-height: 44px; margin-top: 16rpx; color: #047857; font-size: 23rpx; font-weight: 600; }
 .report-guest-note { margin: 0 36rpx; padding: 28rpx 0; font-size: 23rpx; line-height: 1.7; color: #526D60; }
 .report-end-space { height: 28rpx; }
-.report-footer { display: flex; flex: 0 0 auto; background: #FFFFFF; border-top: 1rpx solid #D7E5DE; }
+.report-footer { display: flex; flex: 0 0 auto; background: #FFFFFF; }
 .report-footer button { display: flex; align-items: center; justify-content: center; flex: 1 1 0; width: 0; max-width: none; gap: 12rpx; height: calc(104rpx + env(safe-area-inset-bottom)); min-height: 52px; padding: 0 12rpx env(safe-area-inset-bottom); font-size: 24rpx; font-weight: 700; line-height: 1.5; white-space: nowrap; }
 .report-footer .report-footer-wrong { color: #00664F; }
 .report-footer .report-footer-next { background: #065F46; color: #FFFFFF; }
@@ -125,6 +127,8 @@ page { height: 100%; background: #FBFDFC; color: #0F172A; font-family: 'Report I
 .report-footer-pressed { background: #004E3B !important; }
 .report-batch-entry, .report-batch-toolbar { display: flex; align-items: center; gap: 16rpx; margin-top: 14rpx; font-size: 22rpx; color: #426353; }
 .report-batch-entry { justify-content: space-between; }
+.report-collapsible { max-height: 0; opacity: 0; overflow: hidden; pointer-events: none; transition: max-height .3s cubic-bezier(.2,.8,.2,1), opacity .2s ease; }
+.report-collapsible-open { max-height: 160rpx; opacity: 1; pointer-events: auto; }
 .report-scroll .report-text-action { min-height: 44px; padding: 12rpx 0; color: #00664F; font-size: 22rpx; }
 .report-batch-toolbar { flex-wrap: wrap; padding: 12rpx 16rpx; border-radius: 12rpx; background: #EDF7F1; }
 .report-batch-toolbar > text { margin-right: auto; }
@@ -144,4 +148,4 @@ page { height: 100%; background: #FBFDFC; color: #0F172A; font-family: 'Report I
   .report-medal-frame { width: 68rpx; height: 68rpx; }
   .report-medal-symbol { left: 20rpx; top: 20rpx; width: 28rpx; height: 28rpx; }
 }
-@media (prefers-reduced-motion: reduce) { .report-badges-extra { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .report-question, .report-collapsible, .report-badges-extra { transition: none; } }
