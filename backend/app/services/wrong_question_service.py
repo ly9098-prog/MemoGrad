@@ -1046,28 +1046,6 @@ async def _task_flow_preview_lists(
     }
 
 
-def _task_flow_bucket(item: dict, today_end, fourteen_days_ago) -> str:
-    """Priority-deduplicated bucket key for one wrong-book list item."""
-
-    if (
-        item["next_review_at"]
-        and item["next_review_at"] <= today_end
-        and not item["is_mastered"]
-    ):
-        return "today_due"
-    if item["wrong_count"] >= _TASK_FLOW_HIGH_FREQUENCY_MIN and not item["is_mastered"]:
-        return "high_frequency"
-    if (
-        item["created_at"]
-        and item["created_at"] >= fourteen_days_ago
-        and not item["is_mastered"]
-    ):
-        return "recent_added"
-    if not item["is_mastered"]:
-        return "to_consolidate"
-    return "mastered"
-
-
 def _task_flow_groups(
     counts: dict[str, int],
     previews: dict[str, list[dict]],

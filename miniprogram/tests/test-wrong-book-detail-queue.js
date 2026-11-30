@@ -76,3 +76,16 @@ test('failed requests, storage and missing IDs never silently fall back to visib
     assert.equal(f.page.data.detailOpening, false)
   }
 })
+
+test('mode changes during the queue request use the current mode at handoff', async () => {
+  for (const initial of ['read', 'blind']) {
+    const f = fixture()
+    let mode = initial
+    const select = f.page.selectComponent.bind(f.page)
+    f.page.selectComponent = name => name === '#wrongBookMode' ? { getMode: () => mode } : select(name)
+    const pending = _navigateToDetail(f.page, 1, f.ports)
+    mode = initial === 'read' ? 'blind' : 'read'
+    f.resolve({ ids: [1, 2] }); await pending
+    assert.ok(f.opened[0].endsWith(`&mode=${mode}`))
+  }
+})
