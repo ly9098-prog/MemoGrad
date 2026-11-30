@@ -9,7 +9,7 @@ const { normalizeAiAnalysisPayload, hasAiAnalysisContent } = require('../utils/a
 const { buildAiRichText } = require('../utils/ai-math-render')
 const errorDiagnosis = require('../utils/error-diagnosis')
 const aiTeacher408 = require('../../../utils/ai-teacher-408')
-const { presentTeacherResult } = require('../../../utils/teacher-presentation')
+const { presentTeacherResult } = require('../utils/teacher-math-view')
 const { createTeacherActionController } = require('./utils/teacher-action-controller')
 const AI_REQUEST_TIMEOUT_MS = 55000
 const AI_CACHE_POLL_ATTEMPTS = 44
@@ -111,7 +111,6 @@ diagnosisSyncing: false,
 nextErrorAction: null,
 teacherPrimaryActions: aiTeacher408.PRIMARY_ACTIONS,
 teacherMoreActions: aiTeacher408.MORE_ACTIONS,
-teacherActionsExpanded: false,
 teacherLoadingAction: '',
 teacherLastAction: '',
 teacherResult: null,
@@ -197,9 +196,6 @@ return aiRequest._analysisFailureState(model, result, { _fallbackMessage })
 },
 onTapAiAnalysis() {
 return aiRequest.onTapAiAnalysis(this, { showToast: options => wx.showToast(options), runWhenAvailable: (wqId, action) => aiAvailability.runWhenAvailable(this, wqId, action) })
-},
-toggleTeacherActions() {
-return teacherInteraction.toggleTeacherActions(this)
 },
 _teacherCacheKeyForWrong(wq, diagnosis, action) {
 return teacherInteraction._teacherCacheKeyForWrong(wq, diagnosis, action)

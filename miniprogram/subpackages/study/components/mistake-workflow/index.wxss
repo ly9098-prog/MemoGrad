@@ -17,11 +17,23 @@ button:focus-visible{outline:2px solid #1F5E43;outline-offset:2px}
 .mw-deck-back-2{top:0;right:0;left:48rpx;bottom:48rpx;background:#DCECE3}
 .mw-deck-back-1{top:12rpx;right:12rpx;left:24rpx;bottom:24rpx;background:#EEF6F1}
 .mw-deck-front{position:relative;padding:24rpx 32rpx 20rpx;border:1rpx solid rgba(31,94,67,.14);border-radius:32rpx;background:#FFF;box-shadow:0 16rpx 40rpx -12rpx rgba(20,34,27,.1)}
-.mw-deck-arrive-next,.mw-deck-arrive-prev{animation-duration:.18s;animation-timing-function:cubic-bezier(.22,1,.36,1);animation-fill-mode:both}
+.mw-deck-front{z-index:2}
+.mw-deck-depart{position:absolute;top:24rpx;left:0;right:24rpx;bottom:0;z-index:3;pointer-events:none;box-sizing:border-box}
+.mw-deck-arrive-next,.mw-deck-arrive-prev,.mw-deck-depart{animation-duration:280ms;animation-timing-function:cubic-bezier(.22,1,.36,1);animation-fill-mode:both;will-change:transform,opacity}
 .mw-deck-arrive-next{animation-name:mw-deck-arrive-next}
 .mw-deck-arrive-prev{animation-name:mw-deck-arrive-prev}
-@keyframes mw-deck-arrive-next{from{transform:translate3d(4px,0,0)}to{transform:translate3d(0,0,0)}}
-@keyframes mw-deck-arrive-prev{from{transform:translate3d(-4px,0,0)}to{transform:translate3d(0,0,0)}}
+.mw-deck-depart-next{animation-name:mw-deck-depart-next}
+.mw-deck-depart-prev{z-index:1;animation-name:mw-deck-depart-prev}
+.mw-turn-next .mw-deck-back-1{animation:mw-rear-advance 280ms cubic-bezier(.22,1,.36,1) both}
+.mw-turn-next .mw-deck-back-2{animation:mw-rear-fill 280ms cubic-bezier(.22,1,.36,1) both}
+.mw-turn-prev .mw-deck-back-1{animation:mw-rear-advance 280ms cubic-bezier(.22,1,.36,1) reverse both}
+.mw-turn-prev .mw-deck-back-2{animation:mw-rear-fill 280ms cubic-bezier(.22,1,.36,1) reverse both}
+@keyframes mw-deck-arrive-next{from{transform:translate(12px,-6px) scale(.97);background:#EEF6F1;border-color:#D8E8DE}to{transform:none;background:#FFF;border-color:rgba(31,94,67,.14)}}
+@keyframes mw-deck-arrive-prev{from{transform:translate(-36px,10px) rotate(-2deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes mw-deck-depart-next{0%{transform:none;opacity:1}64%{opacity:0}100%{transform:translate(-36px,10px) rotate(-2deg);opacity:0}}
+@keyframes mw-deck-depart-prev{from{transform:none;background:#FFF;opacity:1}to{transform:translate(12px,-6px) scale(.97);background:#EEF6F1;opacity:0}}
+@keyframes mw-rear-advance{from{transform:translate(12px,-6px) scale(.97);background:#DCECE3}to{transform:none;background:#EEF6F1}}
+@keyframes mw-rear-fill{from{transform:translate(8px,-4px) scale(.97);opacity:0}to{transform:none;opacity:1}}
 .mw-deck-top{display:flex;align-items:center;justify-content:space-between;gap:8rpx;margin-bottom:14rpx}
 .mw-high-label{display:flex;align-items:center;gap:12rpx;flex:1;min-width:0;white-space:nowrap;color:#4B5E53;font-size:max(24rpx,12px);line-height:1.5}
 .mw-dot-alert{width:12rpx;height:12rpx;flex-shrink:0;border-radius:50%;background:#C94A3F}
@@ -42,10 +54,10 @@ button:focus-visible{outline:2px solid #1F5E43;outline-offset:2px}
 .mw-btn-primary-surface{min-height:56rpx;padding:0 26rpx;display:flex;align-items:center;justify-content:center;border-radius:999rpx;background:#1F5E43}
 .mw-btn-primary[disabled]{background:transparent;color:#FFF}
 .mw-queue-card{border:1rpx solid rgba(31,94,67,.1);border-radius:32rpx;background:#FFF;overflow:hidden}
-.mw-tabs{position:relative;display:flex;padding:12rpx;background:#F5F6F2;border-bottom:1rpx solid rgba(31,94,67,.1)}
-.mw-tab-indicator{position:absolute;top:12rpx;bottom:12rpx;left:12rpx;width:calc((100% - 24rpx) / 3);border-radius:999rpx;background:#FFF;box-shadow:0 2rpx 8rpx rgba(20,34,27,.06);pointer-events:none;transition:transform .18s cubic-bezier(.22,1,.36,1)}
+.mw-tabs{position:relative;display:flex;padding:6rpx;background:#F5F6F2;border-bottom:1rpx solid rgba(31,94,67,.1)}
+.mw-tab-indicator{position:absolute;top:6rpx;bottom:6rpx;left:6rpx;width:calc((100% - 12rpx) / 3);border-radius:999rpx;background:#FFF;box-shadow:0 2rpx 8rpx rgba(20,34,27,.06);pointer-events:none;transition:transform .18s cubic-bezier(.22,1,.36,1)}
 .mw-tabs button.mw-tab{position:relative;flex:1;width:0;min-width:0;max-width:none;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:999rpx;color:#65796D;font-size:max(24rpx,12px);font-weight:400}
-.mw-tab-surface{width:100%;min-height:68rpx;padding:8rpx 2rpx;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6rpx;border-radius:999rpx}
+.mw-tab-surface{width:100%;min-height:56rpx;padding:2rpx;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6rpx;border-radius:999rpx}
 .mw-tab.is-active{color:#1F5E43;font-weight:600}
 .mw-tabs button.mw-tab.is-active{color:#1F5E43;font-weight:600}
 .mw-tab-pressed .mw-tab-surface{background:#E7F3EC}
@@ -85,5 +97,7 @@ button:focus-visible{outline:2px solid #1F5E43;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){
   .mw-tab-indicator{transition:none}
   .mw-deck-arrive-next,.mw-deck-arrive-prev{animation-name:mw-deck-arrive-reduced;animation-duration:.01s}
+  .mw-deck-depart{display:none}
+  .mw-deck-back-1,.mw-deck-back-2{animation:none!important}
 }
 @keyframes mw-deck-arrive-reduced{from{transform:none}to{transform:none}}

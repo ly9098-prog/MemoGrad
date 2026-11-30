@@ -28,12 +28,14 @@
     <button wx:else class="mw-header-action" bindtap="practiceAll" disabled="{{launching}}" hover-class="mw-pressed" aria-label="重练当前筛选范围内的错题">{{launching ? '正在准备…' : '全部重练'}}<image class="mw-arrow" src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" /></button>
   </view>
 
-  <view class="mw-deck-stage" wx:if="{{currentHigh}}">
-    <view class="mw-deck-back-2" aria-hidden="true"></view><view class="mw-deck-back-1" aria-hidden="true"></view>
+  <view class="mw-deck-stage {{deckTurning ? 'mw-turn-' + deckDirection : ''}}" wx:if="{{currentHigh}}" bindtouchstart="onDeckTouchStart" bindtouchmove="onDeckTouchMove" bindtouchend="onDeckTouchEnd" bindtouchcancel="onDeckTouchCancel">
+    <view wx:if="{{highList.length > 2}}" class="mw-deck-back-2" aria-hidden="true"></view><view wx:if="{{highList.length > 1}}" class="mw-deck-back-1" aria-hidden="true"></view>
     <view class="mw-deck-front {{selectedIdMap[currentHigh.id] ? 'mw-selected' : ''}} {{deckTurning ? 'mw-deck-arrive-' + deckDirection : ''}}" data-card-role="current" bindanimationend="onDeckAnimationEnd">
       <template is="high-card" data="{{card:currentHigh, cardIndex:highIndex, highList:highList, counts:counts, selectedIdMap:selectedIdMap, batchMode:batchMode, launching:launching, deckTurning:deckTurning}}" />
     </view>
-
+    <view wx:if="{{deckTurning && departingHigh}}" class="mw-deck-front mw-deck-depart mw-deck-depart-{{deckDirection}}" aria-hidden="true">
+      <template is="high-card" data="{{card:departingHigh, cardIndex:departingIndex, highList:highList, counts:counts, selectedIdMap:selectedIdMap, batchMode:batchMode, launching:launching, deckTurning:true}}" />
+    </view>
   </view>
 
   <view class="mw-queue-card">
