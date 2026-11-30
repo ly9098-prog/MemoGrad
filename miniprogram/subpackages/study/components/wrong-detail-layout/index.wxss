@@ -29,8 +29,8 @@ button:focus-visible{outline:2px solid #1D4B37;outline-offset:2px}
 .detail-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:16rpx;margin-bottom:24rpx;font-size:32rpx;font-weight:700;line-height:1.4}
 .detail-panel-note{color:#60786A;font-size:max(23rpx,12px);font-weight:400;flex-shrink:0}
 .detail-sheet.is-blind{padding:0;background:transparent;border-radius:0;min-height:0}
-.detail-layout.is-blind{overflow:hidden;padding-bottom:calc(88px + env(safe-area-inset-bottom));box-sizing:border-box;background:#EDF6F0}
-.detail-layout.is-blind .detail-sheet{justify-content:center;min-height:calc(100vh - 176px - env(safe-area-inset-bottom));padding:16px 0 26px}
+.detail-layout.is-blind{overflow:hidden;padding-bottom:calc(62px + env(safe-area-inset-bottom));box-sizing:border-box;background:#EDF6F0}
+.detail-layout.is-blind .detail-sheet{justify-content:center;min-height:calc(100vh - 150px - env(safe-area-inset-bottom));padding:16px 0}
 .detail-blind-slot{width:100%;min-width:0}
 .blind-dock{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));z-index:80;display:flex;justify-content:center;pointer-events:none}
 .blind-dock-capsule{display:flex;align-items:center;gap:8px;padding:0 4px;border:1px solid #D7E8DD;border-radius:999px;background:#FFF;box-shadow:0 10px 26px -6px rgba(27,77,56,.18),0 2px 6px rgba(27,77,56,.06);pointer-events:auto}
