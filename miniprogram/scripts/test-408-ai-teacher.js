@@ -133,8 +133,9 @@ for (const handler of ['onAiSwipeStart', 'onAiSwipeEnd', 'onAiSwipeCancel']) {
 assert(wrongDetailJs.includes('teacherLastAction'), '失败后必须保留可重试动作')
 assert(detailLayoutWxml.includes('class="detail-reason"'), '错因必须使用轻量摘要')
 assert(!wrongDetailWxml.includes('error-cause-paper.png'), '错因不应使用大幅插图')
-assert(wrongDetailJs.includes('teacherActionsExpanded: false'), '更多动作默认必须收起')
-assert(wrongDetailWxml.includes('wx:if="{{teacherActionsExpanded}}"'), '更多动作按当前状态展示')
+assert(!wrongDetailJs.includes('teacherActionsExpanded'), '追问不再维护收起状态')
+const detailPageWxml = fs.readFileSync(path.join(miniRoot, 'subpackages/study/wrong-detail/wrong-detail.wxml'), 'utf8')
+assert(!detailPageWxml.includes('toggleTeacherActions') && !detailPageWxml.includes('teacherActionsExpanded'), '追问默认展示全部方向')
 assert(wrongDetailWxss.includes('.ai-deep-actions'), '追问必须保留动作布局')
 
 const examWxml = fs.readFileSync(path.join(miniRoot, 'subpackages/exam/result/index.wxml'), 'utf8')
