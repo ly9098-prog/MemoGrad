@@ -81,17 +81,8 @@
 <text class="guest-mode-note" wx:if="{{guestMode}}">顺序推进和智能推荐依赖个人练习数据，登录后可用。</text>
 </view>
 <view class="setting-block count-setting-block">
-<view class="setting-head"><text class="setting-title">题量选择</text><text class="setting-desc">{{selectedMode === 'sequential' ? '由章节诊断自动确定' : '点击刻度或数字切换'}}</text></view>
-<view class="count-control {{selectedMode === 'sequential' ? 'count-row-disabled' : ''}}" aria-disabled="{{selectedMode === 'sequential'}}">
-<view class="count-ruler">
-<view class="ruler-ticks" aria-hidden="true"><view wx:for="{{setupRulerTicks}}" wx:key="index" class="ruler-tick {{item.major ? 'is-major' : (item.mid ? 'is-mid' : '')}}"></view></view>
-<view class="ruler-hit-areas"><view wx:for="{{setupCountOptions}}" wx:key="count" class="ruler-hit" aria-role="button" aria-label="{{'选择' + item.count + '题'}}" aria-disabled="{{selectedMode === 'sequential'}}" bindtap="{{selectedMode === 'sequential' ? '' : 'setCount'}}" data-count="{{item.count}}"></view></view>
-<view class="ruler-pin" wx:if="{{selectedMode !== 'sequential'}}" style="left:{{setupRulerLeft}}%;" aria-hidden="true"><view class="ruler-pin-dot"></view><view class="ruler-pin-stem"></view></view>
-</view>
-<view class="count-row">
-<view wx:for="{{setupCountOptions}}" wx:key="count" class="count-btn {{selectedMode !== 'sequential' && count === item.count ? 'active' : ''}}" aria-role="button" aria-label="{{item.count + '题，约' + item.minutes + '分钟'}}" aria-pressed="{{selectedMode !== 'sequential' && count === item.count}}" aria-disabled="{{selectedMode === 'sequential'}}" hover-class="{{selectedMode === 'sequential' ? 'none' : 'option-pressed'}}" bindtap="{{selectedMode === 'sequential' ? '' : 'setCount'}}" data-count="{{item.count}}"><text class="count-main">{{item.count}}题</text><text class="count-time">{{item.minutes}}分</text></view>
-</view>
-</view>
+<view class="setting-head"><text class="setting-title">题量选择</text><text class="setting-desc">{{selectedMode === 'sequential' ? '由章节诊断自动确定' : '左右滑动或点击切换'}}</text></view>
+<count-ruler value="{{count}}" items="{{setupCountOptions || []}}" ticks="{{setupRulerTicks || []}}" pointer-left="{{setupRulerLeft || 12.5}}" disabled="{{selectedMode === 'sequential'}}" bindchange="setCount" />
 </view>
 </view>
 <view class="setup-actions">

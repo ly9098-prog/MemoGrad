@@ -130,8 +130,15 @@ test('rapid forward and backward count changes only send the new rotation target
     state.data.count = count
     controller.update()
     const patch = state.patches.at(-1)
-    assert.ok(patch.setupGaugeAngle > 0 && patch.setupGaugeAngle < 180)
+    assert.ok(patch.setupGaugeAngle > 0 && patch.setupGaugeAngle <= 180)
     assert.equal(Object.hasOwn(patch, 'setupGaugeImage'), false)
     assert.equal(Object.hasOwn(patch, 'setupGaugeArcImage'), false)
   }
+})
+
+test('the maximum count fills the entire semicircle without a trailing track', () => {
+  const { controller, state } = createHarness()
+  state.data.count = 30
+  controller.update()
+  assert.equal(state.patches.at(-1).setupGaugeAngle, 180)
 })

@@ -8,7 +8,7 @@ var countStops = [
   { count: 5, minutes: 10, ratio: 0.14, rulerLeft: 12.5 },
   { count: 10, minutes: 20, ratio: 0.36, rulerLeft: 37.5 },
   { count: 20, minutes: 40, ratio: 0.66, rulerLeft: 62.5 },
-  { count: 30, minutes: 60, ratio: 0.96, rulerLeft: 87.5 },
+  { count: 30, minutes: 60, ratio: 1, rulerLeft: 87.5 },
 ]
 var countOptions = countStops.map(function (stop) {
   var angle = Math.PI * (stop.ratio - 1)

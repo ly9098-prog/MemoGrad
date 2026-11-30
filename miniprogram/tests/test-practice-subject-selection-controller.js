@@ -42,6 +42,20 @@ function event(dataset) {
   return { currentTarget: { dataset } }
 }
 
+test('ruler changes use the existing count and computed-field update path', () => {
+  const { controller, state } = createHarness()
+  controller.setCount({ detail: { count: 20 } })
+  assert.equal(state.data.count, 20)
+  assert.equal(state.overridesCleared, 1)
+  state.callbacks[0]()
+  assert.equal(state.computedUpdates, 1)
+  controller.setCount({ detail: { count: 42 } })
+  assert.equal(state.patches.length, 1)
+  state.data.selectedMode = 'sequential'
+  controller.setCount({ detail: { count: 10 } })
+  assert.equal(state.patches.length, 1)
+})
+
 test('select validates input, resolves children and expands parent subjects', () => {
   const { controller, state } = createHarness()
 

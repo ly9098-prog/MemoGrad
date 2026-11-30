@@ -93,7 +93,8 @@ function chooseMode(options, event) {
 
 function setCount(options, event) {
   if (options.getSelectedMode() === 'sequential') return
-  const count = Number(dataset(event).count)
+  const count = Number(event && event.detail && event.detail.count != null ? event.detail.count : dataset(event).count)
+  if (![5, 10, 20, 30].includes(count)) return
   if (Number(options.getCount()) !== count) {
     options.clearLaunchOverrides()
   }

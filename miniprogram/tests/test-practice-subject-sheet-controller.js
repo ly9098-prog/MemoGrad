@@ -404,6 +404,11 @@ test('compiled sheet retains circular/one-page behavior, enabled grids, immediat
   const byClass = (node, name) => all(node).filter(item => String((item.attr || {}).class || '').split(/\s+/).includes(name))
   const text = node => node == null ? '' : typeof node === 'object' ? (node.children || []).map(text).join('') : String(node)
   const base = { entryResolved: true, started: false, subjectSheetVisible: true }
+  const initialRuler = all(render({ ...base, count: 5, selectedMode: 'random' }))
+    .find(node => node.tag === 'wx-count-ruler')
+  assert.ok(Array.isArray(initialRuler.attr.items), 'first render provides an Array before computed fields exist')
+  assert.ok(Array.isArray(initialRuler.attr.ticks), 'first render provides typed tick data')
+  assert.equal(initialRuler.attr.pointerLeft, 12.5, 'first render provides a numeric pointer position')
   const catalog = tree.normalizeSubjectTree(subjectCatalogFixture())
   const many = render({ ...base, ...buildSubjectSheetView(catalog, 71) })
   const swiper = byClass(many, 'subject-discipline-swiper')[0]
@@ -491,28 +496,35 @@ test('compiled sheet retains circular/one-page behavior, enabled grids, immediat
       assert.equal(marks.length, 1, 'only the active mode carries a check; count selection uses a pill and pointer')
       assert.ok(marks.every(mark => mark.attr.src === '/assets/icons/mobile-controls/check.svg'))
       const activeMode = byClass(settings, 'mode-card').find(card => card.attr.class.split(/\s+/).includes('active'))
-      const activeCount = byClass(settings, 'count-btn').find(card => card.attr.class.split(/\s+/).includes('active'))
+      const ruler = context.$gwx('subpackages/study/practice/components/count-ruler/index.wxml')({
+        value: count, items: computed.setupCountOptions, ticks: computed.setupRulerTicks,
+        pointerLeft: computed.setupRulerLeft, disabled: selectedMode === 'sequential',
+      })
+      const activeCount = byClass(ruler, 'count-btn').find(card => card.attr.class.split(/\s+/).includes('active'))
       assert.equal(activeMode.attr['data-mode'], selectedMode)
       if (selectedMode !== 'sequential') assert.equal(Number(activeCount.attr['data-count']), count)
       assert.equal(byClass(activeMode, 'setting-check-icon').length, 1)
-      assert.equal(byClass(settings, 'count-btn').length, 4)
+      assert.equal(byClass(ruler, 'count-btn').length, 4)
       assert.equal(byClass(settings, 'gauge-stop').length, 4)
       const orbit = byClass(settings, 'gauge-orbit')[0]
       const arc = byClass(settings, 'gauge-arc')[0]
       assert.ok(orbit.attr.style.includes(`rotate(${computed.setupGaugeAngle}deg)`))
       assert.ok(arc.attr.style.includes(`rotate(${computed.setupGaugeAngle - 180}deg)`))
       assert.equal(byClass(settings, 'gauge-progress-active').length, selectedMode === 'sequential' ? 0 : 1)
-      assert.equal(byClass(settings, 'ruler-hit').length, 4)
+      assert.equal(byClass(ruler, 'ruler-hit').length, 4)
       assert.equal(activeMode.attr.bindtap, 'chooseMode')
-      if (selectedMode !== 'sequential') assert.equal(activeCount.attr.bindtap, 'setCount')
+      if (selectedMode !== 'sequential') assert.equal(activeCount.attr.bindtap, 'onChoose')
       else {
         assert.equal(activeCount, undefined)
-        for (const button of [...byClass(settings, 'count-btn'), ...byClass(settings, 'gauge-stop'), ...byClass(settings, 'ruler-hit')]) {
+        for (const button of byClass(settings, 'gauge-stop')) {
           assert.equal(button.attr.bindtap, '')
           assert.equal(button.attr.ariaDisabled, true)
         }
+        for (const button of [...byClass(ruler, 'count-btn'), ...byClass(ruler, 'ruler-hit')]) {
+          assert.equal(button.attr.ariaDisabled, true)
+        }
       }
-      assert.equal(byClass(settings, 'ruler-pin').length, selectedMode === 'sequential' ? 0 : 1)
+      assert.equal(byClass(ruler, 'ruler-pin').length, selectedMode === 'sequential' ? 0 : 1)
       assert.equal(byClass(settings, 'gauge-number')[0].children.join(''), selectedMode === 'sequential' ? '自动' : String(count))
       assert.equal(byClass(settings, 'hero-start')[0].attr.bindtap, 'startPractice', 'every mode retains the existing launch path')
       assert.equal(byClass(settings, 'hero-subject-arrow')[0].attr.src, '/assets/icons/mobile-controls/chevron-down.svg')
