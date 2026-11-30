@@ -102,6 +102,28 @@ test('diagnosis and navigation cannot bypass blind reveal, switching locks or se
   assert.equal(c.events.length, count)
 })
 
+test('blind dock windows its progress dots and reuses guarded question navigation', () => {
+  const { c, definition } = layout()
+  const update = (currentIndex, totalCount) => {
+    Object.assign(c.data, { currentIndex, totalCount })
+    definition.observers['currentIndex, totalCount'].call(c, currentIndex, totalCount)
+    return c.data.blindDots.map(dot => dot.index)
+  }
+  assert.deepEqual(Array.from(update(0, 4)), [0, 1, 2, 3])
+  assert.deepEqual(Array.from(update(55, 100)), [53, 54, 55, 56, 57])
+  assert.deepEqual(Array.from(update(99, 100)), [95, 96, 97, 98, 99])
+  c.stepBlind({ currentTarget: { dataset: { step: 1 } } })
+  assert.equal(c.events.length, 0, 'last question cannot advance')
+  c.stepBlind({ currentTarget: { dataset: { step: -1 } } })
+  assert.equal(c.events.at(-1).name, 'prev')
+  assert.equal(c.events.at(-1).value.index, 98)
+  c.data.switching = true
+  const count = c.events.length
+  c.stepBlind({ currentTarget: { dataset: { step: -1 } } })
+  assert.equal(c.events.length, count)
+  assert.deepEqual(Array.from(update(0, 0)), [0])
+})
+
 test('mastery action closes the more sheet before confirmation and requires blind reveal', () => {
   const { page, calls } = fixture()
   page.openMasterConfirm = () => calls.push(['master'])
@@ -252,6 +274,14 @@ if (process.argv[2]) {
     assert.deepEqual(nodes(front).filter(n => n.tag === 'wx-slot').map(n => n.attr.name), ['blind'])
     assert.doesNotMatch(text(front), /不能提前泄露的知识点|错因：/)
     assert.equal(nodes(front).some(n => String(n.attr && n.attr.class).includes('detail-tabbar')), false)
+    const dockButtons = nodes(front).filter(n => n.attr && n.attr.bindtap === 'stepBlind')
+    assert.equal(dockButtons.length, 2)
+    assert.deepEqual(dockButtons.map(n => n.attr['data-step']), ['-1', '1'])
+    assert.equal(nodes(front).filter(n => n.attr && n.attr.class === 'blind-dock').length, 1)
+    const first = render({ ...base, blind: true, currentIndex: 0, totalCount: 4, switching: false })
+    assert.deepEqual(nodes(first).filter(n => n.attr && n.attr.bindtap === 'stepBlind').map(n => n.attr.disabled), [true, false])
+    const lockedDock = render({ ...base, blind: true, switching: true })
+    assert(nodes(lockedDock).filter(n => n.attr && n.attr.bindtap === 'stepBlind').every(n => n.attr.disabled))
     assert.doesNotMatch(text(render({ ...base, blind: true, revealed: true, mastered: true })), /不能提前泄露的知识点|错因：/, 'blind actions belong inside the answer face to avoid shifting the card')
   })
   test('native layout observes touches once and keeps the tabbar outside the changing content', () => {
