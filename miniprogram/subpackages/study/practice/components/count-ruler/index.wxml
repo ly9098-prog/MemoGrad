@@ -1,8 +1,9 @@
-<view class="count-control {{disabled ? 'count-row-disabled' : ''}}" aria-disabled="{{disabled}}" bindtouchstart="onTouchStart" bindtouchmove="onTouchMove" bindtouchend="onTouchEnd" bindtouchcancel="onTouchCancel">
+<wxs module="motion" src="./ruler-motion.wxs" />
+<view class="count-control {{disabled ? 'count-row-disabled' : ''}}" aria-disabled="{{disabled}}" position="{{pointerLeft}}" change:position="{{motion.sync}}" disabled="{{disabled}}" change:disabled="{{motion.disable}}" bindtouchstart="{{motion.start}}" bindtouchmove="{{motion.move}}" bindtouchend="{{motion.end}}" bindtouchcancel="{{motion.cancel}}">
 <view class="count-ruler">
 <view class="ruler-ticks" aria-hidden="true"><view wx:for="{{ticks}}" wx:key="index" class="ruler-tick {{item.major ? 'is-major' : (item.mid ? 'is-mid' : '')}}"></view></view>
 <view class="ruler-hit-areas"><view wx:for="{{items}}" wx:key="count" class="ruler-hit" aria-role="button" aria-label="{{'选择' + item.count + '题'}}" aria-disabled="{{disabled}}" bindtap="onChoose" data-count="{{item.count}}"></view></view>
-<view class="ruler-pin" wx:if="{{!disabled}}" style="left:{{pointerLeft}}%;" aria-hidden="true"><view class="ruler-pin-dot"></view><view class="ruler-pin-stem"></view></view>
+<view class="ruler-pin-track" style="transform:translateX({{pointerLeft}}%);" aria-hidden="true"><view class="ruler-pin" wx:if="{{!disabled}}"><view class="ruler-pin-dot"></view><view class="ruler-pin-stem"></view></view></view>
 </view>
 <view class="count-row">
 <view wx:for="{{items}}" wx:key="count" class="count-btn {{!disabled && value === item.count ? 'active' : ''}}" aria-role="button" aria-label="{{item.count + '题，约' + item.minutes + '分钟'}}" aria-pressed="{{!disabled && value === item.count}}" aria-disabled="{{disabled}}" hover-class="{{disabled ? 'none' : 'option-pressed'}}" bindtap="onChoose" data-count="{{item.count}}"><text class="count-main">{{item.count}}题</text><text class="count-time">{{item.minutes}}分</text></view>

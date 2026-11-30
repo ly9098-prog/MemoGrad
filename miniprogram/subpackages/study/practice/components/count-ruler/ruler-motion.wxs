@@ -1,0 +1,61 @@
+function forward(owner, method, event) {
+  owner.callMethod(method, { touches: event.touches || [], changedTouches: event.changedTouches || [] });
+}
+function paint(owner, position, dragging) {
+  var node = owner.selectComponent('.ruler-pin-track');
+  if (!node) return;
+  // Empty transition restores the stylesheet, including reduced-motion rules.
+  node.setStyle({ transition: dragging ? 'none' : '', transform: 'translateX(' + position + '%)' });
+}
+function sync(value, old, owner) {
+  var s = owner.getState();
+  if (s.gesture) owner.callMethod('onTouchCancel', {});
+  s.position = value;
+  s.gesture = null;
+  paint(owner, value, false);
+}
+function disable(value, old, owner) {
+  var s = owner.getState();
+  s.disabled = value;
+  if (value) cancel({}, owner);
+}
+function start(event, owner) {
+  var s = owner.getState();
+  s.gesture = null;
+  forward(owner, 'onTouchStart', event);
+  if (s.disabled || event.touches.length !== 1) return;
+  var rect = event.instance.getBoundingClientRect();
+  if (!rect || !rect.width) return;
+  s.gesture = { x: event.touches[0].clientX, y: event.touches[0].clientY, width: rect.width, axis: '' };
+}
+function move(event, owner) {
+  var s = owner.getState(), g = s.gesture;
+  if (!g) return;
+  if (event.touches.length !== 1 || s.disabled) { cancel(event, owner); return; }
+  var dx = event.touches[0].clientX - g.x, dy = event.touches[0].clientY - g.y;
+  if (!g.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= 10) {
+    if (Math.abs(dy) >= Math.abs(dx)) g.axis = 'vertical';
+    else if (Math.abs(dx) > Math.abs(dy) * 1.35) g.axis = 'horizontal';
+    if (g.axis) forward(owner, 'onTouchMove', event);
+  }
+  if (g.axis !== 'horizontal') return;
+  var offset = Math.max(-25, Math.min(25, -dx / g.width * 100));
+  paint(owner, Math.max(12.5, Math.min(87.5, s.position + offset)), true);
+}
+function end(event, owner) {
+  var s = owner.getState(), g = s.gesture;
+  s.gesture = null;
+  // Settle visually before the one business update crosses the bridge.
+  var dx = g && event.changedTouches.length === 1 ? event.changedTouches[0].clientX - g.x : 0;
+  var dy = g && event.changedTouches.length === 1 ? event.changedTouches[0].clientY - g.y : 0;
+  var step = g && g.axis !== 'vertical' && !s.disabled && !event.touches.length && Math.abs(dx) >= 32 && Math.abs(dx) > Math.abs(dy) * 1.35 ? (dx < 0 ? 25 : -25) : 0;
+  paint(owner, Math.max(12.5, Math.min(87.5, s.position + step)), false);
+  forward(owner, 'onTouchEnd', event);
+}
+function cancel(event, owner) {
+  var s = owner.getState();
+  s.gesture = null;
+  paint(owner, s.position || 12.5, false);
+  owner.callMethod('onTouchCancel', {});
+}
+module.exports = { sync: sync, disable: disable, start: start, move: move, end: end, cancel: cancel };

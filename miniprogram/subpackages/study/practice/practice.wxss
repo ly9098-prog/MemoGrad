@@ -93,7 +93,7 @@ page,.page{min-height:100vh;background:#F3FBF8;color:#1E2E26;overflow-x:hidden}
 .recent-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#E0EFE7;font-size:24rpx;line-height:1.4}
 .setup-gauge{position:relative;width:580rpx;max-width:100%;height:358rpx;margin:46rpx auto 0}
 .gauge-image{display:block;width:100%;height:100%}
-.gauge-progress{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity 160ms ease}
+.gauge-progress{position:absolute;inset:0;overflow:hidden;opacity:0;pointer-events:none;transition:opacity 160ms ease}
 .gauge-progress-active{opacity:1}
 .gauge-arc-clip{position:absolute;left:14.333333%;top:23.243243%;width:71.333333%;height:57.837838%;overflow:hidden}
 .gauge-arc{display:block;width:100%;height:200%;transform-origin:50% 50%;transition:transform 360ms cubic-bezier(.22,1,.36,1)}
