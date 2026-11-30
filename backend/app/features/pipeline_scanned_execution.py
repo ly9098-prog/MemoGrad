@@ -35,7 +35,8 @@ def run_scanned_pdf(
             release_scanned_pdf(state)
         except BaseException as cleanup_error:
             BaseException.add_note(
-                error, f"scanned PDF cleanup also failed ({type(cleanup_error).__name__})"
+                error,
+                f"scanned PDF cleanup also failed ({type(cleanup_error).__name__})",
             )
         raise
     else:
@@ -57,7 +58,8 @@ def release_scanned_pdf(state: ScannedPdfState) -> None:
         if close_error is None:
             raise
         BaseException.add_note(
-            close_error, f"scanned PDF progress cleanup also failed ({type(error).__name__})"
+            close_error,
+            f"scanned PDF progress cleanup also failed ({type(error).__name__})",
         )
     if close_error is not None:
         raise close_error
@@ -80,7 +82,9 @@ def run_scanned_batches(state: ScannedPdfState) -> None:
 
 
 def process_scanned_batch(state: ScannedPdfState, batch_start: int) -> None:
-    batch_end = state.port("min")(batch_start + state.batch_size, state.pages_to_process)
+    batch_end = state.port("min")(
+        batch_start + state.batch_size, state.pages_to_process
+    )
     batch_images = render_scanned_batch(state, batch_start, batch_end)
     results = state.ocr_pages_with_boxes(batch_images, skip_rotation=True)
     validate_scanned_results(batch_images, results)

@@ -116,7 +116,9 @@ async def audit_question_integrity(db: AsyncSession, batch_size: int = 200) -> d
                 )
             ).all()
         )
-        batch_findings, mismatches = _inspect_batch(batch, links, subjects, frozen, latest)
+        batch_findings, mismatches = _inspect_batch(
+            batch, links, subjects, frozen, latest
+        )
         findings.extend(batch_findings)
         checksum_mismatches += mismatches
         checked += len(batch)

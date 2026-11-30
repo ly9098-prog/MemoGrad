@@ -100,7 +100,9 @@ def _public_error_content(
     request_id, trace_id = _request_error_ids(request)
     error: dict[str, object] = {
         "code": code,
-        "message": message or _PUBLIC_ACCOUNT_MESSAGES.get(code) or _public_http_message(status_code),
+        "message": message
+        or _PUBLIC_ACCOUNT_MESSAGES.get(code)
+        or _public_http_message(status_code),
         "retryable": retryable,
     }
     if details:

@@ -29,7 +29,8 @@ def project_ir_freeze(state: FreezeState) -> dict:
         "freeze_ir_warnings": state.ir_result.get("warnings", []),
         "warnings": state.port("list")(
             state.port("dict").fromkeys(
-                state.legacy_result.get("warnings", []) + state.ir_result.get("warnings", [])
+                state.legacy_result.get("warnings", [])
+                + state.ir_result.get("warnings", [])
             )
         ),
         **source_binding_fields(state.doc_ir, legacy_compat),
@@ -37,7 +38,9 @@ def project_ir_freeze(state: FreezeState) -> dict:
 
 
 def _project_empty_ir(state: FreezeState) -> dict:
-    state.port("logger").warning("[FREEZE] IR mode: registry empty, falling back to legacy")
+    state.port("logger").warning(
+        "[FREEZE] IR mode: registry empty, falling back to legacy"
+    )
     result = state.port("dict")(state.legacy_result)
     ir_warns = state.ir_result.get("warnings", [])
     result["warnings"] = state.port("list")(
@@ -89,7 +92,8 @@ def project_canary_success(state: FreezeState, comparison: Any) -> dict:
         "freeze_ir_warnings": state.ir_result.get("warnings", []),
         "warnings": state.port("list")(
             state.port("dict").fromkeys(
-                state.legacy_result.get("warnings", []) + state.ir_result.get("warnings", [])
+                state.legacy_result.get("warnings", [])
+                + state.ir_result.get("warnings", [])
             )
         ),
         **source_binding_fields(state.doc_ir, legacy_compat),

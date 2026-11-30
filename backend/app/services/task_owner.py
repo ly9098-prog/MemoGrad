@@ -2,9 +2,15 @@
 
 from typing import Any
 
-PIPELINE_OWNER_TASK_TYPES = frozenset({
-    "import_pipeline", "image_pipeline", "excel_pipeline", "resume_pipeline", "admin_resume",
-})
+PIPELINE_OWNER_TASK_TYPES = frozenset(
+    {
+        "import_pipeline",
+        "image_pipeline",
+        "excel_pipeline",
+        "resume_pipeline",
+        "admin_resume",
+    }
+)
 BUSINESS_OWNER_TASK_TYPES = PIPELINE_OWNER_TASK_TYPES | {"answer_projection"}
 
 
@@ -42,7 +48,9 @@ async def resolve_app_owner_user_id(
         record_id = parse_answer_projection_payload(payload).practice_record_id
         record = await db.get(PracticeRecord, record_id)
         owner_user_id = (
-            app_owner_user_id({"user_id": record.user_id}) if record is not None else None
+            app_owner_user_id({"user_id": record.user_id})
+            if record is not None
+            else None
         )
         if owner_user_id is None:
             raise FencingRejectedError(
@@ -55,7 +63,9 @@ async def resolve_app_owner_user_id(
 
 
 async def _resolve_pipeline_owner(
-    db: Any, payload: dict[str, Any], task_id: str | None,
+    db: Any,
+    payload: dict[str, Any],
+    task_id: str | None,
 ) -> int | None:
     from app.models.import_pipeline import ImportPipeline
     from app.services.db_fencing import FencingRejectedError

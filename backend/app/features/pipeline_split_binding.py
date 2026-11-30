@@ -38,7 +38,9 @@ def execute_split_questions(state: SplitState, *, ports: Callable[[str], Any]) -
         structure=state.structure,
         gap_tolerance=state.gap_tolerance,
         import_mode=state.import_mode_str,
-        layout_result=state.layout_result if state.layout_result.get("option_groups") else None,
+        layout_result=state.layout_result
+        if state.layout_result.get("option_groups")
+        else None,
         split_mode=state.split_mode,
         frozen_option_registry=state.frozen_option_registry,
         **arguments,

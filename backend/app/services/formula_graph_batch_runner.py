@@ -15,7 +15,10 @@ MAX_RETRIES = 3
 
 
 async def _process_card(
-    session: AsyncSession, card: FormulaCard, admin_id: int, job: dict,
+    session: AsyncSession,
+    card: FormulaCard,
+    admin_id: int,
+    job: dict,
 ) -> bool:
     card_reload = await session.get(FormulaCard, card.id)
     if not card_reload or card_reload.deleted_at:
@@ -33,8 +36,12 @@ async def _process_card(
         try:
             preview = await generate_preview(session, card_reload, spec, admin_id)
             await confirm_preview(
-                session, card_reload, preview["preview_token"],
-                card_version=card_reload.version, accept_warnings=True, admin_id=admin_id,
+                session,
+                card_reload,
+                preview["preview_token"],
+                card_version=card_reload.version,
+                accept_warnings=True,
+                admin_id=admin_id,
             )
             job["succeeded"] += 1
             return True

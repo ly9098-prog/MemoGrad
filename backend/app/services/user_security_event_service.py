@@ -20,7 +20,9 @@ EVENT_SEVERITIES = {"critical", "important", "normal", "low"}
 CLIENT_SOURCES = {"web", "miniprogram", "admin", "system", "unknown"}
 
 
-def _request_metadata(request: Request | None) -> tuple[str | None, str | None, str | None]:
+def _request_metadata(
+    request: Request | None,
+) -> tuple[str | None, str | None, str | None]:
     if request is None:
         return None, None, None
     ip = request.client.host if request.client else None
@@ -259,9 +261,7 @@ async def list_user_security_events(
     return list(result.scalars().all()), int(total or 0)
 
 
-async def get_user_security_event(
-    db: AsyncSession, event_id: int
-) -> UserSecurityEvent:
+async def get_user_security_event(db: AsyncSession, event_id: int) -> UserSecurityEvent:
     event = await db.get(UserSecurityEvent, event_id)
     if event is None:
         raise ValueError("用户安全事件不存在")

@@ -11,7 +11,9 @@ def finish_scanned_pdf(state: ScannedPdfState) -> list[dict]:
         state.blocks[0]["_warnings"].append(
             f"ocr_timeout: processed {state.port('len')(state.blocks)} blocks in {state.timeout}s limit"
         )
-    elif state.max_pages > 0 and state.pages_in_range > state.max_pages and state.blocks:
+    elif (
+        state.max_pages > 0 and state.pages_in_range > state.max_pages and state.blocks
+    ):
         state.blocks[0].setdefault("_warnings", [])
         state.blocks[0]["_warnings"].append(
             f"ocr_pages_truncated: processed {state.pages_to_process}/{state.pages_in_range} selected pages"
@@ -20,7 +22,9 @@ def finish_scanned_pdf(state: ScannedPdfState) -> list[dict]:
         pages = state.port("sorted")(state.ocr_text_fallback_unavailable_pages)
         state.blocks[0]["_ocr_text_fallback_unavailable_pages"] = pages
         state.blocks[0]["_ocr_runtime_failed_pages"] = pages
-    doc_ir = state.port("_blocks_to_document_ir")(state.blocks, pipeline_id=state.pipeline_id)
+    doc_ir = state.port("_blocks_to_document_ir")(
+        state.blocks, pipeline_id=state.pipeline_id
+    )
     if doc_ir and state.blocks:
         state.blocks[0]["_document_ir"] = doc_ir
     ocr_duration = state.time.monotonic() - state.start_time

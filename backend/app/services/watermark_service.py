@@ -97,7 +97,9 @@ async def load_rules(db: AsyncSession) -> list[re.Pattern]:
                 _validate_pattern(rule.pattern)
                 compiled.append(re.compile(rule.pattern))
         except (re.error, ValueError):
-            logger.warning("Skipping unsafe watermark rule id=%s", getattr(rule, "id", None))
+            logger.warning(
+                "Skipping unsafe watermark rule id=%s", getattr(rule, "id", None)
+            )
             continue
 
     _cache["rules"] = compiled

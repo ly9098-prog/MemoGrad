@@ -184,9 +184,7 @@ def _resolve_api_key(
         return key, None
     saved_base_url = (model.api_base_url or "").strip().rstrip("/")
     if saved_base_url and saved_base_url != target_base_url.rstrip("/"):
-        return None, _auth_error(
-            "Base URL 已变更，请重新输入 API Key 后再测试连接"
-        )
+        return None, _auth_error("Base URL 已变更，请重新输入 API Key 后再测试连接")
     try:
         return decrypt_secret(model.api_key_encrypted), None
     except (SecretDecryptionError, SecretEncryptionError):

@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api.router import api_router
 from app.core import runtime_paths
 from app.core.background_tasks import cancel_all_tasks
-from app.core.config import resolve_effective_process_role, settings
+from app.core.config import is_local_app_env, resolve_effective_process_role, settings
 from app.core.database import async_session, init_db
 from app.core.deployment_profile import is_restricted_environment
 from app.core.event_loop_health import event_loop_health, monitor_event_loop_lag
@@ -85,9 +85,7 @@ from app.services.runtime_ocr_startup import (
     HttpOcrResources,
     initialize_http_ocr_gateway,
 )
-from app.services.runtime_periodic_tasks import (
-    run_export_processor_loop,
-)
+from app.services.runtime_periodic_tasks import run_export_processor_loop
 from app.services.runtime_schema_diagnostics import log_runtime_schema_divergence
 from app.services.runtime_sse_metrics import append_sse_metrics
 from app.services.runtime_staging_startup import sweep_staging_on_startup
@@ -127,15 +125,11 @@ async def lifespan(app: FastAPI):
     shutdown_error: Exception | None = None
 
     try:
-        # A plain local ``uvicorn app.main:app`` process resolves to the web role
-        # when LOCAL_ASYNC_RUNTIME_ENABLED is false. Export generation does not
-        # depend on the Redis task runtime, so keep its lightweight DB-backed
-        # processor available locally; otherwise export tasks remain pending forever
-        # unless developers also start a separate scheduler process. Production
-        # keeps the existing web/scheduler split.
-        local_web_export_processor = role == "web" and (
-            settings.APP_ENV or ""
-        ).strip().lower() in {"development", "dev", "local", "test", "testing"}
+        # A local web process (no LOCAL_ASYNC_RUNTIME_ENABLED) still needs a runnable
+        # export processor; production keeps the web/scheduler split.
+        local_web_export_processor = role == "web" and is_local_app_env(
+            settings.APP_ENV
+        )
 
         # ── Common startup (all roles) ──
         validate_production_config()
@@ -174,9 +168,7 @@ async def lifespan(app: FastAPI):
             name="event-loop-lag-monitor",
         )
 
-        # ── Role: web — HTTP + enqueue ──
-        # Periodic cleanup tasks (token, staging) belong exclusively to the
-        # scheduler role. The web role only handles request serving and enqueue.
+        # ── Role: web — HTTP + enqueue (cleanup tasks belong to the scheduler) ──
         if role in ("web", "all"):
             # Initialize OCR Gateway (needed for API enqueue endpoints)
             try:
@@ -184,9 +176,8 @@ async def lifespan(app: FastAPI):
             except Exception as e:
                 report_http_startup_failure("OCR Gateway", e, _production_mode)
 
-        # Local web development still needs a runnable export processor. Starting
-        # only this processor avoids enabling the full Redis-dependent async runtime
-        # while making the documented single-process uvicorn workflow functional.
+        # Local web development still needs a runnable export processor; starting
+        # only this one keeps the single-process uvicorn workflow functional.
         if local_web_export_processor:
             scheduler_tasks.export_processor_task = asyncio.create_task(
                 run_export_processor_loop(logger), name="export-processor-local"
@@ -242,19 +233,25 @@ async def lifespan(app: FastAPI):
 
         # 4. Cancel and await background asyncio tasks with grace timeout
         try:
-            await cancel_and_wait_runtime_tasks([
-                ("token-cleanup", scheduler_tasks.cleanup_task),
-                ("pipeline-dispatcher-v2", worker_tasks.pipeline_worker_task),
-                ("task-reaper-v2", worker_tasks.reaper_task),
-                ("staging-cleanup", scheduler_tasks.staging_cleanup_task),
-                ("export-processor", scheduler_tasks.export_processor_task),
-                ("export-cleanup", scheduler_tasks.export_cleanup_task),
-                ("scheduler-heartbeat", scheduler_tasks.scheduler_heartbeat_task),
-                ("outbox-dispatcher", scheduler_tasks.outbox_dispatcher_task),
-                ("outbox-reconciler", scheduler_tasks.outbox_reconciler_task),
-                ("answer-projection-reconciler", scheduler_tasks.answer_projection_task),
-                ("async-task-health-monitor", scheduler_tasks.health_monitor_task),
-            ], grace_seconds=settings.WORKER_SHUTDOWN_GRACE_SEC)
+            await cancel_and_wait_runtime_tasks(
+                [
+                    ("token-cleanup", scheduler_tasks.cleanup_task),
+                    ("pipeline-dispatcher-v2", worker_tasks.pipeline_worker_task),
+                    ("task-reaper-v2", worker_tasks.reaper_task),
+                    ("staging-cleanup", scheduler_tasks.staging_cleanup_task),
+                    ("export-processor", scheduler_tasks.export_processor_task),
+                    ("export-cleanup", scheduler_tasks.export_cleanup_task),
+                    ("scheduler-heartbeat", scheduler_tasks.scheduler_heartbeat_task),
+                    ("outbox-dispatcher", scheduler_tasks.outbox_dispatcher_task),
+                    ("outbox-reconciler", scheduler_tasks.outbox_reconciler_task),
+                    (
+                        "answer-projection-reconciler",
+                        scheduler_tasks.answer_projection_task,
+                    ),
+                    ("async-task-health-monitor", scheduler_tasks.health_monitor_task),
+                ],
+                grace_seconds=settings.WORKER_SHUTDOWN_GRACE_SEC,
+            )
         except Exception as e:
             shutdown_error = shutdown_error or e
 
@@ -355,23 +352,17 @@ async def ready_health():
     dependency is unavailable. Non-critical issues are reported as
     "degraded" without failing the probe.
 
-    Critical checks (→ 503 on failure):
-    - PostgreSQL connectivity
-    - Redis connectivity (mandatory in production, optional in dev)
-    - Alembic at head revision
-    - Staging directory writable
-    - Role-specific dependencies
-    - OCR configuration (in production — illegal config is a probe failure)
-    - Worker draining (stop the load balancer)
-
-    Non-critical (degraded, does not fail probe):
-    - OCR external configuration (development only)
-    - Queue status
+    Critical (→ 503): database, Redis, Alembic head, staging storage, role
+    dependencies, OCR configuration and worker draining. Non-critical checks
+    (OCR external configuration, queue status) only degrade the response.
     """
     db_ok = await check_database(async_session)
-    redis_ok = await check_redis(redis_url=settings.REDIS_URL, production_mode=_production_mode)
+    redis_ok = await check_redis(
+        redis_url=settings.REDIS_URL, production_mode=_production_mode
+    )
     alembic_ok = await check_alembic_head(
-        async_session, script_location=os.path.join(os.path.dirname(__file__), "../alembic"),
+        async_session,
+        script_location=os.path.join(os.path.dirname(__file__), "../alembic"),
     )
     staging_ok = await check_staging()
     staging_space = await check_staging_space()
@@ -379,7 +370,9 @@ async def ready_health():
 
     # Non-critical checks (informational, don't fail probe)
     ocr_status = await check_ocr_config(settings, ocr_readiness_state)
-    queue_status = await check_queue(redis_url=settings.REDIS_URL, production_mode=_production_mode)
+    queue_status = await check_queue(
+        redis_url=settings.REDIS_URL, production_mode=_production_mode
+    )
 
     # Draining is critical — stop the load balancer from sending requests
     try:
@@ -421,7 +414,9 @@ async def metrics_endpoint(request: Request):
     DB pool, SSE connections, scheduler stats.
     """
     require_observability_access(
-        request, production_mode=_production_mode, token=settings.OBSERVABILITY_TOKEN,
+        request,
+        production_mode=_production_mode,
+        token=settings.OBSERVABILITY_TOKEN,
     )
     from app.core.resource_guard import resource_guard
     from app.services.task_queue_service import queue_metrics
@@ -430,7 +425,8 @@ async def metrics_endpoint(request: Request):
     await append_queue_depth_metrics(lines)
     append_queue_counters(lines, queue_metrics)
     append_system_metrics(
-        lines, resource_guard.get_system_metrics(),
+        lines,
+        resource_guard.get_system_metrics(),
         event_loop_lag_ms=event_loop_health.lag_ms,
     )
     append_ocr_metrics(lines)
@@ -439,7 +435,9 @@ async def metrics_endpoint(request: Request):
     append_db_pool_metrics(lines, get_db_pool_metrics())
     append_db_query_metrics(lines)
     append_process_metrics(
-        lines, role=settings.PROCESS_ROLE, environment=settings.APP_ENV,
+        lines,
+        role=settings.PROCESS_ROLE,
+        environment=settings.APP_ENV,
         uptime_seconds=time.time() - _startup_ts,
     )
     await append_sse_metrics(lines)

@@ -50,19 +50,27 @@ async def batch_update_user_policies(
         try:
             if data.action == "reset":
                 result = await reset_user_policy(
-                    db, target.user_id, AdminUserAIPolicyResetRequest(**common),
-                    current_admin, request,
+                    db,
+                    target.user_id,
+                    AdminUserAIPolicyResetRequest(**common),
+                    current_admin,
+                    request,
                 )
             elif data.action == "unlimited":
                 result = await set_user_policy_unlimited(
-                    db, target.user_id, AdminUserAIPolicyUnlimitedRequest(**common),
-                    current_admin, request,
+                    db,
+                    target.user_id,
+                    AdminUserAIPolicyUnlimitedRequest(**common),
+                    current_admin,
+                    request,
                 )
             else:
                 result = await update_user_policy(
-                    db, target.user_id,
+                    db,
+                    target.user_id,
                     AdminUserAIPolicyUpdateRequest(**common, values=data.values),
-                    current_admin, request,
+                    current_admin,
+                    request,
                 )
         except UserAIPolicyConflictError as exc:
             raise UserAIPolicyConflictError(
@@ -115,7 +123,9 @@ def runtime_default_values() -> UserAIPolicyValues:
     )
 
 
-def _values_from_row(row: UserAIPolicyDefault | UserAIPolicyOverride) -> dict[str, int | None]:
+def _values_from_row(
+    row: UserAIPolicyDefault | UserAIPolicyOverride,
+) -> dict[str, int | None]:
     return {name: getattr(row, name) for name in POLICY_FIELDS}
 
 
@@ -180,7 +190,9 @@ async def update_default_policy(
     request: Request | None = None,
 ) -> AdminUserAIPolicyDefaultResponse:
     row = await db.get(UserAIPolicyDefault, DEFAULT_POLICY_ID)
-    before = runtime_default_values().model_dump() if row is None else _values_from_row(row)
+    before = (
+        runtime_default_values().model_dump() if row is None else _values_from_row(row)
+    )
     current_version = row.version if row else 0
     if data.version != current_version:
         raise UserAIPolicyConflictError("默认额度已被其他管理员更新，请刷新后重试")
@@ -188,9 +200,7 @@ async def update_default_policy(
         if not await _insert_default_policy(
             db, data.values.model_dump(), updated_by=operator.id
         ):
-            raise UserAIPolicyConflictError(
-                "默认额度已被其他管理员更新，请刷新后重试"
-            )
+            raise UserAIPolicyConflictError("默认额度已被其他管理员更新，请刷新后重试")
         row = await db.get(UserAIPolicyDefault, DEFAULT_POLICY_ID)
     else:
         result = await db.execute(
@@ -199,7 +209,12 @@ async def update_default_policy(
                 UserAIPolicyDefault.id == DEFAULT_POLICY_ID,
                 UserAIPolicyDefault.version == data.version,
             )
-            .values(**data.values.model_dump(), version=data.version + 1, updated_by=operator.id, updated_at=utcnow())
+            .values(
+                **data.values.model_dump(),
+                version=data.version + 1,
+                updated_by=operator.id,
+                updated_at=utcnow(),
+            )
             .execution_options(synchronize_session=False)
         )
         if result.rowcount != 1:
@@ -246,7 +261,9 @@ async def get_user_policy(
         user_id=user_id,
         version=override.version if override else 0,
         defaults=defaults,
-        overrides=_values_from_row(override) if override else {name: None for name in POLICY_FIELDS},
+        overrides=_values_from_row(override)
+        if override
+        else {name: None for name in POLICY_FIELDS},
         effective=effective,
         sources=sources,
         unlimited=effective_fields_unlimited(effective),
@@ -319,12 +336,8 @@ async def _replace_user_policy(
         raise UserAIPolicyConflictError("用户额度已被其他管理员更新，请刷新后重试")
     before = _values_from_row(row) if row else {name: None for name in POLICY_FIELDS}
     if row is None:
-        if not await _insert_user_policy(
-            db, user_id, values, updated_by=operator.id
-        ):
-            raise UserAIPolicyConflictError(
-                "用户额度已被其他管理员更新，请刷新后重试"
-            )
+        if not await _insert_user_policy(db, user_id, values, updated_by=operator.id):
+            raise UserAIPolicyConflictError("用户额度已被其他管理员更新，请刷新后重试")
         row = await db.get(UserAIPolicyOverride, user_id)
     else:
         result = await db.execute(
@@ -333,7 +346,12 @@ async def _replace_user_policy(
                 UserAIPolicyOverride.user_id == user_id,
                 UserAIPolicyOverride.version == version,
             )
-            .values(**values, version=version + 1, updated_by=operator.id, updated_at=utcnow())
+            .values(
+                **values,
+                version=version + 1,
+                updated_by=operator.id,
+                updated_at=utcnow(),
+            )
             .execution_options(synchronize_session=False)
         )
         if result.rowcount != 1:

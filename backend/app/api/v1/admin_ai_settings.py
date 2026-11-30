@@ -17,7 +17,9 @@ from app.services.admin_ai_settings_service import (
     update_ai_settings,
 )
 
-router = APIRouter(prefix=f"{API_ADMIN_V1_PREFIX}/ai-settings", tags=["admin-ai-settings"])
+router = APIRouter(
+    prefix=f"{API_ADMIN_V1_PREFIX}/ai-settings", tags=["admin-ai-settings"]
+)
 
 
 @router.get("", response_model=AdminAISettingsResponse)

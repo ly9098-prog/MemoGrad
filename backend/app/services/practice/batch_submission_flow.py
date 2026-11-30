@@ -6,7 +6,6 @@ import builtins as _builtins
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import datetime  # noqa: F401 - historical module binding
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -238,7 +237,7 @@ async def _persist_claimed_batch(
     from app.services.practice.knowledge_session_summary import (
         persisted_knowledge_session,
     )
-    now = utcnow()
+
     return await persist_claimed_practice_batch(
         request.db,
         session_obj=session_obj,
@@ -266,12 +265,13 @@ async def _persist_claimed_batch(
             "practice_session_id": session_obj.id,
             "answer_timings": {
                 int(answer["question_id"]): answer["answer_timing"]
-                for answer in request.answers if answer.get("answer_timing") is not None
+                for answer in request.answers
+                if answer.get("answer_timing") is not None
             },
             "evaluated_answers": prepared.evaluated_answers,
             "answer_request_ids": prepared.answer_request_ids,
             "mode": prepared.session_values["mode"],
-            "now": now,
+            "now": utcnow(),
             "record_wrong": record_wrong,
             "create_outbox": request.create_outbox,
             "persist_wrong_answer": persist_wrong_answer,

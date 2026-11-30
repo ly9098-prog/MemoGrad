@@ -72,9 +72,7 @@ async def run_scored_supplement(
             fallback_metadata,
             count=request.count,
         )
-        return await _finalize(
-            request, merged[: request.count], merged_metadata
-        )
+        return await _finalize(request, merged[: request.count], merged_metadata)
     except Exception:
         request.logger.warning(
             "scored 策略失败，fallback 到 weakness_vector", exc_info=True

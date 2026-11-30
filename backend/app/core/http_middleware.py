@@ -35,11 +35,14 @@ def _request_correlation_ids(request: Request) -> tuple[str, str]:
     request_id = getattr(request.state, "request_id", None)
     trace_id = getattr(request.state, "trace_id", None)
     if not request_id:
-        request_id = log_context.normalize_request_id(request.headers.get("x-request-id"))
+        request_id = log_context.normalize_request_id(
+            request.headers.get("x-request-id")
+        )
         request.state.request_id = request_id
     if not trace_id:
         trace_id = log_context.normalize_trace_id(
-            request.headers.get("x-trace-id"), request.headers.get("traceparent"),
+            request.headers.get("x-trace-id"),
+            request.headers.get("traceparent"),
         )
         request.state.trace_id = trace_id
     return request_id, trace_id
@@ -76,9 +79,7 @@ def create_security_headers_middleware(*, production_mode: bool) -> DispatchFunc
 def _log_request_start(access_logger: logging.Logger, request: Request) -> None:
     # Extract safe request metadata (no Authorization, no full query values).
     try:
-        query_keys = (
-            list(request.query_params.keys()) if request.query_params else []
-        )
+        query_keys = list(request.query_params.keys()) if request.query_params else []
     except Exception:
         query_keys = []
     client_ip = request.client.host if request.client else "-"
@@ -139,7 +140,10 @@ async def log_requests(
 
 
 def register_http_middleware(
-    app: HttpApplication, *, allowed_hosts: Sequence[str], cors_origins: Sequence[str],
+    app: HttpApplication,
+    *,
+    allowed_hosts: Sequence[str],
+    cors_origins: Sequence[str],
     production_mode: bool,
 ) -> None:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts))
@@ -148,7 +152,9 @@ def register_http_middleware(
     app.response_middleware = (
         Middleware(
             BaseHTTPMiddleware,
-            dispatch=create_security_headers_middleware(production_mode=production_mode),
+            dispatch=create_security_headers_middleware(
+                production_mode=production_mode
+            ),
         ),
         Middleware(
             CORSMiddleware,

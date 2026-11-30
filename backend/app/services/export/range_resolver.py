@@ -12,10 +12,12 @@ Validates that:
 from __future__ import annotations
 
 import logging
+from datetime import date
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.time_utils import study_day_utc_range
 from app.models.admin import QuestionVersion, QuestionVersionKnowledgePoint
 from app.models.knowledge_point import KnowledgePoint
 from app.models.wrong_question import WrongQuestion
@@ -23,6 +25,20 @@ from app.schemas.export_task import ExportRangeType
 from app.services.knowledge_point_service import normalize_knowledge_name
 
 logger = logging.getLogger(__name__)
+
+
+def _parse_filter_date(value: object) -> date | None:
+    """Parse a ``YYYY-MM-DD`` filter value; ignore anything malformed."""
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text[:10])
+    except ValueError:
+        logger.warning("Ignoring malformed export filter date: %r", value)
+        return None
 
 
 def _build_base_query(user_id: int) -> select:
@@ -80,6 +96,17 @@ async def _apply_filters(
             query = query.where(
                 WrongQuestion.question_version_id.in_(matching_versions)
             )
+
+    # Inclusive China calendar dates map to a half-open naive UTC range, matching
+    # the wrong-question listing endpoint (``_wrong_list_optional_conditions``).
+    date_from = _parse_filter_date(filters.get("date_from"))
+    if date_from is not None:
+        query = query.where(
+            WrongQuestion.created_at >= study_day_utc_range(date_from)[0]
+        )
+    date_to = _parse_filter_date(filters.get("date_to"))
+    if date_to is not None:
+        query = query.where(WrongQuestion.created_at < study_day_utc_range(date_to)[1])
 
     return query
 

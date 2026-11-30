@@ -54,8 +54,10 @@ async def prepare_practice_request(
     request: PracticeQuestionsRequest,
 ) -> PreparedPracticeRequest:
     subject_scope = await resolve_subject_scope(
-        db, subject_id=request.subject_id,
-        include_children=request.include_children, mode=request.mode,
+        db,
+        subject_id=request.subject_id,
+        include_children=request.include_children,
+        mode=request.mode,
     )
     trace_id = str(
         get_log_context().get("trace_id") or normalize_trace_id(request.trace_header)
@@ -81,7 +83,9 @@ async def prepare_practice_request(
         mode=request.mode,
     )
     return PreparedPracticeRequest(
-        candidate=_candidate_request(request, subject_scope, knowledge_filter, targeted_ids),
+        candidate=_candidate_request(
+            request, subject_scope, knowledge_filter, targeted_ids
+        ),
         subject_scope=subject_scope,
         issue_context=PracticeIssueContext(
             trace_id=trace_id,

@@ -461,7 +461,8 @@ def _prewarm_failure_from_result(result: dict) -> PrewarmAnalysisError:
                 65 if availability.get("reason") == "checking" else 5,
                 float(availability.get("retry_after_ms", 0)) / 1000,
             )
-            if retryable and availability else 0
+            if retryable and availability
+            else 0
         ),
     )
 
@@ -775,11 +776,7 @@ async def prewarm_wrong_question_analysis(
 async def generate_advice(
     db: AsyncSession, user_id: int, subject_id: int | None = None
 ) -> dict:
-    user = await db.scalar(
-        select(User)
-        .where(User.id == user_id)
-        .with_for_update()
-    )
+    user = await db.scalar(select(User).where(User.id == user_id).with_for_update())
     if user is None or user.deleted_at is not None:
         return advice_fallback_response(get_fallback_advice())
 

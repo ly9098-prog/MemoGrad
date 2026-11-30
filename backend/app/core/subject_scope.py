@@ -241,11 +241,7 @@ def select_study_subject_records(records: Iterable[Any]) -> list[Any]:
         parent_id = _record_parent_id(record)
         while parent_id is not None:
             parent = by_id.get(parent_id)
-            if (
-                parent_id in branch_ids
-                or parent is None
-                or not _record_active(parent)
-            ):
+            if parent_id in branch_ids or parent is None or not _record_active(parent):
                 break
             branch_ids.add(parent_id)
             parent_id = _record_parent_id(parent)

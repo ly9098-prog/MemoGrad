@@ -30,7 +30,9 @@ def begin_source_capture(document: Any, blocks: list[dict]) -> None:
     """Keep transient identity lookup out of DocumentIR's serialized schema."""
     sources = [block_snapshot(block) for block in blocks]
     coordinates = [
-        (source["page"], source["block_index"]) for source in sources if source is not None
+        (source["page"], source["block_index"])
+        for source in sources
+        if source is not None
     ]
     document._freeze_source_capture = {
         "generation": document.document_id,
@@ -56,7 +58,9 @@ def _region_snapshot(page_index: int, region: Any) -> dict:
     }
 
 
-def record_region_source(document: Any, block: dict, page_index: int, region: Any) -> None:
+def record_region_source(
+    document: Any, block: dict, page_index: int, region: Any
+) -> None:
     capture = document._freeze_source_capture
     capture["regions"].append(
         {
@@ -73,7 +77,9 @@ def finish_source_capture(document: Any) -> None:
 
 def _option_snapshots(registry: Mapping, region_ids: list[str]) -> dict | None:
     known_regions = set(region_ids)
-    if not isinstance(registry, Mapping) or any(key not in known_regions for key in registry):
+    if not isinstance(registry, Mapping) or any(
+        key not in known_regions for key in registry
+    ):
         return None
     snapshots = {}
     for region, options in registry.items():
@@ -88,7 +94,9 @@ def _option_snapshots(registry: Mapping, region_ids: list[str]) -> dict | None:
 
 def binding_checksum(plan: dict) -> str:
     payload = {key: value for key, value in plan.items() if key != "checksum"}
-    encoded = json.dumps(payload, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+    encoded = json.dumps(
+        payload, ensure_ascii=True, sort_keys=True, separators=(",", ":")
+    )
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
@@ -140,8 +148,12 @@ def legacy_source_binding_fields(document: Any, registry: Mapping) -> dict:
     coordinates = {}
     for item in capture["regions"]:
         source = capture["sources"][item["source_index"]]
-        coordinates[f"{source['page']}:{source['block_index']}"] = item["region"]["region_id"]
-    if not isinstance(registry, Mapping) or any(key not in coordinates for key in registry):
+        coordinates[f"{source['page']}:{source['block_index']}"] = item["region"][
+            "region_id"
+        ]
+    if not isinstance(registry, Mapping) or any(
+        key not in coordinates for key in registry
+    ):
         return {}
     by_region = {coordinates[key]: value for key, value in registry.items()}
     return source_binding_fields(document, by_region)
@@ -150,7 +162,9 @@ def legacy_source_binding_fields(document: Any, registry: Mapping) -> dict:
 def bind_legacy_result(document: Any, result: dict) -> dict:
     if getattr(document, "_freeze_source_capture", None) is None:
         return result
-    fields = legacy_source_binding_fields(document, result.get("frozen_option_registry", {}))
+    fields = legacy_source_binding_fields(
+        document, result.get("frozen_option_registry", {})
+    )
     if fields:
         result.update(fields)
     return result

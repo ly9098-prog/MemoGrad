@@ -19,7 +19,9 @@ logger = logging.getLogger("postgraduate-ai")
 
 
 async def initialize_dev_admin(
-    session_factory: SessionFactory, ensure_admin: AdminInitializer, config: Settings,
+    session_factory: SessionFactory,
+    ensure_admin: AdminInitializer,
+    config: Settings,
 ) -> None:
     try:
         async with session_factory() as db:

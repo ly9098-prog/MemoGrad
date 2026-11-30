@@ -8,7 +8,9 @@ from app.features.pipeline_freeze_projection import project_ir_freeze
 from app.features.pipeline_freeze_state import FreezeState
 
 
-def run_structure_freeze_mode(normalized_blocks: list[dict], *, namespace: dict) -> dict:
+def run_structure_freeze_mode(
+    normalized_blocks: list[dict], *, namespace: dict
+) -> dict:
     state = _load_freeze_inputs(normalized_blocks, namespace=namespace)
     if state.mode == "legacy":
         return state.legacy_result
@@ -26,7 +28,9 @@ def run_structure_freeze_mode(normalized_blocks: list[dict], *, namespace: dict)
     return state.legacy_result
 
 
-def _load_freeze_inputs(normalized_blocks: list[dict], *, namespace: dict) -> FreezeState:
+def _load_freeze_inputs(
+    normalized_blocks: list[dict], *, namespace: dict
+) -> FreezeState:
     state = FreezeState(namespace, None, None, None, None)
     state.mode = state.port("_get_structure_freeze_mode")()
     state.legacy_result = state.port("run_structure_freeze_stage")(normalized_blocks)
@@ -48,5 +52,7 @@ def _attempt_ir_freeze(state: FreezeState) -> None:
             state.ir_result = _ir_freeze(state.doc_ir)
             state.ir_registry_raw = state.ir_result.get("frozen_option_registry", {})
         except state.port("Exception") as exc:
-            state.port("logger").warning("[FREEZE] IR freeze failed, falling back: %s", exc)
+            state.port("logger").warning(
+                "[FREEZE] IR freeze failed, falling back: %s", exc
+            )
             state.ir_result = {"warnings": [f"ir_freeze_error: {exc}"]}

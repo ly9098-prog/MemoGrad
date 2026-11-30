@@ -5,7 +5,9 @@ import logging
 import signal
 
 
-def install_role_signal_handlers(stop_event: asyncio.Event, logger: logging.Logger) -> None:
+def install_role_signal_handlers(
+    stop_event: asyncio.Event, logger: logging.Logger
+) -> None:
     """Install SIGTERM/SIGINT handlers that set the stop event."""
     loop = asyncio.get_running_loop()
 

@@ -108,9 +108,7 @@ class Settings(BaseSettings):
     ADMIN_WEB_BASE_URL: str = "http://localhost:3002"
     GITHUB_CLIENT_ID: str = ""
     GITHUB_CLIENT_SECRET: str = ""
-    GITHUB_OAUTH_CALLBACK_URL: str = (
-        "http://localhost:3000/api/v1/auth/github/callback"
-    )
+    GITHUB_OAUTH_CALLBACK_URL: str = "http://localhost:3000/api/v1/auth/github/callback"
     GITHUB_OAUTH_STATE_TTL_SEC: int = 600
 
     # SMTP transport. Production validation requires configured values when
@@ -323,7 +321,9 @@ class Settings(BaseSettings):
     # Internal OCR worker result artifacts; empty = <STAGING_STORAGE_DIR>/worker-artifacts
     OCR_WORKER_ARTIFACT_DIR: str = ""
     OCR_WORKER_ARTIFACT_MAX_BYTES: int = 64 * 1024 * 1024  # decoded bytes per upload
-    OCR_WORKER_ARTIFACT_TOTAL_MAX_BYTES: int = 2 * 1024 * 1024 * 1024  # all stored artifacts
+    OCR_WORKER_ARTIFACT_TOTAL_MAX_BYTES: int = (
+        2 * 1024 * 1024 * 1024
+    )  # all stored artifacts
     SCRATCH_QUOTA_BYTES: int = 500 * 1024 * 1024  # 500 MB worker scratch space
 
     # Resource reservation for pipeline admission
@@ -483,6 +483,15 @@ class Settings(BaseSettings):
 _LOCAL_APP_ENVS = frozenset({"development", "dev", "local", "test", "testing"})
 
 
+def is_local_app_env(app_env: str | None) -> bool:
+    """Return whether ``app_env`` denotes a local/test deployment.
+
+    Single source of truth for the "development-like" environment set shared by
+    role resolution, Sentry suppression and the local export-processor fallback.
+    """
+    return (app_env or "").strip().lower() in _LOCAL_APP_ENVS
+
+
 def resolve_effective_process_role(
     app_env: str,
     process_role: str,
@@ -502,7 +511,7 @@ def resolve_effective_process_role(
     """
     env = (app_env or "").strip().lower()
     role = (process_role or "web").strip().lower()
-    if role == "all" and env in _LOCAL_APP_ENVS and not local_async_runtime_enabled:
+    if role == "all" and is_local_app_env(env) and not local_async_runtime_enabled:
         return "web"
     return role
 

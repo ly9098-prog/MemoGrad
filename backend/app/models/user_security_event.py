@@ -71,9 +71,7 @@ class UserSecurityEvent(Base):
     )
     target_label: Mapped[str | None] = mapped_column(String(64), nullable=True)
     action: Mapped[str] = mapped_column(String(128), nullable=False)
-    severity: Mapped[str] = mapped_column(
-        String(16), nullable=False, default="normal"
-    )
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, default="normal")
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="success")
     client_source: Mapped[str | None] = mapped_column(String(16), nullable=True)
     auth_provider: Mapped[str | None] = mapped_column(String(32), nullable=True)

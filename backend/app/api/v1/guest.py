@@ -22,7 +22,8 @@ from app.services.guest_practice import (
 from app.services.guest_rate_limit import require_guest_request_budget
 
 router = APIRouter(
-    prefix=f"{API_V1_PREFIX}/guest/practice", tags=["guest-practice"],
+    prefix=f"{API_V1_PREFIX}/guest/practice",
+    tags=["guest-practice"],
     dependencies=[Depends(require_guest_request_budget)],
 )
 
@@ -41,7 +42,9 @@ async def get_guest_questions(
     db: AsyncSession = Depends(get_db),
 ):
     if mode != "random" or count not in GUEST_PRACTICE_COUNTS:
-        raise HTTPException(status_code=422, detail="游客仅支持随机模式，题量为 5、10、20 或 30")
+        raise HTTPException(
+            status_code=422, detail="游客仅支持随机模式，题量为 5、10、20 或 30"
+        )
     try:
         return await load_guest_questions(db, subject_id, count)
     except GuestSubjectUnavailableError as exc:

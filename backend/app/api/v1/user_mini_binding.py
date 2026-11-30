@@ -67,8 +67,13 @@ async def status(auth=Depends(owner), db=Depends(get_db)):
     except HTTPException as error:
         if error.status_code != 409:
             raise
-        return {"enabled": flow.available(), "account": None, "request": None,
-                "can_start": False, "blocked_reason": error.detail["message"]}
+        return {
+            "enabled": flow.available(),
+            "account": None,
+            "request": None,
+            "can_start": False,
+            "blocked_reason": error.detail["message"],
+        }
     return {"enabled": flow.available(), "account": None, "request": None}
 
 

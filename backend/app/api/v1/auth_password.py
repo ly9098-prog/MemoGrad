@@ -200,9 +200,7 @@ async def password_login(
             identity_key = _password_rate_key(f"identity:{record[0].id}")
             if identity_key != account_key:
                 if not await _reserve_password_identity(identity_key):
-                    await user_password_service.simulate_password_verify(
-                        data.password
-                    )
+                    await user_password_service.simulate_password_verify(data.password)
                     await record_user_security_event_once(
                         throttle_key=identity_key,
                         ttl_sec=settings.USER_LOGIN_WINDOW_SEC,
@@ -268,9 +266,7 @@ async def start_password_registration(
 ):
     enforce_trusted_browser_origin(request, settings.USER_WEB_BASE_URL)
     try:
-        _, username = user_password_service.normalize_username(
-            data.username
-        )
+        _, username = user_password_service.normalize_username(data.username)
         email = normalize_email(data.email)
         user_password_service.validate_user_password(data.password)
         consent = user_auth_service.validate_registration_consent(
@@ -373,11 +369,7 @@ async def verify_password_registration(
     username = str(metadata.get("username") or "")
     password_hash = str(metadata.get("password_hash") or "")
     consent = metadata.get("consent")
-    if (
-        not username
-        or not password_hash
-        or not isinstance(consent, dict)
-    ):
+    if not username or not password_hash or not isinstance(consent, dict):
         raise HTTPException(status_code=422, detail="注册信息已失效，请重新提交")
 
     try:
@@ -411,9 +403,7 @@ async def verify_password_registration(
     )
 
 
-@router.post(
-    "/auth/password/change", response_model=PasswordChangedResponse
-)
+@router.post("/auth/password/change", response_model=PasswordChangedResponse)
 async def change_password(
     data: PasswordChangeRequest,
     request: Request,
@@ -484,9 +474,7 @@ async def change_password(
     return PasswordChangedResponse()
 
 
-@router.post(
-    "/auth/password/reset", response_model=PasswordChangedResponse
-)
+@router.post("/auth/password/reset", response_model=PasswordChangedResponse)
 async def reset_password(
     data: PasswordResetRequest,
     request: Request,

@@ -69,9 +69,7 @@ async def _init_worker_dependencies(
     # Worker scratch dir
     ensure_worker_scratch_directory(settings)
 
-    initialize_worker_executors(
-        is_production=profile == DeploymentProfile.CLOUD_API
-    )
+    initialize_worker_executors(is_production=profile == DeploymentProfile.CLOUD_API)
 
     # OCR Gateway (external HTTP client only — no local Paddle).
     # Let the worker client own its AsyncClient so gateway.shutdown() closes it.
@@ -98,6 +96,7 @@ async def _init_worker_dependencies(
         settings.WORKER_CONCURRENCY,
         profile,
     )
+
 
 async def _init_scheduler_dependencies(registry: TaskRegistry) -> None:
     """Initialize scheduler-specific: periodic tasks, cleanup loops."""

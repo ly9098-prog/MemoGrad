@@ -211,7 +211,11 @@ def _allocation_status(
     planned_minutes: int,
     available: bool,
 ) -> str:
-    if adjusted_minutes <= 0 and completed_minutes >= planned_minutes and planned_minutes > 0:
+    if (
+        adjusted_minutes <= 0
+        and completed_minutes >= planned_minutes
+        and planned_minutes > 0
+    ):
         return "done"
     if available:
         return "available"

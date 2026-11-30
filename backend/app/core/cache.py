@@ -347,7 +347,9 @@ class CacheClient:
             if any(self._local_get(key) != value for key, value in expected.items()):
                 return False
             self.purge_expired_local()
-            mutation_keys = {key for key, _, _ in values} | {key for key, _ in increments}
+            mutation_keys = {key for key, _, _ in values} | {
+                key for key, _ in increments
+            }
             if len(set(self._local) | mutation_keys) > self._local_max_size:
                 raise CacheUnavailableError("Local guarded ledger capacity exhausted")
             for key, ttl in increments:
@@ -370,14 +372,16 @@ class CacheClient:
                 for key, value in expected.items()
             ),
         ]
-        keys = list(dict.fromkeys(
-            [
-                *(key for key, _ in checks),
-                *(key for key, _ in increments),
-                *(key for key, _, _ in values),
-                *deletes,
-            ]
-        ))
+        keys = list(
+            dict.fromkeys(
+                [
+                    *(key for key, _ in checks),
+                    *(key for key, _ in increments),
+                    *(key for key, _, _ in values),
+                    *deletes,
+                ]
+            )
+        )
         indices = {key: index + 1 for index, key in enumerate(keys)}
         plan = {
             "checks": [(indices[key], value) for key, value in checks],
@@ -392,9 +396,11 @@ class CacheClient:
         if client is None:
             raise CacheUnavailableError("Redis unavailable")
         try:
-            return bool(await client.eval(
-                _GUARDED_MUTATION_SCRIPT, len(keys), *keys, json.dumps(plan)
-            ))
+            return bool(
+                await client.eval(
+                    _GUARDED_MUTATION_SCRIPT, len(keys), *keys, json.dumps(plan)
+                )
+            )
         except Exception as exc:
             raise CacheUnavailableError("Redis unavailable") from exc
 
@@ -457,15 +463,9 @@ class CacheClient:
                 raise CacheUnavailableError("Local token ledger capacity exhausted")
             charged_daily = max(int(self._local_get(day_key) or 0), used_daily)
             charged_monthly = max(int(self._local_get(month_key) or 0), used_monthly)
-            if (
-                daily_limit > 0
-                and charged_daily + tokens > daily_limit
-            ):
+            if daily_limit > 0 and charged_daily + tokens > daily_limit:
                 return False
-            if (
-                monthly_limit > 0
-                and charged_monthly + tokens > monthly_limit
-            ):
+            if monthly_limit > 0 and charged_monthly + tokens > monthly_limit:
                 return False
             self._local_set(day_key, charged_daily + tokens, daily_ttl)
             self._local_set(month_key, charged_monthly + tokens, monthly_ttl)

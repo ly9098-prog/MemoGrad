@@ -11,7 +11,10 @@ if TYPE_CHECKING:
 
 
 def log_http_startup(
-    config: Settings, role: str, profile: OCRProfile, logger: logging.Logger,
+    config: Settings,
+    role: str,
+    profile: OCRProfile,
+    logger: logging.Logger,
 ) -> None:
     """Log the resolved OCR profile and original role-specific component status."""
     logger.info(
@@ -48,7 +51,9 @@ def log_http_startup(
         )
 
 
-def log_http_export_startup(role: str, config: Settings, logger: logging.Logger) -> None:
+def log_http_export_startup(
+    role: str, config: Settings, logger: logging.Logger
+) -> None:
     """Report export access configuration and the original processor role policy."""
     try:
         from app.services.export.capability import log_export_config_on_startup

@@ -67,5 +67,9 @@ async def run_batch_image_handler(state: WorkerTaskState) -> None:
         options=options,
         concurrency=concurrency,
         created_by=created_by,
-        execution_fence=(state.task.task_id, state.task.owner_token, state.task.generation),
+        execution_fence=(
+            state.task.task_id,
+            state.task.owner_token,
+            state.task.generation,
+        ),
     )

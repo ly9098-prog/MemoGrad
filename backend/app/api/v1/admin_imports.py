@@ -133,7 +133,9 @@ def _stream_connections() -> dict[int, int]:
     return batch_svc._active_sse_connections
 
 
-def _stream_limit_response(connections: dict[int, int], admin_id: int) -> JSONResponse | None:
+def _stream_limit_response(
+    connections: dict[int, int], admin_id: int
+) -> JSONResponse | None:
     total = sum(connections.values())
     if total >= _SSE_MAX_GLOBAL_CONNECTIONS:
         import_sse_metrics.counters["global_rejected"] += 1
@@ -152,7 +154,9 @@ def _stream_limit_response(connections: dict[int, int], admin_id: int) -> JSONRe
     return None
 
 
-def _change_stream_count(connections: dict[int, int], admin_id: int, delta: int) -> None:
+def _change_stream_count(
+    connections: dict[int, int], admin_id: int, delta: int
+) -> None:
     connections[admin_id] = max(0, connections.get(admin_id, 0) + delta)
     import_sse_metrics.counters["active"] = sum(connections.values())
 
@@ -395,7 +399,7 @@ async def stream_admin_pipeline_status(
                 if snapshot != previous:
                     yield f"event: status\ndata: {snapshot.model_dump_json()}\n\n"
                     if snapshot.status in _PIPELINE_STOPPED:
-                        yield f'event: done\ndata: {json.dumps({"status": snapshot.status})}\n\n'
+                        yield f"event: done\ndata: {json.dumps({'status': snapshot.status})}\n\n"
                         return
                     previous = snapshot
                 else:
@@ -406,12 +410,16 @@ async def stream_admin_pipeline_status(
             import_sse_metrics.counters["max_duration_closed"] += 1
             yield 'event: timeout\ndata: {"message":"SSE connection expired"}\n\n'
         except Exception:
-            logger.exception("Pipeline SSE status lookup failed: pipeline_id=%s", pipeline_id)
+            logger.exception(
+                "Pipeline SSE status lookup failed: pipeline_id=%s", pipeline_id
+            )
             yield 'event: error\ndata: {"message":"Status lookup failed"}\n\n'
         finally:
             _change_stream_count(connections, admin_id, -1)
 
-    return StreamingResponse(events(), media_type="text/event-stream", headers=_SSE_HEADERS)
+    return StreamingResponse(
+        events(), media_type="text/event-stream", headers=_SSE_HEADERS
+    )
 
 
 _RESUMABLE_STATUSES = {"failed", "paused", "interrupted"}
@@ -434,17 +442,25 @@ async def admin_resume_pipeline(
     from app.services.import_recovery_service import ImportRecoveryError, resume_import
 
     try:
-        return await resume_import(db, pipeline_id, file, {
-            "enable_ai_repair": enable_ai_repair,
-            "enable_ocr_correction": enable_ocr_correction,
-            "confidence_threshold": confidence_threshold,
-            "image_fast_mode": image_fast_mode,
-            "subject": subject, "subject_id": subject_id,
-        })
+        return await resume_import(
+            db,
+            pipeline_id,
+            file,
+            {
+                "enable_ai_repair": enable_ai_repair,
+                "enable_ocr_correction": enable_ocr_correction,
+                "confidence_threshold": confidence_threshold,
+                "image_fast_mode": image_fast_mode,
+                "subject": subject,
+                "subject_id": subject_id,
+            },
+        )
     except ImportEnqueueUncertainError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ImportRecoveryError as exc:
-        raise HTTPException(status_code=exc.status_code, detail={"code": exc.code}) from exc
+        raise HTTPException(
+            status_code=exc.status_code, detail={"code": exc.code}
+        ) from exc
 
 
 @router.get("/review-queue")
@@ -757,7 +773,13 @@ async def list_imports(
     db: AsyncSession = Depends(get_db),
 ):
     batches, total = await list_import_batches(
-        db, page, page_size, status, source_type, keyword, batch_id=batch_id,
+        db,
+        page,
+        page_size,
+        status,
+        source_type,
+        keyword,
+        batch_id=batch_id,
     )
     return paginated_response(
         [AdminImportBatchListItem.model_validate(item) for item in batches],
@@ -1328,7 +1350,10 @@ async def batch_image_upload(
 
     try:
         validate_submission_ids(
-            request_id=request_id, batch_id=batch_id, image_id=image_id, image_ids=image_ids,
+            request_id=request_id,
+            batch_id=batch_id,
+            image_id=image_id,
+            image_ids=image_ids,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1434,7 +1459,9 @@ async def batch_image_upload(
 
         try:
             validate_submission_ids(
-                request_id=request_id, batch_id=batch_id, image_id=image_id,
+                request_id=request_id,
+                batch_id=batch_id,
+                image_id=image_id,
                 image_ids=[entry[2] for entry in sources_with_sha],
             )
         except ValueError as exc:
@@ -1450,7 +1477,9 @@ async def batch_image_upload(
                 )
                 staging_object_ids.append(staging_obj.object_id)
             except Exception as exc:
-                logger.warning("Failed to stage batch image %s", src.source_file, exc_info=True)
+                logger.warning(
+                    "Failed to stage batch image %s", src.source_file, exc_info=True
+                )
                 raise HTTPException(
                     status_code=503, detail="图片暂存失败，请稍后重新上传"
                 ) from exc
@@ -1499,12 +1528,17 @@ async def batch_image_upload(
         if is_duplicate:
             from app.models.import_batch_job import ImportBatchJob
 
-            existing_job = await db.get(ImportBatchJob, job.job_id, populate_existing=True)
+            existing_job = await db.get(
+                ImportBatchJob, job.job_id, populate_existing=True
+            )
             logger.info(
                 "Duplicate batch image upload, returning existing job_id=%s", job.job_id
             )
-            if (existing_job.status != "queued" or existing_job.current_owner_token
-                    or not existing_job.submission_fingerprint):
+            if (
+                existing_job.status != "queued"
+                or existing_job.current_owner_token
+                or not existing_job.submission_fingerprint
+            ):
                 return BatchImageUploadResponse(
                     job_id=job.job_id,
                     status=existing_job.status,
@@ -1523,12 +1557,15 @@ async def batch_image_upload(
         from app.services.import_recovery_context import save_recovery_context
         from app.services.task_queue_worker import enqueue_batch_image_job
 
-        await save_recovery_context(job_id, {
-            "subject": subject,
-            "subject_id": subject_id,
-            "options": options,
-            "created_by": f"admin:{current_admin.id}",
-        })
+        await save_recovery_context(
+            job_id,
+            {
+                "subject": subject,
+                "subject_id": subject_id,
+                "options": options,
+                "created_by": f"admin:{current_admin.id}",
+            },
+        )
 
         from functools import partial
 
@@ -1537,21 +1574,27 @@ async def batch_image_upload(
         from app.services.batch_image_admission import dispatch_batch_admission
 
         try:
-            result = await dispatch_batch_admission(db, job_id, partial(
-                enqueue_batch_image_job,
-                job_id=job_id,
-                staging_object_ids=staging_object_ids,
-                subject=subject,
-                subject_id=subject_id,
-                options=options,
-                concurrency=concurrency,
-                source_files=[src.source_file for src in sources],
-            ))
+            result = await dispatch_batch_admission(
+                db,
+                job_id,
+                partial(
+                    enqueue_batch_image_job,
+                    job_id=job_id,
+                    staging_object_ids=staging_object_ids,
+                    subject=subject,
+                    subject_id=subject_id,
+                    options=options,
+                    concurrency=concurrency,
+                    source_files=[src.source_file for src in sources],
+                ),
+            )
         except ImportEnqueueUncertainError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         except OperationalError as exc:
             await db.rollback()
-            raise HTTPException(status_code=503, detail="任务准入暂不可用，请查询状态后重试") from exc
+            raise HTTPException(
+                status_code=503, detail="任务准入暂不可用，请查询状态后重试"
+            ) from exc
         if result is not None and not result:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -1749,7 +1792,9 @@ async def stream_batch_image_job(
                 except (asyncio.CancelledError, Exception):
                     logger.debug("SSE subscriber task cleanup for job %s", job_id)
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream", headers=_SSE_HEADERS)
+    return StreamingResponse(
+        event_generator(), media_type="text/event-stream", headers=_SSE_HEADERS
+    )
 
 
 async def _run_sse_subscribe(
@@ -1794,7 +1839,9 @@ async def retry_batch_image_item(
     except ImportEnqueueUncertainError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ImportRecoveryError as exc:
-        raise HTTPException(status_code=exc.status_code, detail={"code": exc.code}) from exc
+        raise HTTPException(
+            status_code=exc.status_code, detail={"code": exc.code}
+        ) from exc
 
 
 @router.post(
@@ -1884,7 +1931,9 @@ async def _list_pipelines_impl(
 ) -> dict:
     from app.services.admin_import_history_service import list_import_runs
 
-    return await list_import_runs(db, page, page_size, status, source_type, sort_by, keyword)
+    return await list_import_runs(
+        db, page, page_size, status, source_type, sort_by, keyword
+    )
 
 
 # ---------------------------------------------------------------------------

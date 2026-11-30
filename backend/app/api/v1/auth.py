@@ -91,11 +91,18 @@ async def login(
 
     try:
         token, expires_at, user = await user_service.wechat_login(
-            db, data.code,
-            **({"allow_detached_registration": True} if data.allow_detached_registration else {}),
+            db,
+            data.code,
+            **(
+                {"allow_detached_registration": True}
+                if data.allow_detached_registration
+                else {}
+            ),
         )
     except DetachedWechatRegistrationRequiredError as exc:
-        raise HTTPException(409, {"error_code": "WECHAT_IDENTITY_DETACHED", "message": str(exc)}) from exc
+        raise HTTPException(
+            409, {"error_code": "WECHAT_IDENTITY_DETACHED", "message": str(exc)}
+        ) from exc
     except ValueError as e:
         await record_user_security_event_safely(
             action=UserSecurityAction.AUTH_FAILED,
@@ -198,9 +205,7 @@ async def refresh(
     if await read_user_nbf(user.id) != nbf_before:
         await token_service.revoke_all_user_tokens(db, user.id)
         raise HTTPException(status_code=401, detail="会话已失效，请重新登录")
-    new_jwt, new_expires_at = await issue_user_token(
-        user.id, expected_nbf=nbf_before
-    )
+    new_jwt, new_expires_at = await issue_user_token(user.id, expected_nbf=nbf_before)
     user_response = await user_service.get_user_response(db, user)
     user_id = user.id
     user_label = user.nickname

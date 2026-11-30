@@ -237,7 +237,9 @@ async def resume_import(
         file,
         row.source_type,
         row.source_sha256,
-        owner_user_id=int(row.created_by) if str(row.created_by or "").isdigit() else None,
+        owner_user_id=int(row.created_by)
+        if str(row.created_by or "").isdigit()
+        else None,
     )
     retry_token = uuid.uuid4().hex
     await _claim_resume(db, row, retry_token)

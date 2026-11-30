@@ -36,9 +36,7 @@ def build_history_item(
     subject_id = row.subject_id
     subject_code = subject.code if subject is not None else ""
     subject_name = subject.name if subject is not None else "未分类"
-    record_allocations = (
-        allocations if row.record_type == "pomodoro" else []
-    )
+    record_allocations = allocations if row.record_type == "pomodoro" else []
     if row.record_type == "pomodoro" and not record_allocations:
         record_allocations = build_history_allocation_fallback(
             record_type=row.record_type,
@@ -59,9 +57,7 @@ def build_history_item(
         "actual_duration": row.actual_duration,
         "status": row.status,
         "preset": row.preset,
-        "allocation_mode": (
-            equal_408_mode if len(record_allocations) > 1 else "single"
-        )
+        "allocation_mode": (equal_408_mode if len(record_allocations) > 1 else "single")
         if row.record_type == "pomodoro"
         else None,
         "subject_allocations": record_allocations,

@@ -15,7 +15,9 @@ async def publish_question_snapshot(state: VisualCropState, q: dict, stem: str) 
             png_bytes, is_full_page = await read_snapshot(q, page_path)
             if png_bytes and len(png_bytes) > 0:
                 content_hash = state.hashlib.md5(png_bytes).hexdigest()[:12]
-                filename = f"{state.virtual_import_id}_snapshot_p{page}_{content_hash}.png"
+                filename = (
+                    f"{state.virtual_import_id}_snapshot_p{page}_{content_hash}.png"
+                )
                 snapshot_url = await state.storage.upload(
                     f"{state.month}/snapshots/{filename}", png_bytes
                 )
