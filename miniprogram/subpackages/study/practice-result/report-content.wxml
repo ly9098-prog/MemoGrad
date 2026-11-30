@@ -94,13 +94,19 @@
       <text wx:if="{{growthAvailable}}" class="report-growth-exp">{{report.totalExp}} EXP · {{unlockedBadgeCount}} 勋章</text>
     </view>
     <view class="report-badges" wx:if="{{growthAvailable && report.badges.length}}">
-      <button wx:for="{{report.visibleBadges}}" wx:key="key" class="report-badge {{item.unlocked ? 'report-badge-unlocked' : 'report-badge-locked'}} {{report.selectedBadgeKey === item.key ? 'report-badge-selected' : ''}}" data-key="{{item.key}}" bindtap="selectReportBadge" aria-label="{{item.title}}，{{item.desc}}，{{item.unlocked ? '已解锁' : item.progress_text}}" hover-class="report-row-pressed">
+      <button wx:for="{{report.primaryBadges}}" wx:key="key" class="report-badge {{item.unlocked ? 'report-badge-unlocked' : 'report-badge-locked'}} {{report.selectedBadgeKey === item.key ? 'report-badge-selected' : ''}}" data-key="{{item.key}}" bindtap="selectReportBadge" aria-label="{{item.title}}，{{item.desc}}，{{item.unlocked ? '已解锁' : item.progress_text}}" hover-class="report-row-pressed">
         <view class="report-medal"><image class="report-medal-frame" src="{{item.unlocked ? '/assets/icons/result-report/hexagon-green.svg' : '/assets/icons/result-report/hexagon.svg'}}" /><image class="report-medal-symbol" src="{{item.icon}}" /></view>
         <view class="report-badge-copy"><text class="report-badge-title">{{item.title}}</text><text class="report-badge-desc">{{item.desc}}</text><view class="report-badge-progress"><view class="report-progress-track"><view class="report-progress-fill" style="width: {{item.progress}}%;"></view></view><text>{{item.unlocked ? '已解锁' : item.progress_text}}</text></view></view>
       </button>
     </view>
-    <view wx:else class="report-empty">{{growthAvailable ? '暂无勋章记录，继续练习逐步解锁' : '成长数据暂不可用，不影响本次作答记录'}}</view>
-    <view wx:if="{{growthAvailable && report.badges.length && !report.visibleBadges.length}}" class="report-empty">当前勋章已全部解锁</view>
+    <view wx:if="{{growthAvailable && report.extraBadges.length}}" class="report-badges report-badges-extra {{reportBadgesExpanded ? 'report-badges-extra-open' : ''}}" style="max-height: {{reportBadgesExpanded ? report.extraBadgesHeight : 0}}rpx;" aria-hidden="{{!reportBadgesExpanded}}">
+      <button wx:for="{{report.extraBadges}}" wx:key="key" class="report-badge {{item.unlocked ? 'report-badge-unlocked' : 'report-badge-locked'}} {{report.selectedBadgeKey === item.key ? 'report-badge-selected' : ''}}" data-key="{{item.key}}" bindtap="selectReportBadge" aria-label="{{item.title}}，{{item.desc}}，{{item.unlocked ? '已解锁' : item.progress_text}}" hover-class="report-row-pressed">
+        <view class="report-medal"><image class="report-medal-frame" src="{{item.unlocked ? '/assets/icons/result-report/hexagon-green.svg' : '/assets/icons/result-report/hexagon.svg'}}" /><image class="report-medal-symbol" src="{{item.icon}}" /></view>
+        <view class="report-badge-copy"><text class="report-badge-title">{{item.title}}</text><text class="report-badge-desc">{{item.desc}}</text><view class="report-badge-progress"><view class="report-progress-track"><view class="report-progress-fill" style="width: {{item.progress}}%;"></view></view><text>{{item.unlocked ? '已解锁' : item.progress_text}}</text></view></view>
+      </button>
+    </view>
+    <view wx:if="{{!growthAvailable || !report.badges.length}}" class="report-empty">{{growthAvailable ? '暂无勋章记录，继续练习逐步解锁' : '成长数据暂不可用，不影响本次作答记录'}}</view>
+    <view wx:if="{{growthAvailable && report.badges.length && !report.primaryBadges.length}}" class="report-empty">当前勋章已全部解锁</view>
     <button wx:if="{{growthAvailable && (reportBadgesExpanded || report.hiddenBadgeCount > 0)}}" class="report-badge-toggle" bindtap="toggleReportBadges" aria-expanded="{{!!reportBadgesExpanded}}" hover-class="report-pressed">{{reportBadgesExpanded ? '收起其他勋章' : '展开其他勋章（' + report.hiddenBadgeCount + '）'}}</button>
   </view>
   <view class="report-guest-note" wx:if="{{guestMode}}">本次体验不记入学习记录。本组结果仅保存在本机，登录入口位于首页顶部。</view>

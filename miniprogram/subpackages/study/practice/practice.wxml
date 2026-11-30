@@ -12,13 +12,12 @@
     custom-style="width:1px;height:1px;min-height:0;padding:0;margin:0;background:transparent;overflow:hidden;pointer-events:none;"
     bind:afterleave="onPracticeExitGuardLeave"
   />
-<view class="submit-loading-mask" wx:if="{{submitting}}" catchtap="noop">
-<view class="submit-loading-card" aria-role="status" aria-live="polite" aria-label="正在批改答案，请稍候">
-<view class="submit-loading-wave" aria-hidden="true"><view></view><view></view><view></view><view></view><view></view><view></view><view></view></view>
-<text class="submit-loading-title">正在批改答案</text>
-<text class="submit-loading-desc">正在生成成绩与复盘建议，请稍候</text>
-</view>
-</view>
+<submit-loading
+  visible="{{submitting}}"
+  title="正在批改答案"
+  desc="正在生成成绩与复盘建议，请稍候"
+  label="正在批改答案，请稍候"
+/>
 <view class="setup route-enter-task" wx:if="{{entryResolved && !started && !launchingPreset}}">
 <premium-nav title="刷题" variant="forest" fixed="{{false}}" bind:back="goBack" />
 <scroll-view class="setup-scroll" scroll-y enhanced show-scrollbar="{{false}}" bounces="{{false}}">
