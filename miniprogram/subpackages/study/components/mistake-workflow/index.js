@@ -57,6 +57,12 @@ Component({
       const rows = this.data.currentHigh ? [this.data.currentHigh, ...preview] : preview
       return rows.map(item => String(item.id))
     },
+    getNavigationGroup(id) {
+      const matches = item => String(item.id) === String(id)
+      if (this.data.highList.some(matches)) return 'high_frequency'
+      if (!(this.data.previewLists[this.data.activeTab] || []).some(matches)) return ''
+      return { recent: 'recent_added', mastered: 'mastered', rest: 'rest' }[this.data.activeTab]
+    },
     stepHigh(event) {
       const length = this.data.highList.length
       if (length < 2 || this.data.launching || this.data.deckTurning) return

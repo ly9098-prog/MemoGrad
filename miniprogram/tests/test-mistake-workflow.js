@@ -43,6 +43,25 @@ const animationEnd = (c, name = 'mw-deck-arrive-next', role = 'current') => c.on
   currentTarget: { dataset: { cardRole: role } }, detail: { animationName: name },
 })
 
+test('detail scope follows the clicked category while bulk selection stays visible-only', () => {
+  const { instance: c } = component([
+    { key: 'high_frequency', total: 40, items: [item(1), item(2), item(3)] },
+    { key: 'recent_added', total: 30, items: [item(4), item(5), item(6)] },
+    { key: 'mastered', total: 20, items: [item(7)] },
+    { key: 'today_due', total: 8, items: [item(8)] },
+  ])
+  assert.equal(c.getNavigationGroup(2), 'high_frequency')
+  assert.equal(c.getNavigationGroup(4), 'recent_added')
+  assert.deepEqual(clone(c.getVisibleIds()), ['1', '4', '5', '6'])
+  c.data.activeTab = 'mastered'
+  assert.equal(c.getNavigationGroup(7), 'mastered')
+  assert.equal(c.getNavigationGroup(4), '')
+  assert.deepEqual(clone(c.getVisibleIds()), ['1', '7'])
+  c.data.activeTab = 'rest'
+  assert.equal(c.getNavigationGroup(8), 'rest')
+  assert.equal(c.getNavigationGroup(999), '')
+})
+
 test('workflow gestures use left previous / right next, then suppress the synthetic tap', () => {
   const { instance: c, events } = component([{ key: 'high', items: [item(1), item(2), item(3)] }])
   const start = { clientX: 160, clientY: 80 }

@@ -1,6 +1,7 @@
 import builtins as _wrong_book_builtins
 import re
 from datetime import date
+from typing import Literal
 
 from fastapi import (  # noqa: F401 -- live route dependency port
     APIRouter,
@@ -45,6 +46,7 @@ from app.schemas.wrong_question import (
     TaskFlowResponse,
     WrongQuestionBatchRequest,
     WrongQuestionBatchResponse,
+    WrongQuestionNavigation,
     WrongQuestionReference,
     WrongQuestionResponse,
     WrongQuestionStats,
@@ -292,6 +294,25 @@ async def get_stats(
         db, current_user.id, allowed_subject_ids=allowed_subject_ids
     )
     return WrongQuestionStats(**stats)
+
+
+@router.get("/navigation", response_model=WrongQuestionNavigation)
+async def get_navigation_ids(
+    group: Literal["all", "high_frequency", "recent_added", "mastered", "rest"] = Query("all"),
+    subject_id: int | None = Query(None),
+    error_type: str | None = Query(None),
+    topic: str | None = Query(None),
+    product_scope: str | None = Query(None),
+    date_from: date | None = Query(None),
+    date_to: date | None = Query(None),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """完整的错题详情切题队列，与工作流预览和批量选择范围独立。"""
+    return await _wrong_wrong_book_reading.get_navigation_ids(
+        group, subject_id, error_type, topic, product_scope, date_from, date_to,
+        db, current_user, ports=_wrong_book_port,
+    )
 
 
 @router.get("/task-flow", response_model=TaskFlowResponse)

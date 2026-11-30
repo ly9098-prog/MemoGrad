@@ -136,7 +136,7 @@ module.exports.percent = percent;
 <wrong-book-empty wx:elif="{{!loading && list.length === 0}}" />
 <mistake-workflow wx:if="{{list.length > 0 && activeView === 'task'}}" id="mistakeWorkflow"
   groups="{{taskGroups}}" batch-mode="{{batchMode}}" selected-id-map="{{selectedIdMap}}"
-  all-visible-selected="{{allVisibleSelected}}" launching="{{workflowLaunching}}"
+  all-visible-selected="{{allVisibleSelected}}" launching="{{workflowLaunching || detailOpening}}"
   bind:select="onQuestionTap" bind:questionlongpress="onQuestionLongPress" bind:selectcontrol="onSelectControlTap"
   bind:selectall="toggleSelectAll" bind:visiblechange="_syncSelectionState"
   bind:practice="onWorkflowPractice" bind:viewall="openAllQuestions" />

@@ -75,5 +75,27 @@ async def test_large_book_counts_all_rows_but_only_hydrates_group_previews(monke
             assert [item["id"] for item in group["items"]] == sorted(
                 expected[group["key"]], reverse=True
             )[:2]
+
+        # Detail queues contain all IDs, and never hydrate another question body.
+        all_ids = sorted(sum(expected.values(), []), reverse=True)
+        result = await service.get_navigation_ids(db, 1)
+        assert result == {"ids": all_ids, "total": 600}
+        for key in ("high_frequency", "recent_added", "mastered", "rest"):
+            expected_ids = (expected["today_due"] + expected["to_consolidate"]
+                            if key == "rest" else expected[key])
+            queue = await service.get_navigation_ids(db, 1, group=key)
+            assert queue == {"ids": sorted(expected_ids, reverse=True), "total": len(expected_ids)}
+        assert len(projected) == 10
+        assert kp_loader.await_count == 1
+        assert await service.get_navigation_ids(db, 1, allowed_subject_ids=set()) == {"ids": [], "total": 0}
+        assert await service.get_navigation_ids(db, 1, error_type="careless") == {"ids": [], "total": 0}
+        assert await service.get_navigation_ids(db, 1, subject_id=999) == {"ids": [], "total": 0}
+        assert await service.get_navigation_ids(db, 1, topic="不存在的知识点") == {"ids": [], "total": 0}
+        recent = await service.get_navigation_ids(db, 1, date_from=now.date())
+        assert recent == {"ids": [], "total": 0}
+        older = await service.get_navigation_ids(db, 1, date_to=(now - timedelta(days=30)).date())
+        assert older["ids"] == sorted(expected["to_consolidate"], reverse=True)
+        with pytest.raises(ValueError):
+            await service.get_navigation_ids(db, 1, group="unknown")
     finally:
         await _close_db(engine, db, path)
