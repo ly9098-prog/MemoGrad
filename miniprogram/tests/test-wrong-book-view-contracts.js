@@ -26,6 +26,7 @@ function fixture() {
 
 test('wrong-book values preserve fallback and zero-mastery behavior', () => {
   const page = fixture()
+  assert.equal(page.data.loading, true)
   assert.equal(page._positiveNumber(-1, 7), 7)
   assert.equal(page._positiveNumber('1.5', 0), 2)
   assert.deepEqual(clone(page._masteryProgress({ mastery_progress: 0 }, 2)),

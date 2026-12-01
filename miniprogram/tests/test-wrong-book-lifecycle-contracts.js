@@ -13,6 +13,7 @@ test('load resets only existing sequence/state fields and preserves helper order
   assert.equal(p._subjectsRequestSeq, 0); assert.equal(p._taskFlowRequestSeq, 0)
   assert.equal(p._listRequestSeq, 12); assert.equal(p._ready, true); assert.equal(p._alive, true)
   assert.equal(p._batchMasterUndoInFlight, false); assert.equal(p.data.enableMathImage, 'enabled')
+  assert.equal(p.data.loading, true)
   assert.equal(p.data.selectedSubjectId, 2); assert.equal(p.data.selectedTopic, 'topic')
   assert.deepEqual(f.calls.map(c => c[0]), [
     'setData', '_syncDateFilter', 'decode', 'setData', 'setData', '_updateFilterCount',
