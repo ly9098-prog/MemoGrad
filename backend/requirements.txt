@@ -6,7 +6,7 @@ asyncpg==0.29.0
 pwdlib[bcrypt]==0.3.0
 bcrypt>=5.0.0,<6.0.0
 pyjwt==2.15.1
-pydantic-settings==2.3.0
+pydantic-settings==2.16.3
 python-multipart==0.0.33
 openpyxl==3.1.5
 PyMuPDF>=2.2
