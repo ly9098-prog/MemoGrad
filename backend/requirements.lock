@@ -2092,11 +2092,10 @@ pydantic-core==2.50.1 \
     # via
     #   -c /tmp/prod_constraints_next.txt
     #   pydantic
-pydantic-settings==2.3.0 \
-    --hash=sha256:26eeed27370a9c5e3f64e4a7d6602573cbedf05ed940f1d5b11c3f178427af7a \
-    --hash=sha256:78db28855a71503cfe47f39500a1dece523c640afd5280edb5c5c9c9cfa534c9
+pydantic-settings==2.16.3 \
+    --hash=sha256:10e36f616623ebb586c05ca3d3cd22927146869db413d4f14c20c514442a1337 \
+    --hash=sha256:d1db16a2d34006323a1b42c0640898da58adfbad7ec30baaa9e2b18aafc08999
     # via
-    #   -c /tmp/prod_constraints_next.txt
     #   -r requirements.txt
 pygments==2.21.0 \
     --hash=sha256:2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9 \
