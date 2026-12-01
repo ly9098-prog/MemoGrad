@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 03zUVBZ8Zb5Xi1yETFv2BAguLFr7wVy3lEB8AZqD08p3xD6IujGfEKljbzq5SRW
+\restrict 3Afhl7UWyEnzqgGkq14tYSPsOp6c3iEZ8ksXmdqqRtLZqLRwx4zlYiGqJ5muSqA
 
 -- Dumped from database version 15.18 (Debian 15.18-1.pgdg12+1)
 -- Dumped by pg_dump version 15.18 (Debian 15.18-1.pgdg12+1)
@@ -44,6 +44,27 @@ CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
 --
 
 COMMENT ON EXTENSION vector IS 'vector data type and ivfflat and hnsw access methods';
+
+
+--
+-- Name: reject_merged_user_write(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.reject_merged_user_write() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+        DECLARE owner_id integer; lifecycle text;
+        BEGIN
+            owner_id := (to_jsonb(NEW)->>TG_ARGV[0])::integer;
+            IF owner_id IS NOT NULL THEN
+                SELECT lifecycle_status INTO lifecycle FROM users WHERE id = owner_id FOR SHARE;
+                IF lifecycle = 'merged' THEN
+                    RAISE EXCEPTION 'account has been unified; authenticate again' USING ERRCODE = '23514';
+                END IF;
+            END IF;
+            RETURN NEW;
+        END;
+        $$;
 
 
 SET default_tablespace = '';
@@ -151,6 +172,26 @@ CREATE TABLE public.admin_ai_usage_monthly (
 
 
 --
+-- Name: admin_mini_binding_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.admin_mini_binding_requests (
+    id character varying(32) NOT NULL,
+    code_digest character varying(64) NOT NULL,
+    admin_user_id integer NOT NULL,
+    admin_context json NOT NULL,
+    state character varying(20) NOT NULL,
+    created_at timestamp without time zone NOT NULL,
+    expires_at timestamp without time zone NOT NULL,
+    user_id integer,
+    identity_id integer,
+    mini_context json,
+    confirmed_at timestamp without time zone,
+    bound_at timestamp without time zone
+);
+
+
+--
 -- Name: admin_users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -165,7 +206,10 @@ CREATE TABLE public.admin_users (
     last_login_at timestamp without time zone,
     last_login_ip character varying(45),
     created_at timestamp without time zone DEFAULT now() NOT NULL,
-    updated_at timestamp without time zone DEFAULT now() NOT NULL
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    email_normalized character varying(128),
+    email_verified_at timestamp without time zone,
+    must_change_password boolean DEFAULT false NOT NULL
 );
 
 
@@ -1249,7 +1293,8 @@ CREATE TABLE public.import_batch_jobs (
     execution_generation integer DEFAULT 0 NOT NULL,
     current_task_id character varying(64),
     current_owner_token character varying(64),
-    execution_status character varying(16)
+    execution_status character varying(16),
+    submission_fingerprint character varying(64)
 );
 
 
@@ -1610,6 +1655,8 @@ CREATE TABLE public.practice_records (
     subject_id integer NOT NULL,
     question_version_id bigint NOT NULL,
     projection_state character varying(20) NOT NULL,
+    practice_session_id integer,
+    answer_timing json,
     CONSTRAINT ck_practice_records_projection_state CHECK (((projection_state)::text = ANY ((ARRAY['pending'::character varying, 'completed'::character varying, 'revision_only'::character varying, 'archived'::character varying])::text[]))),
     CONSTRAINT ck_practice_records_question_type CHECK (((question_type)::text = ANY ((ARRAY['single_choice'::character varying, 'multiple_choice'::character varying, 'true_false'::character varying, 'fill_blank'::character varying, 'multi_blank_choice'::character varying, 'multi_blank_multiple_choice'::character varying, 'subjective'::character varying])::text[])))
 );
@@ -1740,7 +1787,7 @@ CREATE TABLE public.question_imports (
     parsed_analysis text,
     status character varying(16) NOT NULL,
     review_note text,
-    question_id bigint,
+    question_id integer,
     ai_generated boolean NOT NULL,
     ai_source character varying(32),
     ai_confidence double precision,
@@ -2739,7 +2786,8 @@ CREATE TABLE public.task_outbox (
     retry_count integer DEFAULT 0 NOT NULL,
     error_message text,
     created_at timestamp without time zone DEFAULT now() NOT NULL,
-    updated_at timestamp without time zone DEFAULT now() NOT NULL
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    owner_user_id integer
 );
 
 
@@ -2814,6 +2862,13 @@ COMMENT ON COLUMN public.task_outbox.error_message IS 'Last error message from p
 
 
 --
+-- Name: COLUMN task_outbox.owner_user_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.task_outbox.owner_user_id IS 'App account whose deletion must revoke this task';
+
+
+--
 -- Name: task_outbox_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -2872,6 +2927,178 @@ ALTER SEQUENCE public.user_adaptive_profile_id_seq OWNED BY public.user_adaptive
 
 
 --
+-- Name: user_ai_policy_defaults; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_ai_policy_defaults (
+    id integer NOT NULL,
+    regeneration_cooldown_seconds integer NOT NULL,
+    regeneration_question_24h_limit integer NOT NULL,
+    regeneration_account_24h_limit integer NOT NULL,
+    daily_token_limit integer NOT NULL,
+    monthly_token_limit integer NOT NULL,
+    rpm_limit integer NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    updated_by integer,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_user_ai_policy_defaults_daily_token_limit CHECK (((daily_token_limit = '-1'::integer) OR ((daily_token_limit > 0) AND (daily_token_limit <= 2147483647)))),
+    CONSTRAINT ck_user_ai_policy_defaults_monthly_token_limit CHECK (((monthly_token_limit = '-1'::integer) OR ((monthly_token_limit > 0) AND (monthly_token_limit <= 2147483647)))),
+    CONSTRAINT ck_user_ai_policy_defaults_regeneration_account_24h_limit CHECK (((regeneration_account_24h_limit = '-1'::integer) OR ((regeneration_account_24h_limit > 0) AND (regeneration_account_24h_limit <= 1000)))),
+    CONSTRAINT ck_user_ai_policy_defaults_regeneration_cooldown_seconds CHECK (((regeneration_cooldown_seconds = '-1'::integer) OR ((regeneration_cooldown_seconds > 0) AND (regeneration_cooldown_seconds <= 86400)))),
+    CONSTRAINT ck_user_ai_policy_defaults_regeneration_question_24h_limit CHECK (((regeneration_question_24h_limit = '-1'::integer) OR ((regeneration_question_24h_limit > 0) AND (regeneration_question_24h_limit <= 1000)))),
+    CONSTRAINT ck_user_ai_policy_defaults_rpm_limit CHECK (((rpm_limit = '-1'::integer) OR ((rpm_limit > 0) AND (rpm_limit <= 100000))))
+);
+
+
+--
+-- Name: user_ai_policy_defaults_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.user_ai_policy_defaults_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: user_ai_policy_defaults_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.user_ai_policy_defaults_id_seq OWNED BY public.user_ai_policy_defaults.id;
+
+
+--
+-- Name: user_ai_policy_overrides; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_ai_policy_overrides (
+    user_id integer NOT NULL,
+    regeneration_cooldown_seconds integer,
+    regeneration_question_24h_limit integer,
+    regeneration_account_24h_limit integer,
+    daily_token_limit integer,
+    monthly_token_limit integer,
+    rpm_limit integer,
+    version integer DEFAULT 1 NOT NULL,
+    updated_by integer,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_user_ai_policy_overrides_daily_token_limit CHECK (((daily_token_limit IS NULL) OR (daily_token_limit = '-1'::integer) OR ((daily_token_limit > 0) AND (daily_token_limit <= 2147483647)))),
+    CONSTRAINT ck_user_ai_policy_overrides_monthly_token_limit CHECK (((monthly_token_limit IS NULL) OR (monthly_token_limit = '-1'::integer) OR ((monthly_token_limit > 0) AND (monthly_token_limit <= 2147483647)))),
+    CONSTRAINT ck_user_ai_policy_overrides_regeneration_account_24h_limit CHECK (((regeneration_account_24h_limit IS NULL) OR (regeneration_account_24h_limit = '-1'::integer) OR ((regeneration_account_24h_limit > 0) AND (regeneration_account_24h_limit <= 1000)))),
+    CONSTRAINT ck_user_ai_policy_overrides_regeneration_cooldown_seconds CHECK (((regeneration_cooldown_seconds IS NULL) OR (regeneration_cooldown_seconds = '-1'::integer) OR ((regeneration_cooldown_seconds > 0) AND (regeneration_cooldown_seconds <= 86400)))),
+    CONSTRAINT ck_user_ai_policy_overrides_regeneration_question_24h_limit CHECK (((regeneration_question_24h_limit IS NULL) OR (regeneration_question_24h_limit = '-1'::integer) OR ((regeneration_question_24h_limit > 0) AND (regeneration_question_24h_limit <= 1000)))),
+    CONSTRAINT ck_user_ai_policy_overrides_rpm_limit CHECK (((rpm_limit IS NULL) OR (rpm_limit = '-1'::integer) OR ((rpm_limit > 0) AND (rpm_limit <= 100000))))
+);
+
+
+--
+-- Name: user_auth_identities; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_auth_identities (
+    id integer NOT NULL,
+    user_id integer NOT NULL,
+    provider character varying(32) NOT NULL,
+    namespace character varying(96) NOT NULL,
+    subject character varying(256) NOT NULL,
+    verified_at timestamp without time zone,
+    last_authenticated_at timestamp without time zone,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: user_auth_identities_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.user_auth_identities_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: user_auth_identities_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.user_auth_identities_id_seq OWNED BY public.user_auth_identities.id;
+
+
+--
+-- Name: user_consent_acceptances; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_consent_acceptances (
+    id integer NOT NULL,
+    user_id integer NOT NULL,
+    document_type character varying(32) NOT NULL,
+    document_version character varying(32) NOT NULL,
+    accepted_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: user_consent_acceptances_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.user_consent_acceptances_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: user_consent_acceptances_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.user_consent_acceptances_id_seq OWNED BY public.user_consent_acceptances.id;
+
+
+--
+-- Name: user_detached_wechat_identities; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_detached_wechat_identities (
+    id integer NOT NULL,
+    user_id integer NOT NULL,
+    provider character varying(32) NOT NULL,
+    namespace character varying(96) NOT NULL,
+    subject_digest character varying(64) NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: user_detached_wechat_identities_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.user_detached_wechat_identities_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: user_detached_wechat_identities_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.user_detached_wechat_identities_id_seq OWNED BY public.user_detached_wechat_identities.id;
+
+
+--
 -- Name: user_formula_favorites; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2901,6 +3128,39 @@ CREATE SEQUENCE public.user_formula_favorites_id_seq
 --
 
 ALTER SEQUENCE public.user_formula_favorites_id_seq OWNED BY public.user_formula_favorites.id;
+
+
+--
+-- Name: user_identity_tombstones; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_identity_tombstones (
+    id integer NOT NULL,
+    provider character varying(32) NOT NULL,
+    namespace character varying(96) NOT NULL,
+    subject_digest character varying(64) NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: user_identity_tombstones_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.user_identity_tombstones_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: user_identity_tombstones_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.user_identity_tombstones_id_seq OWNED BY public.user_identity_tombstones.id;
 
 
 --
@@ -2987,6 +3247,58 @@ CREATE SEQUENCE public.user_knowledge_states_id_seq
 --
 
 ALTER SEQUENCE public.user_knowledge_states_id_seq OWNED BY public.user_knowledge_states.id;
+
+
+--
+-- Name: user_mini_binding_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_mini_binding_requests (
+    id character varying(32) NOT NULL,
+    code_digest character varying(64) NOT NULL,
+    web_user_id integer NOT NULL,
+    web_context json NOT NULL,
+    state character varying(20) NOT NULL,
+    created_at timestamp without time zone NOT NULL,
+    expires_at timestamp without time zone NOT NULL,
+    user_id integer,
+    mini_context json,
+    bound_at timestamp without time zone
+);
+
+
+--
+-- Name: user_password_credentials; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_password_credentials (
+    id integer NOT NULL,
+    identity_id integer NOT NULL,
+    password_hash character varying(256) NOT NULL,
+    password_changed_at timestamp without time zone DEFAULT now() NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: user_password_credentials_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.user_password_credentials_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: user_password_credentials_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.user_password_credentials_id_seq OWNED BY public.user_password_credentials.id;
 
 
 --
@@ -3129,12 +3441,95 @@ ALTER SEQUENCE public.user_recommend_preference_id_seq OWNED BY public.user_reco
 
 
 --
+-- Name: user_security_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_security_events (
+    id bigint NOT NULL,
+    actor_type character varying(16) NOT NULL,
+    actor_user_id integer,
+    actor_label character varying(64),
+    target_user_id integer,
+    target_label character varying(64),
+    action character varying(128) NOT NULL,
+    severity character varying(16) DEFAULT 'normal'::character varying NOT NULL,
+    status character varying(16) DEFAULT 'success'::character varying NOT NULL,
+    client_source character varying(16),
+    auth_provider character varying(32),
+    reason_code character varying(64),
+    request_id character varying(64),
+    ip character varying(45),
+    user_agent character varying(256),
+    detail json,
+    occurred_at timestamp without time zone DEFAULT now() NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    error_message text,
+    CONSTRAINT ck_user_security_events_actor_type CHECK (((actor_type)::text = ANY ((ARRAY['user'::character varying, 'anonymous'::character varying, 'system'::character varying])::text[]))),
+    CONSTRAINT ck_user_security_events_client_source CHECK (((client_source IS NULL) OR ((client_source)::text = ANY ((ARRAY['web'::character varying, 'miniprogram'::character varying, 'admin'::character varying, 'system'::character varying, 'unknown'::character varying])::text[])))),
+    CONSTRAINT ck_user_security_events_severity CHECK (((severity)::text = ANY ((ARRAY['critical'::character varying, 'important'::character varying, 'normal'::character varying, 'low'::character varying])::text[]))),
+    CONSTRAINT ck_user_security_events_status CHECK (((status)::text = ANY ((ARRAY['success'::character varying, 'failed'::character varying, 'blocked'::character varying])::text[])))
+);
+
+
+--
+-- Name: user_security_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.user_security_events_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: user_security_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.user_security_events_id_seq OWNED BY public.user_security_events.id;
+
+
+--
+-- Name: user_wechat_union_bindings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_wechat_union_bindings (
+    id integer NOT NULL,
+    user_id integer NOT NULL,
+    namespace character varying(96) NOT NULL,
+    unionid character varying(256) NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: user_wechat_union_bindings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.user_wechat_union_bindings_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: user_wechat_union_bindings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.user_wechat_union_bindings_id_seq OWNED BY public.user_wechat_union_bindings.id;
+
+
+--
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.users (
     id integer NOT NULL,
-    openid character varying(64) NOT NULL,
+    openid character varying(64),
     nickname character varying(64),
     avatar_url character varying(256),
     created_at timestamp without time zone DEFAULT now() NOT NULL,
@@ -3143,7 +3538,14 @@ CREATE TABLE public.users (
     banned_reason character varying(256),
     banned_at timestamp without time zone,
     banned_by integer,
-    deleted_at timestamp without time zone
+    deleted_at timestamp without time zone,
+    lifecycle_status character varying(16) DEFAULT 'active'::character varying NOT NULL,
+    registration_source character varying(16),
+    last_active_client character varying(16),
+    last_active_at timestamp without time zone,
+    CONSTRAINT ck_users_last_active_client CHECK (((last_active_client IS NULL) OR ((last_active_client)::text = ANY ((ARRAY['web'::character varying, 'miniprogram'::character varying])::text[])))),
+    CONSTRAINT ck_users_last_active_pair CHECK ((((last_active_client IS NULL) AND (last_active_at IS NULL)) OR ((last_active_client IS NOT NULL) AND (last_active_at IS NOT NULL)))),
+    CONSTRAINT ck_users_registration_source CHECK (((registration_source IS NULL) OR ((registration_source)::text = ANY ((ARRAY['web'::character varying, 'miniprogram'::character varying])::text[]))))
 );
 
 
@@ -3744,10 +4146,45 @@ ALTER TABLE ONLY public.user_adaptive_profile ALTER COLUMN id SET DEFAULT nextva
 
 
 --
+-- Name: user_ai_policy_defaults id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_ai_policy_defaults ALTER COLUMN id SET DEFAULT nextval('public.user_ai_policy_defaults_id_seq'::regclass);
+
+
+--
+-- Name: user_auth_identities id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_auth_identities ALTER COLUMN id SET DEFAULT nextval('public.user_auth_identities_id_seq'::regclass);
+
+
+--
+-- Name: user_consent_acceptances id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_consent_acceptances ALTER COLUMN id SET DEFAULT nextval('public.user_consent_acceptances_id_seq'::regclass);
+
+
+--
+-- Name: user_detached_wechat_identities id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_detached_wechat_identities ALTER COLUMN id SET DEFAULT nextval('public.user_detached_wechat_identities_id_seq'::regclass);
+
+
+--
 -- Name: user_formula_favorites id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.user_formula_favorites ALTER COLUMN id SET DEFAULT nextval('public.user_formula_favorites_id_seq'::regclass);
+
+
+--
+-- Name: user_identity_tombstones id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_identity_tombstones ALTER COLUMN id SET DEFAULT nextval('public.user_identity_tombstones_id_seq'::regclass);
 
 
 --
@@ -3762,6 +4199,13 @@ ALTER TABLE ONLY public.user_knowledge_adaptive_state ALTER COLUMN id SET DEFAUL
 --
 
 ALTER TABLE ONLY public.user_knowledge_states ALTER COLUMN id SET DEFAULT nextval('public.user_knowledge_states_id_seq'::regclass);
+
+
+--
+-- Name: user_password_credentials id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_password_credentials ALTER COLUMN id SET DEFAULT nextval('public.user_password_credentials_id_seq'::regclass);
 
 
 --
@@ -3783,6 +4227,20 @@ ALTER TABLE ONLY public.user_question_state ALTER COLUMN id SET DEFAULT nextval(
 --
 
 ALTER TABLE ONLY public.user_recommend_preference ALTER COLUMN id SET DEFAULT nextval('public.user_recommend_preference_id_seq'::regclass);
+
+
+--
+-- Name: user_security_events id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_security_events ALTER COLUMN id SET DEFAULT nextval('public.user_security_events_id_seq'::regclass);
+
+
+--
+-- Name: user_wechat_union_bindings id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_wechat_union_bindings ALTER COLUMN id SET DEFAULT nextval('public.user_wechat_union_bindings_id_seq'::regclass);
 
 
 --
@@ -3851,6 +4309,22 @@ ALTER TABLE ONLY public.admin_ai_settings
 
 ALTER TABLE ONLY public.admin_ai_usage_monthly
     ADD CONSTRAINT admin_ai_usage_monthly_pkey PRIMARY KEY (year_month);
+
+
+--
+-- Name: admin_mini_binding_requests admin_mini_binding_requests_code_digest_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.admin_mini_binding_requests
+    ADD CONSTRAINT admin_mini_binding_requests_code_digest_key UNIQUE (code_digest);
+
+
+--
+-- Name: admin_mini_binding_requests admin_mini_binding_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.admin_mini_binding_requests
+    ADD CONSTRAINT admin_mini_binding_requests_pkey PRIMARY KEY (id);
 
 
 --
@@ -4478,6 +4952,14 @@ ALTER TABLE ONLY public.import_batch_job_items
 
 
 --
+-- Name: user_detached_wechat_identities uq_detached_wechat_subject; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_detached_wechat_identities
+    ADD CONSTRAINT uq_detached_wechat_subject UNIQUE (provider, namespace, subject_digest, user_id);
+
+
+--
 -- Name: exam_answers uq_exam_answers_attempt_item; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4758,6 +5240,30 @@ ALTER TABLE ONLY public.user_question_difficulty_state
 
 
 --
+-- Name: user_auth_identities uq_user_auth_identities_provider_namespace_subject; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_auth_identities
+    ADD CONSTRAINT uq_user_auth_identities_provider_namespace_subject UNIQUE (provider, namespace, subject);
+
+
+--
+-- Name: user_auth_identities uq_user_auth_identities_user_provider_namespace; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_auth_identities
+    ADD CONSTRAINT uq_user_auth_identities_user_provider_namespace UNIQUE (user_id, provider, namespace);
+
+
+--
+-- Name: user_consent_acceptances uq_user_consent_acceptances_user_document_version; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_consent_acceptances
+    ADD CONSTRAINT uq_user_consent_acceptances_user_document_version UNIQUE (user_id, document_type, document_version);
+
+
+--
 -- Name: user_formula_favorites uq_user_formula_favorites_user_card; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4766,11 +5272,43 @@ ALTER TABLE ONLY public.user_formula_favorites
 
 
 --
+-- Name: user_identity_tombstones uq_user_identity_tombstones_provider_namespace_subject; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_identity_tombstones
+    ADD CONSTRAINT uq_user_identity_tombstones_provider_namespace_subject UNIQUE (provider, namespace, subject_digest);
+
+
+--
+-- Name: user_password_credentials uq_user_password_credentials_identity_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_password_credentials
+    ADD CONSTRAINT uq_user_password_credentials_identity_id UNIQUE (identity_id);
+
+
+--
 -- Name: user_question_state uq_user_question_state_user_question; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.user_question_state
     ADD CONSTRAINT uq_user_question_state_user_question UNIQUE (user_id, question_id);
+
+
+--
+-- Name: user_wechat_union_bindings uq_wechat_union_owner; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_wechat_union_bindings
+    ADD CONSTRAINT uq_wechat_union_owner UNIQUE (user_id, namespace);
+
+
+--
+-- Name: user_wechat_union_bindings uq_wechat_union_subject; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_wechat_union_bindings
+    ADD CONSTRAINT uq_wechat_union_subject UNIQUE (namespace, unionid);
 
 
 --
@@ -4806,11 +5344,59 @@ ALTER TABLE ONLY public.user_adaptive_profile
 
 
 --
+-- Name: user_ai_policy_defaults user_ai_policy_defaults_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_ai_policy_defaults
+    ADD CONSTRAINT user_ai_policy_defaults_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_ai_policy_overrides user_ai_policy_overrides_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_ai_policy_overrides
+    ADD CONSTRAINT user_ai_policy_overrides_pkey PRIMARY KEY (user_id);
+
+
+--
+-- Name: user_auth_identities user_auth_identities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_auth_identities
+    ADD CONSTRAINT user_auth_identities_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_consent_acceptances user_consent_acceptances_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_consent_acceptances
+    ADD CONSTRAINT user_consent_acceptances_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_detached_wechat_identities user_detached_wechat_identities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_detached_wechat_identities
+    ADD CONSTRAINT user_detached_wechat_identities_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: user_formula_favorites user_formula_favorites_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.user_formula_favorites
     ADD CONSTRAINT user_formula_favorites_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_identity_tombstones user_identity_tombstones_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_identity_tombstones
+    ADD CONSTRAINT user_identity_tombstones_pkey PRIMARY KEY (id);
 
 
 --
@@ -4827,6 +5413,30 @@ ALTER TABLE ONLY public.user_knowledge_adaptive_state
 
 ALTER TABLE ONLY public.user_knowledge_states
     ADD CONSTRAINT user_knowledge_states_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_mini_binding_requests user_mini_binding_requests_code_digest_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_mini_binding_requests
+    ADD CONSTRAINT user_mini_binding_requests_code_digest_key UNIQUE (code_digest);
+
+
+--
+-- Name: user_mini_binding_requests user_mini_binding_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_mini_binding_requests
+    ADD CONSTRAINT user_mini_binding_requests_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_password_credentials user_password_credentials_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_password_credentials
+    ADD CONSTRAINT user_password_credentials_pkey PRIMARY KEY (id);
 
 
 --
@@ -4851,6 +5461,22 @@ ALTER TABLE ONLY public.user_question_state
 
 ALTER TABLE ONLY public.user_recommend_preference
     ADD CONSTRAINT user_recommend_preference_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_security_events user_security_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_security_events
+    ADD CONSTRAINT user_security_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_wechat_union_bindings user_wechat_union_bindings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_wechat_union_bindings
+    ADD CONSTRAINT user_wechat_union_bindings_pkey PRIMARY KEY (id);
 
 
 --
@@ -4974,6 +5600,20 @@ CREATE INDEX idx_user_question_state_question_id ON public.user_question_state U
 --
 
 CREATE INDEX idx_user_question_state_user_id ON public.user_question_state USING btree (user_id);
+
+
+--
+-- Name: ix_admin_mini_binding_owner_state; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_admin_mini_binding_owner_state ON public.admin_mini_binding_requests USING btree (admin_user_id, state);
+
+
+--
+-- Name: ix_admin_users_email_normalized; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ix_admin_users_email_normalized ON public.admin_users USING btree (email_normalized);
 
 
 --
@@ -5425,13 +6065,6 @@ CREATE INDEX ix_import_batch_jobs_execution_status ON public.import_batch_jobs U
 
 
 --
--- Name: ix_import_batch_jobs_request_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX ix_import_batch_jobs_request_id ON public.import_batch_jobs USING btree (request_id);
-
-
---
 -- Name: ix_import_batch_jobs_status; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5737,6 +6370,13 @@ CREATE INDEX ix_qkp_question_id ON public.question_knowledge_points USING btree 
 --
 
 CREATE INDEX ix_question_embeddings_content_hash ON public.question_embeddings USING btree (content_hash);
+
+
+--
+-- Name: ix_question_embeddings_embedding_hnsw; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_question_embeddings_embedding_hnsw ON public.question_embeddings USING hnsw (embedding public.vector_cosine_ops);
 
 
 --
@@ -6349,6 +6989,13 @@ CREATE UNIQUE INDEX ix_tags_sync_uuid ON public.tags USING btree (sync_uuid);
 
 
 --
+-- Name: ix_task_outbox_owner_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_task_outbox_owner_user_id ON public.task_outbox USING btree (owner_user_id);
+
+
+--
 -- Name: ix_task_outbox_status; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6426,6 +7073,34 @@ CREATE UNIQUE INDEX ix_urp_user_id ON public.user_recommend_preference USING btr
 
 
 --
+-- Name: ix_user_auth_identities_provider; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_user_auth_identities_provider ON public.user_auth_identities USING btree (provider);
+
+
+--
+-- Name: ix_user_auth_identities_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_user_auth_identities_user_id ON public.user_auth_identities USING btree (user_id);
+
+
+--
+-- Name: ix_user_consent_acceptances_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_user_consent_acceptances_user_id ON public.user_consent_acceptances USING btree (user_id);
+
+
+--
+-- Name: ix_user_detached_wechat_identities_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_user_detached_wechat_identities_user_id ON public.user_detached_wechat_identities USING btree (user_id);
+
+
+--
 -- Name: ix_user_formula_favorites_formula_card_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6447,6 +7122,13 @@ CREATE INDEX ix_user_knowledge_states_subject_id ON public.user_knowledge_states
 
 
 --
+-- Name: ix_user_mini_binding_owner_state; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_user_mini_binding_owner_state ON public.user_mini_binding_requests USING btree (web_user_id, state);
+
+
+--
 -- Name: ix_user_question_state_user_next_review; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6454,10 +7136,52 @@ CREATE INDEX ix_user_question_state_user_next_review ON public.user_question_sta
 
 
 --
+-- Name: ix_user_security_events_actor_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_user_security_events_actor_created ON public.user_security_events USING btree (actor_user_id, created_at);
+
+
+--
+-- Name: ix_user_security_events_created_action; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_user_security_events_created_action ON public.user_security_events USING btree (created_at, action);
+
+
+--
+-- Name: ix_user_security_events_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_user_security_events_created_at ON public.user_security_events USING btree (created_at);
+
+
+--
+-- Name: ix_user_security_events_target_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_user_security_events_target_created ON public.user_security_events USING btree (target_user_id, created_at);
+
+
+--
+-- Name: ix_user_wechat_union_bindings_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_user_wechat_union_bindings_user_id ON public.user_wechat_union_bindings USING btree (user_id);
+
+
+--
 -- Name: ix_users_is_banned; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_users_is_banned ON public.users USING btree (is_banned);
+
+
+--
+-- Name: ix_users_lifecycle_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_users_lifecycle_status ON public.users USING btree (lifecycle_status);
 
 
 --
@@ -6580,10 +7304,31 @@ CREATE INDEX ix_wrong_questions_user_id ON public.wrong_questions USING btree (u
 
 
 --
+-- Name: uq_answer_behaviors_practice_record; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_answer_behaviors_practice_record ON public.answer_behaviors USING btree (practice_record_id);
+
+
+--
 -- Name: uq_exam_attempts_user_paper_in_progress; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX uq_exam_attempts_user_paper_in_progress ON public.exam_attempts USING btree (user_id, paper_id) WHERE ((status)::text = 'in_progress'::text);
+
+
+--
+-- Name: uq_import_batch_jobs_request_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_import_batch_jobs_request_id ON public.import_batch_jobs USING btree (request_id);
+
+
+--
+-- Name: uq_rmd_null_variant; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_rmd_null_variant ON public.recommendation_metrics_daily USING btree (date, subject_id, scene, strategy) WHERE (variant_key IS NULL);
 
 
 --
@@ -6636,11 +7381,266 @@ CREATE UNIQUE INDEX ux_practice_sessions_user_request ON public.practice_session
 
 
 --
+-- Name: task_outbox unified_user_owner_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_owner_user_id BEFORE INSERT OR UPDATE ON public.task_outbox FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('owner_user_id');
+
+
+--
+-- Name: admin_mini_binding_requests unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.admin_mini_binding_requests FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: ai_chats unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.ai_chats FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: ai_feedback_logs unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.ai_feedback_logs FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: ai_generation_logs unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.ai_generation_logs FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: answer_behaviors unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.answer_behaviors FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: app_user_admin_bindings unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.app_user_admin_bindings FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: exam_attempts unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.exam_attempts FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: export_snapshots unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.export_snapshots FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: export_tasks unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.export_tasks FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: pomodoro_sessions unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.pomodoro_sessions FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: practice_records unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.practice_records FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: practice_sessions unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.practice_sessions FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: recommendation_experiment_assignments unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.recommendation_experiment_assignments FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: recommendation_logs unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.recommendation_logs FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: review_records unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.review_records FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: review_schedules unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.review_schedules FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: review_sessions unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.review_sessions FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: sequential_reservations unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.sequential_reservations FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: study_plans unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.study_plans FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: user_adaptive_profile unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.user_adaptive_profile FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: user_ai_policy_overrides unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.user_ai_policy_overrides FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: user_auth_identities unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.user_auth_identities FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: user_formula_favorites unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.user_formula_favorites FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: user_knowledge_adaptive_state unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.user_knowledge_adaptive_state FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: user_knowledge_states unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.user_knowledge_states FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: user_pomodoro_settings unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.user_pomodoro_settings FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: user_question_difficulty_state unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.user_question_difficulty_state FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: user_question_state unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.user_question_state FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: user_recommend_preference unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.user_recommend_preference FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: user_wechat_union_bindings unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.user_wechat_union_bindings FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: wrong_question_error_diagnoses unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.wrong_question_error_diagnoses FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
+-- Name: wrong_questions unified_user_user_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unified_user_user_id BEFORE INSERT OR UPDATE ON public.wrong_questions FOR EACH ROW EXECUTE FUNCTION public.reject_merged_user_write('user_id');
+
+
+--
 -- Name: admin_ai_settings admin_ai_settings_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.admin_ai_settings
     ADD CONSTRAINT admin_ai_settings_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.admin_users(id);
+
+
+--
+-- Name: admin_mini_binding_requests admin_mini_binding_requests_admin_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.admin_mini_binding_requests
+    ADD CONSTRAINT admin_mini_binding_requests_admin_user_id_fkey FOREIGN KEY (admin_user_id) REFERENCES public.admin_users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: admin_mini_binding_requests admin_mini_binding_requests_identity_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.admin_mini_binding_requests
+    ADD CONSTRAINT admin_mini_binding_requests_identity_id_fkey FOREIGN KEY (identity_id) REFERENCES public.user_auth_identities(id) ON DELETE SET NULL;
+
+
+--
+-- Name: admin_mini_binding_requests admin_mini_binding_requests_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.admin_mini_binding_requests
+    ADD CONSTRAINT admin_mini_binding_requests_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -6932,6 +7932,14 @@ ALTER TABLE ONLY public.practice_records
 
 
 --
+-- Name: practice_records fk_practice_records_session; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.practice_records
+    ADD CONSTRAINT fk_practice_records_session FOREIGN KEY (practice_session_id) REFERENCES public.practice_sessions(id) ON DELETE SET NULL;
+
+
+--
 -- Name: practice_records fk_practice_records_subject_id; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6972,6 +7980,14 @@ ALTER TABLE ONLY public.question_embeddings
 
 
 --
+-- Name: question_imports fk_question_imports_question_id_questions; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.question_imports
+    ADD CONSTRAINT fk_question_imports_question_id_questions FOREIGN KEY (question_id) REFERENCES public.questions(id) ON DELETE SET NULL;
+
+
+--
 -- Name: question_imports fk_question_imports_subject_id; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6988,11 +8004,11 @@ ALTER TABLE ONLY public.questions
 
 
 --
--- Name: questions fk_questions_subject_id; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: questions fk_questions_subject_id_subjects; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.questions
-    ADD CONSTRAINT fk_questions_subject_id FOREIGN KEY (subject_id) REFERENCES public.subjects(id) ON DELETE SET NULL;
+    ADD CONSTRAINT fk_questions_subject_id_subjects FOREIGN KEY (subject_id) REFERENCES public.subjects(id) ON DELETE RESTRICT;
 
 
 --
@@ -7588,6 +8604,54 @@ ALTER TABLE ONLY public.user_adaptive_profile
 
 
 --
+-- Name: user_ai_policy_defaults user_ai_policy_defaults_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_ai_policy_defaults
+    ADD CONSTRAINT user_ai_policy_defaults_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.admin_users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: user_ai_policy_overrides user_ai_policy_overrides_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_ai_policy_overrides
+    ADD CONSTRAINT user_ai_policy_overrides_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.admin_users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: user_ai_policy_overrides user_ai_policy_overrides_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_ai_policy_overrides
+    ADD CONSTRAINT user_ai_policy_overrides_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: user_auth_identities user_auth_identities_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_auth_identities
+    ADD CONSTRAINT user_auth_identities_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: user_consent_acceptances user_consent_acceptances_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_consent_acceptances
+    ADD CONSTRAINT user_consent_acceptances_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: user_detached_wechat_identities user_detached_wechat_identities_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_detached_wechat_identities
+    ADD CONSTRAINT user_detached_wechat_identities_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: user_formula_favorites user_formula_favorites_formula_card_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7636,6 +8700,30 @@ ALTER TABLE ONLY public.user_knowledge_states
 
 
 --
+-- Name: user_mini_binding_requests user_mini_binding_requests_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_mini_binding_requests
+    ADD CONSTRAINT user_mini_binding_requests_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: user_mini_binding_requests user_mini_binding_requests_web_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_mini_binding_requests
+    ADD CONSTRAINT user_mini_binding_requests_web_user_id_fkey FOREIGN KEY (web_user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: user_password_credentials user_password_credentials_identity_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_password_credentials
+    ADD CONSTRAINT user_password_credentials_identity_id_fkey FOREIGN KEY (identity_id) REFERENCES public.user_auth_identities(id) ON DELETE CASCADE;
+
+
+--
 -- Name: user_question_difficulty_state user_question_difficulty_state_question_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7673,6 +8761,30 @@ ALTER TABLE ONLY public.user_question_state
 
 ALTER TABLE ONLY public.user_recommend_preference
     ADD CONSTRAINT user_recommend_preference_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: user_security_events user_security_events_actor_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_security_events
+    ADD CONSTRAINT user_security_events_actor_user_id_fkey FOREIGN KEY (actor_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: user_security_events user_security_events_target_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_security_events
+    ADD CONSTRAINT user_security_events_target_user_id_fkey FOREIGN KEY (target_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: user_wechat_union_bindings user_wechat_union_bindings_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_wechat_union_bindings
+    ADD CONSTRAINT user_wechat_union_bindings_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --
@@ -7743,5 +8855,5 @@ ALTER TABLE ONLY public.wrong_questions
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 03zUVBZ8Zb5Xi1yETFv2BAguLFr7wVy3lEB8AZqD08p3xD6IujGfEKljbzq5SRW
+\unrestrict 3Afhl7UWyEnzqgGkq14tYSPsOp6c3iEZ8ksXmdqqRtLZqLRwx4zlYiGqJ5muSqA
 
