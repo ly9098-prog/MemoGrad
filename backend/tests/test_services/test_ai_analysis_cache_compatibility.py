@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -104,6 +106,114 @@ def fresh_analysis(**meta_overrides):
         "review_task": "任务",
         "_meta": meta,
     }
+
+
+@pytest.mark.asyncio
+async def test_detail_reopens_persisted_analysis_without_model_or_cache_freshness(
+    monkeypatch,
+):
+    from app.services import ai_service
+
+    analysis = fresh_analysis(version="old-prompt", model_signature="old-model")
+    wq = wrong_question(ai_analysis=analysis, review_count=20)
+    q = question()
+    analysis["_meta"]["input_signature"] = _analysis_input_signature(wq, q, [])
+    wq.review_count += 1
+    wq.error_type = "calculation"
+    runtime = AsyncMock(
+        side_effect=AssertionError("reading history must not load a model")
+    )
+    monkeypatch.setattr(ai_service, "_resolve_healthy_analysis_runtime", runtime)
+    monkeypatch.setattr(
+        ai_service, "check_analysis_revision_drift", AsyncMock(return_value=None)
+    )
+    before = repr(analysis)
+    for _ in range(2):
+        result = await ai_service.evaluate_cached_error_analysis(object(), wq, q)
+        assert result["status"] == "ready"
+        assert result["analysis"]["mistake_diagnosis"] == "诊断"
+    runtime.assert_not_awaited()
+    assert repr(analysis) == before
+
+
+@pytest.mark.asyncio
+async def test_detail_history_keeps_revision_and_answer_guards(monkeypatch):
+    from app.services import ai_service
+
+    wq = wrong_question(ai_analysis=fresh_analysis())
+    q = question()
+    wq.ai_analysis["_meta"]["input_signature"] = _analysis_input_signature(wq, q, [])
+    guard = AsyncMock(return_value={"revision_guarded": True})
+    monkeypatch.setattr(ai_service, "check_analysis_revision_drift", guard)
+    result = await ai_service.evaluate_cached_error_analysis(object(), wq, q)
+    assert result["status"] == "stale" and result["analysis"] is None
+    guard.return_value = None
+    wq.ai_analysis["_meta"]["answer_check"] = {
+        "correct_answer": "C",
+        "user_answer": "B",
+        "missing": ["C"],
+        "extra": ["B"],
+    }
+    result = await ai_service.evaluate_cached_error_analysis(object(), wq, q)
+    assert result["status"] == "stale" and result["analysis"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"content": {"stem": "题干发生变化但答案字母仍为A"}},
+        {"options": {"A": "选项", "B": "另一个未选中的选项"}},
+        {"question_type": "multiple_choice"},
+        {"image_url": ["changed.png"]},
+    ],
+)
+async def test_history_material_signature_rejects_changed_question(
+    monkeypatch, changed
+):
+    from app.services import ai_service
+
+    wq, q = wrong_question(ai_analysis=fresh_analysis()), question()
+    wq.ai_analysis["_meta"]["input_signature"] = _analysis_input_signature(wq, q, [])
+    monkeypatch.setattr(
+        ai_service, "check_analysis_revision_drift", AsyncMock(return_value=None)
+    )
+    result = await ai_service.evaluate_cached_error_analysis(
+        object(), wq, question(**changed)
+    )
+    assert result["status"] == "stale" and result["reason"] == "question_material"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "metadata", [{"grounding_guard": "failed"}, {"from_fallback": True}]
+)
+async def test_history_never_promotes_failed_or_fallback_analysis(
+    monkeypatch, metadata
+):
+    from app.services import ai_service
+
+    wq, q = wrong_question(ai_analysis=fresh_analysis(**metadata)), question()
+    wq.ai_analysis["_meta"]["input_signature"] = _analysis_input_signature(wq, q, [])
+    monkeypatch.setattr(
+        ai_service, "check_analysis_revision_drift", AsyncMock(return_value=None)
+    )
+    result = await ai_service.evaluate_cached_error_analysis(object(), wq, q)
+    assert result["status"] == "stale" and result["analysis"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("analysis", [None, {}, {"_meta": {"version": "old"}}])
+async def test_detail_without_generated_content_allows_question_fallback(analysis):
+    from app.services import ai_service
+
+    result = await ai_service.evaluate_cached_error_analysis(
+        SimpleNamespace(),
+        wrong_question(ai_analysis=analysis),
+        question(),
+    )
+    assert result["status"] == "empty"
+    assert result["analysis"] is None
 
 
 def assert_changed_signature(wq, q, base, knowledge_points=None, visual_sources=None):

@@ -49,6 +49,7 @@ from app.services.ai.advice_snapshot import (
 from app.services.ai.analysis_cache import (
     _analysis_input_signature,
     _analysis_model_signature,
+    analysis_material_signature,
     build_cached_error_analysis_response,
 )
 from app.services.ai.analysis_content import (
@@ -629,58 +630,78 @@ async def evaluate_cached_error_analysis(
     *,
     knowledge_points: list[str] | None = None,
 ) -> dict:
-    """Evaluate whether ``wrong_questions.ai_analysis`` is safe to show directly.
+    """Read saved review content independently of generation-cache freshness.
 
-    The wrong-detail endpoint embeds cached AI content in its initial payload,
-    so it must use the same freshness rules as ``analyze_error``. Returning a
-    stale cache here would make prewarm/version invalidation ineffective because
-    the mini-program could render the old content before calling the AI endpoint.
+    Prompt/model changes and review counters may invalidate a generation cache,
+    but must not hide a learner's saved review on re-entry. Revision and answer
+    guards still prevent applying historical advice to different answer facts.
+    This read path never resolves a model or requests a new analysis.
     """
-    if not isinstance(wq.ai_analysis, dict) or not wq.ai_analysis:
+    if isinstance(wq.ai_analysis, dict) and not any(
+        k != "_meta" for k in wq.ai_analysis
+    ):
         return {"status": "empty", "analysis": None, "reason": "empty"}
-
-    visual_sources = _collect_question_visual_sources(q)
-    requires_visual = bool(visual_sources) or _question_has_unresolved_visual_slot(q)
-    if requires_visual and not visual_sources:
-        return {"status": "stale", "analysis": None, "reason": "visual_input_missing"}
-
-    if knowledge_points is None:
-        question_id = int(getattr(q, "id", 0) or wq.question_id or 0)
-        kp_map = await load_question_kps(db, [question_id])
-        knowledge_points = kp_map.get(question_id, [])
-    runtime = await _resolve_healthy_analysis_runtime(db)
-    input_signature = _analysis_input_signature(
-        wq, q, knowledge_points, visual_sources=visual_sources
+    saved = build_any_cached_error_analysis_response(wq)
+    if saved is None:
+        return {"status": "empty", "analysis": None, "reason": "empty"}
+    guarded = await check_analysis_revision_drift(db, wrong_question=wq, question=q)
+    if guarded is not None:
+        return {"status": "stale", "analysis": None, "reason": "revision_guard"}
+    if not await _stored_analysis_material_matches(db, wq, q):
+        return {"status": "stale", "analysis": None, "reason": "question_material"}
+    grounding = build_answer_grounding(
+        question_type=getattr(q, "question_type", None),
+        content=q.content,
+        options=q.options,
+        correct_answer=q.answer,
+        user_answer=wq.wrong_answer,
     )
-    model_signature = _analysis_model_signature(runtime)
-    reason = _analysis_cache_stale_reason(
-        wq.ai_analysis,
-        requires_visual=requires_visual,
-        expected_input_signature=input_signature,
-        expected_model_signature=model_signature,
-    )
-    if reason is not None:
-        logger.info(
-            "ai.error_analysis.detail_cache_stale wq_id=%d user_id=%d reason=%s",
-            wq.id,
-            wq.user_id,
-            reason,
+    meta = wq.ai_analysis.get("_meta") or {}
+    if isinstance(meta.get("answer_check"), dict):
+        matches, _, _ = _validate_answer_check(
+            json.dumps({"answer_check": meta["answer_check"]}, ensure_ascii=False),
+            grounding_verification_payload(grounding),
         )
-        return {"status": "stale", "analysis": None, "reason": reason}
-    age_ms = _analysis_cache_age_ms(wq.ai_analysis)
-    logger.info(
-        "ai.error_analysis.detail_cache_hit wq_id=%d user_id=%d age_ms=%s model=%s",
-        wq.id,
-        wq.user_id,
-        age_ms,
-        ((wq.ai_analysis or {}).get("_meta") or {}).get("model") or "unknown",
+        if not matches:
+            return {"status": "stale", "analysis": None, "reason": "answer_check"}
+    contradicts, _ = diagnosis_contradicts_grounding(
+        saved["content"].get("mistake_diagnosis", ""), grounding
     )
+    if contradicts:
+        return {"status": "stale", "analysis": None, "reason": "answer_grounding"}
     return {
         "status": "ready",
-        "analysis": _normalize_ai_analysis(wq.ai_analysis),
+        "analysis": saved["content"],
         "reason": None,
-        "age_ms": age_ms,
+        "age_ms": _analysis_cache_age_ms(wq.ai_analysis),
     }
+
+
+async def _stored_analysis_material_matches(db, wq, q) -> bool:
+    meta = wq.ai_analysis.get("_meta") or {}
+    if meta.get("from_fallback") or meta.get("grounding_guard") not in {
+        None,
+        "passed",
+        "repaired",
+    }:
+        return False
+    signature = str(meta.get("input_signature") or "")
+    current = analysis_material_signature(wq, q)
+    if signature.startswith("v2:"):
+        parts = signature.split(":")
+        return len(parts) == 3 and parts[1] == current
+    # Legacy analyses predate material signatures. Verify the complete immutable
+    # attempt snapshot, including the stem and ALL options, not only answer keys.
+    version_id = getattr(wq, "question_version_id", None)
+    if not version_id:
+        return False
+    revision = await db.scalar(
+        select(QuestionVersion).where(
+            QuestionVersion.id == version_id,
+            QuestionVersion.question_id == wq.question_id,
+        )
+    )
+    return revision is not None and analysis_material_signature(wq, revision) == current
 
 
 async def analyze_error(

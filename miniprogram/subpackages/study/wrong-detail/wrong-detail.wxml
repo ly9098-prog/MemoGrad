@@ -2,7 +2,7 @@
 <page-meta page-style="{{diagnosisSheetVisible || teacherSheetVisible || moreMenuVisible || masterConfirmVisible || unmasterConfirmVisible || removeConfirmVisible ? 'overflow: hidden;' : ''}}" />
 <template name="ai-loading-sections"><view class="ai-skeleton-section" wx:for="{{sections}}" wx:key="*this"><view class="skeleton-title-row"><view class="skeleton-index"></view><view class="skeleton-title"></view></view><view class="skeleton-line long"></view><view class="skeleton-line medium"></view><view class="skeleton-line short"></view></view></template>
 <template name="detail-review"><view class="ai-card" id="ai-card">
-<view class="ai-card-head"><text class="ai-title">{{questionPreview ? '题目解析' : 'AI 复盘与行动'}}</text><text class="ai-section-count" aria-live="polite">{{aiLoading || aiSkeletonVisible || aiRegenerating ? '生成中' : (aiCards && !aiFallback ? ((aiCards.mistakeDiagnosis.raw ? 1 : 0) + (aiCards.knowledgePatch.raw ? 1 : 0) + (aiCards.reviewTask.raw ? 1 : 0)) + ' 项要点' : '待复盘')}}</text></view>
+<view class="ai-card-head"><text class="ai-title">{{questionPreview || aiFromQuestionAnalysis ? '题目解析' : 'AI 复盘与行动'}}</text><text class="ai-section-count" aria-live="polite">{{aiLoading || aiSkeletonVisible || aiRegenerating ? '生成中' : (aiCards && !aiFallback ? ((aiCards.mistakeDiagnosis.raw ? 1 : 0) + (aiCards.knowledgePatch.raw ? 1 : 0) + (aiCards.reviewTask.raw ? 1 : 0)) + ' 项要点' : '待复盘')}}</text></view>
 <view wx:if="{{!questionPreview && nextErrorAction}}" class="review-next-action"><view class="review-next-copy"><text class="review-next-label">下一步行动</text><text class="review-next-title">{{nextErrorAction.title}}</text></view><button class="review-next-button" bindtap="openNextErrorAction" disabled="{{showSwitchMask}}" hover-class="ai-control-pressed"><text>{{nextErrorAction.actionLabel}}</text></button></view>
 <view wx:if="{{!aiCards && !aiFallback && (aiSkeletonVisible || aiLoading)}}" class="ai-loading-state">
 <template is="ai-loading-sections" data="{{sections: aiSkeletonSections}}" />
@@ -21,7 +21,7 @@
 <view wx:elif="{{aiCards.mistakeDiagnosis.raw}}" class="ai-section diagnosis">
 <view class="ai-section-index">01</view>
 <view class="ai-section-copy">
-<text class="ai-section-title">{{questionPreview ? '解题思路' : '错误诊断'}}</text>
+<text class="ai-section-title">{{questionPreview || aiFromQuestionAnalysis ? '解题思路' : '错误诊断'}}</text>
 <view class="ai-section-body"><mp-html wx:if="{{aiCards.mistakeDiagnosis.needsRich}}" content="{{aiCards.mistakeDiagnosis.html}}" class="ai-rich-text" lazy-load set-title="{{false}}" copy-link="{{false}}" /><text user-select="true" wx:else class="ai-text">{{aiCards.mistakeDiagnosis.text}}</text></view>
 </view>
 </view>

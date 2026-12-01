@@ -4,6 +4,51 @@ const fixture = require('./render_regression/q2828_code_only_segments.json')
 
 for (const scope of ['study', 'exam']) {
   const renderer = require(`../subpackages/${scope}/utils/stem-render`)
+  const adapter = require(`../subpackages/${scope}/utils/question-runner-adapter`)
+
+  test(`${scope}: screenshot options use native text in practice, readonly and blank groups`, () => {
+    const cases = require('./render_regression/2026-12-02.json').optionCases
+    for (const { source, text } of cases) {
+      const options = { A: source }
+      const before = JSON.stringify(options)
+      const views = [
+        renderer.buildOptionList(options, ['A'], { A: true })[0],
+        adapter.buildOptionListReadonly({ question_type: 'single_choice' }, options, ['A'], 'A', 'A')[0],
+        adapter.enrichBlankOptionGroups([{ id: '1', options: [{ key: 'A', text: source }] }], { '1': 'A' })[0].options[0],
+      ]
+      for (const view of views) {
+        assert.equal(view._text, text)
+        assert.equal(view._needsRich, false)
+        assert.equal(view._html, '')
+        assert.doesNotMatch(view._text, /[_^$\uE000-\uF8FF]/)
+      }
+      assert.equal(views[0]._selected, true)
+      assert.equal(views[1]._isBoth, true)
+      assert.equal(views[2]._selected, true)
+      assert.equal(JSON.stringify(options), before)
+    }
+  })
+
+  test(`${scope}: simple scripts support relation commands and retain TeX token boundaries`, () => {
+    for (const source of ['$X_0\\neq X_1$', '\\(X_0≠X_1\\)']) {
+      assert.equal(renderer.toPlainInlineMathText(source).replace(/\s/g, ''), 'X₀≠X₁')
+    }
+    assert.equal(renderer.toPlainInlineMathText('$x^10$'), 'x¹0')
+    assert.equal(renderer.toPlainInlineMathText('$x^{10}$'), 'x¹⁰')
+    assert.equal(renderer.toPlainInlineMathText('$x^{n+1}$'), 'xⁿ⁺¹')
+    assert.equal(renderer.toPlainInlineMathText('X_n'), 'Xₙ')
+  })
+
+  test(`${scope}: unsupported scripts, block math and HTML keep their rich render payload`, () => {
+    for (const source of ['$O(n^{1/2})$', '$X_{ab}$', '$x^{\\alpha}$',
+      '$x^{2^{3}}$', '$$X_0≠X_1$$', '<b>$X_0≠X_1$</b>']) {
+      const view = renderer.buildOptionList({ A: source }, ['A'], {})[0]
+      assert.equal(renderer.toPlainInlineMathText(source), null, source)
+      assert.equal(view._needsRich, true, source)
+      assert.equal(view._text, source)
+      assert.equal(view._html, renderer.textToHtml(source))
+    }
+  })
   let definition
   const previousComponent = global.Component
   try {

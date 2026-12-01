@@ -48,6 +48,29 @@ def analysis_input_signature(
     raw = json.dumps(
         payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str
     )
+    full_signature = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    material = analysis_material_signature(wq, q, visual_sources=visual_sources)
+    return f"v2:{material}:{full_signature}"
+
+
+def analysis_material_signature(
+    wq: Any, q: Any, *, visual_sources: list[str] | None = None
+) -> str:
+    """Identify the question and answer facts of a saved review, not its freshness."""
+    payload = {
+        "question_id": getattr(q, "question_id", None) or q.id,
+        "question_type": getattr(q, "question_type", None),
+        "content": q.content,
+        "options": q.options,
+        "answer": q.answer,
+        "wrong_answer": wq.wrong_answer,
+        "image_sources": visual_sources
+        if visual_sources is not None
+        else collect_question_visual_sources(q),
+    }
+    raw = json.dumps(
+        payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str
+    )
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
