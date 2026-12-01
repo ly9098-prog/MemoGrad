@@ -9,7 +9,7 @@ pageContext._statsRequestSeq = 0
 pageContext._subjectsRequestSeq = 0
 pageContext._taskFlowRequestSeq = 0
 pageContext._batchMasterUndoInFlight = false
-pageContext.setData({ enableMathImage: settings.enableMathImage || false, contentEntered: false })
+pageContext.setData({ enableMathImage: settings.enableMathImage || false, loading: true, contentEntered: false })
 pageContext._syncDateFilter()
 const subjectId = options && options.subject_id != null ? Number(options.subject_id) : null
 const topic = safeDecodeURIComponent(options && options.topic, '')
