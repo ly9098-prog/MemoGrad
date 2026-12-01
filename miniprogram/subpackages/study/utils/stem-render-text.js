@@ -140,17 +140,24 @@ function _toPlainInlineMathText(text) {
 if (!text) return ''
 var source = _repairFalseNumberMarkerBreaks(_normalizeLatexDelimiters(String(text)))
 if (/\$\$[\s\S]*?\$\$/.test(source) || /<\/?[a-z][\s\S]*>/i.test(source)) return null
-// Superscript/subscript syntax must keep the KaTeX render path.  The lightweight
-// formatter can only flatten a subset of TeX scripts; stripping `$...$` first made
-// expressions such as `O(n^{1/2})` leak literal `^{...}` into option text.
+// Outside math delimiters OCR also emits multi-digit scripts such as `)_10`.
+// Brace those digits before formatting, but keep TeX's one-token rule inside
+// $...$ (`$x^10$` means x^1 followed by 0, not x^{10}).
+source = source.split(/(\$[^$\n]+?\$)/).map(function (part, index) {
+if (index % 2 === 1) return part
+return part.replace(/([A-Za-z0-9)])([_^])(\d+)(?![A-Za-z0-9_])/g, '$1$2{$3}')
+}).join('')
+// Only flatten scripts if every character has a Unicode representation.
+// Complex scripts (e.g. n^{1/2}, X_{ab}) must retain the KaTeX path.
 var hasUnflattenableScript = false
-source.replace(/\$([^$\n]+?)\$/g, function (_, expr) {
-if (/[_^]/.test(expr)) hasUnflattenableScript = true
-return _
+var withoutScripts = source.replace(/[_^](?:\{([^{}\r\n]*)\}|([A-Za-z0-9]))/g, function (match) {
+var converted = formatInlineMathText('x' + match).slice(1)
+if (!converted || /[A-Za-z0-9_^{}\\]/.test(converted)) hasUnflattenableScript = true
+return ''
 })
-if (hasUnflattenableScript) return null
+if (hasUnflattenableScript || /[_^]/.test(withoutScripts)) return null
 var plain = formatInlineMathText(source)
-if (/\\[a-zA-Z]+/.test(plain)) return null
+if (/\\[a-zA-Z]+|[_^{}$]/.test(plain)) return null
 plain = plain.replace(/[ \t]+/g, ' ').replace(/\s+([，。！？；：,.!?;:])/g, '$1').trim()
 return plain
 }
@@ -173,7 +180,7 @@ return String(text || '').replace(
 function (match, protectedSpan, prefix, script) {
 if (protectedSpan) {
 // Preserve literal code/URLs and leave unflattenable formulas for KaTeX.
-if (/^`|^https?:\/\/|\\[a-zA-Z]/.test(protectedSpan)) return protectedSpan
+if (/^`|^https?:\/\/|\\[a-zA-Z]|[_^]/.test(protectedSpan)) return protectedSpan
 return _toPlainInlineMathText(protectedSpan) || protectedSpan
 }
 var normalized = script.replace(/([_^])(\d+)/g, '$1{$2}')

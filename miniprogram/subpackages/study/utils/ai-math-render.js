@@ -131,12 +131,35 @@ return mathFormat.formatInlineMathText(source)
 .replace(/[ \t]+/g, ' ')
 .trim()
 }
+function maskDamagedFormulaRuns(value) {
+// U+FFFD means the source character has already been lost. Keep the surrounding
+// explanation, replace the damaged run explicitly, and never guess a formula.
+var source = normalizeAiMathDelimiters(value)
+if (source.indexOf('\uFFFD') === -1) return source
+var protectedParts = []
+function protect(part) {
+var token = '\u0000' + protectedParts.length + '\u0000'
+protectedParts.push(part)
+return token
+}
+// Formulas come first: commas/CJK inside a broken formula are not boundaries,
+// and mathematical <...> must never be mistaken for an HTML tag.
+source = source.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+?\$/g, function (formula) {
+var body = formula.replace(/^\$+|\$+$/g, '').trim()
+return /\uFFFD/.test(formula) || /^[_^]/.test(body) ? '\uFFFD' : protect(formula)
+})
+source = source.replace(/<\/?[a-z][^>]*>/gi, protect)
+source = source.replace(/[^\u0000\u3400-\u9fff，。；：！？、\n,;:!?]*\uFFFD[^\u0000\u3400-\u9fff，。；：！？、\n,;:!?]*/g, '〔原公式损坏〕')
+return source.replace(/\u0000(\d+)\u0000/g, function (_, index) {
+return protectedParts[Number(index)]
+}).replace(/(?:〔原公式损坏〕\s*)+/g, '〔原公式损坏〕')
+}
 function buildAiRichText(value) {
 var original = String(value || '').trim()
 if (!original) {
 return { raw: '', text: '', html: '', needsRich: false }
 }
-var repaired = repairAiLatexControlEscapes(original)
+var repaired = repairAiLatexControlEscapes(maskDamagedFormulaRuns(original))
 // Ignore formula bodies when recognizing HTML (a<b is not markup).
 var prose = repaired.replace(/(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)/g, '')
 var alreadyHtml = /<\/?[a-z][\s\S]*>/i.test(prose)

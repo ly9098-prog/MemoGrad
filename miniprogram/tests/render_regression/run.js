@@ -105,6 +105,19 @@ files.forEach(function (file) {
       'visibleText contains: ' + fixture.expected.visibleTextContains)
   }
 
+  if (fixture.optionCases) {
+    for (var scope of ['study', 'exam']) {
+      var renderer = require('../../subpackages/' + scope + '/utils/stem-render')
+      fixture.optionCases.forEach(function (item) {
+        var option = renderer.buildOptionList({ A: item.source }, ['A'], { A: true })[0]
+        assertEq(option._text, item.text, scope + ': option text ' + item.source)
+        assertEq(option._needsRich, false, scope + ': simple option uses native text')
+        assertEq(option._html, '', scope + ': simple option has no second render payload')
+        assertEq(option._selected, true, scope + ': selection state is preserved')
+      })
+    }
+  }
+
   if (fixture.expected.codeSegments) {
     var codeSegments = result.segments.filter(function (segment) { return segment.type === 'code' })
     assertEq(JSON.stringify(codeSegments.map(function (segment) { return segment.code })),

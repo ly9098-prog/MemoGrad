@@ -1,0 +1,30 @@
+{
+  "_bug": "2026-12-02 — Mixed bare radix subscripts leak _10 and simple inequality options enter KaTeX's private-use negation glyph path",
+  "question": {
+    "id": "ieee754-option-scripts",
+    "question_type": "single_choice",
+    "content": { "text": "假定采用IEEE 754标准中的单精度浮点数格式表示一个数为4510 0000H，则该数的值是()。" },
+    "options": {
+      "A": "(+1.125)_10×$2^{10}$",
+      "B": "(+1.125)_10×$2^{11}$",
+      "C": "(+0.125)_10×$2^{11}$",
+      "D": "(+0.125)_10×$2^{10}$"
+    }
+  },
+  "expected": {
+    "mode": "RICH_TEXT",
+    "hasHtml": false,
+    "hasRichTextNodes": true,
+    "hasRawText": false
+  },
+  "optionCases": [
+    { "source": "(+1.125)_10×$2^{10}$", "text": "(+1.125)₁₀×2¹⁰" },
+    { "source": "(+1.125)_10×$2^{11}$", "text": "(+1.125)₁₀×2¹¹" },
+    { "source": "(+0.125)_10×$2^{11}$", "text": "(+0.125)₁₀×2¹¹" },
+    { "source": "(+0.125)_10×$2^{10}$", "text": "(+0.125)₁₀×2¹⁰" },
+    { "source": "$X_0=X_1$", "text": "X₀=X₁" },
+    { "source": "$X_0≠X_1$", "text": "X₀≠X₁" },
+    { "source": "$X_1=0$", "text": "X₁=0" },
+    { "source": "$X_1=1$", "text": "X₁=1" }
+  ]
+}

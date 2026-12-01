@@ -9,6 +9,31 @@ const {
 } = require('../subpackages/study/utils/ai-math-render')
 const katex = require('../subpackages/study/components/mp-html/latex/katex.min')
 
+// Device screenshot: damaged OCR in the question-bank fallback was presented
+// as an AI diagnosis. U+FFFD has already replaced the original characters;
+// rendering must keep readable prose without inventing the missing formula.
+const damagedAnalysis = '对于补码运算S=A+B，有如下几种判断方式方法一：' +
+  'OF=�$_{�}$�$_{�}$�$_{�}$$^{ഥ}$+ �$_{�}$�$_{�}$തതതത�$_{�}$ത' +
+  '方法二：OF=��⊕��−1，数值最高位进位和符号位进位异或。' +
+  '3BH+45H，59+69=128，范围为[-128,127]。'
+const damagedCard = buildAiRichText(damagedAnalysis)
+assert(!/[\uFFFD\u0D00-\u0D7F]/.test(damagedCard.text + damagedCard.html), 'broken OCR glyphs must not reach visible content')
+assert(damagedCard.text.includes('〔原公式损坏〕'), 'missing information must be explicit')
+assert(damagedCard.text.includes('数值最高位进位和符号位进位异或'), 'readable explanation survives')
+assert(damagedCard.text.replace(/\s/g, '').includes('59+69=128'), 'intact arithmetic survives')
+assert.strictEqual(damagedCard.raw, damagedAnalysis, 'source data is preserved')
+const mixedDamage = buildAiRichText('已知 $x^2$，破损公式 $�_{n}$，所以选择 D。')
+assert(mixedDamage.html.includes('$x^2$'), 'unbroken formulas keep the KaTeX path')
+assert(!mixedDamage.html.includes('�'), 'broken delimited formulas are not sent to KaTeX')
+assert(mixedDamage.text.includes('所以选择 D'), 'adjacent prose survives')
+const adjacentDamage = buildAiRichText('已知 $x^2$ $�_n$，所以选择 D。')
+assert(adjacentDamage.html.includes('$x^2$'), 'a damaged neighbor cannot swallow a complete formula')
+for (const formula of ['$\\frac{�}{2,3}$', '$\\text{中文�}$', '$x<�$']) {
+  const result = buildAiRichText('计算 ' + formula + '，保留 $y>0$。')
+  assert(!/[�{}]/.test(result.html), 'broken formulas are replaced whole: ' + result.html)
+  assert(result.html.includes('$y&gt;0$'), 'a later intact formula remains rendered')
+}
+
 // mp-html parser reads platform information at require time.
 global.wx = global.wx || {
   getWindowInfo() { return { windowWidth: 375, pixelRatio: 2 } },
@@ -321,8 +346,9 @@ stemRender.resetRenderGuard()
 const detailQuestion = processWqData(rawQuestion, false, ports)
 assert.equal(detailQuestion._renderModel.mode, 'LATEX')
 assert.equal(countKatexNodes(parseAiHtmlThroughLatex(StudyLatex, detailQuestion._renderModel.html)), 3)
-assert.equal(detailQuestion._optionList[0]._needsRich, true)
-assert(countKatexNodes(parseAiHtmlThroughLatex(StudyLatex, detailQuestion._optionList[0]._html)) > 0)
+assert.equal(detailQuestion._optionList[0]._needsRich, false)
+assert.equal(detailQuestion._optionList[0]._text, 'x²')
+assert.equal(detailQuestion._optionList[0]._html, '')
 let safeConfig
 processWqData(rawQuestion, true, { ...ports, buildRenderModel: (_, __, config) => { safeConfig = config; return {} } })
 assert.equal(safeConfig.PREFER_MATH, undefined)

@@ -117,6 +117,35 @@ test('preferred analysis keeps AI-first and question fallback sources', () => {
   assert.equal(rules._resolvePreferredAnalysis({ ai_analysis: '{}' }), null)
 })
 
+test('fresh page instances restore persisted AI ahead of question analysis without generating again', async () => {
+  const stored = {
+    id: 12, question_id: 7, question_type: 'single_choice',
+    content: { text: '题干' }, options: { A: '选项' }, answer: 'A', wrong_answer: 'B',
+    ai_analysis_status: 'ready', ai_analysis_generated_at: '2026-12-01T10:00:00Z',
+    ai_analysis: { mistake_diagnosis: '已保存的错因诊断', knowledge_patch: '已保存的补漏重点', review_task: '已保存的复练任务' },
+    analysis: '有乱码的题库解析 �$_{�}$',
+  }
+  for (const hasAi of [true, false]) {
+    for (let visit = 0; visit < 2; visit++) {
+      const { page, api, calls } = fixture()
+      const payload = clone(stored)
+      if (!hasAi) payload.ai_analysis = null
+      api.get = async () => clone(payload)
+      Object.assign(page, { _alive: true, _aiRequestId: 0, _diagnosisRequestSeq: 0,
+        _teacherRequestSeq: 0, _wqCache: {}, _refreshDiagnosisFromServer() {},
+        _refreshAiAvailability() {}, _checkLoadedRenderInvariant() {}, _prefetchWrongQuestion() {} })
+      await page.loadData(12)
+      assert.equal(page.data.aiFromQuestionAnalysis, !hasAi)
+      assert.equal(page.data.aiFromCache, hasAi)
+      assert.equal(page.data.aiCards.mistakeDiagnosis.raw,
+        hasAi ? '已保存的错因诊断' : payload.analysis)
+      if (!hasAi) assert.doesNotMatch(page.data.aiCards.mistakeDiagnosis.text, /�/)
+      assert.equal(calls.some(call => call[0] === 'post'), false)
+      assert.equal(page.data.aiLoading, false)
+    }
+  }
+})
+
 test('poll delays timeout errors and mastery aliases keep their boundaries', () => {
   const { rules } = fixture()
   assert.deepEqual([1, 5, 6, 15, 16].map(rules._aiPollDelayMs), [2000, 2000, 3000, 3000, 5000])
