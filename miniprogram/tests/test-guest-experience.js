@@ -90,7 +90,8 @@ test('home hero uses the existing practice route and no duplicate guest card or 
   const practiceTemplate = fs.readFileSync(
     path.join(miniRoot, 'subpackages/study/practice/practice.wxml'), 'utf8')
   assert.doesNotMatch(practiceTemplate, /先体验，再决定|guest-intro"/)
-  assert.match(practiceTemplate, /count-btn[\s\S]*data-count="\{\{item.count\}\}"/)
+  assert.match(practiceTemplate, /<count-ruler[^>]*items="\{\{setupCountOptions \|\| \[\]\}\}"/)
+  assert.match(practiceTemplate, /data-count="\{\{item.count\}\}"/)
   assert.match(practiceTemplate, /mode-card-locked/)
   assert.match(practiceTemplate, /assets\/icons\/lock\.svg/)
   assert.doesNotMatch(practiceTemplate, /每组最多 5 道/)
