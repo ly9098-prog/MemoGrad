@@ -58,7 +58,7 @@ test('show marks alive, synchronizes and reveals capsule before its ready guard'
   assert.deepEqual(f.calls.map(c => c[0]), ['sync', '_showBatchCapsuleAndRefreshTimer'])
 })
 
-test('ready show starts stats/list in order and calls the current diagnosis even after destruction', async () => {
+test('ready show refreshes stale state and skips diagnosis after destruction', async () => {
   const f = fixture(), stats = deferred(), list = deferred()
   f.page._ready = true
   f.page.loadStats = function () { assert.equal(this, f.page); f.calls.push(['stats']); return stats.promise }
@@ -68,7 +68,27 @@ test('ready show starts stats/list in order and calls the current diagnosis even
   f.page._checkAiDiagnosis = function () { assert.equal(this, f.page); f.calls.push(['lateDiagnosis']) }
   stats.resolve(); await flush(); assert.equal(f.calls.length, 3)
   f.page._destroyed = true; list.resolve(); await flush()
-  assert.deepEqual(f.calls.at(-1), ['lateDiagnosis'])
+  assert.equal(f.calls.some(call => call[0] === 'lateDiagnosis'), false)
+})
+
+test('show keeps stacked content untouched unless detail reports a change or filters roll over', async () => {
+  const f = fixture(), page = f.page
+  page._ready = true
+  page.data.loading = false
+  page._loadedFilterKey = JSON.stringify({ product_scope: 'exam408' })
+  page.loadStats = () => { f.calls.push(['stats']); return Promise.resolve() }
+  page.loadList = () => { f.calls.push(['list']); return Promise.resolve() }
+  page._checkAiDiagnosis = () => { f.calls.push(['diagnosis']); return Promise.resolve() }
+  page.onShow()
+  assert.deepEqual(f.calls.map(call => call[0]), ['_syncDateFilter', 'diagnosis'])
+  page._detailChangedSinceLoad = true
+  page.onShow()
+  assert.deepEqual(f.calls.map(call => call[0]), ['_syncDateFilter', 'diagnosis', '_syncDateFilter', 'stats', 'list'])
+  assert.equal(page._detailChangedSinceLoad, false)
+  page.onShow()
+  assert.deepEqual(f.calls.map(call => call[0]), ['_syncDateFilter', 'diagnosis', '_syncDateFilter', 'stats', 'list', '_syncDateFilter', 'diagnosis'])
+  await flush()
+  assert.equal(f.calls.at(-1)[0], 'diagnosis')
 })
 
 test('hide changes alive before cleanup and preserves thrown cleanup errors', () => {
@@ -186,7 +206,11 @@ test('detail navigation requests the full filtered queue and preserves server or
   assert.deepEqual(plain(stored.ids), [9, 2, 4])
   assert.equal(stored.source, 'wrong-book')
   assert.equal(stored.ts, 12345)
-  assert.match(f.calls.find(call => call[0] === 'navigate')[1].url, /id=2&idx=1&source=wrong-book/)
+  const navigation = f.calls.find(call => call[0] === 'navigate')[1]
+  assert.match(navigation.url, /id=2&idx=1&source=wrong-book/)
+  assert.equal(typeof navigation.events.wrongBookChanged, 'function')
+  navigation.events.wrongBookChanged()
+  assert.equal(f.page._detailChangedSinceLoad, true)
   assert.equal(f.page.data.detailOpening, false)
 })
 
@@ -242,4 +266,18 @@ test('back fallback reads the current platform and records/detail routes preserv
   f.page._navigateToDetail = function (id) { assert.equal(this, f.page); f.calls.push(['detail', id]); return 99 }
   assert.equal(f.page.goDetail({ currentTarget: { dataset: { id: 'raw' } } }), undefined)
   assert.deepEqual(f.calls.at(-1), ['detail', 'raw'])
+})
+
+test('returning to retained content resumes AI diagnosis without reloading the list', async () => {
+  const f = fixture(), page = f.page
+  page._ready = true
+  page.data.loading = false
+  page._loadedFilterKey = JSON.stringify(page._filterParams())
+  page.data.aiDiagnosisLoading = true
+  page.onHide()
+  assert.equal(page._aiDiagnosisResumePending, true)
+  page.onShow()
+  await flush()
+  assert.equal(f.calls.filter(call => call[0] === '_checkAiDiagnosis').length, 1)
+  assert.equal(f.calls.some(call => call[0] === 'loadList' || call[0] === 'loadStats'), false)
 })

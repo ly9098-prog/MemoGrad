@@ -182,6 +182,21 @@ test('valid options preserve ids identity, index fallback and nonawaited load-be
   }
 })
 
+test('wrong-book detail reports committed state changes through its opener channel only', () => {
+  const f = setup(), emitted = []
+  const channel = { emit(name) { emitted.push(name) } }
+  f.page.getOpenerEventChannel = () => channel
+  f.page._resolveQuestionIds = () => [12]
+  f.page.loadData = () => {}
+  f.page._initWrongDetailFromOptions({ id: '12', source: 'wrong-book' })
+  f.page._notifyWrongBookChanged()
+  assert.deepEqual(emitted, ['wrongBookChanged'])
+
+  f.page._initWrongDetailFromOptions({ id: '12', source: 'practice-result' })
+  f.page._notifyWrongBookChanged()
+  assert.deepEqual(emitted, ['wrongBookChanged'])
+})
+
 test('option loading synchronous error prevents the subsequent bottom-action hook', () => {
   const f = setup(), error = new Error('load')
   f.page._resolveQuestionIds = () => [12]

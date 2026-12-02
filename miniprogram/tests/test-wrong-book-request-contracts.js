@@ -97,14 +97,18 @@ test('stats filtering skips analysis; stale/destroyed responses and errors stop,
   }
 })
 
-test('list date rollover forces reset, invalidates task flow and retains params/patch order and nonawaited flow', async () => {
+test('list date rollover refreshes list and task flow together with one committed page update', async () => {
   const f = fixture(), request = deferred(), item = { id: 12 }
   f.page.data.dateFrom = 'old'; f.page.data.dateTo = 'end'
   f.page.data.selectedSubjectId = 4
   f.page._syncDateFilter = function () { assert.equal(this, f.page); this.data.dateFrom = 'new'; f.calls.push(['syncDate']) }
-  f.api.get = function (...args) { assert.equal(this, f.api); f.calls.push(['get', ...args]); return request.promise }
+  f.api.get = function (...args) {
+    assert.equal(this, f.api); f.calls.push(['get', ...args])
+    return args[0] === '/wrong-questions/task-flow' ? Promise.reject(new Error('flow unavailable')) : request.promise
+  }
   const work = f.page.loadList(false)
   assert.equal(f.page._taskFlowRequestSeq, 1)
+  await Promise.resolve()
   assert.deepEqual(plain(f.calls.slice(0, 3)), [
     ['syncDate'], ['setData', { loading: true, listError: '' }],
     ['get', '/wrong-questions', { page: 1, page_size: 20, product_scope: 'exam408', subject_id: 4, date_from: 'new', date_to: 'end' }],
@@ -115,11 +119,43 @@ test('list date rollover forces reset, invalidates task flow and retains params/
   assert.equal(f.page.data.listTotal, 0); assert.equal(f.page.data.page, 2); assert.equal(f.page.data.hasMore, true)
   assert.equal(f.page.data.highFrequencyCount, 3)
   assert.deepEqual(plain(f.page.data.analysis.stats), {})
-  assert.equal(f.calls.at(-2)[0], 'selection'); assert.equal(f.calls.at(-1)[0], 'taskFlow')
+  assert.equal(f.calls.at(-1)[0], 'selection')
+  assert.equal(f.page._loadedFilterKey, JSON.stringify({ product_scope: 'exam408', subject_id: 4, date_from: 'new', date_to: 'end' }))
   assert.deepEqual(Object.keys(f.calls.find(c => c[0] === 'setData' && 'list' in c[1])[1]), [
     'list', 'listTotal', 'analysis', 'taskGroups', 'ungroupedCount', 'highFrequencyCount',
     'aiInsightText', 'hasMore', 'page', 'loading', 'contentEntered',
   ])
+})
+
+test('reset list waits for task-flow projection before committing visible list state', async () => {
+  const f = fixture(), listRequest = deferred(), taskFlowRequest = deferred()
+  f.api.get = function (...args) {
+    f.calls.push(['get', ...args])
+    return args[0] === '/wrong-questions/task-flow' ? taskFlowRequest.promise : listRequest.promise
+  }
+
+  const work = f.page.loadList(true)
+  await Promise.resolve()
+  assert.deepEqual(f.calls.filter(call => call[0] === 'get').map(call => call[1]), [
+    '/wrong-questions', '/wrong-questions/task-flow',
+  ])
+
+  listRequest.resolve({ items: [{ id: 12 }], total: 1, total_pages: 1 })
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.equal(f.calls.some(call => call[0] === 'setData' && Object.hasOwn(call[1], 'list')), false)
+
+  taskFlowRequest.resolve({
+    groups: [{ key: 'recent_added', title: '最近加入', total: 1, items: [{ id: 12 }] }],
+    summary: { total_count: 1, high_frequency_count: 0 },
+  })
+  await work
+
+  const commits = f.calls.filter(call => call[0] === 'setData' && Object.hasOwn(call[1], 'list'))
+  assert.equal(commits.length, 1)
+  assert.equal(commits[0][1].list[0].id, 12)
+  assert.equal(commits[0][1].taskGroups[0].key, 'recent_added')
+  assert.equal(commits[0][1].loading, false)
 })
 
 test('list append reads current list/stats after await and uses original high-frequency fallback', async () => {
@@ -253,5 +289,31 @@ test('subjects failure resets fallback, but stale/destroyed requests keep their 
       assert.equal(f.page.data.subjectsLoaded, false)
       assert.deepEqual(plain(f.page.data.subjects), [{ value: '', label: '全部' }])
     }
+  }
+})
+
+test('hidden reset success or failure is retried on show and only committed results mark filters loaded', async () => {
+  for (const reject of [false, true]) {
+    const f = fixture(), pending = deferred(), page = f.page
+    page._ready = true
+    page._loadedFilterKey = JSON.stringify(page._filterParams())
+    f.api.get = () => pending.promise
+    const first = page.loadList(true)
+    assert.equal(page._loadedFilterKey, null)
+    page._alive = false
+    if (reject) pending.reject(new Error('offline'))
+    else pending.resolve({ items: [], total: 0, total_pages: 0, groups: [], summary: {} })
+    await first
+    assert.equal(page._loadedFilterKey, null)
+    assert.equal(page.data.loading, true)
+    page.loadStats = async () => {}
+    page._checkAiDiagnosis = async () => {}
+    f.api.get = async url => url.endsWith('/task-flow')
+      ? { groups: [], summary: {} } : { items: [{ id: 1 }], total: 1, total_pages: 1 }
+    page.onShow()
+    await flush()
+    assert.equal(page.data.loading, false)
+    assert.equal(page.data.list[0].id, 1)
+    assert.equal(page._loadedFilterKey, JSON.stringify(page._filterParams()))
   }
 })

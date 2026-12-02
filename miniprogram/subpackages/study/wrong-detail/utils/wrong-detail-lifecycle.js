@@ -30,6 +30,18 @@ function _initWrongDetailState(page, { setRenderGuardPage }) {
   }
 
 function _initWrongDetailFromOptions(page, options) {
+    page._wrongBookEventChannel = null
+    if (options && options.source === 'wrong-book' && page.getOpenerEventChannel) {
+      try {
+        page._wrongBookEventChannel = page.getOpenerEventChannel()
+      } catch (_) {}
+    }
+    page._notifyWrongBookChanged = function () {
+      const channel = page._wrongBookEventChannel
+      try {
+        if (channel && channel.emit) channel.emit('wrongBookChanged')
+      } catch (_) {}
+    }
     const currentId = Number(options.id)
     if (!Number.isFinite(currentId) || currentId <= 0) {
       page.setData({ loading: false, errorText: '错题ID无效', wq: null })

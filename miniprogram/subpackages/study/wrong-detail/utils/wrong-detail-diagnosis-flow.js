@@ -73,11 +73,11 @@ diagnosis_id: page.data.errorDiagnosis ? Number(page.data.errorDiagnosis.id || 0
 primary_type: primaryType,
 secondary_types: secondaryTypes,
 })
+if (page._notifyWrongBookChanged) page._notifyWrongBookChanged()
 if (!page._alive || wqId !== Number(page._currentWqId)) return
 const responseDiagnosis = ports.errorDiagnosis.normalizeDiagnosis(raw)
-// Saving is an explicit user confirmation. Keep that fact locally even when an
-// older backend response omits/temporarily misreports user_confirmed. Preserve
-// any server id so later edits still target the same occurrence diagnosis.
+// Explicit confirmation remains authoritative if an older backend omits it.
+// Preserve the server id so subsequent edits target the same diagnosis.
 const responseId = Number(raw && (raw.id || raw.diagnosis_id || (raw.diagnosis && raw.diagnosis.id)) || 0) || undefined
 const currentId = page.data.errorDiagnosis ? Number(page.data.errorDiagnosis.id || 0) || undefined : undefined
 const localDiagnosisRaw = Object.assign(

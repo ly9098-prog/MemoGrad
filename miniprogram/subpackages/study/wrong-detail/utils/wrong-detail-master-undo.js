@@ -41,6 +41,7 @@ async function _handleUndoRequestError(page, freshError, pending, deps) {
   }
 
 function _commitUndoMastered(page, pending) {
+    if (page._notifyWrongBookChanged) page._notifyWrongBookChanged()
     if (page._wqCache && page._wqCache[pending.wqId]) {
       page._wqCache[pending.wqId].data = Object.assign({}, page._wqCache[pending.wqId].data, { is_mastered: false })
     }

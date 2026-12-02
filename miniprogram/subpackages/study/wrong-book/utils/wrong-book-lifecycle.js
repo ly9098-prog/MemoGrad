@@ -8,6 +8,8 @@ return
 pageContext._statsRequestSeq = 0
 pageContext._subjectsRequestSeq = 0
 pageContext._taskFlowRequestSeq = 0
+pageContext._loadedFilterKey = null
+pageContext._detailChangedSinceLoad = false
 pageContext._batchMasterUndoInFlight = false
 pageContext.setData({ enableMathImage: settings.enableMathImage || false, loading: true, contentEntered: false })
 pageContext._syncDateFilter()
@@ -38,10 +40,18 @@ if (pageContext._guestMode) return
 pageContext._syncDateFilter()
 if (pageContext.data.batchMode) pageContext._showBatchCapsuleAndRefreshTimer()
 if (!pageContext._ready) return
+const filterKey = JSON.stringify(pageContext._filterParams())
+if (!pageContext.data.loading && !pageContext._detailChangedSinceLoad && pageContext._loadedFilterKey === filterKey) {
+pageContext._checkAiDiagnosis()
+return
+}
+pageContext._detailChangedSinceLoad = false
 Promise.all([
 pageContext.loadStats(),
 pageContext.loadList(true),
-]).then(() => pageContext._checkAiDiagnosis())
+]).then(() => {
+if (pageContext._alive && !pageContext._destroyed) return pageContext._checkAiDiagnosis()
+})
 }
 
 function onHide(pageContext) {

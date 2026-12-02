@@ -76,6 +76,9 @@ return
 getPlatform().setStorageSync('wrong_detail_nav', { ids, source: 'wrong-book', group, ts: Date.now() })
 await new Promise((resolve, reject) => getPlatform().navigateTo({
 url: `/subpackages/study/wrong-detail/wrong-detail?id=${id}&idx=${idx}&source=wrong-book&mode=${getMode()}`,
+  events: {
+  wrongBookChanged() { page._detailChangedSinceLoad = true },
+  },
 success: resolve, fail: reject,
 }))
 } catch (error) {

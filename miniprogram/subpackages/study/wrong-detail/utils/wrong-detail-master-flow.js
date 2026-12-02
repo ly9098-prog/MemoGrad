@@ -68,6 +68,7 @@ async function _handleMasterResult(page, masterResult, wqId, deps) {
   }
 
 function _applyMasterChanged(page, wqId) {
+    if (page._notifyWrongBookChanged) page._notifyWrongBookChanged()
     page._clearMasterUndo()
     page._pendingMasterUndo = { wqId, originalIdx: page.data.currentIdx }
     if (page._wqCache && page._wqCache[wqId]) {
@@ -112,6 +113,7 @@ await page.loadData(wqId)
 if (page._alive) deps.platform.showToast({ title: '题目状态已同步', icon: 'none' })
 return
 }
+if (page._notifyWrongBookChanged) page._notifyWrongBookChanged()
 page._clearMasterUndo()
 if (page._wqCache && page._wqCache[wqId]) {
 page._wqCache[wqId].data = Object.assign({}, page._wqCache[wqId].data, { is_mastered: false })

@@ -33,7 +33,8 @@ test('all and category queues exceed preview/page limits and survive the detail 
     assert.deepEqual(f.stored[0].ids, ids)
     assert.equal(f.stored[0].group, group)
     assert.match(f.opened[0], /id=17&idx=68&source=wrong-book&mode=blind/)
-    assert.deepEqual(detail._resolveQuestionIds({ source: 'wrong-book' }, 17,
+    const detailPage = { data: {}, setData(patch) { Object.assign(this.data, patch) } }
+    assert.deepEqual(detail._resolveQuestionIds(detailPage, { source: 'wrong-book' }, 17,
       { platform: { getStorageSync: () => f.stored[0] } }), ids)
     assert.equal(f.page.data.detailOpening, false)
   }

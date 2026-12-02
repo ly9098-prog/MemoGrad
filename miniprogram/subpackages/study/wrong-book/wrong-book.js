@@ -136,7 +136,7 @@ _aiAutoSwitchTimer: null,
 _exportCapabilityRequestId: 0,
 _statsRequestSeq: 0,
 _subjectsRequestSeq: 0,
-_taskFlowRequestSeq: 0,
+_taskFlowRequestSeq: 0, _loadedFilterKey: null, _detailChangedSinceLoad: false,
 _destroyed: false,
 onLoad(options) {
 return lifecycle.onLoad(this, options, { settings: config, safeDecodeURIComponent })
@@ -182,7 +182,7 @@ return requestFlow.loadList(this, reset, { requestClient: api })
 },
 async loadTaskFlow() {
 return requestFlow.loadTaskFlow(this, { requestClient: api })
-},
+}, _projectTaskFlow(data) { return requestFlow._projectTaskFlow(this, data) },
 async loadSubjects() {
 return requestFlow.loadSubjects(this, { requestClient: api })
 },
