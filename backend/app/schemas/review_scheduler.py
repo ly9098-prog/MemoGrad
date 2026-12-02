@@ -17,6 +17,7 @@ class ReviewQuestion(BaseModel):
     stem: str
     options: dict = {}
     content: dict = {}
+    knowledge_points: list[str] = []
     image_url: list[str] | str | None = None
     interval: int
     repetitions: int

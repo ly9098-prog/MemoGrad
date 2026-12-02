@@ -31,6 +31,7 @@ function toStoredResult(result) {
 function toLightQuestion(question) {
   if (!question) return null
   const content = question.content || {}
+  const kp = question.knowledge_points || question.knowledgePoints
   return {
     id: question.question_id != null ? question.question_id : question.id,
     schedule_id: question.schedule_id != null ? question.schedule_id : null,
@@ -39,6 +40,7 @@ function toLightQuestion(question) {
     stem: content.text || content.stem || question.stem || '',
     options: question.options || null,
     question_type: question.question_type || '',
+    knowledge_points: Array.isArray(kp) ? kp : [],
   }
 }
 

@@ -6,7 +6,7 @@ const {
 } = require('../subpackages/study/review-today/utils/review-result-payload-builder')
 
 const groupQuestions = [
-  { question_id: 11, question_version_id: 3, content: { text: '题目甲' }, options: { A: '1' }, question_type: 'single' },
+  { question_id: 11, question_version_id: 3, content: { text: '题目甲' }, options: { A: '1' }, question_type: 'single', knowledge_points: ['线性表'] },
   { question_id: 12, question_version_id: 4, content: { text: '题目乙' }, options: { A: '2' }, question_type: 'single' },
   { question_id: 13, question_version_id: 5, content: { text: '题目丙' }, options: null, question_type: 'blank' },
 ]
@@ -36,6 +36,8 @@ test('maps review results onto the practice-result cache contract', () => {
   assert.equal(payload.results[2].status, 'skipped')
   assert.equal(payload.questions[0].id, 11)
   assert.equal(payload.questions[0].stem, '题目甲')
+  assert.deepEqual(payload.questions[0].knowledge_points, ['线性表'])
+  assert.deepEqual(payload.questions[1].knowledge_points, [])
   assert.equal(payload.subject_name, '今日复习')
   assert.equal(payload._source, 'review_today')
 })

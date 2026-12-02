@@ -1,6 +1,5 @@
 import hashlib
 import logging
-import re
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import and_, case, func, or_, select
@@ -14,27 +13,14 @@ from app.core.time_utils import (
     shanghai_today_boundaries,
     utcnow,
 )
-from app.features.text_normalizer import _split_inline_roman_subitems
 from app.models.admin import QuestionVersion, Subject
 from app.models.question import Question
 from app.models.review_scheduler import ReviewRecord, ReviewSchedule, ReviewSession
 from app.models.wrong_question import WrongQuestion
-from app.services.pdf_text_normalizer import deduplicate_repeated_text
 from app.services.question_revision_service import (
     load_latest_question_revision_ids,
+    load_revision_kp_names,
     load_revision_views,
-)
-from app.services.review_text_utils import (
-    _CODE_OP_SPLIT_RE,
-    _CODE_SIGNALS,
-    _CONTROL_KW,
-    _DS_KW,
-)
-from app.services.review_text_utils import (
-    contains_code as _contains_code,
-)
-from app.services.review_text_utils import (
-    fix_code_operator_splits as _fix_code_operator_splits,
 )
 from app.services.review_text_utils import (
     sanitize_review_content as _sanitize_review_content,
@@ -49,8 +35,6 @@ from app.services.review_text_utils import (
     sanitize_review_text as _sanitize_review_text,
 )
 from app.services.review_utils import (
-    _REVIEW_AUTO_MASTER_REPETITIONS,
-    _REVIEW_MASTERY_BY_REPETITIONS,
     review_auto_mastered,
     review_mastery_percent,
 )
@@ -62,7 +46,6 @@ from app.utils.answer_normalizer import (
     extract_multi_blank_slot_ids,
     is_answer_correct,
 )
-from app.utils.question_content import strip_student_segment_metadata
 
 # Asia/Shanghai = UTC+8, no DST
 _SHANGHAI_TZ = timezone(timedelta(hours=8))
@@ -91,7 +74,9 @@ def _review_408_scope_condition(subject_ids: set[int]):
 # breaks/admin-only fields could reappear only in the review flow.
 
 
-def _review_question_payload(schedule: ReviewSchedule, revision) -> dict:
+def _review_question_payload(
+    schedule: ReviewSchedule, revision, knowledge_points: list[str] | None = None
+) -> dict:
     content = _sanitize_review_content(revision.content)
     return {
         "schedule_id": schedule.id,
@@ -105,6 +90,7 @@ def _review_question_payload(schedule: ReviewSchedule, revision) -> dict:
         "stem": content.get("text") or content.get("stem") or "",
         "options": _sanitize_review_options(revision.options),
         "content": content,
+        "knowledge_points": list(knowledge_points or []),
         "image_url": revision.image_url,
         "interval": schedule.interval,
         "repetitions": schedule.repetitions,
@@ -537,8 +523,14 @@ async def get_today_review(
     prepared = await _prepare_latest_review_revisions(
         db, user_id=user_id, schedules=schedules
     )
+    kp_names = await load_revision_kp_names(
+        db, [schedule.question_version_id for schedule, _revision in prepared]
+    )
     questions = [
-        _review_question_payload(schedule, revision) for schedule, revision in prepared
+        _review_question_payload(
+            schedule, revision, kp_names.get(int(schedule.question_version_id), [])
+        )
+        for schedule, revision in prepared
     ]
     return {"total_today": total, "questions": questions}
 
@@ -2097,8 +2089,15 @@ async def get_next_today_review_batch(
     prepared = await _prepare_latest_review_revisions(
         db, user_id=user_id, schedules=batch
     )
+    kp_names = await load_revision_kp_names(
+        db, [schedule.question_version_id for schedule, _revision in prepared]
+    )
     for schedule, revision in prepared:
-        questions.append(_review_question_payload(schedule, revision))
+        questions.append(
+            _review_question_payload(
+                schedule, revision, kp_names.get(int(schedule.question_version_id), [])
+            )
+        )
 
     due_count = len(task_schedules)
     remaining_count = len(pending)

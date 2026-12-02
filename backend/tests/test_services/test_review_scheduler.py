@@ -33,6 +33,17 @@ from app.services.sm2_service import calc_sm2
 # ── Helpers ──
 
 
+@pytest.fixture(autouse=True)
+def _stub_revision_kp_names(monkeypatch):
+    """Keep get_today_review's KP-name lookup off the mocked DB in pure unit tests."""
+    import app.services.review_scheduler as _rs
+
+    async def _loader(db, revision_ids):
+        return {}
+
+    monkeypatch.setattr(_rs, "load_revision_kp_names", _loader)
+
+
 def _make_mock_db():
     db = MagicMock()
     db.add = MagicMock()
