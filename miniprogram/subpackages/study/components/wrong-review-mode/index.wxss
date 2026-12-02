@@ -1,13 +1,13 @@
 :host { display: block; }
 .review-mode { margin: 4rpx 0 28rpx; color: #284c3b; }
-.review-mode[hidden] { display: none; }
+.review-mode.is-hidden { display: none; }
 .review-mode-row { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; min-width: 0; width: 100%; box-sizing: border-box; }
 .review-mode-label { font-size: 28rpx; flex-shrink: 0; white-space: nowrap; }
 .review-modes { display: flex; flex: 1; min-width: 0; max-width: 480rpx; padding: 4rpx; border: 1rpx solid #d2dfd1; border-radius: 999rpx; background: #e8ede4; box-sizing: border-box; }
 /* Specificity intentionally overrides the native v2 button:not([size=mini]) width. */
-.review-modes button.review-choice { display: flex; flex: 1; width: 0; min-width: 0; max-width: 100%; align-items: center; justify-content: center; min-height: 44px; margin: 0; padding: 10rpx 12rpx; border: 0; border-radius: 999rpx; background: transparent; color: #526b5b; font-size: max(26rpx, 13px); line-height: 1.5; white-space: nowrap; box-sizing: border-box; }
+.review-modes .review-control.review-choice { display: flex; flex: 1; width: 0; min-width: 0; max-width: 100%; align-items: center; justify-content: center; min-height: 44px; margin: 0; padding: 10rpx 12rpx; border: 0; border-radius: 999rpx; background: transparent; color: #526b5b; font-size: max(26rpx, 13px); line-height: 1.5; white-space: nowrap; box-sizing: border-box; }
 .review-choice::after { border: 0; }
-.review-modes button.review-choice.is-active { background: #fcfdf8; color: #234e39; font-weight: 600; }
+.review-modes .review-control.review-choice.is-active { background: #fcfdf8; color: #234e39; font-weight: 600; }
 .review-mode-note { display: block; margin-top: 12rpx; font-size: max(24rpx, 12px); color: #536c5c; line-height: 1.6; }
 .review-pressed { opacity: .72; }
 .review-choice:focus-visible { outline: 2px solid #285b46; outline-offset: 2px; }
@@ -18,6 +18,6 @@
 .review-mode-inline-note{color:#23483B}
 .is-compact .review-mode-label{color:#60786A}
 .is-compact .review-modes{flex:0 0 auto;max-width:none;padding:4rpx;border-color:transparent;border-radius:24rpx;background:#F1F6F3}
-.is-compact .review-modes button.review-choice{flex:0 0 auto;width:auto;min-height:36px;padding:6rpx 20rpx;border-radius:20rpx;font-size:max(22rpx,12px);color:#60786A}
-.is-compact .review-modes button.review-choice.is-active{background:#FFF;color:#23483B;box-shadow:0 2rpx 4rpx rgba(20,34,27,.06)}
-@media(max-width:350px){.is-compact .review-mode-inline-note{display:none}.is-compact .review-modes button.review-choice{padding-left:10rpx;padding-right:10rpx}}
+.is-compact .review-modes .review-control.review-choice{flex:0 0 auto;width:auto;min-height:36px;padding:6rpx 20rpx;border-radius:20rpx;font-size:max(22rpx,12px);color:#60786A}
+.is-compact .review-modes .review-control.review-choice.is-active{background:#FFF;color:#23483B;box-shadow:0 2rpx 4rpx rgba(20,34,27,.06)}
+@media(max-width:350px){.is-compact .review-mode-inline-note{display:none}.is-compact .review-modes .review-control.review-choice{padding-left:10rpx;padding-right:10rpx}}
