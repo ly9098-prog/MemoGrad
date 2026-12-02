@@ -462,6 +462,57 @@ test('A1 disclosure changes only local presentation and validates topic indices'
   assert.equal(f.page.data.aiInsightExpanded, false)
 })
 
+test('double tapping during the access check cancels expansion and stale approvals cannot reopen it', async () => {
+  const f = fixture(), first = deferred(), latest = deferred()
+  f.page.data.aiDiagnosis = { summary: 'cached' }
+  const checks = [first, latest]
+  f.api.get = () => checks.shift().promise
+  const opening = f.page.toggleAiInsight()
+  assert.equal(f.page._aiInsightOpening, true)
+  await f.page.toggleAiInsight()
+  assert.equal(f.page._aiInsightOpening, false)
+  assert.equal(f.page.data.aiInsightExpanded, false)
+  const reopening = f.page.toggleAiInsight()
+  first.resolve({ allowed: true }); await opening
+  assert.equal(f.page.data.aiInsightExpanded, false)
+  assert.equal(f.page._aiInsightOpening, true)
+  latest.resolve({ allowed: true }); await reopening
+  assert.equal(f.page.data.aiInsightExpanded, true)
+  assert.equal(f.page._aiInsightOpening, false)
+})
+
+test('leaving the page invalidates pending expansion even after returning before the approval', async () => {
+  const f = fixture(), check = deferred()
+  f.page.data.aiDiagnosis = { summary: 'cached' }
+  f.api.get = () => check.promise
+  const opening = f.page.toggleAiInsight()
+  f.page.onHide()
+  f.page._alive = true
+  check.resolve({ allowed: true }); await opening
+  assert.equal(f.page.data.aiInsightExpanded, false)
+  assert.equal(f.page._aiInsightOpening, false)
+})
+
+test('cancelled access failures cannot clear a newer insight or show a stale error toast', async () => {
+  for (const rejected of [false, true]) {
+    const f = fixture(), first = deferred(), latest = deferred()
+    const diagnosis = { summary: 'keep the current insight' }
+    f.page.data.aiDiagnosis = diagnosis
+    const checks = [first, latest]
+    f.api.get = () => checks.shift().promise
+    const opening = f.page.toggleAiInsight()
+    await f.page.toggleAiInsight()
+    const reopening = f.page.toggleAiInsight()
+    if (rejected) first.reject(Error('offline'))
+    else first.resolve({ allowed: false })
+    await opening
+    assert.equal(f.page.data.aiDiagnosis, diagnosis)
+    assert.equal(f.calls.some(call => call[0] === 'toast'), false)
+    latest.resolve({ allowed: true }); await reopening
+    assert.equal(f.page.data.aiInsightExpanded, true)
+  }
+})
+
 
 test('re-enabling auto resumes a fresh pending job instead of treating its summary as completed cache', async () => {
   const f = fixture(), pending = { summary: '即时洞察', status: 'pending', generated: false }

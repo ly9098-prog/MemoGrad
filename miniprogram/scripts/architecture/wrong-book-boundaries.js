@@ -6,7 +6,7 @@ const ROOT = path.resolve(__dirname, '../../..')
 const ts = createRequire(path.join(ROOT, 'admin-frontend/package.json'))('typescript')
 const PAGE = 'miniprogram/subpackages/study/wrong-book/wrong-book.js'
 const DIRECTORY = 'miniprogram/subpackages/study/wrong-book/utils'
-const PAGE_CEILING = 489
+const PAGE_CEILING = 491
 const MODULES = ['wrong-book-value-view.js', 'wrong-book-item-view.js',
   'wrong-book-analysis-view.js', 'wrong-book-view-page-adapter.js', 'wrong-book-request-flow.js',
   'wrong-book-selection-flow.js', 'wrong-book-batch-flow.js', 'wrong-book-batch-undo.js',
@@ -156,6 +156,8 @@ const DELEGATES = {
 
 const PAGE_METHODS = { ...DELEGATES, closeBatchMore: 'closeBatchMore() {}', noop: 'noop() {}' }
 const PAGE_FIELDS = {
+  "_aiInsightToggleSeq": "_aiInsightToggleSeq: 0",
+  "_aiInsightOpening": "_aiInsightOpening: false",
   "_ready": "_ready: false",
   "_alive": "_alive: false",
   "_aiDiagnosisPromise": "_aiDiagnosisPromise: null",

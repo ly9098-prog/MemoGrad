@@ -37,6 +37,8 @@ const aiInteraction = require('./utils/wrong-book-ai-interaction')
 const filterFlow = require('./utils/wrong-book-filter-flow')
 const workflowPractice = require('./utils/wrong-book-workflow-practice')
 Page({
+_aiInsightToggleSeq: 0,
+_aiInsightOpening: false,
 data: {
 workflowLaunching: false, detailOpening: false,
 list: [],

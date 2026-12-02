@@ -1,0 +1,3 @@
+<view class="disclosure-frame {{open ? 'is-open' : ''}}" style="height:{{height}};transition-duration:{{duration}}ms" aria-hidden="{{!open}}">
+  <view class="disclosure-body" wx:if="{{rendered}}"><slot /></view>
+</view>

@@ -736,6 +736,7 @@ jobs:
           node --test miniprogram/tests/test-wrong-book-lifecycle-contracts.js
           node --test miniprogram/tests/test-wrong-book-ai-state-contracts.js
           node --test miniprogram/tests/test-wrong-book-ai-request-contracts.js
+          node --test miniprogram/tests/test-insight-disclosure.js
           node --test miniprogram/tests/test-wrong-book-filter-contracts.js
           node --test miniprogram/tests/test-wrong-detail-question-preview.js
           node --test miniprogram/tests/test-wrong-detail-layout.js

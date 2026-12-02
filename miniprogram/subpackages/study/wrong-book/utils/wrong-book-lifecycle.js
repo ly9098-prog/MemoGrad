@@ -56,6 +56,8 @@ if (pageContext._alive && !pageContext._destroyed) return pageContext._checkAiDi
 
 function onHide(pageContext) {
 pageContext._alive = false
+pageContext._aiInsightToggleSeq++
+pageContext._aiInsightOpening = false
 pageContext._detailOpenSeq = (pageContext._detailOpenSeq || 0) + 1
 pageContext._aiDiagnosisResumePending = !!(pageContext.data.aiDiagnosisLoading || pageContext.data.aiDiagnosisRefreshing)
 pageContext._aiDiagnosisRequestId++
@@ -67,6 +69,8 @@ pageContext._clearBatchCapsuleIdleTimer()
 
 function onUnload(pageContext) {
 pageContext._alive = false
+pageContext._aiInsightToggleSeq++
+pageContext._aiInsightOpening = false
 pageContext._destroyed = true
 pageContext._exportCapabilityRequestId++
 pageContext._statsRequestSeq++

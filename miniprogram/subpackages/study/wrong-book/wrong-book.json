@@ -3,6 +3,7 @@
   "backgroundColorTop": "#F5F7F3",
   "backgroundColorBottom": "#F5F7F3",
   "usingComponents": {
+    "insight-disclosure": "../components/insight-disclosure/index",
     "loading-lottie": "/subpackages/study/components/loading-lottie/loading-lottie",
     "premium-nav": "/components/premium-nav/premium-nav",
     "submit-confirm": "/components/submit-confirm/submit-confirm",

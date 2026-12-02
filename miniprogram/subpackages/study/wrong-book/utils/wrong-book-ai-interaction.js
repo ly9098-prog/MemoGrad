@@ -1,8 +1,9 @@
 async function allowInsightDetails(page, { requestClient, getPlatform }) {
 const sequence = page._aiDiagnosisRequestId
+const toggleSequence = page._aiInsightToggleSeq
 try {
 const result = await requestClient.get('/stats/ai-diagnosis/access')
-if (!page._alive || page._destroyed || sequence !== page._aiDiagnosisRequestId) return false
+if (!page._alive || page._destroyed || sequence !== page._aiDiagnosisRequestId || toggleSequence !== page._aiInsightToggleSeq) return false
 if (result && result.allowed === true) return true
 page._aiDiagnosisRequestId++
 page._aiDiagnosisPromise = null
@@ -12,17 +13,23 @@ aiInsightSuggestions: [], aiInsightHasDetails: false, aiInsightExpanded: false,
 aiDiagnosisLoading: false, aiDiagnosisRefreshing: false, aiDiagnosisCacheTimeLabel: '' })
 getPlatform().showToast({ title: '考试进行中，交卷后可查看洞察', icon: 'none' })
 } catch (_) {
-if (page._alive && !page._destroyed) getPlatform().showToast({ title: '暂无法确认洞察访问状态，请重试', icon: 'none' })
+if (page._alive && !page._destroyed && toggleSequence === page._aiInsightToggleSeq) getPlatform().showToast({ title: '暂无法确认洞察访问状态，请重试', icon: 'none' })
 }
 return false
 }
 
 async function toggleAiInsight(pageContext, { getPlatform, requestClient }) {
-if (pageContext.data.aiInsightExpanded) {
+const sequence = ++pageContext._aiInsightToggleSeq
+if (pageContext.data.aiInsightExpanded || pageContext._aiInsightOpening) {
+pageContext._aiInsightOpening = false
 pageContext.setData({ aiInsightExpanded: false })
 return
 }
-if (!await allowInsightDetails(pageContext, { getPlatform, requestClient })) return
+pageContext._aiInsightOpening = true
+const allowed = await allowInsightDetails(pageContext, { getPlatform, requestClient })
+if (sequence !== pageContext._aiInsightToggleSeq) return
+pageContext._aiInsightOpening = false
+if (!allowed) return
 pageContext.setData({ aiInsightExpanded: true })
 if (!pageContext.data.aiDiagnosis && (pageContext.data.aiDiagnosisLoading || pageContext.data.aiDiagnosisRefreshing)) {
 getPlatform().showToast({ title: 'AI 正在分析，请稍候', icon: 'none' })
