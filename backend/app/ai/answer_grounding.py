@@ -422,6 +422,17 @@ def merge_grounded_diagnosis(grounding: dict[str, Any], model_reason: str) -> st
     return combined[:260]
 
 
+_OPTION_SUFFIX_CJK = frozenset({"项", "选", "题"})
+
+
+def _is_cjk(ch: str) -> bool:
+    return bool(ch) and "\u4e00" <= ch <= "\u9fff"
+
+
+def _is_number_like(value: str) -> bool:
+    return bool(re.fullmatch(r"[+\-±]?[0-9][0-9.,]*", str(value or "").strip()))
+
+
 def _near_keyword(
     text: str, needle: str, keywords: tuple[str, ...], radius: int = 18
 ) -> bool:
@@ -436,19 +447,44 @@ def _near_keyword(
         start = idx + max(1, len(needle))
 
 
-def _near_label_keyword(
-    text: str, label: str, keywords: tuple[str, ...], radius: int = 18
-) -> bool:
+def _label_token_spans(text: str, label: str):
+    """Yield matches of ``label`` used as a standalone option-key token.
+
+    Option keys and roman labels are ASCII tokens, so ``I`` must not match inside
+    ``II/III/IV`` and ``A`` must not match inside ordinary Latin words. A single
+    ASCII key immediately followed by a CJK ideograph is usually a technical term
+    (``B树``, ``C语言``), not an option reference, unless the ideograph is an
+    option suffix such as ``B项`` / ``B选项``.
+    """
+
     escaped = re.escape(label)
-    # Option keys / roman labels are ASCII tokens. Bound them so I never matches
-    # the first character of II/III/IV and A never matches ordinary Latin text.
-    pattern = re.compile(rf"(?<![A-Z0-9]){escaped}(?![A-Z0-9])", re.IGNORECASE)
+    pattern = re.compile(rf"(?<![A-Za-z0-9]){escaped}(?![A-Za-z0-9])", re.IGNORECASE)
+    single_letter = len(label) == 1 and label.isascii() and label.isalpha()
     for match in pattern.finditer(text):
+        if single_letter:
+            nxt = text[match.end()] if match.end() < len(text) else ""
+            if _is_cjk(nxt) and nxt not in _OPTION_SUFFIX_CJK:
+                continue
+        yield match
+
+
+def _label_reference_near_keyword(
+    text: str, label: str, keywords: tuple[str, ...]
+) -> bool:
+    single_letter = len(label) == 1 and label.isascii() and label.isalpha()
+    radius = 4 if single_letter else 18
+    for match in _label_token_spans(text, label):
         window = text[
             max(0, match.start() - radius) : min(len(text), match.end() + radius)
         ]
         if any(word in window for word in keywords):
             return True
+    return False
+
+
+def _label_mentioned(text: str, label: str) -> bool:
+    for _match in _label_token_spans(text, label):
+        return True
     return False
 
 
@@ -475,6 +511,16 @@ def diagnosis_contradicts_grounding(
     ]
     allowed_missing = {str(item.get("label") or "").strip() for item in missing_items}
     allowed_extra = {str(item.get("label") or "").strip() for item in extra_items}
+    expected_focus = allowed_missing | allowed_extra
+
+    # With no authoritative fine-grained missing/extra facts there is nothing a
+    # diagnosis can contradict. Running the keyword scan in that state only
+    # produces false positives, e.g. a plain single-choice explanation of the
+    # correct value ("正确答案12，你漏选了12这个数") or option keys embedded in
+    # technical terms ("B树"/"C语言"). Keep the guard for multiple-choice and
+    # composite-roman options where real missing/extra facts exist.
+    if not expected_focus and not grounding.get("fine_grained"):
+        return False, None
 
     known_items: list[tuple[str, str]] = []
     for key in (
@@ -520,25 +566,25 @@ def diagnosis_contradicts_grounding(
     for label, value in known_items:
         if (
             label
-            and _near_label_keyword(text, label, _MISSING_WORDS)
             and label not in allowed_missing
+            and _label_reference_near_keyword(text, label, _MISSING_WORDS)
         ):
             return True, f"contradictory_missing_label:{label}"
         if (
             label
-            and _near_label_keyword(text, label, _EXTRA_WORDS)
             and label not in allowed_extra
+            and _label_reference_near_keyword(text, label, _EXTRA_WORDS)
         ):
             return True, f"contradictory_extra_label:{label}"
-        # A concept name is a much stronger semantic signal than a one-letter
-        # option key. Only use reasonably specific text to avoid false positives.
-        if len(value) >= 2:
-            if (
-                _near_keyword(text, value, _MISSING_WORDS)
-                and label not in allowed_missing
+        # Only reasonably specific, non-numeric option text is a reliable semantic
+        # signal. Digits such as "12" merely restate the answer and would otherwise
+        # be misread as "漏选12".
+        if len(value) >= 3 and not _is_number_like(value):
+            if label not in allowed_missing and _near_keyword(
+                text, value, _MISSING_WORDS
             ):
                 return True, f"contradictory_missing_text:{label}"
-            if _near_keyword(text, value, _EXTRA_WORDS) and label not in allowed_extra:
+            if label not in allowed_extra and _near_keyword(text, value, _EXTRA_WORDS):
                 return True, f"contradictory_extra_text:{label}"
 
     # If the server has a fine-grained error target, a diagnosis that talks
@@ -546,7 +592,6 @@ def diagnosis_contradicts_grounding(
     # without words such as "漏选". This catches outputs like "基数排序判断错了"
     # when the only missed statement is actually II（简单选择排序）. Generic
     # explanations that mention no specific component remain allowed.
-    expected_focus = allowed_missing | allowed_extra
     if grounding.get("fine_grained") and expected_focus:
         referenced: set[str] = set()
         for item in grounding.get("component_items") or []:
@@ -556,15 +601,8 @@ def diagnosis_contradicts_grounding(
             value = str(item.get("text") or "").strip()
             if not label:
                 continue
-            label_hit = bool(
-                re.search(
-                    rf"(?<![A-Z0-9]){re.escape(label)}(?![A-Z0-9])",
-                    text,
-                    flags=re.IGNORECASE,
-                )
-            )
-            text_hit = len(value) >= 2 and value in text
-            if label_hit or text_hit:
+            text_hit = len(value) >= 3 and not _is_number_like(value) and value in text
+            if _label_mentioned(text, label) or text_hit:
                 referenced.add(label)
         if referenced and referenced.isdisjoint(expected_focus):
             return True, "diagnosis_focus_mismatch:" + ",".join(sorted(referenced))
