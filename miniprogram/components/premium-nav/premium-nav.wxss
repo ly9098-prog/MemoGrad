@@ -127,8 +127,9 @@
 
 /* Mist variant belongs to the wrong-question analysis surface. */
 .premium-nav-mist { background: #E2F1E8; color: #16241D; }
-.premium-nav-mist .premium-nav-back { width: 44px; height: 44px; margin-right: 0; border: 1rpx solid #CBDFD3; background: #F3FAF6; box-sizing: border-box; }
-.premium-nav-mist .premium-nav-back-image { width: 36rpx; height: 36rpx; }
+.premium-nav-mist .premium-nav-back { position: relative; width: 44px; height: 44px; margin-right: 0; box-sizing: border-box; }
+.premium-nav-mist .premium-nav-back::before { content: ''; position: absolute; width: 34px; height: 34px; border: 1rpx solid #CBDFD3; border-radius: 50%; background: #F3FAF6; box-sizing: border-box; pointer-events: none; }
+.premium-nav-mist .premium-nav-back-image { position: relative; width: 32rpx; height: 32rpx; }
 .premium-nav-mist .premium-nav-title { font-size: 31rpx; font-weight: 600; letter-spacing: 0; }
 .premium-nav-copy.is-stacked { max-width: none; flex-direction: column; align-items: center; gap: 2rpx; transform: translateY(-50%); }
 .premium-nav-copy.is-stacked .premium-nav-title { display: block; max-width: 100%; font-size: max(30rpx, 15px); line-height: 1.25; }
