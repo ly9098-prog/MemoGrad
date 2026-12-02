@@ -180,6 +180,7 @@ def seams(monkeypatch):
             self.session_calls = []
             self.revision_views = {}
             self.latest_ids = {}
+            self.kp_names = {}
             self.error_meta_map = {}
 
         def now(self, value=NOW):
@@ -244,6 +245,11 @@ def seams(monkeypatch):
 
             monkeypatch.setattr(rs, "load_latest_question_revision_ids", latest)
             monkeypatch.setattr(rs, "load_revision_views", views)
+
+            async def kp_names(db, revision_ids):
+                return dict(self.kp_names)
+
+            monkeypatch.setattr(rs, "load_revision_kp_names", kp_names)
             return self
 
         def subjects(self, ids=(1,)):
@@ -836,6 +842,25 @@ async def test_get_today_review_projects_payload_and_filters(monkeypatch, seams)
     assert "review_schedules.subject_id =" in count_sql
     assert "questions_versions" not in count_sql
     assert "limit" in db.sql(1).lower()
+
+
+@pytest.mark.asyncio
+async def test_get_today_review_attaches_revision_knowledge_points(monkeypatch, seams):
+    seams.now().subjects({1}).loaders()
+    sched = schedule()
+    seams.prepare([(sched, revision())])
+    seams.kp_names = {900: ["平衡二叉树", "二叉排序树"]}
+    db = FakeDb(
+        scalar_responses=[1],
+        scalars_responses=[Result(rows=[sched]).scalars()],
+    )
+
+    payload = await rs.get_today_review(db, USER, subject_id=1, limit=7)
+
+    assert payload["questions"][0]["knowledge_points"] == [
+        "平衡二叉树",
+        "二叉排序树",
+    ]
 
 
 # ── get_review_stats ─────────────────────────────────────────────────
