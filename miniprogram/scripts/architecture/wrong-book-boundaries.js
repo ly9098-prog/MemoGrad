@@ -6,7 +6,7 @@ const ROOT = path.resolve(__dirname, '../../..')
 const ts = createRequire(path.join(ROOT, 'admin-frontend/package.json'))('typescript')
 const PAGE = 'miniprogram/subpackages/study/wrong-book/wrong-book.js'
 const DIRECTORY = 'miniprogram/subpackages/study/wrong-book/utils'
-const PAGE_CEILING = 478
+const PAGE_CEILING = 481
 const MODULES = ['wrong-book-value-view.js', 'wrong-book-item-view.js',
   'wrong-book-analysis-view.js', 'wrong-book-view-page-adapter.js', 'wrong-book-request-flow.js',
   'wrong-book-selection-flow.js', 'wrong-book-batch-flow.js', 'wrong-book-batch-undo.js',
@@ -69,6 +69,7 @@ const LIFECYCLE_DELEGATES = {
   "onExportSelected": "onExportSelected() {\nreturn navigationFlow.onExportSelected(this, { getPlatform: () => wx, getApplication: () => getApp() })\n}",
   "onViewExportRecords": "onViewExportRecords() {\nreturn navigationFlow.onViewExportRecords({ getPlatform: () => wx })\n}",
   "goDetail": "goDetail(e) {\nreturn navigationFlow.goDetail(this, e)\n}",
+  "openInsightEvidence": "openInsightEvidence(e) {\nreturn navigationFlow.openInsightEvidence(this, e, { getPlatform: () => wx })\n}",
   "onWorkflowPractice": "onWorkflowPractice(e) {\nreturn workflowPractice.start(this, e, { requestClient: api, getPlatform: () => wx })\n}"
 }
 const AI_STATE_DELEGATES = {
@@ -96,7 +97,7 @@ const AI_REQUEST_DELEGATES = {
   "_fetchAiDiagnosisData": "async _fetchAiDiagnosisData(opts, requestId) {\nreturn aiRequestFlow._fetchAiDiagnosisData(this, opts, requestId, { requestClient: api, timeoutMs: AI_DIAGNOSIS_HTTP_TIMEOUT_MS })\n}",
   "_applyAiDiagnosisResult": "_applyAiDiagnosisResult(diagnosis, hasData) {\nreturn aiRequestFlow._applyAiDiagnosisResult(this, diagnosis, hasData)\n}",
   "_handleAiDiagnosisError": "_handleAiDiagnosisError(e, opts, hasData, requestId) {\nreturn aiRequestFlow._handleAiDiagnosisError(this, e, opts, hasData, requestId, { getPlatform: () => wx })\n}",
-  "toggleAiInsight": "async toggleAiInsight() {\nreturn aiInteraction.toggleAiInsight(this, { getPlatform: () => wx })\n}",
+  "toggleAiInsight": "async toggleAiInsight() {\nreturn aiInteraction.toggleAiInsight(this, { getPlatform: () => wx, requestClient: api })\n}",
   "refreshAiDiagnosis": "refreshAiDiagnosis() {\nreturn aiInteraction.refreshAiDiagnosis(this, { getPlatform: () => wx })\n}",
   "onAiFeedback": "async onAiFeedback() {\nreturn aiInteraction.onAiFeedback(this, { requestClient: api, getPlatform: () => wx })\n}"
 }

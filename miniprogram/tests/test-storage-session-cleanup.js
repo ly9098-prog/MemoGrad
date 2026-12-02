@@ -27,6 +27,8 @@ const cleared = [
   'review_today_draft_v1:8:2026-10-23',
   'lastPracticeResult',
   'correct_detail_nav',
+  'wrong_book_ai_diagnosis_v1_8',
+  'wrong_book_ai_diagnosis_v2_8',
   'guest_trial_draft_v1',
   'guestPracticeResult',
   'reader_sequence',

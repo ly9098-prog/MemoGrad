@@ -181,7 +181,7 @@ test('manual generation displays immediate content then applies the AI result wi
   const f = fixture(), completion = deferred()
   const local = { summary: '即时洞察', generated: false, status: 'pending', learning_suggestions: ['先复盘错题'] }
   const final = { summary: '完整洞察', generated: true, status: 'ready', learning_suggestions: ['练习链表'] }
-  f.api.get = async () => local
+  f.api.get = async url => url === '/stats/ai-diagnosis/access' ? { allowed: true } : local
   f.page._pollAiDiagnosis = () => completion.promise
   f.page.data.stats = { total: 2 }
   const immediate = await f.page.ensureAiDiagnosis({ force: true })
@@ -338,7 +338,7 @@ test('AI error handling logs before guards, preserves old data and only force+ha
   }
 })
 
-test('insight toggle collapse precedes busy guard and available data opens without a request', async () => {
+test('insight toggle collapse precedes access check and available data opens without generation', async () => {
   const f = fixture()
   f.page.data.aiInsightExpanded = true; f.page.data.aiDiagnosisLoading = true
   await f.page.toggleAiInsight(); assert.equal(f.page.data.aiInsightExpanded, false)
@@ -355,7 +355,9 @@ test('insight generation releases loading and ignores late results after leaving
     const f = fixture(), request = deferred(), error = Error('analysis')
     f.page.ensureAiDiagnosis = function (opts) { assert.equal(this, f.page); assert.deepEqual(plain(opts), { force: false }); return request.promise }
     const work = f.page.toggleAiInsight()
-    assert.equal(f.calls[1][0], 'loading')
+    await flush()
+    assert.equal(f.calls[0][0], 'getApi')
+    assert.equal(f.calls[2][0], 'loading')
     assert.equal(f.page.data.aiInsightExpanded, true)
     const patchCount = f.calls.filter(c => c[0] === 'setData').length
     f.context.wx.hideLoading = () => f.calls.push(['lateHide'])
@@ -375,6 +377,7 @@ test('insight settings open before initial generation and late completion preser
   const f = fixture(), request = deferred()
   f.page.ensureAiDiagnosis = () => request.promise
   const work = f.page.toggleAiInsight()
+  await flush()
   assert.equal(f.page.data.aiInsightExpanded, true)
   await f.page.toggleAiInsight()
   assert.equal(f.page.data.aiInsightExpanded, false)

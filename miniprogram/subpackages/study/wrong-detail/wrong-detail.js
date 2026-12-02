@@ -207,6 +207,7 @@ _teacherCacheKeyForWrong(wq, diagnosis, action) {
 return teacherInteraction._teacherCacheKeyForWrong(wq, diagnosis, action)
 },
   async run408TeacherAction(e) {
+    if (this.data.insightPreview) return
     return this._teacherActionController().run(e)
   },
   _teacherActionController() {

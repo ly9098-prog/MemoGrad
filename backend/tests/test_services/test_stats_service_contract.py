@@ -29,33 +29,9 @@ from app.models.review_scheduler import ReviewSchedule
 from app.models.user import User
 from app.models.wrong_question import WrongQuestion
 from app.services import stats_service
-from app.services.stats_ai_projection import build_ai_diagnosis_response
 
 TODAY = date(2026, 10, 22)
 NOW = datetime(2026, 10, 22, 10, 0, 0)
-
-
-@pytest.mark.parametrize("parsed", [{}, {"weak_points": [None]}, {"learning_suggestions": [7, " "]}])
-def test_ai_diagnosis_projection_rejects_empty_normalized_content(parsed):
-    assert build_ai_diagnosis_response(parsed, 2) is None
-
-
-def test_ai_diagnosis_projection_normalizes_and_bounds_provider_content():
-    result = build_ai_diagnosis_response(
-        {
-            "weak_points": [{"knowledge_point": " 链表 ", "accuracy": 25}] * 8,
-            "strong_points": [{"knowledge_point": "树", "accuracy": 110}] * 6,
-            "learning_suggestions": [None, " "] + ["x" * 300] * 8,
-        },
-        2,
-    )
-    assert result == {
-        "weak_points": [{"knowledge_point": "链表", "accuracy": 0.25, "suggestion": ""}] * 5,
-        "strong_points": [{"knowledge_point": "树", "accuracy": 1.0, "suggestion": ""}] * 3,
-        "learning_suggestions": ["x" * 240] * 5,
-        "summary": "基于最近60天2个科目的真实错题数据进行AI诊断。",
-        "generated": True,
-    }
 
 
 async def _make_database(tmp_path):
@@ -473,8 +449,9 @@ class TestAiDiagnosisContract:
             chat = AsyncMock(
                 return_value={
                     "content": (
-                        '{"weak_points":[{"knowledge_point":"链表","accuracy":0.2}],'
-                        '"strong_points":[],"learning_suggestions":["复盘链表"]}'
+                        '{"findings":[{"topic_id":"subject:2","evidence_ids":["e1"],'
+                        '"hypothesis":"先验证关键判断","action":"遮住答案复盘代表题",'
+                        '"self_check":"独立解释各个选项"}]}'
                     )
                 }
             )
@@ -490,8 +467,10 @@ class TestAiDiagnosisContract:
                 result = await stats_service.get_ai_diagnosis(db, user_id=1)
 
             assert result["generated"] is True
-            assert result["weak_points"][0]["knowledge_point"] == "链表"
-            assert result["learning_suggestions"] == ["复盘链表"]
+            assert (
+                result["weak_points"][0]["knowledge_point"] == "数据结构（知识点待补）"
+            )
+            assert "遮住答案复盘代表题" in result["weak_points"][0]["suggestion"]
             assert (
                 chat.await_args.kwargs["timeout"]
                 == stats_service._SYNC_AI_PROVIDER_TIMEOUT_SEC
@@ -505,7 +484,8 @@ class TestAiDiagnosisContract:
             async with session_factory() as db:
                 fallback = await stats_service.get_ai_diagnosis(db, user_id=1)
             assert fallback["generated"] is False
-            assert fallback["summary"] == "已根据最近 60 天错题数据生成即时洞察。"
+            assert fallback["source"] == "rules"
+            assert fallback["reason"] == "provider_unavailable"
         finally:
             await engine.dispose()
 
@@ -544,7 +524,8 @@ class TestAiDiagnosisContract:
                 result = await stats_service.get_ai_diagnosis(db, user_id=1)
 
             assert result["generated"] is False
-            assert result["summary"] == "已根据最近 60 天错题数据生成即时洞察。"
+            assert result["source"] == "rules"
+            assert result["reason"] == "provider_unavailable"
         finally:
             await engine.dispose()
 

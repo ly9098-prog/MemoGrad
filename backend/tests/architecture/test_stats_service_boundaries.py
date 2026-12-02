@@ -132,7 +132,7 @@ def ownership_violations(source: str) -> list[str]:
     else:
         text = ast.unparse(diagnosis)
         for fragment in (
-            "load_ai_diagnosis_subject_rows",
+            "load_diagnosis_evidence",
             "_load_ai_diagnosis_runtime",
             "_call_ai_diagnosis_provider",
             "_parse_ai_diagnosis_or_local",
@@ -188,7 +188,21 @@ def test_stats_ai_billing_stays_within_new_module_budget():
 
 
 def test_statistics_query_and_projection_modules_stay_small_and_pure():
-    for path in (QUERY, GROWTH, RECOMMENDATION):
+    for path in (
+        QUERY,
+        GROWTH,
+        RECOMMENDATION,
+        *(
+            APP / "services" / name
+            for name in (
+                    "stats_diagnosis_queries.py",
+                    "stats_diagnosis_history.py",
+                    "stats_diagnosis_question.py",
+                "stats_diagnosis_evidence.py",
+                "stats_diagnosis_projection.py",
+            )
+        ),
+    ):
         source = path.read_text(encoding="utf-8")
         assert budget_violations(source, NEW_MODULE_CEILING) == []
     assert purity_violations(GROWTH.read_text(encoding="utf-8")) == []
@@ -236,9 +250,9 @@ def test_budget_gate_rejects_injected_long_function():
             "lost _dashboard_growth",
         ),
         (
-            "load_ai_diagnosis_subject_rows(",
+            "load_diagnosis_evidence(",
             "load_practice_totals(",
-            "AI diagnosis entry lost load_ai_diagnosis_subject_rows",
+            "AI diagnosis entry lost load_diagnosis_evidence",
         ),
         (
             "_parse_dashboard_ai_response(",

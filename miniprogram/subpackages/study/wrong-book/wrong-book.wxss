@@ -63,11 +63,15 @@ button:focus-visible{outline:2px solid #1F5E43;outline-offset:2px}
 .insight-weak-row{display:flex;align-items:flex-start;gap:12rpx;margin-top:16rpx}
 .insight-weak-index{display:flex;align-items:center;justify-content:center;flex:0 0 32rpx;width:32rpx;height:32rpx;border-radius:8rpx;background:#DDEDE3;color:#1F5E43;font-size:20rpx}
 .insight-weak-content{flex:1;min-width:0}
-.insight-weak-head{display:flex;align-items:baseline;justify-content:space-between;gap:12rpx}
+.insight-weak-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:12rpx}
 .insight-weak-name{font-size:25rpx;font-weight:500;color:#243B2F}
 .insight-weak-score{flex-shrink:0;color:#60786A;font-size:22rpx}
 .insight-weak-suggestion,.insight-suggestion-text{display:block;color:#4E6659;font-size:24rpx;line-height:1.6;overflow-wrap:anywhere}
-.insight-weak-suggestion{margin-top:6rpx}
+.insight-weak-suggestion{margin-top:6rpx;white-space:pre-line}
+.insight-weak-subject,.insight-evidence-fact,.insight-limitation{display:block;color:#60786A;font-size:22rpx;line-height:1.6}
+.insight-evidence{margin-top:16rpx;padding-top:12rpx;border-top:1rpx solid #DAE5DE}
+.insight-card button.insight-evidence-action{display:flex;align-items:center;justify-content:center;min-height:44px;margin:10rpx 0 0;padding:0 20rpx;color:#285B44;background:#E8F0EA;font-size:max(24rpx,12px)}
+.insight-limitation{margin-top:16rpx}
 .insight-suggestion-row{display:flex;align-items:flex-start;gap:12rpx;margin-top:12rpx}
 .insight-suggestion-dot{flex:0 0 6rpx;width:6rpx;height:6rpx;margin-top:16rpx;border-radius:50%;background:#2E8B57}
 .insight-detail-empty,.insight-detail-error{padding:16rpx;border-radius:16rpx;background:#FFF;color:#4E6659;font-size:24rpx;line-height:1.6}

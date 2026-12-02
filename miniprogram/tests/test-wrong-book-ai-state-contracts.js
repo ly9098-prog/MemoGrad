@@ -97,13 +97,75 @@ test('AI detail projection keeps three-item limits, percentage precedence and ex
   })
   assert.deepEqual(plain(projected), {
     aiInsightWeakPoints: [
-      { name: 'a', accuracyPercent: 120, suggestion: '' },
-      { name: '待识别薄弱点', accuracyPercent: 0, suggestion: '' },
-      { name: 'c', accuracyPercent: 100, suggestion: '' },
+      { name: 'a', topicId: '', subject: '', totalWrong: null, mastered: null, evidence: [], accuracyPercent: 120, suggestion: '' },
+      { name: '待识别薄弱点', topicId: '', subject: '', totalWrong: null, mastered: null, evidence: [], accuracyPercent: 0, suggestion: '' },
+      { name: 'c', topicId: '', subject: '', totalWrong: null, mastered: null, evidence: [], accuracyPercent: 100, suggestion: '' },
     ],
     aiInsightSuggestions: ['a', 'b', 'c'], aiInsightHasDetails: true,
   })
   assert.equal(f.page._buildAiInsightDetails(null).aiInsightHasDetails, false)
+})
+
+test('evidence insights retain authoritative counts and only valid representative links', () => {
+  const f = fixture(), raw = { generated: true, source: 'llm', sampled_questions: 2,
+    weak_points: [{ topic_id: 'kp:7', knowledge_point: '链表', subject: '数据结构',
+      accuracy: 0.25, total_wrong: 4, mastered: 1, suggestion: '遮住答案画出链表',
+      evidence: [{ wrong_question_id: 12, question_version_id: 31, recorded_failures: 2, review_attempts: 9, due: true },
+        { wrong_question_id: -3 }, { wrong_question_id: 'bad' }] }] }
+  const normalized = f.page._normalizeAiDiagnosis(raw)
+  const point = f.page._buildAiInsightDetails(normalized).aiInsightWeakPoints[0]
+  assert.equal(normalized.source, 'llm')
+  assert.equal(point.totalWrong, 4); assert.equal(point.mastered, 1)
+  assert.equal(point.subject, '数据结构'); assert.equal(point.topicId, 'kp:7')
+  assert.deepEqual(plain(point.evidence), [
+    { id: 12, versionId: 31, label: '近60天判错 2 次 · 复习 9 次', state: '到期未掌握' },
+  ])
+  assert.equal(raw.weak_points[0].evidence.length, 3)
+})
+
+test('representative question opens independently in blind mode and reports mutations', () => {
+  const { openInsightEvidence } = require('../subpackages/study/wrong-book/utils/wrong-book-navigation-flow')
+  let options
+  const page = { _alive: true, data: { aiInsightWeakPoints: [{ evidence: [{ id: 12, versionId: 31 }] }] },
+    setData(patch) { Object.assign(this.data, patch) } }
+  const platform = { navigateTo(value) { options = value }, showToast() {} }
+  const open = id => openInsightEvidence(page, { currentTarget: { dataset: { id } } }, { getPlatform: () => platform })
+  open(99); assert.equal(options, undefined)
+  open(12); assert.equal(options.url, '/subpackages/study/wrong-detail/wrong-detail?id=12&source=ai-insight&question_version_id=31&mode=blind')
+  assert.equal(page.data.detailOpening, true)
+  options.events.wrongBookChanged(); assert.equal(page._detailChangedSinceLoad, true)
+  options.complete(); assert.equal(page.data.detailOpening, false)
+  options = undefined; page._alive = false; open(12); assert.equal(options, undefined)
+})
+
+test('new evidence cache never restores aggregate-only v1 data and expires in ten minutes', () => {
+  const cache = require('../subpackages/study/utils/ai-diagnosis-cache')
+  assert.equal(cache.buildCacheKey(17), 'wrong_book_ai_diagnosis_v2_17')
+  assert.equal(cache.CACHE_TTL, 600000)
+  assert.equal(cache.isExpired(Date.now() - 600001, { generated: true }), true)
+  assert.equal(cache.isExpired(Date.now(), { generated: true }), false)
+})
+
+test('opening cached insights checks exam access before exposing details', async () => {
+  const { toggleAiInsight } = require('../subpackages/study/wrong-book/utils/wrong-book-ai-interaction')
+  const page = { _alive: true, _aiDiagnosisRequestId: 1,
+    data: { aiDiagnosis: { summary: 'cached answer' }, aiInsightExpanded: false },
+    setData(patch) { Object.assign(this.data, patch) } }
+  let checks = 0
+  const deps = { requestClient: { async get(url) { checks++; assert.equal(url, '/stats/ai-diagnosis/access'); return { allowed: false } } },
+    getPlatform: () => ({ showToast() {} }) }
+  await toggleAiInsight(page, deps)
+  assert.equal(checks, 1); assert.equal(page.data.aiInsightExpanded, false)
+  assert.equal(page.data.aiDiagnosis, null)
+  assert.deepEqual(page.data.aiInsightWeakPoints, [])
+  page.data.aiDiagnosis = { summary: 'safe after exam' }
+  deps.requestClient.get = async () => ({ allowed: true })
+  await toggleAiInsight(page, deps)
+  assert.equal(page.data.aiInsightExpanded, true)
+  page.data.aiInsightExpanded = false
+  deps.requestClient.get = async () => { throw new Error('offline') }
+  await toggleAiInsight(page, deps)
+  assert.equal(page.data.aiInsightExpanded, false)
 })
 
 test('legacy cached subject codes are localized throughout visible insight copy', () => {

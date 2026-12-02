@@ -64,7 +64,7 @@ test('facade exports keep their names and order', () => {
   })
   assert.deepEqual(storage.PROTECTED_KEYS, ['privacy_acceptance'])
   assert.deepEqual(storage.SESSION_DYNAMIC_KEY_PREFIXES, [
-    'ai_', 'aiCache', 'ai_diagnosis', 'practice_pending_submission_v1:',
+    'ai_', 'aiCache', 'ai_diagnosis', 'wrong_book_ai_diagnosis', 'practice_pending_submission_v1:',
     'exam_attempt_pending_v1:', 'exam_attempt_pending_v2:', 'exam_attempt_pending_v3:',
     'review_today_draft_v1:',
     'practice_resume_v1:', 'study_active_v1:',

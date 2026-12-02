@@ -10,35 +10,29 @@ from datetime import timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.prompts_learning import WRONG_BOOK_INSIGHT_VERSION
 from app.core.background_tasks import create_background_task
 from app.core.cache import CacheUnavailableError, cache
 from app.core.database import async_session
-from app.core.time_utils import shanghai_today
-from app.services import stats_query_service, stats_service
+from app.core.time_utils import shanghai_today, utcnow
+from app.services import stats_service
 from app.services.learning_time_projection import date_utc_range
 from app.services.stats_ai_billing import lock_active_user
-from app.services.stats_ai_projection import (
-    build_knowledge_point_stats,
-    build_local_ai_diagnosis,
-)
+from app.services.stats_diagnosis_evidence import load_diagnosis_evidence
+from app.services.stats_diagnosis_projection import build_local_diagnosis
 
 logger = logging.getLogger(__name__)
 JOB_TIMEOUT = 65
 LEASE_TTL = 90
 PUBLISH_TIMEOUT = 12
-RESULT_KEY_PREFIX = "ai_diagnosis_job:v1"
+RESULT_KEY_PREFIX = f"ai_diagnosis_job:{WRONG_BOOK_INSIGHT_VERSION}"
 LEASE_KEY_PREFIX = "ai_diagnosis_job_lease:v1"
 
 
 async def _snapshot(db: AsyncSession, user_id: int) -> dict:
     since = date_utc_range(shanghai_today() - timedelta(days=60))[0]
-    rows = await stats_query_service.load_ai_diagnosis_subject_rows(db, user_id, since)
-    totals = await stats_query_service.load_practice_totals(db, user_id)
-    return build_local_ai_diagnosis(
-        knowledge_point_stats=build_knowledge_point_stats(rows),
-        subject_count=len(rows),
-        total_questions=int(totals[0] or 0),
-    )
+    evidence = await load_diagnosis_evidence(db, user_id, since, utcnow())
+    return build_local_diagnosis(evidence)
 
 
 def _current_data(entry: dict) -> dict:

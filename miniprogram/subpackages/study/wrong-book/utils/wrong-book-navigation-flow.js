@@ -122,4 +122,19 @@ function goDetail(pageContext, e) {
 pageContext._navigateToDetail(e.currentTarget.dataset.id)
 }
 
-module.exports = { _checkExportCapability, goBack, _navigateToDetail, onExportSelected, onViewExportRecords, goDetail }
+function openInsightEvidence(page, event, { getPlatform }) {
+const id = Number(event.currentTarget.dataset.id)
+if (!page._alive || page._destroyed || page.data.batchMode || page.data.detailOpening) return
+const points = page.data.aiInsightWeakPoints || []
+const evidence = points.flatMap(point => point.evidence || []).find(item => item.id === id)
+if (!Number.isSafeInteger(id) || id <= 0 || !evidence || !Number.isSafeInteger(evidence.versionId) || evidence.versionId <= 0) return
+page.setData({ detailOpening: true })
+getPlatform().navigateTo({
+url: `/subpackages/study/wrong-detail/wrong-detail?id=${id}&source=ai-insight&question_version_id=${evidence.versionId}&mode=blind`,
+events: { wrongBookChanged() { page._detailChangedSinceLoad = true } },
+fail() { getPlatform().showToast({ title: '打开代表题失败，请重试', icon: 'none' }) },
+complete() { if (!page._destroyed) page.setData({ detailOpening: false }) },
+})
+}
+
+module.exports = { _checkExportCapability, goBack, _navigateToDetail, onExportSelected, onViewExportRecords, goDetail, openInsightEvidence }

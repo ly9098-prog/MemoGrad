@@ -61,7 +61,7 @@ pageContext._aiDiagnosisResumePending = !!(pageContext.data.aiDiagnosisLoading |
 pageContext._aiDiagnosisRequestId++
 pageContext._aiDiagnosisPromise = null
 pageContext._aiDiagnosisPollPromise = null
-pageContext.setData({ aiDiagnosisLoading: false, aiDiagnosisRefreshing: false, detailOpening: false })
+pageContext.setData({ aiDiagnosisLoading: false, aiDiagnosisRefreshing: false, detailOpening: false, aiInsightExpanded: false })
 pageContext._clearBatchCapsuleIdleTimer()
 }
 

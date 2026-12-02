@@ -16,7 +16,6 @@ from app.models.admin import QuestionVersion, QuestionVersionKnowledgePoint, Sub
 from app.models.answer_behavior import AnswerBehavior
 from app.models.knowledge_point import KnowledgePoint
 from app.models.practice_record import PracticeRecord
-from app.models.question import Question
 from app.models.review_scheduler import ReviewSchedule
 from app.models.syllabus import SyllabusKnowledgePoint
 from app.models.wrong_question import WrongQuestion
@@ -275,26 +274,5 @@ async def load_top_forgotten_topic_rows(db: AsyncSession, user_id: int):
             func.count(func.distinct(WrongQuestion.id)).desc(), KnowledgePoint.id.asc()
         )
         .limit(8)
-    )
-    return result.all()
-
-
-async def load_ai_diagnosis_subject_rows(
-    db: AsyncSession, user_id: int, since: datetime
-):
-    result = await db.execute(
-        select(
-            Subject.code,
-            Subject.name,
-            func.count(WrongQuestion.id),
-            func.coalesce(func.sum(case((WrongQuestion.mastered, 1), else_=0)), 0),
-        )
-        .join(Question, WrongQuestion.question_id == Question.id)
-        .join(Subject, Question.subject_id == Subject.id)
-        .where(
-            WrongQuestion.user_id == user_id,
-            WrongQuestion.created_at >= since,
-        )
-        .group_by(Subject.id, Subject.code, Subject.name)
     )
     return result.all()

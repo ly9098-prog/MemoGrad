@@ -3,6 +3,28 @@ const { test } = require('node:test')
 const { fixture, plain } = require('./helpers/wrong-detail-navigation-fixture')
 const loadFlow = require('../subpackages/study/wrong-detail/utils/wrong-detail-load-flow')
 
+test('insight preview never submits paid teacher actions', async () => {
+  const f = fixture()
+  f.page.data.insightPreview = true
+  f.api.post = () => { throw new Error('insight preview must not purchase teacher analysis') }
+  f.page._teacherActionController = () => { throw new Error('must not enter controller') }
+  await f.page.run408TeacherAction({ currentTarget: { dataset: { action: 'explain_correct' } } })
+})
+
+test('insight preview requests its exact evidence revision and rejects a changed identity or revision', async () => {
+  const page = { _insightVersionId: 31, data: { questionPreview: true } }, calls = []
+  const api = { async get(url, params) {
+    calls.push([url, params]); return { id: 12, question_id: 10, question_version_id: 31, answer: 'A' }
+  } }
+  const question = await loadFlow.fetchDetail(page, 12, api)
+  assert.equal(question.answer, 'A')
+  assert.deepEqual(calls, [['/stats/ai-diagnosis/evidence/12', { question_version_id: 31 }]])
+  for (const data of [{ id: 12, question_version_id: 32 }, { id: 99, question_version_id: 31 }, null]) {
+    api.get = async () => data
+    await assert.rejects(loadFlow.fetchDetail(page, 12, api), /Insight evidence changed/)
+  }
+})
+
 function preview({ guest = false, items = [{ id: 20, status: 'correct', question_version_id: 200, wrong_answer: 'A' },
   { id: 24, status: 'correct', question_version_id: 204, wrong_answer: ['B', 'D'] }] } = {}) {
   const f = fixture(), reads = [], options = { id: '24', source: 'practice-result-correct' }

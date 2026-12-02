@@ -203,3 +203,4 @@ button:focus-visible{outline:2px solid #1D4B37;outline-offset:2px}
 .blind-status-dot{width:10rpx;height:10rpx;border-radius:50%;background:#9EAE7B}
 .blind-status-dot.is-mastered{background:#278457}
 .page .blind-detail-actions .blind-more-action{width:44px;flex-shrink:0}
+.insight-preview .blind-detail-actions{display:none}

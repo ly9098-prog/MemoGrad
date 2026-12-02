@@ -393,17 +393,23 @@ async def test_registry_shutdown_cancels_the_job_before_resources_close(
 
 
 @pytest.mark.asyncio
-async def test_http_background_to_ready_lifecycle_uses_one_provider_task(harness):
+async def test_http_background_to_ready_lifecycle_uses_one_provider_task(
+    harness, monkeypatch
+):
     from types import SimpleNamespace
 
     from fastapi import FastAPI
     from httpx import ASGITransport, AsyncClient
 
+    from app.api.v1 import stats as stats_api
     from app.api.v1.stats import router
     from app.core.database import get_db
     from app.core.security import get_current_user
 
     _, tasks, _, provider = harness
+    monkeypatch.setattr(
+        stats_api, "diagnosis_access_blocked", AsyncMock(return_value=False)
+    )
     gate = asyncio.Event()
 
     async def slow(*args):
@@ -415,12 +421,16 @@ async def test_http_background_to_ready_lifecycle_uses_one_provider_task(harness
     app.include_router(router)
     app.dependency_overrides[get_db] = lambda: object()
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=17)
-    async with AsyncClient(transport=ASGITransport(app), base_url="http://test") as client:
+    async with AsyncClient(
+        transport=ASGITransport(app), base_url="http://test"
+    ) as client:
         initial = await client.get("/api/v1/stats/ai-diagnosis?background=true")
         assert initial.status_code == 200
         assert initial.json()["summary"] == "即时分析"
         assert initial.json()["status"] == "pending"
-        duplicate = await client.get("/api/v1/stats/ai-diagnosis?background=true&refresh=true")
+        duplicate = await client.get(
+            "/api/v1/stats/ai-diagnosis?background=true&refresh=true"
+        )
         assert duplicate.json()["status"] == "pending"
         assert len(tasks) == 1
         gate.set()
