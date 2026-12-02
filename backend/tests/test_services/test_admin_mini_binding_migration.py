@@ -4,10 +4,16 @@ import subprocess
 import sys
 from pathlib import Path
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+
 BACKEND = Path(__file__).resolve().parents[2]
 
 
 def test_request_migration_preserves_accounts_identities_and_associations(tmp_path):
+    config = Config(str(BACKEND / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND / "alembic"))
+    expected_heads = set(ScriptDirectory.from_config(config).get_heads())
     path = tmp_path / "binding-migration.db"
     env = {
         **os.environ,
@@ -49,9 +55,9 @@ def test_request_migration_preserves_accounts_identities_and_associations(tmp_pa
         )
     migrate("upgrade", "head")
     with sqlite3.connect(path) as db:
-        assert db.execute("SELECT version_num FROM alembic_version").fetchall() == [
-            ("v33_detached_wechat",)
-        ]
+        assert {
+            row[0] for row in db.execute("SELECT version_num FROM alembic_version")
+        } == expected_heads
         assert db.execute(
             "SELECT name FROM sqlite_master WHERE name='admin_mini_binding_requests'"
         ).fetchone()
@@ -61,6 +67,9 @@ def test_request_migration_preserves_accounts_identities_and_associations(tmp_pa
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
     migrate("downgrade", "v29_wechat_union_binding")
     with sqlite3.connect(path) as db:
+        assert db.execute("SELECT version_num FROM alembic_version").fetchall() == [
+            ("v29_wechat_union_binding",)
+        ]
         assert (
             db.execute(
                 "SELECT name FROM sqlite_master WHERE name='admin_mini_binding_requests'"
@@ -86,3 +95,8 @@ def test_request_migration_preserves_accounts_identities_and_associations(tmp_pa
             "SELECT unionid FROM user_wechat_union_bindings"
         ).fetchall() == [("union",)]
     migrate("upgrade", "head")
+    with sqlite3.connect(path) as db:
+        assert {
+            row[0] for row in db.execute("SELECT version_num FROM alembic_version")
+        } == expected_heads
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
