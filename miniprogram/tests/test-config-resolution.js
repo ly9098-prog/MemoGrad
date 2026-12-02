@@ -16,7 +16,8 @@ global.wx = {
   getAccountInfoSync: () => ({
     miniProgram: { envVersion: 'release' },
   }),
-  getSystemInfoSync: () => ({ platform: 'devtools' }),
+  getDeviceInfo: () => ({ platform: 'devtools' }),
+  getSystemInfoSync: () => { throw new Error('deprecated API must not be called') },
 }
 
 // Re-require fresh config for each test group
@@ -151,7 +152,7 @@ var config
 
 // Any environment resolves through the runtime selector after the secure default.
 global.wx.getAccountInfoSync = () => ({ miniProgram: { envVersion: 'release' } })
-global.wx.getSystemInfoSync = () => ({ platform: 'ios' })
+global.wx.getDeviceInfo = () => ({ platform: 'ios' })
 config = freshConfig()
 assertEqual(config.DEV, false, 'release → DEV=false')
 assertEqual(config.BASE_URL, 'https://api.xzshub.top/api/v1', 'release → HTTPS release URL')
@@ -163,7 +164,7 @@ assertEqual(config.DEV, false, 'trial → DEV=false')
 assertEqual(config.BASE_URL, 'https://api.xzshub.top/api/v1', 'trial → HTTPS trial URL')
 
 global.wx.getAccountInfoSync = () => ({ miniProgram: { envVersion: 'develop' } })
-global.wx.getSystemInfoSync = () => ({ platform: 'devtools' })
+global.wx.getDeviceInfo = () => ({ platform: 'devtools' })
 config = freshConfig()
 assertEqual(config.DEV, false, 'devtools without opt-in → DEV=false')
 assertEqual(config.BASE_URL, 'https://api.xzshub.top/api/v1', 'devtools without opt-in → HTTPS release URL')
@@ -174,6 +175,31 @@ global.wx.getAccountInfoSync = () => {
 config = freshConfig()
 assertEqual(config.DEV, false, 'account info failure → DEV=false')
 assertEqual(config.BASE_URL, 'https://api.xzshub.top/api/v1', 'account info failure → HTTPS release URL')
+
+// Older runtimes without the new API must fail closed without calling the deprecated API.
+global.wx.getAccountInfoSync = () => ({ miniProgram: { envVersion: 'trial' } })
+delete global.wx.getDeviceInfo
+config = freshConfig()
+assertEqual(config.ENV, 'trial', 'missing device API preserves trial environment')
+assertEqual(config.DEV, false, 'missing device API never enables localhost')
+
+global.wx.getDeviceInfo = () => { throw new Error('device info unavailable') }
+config = freshConfig()
+assertEqual(config.ENV, 'release', 'device API failure uses secure release default')
+
+// Exercise the actual module with local opt-in to verify platform comes from getDeviceInfo.
+const fs = require('node:fs')
+const vm = require('node:vm')
+const source = fs.readFileSync(require.resolve('../config'), 'utf8').replace('const LOCAL_DEBUG = false', 'const LOCAL_DEBUG = true')
+for (const platform of ['devtools', 'ios', undefined]) {
+  const module = { exports: {} }
+  vm.runInNewContext(source, { module, wx: {
+    getAccountInfoSync: () => ({ miniProgram: { envVersion: 'develop' } }),
+    getDeviceInfo: () => ({ platform }),
+    getSystemInfoSync: () => { throw new Error('deprecated API must not be called') },
+  } })
+  assertEqual(module.exports.ENV, platform === 'devtools' ? 'local' : 'release', 'local opt-in uses new device platform: ' + platform)
+}
 
 // ══════════════════════════════════════════════
 // Results

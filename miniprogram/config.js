@@ -34,10 +34,10 @@ function resolveRuntimeConfig({ envVersion, platform, localDebug }) {
 var runtimeEnv = 'release'
 try {
   const info = wx.getAccountInfoSync()
-  const system = typeof wx.getSystemInfoSync === 'function' ? wx.getSystemInfoSync() : {}
+  const device = typeof wx.getDeviceInfo === 'function' ? wx.getDeviceInfo() : {}
   runtimeEnv = resolveRuntimeConfig({
     envVersion: info.miniProgram.envVersion,
-    platform: system.platform,
+    platform: device.platform,
     localDebug: LOCAL_DEBUG,
   })
 } catch (_e) {
