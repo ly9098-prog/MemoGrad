@@ -8,7 +8,7 @@ Security fixes prioritize the `main` branch and the latest stable release. Backp
 
 ## 私密报告漏洞
 
-请通过本仓库的 [Report a vulnerability](https://github.com/ly9098-prog/postgraduate-exam-AI/security/advisories/new) 提交私密报告。维护者需先启用 GitHub Private vulnerability reporting，该入口才可用。
+请通过本仓库的 [Report a vulnerability](https://github.com/ly9098-prog/MemoGrad/security/advisories/new) 提交私密报告。维护者需先启用 GitHub Private vulnerability reporting，该入口才可用。
 
 如果入口不可用，请在公开 Issue 中仅请求开启私密报告渠道，不要附上漏洞细节、利用代码、凭据或用户数据。待私密渠道可用后再提交完整报告。
 

@@ -1,18 +1,18 @@
 <h1 align="center">MemoGrad</h1>
 
-<p align="center"><strong>An intelligent practice and study platform for the CS 408 exam</strong></p>
+<p align="center"><strong>An open-source, self-hostable practice and study platform built for the CS 408 exam</strong></p>
 
 <p align="center">
-  Practice, mistake review, spaced repetition, and learning insights in one place.<br />
-  WeChat Mini Program · Web · Admin · Docker Compose
+  Built-in 2009–2026 exam questions and companion practice, connected through a full loop of practice, mistakes, spaced review, formula recall, and AI explanations.<br />
+  WeChat Mini Program · Web Learner · Admin Console · FastAPI · Docker Compose
 </p>
 
 <p align="center">
-  <img src="assets/qr_code.jpg" alt="MemoGrad Mini Program QR code" width="150" />
-</p>
-
-<p align="center">
-  <sub>Scan to open the Mini Program</sub>
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#preview">Preview</a> ·
+  <a href="#question-bank">Question Bank</a> ·
+  <a href="./README.en-US.md">English</a> /
+  <a href="./README.md">简体中文</a>
 </p>
 
 <p align="center">
@@ -22,144 +22,146 @@
   <a href="https://github.com/ly9098-prog/MemoGrad"><img src="https://img.shields.io/badge/GitHub-MemoGrad-181717?logo=github&logoColor=white" alt="GitHub" /></a>
 </p>
 
-<p align="center">
-  <a href="./README.md">简体中文</a>
-  <span>·</span>
-  <a href="./README.en-US.md">English</a>
-</p>
-
 <a id="contents"></a>
 ## Contents
 
-- [Why MemoGrad](#why-memograd)
-- [Preview](#preview)
+- [Preview & Try It](#preview)
 - [Features](#features)
-- [Architecture](#architecture)
-- [Tech Stack](#tech-stack)
+- [Architecture & Tech Stack](#architecture)
 - [Repository Layout](#repository-layout)
 - [Quick Start](#quick-start)
+- [Question Bank & Data](#question-bank)
 - [Configuration](#configuration)
-- [API Overview](#api-overview)
-- [Data and Migrations](#data-and-migrations)
-- [Testing and CI](#testing-and-ci)
-- [Deployment](#deployment)
-- [Security](#security)
-- [FAQ](#faq)
-- [Docs and License](#docs-and-license)
-
-## Why MemoGrad
-
-- **408-first content.** Includes 2009–2026 past-exam multiple-choice questions and companion practice sets across data structures, computer organization, operating systems, and computer networks.
-- **Four surfaces, one study account.** The WeChat Mini Program handles study on the go and the 408 exam flow, the Web app covers the dashboard, practice, mistakes, and knowledge browsing, the Admin console governs content, and FastAPI provides the shared API.
-- **A real learning loop.** Practice, mistakes, spaced review, mastery state, weak knowledge points, study reports, and the next practice session are connected rather than presented as separate features.
-- **Governed content, self-hosted deployment.** Question versions, human review, OCR/AI ingestion, formula cards, knowledge graphs, RBAC, audit, and async jobs are already part of the system. PostgreSQL + pgvector, Redis, Nginx, and Docker Compose make it deployable on your own infrastructure.
+- [API & Database](#api-and-database)
+- [Testing & CI](#testing-and-ci)
+- [Deployment & Security](#deployment)
+- [Roadmap & Contributing](#roadmap-and-contributing)
+- [Docs & License](#docs-and-license)
 
 <a id="preview"></a>
-## Preview
+## Preview & Try It
 
 <p align="center">
-  <img src="assets/miniprogram-preview.webp" alt="MemoGrad Mini Program preview: learning home, 408 practice question, choice-paper library, and practice report" width="100%" />
+  <img src="assets/miniprogram-preview.webp" alt="MemoGrad Mini Program preview: learning home, 408 practice question, multiple-choice paper library, and practice results" width="100%" />
 </p>
 
 <p align="center">
-  <sub>WeChat Mini Program · Learning home, 408 practice, choice-paper library, and practice report</sub>
+  <sub>WeChat Mini Program · Learning home, 408 practice, multiple-choice papers, and practice results</sub>
 </p>
 
 <p align="center">
-  <img src="assets/admin-dashboard.webp" alt="MemoGrad admin dashboard with operations trends, review queues, annual question heatmap, AI usage overview, and system health" width="100%" />
+  <img src="assets/admin-dashboard.webp" alt="MemoGrad Admin console with operations trends, review queue, annual activity, AI usage, and system health" width="100%" />
 </p>
 
 <p align="center">
-  <sub>Admin workspace · Question operations, review queues, annual activity, AI usage, and system health</sub>
+  <sub>Admin console · Operations trends, review queue, annual activity, AI usage, and system health</sub>
+</p>
+
+<p align="center">
+  <img src="assets/qr_code.jpg" alt="MemoGrad Mini Program QR code" width="132" />
+</p>
+
+<p align="center">
+  <sub>Scan to try the WeChat Mini Program</sub>
 </p>
 
 <a id="features"></a>
 ## Features
 
-### WeChat Mini Program
+> Features are documented against the implementation on `main`. AI, OCR, vector retrieval, and some export capabilities can be disabled per deployment without affecting the core practice flow.
 
-- WeChat one-click login; guests can browse public formulas and subjects and try 5/10/20/30 questions, with local drafts and results kept for 24 hours.
-- Practice, wrong-answer book, today’s review, mastery state, study plans, study reports, and learning paths.
-- 408 multiple-choice papers, formula library and reader, function graphs, knowledge graph, Pomodoro, and PDF/Word export, with Word availability gated by deployment.
-- AI teacher, mistake diagnosis, and learning suggestions; core practice does not depend on AI availability.
+### Learner Surfaces
 
-### Web Learning
+#### WeChat Mini Program
 
-Web and Admin share the `admin-frontend/` codebase but run as separate services with separate identity domains in production. The Web app supports password, email OTP, GitHub OAuth, and WeChat Web login when enabled; Admin supports administrator password and verified-email OTP only.
+- One-tap WeChat login. Guests can browse public formulas and subjects and try 5/10/20/30 questions, with drafts and results kept locally for 24 hours.
+- Practice, mistake book, today's review, mastery state, study plans, study reports, and learning paths.
+- 408 multiple-choice papers, formula library and reader, function graphs, knowledge graph, Pomodoro timer, and capability-gated PDF/Word export.
+- AI teacher, mistake diagnosis, and study suggestions. The practice and review flows continue to work when AI is unavailable.
 
+#### Web Learner
+
+Web and Admin share the `admin-frontend/` codebase, but production runs separate `web` and `admin` services with separate identity domains.
+
+- Sign-in: account and password, email verification code, GitHub OAuth, and WeChat Web login when enabled by deployment.
 - `/dashboard`: learning workbench, trends, subject performance, weak knowledge points, review risk, recent practice, and mistakes.
 - `/practice`: random, sequential, and smart practice, knowledge-point focus, and wrong-question redo.
-- `/mistakes`: mistake statistics, filters, detail view, batch mastery, redo, and deployment-gated PDF/Word export.
-- `/formulas`, `/questions`, `/knowledge-graph`: read-only access to published formula cards, the question bank, and the knowledge graph.
-- `/account/*`: account overview, sign-in identities, email/GitHub management, and WeChat Mini Program account linking.
+- `/mistakes`: mistake statistics, filters, detail view, batch mastery, redo, and deployment-gated export.
+- `/formulas`, `/questions`, and `/knowledge-graph`: read-only access to published formula cards, the question bank, and the knowledge graph.
+- `/account` and `/account/settings`: account overview, sign-in identities, email/GitHub management, and WeChat Mini Program account linking.
 
-The 408 paper flow, the dedicated today’s-review page, Pomodoro, and AI diagnosis remain Mini Program-first; the Web mistake book includes a due-question queue.
+The 408 paper flow, the dedicated today's-review page, Pomodoro, and AI diagnosis remain Mini Program-first. The Web mistake book includes a due-question queue.
 
-### Admin Console
+### Administrators
 
-- Question operations: versions, publication, options and images, 408 papers, tags, and knowledge links.
-- Content ingestion: incremental authoring is available only to administrators in the Admin console; ordinary users have no self-service import entry. OCR/AI, text, and batch-image jobs enter the import staging area for human review. CSV is a permission-protected direct-import exception and currently bypasses that staging review.
-- Knowledge governance: formula cards, categories, versions, function graphs, syllabus, knowledge graph, and quality reports.
-- Platform management: users and RBAC, recommendation experiments, AI/OCR/vector settings, audit logs, task queues, and system health.
+- Sign-in boundary: administrators use administrator credentials and optional verified-email OTP, separate from the learner account system.
+- Question operations: question versions, publication, options and images, 408 papers, tags, and knowledge-point links.
+- Content ingestion: incremental OCR/AI, text, and batch-image imports are admin-only; review and the CSV exception are documented under [Question Bank & Data](#question-bank).
+- Knowledge governance: formula cards, categories, versions, function graphs, syllabus, knowledge graph, and question-bank coverage.
+- Platform management: app users, administrators and RBAC, recommendation experiments, AI/OCR/vector settings, audit logs, task queues, and system health.
 
-### Backend
+### Backend & Deployment
 
 - Public and Admin API layers with isolated JWT domains.
-- FastAPI + SQLAlchemy 2.0 Async ORM + Alembic; SQLite for development and PostgreSQL for production.
-- Redis cache and durable task queue; `web`, `worker`, and `scheduler` can be deployed separately.
+- FastAPI + SQLAlchemy 2.0 Async ORM + Alembic; SQLite is available for development and PostgreSQL for production.
+- Redis provides caching and durable task queues; `web`, `worker`, and `scheduler` can run as separate services.
 - OCR ingestion, a unified AI gateway, pgvector retrieval, export jobs, audit, and health checks.
 
 <a id="architecture"></a>
-## Architecture
+## Architecture & Tech Stack
 
 <p align="center">
   <img src="assets/architecture.en.svg?v=20261113" alt="MemoGrad system architecture" width="100%" />
 </p>
 
-Browsers access Web/Admin, and the Mini Program uses the same FastAPI backend. Nginx handles TLS and host routing; PostgreSQL/pgvector stores business data and vectors; Redis carries cache and asynchronous queues.
+Browsers access the Web learner or Admin console, and the Mini Program uses the same FastAPI API. Nginx handles TLS and host routing, PostgreSQL/pgvector stores business data and vectors, and Redis carries caching and asynchronous queues.
 
-The backend role is controlled by `PROCESS_ROLE`:
+The backend uses `PROCESS_ROLE` to separate runtime roles:
 
 | Role | Responsibility |
 | --- | --- |
-| `web` | HTTP API, authentication, business APIs, OCR gateway |
-| `worker` | Async tasks, pipeline dispatcher, AI prewarm, reaper |
-| `scheduler` | Scheduled jobs, cleanup, reminders, export processing |
-| `all` | Single-process integration mode, development only |
+| `web` | HTTP API, authentication, business endpoints, and OCR gateway |
+| `worker` | Asynchronous jobs, pipeline dispatcher, AI prewarming, and reaper |
+| `scheduler` | Scheduled jobs, cleanup, reminders, and export processing |
+| `all` | Single-process mode for local development only |
 
-For local development, run Web and Admin on ports `3000` and `3002` respectively. In production, Compose runs separate `web` and `admin` services behind Nginx host routing. There is no separate `web-frontend/` directory.
+Local development usually runs the Web learner on port `3000` and Admin on port `3002`. Production Compose starts separate `web` and `admin` services, and Nginx forwards requests by hostname.
 
-<a id="tech-stack"></a>
-## Tech Stack
+### Tech Stack
 
-| Layer | Stack and version |
+| Layer | Technology and version |
 | --- | --- |
-| Runtime | Python 3.11+; Node.js 20.19+ or 22.13+, with 22 LTS recommended; the production image uses Node 22; CI covers Node 20.x |
-| Backend | FastAPI 0.165, SQLAlchemy 2.0 Async, Alembic, Pydantic Settings |
+| Backend runtime | Python 3.11+; the production image uses Python 3.11 |
+| Backend stack | FastAPI 0.165, SQLAlchemy 2.0 Async, Alembic 1.20, Pydantic Settings 2 |
 | Web / Admin | Next.js 16.4.6, React 19.3.1, TypeScript 5, Tailwind CSS 4, TanStack Query/Table, Zustand |
+| Frontend runtime | Node.js 20.9+ (the Next.js 16 minimum), with 22 LTS recommended; the production image uses Node 22 and CI uses Node 20 |
 | Mini Program | Native WeChat Mini Program framework |
-| Data | SQLite in development; PostgreSQL 15 + pgvector in production |
+| Database | SQLite for development; PostgreSQL 15 + pgvector for production |
 | Cache and queue | Redis 7 |
-| Delivery | Docker Compose, Nginx 1.25, GitHub Actions |
+| Deployment | Docker Compose, Nginx 1.25, GitHub Actions |
 
 <a id="repository-layout"></a>
 ## Repository Layout
 
 ```text
 .
-├── backend/                  # FastAPI, public/admin APIs, OCR/AI, migrations, tests
-├── admin-frontend/           # Next.js: Web learning app + Admin console
-├── miniprogram/              # Mini Program main package and study/exam/formula/export subpackages
-├── deploy/                   # Compose, Nginx, systemd, deployment and backup scripts
-├── sql/                      # Optional PostgreSQL question-bank initialization data
-├── docs/                     # Architecture, auth, frontend, deployment, and audit docs
+├── backend/                  # FastAPI, Public/Admin APIs, services, OCR/AI, migrations, and tests
+├── admin-frontend/           # Next.js: Web learner + Admin console
+├── miniprogram/              # Native Mini Program main package and study/exam/formula/export subpackages
+├── deploy/                   # Production Compose, Nginx, systemd, backup, and deployment scripts
+├── sql/                      # PostgreSQL question, formula, and vector initialization data
+├── docs/                     # Tracked project rules, authentication, and design documents
 ├── scripts/                  # Root-level import, audit, OCR, and data tools
-└── tests/                    # Repository-level and OCR regression tests
+├── static/                   # Question images and other static assets
+├── tests/                    # Repository-level and OCR regression tests
+├── assets/                   # README previews and architecture diagrams
+├── .github/workflows/        # CI, Reliability Gate, image publishing, and deployment
+├── docker-compose.yml        # Local db/redis/app development stack
+├── run.sh                    # Local backend launcher
+└── run-admin-linux.sh        # Local Admin launcher
 ```
 
-The full question bank is not included in SQLite. To use it, import the PostgreSQL data as described in [`sql/README.md`](sql/README.md).
-
-`admin-frontend/` serves both the Web learning experience and the Admin console. V1 does not split a separate `web-frontend/`; the two sites are isolated by host, cookies, and deployment services.
+`admin-frontend/` hosts both the learner Web and the Admin console. Production splits them into `web` and `admin` services; there is no separate `web-frontend/` repository.
 
 <a id="quick-start"></a>
 ## Quick Start
@@ -169,26 +171,74 @@ The full question bank is not included in SQLite. To use it, import the PostgreS
 | Component | Version | Purpose |
 | --- | --- | --- |
 | Python | 3.11+ | Backend, migrations, and tests |
-| Node.js | 20.19+ or 22.13+; 22 LTS recommended; CI uses 20.x | Web, Admin, and frontend tooling |
-| PostgreSQL | 15 + pgvector | Production data and vector search |
+| Node.js | 20.9+, with 22 LTS recommended | Web, Admin, and frontend tooling |
+| PostgreSQL | 15 + pgvector | Full question bank, production database, and vector retrieval |
 | Redis | 7 | Cache, task queue, and background jobs |
-| WeChat Developer Tools | Latest | Mini Program build, preview, and device testing |
-| Docker | Optional | Full deployment and integration environment |
+| WeChat DevTools | Latest | Mini Program compilation, preview, and device validation |
+| Docker | Optional | Local dependencies or production orchestration |
 
-### Backend
+> The root `docker-compose.yml` only defines PostgreSQL, Redis, and FastAPI. It does not include the Web/Admin services and does not load the full question bank, so it is not a complete one-command startup path. The production definition is [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml).
+
+To load a complete question bank, follow [Question Bank & Data](#question-bank) and prepare the PostgreSQL data.
+
+### 1. Start the Backend
 
 ```bash
 cp backend/.env.example backend/.env
 ./run.sh
 ```
 
-`run.sh` defaults to SQLite and starts `http://localhost:8000`. To run worker/scheduler in the same local process, enable it explicitly:
+The API listens on `http://localhost:8000`, with development docs at `http://localhost:8000/docs`. Check health with:
 
 ```bash
-LOCAL_ASYNC_RUNTIME_ENABLED=true ./run.sh
+curl http://localhost:8000/health
 ```
 
-Manual start:
+### 2. Start the Web Learner and Admin Console
+
+Install dependencies and prepare the local environment:
+
+```bash
+cd admin-frontend
+npm ci
+cp .env.example .env.local
+```
+
+Add the two frontend origins to `admin-frontend/.env.local`. They must exactly match the URLs opened in the browser:
+
+```env
+ADMIN_API_ORIGIN=http://localhost:8000
+NEXT_PUBLIC_ADMIN_API_BASE_URL=/api/admin/v1
+NEXT_PUBLIC_USER_API_BASE_URL=/api/v1
+NEXT_PUBLIC_USER_WEB_BASE_URL=http://localhost:3000
+NEXT_PUBLIC_ADMIN_WEB_BASE_URL=http://localhost:3002
+```
+
+Start the two frontends in separate terminals:
+
+```bash
+# Terminal A: Web learner at http://localhost:3000
+cd admin-frontend
+npx next dev --port 3000
+
+# Terminal B: Admin console at http://localhost:3002
+cd admin-frontend
+npm run dev
+```
+
+You can also run `./run-admin-linux.sh` to start only the Admin console. The Admin console entry is `/login`; the Web learner entry is `/account/login`.
+
+### 3. Start the WeChat Mini Program
+
+```bash
+cd miniprogram
+npm install
+```
+
+Open `miniprogram/` in WeChat DevTools and provide your own Mini Program `appid`. For local API debugging, set `LOCAL_DEBUG` to `true` in `config.js` and configure `WECHAT_APP_ID` and `WECHAT_APP_SECRET` on the backend. Restore the production configuration and approved request domains before release.
+
+<details>
+<summary><strong>Manual backend startup, separate roles, and optional dependencies</strong></summary>
 
 ```bash
 cd backend
@@ -196,82 +246,55 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
+cp .env.example .env
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Install `pip install -r requirements-ocr.txt` only when local OCR is needed. Health check:
+Install `pip install -r requirements-ocr.txt` only when local OCR is required. `.env.example` and `run.sh` default to `PROCESS_ROLE=all`, but worker/scheduler only start when `LOCAL_ASYNC_RUNTIME_ENABLED` is explicitly enabled. Set `PROCESS_ROLE=web` when only the web process is needed.
 
 ```bash
-curl http://localhost:8000/health
+LOCAL_ASYNC_RUNTIME_ENABLED=true ./run.sh
 ```
 
-SQLite is suitable for lightweight development. To load the full question bank, follow [`sql/README.md`](sql/README.md) to import it into PostgreSQL.
-
-### Admin Console
+For separate production-style processes:
 
 ```bash
-./run-admin-linux.sh
+cd backend
+python -m app.worker_main
+python -m app.scheduler_main
 ```
 
-Or start manually:
+If you only need the partial backend Docker stack:
 
 ```bash
-cd admin-frontend
-npm ci
-cp .env.example .env.local
-npm run dev
+cp .env.example .env
+docker compose up --build
 ```
 
-The default URL is `http://localhost:3002`. With manual startup, `.env.example` uses the same-origin `/api/admin/v1`, and the Next.js development server proxies it to `ADMIN_API_ORIGIN` (default `http://localhost:8000`).
-
-Before using either startup path, add the two-site host detection variables to `admin-frontend/.env.local`:
-
-```env
-NEXT_PUBLIC_USER_WEB_BASE_URL=http://localhost:3000
-NEXT_PUBLIC_ADMIN_WEB_BASE_URL=http://localhost:3002
-```
-
-### Web Learning
-
-The Web app reuses the same project. Start another development process:
-
-```bash
-cd admin-frontend
-npx next dev --port 3000
-```
-
-Open `http://localhost:3000` for `/dashboard`, `/practice`, `/mistakes`, `/formulas`, `/questions`, `/knowledge-graph`, and `/account/*`. Local backend defaults are `USER_WEB_BASE_URL=http://localhost:3000` and `ADMIN_WEB_BASE_URL=http://localhost:3002`. Without the two `NEXT_PUBLIC_*` variables above, an unauthenticated visit to `/dashboard` goes to `/login` instead of `/account/login`.
-
-### WeChat Mini Program
-
-```bash
-cd miniprogram
-npm install
-```
-
-Open `miniprogram/` in WeChat Developer Tools. Keep `LOCAL_DEBUG = true` in `config.js` for local development and set it to `false` before release. Replace `appid` in the project configuration and set `WECHAT_APP_ID` / `WECHAT_APP_SECRET` on the backend.
-
-<details>
-<summary><strong>Local frontend origins and GitHub OAuth</strong></summary>
-
-`USER_WEB_BASE_URL` and `ADMIN_WEB_BASE_URL` must exactly match the browser origin; otherwise login and identity-binding endpoints return 403.
-
-- Web app: `http://localhost:3000`
-- Admin console: `http://localhost:3002`
-- GitHub callback: same-origin `/api/v1/auth/github/callback` on the Web app
-
-Production serves both sites from the same codebase with separate hosts and host-only cookies. After changing a port or domain, update the backend variables, frontend build variables, GitHub OAuth callback, and the Mini Program domain allowlist together.
+This still starts only `db`, `redis`, and `app`; it does not start Web/Admin or import the `sql/` question bank.
 
 </details>
 
 <details>
-<summary><strong>Linking Web and WeChat Mini Program accounts</strong></summary>
+<summary><strong>Origins, GitHub OAuth, and WeChat Web login</strong></summary>
 
-Users sign in to the Mini Program with WeChat. On the Web “Login & Security” page they generate a six-digit one-time linking code valid for five minutes (legacy ten-digit codes are also accepted), then enter and confirm it in their own Mini Program.
+`USER_WEB_BASE_URL` and `ADMIN_WEB_BASE_URL` must exactly match the browser origins. When ports or domains change, update the backend variables, frontend build variables, and third-party callbacks together.
 
-The Mini Program account becomes the primary account. Web sign-in methods and safe learning records are merged into it. Conflicting or unknown data aborts the whole operation; there is no silent merge by email and no overwrite of existing records. Old sessions are revoked after success.
+- Web learner: `http://localhost:3000`
+- Admin console: `http://localhost:3002`
+- GitHub callback: `http://localhost:3000/api/v1/auth/github/callback`
+- WeChat Web callback (when enabled): `http://localhost:3000/api/v1/auth/wechat/callback`
 
-The flow requires both `USER_MINI_BINDING_ENABLED` and `USER_MINI_BINDING_CLIENT_READY`, plus valid WeChat App credentials. It is disabled by default and does not depend on WeChat website OAuth.
+The GitHub callback must match `GITHUB_OAUTH_CALLBACK_URL`. WeChat Web login is controlled by `WECHAT_WEB_ENABLED`, uses a separate website AppID, and is neither Mini Program login nor Mini Program account linking.
+
+</details>
+
+<details>
+<summary><strong>Web and WeChat Mini Program account linking</strong></summary>
+
+The user completes an existing-identity check in the Web "Sign-in & Security" area and receives a six-digit linking code valid for five minutes. The same person then enters and confirms the code in the Mini Program. The Mini Program account remains primary, while compatible Web sign-in methods and learning data are merged into it. Conflicts or unknown data abort the whole operation; accounts are never silently merged by email, and old sessions are revoked after success.
+
+The flow requires both `USER_MINI_BINDING_ENABLED` and `USER_MINI_BINDING_CLIENT_READY`, plus valid WeChat App credentials. It is independent of WeChat Web login and does not rely on `WECHAT_WEB_ENABLED`.
 
 </details>
 
@@ -285,95 +308,170 @@ Local development initializes an administrator:
 | Username | `admin` |
 | Password | `admin` |
 
-It also provides a learner account for Web integration:
+It also provides a learner test account:
 
 | Field | Value |
 | --- | --- |
 | Username | `user` |
 | Password | `user` |
 
-Run `python scripts/seed_local_test_user.py` under `backend/` to create or verify the learner account. Both accounts are development-only. Production must replace the administrator password and follow the minimum 12-character rule with uppercase, lowercase, and digits.
+Run `python scripts/seed_local_test_user.py` from `backend/` to create or verify the learner account. The script refuses to run outside `development` or against a non-SQLite database. Both accounts are local-only. Production must replace the administrator password and follow the minimum 12-character rule with upper- and lower-case letters and a digit.
 
 </details>
+
+<details>
+<summary><strong>Frequently asked questions</strong></summary>
+
+**The backend reports a production configuration error:** the code default for `APP_ENV` is `production`. Set `APP_ENV=development` explicitly for local development and make sure `backend/.env` exists.
+
+**The Mini Program cannot reach the local API:** WeChat DevTools can reach `http://localhost:8000/api/v1`. A physical device cannot use `localhost`; use a LAN address reachable by the phone, an HTTPS test domain, or the production domain, and configure the approved WeChat request domain.
+
+**The Admin console returns 401 or 403:** check the administrator session, access-token expiry, refresh success, current role permissions, `NEXT_PUBLIC_ADMIN_API_BASE_URL`, and whether the configured origins match the actual browser origin.
+
+**Guest requests return 401, 403, or 429:** invalid credentials return 401 directly and are not downgraded to a guest session. Guest practice is rate-limited by client IP and returns 429 when the limit is exceeded. Guest credentials can only call `/api/v1/guest/practice/*` and cannot submit a formal practice session.
+
+**OCR is not working:** check `OCR_ENABLED`, `OCR_EXECUTION_BACKEND`, `OCR_REMOTE_URL`, the token, network access, HTTPS policy, and deployment profile. GPU OCR is not allowed under `cloud_api`; local GPU OCR is usually served by a Windows PaddleX HTTP service.
+
+</details>
+
+<a id="question-bank"></a>
+## Question Bank & Data
+
+`sql/` provides PostgreSQL initialization data for self-hosting, covering 2009–2026 CS 408 past-exam multiple-choice questions and companion practice sets. It is intended for preparing or completing a controlled question bank and is not part of the default SQLite development database.
+
+| File | Contents |
+| --- | --- |
+| [`sql/schema.sql`](sql/schema.sql) | Tables, constraints, indexes, and pgvector structures; no business rows |
+| [`sql/questions_formulas_data.sql`](sql/questions_formulas_data.sql) | Questions, versions, knowledge-point links, and formula data; no question embeddings |
+| [`sql/question_embeddings_data.sql`](sql/question_embeddings_data.sql) | Question embeddings and related sequence values |
+
+### Import Prerequisites
+
+- The target database must be PostgreSQL 15 + pgvector. **It cannot be imported into SQLite.**
+- `sql/` is not a standalone full-database backup. Base data such as `subjects`, knowledge points/syllabus, and `admin_ai_model_configs` is not included; prepare it from a trusted backup, an existing environment, or a controlled initialization process.
+- Question images and formula graphs are separate media assets under `static/question-assets/`, `static/formulas/`, or production object storage/named volumes. The SQL files restore database rows, not binary files.
+- Rehearse in a database isolated from production, then validate foreign keys, question counts, embedding counts, and page rendering before using the result in production.
+
+On an isolated PostgreSQL 15 + pgvector instance, use this order (never run it against the existing production database):
+
+```bash
+export PGHOST=your-db-host
+export PGPORT=5432
+export PGUSER=your-db-user
+export PGDATABASE=postgraduate
+
+# 1. Create the compatible schema
+psql -X -v ON_ERROR_STOP=1 -f sql/schema.sql
+
+# 2. Prepare subjects, knowledge points/syllabus, admin_ai_model_configs, and other base data
+
+# 3. Import questions, formulas, and question embeddings
+psql -X -v ON_ERROR_STOP=1 -f sql/questions_formulas_data.sql
+psql -X -v ON_ERROR_STOP=1 -f sql/question_embeddings_data.sql
+```
+
+`schema.sql` should only be applied to an empty database. Do not apply it repeatedly to an existing database or run it against production without a verified backup. See [`sql/README.md`](sql/README.md) for the exact table scope, circular foreign keys, and restore limitations.
+
+### Import Permissions
+
+- OCR/AI, text, and batch-image imports are admin-only. Results enter the `question_imports` staging area and require human review before they enter the published question bank.
+- CSV is currently an admin-only direct-import exception and bypasses the staging review. If a deployment requires human review for every import, add a review gate or disable the CSV entry in operations before enabling it.
+- Ordinary users have no self-service import entry and cannot call the Admin import APIs directly.
+
+**Usage scope and disclaimer**
+
+The bundled question bank is provided for personal study and noncommercial research only. Commercial redistribution is prohibited. Past-exam questions, images, and explanations may carry third-party rights; contact the author for verification and removal if you believe your rights are infringed.
 
 <a id="configuration"></a>
 ## Configuration
 
-Use `backend/.env.example` and `deploy/.env.example` for backend/deployment settings. `admin-frontend/.env.example` covers the basic development proxy; the most frequently changed settings are below.
+Backend and deployment variables are defined in [`backend/.env.example`](backend/.env.example) and [`deploy/.env.example`](deploy/.env.example). Frontend proxy and build variables are defined in [`admin-frontend/.env.example`](admin-frontend/.env.example).
 
-### Core
-
-| Variable | Purpose |
+| Variable | Description |
 | --- | --- |
-| `APP_ENV` | `development` / `production`; code default is `production` |
-| `APP_SECRET` | Application/JWT base secret; replace it in production |
+| `APP_ENV` | `development` / `production`; the code default is `production` |
+| `APP_SECRET` | Application and JWT base secret; replace it with a strong random value in production |
 | `PROCESS_ROLE` | `web` / `worker` / `scheduler` / `all`; `all` is development-only |
-| `LOCAL_ASYNC_RUNTIME_ENABLED` | Explicitly enables worker/scheduler in the local `all` role |
-| `DATABASE_URL` | Async database URL; SQLite in development, PostgreSQL in production |
-| `REDIS_URL` | Redis URL; required for the full async task system |
+| `DATABASE_URL` | Async database URL; SQLite for development, PostgreSQL for production |
+| `REDIS_URL` | Redis URL; caching and full asynchronous task support depend on it |
+| `USER_WEB_BASE_URL` | Exact origin of the Web learner |
+| `ADMIN_WEB_BASE_URL` | Exact origin of the Admin console |
+| `AI_CONFIG_ENCRYPT_KEY` | Fernet key used to encrypt model credentials; required in production |
+
+Production also requires `DEPLOYMENT_PROFILE=cloud_api`, `CORS_ORIGINS`, and `PUBLIC_BASE_URL`. Deployment, identity, and AI/OCR options are folded below.
+
+<details>
+<summary><strong>Deployment, identity, AI/OCR, vector, and frontend build settings</strong></summary>
+
+**Deployment and frontend**
+
+| Variable | Description |
+| --- | --- |
 | `DEPLOYMENT_PROFILE` | `local_import` / `cloud_api`; production must use `cloud_api` |
-| `ALLOWED_HOSTS` | Allowed Host values |
-| `CORS_ORIGINS` | Browser origins for Web and Admin |
-| `USER_WEB_BASE_URL` | Exact Web origin |
-| `ADMIN_WEB_BASE_URL` | Exact Admin origin |
-| `NEXT_PUBLIC_USER_WEB_BASE_URL` | Web origin injected at frontend build time |
-| `NEXT_PUBLIC_ADMIN_WEB_BASE_URL` | Admin origin injected at frontend build time |
-| `PUBLIC_BASE_URL` | Public service URL used for assets and static URLs |
+| `LOCAL_ASYNC_RUNTIME_ENABLED` | Explicitly enables worker/scheduler work in a local combined process |
+| `ALLOWED_HOSTS` | Host header allowlist |
+| `CORS_ORIGINS` | Browser origin allowlist for the Web learner and Admin console |
+| `PUBLIC_BASE_URL` | Public service URL used for image and static-resource URLs |
+| `NEXT_PUBLIC_USER_WEB_BASE_URL` | Build-time Web learner origin |
+| `NEXT_PUBLIC_ADMIN_WEB_BASE_URL` | Build-time Admin origin |
 
-### Sign-in and Identity
+**Authentication and identity**
 
-| Variable | Purpose |
+| Variable | Description |
 | --- | --- |
-| `AUTH_EMAIL_ENABLED` | Enables email OTP sign-in |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USERNAME` / `SMTP_PASSWORD` | SMTP delivery settings |
+| `AUTH_EMAIL_ENABLED` | Enables email verification-code sign-in |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USERNAME` / `SMTP_PASSWORD` | SMTP mail transport |
+| `SMTP_FROM_EMAIL` / `SMTP_FROM_NAME` | Sender address and display name |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub OAuth application credentials |
-| `GITHUB_OAUTH_CALLBACK_URL` | Same-origin GitHub callback on the Web app |
+| `GITHUB_OAUTH_CALLBACK_URL` | GitHub callback on the Web learner origin |
 | `USER_MINI_BINDING_ENABLED` | Master switch for Web-initiated Mini Program account linking |
-| `USER_MINI_BINDING_CLIENT_READY` | Guard that confirms the Mini Program client supports linking |
-| `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | Credentials for Mini Program login and account linking |
-| `WECHAT_WEB_ENABLED` | Enables WeChat Web login; independent of Mini Program linking |
+| `USER_MINI_BINDING_CLIENT_READY` | Safety switch indicating the Mini Program client supports confirmation |
+| `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | WeChat credentials for Mini Program login and account linking |
+| `WECHAT_WEB_ENABLED` | Enables WeChat Web login; independent of Mini Program account linking |
 
-### AI, OCR, and Vectors
+**AI, OCR, and vectors**
 
-| Variable | Purpose |
+| Variable | Description |
 | --- | --- |
-| `AI_TIMEOUT` | AI timeout; code default is 150 seconds and production Compose may override it |
-| `AI_DAILY_TOKEN_LIMIT` | Daily token budget; code default 50000 |
-| `AI_MAX_CONCURRENCY` | Global AI concurrency; code default 3 |
-| `AI_USER_RPM_LIMIT` | Per-user RPM; code default 12 |
-| `AI_CONFIG_ENCRYPT_KEY` | Fernet key for encrypted model credentials; required in production |
+| `AI_TIMEOUT` | AI request timeout; code default is 150 seconds and production Compose can override it |
+| `AI_DAILY_TOKEN_LIMIT` | Daily token budget; code default is 50000 |
+| `AI_MAX_CONCURRENCY` | Shared AI concurrency cap; code default is 3 |
+| `AI_USER_RPM_LIMIT` | Per-user RPM limit; code default is 12 |
 | `OCR_ENABLED` | OCR master switch; disabled by default |
-| `OCR_EXECUTION_BACKEND` | `paddlex_http` / `local_process` / `disabled`; production allows only `paddlex_http` or `disabled` |
-| `OCR_REMOTE_URL` / `OCR_REMOTE_TOKEN` | Remote OCR endpoint and token; HTTPS is required in production |
-| `OCR_USE_GPU` | May be enabled locally; must be `false` for `cloud_api`/production |
-| `VECTOR_ENABLED` / `VECTOR_MODE` | Environment fallback for vector search; Admin settings take precedence |
+| `OCR_EXECUTION_BACKEND` | `paddlex_http` / `local_process` / `disabled`; production permits the HTTP mode or `disabled` |
+| `OCR_REMOTE_URL` / `OCR_REMOTE_TOKEN` | Remote OCR URL and token; HTTPS is required when enabled in production |
+| `OCR_USE_GPU` | May be enabled in a suitable local environment; must be `false` for `cloud_api` / production |
+| `VECTOR_ENABLED` / `VECTOR_MODE` | Environment defaults for vector retrieval; encrypted Admin settings take precedence |
 
-AI model credentials live in `admin_ai_model_configs`, are managed in the Admin console, and are encrypted with `AI_CONFIG_ENCRYPT_KEY`; do not put API keys in environment variables.
+AI model credentials are stored in `admin_ai_model_configs`, managed through the Admin API, and encrypted with `AI_CONFIG_ENCRYPT_KEY`. They are not read from environment variables.
 
-<a id="api-overview"></a>
-## API Overview
+</details>
+
+<a id="api-and-database"></a>
+## API & Database
+
+### API
 
 | API | Prefix | Scope |
 | --- | --- | --- |
-| Public API | `/api/v1` | User authentication, practice, mistakes, review, stats, knowledge, formulas, exams, exports |
-| Admin API | `/api/admin/v1` | Questions, import review, formulas, exams, users, RBAC, AI/OCR/vectors, audit, tasks, system health |
-| Health | `/health`, `/health/live`, `/health/ready` | Root liveness/readiness probes; `/api/v1/health` is the versioned health check |
+| Public API | `/api/v1` | User authentication, practice, mistakes, review, statistics, knowledge, formulas, exams, and exports |
+| Admin API | `/api/admin/v1` | Questions, import review, formulas, exams, users, RBAC, AI/OCR/vector settings, audit, tasks, and system health |
+| Health checks | `/health`, `/health/live`, `/health/ready` | Root liveness/readiness probes; `/api/v1/health` provides a versioned health check |
 
-“Public API” does not mean every endpoint is anonymous: authentication, practice, exports, and imports have separate permission boundaries. RAG routes are mounted only in non-restricted deployment profiles and are unavailable under `cloud_api`.
+The Public API is not entirely anonymous: authentication, practice, export, and import flows each have their own permission boundaries. RAG routes are mounted only in non-restricted deployment profiles and are unavailable under `cloud_api`.
 
-The runtime OpenAPI schema is the source of truth for contracts. Development exposes `/docs` and `/openapi.json`; production disables public docs and internal probe details by default.
+The running OpenAPI document is the source of truth for the API contract. Development exposes `/docs` and `/openapi.json`; production disables public docs and internal probe details by default.
 
-<a id="data-and-migrations"></a>
-## Data and Migrations
+### Database & Migrations
 
-Local development defaults to SQLite:
+Local development uses SQLite:
 
 ```env
 APP_ENV=development
 DATABASE_URL=sqlite+aiosqlite:///./postgraduate.db
 ```
 
-Production uses PostgreSQL:
+Production uses PostgreSQL and Redis:
 
 ```env
 APP_ENV=production
@@ -382,7 +480,7 @@ DATABASE_URL=postgresql+asyncpg://USER:<db-password>@HOST:5432/postgraduate
 REDIS_URL=redis://HOST:6379/0
 ```
 
-Apply schema changes through Alembic:
+Production schema changes go through Alembic; local development startup still creates tables and applies compatibility repairs. Common commands:
 
 ```bash
 cd backend
@@ -391,23 +489,17 @@ alembic current
 alembic heads
 ```
 
-Core domains include users and refresh tokens, questions and versions, practice and wrong answers, review scheduling, 408 papers, formula cards, knowledge points/syllabus, AI configuration and usage, export jobs, and the async outbox. `question_embeddings` stores 1024-dimensional pgvector embeddings with an HNSW index.
-
-The full question-bank snapshot lives in [`sql/`](sql/README.md), requires PostgreSQL 15 + pgvector, and documents its restore steps and prerequisite data in that directory.
-
-Cross-environment synchronization must match on `sync_uuid`; local and production numeric IDs have diverged, so never update production rows by numeric ID.
+Core data domains include users and refresh tokens, questions and versions, practice and mistakes, review scheduling, 408 exam papers, formula cards, knowledge points/syllabus, AI configuration and usage, export tasks, and the asynchronous outbox. `question_embeddings` stores 1024-dimensional vectors in pgvector.
 
 <a id="testing-and-ci"></a>
-## Testing and CI
+## Testing & CI
 
 | Workflow | Trigger | Coverage |
 | --- | --- | --- |
-| **CI** | push / PR to `main` | Python syntax, Ruff, MyPy/security scans, static architecture, regression, Docker build, migration cycle |
-| **Reliability Gate** | all PRs; push to `main`/`master` | PostgreSQL + pgvector, Redis, Alembic, integration tests, OpenAPI, Admin build, Mini Program regressions |
-| **Publish Container Images** | release published or manual | Publishes backend and Admin images |
-| **Deploy** | manual | Runs tests, then updates the server over SSH |
-
-MyPy, Bandit, and pip-audit are advisory in the current CI. The Ruff correctness gate and the fixed regression list remain blocking.
+| **CI** | Push / PR to `main` | Python syntax, Ruff, MyPy/security scans, static architecture, regression tests, Docker build, and migration cycles |
+| **Reliability Gate** | All PRs; pushes to `main` / `master` | PostgreSQL + pgvector, Redis, Alembic, integration tests, OpenAPI, Admin build, and Mini Program regressions |
+| **Publish Container Images** | Release or manual | Publishes backend and Admin images |
+| **Deploy** | Manual | Runs tests, then updates the server over SSH |
 
 ### Backend
 
@@ -418,7 +510,7 @@ ruff check app/ --ignore I001,F401,N818
 python -m pytest tests/ -q
 ```
 
-Useful focused regressions:
+Common focused regressions:
 
 ```bash
 cd backend
@@ -426,7 +518,7 @@ cd backend
 .venv/bin/python -m pytest tests/ocr_pipeline/test_ocr_request.py -q
 ```
 
-Some tests in the full pytest suite require PostgreSQL, Redis, external OCR, or a GPU. A local failure does not automatically mean a code defect; use [`pytest.ini`](backend/pytest.ini) and the test markers.
+Some cases in the full pytest suite require PostgreSQL, Redis, external OCR, or a GPU. A local failure is not automatically a code defect; use [`pytest.ini`](backend/pytest.ini) and the test markers to select the required environment.
 
 ### Web / Admin
 
@@ -439,7 +531,7 @@ npm run check
 
 ### WeChat Mini Program
 
-The Mini Program has no unified npm test alias. Run the standalone Node tests relevant to the change:
+The Mini Program has no unified npm test alias. Run the relevant standalone Node tests:
 
 ```bash
 cd miniprogram
@@ -452,40 +544,50 @@ node tests/test-render-invariant.js
 node tests/render_regression/run.js
 ```
 
-After changing a page or rendering path, also compile in WeChat Developer Tools and verify in the simulator and on a real device.
+After changing pages or rendering logic, also compile in WeChat DevTools and validate in the simulator and on a real device.
+
+<details>
+<summary><strong>Maintainer quality gates and data synchronization</strong></summary>
+
+- The Ruff correctness gate and the fixed test manifest are blocking; MyPy, Bandit, and pip-audit are advisory in the current CI.
+- Cross-environment synchronization must match records by `sync_uuid`. Numeric IDs have diverged between local and production databases, so never update production rows by numeric ID.
+
+</details>
 
 <a id="deployment"></a>
-## Deployment
+## Deployment & Security
 
-The production entry point is [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml):
+### Services and configuration
 
-| Service | Purpose |
+The production entry point is [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml), with these services:
+
+| Service | Responsibility |
 | --- | --- |
 | `app` | FastAPI web process |
-| `worker` | Redis task consumer, pipeline dispatcher, AI prewarm |
-| `scheduler` | Scheduled jobs, exports, cleanup |
-| `admin` | Admin Next.js service |
-| `web` | Web Next.js service |
-| `nginx` | TLS, host routing, reverse proxy |
+| `worker` | Redis task consumer, pipeline dispatcher, and AI prewarming |
+| `scheduler` | Scheduled jobs, exports, and cleanup |
+| `admin` | Admin console Next.js service |
+| `web` | Web learner Next.js service |
+| `nginx` | TLS, host routing, and reverse proxy |
 | `postgres` | PostgreSQL 15 + pgvector |
 | `redis` | Redis 7 cache and queue |
-| `backup` | PostgreSQL-only backup, run through the manual profile; Redis is handled by `deploy.sh backup` / `backup-redis` |
+| `backup` | PostgreSQL backup under a manual profile; Redis is backed up by a separate script |
 
-Production must set at least `APP_ENV=production`, `DEPLOYMENT_PROFILE=cloud_api`, `PRODUCTION_DOMAIN`, `PRODUCTION_CERT_NAME`, `HEALTH_HOST`, `AI_CONFIG_ENCRYPT_KEY`, `PUBLIC_BASE_URL`, the Web/Admin origins, and WeChat credentials. When OCR is enabled, use an HTTPS remote service and keep `OCR_USE_GPU=false`.
+Production must at least configure `APP_ENV=production`, `DEPLOYMENT_PROFILE=cloud_api`, `PRODUCTION_DOMAIN`, `PRODUCTION_CERT_NAME`, `HEALTH_HOST`, `AI_CONFIG_ENCRYPT_KEY`, `PUBLIC_BASE_URL`, the learner/Admin origins, and WeChat credentials. When OCR is enabled, use a remote HTTPS service and keep `OCR_USE_GPU=false`.
 
-High-level deployment flow:
+### Deployment flow
 
 ```bash
-rsync -az --exclude-from=.deployignore ./ server:/opt/22408-ai/
-cd /opt/22408-ai
+rsync -az --exclude-from=.deployignore ./ server:/opt/memograd/
+cd /opt/memograd
 set -a; source backend/.env; set +a
 bash deploy/scripts/deploy.sh update
 bash deploy/scripts/deploy.sh status
 ```
 
-`deploy.sh update` updates backend services; it does not run migrations and is not a full frontend release. Use `update-all` to replace app, admin, web, and scheduler, or `update-web` / `update-admin` for one frontend.
+`deploy.sh update` updates the backend services; it does not run database migrations and is not a full frontend release. Use `update-all` to replace app, Admin, Web, and scheduler together, or `update-web` / `update-admin` for an individual frontend.
 
-For a new migration, build the new image and run the migration explicitly:
+For a new migration, build the new image first and apply the migration explicitly:
 
 ```bash
 bash deploy/scripts/deploy.sh build
@@ -493,81 +595,64 @@ docker compose -f deploy/docker-compose.prod.yml --env-file backend/.env \
   run --rm app alembic upgrade head
 ```
 
-Before deployment, confirm backups are usable, TLS certificates are valid, `worker` and `scheduler` are running, and `/health/live` plus `/health/ready` pass. Never commit production `.env`, certificates, or keys.
+Before deployment, confirm that backups are usable, the TLS certificate is valid, and `worker` and `scheduler` are running. Check `/health/live` and `/health/ready` after the update.
 
-<a id="security"></a>
-## Security
+### Security boundaries
 
-- Ordinary users and administrators use separate JWT domains; Admin operations are constrained by RBAC and audit.
-- OCR/AI results enter the import staging area first and require human review before entering the question bank.
+- Ordinary users and administrators use separate JWT domains. Admin operations are protected by RBAC and audit.
 - AI model credentials are encrypted in the database and are not written to logs, images, or public configuration.
-- Cross-environment synchronization uses `sync_uuid`; never update production rows by numeric ID.
-- Never commit real `.env` files, tokens, passwords, private keys, certificates, databases, backups, or user data.
+- Do not commit real `.env` files, tokens, passwords, private keys, certificates, databases, backups, or user data. Do not use `docker compose down` or remove named volumes in routine production operations.
+- Report security issues privately through the process in [`SECURITY.md`](SECURITY.md). Do not disclose actionable details in a public issue.
 
-<a id="faq"></a>
-## FAQ
+<a id="roadmap-and-contributing"></a>
+## Roadmap & Contributing
 
-<details>
-<summary><strong>The backend reports a production configuration error</strong></summary>
+### Roadmap
 
-The code default for `APP_ENV` is `production`. For local development, set it explicitly:
+MemoGrad is evolving from a complete study loop into a more stable, easier-to-self-host, and easier-to-maintain open-source project:
 
-```env
-APP_ENV=development
-```
+- [x] 2009–2026 CS 408 past-exam multiple-choice questions and companion practice sets
+- [x] WeChat Mini Program, Web learner, and Admin console in one product
+- [x] Mistakes, spaced review, formula recall, knowledge graph, and study reports
+- [x] OCR/AI imports, human review, RBAC, audit, and asynchronous jobs
+- [x] PostgreSQL + pgvector, Redis, Nginx, and Docker Compose self-hosting
+- [ ] Complete the full-stack compatibility refactor and real-environment acceptance
+- [ ] Strengthen links among questions, knowledge points, syllabus, and formulas
+- [ ] Improve cross-surface consistency, accessibility, and mobile experience
+- [ ] Expand backup/recovery, upgrade-migration, and community documentation
 
-</details>
+Checked items indicate current direction, not release commitments. The concrete scope is determined by merged code and Issue/PR discussions.
 
-<details>
-<summary><strong>The Mini Program cannot reach the local API</strong></summary>
+### Contributing
 
-WeChat Developer Tools can access `http://localhost:8000/api/v1`. A physical device cannot use `localhost`; use a LAN address, HTTPS test domain, or production domain, and add it to the Mini Program domain allowlist.
+Bug reports, documentation fixes, and focused code PRs are welcome:
 
-</details>
+- Include reproduction steps, environment, expected behavior, and actual behavior in issues. Redact logs, screenshots, and configuration first.
+- Keep each PR focused, describe the scope, and run the tests or checks related to the change.
+- Open an issue before changing AI/OCR, import review, permissions, database migrations, or production deployment, because those boundaries are high risk.
+- Never submit real user data, production credentials, keys, certificates, or database backups.
+- Report security issues privately through [`SECURITY.md`](SECURITY.md), not in a public issue.
 
-<details>
-<summary><strong>The Admin console returns 401 or 403</strong></summary>
-
-Check the administrator session, access-token expiry, refresh result, current role permissions, and whether `NEXT_PUBLIC_ADMIN_API_BASE_URL` and the configured Origin match the actual browser address.
-
-</details>
-
-<details>
-<summary><strong>Guest requests return 401, 403, or 429</strong></summary>
-
-Invalid credentials return 401 rather than silently downgrading to guest. Guest practice is rate-limited by client IP and returns 429 when exceeded. Guest credentials can call `/api/v1/guest/practice/*` only and cannot submit a formal exam.
-
-</details>
-
-<details>
-<summary><strong>OCR is not working</strong></summary>
-
-Check `OCR_ENABLED`, `OCR_EXECUTION_BACKEND`, `OCR_REMOTE_URL`, the token, network access, HTTPS policy, and the deployment profile. GPU OCR is not allowed under `cloud_api`; local GPU OCR is usually served by a Windows PaddleX HTTP service.
-
-</details>
+If MemoGrad helps your CS 408 study or self-hosting work, consider giving the project a star. Issues about documentation, question-bank governance, and cross-surface experience are also welcome.
 
 <a id="docs-and-license"></a>
-## Docs and License
+## Docs & License
 
-Publicly available supporting documents:
+### Docs
 
 | Document | Purpose |
 | --- | --- |
 | [`docs/project/PROJECT_RULES.md`](docs/project/PROJECT_RULES.md) | Long-term project rules and scope boundaries |
-| [`docs/auth/MULTI_IDENTITY_AUTH.md`](docs/auth/MULTI_IDENTITY_AUTH.md) | Identity methods, Web sessions, and account linking |
+| [`docs/auth/MULTI_IDENTITY_AUTH.md`](docs/auth/MULTI_IDENTITY_AUTH.md) | Multiple identities, Web sessions, and account linking |
 | [`docs/auth/USER_MINI_BINDING_2026-11-29.md`](docs/auth/USER_MINI_BINDING_2026-11-29.md) | Web and Mini Program account unification |
-| [`sql/README.md`](sql/README.md) | Production database export and restore notes |
+| [`sql/README.md`](sql/README.md) | PostgreSQL data files, restore order, and limitations |
 | [`SECURITY.md`](SECURITY.md) | Security reporting process |
 
-More detailed design, operations, and audit documents are kept under `docs/` in a full development checkout; only Git-tracked documents appear behind GitHub links.
+### License
 
-**Bundled question bank usage**
+This project is released under [PolyForm Noncommercial 1.0.0](LICENSE). Personal study, research, experimentation, testing, and other permitted noncommercial uses are allowed. Commercial deployment, commercial product integration, paid services, and commercial redistribution are not licensed. When redistributing, include the license text or URL and preserve any `Required Notice`.
 
-The bundled question bank is provided for personal study and noncommercial research only. Commercial redistribution is prohibited. Third-party exam questions, images, and explanations may carry separate rights; contact the author for verification and removal if you believe your rights are infringed.
-
-This project is released under [PolyForm Noncommercial 1.0.0](LICENSE). The license applies to the original software code in the repository; question-bank usage is described above.
-
-Personal study, research, experimentation, testing, and permitted noncommercial uses are allowed. Commercial deployment, commercial product integration, paid services, and commercial redistribution are not licensed. When redistributing, include the license text or URL and preserve any `Required Notice`.
+The bundled question bank is provided for personal study and noncommercial research only. Commercial redistribution is prohibited. Past-exam questions, images, and explanations may carry separate rights; contact the author for verification and removal if you believe your rights are infringed.
 
 Copyright © 2026 [ly9098-prog](https://github.com/ly9098-prog).
 
