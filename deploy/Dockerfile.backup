@@ -1,0 +1,24 @@
+# 22408AI — PostgreSQL Backup Docker Image
+# 独立备份容器，包含 python + postgresql-client
+# 使用方式：docker compose run --rm backup
+
+FROM python:3.11-slim
+
+RUN sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list 2>/dev/null; \
+    sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources 2>/dev/null; \
+    apt-get update \
+    && apt-get install -y --no-install-recommends \
+        postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY scripts/postgres_backup.py scripts/postgres_backup.py
+
+RUN groupadd -r backupuser && useradd -r -g backupuser -d /app -s /sbin/nologin backupuser \
+    && mkdir -p /backups /app/logs \
+    && chown -R backupuser:backupuser /app /backups
+
+USER backupuser
+
+ENTRYPOINT ["python", "scripts/postgres_backup.py"]

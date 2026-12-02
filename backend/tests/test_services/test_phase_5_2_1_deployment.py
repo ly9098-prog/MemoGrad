@@ -589,6 +589,23 @@ class TestDockerComposeConfig:
         assert "EMBEDDING_API_KEY" in content
         assert "VECTOR_ALLOWLIST" in content
 
+    def test_backup_dockerfile_is_trackable_and_build_context_is_minimal(self):
+        """备份镜像必须可被 Git 跟踪，且构建上下文不能包含整个仓库。"""
+        dockerfile = self.PROJECT_ROOT / "deploy" / "Dockerfile.backup"
+        assert dockerfile.is_file()
+        dockerfile_text = dockerfile.read_text(encoding="utf-8")
+        assert "COPY scripts/postgres_backup.py" in dockerfile_text
+        assert "postgresql-client" in dockerfile_text
+
+        gitignore = (self.PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8")
+        assert "!deploy/Dockerfile.backup" in gitignore
+
+        dockerignore = (self.PROJECT_ROOT / ".dockerignore").read_text(
+            encoding="utf-8"
+        )
+        assert "!scripts/postgres_backup.py" in dockerignore
+        assert "!deploy/Dockerfile.backup" in dockerignore
+
 
 # ═══════════════════════════════════════════════════════════════════
 # 部署脚本存在性验证
