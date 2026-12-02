@@ -31,7 +31,7 @@ function _initWrongDetailState(page, { setRenderGuardPage }) {
 
 function _initWrongDetailFromOptions(page, options) {
     page._wrongBookEventChannel = null
-    if (options && options.source === 'wrong-book' && page.getOpenerEventChannel) {
+    if (options && ['wrong-book', 'ai-insight'].includes(options.source) && page.getOpenerEventChannel) {
       try {
         page._wrongBookEventChannel = page.getOpenerEventChannel()
       } catch (_) {}
@@ -64,6 +64,13 @@ function _initWrongDetailFromOptions(page, options) {
 
 function _resolveQuestionIds(page, options, currentId, deps) {
     let questionIds = []
+    if (options && options.source === 'ai-insight') {
+      page.setData({ questionPreview: true, insightPreview: true, teacherPrimaryActions: [], teacherMoreActions: [] })
+      const versionId = Number(options.question_version_id)
+      if (!Number.isSafeInteger(versionId) || versionId <= 0) return []
+      page._insightVersionId = versionId
+      return [currentId]
+    }
     if (options && options.source === 'practice-result-correct') {
       page.setData({ questionPreview: true })
       try {

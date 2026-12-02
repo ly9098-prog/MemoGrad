@@ -111,7 +111,7 @@ function _handleLoadDataError(page, e, loadSeq) {
     console.error('加载错题详情失败', e)
     page._aiResult = null
     page.setData({
-      loading: false, errorText: page.data.questionPreview ? '题目暂不可用，请返回结果页重试' : '错题不存在或已被移除', wq: null,
+      loading: false, errorText: page._insightVersionId ? '分析依据已变更或暂不可用，请返回错题本更新洞察' : (page.data.questionPreview ? '题目暂不可用，请返回结果页重试' : '错题不存在或已被移除'), wq: null,
       aiLoading: false, aiFallback: false,
     })
   }
@@ -133,6 +133,13 @@ self._wqCache[wqId] = { data: wq, ts: Date.now() }
 }
 
 function fetchDetail(page, id, client) {
+  if (page._insightVersionId) {
+    const version = page._insightVersionId
+    return client.get(`/stats/ai-diagnosis/evidence/${id}`, { question_version_id: version }).then(question => {
+      if (!question || Number(question.id) !== Number(id) || Number(question.question_version_id) !== version) throw new Error('Insight evidence changed')
+      return question
+    })
+  }
   if (!page.data.questionPreview) return client.get(`/wrong-questions/${id}`)
   const snapshot = page._previewItems && page._previewItems.get(Number(id))
   if (!snapshot) throw new Error('Question outside preview group')

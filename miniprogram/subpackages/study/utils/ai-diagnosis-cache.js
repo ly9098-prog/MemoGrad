@@ -1,9 +1,9 @@
 
 var storage = require('../../../utils/storage')
 var chinaTime = require('../../../utils/china-time')
-var CACHE_VERSION = 1
+var CACHE_VERSION = 2
 var CACHE_PREFIX = 'wrong_book_ai_diagnosis'
-var CACHE_TTL = 6 * 60 * 60 * 1000
+var CACHE_TTL = 10 * 60 * 1000
 var FALLBACK_CACHE_TTL = 2 * 60 * 1000
 var MIN_REFRESH_INTERVAL = 5 * 60 * 1000
 function ttlFor(diagnosis) {

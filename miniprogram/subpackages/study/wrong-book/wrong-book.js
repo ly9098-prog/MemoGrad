@@ -324,6 +324,9 @@ return batchFlow._confirmBatchAction(this, title, content)
 goDetail(e) {
 return navigationFlow.goDetail(this, e)
 },
+openInsightEvidence(e) {
+return navigationFlow.openInsightEvidence(this, e, { getPlatform: () => wx })
+},
 onWorkflowPractice(e) {
 return workflowPractice.start(this, e, { requestClient: api, getPlatform: () => wx })
 },
@@ -384,7 +387,7 @@ _buildAiInsightDetails(diagnosis) {
 return aiState._buildAiInsightDetails(diagnosis, localizeSubjectCodes)
 },
 async toggleAiInsight() {
-return aiInteraction.toggleAiInsight(this, { getPlatform: () => wx })
+return aiInteraction.toggleAiInsight(this, { getPlatform: () => wx, requestClient: api })
 },
 noop() {},
 refreshAiDiagnosis() {

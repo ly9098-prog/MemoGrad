@@ -251,8 +251,11 @@ async def decide(
                 await set_user_nbf(owner_id)
             if row.expires_at <= utcnow():
                 raise HTTPException(409, "关联请求已过期，请重新发起")
+            from app.services.stats_diagnosis_jobs import RESULT_KEY_PREFIX
+
             for owner_id in owners:
                 await cache.delete_strict(f"ai_diagnosis_job:v1:{owner_id}")
+                await cache.delete_strict(f"{RESULT_KEY_PREFIX}:{owner_id}")
             row.state, row.bound_at = "bound", utcnow()
             await db.commit()
         except IntegrityError as error:

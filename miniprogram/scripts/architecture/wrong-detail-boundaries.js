@@ -140,7 +140,7 @@ const REMAINING_DELEGATES = {
 }
 const PAGE_GLUE = {
   "onBlindReveal": "onBlindReveal(e) {\nreturn lifecycle.onBlindReveal(this, e)\n}",
-  "run408TeacherAction": "async run408TeacherAction(e) {\n    return this._teacherActionController().run(e)\n  }",
+  "run408TeacherAction": "async run408TeacherAction(e) {\n    if (this.data.insightPreview) return\n    return this._teacherActionController().run(e)\n  }",
   "goPrevWrong": "goPrevWrong(e) {\nthis._navigateTo(e.detail.index, 150, 'right')\n}",
   "goNextWrong": "goNextWrong(e) {\nthis._navigateTo(e.detail.index, 150, 'left')\n}",
   "goWrongQuestion": "goWrongQuestion(e) {\nthis._navigateTo(e.detail.index, 150)\n}",

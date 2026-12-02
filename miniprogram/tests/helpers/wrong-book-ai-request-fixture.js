@@ -5,7 +5,7 @@ function fixture() {
   f.page._checkAiDiagnosis = f.methods._checkAiDiagnosis
   f.context.console.error = (...args) => f.calls.push(['error', ...args])
   Object.assign(api, {
-    get(...args) { f.calls.push(['getApi', ...args]); return Promise.resolve({ summary: 'result' }) },
+    get(...args) { f.calls.push(['getApi', ...args]); return Promise.resolve(args[0] === '/stats/ai-diagnosis/access' ? { allowed: true } : { summary: 'result' }) },
     post(...args) { f.calls.push(['postApi', ...args]); return Promise.resolve({}) },
   })
   Object.assign(f.aiCache, {

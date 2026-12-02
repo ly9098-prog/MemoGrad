@@ -70,8 +70,8 @@ module.exports.percent = percent;
 <view class="insight-main" bindtap="toggleAiInsight" hover-class="insight-main-pressed" aria-role="button" aria-expanded="{{aiInsightExpanded}}" aria-label="{{aiDiagnosis ? '查看 AI 洞察' : '生成 AI 洞察'}}">
 <view class="insight-icon"><image class="insight-icon-image" src="/assets/icons/wrong-book/spark.svg" aria-hidden="true" /></view>
 <view class="insight-content">
-<view class="insight-title-row"><text class="insight-title">AI 洞察</text><text class="insight-period">近 60 天</text></view>
-<text class="insight-summary" aria-live="polite">{{aiDiagnosisLoading || aiDiagnosisRefreshing ? (aiDiagnosis ? '正在更新，保留当前洞察' : '正在分析错题记录…') : (aiDiagnosisError ? '生成暂未完成，可点击重试' : (aiDiagnosis ? (aiDiagnosis.generated === false ? '已根据错题分布整理数据诊断' : '已根据错题分布生成即时诊断') : (autoAiInsightEnabled ? '自动整理近期错题薄弱点' : '点击生成最近错题薄弱点诊断')))}}</text>
+<view class="insight-title-row"><text class="insight-title">AI 洞察</text><text class="insight-period">{{aiDiagnosis ? (aiDiagnosis.generated ? '模型分析' : '规则整理') : '错题复习建议'}}</text></view>
+<text class="insight-summary" aria-live="polite">{{aiDiagnosisLoading || aiDiagnosisRefreshing ? (aiDiagnosis ? '正在更新，保留当前洞察' : '正在分析错题与作答记录…') : (aiDiagnosisError ? '生成暂未完成，可点击重试' : (aiDiagnosis ? (aiDiagnosis.generated === false ? '已整理复习依据，可更新获取模型分析' : '查看具体错题依据、练法与自测标准') : (autoAiInsightEnabled ? '自动分析错题与复习记录' : '点击分析错题，制定下一步复习行动')))}}</text>
 </view>
 <button class="insight-refresh" hover-class="insight-refresh-pressed" catchtap="refreshAiDiagnosis" disabled="{{aiDiagnosisRefreshing || aiDiagnosisLoading}}">{{aiDiagnosisRefreshing || aiDiagnosisLoading ? '分析中' : (aiDiagnosis ? '更新' : '生成')}}</button>
 </view>
@@ -84,15 +84,20 @@ module.exports.percent = percent;
 <view
           class="insight-weak-row"
           wx:for="{{aiInsightWeakPoints}}"
-          wx:key="name"
+          wx:key="topicId"
         >
 <view class="insight-weak-index">{{index + 1}}</view>
 <view class="insight-weak-content">
 <view class="insight-weak-head">
 <text class="insight-weak-name">{{item.name}}</text>
-<text class="insight-weak-score">掌握 {{item.accuracyPercent}}%</text>
+<text class="insight-weak-score">{{item.totalWrong !== null ? '已掌握 ' + item.mastered + '/' + item.totalWrong + ' 道' : '错题掌握占比 ' + item.accuracyPercent + '%'}}</text>
 </view>
+<text class="insight-weak-subject" wx:if="{{item.subject}}">{{item.subject}}</text>
 <text class="insight-weak-suggestion" wx:if="{{item.suggestion}}">{{item.suggestion}}</text>
+<view class="insight-evidence" wx:for="{{item.evidence}}" wx:for-item="evidence" wx:key="id">
+<text class="insight-evidence-fact">{{evidence.state}} · {{evidence.label}}</text>
+<button class="insight-evidence-action" size="mini" data-id="{{evidence.id}}" catchtap="openInsightEvidence" disabled="{{detailOpening || batchMode}}">重做代表题</button>
+</view>
 </view>
 </view>
 </view>
@@ -116,8 +121,9 @@ module.exports.percent = percent;
 </view>
 <view class="insight-detail-footer">
 <text class="insight-feedback" catchtap="onAiFeedback">反馈分析结果</text>
-<text class="insight-detail-note">仅基于错题记录生成</text>
+<text class="insight-detail-note">{{aiDiagnosis && aiDiagnosis.sampled_questions ? '代表题抽样分析' : '依据在册错题'}}</text>
 </view>
+<text class="insight-limitation" wx:if="{{aiDiagnosis && aiDiagnosis.limitations}}">{{aiDiagnosis.limitations}}</text>
 </view>
 </view>
 <view wx:if="{{loading && list.length === 0}}" class="loading-wrap">

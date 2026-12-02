@@ -195,6 +195,13 @@ test('wrong-book detail reports committed state changes through its opener chann
   f.page._initWrongDetailFromOptions({ id: '12', source: 'practice-result' })
   f.page._notifyWrongBookChanged()
   assert.deepEqual(emitted, ['wrongBookChanged'])
+  f.page._initWrongDetailFromOptions({ id: '12', source: 'ai-insight' })
+  f.page._notifyWrongBookChanged()
+  assert.deepEqual(emitted, ['wrongBookChanged', 'wrongBookChanged'])
+  assert.deepEqual(plain(f.definition._resolveQuestionIds.call(f.page, { source: 'ai-insight', question_version_id: '31' }, 12)), [12])
+  assert.equal(f.page._insightVersionId, 31)
+  assert.equal(f.page.data.questionPreview, true)
+  assert.deepEqual(plain(f.definition._resolveQuestionIds.call(f.page, { source: 'ai-insight', question_version_id: 'bad' }, 12)), [])
 })
 
 test('option loading synchronous error prevents the subsequent bottom-action hook', () => {

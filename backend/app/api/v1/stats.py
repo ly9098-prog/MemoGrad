@@ -6,7 +6,7 @@ from app.core.database import get_db
 from app.core.runtime_paths import API_V1_PREFIX
 from app.core.security import get_current_user
 from app.models.user import User
-from app.schemas.ai_diagnosis import AiDiagnosis
+from app.schemas.ai_diagnosis import AiDiagnosis, DiagnosisQuestion
 from app.schemas.dashboard_insights import DashboardInsightsResponse
 from app.schemas.dashboard_llm import (
     DashboardLlmAnalysisRequest,
@@ -24,6 +24,7 @@ from app.schemas.stats import (
 from app.schemas.stats_v2 import DashboardV2Response
 from app.services import stats_service as svc
 from app.services.stats_diagnosis_jobs import get_diagnosis
+from app.services.stats_diagnosis_question import diagnosis_access_blocked
 
 router = APIRouter(prefix=f"{API_V1_PREFIX}/stats")
 
@@ -169,13 +170,19 @@ async def get_ai_diagnosis(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if await diagnosis_access_blocked(db, current_user.id):
+        return AiDiagnosis(
+            summary="考试进行中，交卷后可查看错题洞察。", reason="exam_in_progress"
+        )
     if background or poll_only:
         return AiDiagnosis(
             **await get_diagnosis(
                 db, current_user.id, refresh=refresh, poll_only=poll_only
             )
         )
-    cache_key = f"stats:ai_diagnosis:{current_user.id}"
+    from app.ai.prompts_learning import WRONG_BOOK_INSIGHT_VERSION
+
+    cache_key = f"stats:ai_diagnosis:{current_user.id}:{WRONG_BOOK_INSIGHT_VERSION}"
     if not refresh:
         cached_data = await cache.get(cache_key)
         if cached_data is not None:
@@ -185,6 +192,43 @@ async def get_ai_diagnosis(
     # only briefly so a recovered provider can be retried without waiting 10 min.
     await cache.set(cache_key, data, ttl=600 if data.get("generated") else 30)
     return AiDiagnosis(**data)
+
+
+@router.get(
+    "/ai-diagnosis/evidence/{wrong_question_id}", response_model=DiagnosisQuestion
+)
+async def get_diagnosis_evidence(
+    wrong_question_id: int,
+    question_version_id: int = Query(..., gt=0),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    from fastapi import HTTPException
+
+    from app.services.ai_teacher_408_service import (
+        AIExamInProgressError,
+        assert_ai_answer_access_allowed,
+    )
+    from app.services.stats_diagnosis_question import load_representative_question
+
+    data = await load_representative_question(
+        db, current_user.id, wrong_question_id, question_version_id
+    )
+    try:
+        await assert_ai_answer_access_allowed(
+            db, user_id=current_user.id, question_id=data["question_id"]
+        )
+    except AIExamInProgressError as exc:
+        raise HTTPException(409, detail=str(exc)) from exc
+    return DiagnosisQuestion(**data)
+
+
+@router.get("/ai-diagnosis/access")
+async def get_diagnosis_access(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return {"allowed": not await diagnosis_access_blocked(db, current_user.id)}
 
 
 @router.post("/dashboard-llm-analysis", response_model=DashboardLlmAnalysisResponse)

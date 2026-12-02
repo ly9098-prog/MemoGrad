@@ -4,6 +4,7 @@ from functools import partial
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.prompts_learning import build_wrong_book_insight_prompt
 from app.core.time_utils import serialize_utc_datetime, shanghai_today, utcnow
 from app.services import stats_ai_billing, stats_query_service
 from app.services.learning_time_projection import (
@@ -22,15 +23,9 @@ from app.services.learning_time_projection import (
     today_utc as _today_utc,
 )
 from app.services.stats_ai_projection import (
-    build_ai_diagnosis_messages as _build_ai_diagnosis_messages,
-)
-from app.services.stats_ai_projection import (
-    build_ai_diagnosis_response,
     build_dashboard_ai_payload,
     build_dashboard_ai_prompt,
     build_dashboard_ai_response,
-    build_knowledge_point_stats,
-    build_local_ai_diagnosis,
     build_rule_based_dashboard_analysis,
     extract_json_object,
     normalize_dashboard_actions,
@@ -47,6 +42,15 @@ from app.services.stats_dashboard_projection import (
     build_dashboard_yearly_summary,
     previous_trend_start,
 )
+from app.services.stats_diagnosis_evidence import (
+    load_diagnosis_evidence,
+    provider_payload,
+)
+from app.services.stats_diagnosis_projection import (
+    build_grounded_diagnosis,
+    build_local_diagnosis,
+)
+from app.services.stats_diagnosis_question import diagnosis_access_blocked
 from app.services.stats_growth_projection import build_growth_profile
 from app.services.stats_recommendation_projection import (
     build_adaptive_summary,
@@ -59,7 +63,7 @@ logger = logging.getLogger(__name__)
 # Keep synchronous provider calls below the mini-program request timeout so
 # slow models can return a local diagnosis before wx.request fails.
 _SYNC_AI_PROVIDER_TIMEOUT_SEC = 42.0
-_AI_DIAGNOSIS_MAX_TOKENS = 900
+_AI_DIAGNOSIS_MAX_TOKENS = 1800
 _DASHBOARD_AI_MAX_TOKENS = 1000
 _extract_json_object = extract_json_object
 _normalize_text_list = normalize_text_list
@@ -375,25 +379,19 @@ async def get_ai_diagnosis(db: AsyncSession, user_id: int) -> dict:
     """AI 错题诊断：优先使用后台模型，超时/异常时快速降级为数据诊断。"""
     if not await stats_ai_billing.lock_active_user(db, user_id):
         return stats_ai_billing.unavailable_diagnosis()
-    since = _date_utc_range(shanghai_today() - timedelta(days=60))[0]
-    subject_rows = await stats_query_service.load_ai_diagnosis_subject_rows(
-        db, user_id, since
-    )
-    if not subject_rows:
+    if await diagnosis_access_blocked(db, user_id):
         return stats_ai_billing.unavailable_diagnosis(
-            "暂无足够错题数据生成诊断。继续练习后会自动触发分析。"
+            "考试进行中，交卷后可生成错题洞察。"
         )
-
-    overview = await get_overview(db, user_id)
-    total_q = overview["total_questions"]
-    knowledge_point_stats = build_knowledge_point_stats(subject_rows)
-    local = _local_ai_diagnosis(knowledge_point_stats, len(subject_rows), total_q)
+    since = _date_utc_range(shanghai_today() - timedelta(days=60))[0]
+    evidence = await load_diagnosis_evidence(db, user_id, since, utcnow())
+    local = _local_ai_diagnosis(evidence)
+    if not evidence["evidence"]:
+        return local()
     runtime, runtime_failed = await _load_ai_diagnosis_runtime(db, user_id)
     if runtime_failed or runtime is None:
         return local(provider_failed=runtime_failed)
-    diagnosis_messages = _build_ai_diagnosis_messages(
-        subject_rows, total_q, overview["accuracy"], knowledge_point_stats
-    )
+    diagnosis_messages = build_wrong_book_insight_prompt(provider_payload(evidence))
     try:
         ai_resp = await stats_ai_billing.call_metered_stats_ai(
             db,
@@ -408,7 +406,7 @@ async def get_ai_diagnosis(db: AsyncSession, user_id: int) -> dict:
         if ai_resp is None:
             return local()
         return _parse_ai_diagnosis_or_local(
-            ai_resp, user_id, runtime.model_name, local, len(subject_rows)
+            ai_resp, user_id, runtime.model_name, local, evidence
         )
     except Exception as exc:
         logger.warning(
@@ -436,17 +434,8 @@ async def _load_ai_diagnosis_runtime(db: AsyncSession, user_id: int):
         return None, True
 
 
-def _local_ai_diagnosis(
-    knowledge_point_stats: list[dict],
-    subject_count: int,
-    total_questions: int,
-):
-    return partial(
-        build_local_ai_diagnosis,
-        knowledge_point_stats=knowledge_point_stats,
-        subject_count=subject_count,
-        total_questions=total_questions,
-    )
+def _local_ai_diagnosis(evidence: dict):
+    return partial(build_local_diagnosis, evidence)
 
 
 async def _call_ai_diagnosis_provider(
@@ -480,7 +469,7 @@ def _parse_ai_diagnosis_or_local(
     user_id: int,
     model_name: str,
     local,
-    subject_count: int,
+    evidence: dict,
 ) -> dict:
     parsed = _extract_json_object(ai_resp.get("content"))
     if parsed is None:
@@ -491,7 +480,7 @@ def _parse_ai_diagnosis_or_local(
         )
         return local(provider_failed=True)
 
-    response = build_ai_diagnosis_response(parsed, subject_count)
+    response = build_grounded_diagnosis(parsed, evidence)
     return response if response is not None else local(provider_failed=True)
 
 

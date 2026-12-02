@@ -46,6 +46,7 @@ const SESSION_DYNAMIC_KEY_PREFIXES = [
   'ai_',
   'aiCache',
   'ai_diagnosis',
+  'wrong_book_ai_diagnosis',
   'practice_pending_submission_v1:',
   'exam_attempt_pending_v1:',
   'exam_attempt_pending_v2:',

@@ -77,7 +77,7 @@
 </view>
 </template>
 <template name="detail-ask">
-<view class="ask-panel">
+<view class="ask-panel" wx:if="{{teacherPrimaryActions.length || teacherMoreActions.length}}">
   <view class="panel-heading"><text class="panel-title">AI 针对性追问</text><text class="panel-note">选择方向</text></view>
   <view class="ai-deep-actions" aria-label="追问方向">
     <button wx:for="{{teacherPrimaryActions}}" wx:key="action" class="ai-deep-action {{teacherLastAction === item.action ? 'is-active' : ''}} {{teacherLoadingAction === item.action ? 'is-loading' : ''}}" data-action="{{item.action}}" data-inline="{{true}}" bindtap="run408TeacherAction" disabled="{{showSwitchMask || teacherLoadingAction || aiLoading || aiRegenerating || !aiAvailabilityEnabled}}" hover-class="ai-deep-action-pressed" aria-label="{{item.label}}" aria-pressed="{{teacherLastAction === item.action}}"><text>{{item.shortLabel}}</text></button>
@@ -117,12 +117,13 @@
 <text class="error-title">{{questionPreview ? '暂时无法打开这道题。' : '暂时无法打开这道错题。'}}</text>
 <text user-select="true" class="error-desc">{{errorText}}{{questionPreview ? '' : '，记录可能已被移出错题本。'}}</text>
 <button class="error-primary" bindtap="reloadData">重新加载</button>
-<button class="error-secondary" bindtap="goBack">{{questionPreview ? '返回结果页' : '返回错题本'}}</button>
+<button class="error-secondary" bindtap="goBack">{{questionPreview && !insightPreview ? '返回结果页' : '返回错题本'}}</button>
 </view>
 
-<view class="page route-enter-opacity" wx:elif="{{!loading && wq}}">
+<view class="page route-enter-opacity {{insightPreview ? 'insight-preview' : ''}}" wx:elif="{{!loading && wq}}">
 <view wx:if="{{showSwitchMask}}" class="switch-mask"><view class="switch-pill"><view class="switch-dot"></view><text>正在切换题目</text></view></view>
 <view class="detail-switch-content">
+<text class="ai-inline-notice" wx:if="{{insightPreview}}">本次洞察依据的题目版本 · 遮住答案自测后再核对解析</text>
 <wrong-detail-layout preview="{{questionPreview}}" question="{{wq}}" diagnosis="{{errorDiagnosis}}" mastered="{{isCurrentMastered}}" blind="{{blindTestMode}}" revealed="{{blindRevealed}}" currentIndex="{{currentIdx}}" totalCount="{{totalQuestions || 1}}" switching="{{questionSwitching || showSwitchMask || !!contentTransitionClass || diagnosisSheetVisible || teacherSheetVisible || moreMenuVisible || masterConfirmVisible || unmasterConfirmVisible || removeConfirmVisible}}" contentTransitionClass="{{contentTransitionClass}}" bind:diagnosis="openDiagnosisSheet" bind:more="openMoreMenu" bind:prev="goPrevWrong" bind:next="goNextWrong">
 <view slot="review"><template is="detail-review" data="{{questionPreview, aiCards, aiFallback, aiRegenerating, aiLoading, aiSkeletonVisible, aiSkeletonSections, aiInlineNotice, aiFromQuestionAnalysis, aiFromCache, aiAvailabilityPending, aiAvailabilityEnabled, aiAvailabilityChecking, aiErrorText, aiRetryable, aiRequested, aiAvailabilityMessage, nextErrorAction, showSwitchMask}}" /></view>
 <view slot="question" class="original-panel">
@@ -155,7 +156,7 @@
     bind:jump="goWrongQuestion"
   />
 </view>
-<view slot="ask"><template is="detail-ask" data="{{teacherPrimaryActions, teacherMoreActions, teacherLoadingAction, teacherLastAction, teacherResult, teacherErrorText, showSwitchMask, aiLoading, aiRegenerating, aiAvailabilityEnabled, aiAvailabilityChecking, aiAvailabilityMessage}}" /></view>
+<view slot="ask" wx:if="{{!insightPreview}}"><template is="detail-ask" data="{{teacherPrimaryActions, teacherMoreActions, teacherLoadingAction, teacherLastAction, teacherResult, teacherErrorText, showSwitchMask, aiLoading, aiRegenerating, aiAvailabilityEnabled, aiAvailabilityChecking, aiAvailabilityMessage}}" /></view>
 <view slot="blind"><wrong-blind-card wx:if="{{blindTestMode}}" enabled="{{true}}" question="{{currentQuestion}}" total-count="{{totalQuestions || 1}}" content-transition-class="{{contentTransitionClass}}" switching="{{questionSwitching || showSwitchMask || !!contentTransitionClass}}" bind:reveal="onBlindReveal"><view slot="actions" class="blind-detail-actions"><button class="blind-reason-action" bindtap="openDiagnosisSheet" disabled="{{showSwitchMask}}" hover-class="ai-control-pressed"><text>错因：{{errorDiagnosis && errorDiagnosis.userConfirmed ? errorDiagnosis.primaryLabel : '待确认'}}</text><image src="/assets/icons/wrong-detail/chevron-down.svg" aria-hidden="true" /></button><view class="blind-status-copy"><view class="blind-status-dot {{isCurrentMastered ? 'is-mastered' : ''}}"></view><text>{{isCurrentMastered ? '已掌握' : '已在复习中'}}</text></view><button class="blind-more-action" bindtap="openMoreMenu" disabled="{{showSwitchMask}}" hover-class="ai-control-pressed" aria-label="更多错题操作"><image src="/assets/icons/wrong-detail/ellipsis.svg" aria-hidden="true" /></button></view><view class="blind-review"><template is="detail-review" data="{{questionPreview, aiCards, aiFallback, aiRegenerating, aiLoading, aiSkeletonVisible, aiSkeletonSections, aiInlineNotice, aiFromQuestionAnalysis, aiFromCache, aiAvailabilityPending, aiAvailabilityEnabled, aiAvailabilityChecking, aiErrorText, aiRetryable, aiRequested, aiAvailabilityMessage, nextErrorAction, showSwitchMask}}" /><template is="detail-ask" data="{{teacherPrimaryActions, teacherMoreActions, teacherLoadingAction, teacherLastAction, teacherResult, teacherErrorText, showSwitchMask, aiLoading, aiRegenerating, aiAvailabilityEnabled, aiAvailabilityChecking, aiAvailabilityMessage}}" /></view></wrong-blind-card></view>
 </wrong-detail-layout>
 </view>

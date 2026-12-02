@@ -22,12 +22,20 @@ if (typeof acc !== 'number') acc = 0
 if (acc > 1) acc = Math.min(acc, 100)
 var pct = acc <= 1 ? Math.round(acc * 100) : Math.round(acc)
 pct = Math.max(0, Math.min(100, pct))
-return {
+var point = {
 knowledge_point: String(item.knowledge_point || ''),
 accuracy: acc,
 _accuracyPercent: pct,
 suggestion: String(item.suggestion || ''),
 }
+if (item.topic_id) {
+point.topic_id = String(item.topic_id)
+point.subject = String(item.subject || '')
+point.total_wrong = Number(item.total_wrong) || 0
+point.mastered = Number(item.mastered) || 0
+point.evidence = Array.isArray(item.evidence) ? item.evidence.slice(0, 3) : []
+}
+return point
 }).filter(function(item) { return item && item.knowledge_point })
 }
 copy.learning_suggestions = copy.learning_suggestions.filter(function(s) { return s && String(s).trim() })
@@ -61,6 +69,18 @@ const weakPoints = (Array.isArray(data.weak_points) ? data.weak_points : [])
 .slice(0, 3)
 .map(item => ({
 name: localize(String((item && item.knowledge_point) || '待识别薄弱点')),
+topicId: String((item && item.topic_id) || ''),
+subject: localize(String((item && item.subject) || '')),
+totalWrong: item && typeof item.total_wrong === 'number' ? item.total_wrong : null,
+mastered: item && typeof item.mastered === 'number' ? item.mastered : null,
+evidence: ((item && Array.isArray(item.evidence)) ? item.evidence : [])
+.filter(value => value && Number.isSafeInteger(Number(value.wrong_question_id)) && Number(value.wrong_question_id) > 0 && Number.isSafeInteger(Number(value.question_version_id)) && Number(value.question_version_id) > 0)
+.slice(0, 3).map(value => ({
+id: Number(value.wrong_question_id),
+versionId: Number(value.question_version_id),
+label: '近60天判错 ' + (Number(value.recorded_failures) || 0) + ' 次 · 复习 ' + (Number(value.review_attempts) || 0) + ' 次',
+state: value.mastered ? '已标记掌握' : (value.due ? '到期未掌握' : '未掌握'),
+})),
 accuracyPercent: Number(
 item && typeof item._accuracyPercent === 'number'
 ? item._accuracyPercent
