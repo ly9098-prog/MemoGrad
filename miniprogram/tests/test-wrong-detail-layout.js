@@ -340,9 +340,10 @@ if (process.argv[2]) {
       assert.equal(Number(right), menu.menuRight + menu.menuWidth + 6)
     }
     const page = context.$gwx('subpackages/study/wrong-detail/wrong-detail.wxml')
-    for (const state of [{ loading: true }, { loading: false, errorText: '加载失败' }]) {
+    for (const state of [{ loading: true }, { loading: true, subjectLabelText: null }, { loading: false, errorText: '加载失败' }]) {
       const shell = nodes(page({ ...state, wq: base.question })).find(n => n.tag === 'wx-wrong-detail-nav')
       assert.equal(shell.attr.question, null)
+      assert.equal(shell.attr.subject, '')
       assert.equal(shell.attr['bind:back'], 'goBack')
     }
   })

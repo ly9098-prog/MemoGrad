@@ -6,7 +6,7 @@
 <view wx:if="{{enabled}}" class="recall-face recall-front blind-face" aria-hidden="{{isFlipped}}">
 <scroll-view class="blind-scroll" scroll-y enhanced show-scrollbar="{{false}}" scroll-top="{{scrollTop}}">
 <view class="blind-prompt">
-<view class="blind-prompt-meta"><view class="blind-topic" wx:if="{{prompt.topic}}"><view class="blind-topic-dot" aria-hidden="true"></view><text>考点：{{prompt.topic}}</text></view><text class="blind-type">{{prompt.typeLabel}}</text></view>
+<view class="blind-prompt-meta"><view class="blind-topic" wx:if="{{prompt.topic}}"><view class="blind-topic-dot" aria-hidden="true"></view><text class="blind-topic-text">考点：{{prompt.topic}}</text></view><text class="blind-type">{{prompt.typeLabel}}</text></view>
 <math-question wx:if="{{prompt._renderModel.mode === 'SEGMENTS'}}" segments="{{prompt._renderModel.segments}}" />
 <rich-text wx:elif="{{prompt._renderModel.mode === 'RICH_TEXT'}}" class="blind-stem" nodes="{{prompt._renderModel.richTextNodes}}" user-select="{{true}}" />
 <template wx:elif="{{prompt._renderModel.mode === 'CODE'}}" is="study-code-block" data="{{codeLines: prompt.codeLines, codeBlockClass: 'blind-code'}}" />
@@ -22,7 +22,7 @@
 <view class="blind-options" wx:for="{{prompt._blankOptionGroups}}" wx:key="id"><text class="blind-blank-label">{{item.id}}</text><template is="blind-option" wx:for="{{item.options}}" wx:for-item="option" wx:key="key" data="{{option, groupId: item.id, locked: answeredGroups[item.id]}}" /></view>
 </view>
 </scroll-view>
-<view class="blind-face-footer"><button class="blind-flip" bindtap="toggleCardFlip" disabled="{{isFlipped || switching}}" aria-expanded="{{isFlipped}}" aria-label="翻面查看答案与解析" hover-class="blind-pressed"><image src="/assets/icons/wrong-detail/repeat.svg" aria-hidden="true" /><text>翻面</text></button></view>
+<view class="blind-face-footer"><button class="blind-button blind-flip {{isFlipped || switching ? 'is-disabled' : ''}}" bindtap="toggleCardFlip" disabled="{{isFlipped || switching}}" aria-expanded="{{isFlipped}}" aria-label="翻面查看答案与解析" hover-class="blind-pressed"><image class="blind-flip-icon" src="/assets/icons/wrong-detail/repeat.svg" aria-hidden="true" /><text>翻面</text></button></view>
 </view>
 <view class="{{enabled ? 'recall-face recall-back blind-face' : ''}}" aria-hidden="{{enabled && !isFlipped}}">
 <scroll-view class="{{enabled ? 'blind-scroll' : 'blind-flow'}}" scroll-y="{{enabled}}" enhanced show-scrollbar="{{false}}" scroll-top="{{scrollTop}}">
@@ -37,7 +37,7 @@
 <slot />
 </block>
 </scroll-view>
-<view wx:if="{{enabled}}" class="blind-face-footer"><button class="blind-flip blind-return" bindtap="toggleCardFlip" disabled="{{!isFlipped || switching}}" hover-class="blind-pressed">返回题面</button></view>
+<view wx:if="{{enabled}}" class="blind-face-footer"><button class="blind-button blind-flip blind-return {{!isFlipped || switching ? 'is-disabled' : ''}}" bindtap="toggleCardFlip" disabled="{{!isFlipped || switching}}" hover-class="blind-pressed">返回题面</button></view>
 </view>
 </recall-flip-card></view>
 </view>

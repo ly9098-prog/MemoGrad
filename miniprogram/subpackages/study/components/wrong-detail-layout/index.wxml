@@ -3,28 +3,28 @@
     <view wx:if="{{!blind}}" class="detail-heading">
       <text class="detail-title">{{heading.title}}</text>
       <view wx:if="{{!preview}}" class="detail-status-row">
-        <button class="detail-reason" bindtap="openDiagnosis" disabled="{{switching}}" hover-class="detail-pressed" aria-label="{{diagnosis && diagnosis.userConfirmed ? '修改错因' : '记录错因'}}"><view class="detail-reason-surface"><text>错因：{{diagnosis && diagnosis.userConfirmed ? diagnosis.primaryLabel : '待确认'}}</text><image src="/assets/icons/wrong-detail/chevron-down.svg" aria-hidden="true" /></view></button>
-        <view class="detail-status-actions"><view class="detail-status {{mastered ? 'is-mastered' : ''}}"><view class="detail-status-dot" aria-hidden="true"></view><text>{{mastered ? '已掌握' : '已在复习中'}}</text></view><button class="detail-more" bindtap="openMore" disabled="{{switching}}" hover-class="detail-pressed" aria-label="更多错题操作"><view class="detail-more-surface"><image src="/assets/icons/wrong-detail/ellipsis.svg" aria-hidden="true" /></view></button></view>
+        <button class="detail-button detail-reason {{switching ? 'is-disabled' : ''}}" bindtap="openDiagnosis" disabled="{{switching}}" hover-class="detail-pressed" aria-label="{{diagnosis && diagnosis.userConfirmed ? '修改错因' : '记录错因'}}"><view class="detail-reason-surface"><text class="detail-reason-text">错因：{{diagnosis && diagnosis.userConfirmed ? diagnosis.primaryLabel : '待确认'}}</text><image class="detail-reason-icon" src="/assets/icons/wrong-detail/chevron-down.svg" aria-hidden="true" /></view></button>
+        <view class="detail-status-actions"><view class="detail-status {{mastered ? 'is-mastered' : ''}}"><view class="detail-status-dot" aria-hidden="true"></view><text>{{mastered ? '已掌握' : '已在复习中'}}</text></view><button class="detail-button detail-more {{switching ? 'is-disabled' : ''}}" bindtap="openMore" disabled="{{switching}}" hover-class="detail-pressed" aria-label="更多错题操作"><view class="detail-more-surface"><image class="detail-more-icon" src="/assets/icons/wrong-detail/ellipsis.svg" aria-hidden="true" /></view></button></view>
       </view>
       <view wx:if="{{preview}}" class="detail-status"><view class="detail-status-dot" aria-hidden="true"></view><text>已答对</text></view>
     </view>
     <view class="detail-sheet {{blind ? 'is-blind' : ''}}" bindtouchstart="onSwipeStart" bindtouchmove="onSwipeMove" bindtouchend="onSwipeEnd" bindtouchcancel="onSwipeCancel">
       <view wx:if="{{blind}}" class="detail-blind-slot"><slot name="blind" /></view>
       <block wx:else>
-        <view wx:if="{{visitedTabs.review}}" hidden="{{activeTab !== 'review'}}" class="detail-panel {{activeTab === 'review' ? 'is-active' : ''}}" id="review-panel" aria-role="tabpanel" aria-label="错题复盘"><slot name="review" /></view>
-        <view wx:if="{{visitedTabs.question}}" hidden="{{activeTab !== 'question'}}" class="detail-panel {{activeTab === 'question' ? 'is-active' : ''}}" id="question-panel" aria-role="tabpanel" aria-label="题目原貌"><view class="detail-panel-heading"><text>题目原貌</text><text class="detail-panel-note">{{heading.typeLabel}}</text></view><slot name="question" /></view>
-        <view wx:if="{{visitedTabs.ask}}" hidden="{{activeTab !== 'ask'}}" class="detail-panel {{activeTab === 'ask' ? 'is-active' : ''}}" id="ask-panel" aria-role="tabpanel" aria-label="针对性追问"><slot name="ask" /></view>
+        <view wx:if="{{visitedTabs.review}}" hidden="{{activeTab !== 'review'}}" class="detail-panel {{activeTab === 'review' ? 'is-active' : 'is-hidden'}}" id="review-panel" aria-role="tabpanel" aria-label="错题复盘"><slot name="review" /></view>
+        <view wx:if="{{visitedTabs.question}}" hidden="{{activeTab !== 'question'}}" class="detail-panel {{activeTab === 'question' ? 'is-active' : 'is-hidden'}}" id="question-panel" aria-role="tabpanel" aria-label="题目原貌"><view class="detail-panel-heading"><text>题目原貌</text><text class="detail-panel-note">{{heading.typeLabel}}</text></view><slot name="question" /></view>
+        <view wx:if="{{visitedTabs.ask}}" hidden="{{activeTab !== 'ask'}}" class="detail-panel {{activeTab === 'ask' ? 'is-active' : 'is-hidden'}}" id="ask-panel" aria-role="tabpanel" aria-label="针对性追问"><slot name="ask" /></view>
       </block>
     </view>
   </view>
   <view wx:if="{{blind}}" class="blind-dock">
     <view class="blind-dock-capsule" aria-label="盲测切题">
-      <button class="blind-dock-arrow" data-step="-1" bindtap="stepBlind" disabled="{{switching || currentIndex <= 0}}" hover-class="detail-pressed" aria-label="上一题"><view class="blind-dock-arrow-surface"><image src="/assets/icons/mobile-controls/chevron-left.svg" aria-hidden="true" /></view></button>
+      <button class="detail-button blind-dock-arrow {{switching || currentIndex <= 0 ? 'is-disabled' : ''}}" data-step="-1" bindtap="stepBlind" disabled="{{switching || currentIndex <= 0}}" hover-class="detail-pressed" aria-label="上一题"><view class="blind-dock-arrow-surface"><image class="blind-dock-arrow-icon" src="/assets/icons/mobile-controls/chevron-left.svg" aria-hidden="true" /></view></button>
       <view class="blind-dock-dots" aria-label="第 {{currentIndex + 1}} 题，共 {{totalCount || 1}} 题" aria-live="polite"><view wx:for="{{blindDots}}" wx:key="index" class="blind-dock-dot {{item.index === currentIndex ? 'is-active' : ''}}" aria-hidden="true"></view></view>
-      <button class="blind-dock-arrow" data-step="1" bindtap="stepBlind" disabled="{{switching || currentIndex + 1 >= totalCount}}" hover-class="detail-pressed" aria-label="下一题"><view class="blind-dock-arrow-surface"><image src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" /></view></button>
+      <button class="detail-button blind-dock-arrow {{switching || currentIndex + 1 >= totalCount ? 'is-disabled' : ''}}" data-step="1" bindtap="stepBlind" disabled="{{switching || currentIndex + 1 >= totalCount}}" hover-class="detail-pressed" aria-label="下一题"><view class="blind-dock-arrow-surface"><image class="blind-dock-arrow-icon" src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" /></view></button>
     </view>
   </view>
   <view wx:if="{{!blind}}" class="detail-tabbar" aria-role="tablist" aria-label="错题详情视图">
-    <button wx:for="{{tabs}}" wx:key="key" data-tab="{{item.key}}" bindtap="switchTab" class="detail-tab {{(pendingTab || activeTab) === item.key ? 'is-active' : ''}}" disabled="{{switching}}" hover-class="detail-tab-pressed" aria-role="tab" aria-selected="{{(pendingTab || activeTab) === item.key}}" aria-controls="{{item.key}}-panel"><image src="{{item.icon}}" aria-hidden="true" /><text>{{item.label}}</text></button>
+    <button wx:for="{{tabs}}" wx:key="key" data-tab="{{item.key}}" bindtap="switchTab" class="detail-button detail-tab {{switching ? 'is-disabled' : ''}} {{(pendingTab || activeTab) === item.key ? 'is-active' : ''}}" disabled="{{switching}}" hover-class="detail-tab-pressed" aria-role="tab" aria-selected="{{(pendingTab || activeTab) === item.key}}" aria-controls="{{item.key}}-panel"><image class="detail-tab-icon" src="{{item.icon}}" aria-hidden="true" /><text>{{item.label}}</text></button>
   </view>
 </view>

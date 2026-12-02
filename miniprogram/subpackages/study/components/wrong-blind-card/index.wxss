@@ -14,7 +14,7 @@
 .blind-prompt{padding:18px 18px 14px;overflow-wrap:anywhere}
 .blind-prompt-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;min-height:22px}
 .blind-topic{display:flex;align-items:center;gap:6px;flex:1;min-width:0;color:#2E6F52;font-size:13px;line-height:1.5;font-weight:600}
-.blind-topic text{min-width:0}
+.blind-topic-text{min-width:0}
 .blind-topic-dot{flex:0 0 6px;width:6px;height:6px;border-radius:50%;background:#2E6F52}
 .blind-type{margin-left:auto;padding:3px 9px;border-radius:999px;background:#F4F7F5;flex-shrink:0;color:#64756C;font-size:12px;line-height:1.2}
 .blind-stem{display:block;color:#1F2924;font-size:15px;line-height:1.52;font-weight:600}
@@ -25,14 +25,14 @@
 .blind-option-content{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:500}
 .blind-blank-label{display:block;font-size:26rpx;font-weight:500}
 .blind-face-footer{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-shrink:0;min-height:64px;margin:0 18px;padding:10px 0 12px;border-top:1px solid #EEF3F0;box-sizing:border-box}
-.blind-card button{margin:0;min-width:0;width:auto;max-width:100%;padding:0;border:0;box-sizing:border-box;background:transparent;font:inherit;line-height:1.5}
-.blind-card button::after{border:0}
-.blind-card button.blind-flip{display:flex;align-items:center;justify-content:center;gap:6px;flex-shrink:0;min-height:40px;padding:0 15px;border:1px solid #D5E5DC;border-radius:999px;background:#F4FAF6;color:#1B4D38;font-size:13.5px;font-weight:600}
-.blind-flip image{display:block;width:16px;height:16px}
-.blind-card button.blind-return{margin-left:auto;min-height:44px}
-.blind-card button[disabled]{opacity:.5}
+.blind-card .blind-button{margin:0;min-width:0;width:auto;max-width:100%;padding:0;border:0;box-sizing:border-box;background:transparent;font:inherit;line-height:1.5}
+.blind-card .blind-button::after{border:0}
+.blind-card .blind-button.blind-flip{display:flex;align-items:center;justify-content:center;gap:6px;flex-shrink:0;min-height:40px;padding:0 15px;border:1px solid #D5E5DC;border-radius:999px;background:#F4FAF6;color:#1B4D38;font-size:13.5px;font-weight:600}
+.blind-flip-icon{display:block;width:16px;height:16px}
+.blind-card .blind-button.blind-return{margin-left:auto;min-height:44px}
+.blind-card .blind-button.is-disabled{opacity:.5}
 .blind-pressed{opacity:.72}
-.blind-card button:focus-visible{outline:2px solid #285B46;outline-offset:2px}
+.blind-card .blind-button:focus-visible{outline:2px solid #285B46;outline-offset:2px}
 .blind-answer{padding:32rpx 36rpx;border-bottom:1rpx solid #E0EBE4;overflow-wrap:anywhere}
 .blind-answer-label{display:block;margin-bottom:12rpx;color:#60786A;font-size:24rpx}
 .blind-answer-value{display:block;color:#183B2A;font-size:32rpx;line-height:1.7;font-weight:600}
