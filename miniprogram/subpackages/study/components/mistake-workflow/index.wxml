@@ -2,9 +2,9 @@
   <view class="mw-deck-top">
     <view class="mw-high-label"><view class="mw-dot-alert" aria-hidden="true"></view><text>高频 · 错 {{card._wrongCount}} 次</text></view>
     <view class="mw-stepper">
-      <button class="mw-step-btn" data-direction="-1" catchtap="stepHigh" disabled="{{highList.length < 2 || launching}}" hover-class="none" aria-disabled="{{deckTurning || launching || highList.length < 2}}" aria-label="上一道高频错题"><view class="mw-step-surface"><image class="mw-arrow mw-arrow-prev" src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" /></view></button>
+      <button class="mw-button {{highList.length < 2 || launching ? 'is-disabled' : ''}} mw-step-btn" data-direction="-1" catchtap="stepHigh" disabled="{{highList.length < 2 || launching}}" hover-class="none" aria-disabled="{{deckTurning || launching || highList.length < 2}}" aria-label="上一道高频错题"><view class="mw-step-surface"><image class="mw-arrow mw-arrow-prev" src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" /></view></button>
       <text class="mw-step-num" aria-live="polite">{{cardIndex + 1}}/{{highList.length}}</text>
-      <button class="mw-step-btn" data-direction="1" catchtap="stepHigh" disabled="{{highList.length < 2 || launching}}" hover-class="none" aria-disabled="{{deckTurning || launching || highList.length < 2}}" aria-label="下一道高频错题"><view class="mw-step-surface"><image class="mw-arrow" src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" /></view></button>
+      <button class="mw-button {{highList.length < 2 || launching ? 'is-disabled' : ''}} mw-step-btn" data-direction="1" catchtap="stepHigh" disabled="{{highList.length < 2 || launching}}" hover-class="none" aria-disabled="{{deckTurning || launching || highList.length < 2}}" aria-label="下一道高频错题"><view class="mw-step-surface"><image class="mw-arrow" src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" /></view></button>
     </view>
   </view>
   <view class="mw-deck-question" data-id="{{card.id}}" data-deck="true" bindtap="selectQuestion" bindlongpress="longPressQuestion" hover-class="mw-question-pressed" aria-role="button" aria-disabled="{{launching || deckTurning}}" aria-label="{{batchMode ? '选择' : '查看'}}{{card.title}}">
@@ -12,20 +12,20 @@
     <text class="mw-deck-stem">{{card.title}}</text>
   </view>
   <view class="mw-deck-footer">
-    <view class="mw-deck-meta"><text>{{card.subjectShort}} · 掌握 {{card.mastery}}%</text><text wx:if="{{counts.high > highList.length}}" class="mw-preview-note">当前预览 {{highList.length}} 题</text></view>
+    <view class="mw-deck-meta"><text class="mw-deck-meta-text">{{card.subjectShort}} · 掌握 {{card.mastery}}%</text><text wx:if="{{counts.high > highList.length}}" class="mw-deck-meta-text mw-preview-note">当前预览 {{highList.length}} 题</text></view>
     <view class="mw-deck-actions" wx:if="{{!batchMode}}">
-      <button class="mw-btn-ghost" data-direction="1" catchtap="stepHigh" disabled="{{highList.length < 2 || launching}}" hover-class="mw-pressed">下一题</button>
-      <button class="mw-btn-primary" catchtap="practiceCurrent" disabled="{{launching}}" hover-class="mw-primary-pressed"><view class="mw-btn-primary-surface">重做</view></button>
+      <button class="mw-button {{highList.length < 2 || launching ? 'is-disabled' : ''}} mw-btn-ghost" data-direction="1" catchtap="stepHigh" disabled="{{highList.length < 2 || launching}}" hover-class="mw-pressed">下一题</button>
+      <button class="mw-button {{launching ? 'is-disabled' : ''}} mw-btn-primary" catchtap="practiceCurrent" disabled="{{launching}}" hover-class="mw-primary-pressed"><view class="mw-btn-primary-surface">重做</view></button>
     </view>
-    <button wx:else class="mw-btn-ghost" data-id="{{card.id}}" data-deck="true" catchtap="toggleSelection" hover-class="mw-pressed">{{selectedIdMap[card.id] ? '取消选择' : '选择此题'}}</button>
+    <button wx:else class="mw-button mw-btn-ghost" data-id="{{card.id}}" data-deck="true" catchtap="toggleSelection" hover-class="mw-pressed">{{selectedIdMap[card.id] ? '取消选择' : '选择此题'}}</button>
   </view>
 </template>
 
 <view class="mw-wrap">
   <view class="mw-header">
     <view class="mw-heading"><text class="mw-title">错题任务流</text><text class="mw-subtitle">按复习优先级自动整理</text></view>
-    <button wx:if="{{batchMode}}" class="mw-header-action" bindtap="selectAll" hover-class="mw-pressed">{{allVisibleSelected ? '取消全选' : '全选当前'}}</button>
-    <button wx:else class="mw-header-action" bindtap="practiceAll" disabled="{{launching}}" hover-class="mw-pressed" aria-label="重练当前筛选范围内的错题">{{launching ? '正在准备…' : '全部重练'}}<image class="mw-arrow" src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" /></button>
+    <button wx:if="{{batchMode}}" class="mw-button mw-header-action" bindtap="selectAll" hover-class="mw-pressed">{{allVisibleSelected ? '取消全选' : '全选当前'}}</button>
+    <button wx:else class="mw-button {{launching ? 'is-disabled' : ''}} mw-header-action" bindtap="practiceAll" disabled="{{launching}}" hover-class="mw-pressed" aria-label="重练当前筛选范围内的错题">{{launching ? '正在准备…' : '全部重练'}}<image class="mw-arrow" src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" /></button>
   </view>
 
   <view class="mw-deck-stage {{deckTurning ? 'mw-turn-' + deckDirection : ''}}" wx:if="{{currentHigh}}" bindtouchstart="onDeckTouchStart" bindtouchmove="onDeckTouchMove" bindtouchend="onDeckTouchEnd" bindtouchcancel="onDeckTouchCancel">
@@ -41,17 +41,17 @@
   <view class="mw-queue-card">
     <view class="mw-tabs" aria-role="tablist">
       <view class="mw-tab-indicator" style="transform: translateX({{activeTab === 'high' ? 0 : (activeTab === 'recent' ? 100 : 200)}}%);" aria-hidden="true"></view>
-      <button wx:for="{{tabs}}" wx:key="key" class="mw-tab {{activeTab === item.key ? 'is-active' : ''}}" data-tab="{{item.key}}" bindtap="switchTab" hover-class="mw-tab-pressed" disabled="{{launching}}" aria-role="tab" aria-selected="{{activeTab === item.key}}" aria-label="{{item.label}}，{{counts[item.key]}}题"><view class="mw-tab-surface"><text>{{item.label}}</text><text class="mw-tab-count">{{counts[item.key]}}</text></view></button>
+      <button wx:for="{{tabs}}" wx:key="key" class="mw-button {{launching ? 'is-disabled' : ''}} mw-tab {{activeTab === item.key ? 'is-active' : ''}}" data-tab="{{item.key}}" bindtap="switchTab" hover-class="mw-tab-pressed" disabled="{{launching}}" aria-role="tab" aria-selected="{{activeTab === item.key}}" aria-label="{{item.label}}，{{counts[item.key]}}题"><view class="mw-tab-surface"><text>{{item.label}}</text><text class="mw-tab-count">{{counts[item.key]}}</text></view></button>
     </view>
     <view class="mw-list" aria-role="tabpanel">
       <view wx:for="{{previewLists[activeTab]}}" wx:key="id" class="mw-item {{selectedIdMap[item.id] ? 'mw-selected' : ''}}" data-id="{{item.id}}" bindtap="selectQuestion" bindlongpress="longPressQuestion" hover-class="mw-question-pressed" aria-role="button" aria-disabled="{{launching}}" aria-label="{{batchMode ? '选择' : '查看'}}{{item.title}}，{{item.masteryLabel}} {{item.mastery}}%">
-        <button wx:if="{{batchMode}}" class="mw-select-target" data-id="{{item.id}}" catchtap="toggleSelection" hover-class="mw-pressed" aria-label="{{selectedIdMap[item.id] ? '取消选择' : '选择'}}{{item.title}}" aria-pressed="{{!!selectedIdMap[item.id]}}"><view class="mw-check {{selectedIdMap[item.id] ? 'is-checked' : ''}}"><image wx:if="{{selectedIdMap[item.id]}}" class="mw-check-mark" src="/assets/icons/mobile-controls/check.svg" aria-hidden="true" /></view></button>
+        <button wx:if="{{batchMode}}" class="mw-button mw-select-target" data-id="{{item.id}}" catchtap="toggleSelection" hover-class="mw-pressed" aria-label="{{selectedIdMap[item.id] ? '取消选择' : '选择'}}{{item.title}}" aria-pressed="{{!!selectedIdMap[item.id]}}"><view class="mw-check {{selectedIdMap[item.id] ? 'is-checked' : ''}}"><image wx:if="{{selectedIdMap[item.id]}}" class="mw-check-mark" src="/assets/icons/mobile-controls/check.svg" aria-hidden="true" /></view></button>
 
         <view class="mw-item-body"><text class="mw-item-title">{{item.title}}</text><text class="mw-item-meta">{{item.subjectShort}} · {{item.meta}}</text></view>
         <view wx:if="{{!batchMode}}" class="mw-ring" style="{{item.ringStyle}}" aria-hidden="true"><view class="mw-ring-inner">{{item.mastery}}%</view></view>
       </view>
       <view wx:if="{{!previewLists[activeTab].length}}" class="mw-empty"><text class="mw-empty-title">{{counts[activeTab] ? '当前预览暂无题目' : (activeTab === 'high' ? '暂无高频错题' : (activeTab === 'recent' ? '近 14 天没有新增错题' : '还没有已掌握的错题'))}}</text><text class="mw-empty-desc">{{counts[activeTab] ? '可在全部错题中继续查看' : '可切换分类，继续复习'}}</text></view>
     </view>
-    <button class="mw-queue-footer" bindtap="viewAll" hover-class="mw-pressed">查看全部错题<image class="mw-arrow" src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" /></button>
+    <button class="mw-button mw-queue-footer" bindtap="viewAll" hover-class="mw-pressed">查看全部错题<image class="mw-arrow" src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" /></button>
   </view>
 </view>
