@@ -14,6 +14,7 @@
 # Usage:
 #   ./sync-to-windows.sh          # sync
 #   ./sync-to-windows.sh -n       # dry-run: preview what would change / delete
+#   ./sync-to-windows.sh --miniprogram  # sync only miniprogram (also supports -n)
 
 set -euo pipefail
 
@@ -25,12 +26,15 @@ DST="/mnt/d/workspace/postgraduate-ai/"
 
 # Arg parsing: -n / --dry-run passthrough (rsync -n prints a plan, writes nothing).
 DRYRUN=0
-case "${1:-}" in
-  -n|--dry-run) DRYRUN=1 ;;
-  -h|--help) sed -n '1,12p' "$0"; exit 0 ;;
-  "") ;;
-  *) echo "usage: $0 [-n|--dry-run]" >&2; exit 1 ;;
-esac
+MINIPROGRAM_ONLY=0
+for arg in "$@"; do
+  case "$arg" in
+    -n|--dry-run) DRYRUN=1 ;;
+    --miniprogram) MINIPROGRAM_ONLY=1 ;;
+    -h|--help) echo "usage: $0 [-n|--dry-run] [--miniprogram]"; exit 0 ;;
+    *) echo "usage: $0 [-n|--dry-run] [--miniprogram]" >&2; exit 1 ;;
+  esac
+done
 
 [ -d "$DST" ] || { echo "error: target directory $DST does not exist" >&2; exit 1; }
 
@@ -41,6 +45,12 @@ esac
 # --partial       : interrupted transfers keep partials and resume next run.
 ARGS=(-rtlv --delete --delete-after --partial)
 [ "$DRYRUN" -eq 1 ] && ARGS+=(-n)
+
+# Protect every other root entry from transfer and deletion in scoped syncs.
+# Keep the normal ignore rules for files within miniprogram (e.g. tests/npm).
+if [ "$MINIPROGRAM_ONLY" -eq 1 ]; then
+    ARGS+=(--filter='+ /miniprogram/' --filter='- /*')
+fi
 
 # backend/static is gitignored wholesale, but question-assets holds generated
 # preview images needed for local render checks. Include the dir BEFORE the
