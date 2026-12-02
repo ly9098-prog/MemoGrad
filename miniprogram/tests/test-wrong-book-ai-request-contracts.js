@@ -422,6 +422,46 @@ test('feedback keeps cancellation/fallback type, API receiver and success toast 
   assert.equal(f.calls.at(-1)[1].title, '反馈提交失败，请稍后重试')
 })
 
+test('helpful feedback persists through the existing endpoint without opening the problem picker', async () => {
+  const f = fixture()
+  f.page._showAppOptions = () => assert.fail('positive feedback should not ask for a problem')
+  f.api.post = async function (url, payload) {
+    assert.equal(this, f.api)
+    assert.equal(url, '/ai/feedback')
+    assert.deepEqual(plain(payload), { source: 'wrong_book', feedback_type: '分析有帮助' })
+    f.calls.push(['positiveFeedback'])
+  }
+  const event = { currentTarget: { dataset: { rating: 'helpful' } } }
+  await f.page.onAiFeedback(event)
+  assert.equal(f.calls.some(call => call[0] === 'positiveFeedback'), true)
+  assert.equal(f.calls.at(-1)[1].icon, 'success')
+  f.api.post = async () => { throw Error('offline') }
+  await f.page.onAiFeedback(event)
+  assert.equal(f.calls.at(-1)[1].title, '反馈提交失败，请稍后重试')
+})
+
+test('A1 disclosure changes only local presentation and validates topic indices', () => {
+  const f = fixture()
+  f.page.data.aiInsightWeakPoints = [{ topicId: 'kp:1' }, { topicId: 'kp:2' }]
+  const event = index => ({ currentTarget: { dataset: { index } } })
+  assert.equal(f.page.data.aiInsightShowMethods, true)
+  assert.equal(f.page.data.aiInsightOpenIndex, 0)
+  f.page.toggleAiInsightMethods()
+  assert.equal(f.page.data.aiInsightShowMethods, false)
+  f.page.toggleAiInsightMethods()
+  assert.equal(f.page.data.aiInsightShowMethods, true)
+  f.page.toggleAiInsightPoint(event('0'))
+  assert.equal(f.page.data.aiInsightOpenIndex, -1)
+  f.page.toggleAiInsightPoint(event('1'))
+  assert.equal(f.page.data.aiInsightOpenIndex, 1)
+  const patches = f.calls.length
+  for (const index of [-1, 2, 'bad', 0.5]) f.page.toggleAiInsightPoint(event(index))
+  f.page.toggleAiInsightPoint()
+  assert.equal(f.calls.length, patches)
+  assert.equal(f.page.data.autoAiInsightEnabled, false)
+  assert.equal(f.page.data.aiInsightExpanded, false)
+})
+
 
 test('re-enabling auto resumes a fresh pending job instead of treating its summary as completed cache', async () => {
   const f = fixture(), pending = { summary: '即时洞察', status: 'pending', generated: false }

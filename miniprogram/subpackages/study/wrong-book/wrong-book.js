@@ -63,6 +63,8 @@ aiInsightText: '自动分析已关闭，点击生成获取 AI 洞察',
 autoAiInsightEnabled: false,
 aiAutoSwitchPulse: false,
 aiInsightExpanded: false,
+aiInsightShowMethods: true,
+aiInsightOpenIndex: 0,
 aiInsightHasDetails: false,
 aiInsightWeakPoints: [],
 aiInsightSuggestions: [],
@@ -389,12 +391,18 @@ return aiState._buildAiInsightDetails(diagnosis, localizeSubjectCodes)
 async toggleAiInsight() {
 return aiInteraction.toggleAiInsight(this, { getPlatform: () => wx, requestClient: api })
 },
+toggleAiInsightMethods() {
+return aiInteraction.toggleAiInsightMethods(this)
+},
+toggleAiInsightPoint(e) {
+return aiInteraction.toggleAiInsightPoint(this, e)
+},
 noop() {},
 refreshAiDiagnosis() {
 return aiInteraction.refreshAiDiagnosis(this, { getPlatform: () => wx })
 },
-async onAiFeedback() {
-return aiInteraction.onAiFeedback(this, { requestClient: api, getPlatform: () => wx })
+async onAiFeedback(e) {
+return aiInteraction.onAiFeedback(this, { requestClient: api, getPlatform: () => wx }, e)
 },
   _decorateItem(item) {
 return decorateItem(item, buildItemViewCapabilities(this))

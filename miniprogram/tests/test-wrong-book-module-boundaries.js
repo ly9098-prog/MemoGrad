@@ -17,12 +17,12 @@ test('wrong-book page and sixteen modules stay bounded', () => {
   assert.deepEqual(result.errors, [])
   assert.ok(result.pageLines <= PAGE_CEILING)
   assert.equal(result.modules, 16)
-  assert.equal(result.delegates, 115)
-  assert.equal(result.pageMethods, 117)
+  assert.equal(result.delegates, 117)
+  assert.equal(result.pageMethods, 119)
 })
 
 test('all moved methods must preserve their parameter and delegation contracts', () => {
-  assert.equal(Object.keys(DELEGATES).length, 115)
+  assert.equal(Object.keys(DELEGATES).length, 117)
   assert.ok(Object.hasOwn(DELEGATES, 'openInsightEvidence'))
   for (const [name, template] of Object.entries(PAGE_METHODS)) {
     assert.ok(page.includes(template), name)

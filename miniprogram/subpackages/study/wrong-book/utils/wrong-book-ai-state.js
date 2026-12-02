@@ -78,6 +78,7 @@ evidence: ((item && Array.isArray(item.evidence)) ? item.evidence : [])
 .slice(0, 3).map(value => ({
 id: Number(value.wrong_question_id),
 versionId: Number(value.question_version_id),
+failureLabel: '近60天判错 ' + (Number(value.recorded_failures) || 0) + ' 次',
 label: '近60天判错 ' + (Number(value.recorded_failures) || 0) + ' 次 · 复习 ' + (Number(value.review_attempts) || 0) + ' 次',
 state: value.mastered ? '已标记掌握' : (value.due ? '到期未掌握' : '未掌握'),
 })),
