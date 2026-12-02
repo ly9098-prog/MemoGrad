@@ -118,7 +118,7 @@ test('evidence insights retain authoritative counts and only valid representativ
   assert.equal(point.totalWrong, 4); assert.equal(point.mastered, 1)
   assert.equal(point.subject, '数据结构'); assert.equal(point.topicId, 'kp:7')
   assert.deepEqual(plain(point.evidence), [
-    { id: 12, versionId: 31, failureLabel: '近60天判错 2 次', label: '近60天判错 2 次 · 复习 9 次', state: '到期未掌握' },
+    { id: 12, versionId: 31, failureLabel: '近60天错 2 次', label: '近60天判错 2 次 · 复习 9 次', state: '到期未掌握' },
   ])
   assert.equal(raw.weak_points[0].evidence.length, 3)
 })
@@ -148,7 +148,7 @@ test('new evidence cache never restores aggregate-only v1 data and expires in te
 
 test('opening cached insights checks exam access before exposing details', async () => {
   const { toggleAiInsight } = require('../subpackages/study/wrong-book/utils/wrong-book-ai-interaction')
-  const page = { _alive: true, _aiDiagnosisRequestId: 1,
+  const page = { _alive: true, _aiDiagnosisRequestId: 1, _aiInsightToggleSeq: 0,
     data: { aiDiagnosis: { summary: 'cached answer' }, aiInsightExpanded: false },
     setData(patch) { Object.assign(this.data, patch) } }
   let checks = 0

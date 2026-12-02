@@ -71,21 +71,24 @@ module.exports.percent = percent;
 <view class="insight-icon"><image class="insight-icon-image" src="/assets/icons/wrong-book/spark.svg" aria-hidden="true" /></view>
 <view class="insight-content">
 <view class="insight-title-row"><text class="insight-title">AI 洞察</text><text class="insight-period">{{aiDiagnosis ? (aiDiagnosis.generated ? '模型分析' : '规则整理') : '错题复习建议'}}</text></view>
-<view class="insight-meta" wx:if="{{aiInsightExpanded}}">
-<button class="ai-auto-control" catchtap="toggleAiAutoAnalysis" hover-class="ai-auto-control-pressed" aria-role="switch" aria-label="自动生成 AI 洞察" aria-checked="{{autoAiInsightEnabled}}">{{autoAiInsightEnabled ? '自动更新' : '手动更新'}}</button>
+<view class="insight-header-copy">
+<view class="insight-meta" aria-hidden="{{!aiInsightExpanded}}">
+<button class="ai-auto-control" catchtap="toggleAiAutoAnalysis" hover-class="ai-auto-control-pressed" aria-role="switch" aria-label="自动生成 AI 洞察" aria-checked="{{autoAiInsightEnabled}}" disabled="{{!aiInsightExpanded}}">{{autoAiInsightEnabled ? '自动更新' : '手动更新'}}</button>
 <text class="insight-state" wx:if="{{aiDiagnosisCacheTimeLabel}}">· {{aiDiagnosisCacheTimeLabel}}</text>
 </view>
-<text class="insight-summary" wx:else aria-live="polite">{{aiDiagnosisLoading || aiDiagnosisRefreshing ? (aiDiagnosis ? '正在更新，保留当前洞察' : '正在分析错题与作答记录…') : (aiDiagnosisError ? '生成暂未完成，可点击重试' : (aiDiagnosis ? (aiDiagnosis.generated === false ? '已整理复习依据，可更新获取模型分析' : '查看具体错题依据、练法与自测标准') : (autoAiInsightEnabled ? '自动分析错题与复习记录' : '点击分析错题，制定下一步复习行动')))}}</text>
+<text class="insight-summary" aria-hidden="{{aiInsightExpanded}}" aria-live="polite">{{aiDiagnosisLoading || aiDiagnosisRefreshing ? (aiDiagnosis ? '正在更新，保留当前洞察' : '正在分析错题与作答记录…') : (aiDiagnosisError ? '生成暂未完成，可点击重试' : (aiDiagnosis ? (aiDiagnosis.generated === false ? '已整理复习依据，可更新获取模型分析' : '查看具体错题依据、练法与自测标准') : (autoAiInsightEnabled ? '自动分析错题与复习记录' : '点击分析错题，制定下一步复习行动')))}}</text>
 </view>
-<button class="insight-refresh" hover-class="insight-refresh-pressed" catchtap="refreshAiDiagnosis" disabled="{{aiDiagnosisRefreshing || aiDiagnosisLoading}}"><image class="insight-refresh-icon" wx:if="{{aiInsightExpanded}}" src="/assets/icons/home-actions/refresh-cw.svg" aria-hidden="true" />{{aiDiagnosisRefreshing || aiDiagnosisLoading ? '分析中' : (aiDiagnosis ? '更新' : '生成')}}</button>
 </view>
-<view class="insight-detail" wx:if="{{aiInsightExpanded}}" catchtap="noop">
+<button class="insight-refresh" hover-class="insight-refresh-pressed" catchtap="refreshAiDiagnosis" disabled="{{aiDiagnosisRefreshing || aiDiagnosisLoading}}"><image class="insight-refresh-icon" src="/assets/icons/home-actions/refresh-cw.svg" aria-hidden="true" />{{aiDiagnosisRefreshing || aiDiagnosisLoading ? '分析中' : (aiDiagnosis ? '更新' : '生成')}}</button>
+</view>
+<insight-disclosure open="{{aiInsightExpanded}}" layout-key="{{aiDiagnosisCacheTimeLabel + ':' + aiDiagnosisLoading + ':' + aiDiagnosisRefreshing}}">
+<view class="insight-detail" catchtap="noop">
 <view class="insight-detail-summary" wx:if="{{aiDiagnosis && aiDiagnosis.total_wrong >= 0 && aiDiagnosis.sampled_questions >= 0}}">基于 <text class="insight-scope-count">{{aiDiagnosis.total_wrong}}</text> 道在册错题，抽取 <text class="insight-scope-count">{{aiDiagnosis.sampled_questions}}</text> 道代表题与近 {{aiDiagnosis.period_days || 60}} 天作答、复习记录整理。</view>
 <text class="insight-detail-summary" wx:elif="{{aiDiagnosis && aiInsightText}}">{{aiInsightText}}</text>
 <text class="insight-update-state" wx:if="{{aiDiagnosisLoading || aiDiagnosisRefreshing}}" aria-live="polite">{{aiDiagnosis ? '正在更新，保留当前洞察…' : '正在分析错题与作答记录…'}}</text>
 <view class="insight-detail-section" wx:if="{{aiInsightWeakPoints.length > 0}}">
 <view class="insight-section-head"><text class="insight-detail-label">优先复盘</text><button class="insight-text-action" catchtap="toggleAiInsightMethods" aria-expanded="{{aiInsightShowMethods}}">{{aiInsightShowMethods ? '隐藏方法提示' : '查看方法提示'}}</button></view>
-<view class="insight-method" wx:if="{{aiInsightShowMethods}}"><image class="insight-method-icon" src="/assets/icons/wrong-book/notebook-text.svg" aria-hidden="true" /><text>复盘原则：遮住答案写出关键判断，再核对解析，到期后再次自测。</text></view>
+<insight-disclosure open="{{aiInsightShowMethods}}"><view class="insight-method"><image class="insight-method-icon" src="/assets/icons/wrong-book/lightbulb.svg" aria-hidden="true" /><text>复盘原则：遮住答案写出关键判断，再核对解析，到期后再次自测。</text></view></insight-disclosure>
 <view class="insight-weak-list">
 <view
           class="insight-weak-row"
@@ -96,18 +99,18 @@ module.exports.percent = percent;
 <view class="insight-weak-head">
 <button class="insight-topic" data-index="{{index}}" catchtap="toggleAiInsightPoint" aria-expanded="{{aiInsightOpenIndex === index}}" aria-label="{{item.name + '，查看复盘要点与代表题'}}">
 <view class="insight-topic-title"><view class="insight-status-dot {{item.evidence.length && item.evidence[0].state === '到期未掌握' ? 'urgent' : ''}}" aria-hidden="true"></view><text class="insight-weak-name">{{index + 1}}. {{item.name}}</text></view>
-<text class="insight-weak-meta">{{item.subject ? item.subject + ' · ' : ''}}{{item.evidence.length ? item.evidence[0].state + ' · ' + item.evidence[0].failureLabel + ' · ' : ''}}{{item.totalWrong !== null ? '已掌握 ' + item.mastered + '/' + item.totalWrong : '错题掌握占比 ' + item.accuracyPercent + '%'}}</text>
+<text class="insight-weak-meta">{{item.subject ? item.subject + ' · ' : ''}}{{item.evidence.length ? item.evidence[0].state + ' · ' + item.evidence[0].failureLabel + ' · ' : ''}}<text class="insight-mastery" aria-label="{{item.totalWrong !== null ? '已掌握' + item.mastered + '道，共' + item.totalWrong + '道' : '错题掌握占比' + item.accuracyPercent + '%'}}">{{item.totalWrong !== null ? item.mastered + '/' + item.totalWrong : '掌握 ' + item.accuracyPercent + '%'}}</text></text>
 </button>
-<button wx:if="{{item.evidence.length}}" class="insight-evidence-action" data-id="{{item.evidence[0].id}}" catchtap="openInsightEvidence" aria-label="{{'重做' + item.name + '代表题'}}" disabled="{{detailOpening || batchMode}}">重做</button>
+<button wx:if="{{item.evidence.length}}" class="insight-evidence-action" data-id="{{item.evidence[0].id}}" catchtap="openInsightEvidence" aria-label="{{'重做' + item.name + '代表题'}}" disabled="{{detailOpening || batchMode}}"><text class="insight-redo-label">重做</text></button>
 </view>
-<view class="insight-point-detail" wx:if="{{aiInsightOpenIndex === index}}">
+<insight-disclosure open="{{aiInsightOpenIndex === index}}" layout-key="{{item.suggestion}}"><view class="insight-point-detail">
 <text class="insight-weak-suggestion" wx:if="{{item.suggestion}}">{{item.suggestion}}</text>
 <text class="insight-evidence-fact" wx:if="{{item.evidence.length}}">代表题 1 · {{item.evidence[0].label}}</text>
 <text class="insight-preview-note" wx:if="{{item.evidence.length}}">「重做」打开遮答案自测预览，不计入复习次数。</text>
 <view class="insight-evidence" wx:for="{{item.evidence}}" wx:for-item="evidence" wx:for-index="evidenceIndex" wx:key="id">
 <view class="insight-extra-evidence" wx:if="{{evidenceIndex > 0}}"><text class="insight-evidence-fact">代表题 {{evidenceIndex + 1}} · {{evidence.state}} · {{evidence.label}}</text><button class="insight-text-action" data-id="{{evidence.id}}" catchtap="openInsightEvidence" disabled="{{detailOpening || batchMode}}" aria-label="{{'重做' + item.name + '代表题' + (evidenceIndex + 1)}}">重做</button></view>
 </view>
-</view>
+</view></insight-disclosure>
 </view>
 </view>
 </view>
@@ -131,11 +134,12 @@ module.exports.percent = percent;
 <button class="insight-error-retry" catchtap="refreshAiDiagnosis" disabled="{{aiDiagnosisLoading || aiDiagnosisRefreshing}}">重新分析</button>
 </view>
 <view class="insight-detail-footer">
-<view class="insight-feedback"><text>反馈分析结果</text><button class="insight-feedback-action" data-rating="helpful" catchtap="onAiFeedback" aria-label="分析有帮助"><image class="insight-feedback-icon" src="/assets/icons/wrong-book/thumbs-up.svg" aria-hidden="true" /></button><button class="insight-feedback-action" catchtap="onAiFeedback" aria-label="分析待改进，选择反馈原因"><image class="insight-feedback-icon" src="/assets/icons/wrong-book/thumbs-down.svg" aria-hidden="true" /></button></view>
+<view class="insight-feedback"><text>反馈分析结果</text><button class="insight-feedback-action" data-rating="helpful" catchtap="onAiFeedback" aria-label="分析有帮助"><view class="insight-feedback-surface"><image class="insight-feedback-icon" src="/assets/icons/wrong-book/thumbs-up.svg" aria-hidden="true" /></view></button><button class="insight-feedback-action" catchtap="onAiFeedback" aria-label="分析待改进，选择反馈原因"><view class="insight-feedback-surface"><image class="insight-feedback-icon" src="/assets/icons/wrong-book/thumbs-down.svg" aria-hidden="true" /></view></button></view>
 <text class="insight-detail-note">{{aiDiagnosis && aiDiagnosis.sampled_questions ? '代表题抽样分析' : '依据在册错题'}}</text>
 </view>
 <text class="insight-limitation" wx:if="{{aiDiagnosis && aiDiagnosis.limitations}}">{{aiDiagnosis.limitations}}</text>
 </view>
+</insight-disclosure>
 </view>
 <view wx:if="{{loading && list.length === 0}}" class="loading-wrap">
 <loading-lottie text="正在整理错题任务..." size="large" />
