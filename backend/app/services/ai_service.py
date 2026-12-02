@@ -658,9 +658,11 @@ async def evaluate_cached_error_analysis(
     )
     meta = wq.ai_analysis.get("_meta") or {}
     if isinstance(meta.get("answer_check"), dict):
+        expected_check = grounding_verification_payload(grounding)
+        expected_check = {**expected_check, "_grounding": grounding}
         matches, _, _ = _validate_answer_check(
             json.dumps({"answer_check": meta["answer_check"]}, ensure_ascii=False),
-            grounding_verification_payload(grounding),
+            expected_check,
         )
         if not matches:
             return {"status": "stale", "analysis": None, "reason": "answer_check"}

@@ -67,6 +67,36 @@ def canonical_answer_check_list(value, *, ports) -> list[str]:
     return result
 
 
+def _selection_text(grounding, key: str, label: str) -> str:
+    if not isinstance(grounding, dict):
+        return ""
+    for item in grounding.get(key) or []:
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("label") or "").strip().upper() == label:
+            return str(item.get("text") or "").strip()
+    return ""
+
+
+def _answer_echo_matches_option(value, expected_label, grounding, key: str) -> bool:
+    """Accept a verbatim option *value* echo (e.g. ``12``) for the expected key.
+
+    Models sometimes copy the option text instead of the option key into
+    ``answer_check``. That is still factually correct as long as the text equals
+    the authoritative option text of the *expected* selection, so accepting it
+    cannot mask a genuinely wrong answer.
+    """
+    label = str(expected_label or "").strip().upper()
+    if len(label) != 1 or not ("A" <= label <= "Z"):
+        return False
+    text = _selection_text(grounding, key, label)
+    if not text:
+        return False
+    actual = str(value or "").replace(" ", "").replace("\u00a0", "")
+    target = text.replace(" ", "").replace("\u00a0", "")
+    return bool(actual) and actual.casefold() == target.casefold()
+
+
 def validate_answer_check(
     raw_content: str, expected: dict, *, ports
 ) -> tuple[bool, str, dict | None]:
@@ -76,12 +106,15 @@ def validate_answer_check(
     )
     if actual is None:
         return (False, "answer_check_missing", None)
+    grounding = expected.get("_grounding") if isinstance(expected, dict) else None
+    correct_raw = actual.get("correct_answer", actual.get("correctAnswer", ""))
+    user_raw = actual.get("user_answer", actual.get("userAnswer", ""))
     correct_actual = ports("_canonical_answer_echo")(
-        actual.get("correct_answer", actual.get("correctAnswer", "")),
+        correct_raw,
         str(expected.get("correct_answer") or ""),
     )
     user_actual = ports("_canonical_answer_echo")(
-        actual.get("user_answer", actual.get("userAnswer", "")),
+        user_raw,
         str(expected.get("user_answer") or ""),
     )
     correct_expected = ports("_canonical_answer_echo")(
@@ -90,9 +123,13 @@ def validate_answer_check(
     user_expected = ports("_canonical_answer_echo")(
         expected.get("user_answer", ""), str(expected.get("user_answer") or "")
     )
-    if correct_actual != correct_expected:
+    if correct_actual != correct_expected and not _answer_echo_matches_option(
+        correct_raw, expected.get("correct_answer"), grounding, "correct_selections"
+    ):
         return (False, "answer_check_correct_mismatch", actual)
-    if user_actual != user_expected:
+    if user_actual != user_expected and not _answer_echo_matches_option(
+        user_raw, expected.get("user_answer"), grounding, "user_selections"
+    ):
         return (False, "answer_check_user_mismatch", actual)
     missing_actual = ports("_canonical_answer_check_list")(
         actual.get("missing", actual.get("missing_items", []))

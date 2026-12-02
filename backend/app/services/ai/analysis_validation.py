@@ -52,7 +52,14 @@ def validate_analysis_grounding(
     if not parsed_valid:
         return GroundingValidation(False, "analysis_invalid")
 
-    valid, reason, actual = validate_answer_check(raw_content, expected_answer_check)
+    # Attach the authoritative grounding so the echo check can accept a verbatim
+    # option-value echo (e.g. ``12`` for key ``B``) without weakening the answer
+    # comparison. The extra key is ignored by callers that build the plain
+    # verification payload and is never persisted with the analysis.
+    check_input = expected_answer_check
+    if isinstance(expected_answer_check, dict) and isinstance(answer_grounding, dict):
+        check_input = {**expected_answer_check, "_grounding": answer_grounding}
+    valid, reason, actual = validate_answer_check(raw_content, check_input)
     if not valid:
         return GroundingValidation(False, reason, actual)
 
