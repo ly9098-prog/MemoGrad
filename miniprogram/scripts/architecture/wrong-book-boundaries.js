@@ -6,7 +6,7 @@ const ROOT = path.resolve(__dirname, '../../..')
 const ts = createRequire(path.join(ROOT, 'admin-frontend/package.json'))('typescript')
 const PAGE = 'miniprogram/subpackages/study/wrong-book/wrong-book.js'
 const DIRECTORY = 'miniprogram/subpackages/study/wrong-book/utils'
-const PAGE_CEILING = 481
+const PAGE_CEILING = 489
 const MODULES = ['wrong-book-value-view.js', 'wrong-book-item-view.js',
   'wrong-book-analysis-view.js', 'wrong-book-view-page-adapter.js', 'wrong-book-request-flow.js',
   'wrong-book-selection-flow.js', 'wrong-book-batch-flow.js', 'wrong-book-batch-undo.js',
@@ -98,8 +98,10 @@ const AI_REQUEST_DELEGATES = {
   "_applyAiDiagnosisResult": "_applyAiDiagnosisResult(diagnosis, hasData) {\nreturn aiRequestFlow._applyAiDiagnosisResult(this, diagnosis, hasData)\n}",
   "_handleAiDiagnosisError": "_handleAiDiagnosisError(e, opts, hasData, requestId) {\nreturn aiRequestFlow._handleAiDiagnosisError(this, e, opts, hasData, requestId, { getPlatform: () => wx })\n}",
   "toggleAiInsight": "async toggleAiInsight() {\nreturn aiInteraction.toggleAiInsight(this, { getPlatform: () => wx, requestClient: api })\n}",
+  "toggleAiInsightMethods": "toggleAiInsightMethods() {\nreturn aiInteraction.toggleAiInsightMethods(this)\n}",
+  "toggleAiInsightPoint": "toggleAiInsightPoint(e) {\nreturn aiInteraction.toggleAiInsightPoint(this, e)\n}",
   "refreshAiDiagnosis": "refreshAiDiagnosis() {\nreturn aiInteraction.refreshAiDiagnosis(this, { getPlatform: () => wx })\n}",
-  "onAiFeedback": "async onAiFeedback() {\nreturn aiInteraction.onAiFeedback(this, { requestClient: api, getPlatform: () => wx })\n}"
+  "onAiFeedback": "async onAiFeedback(e) {\nreturn aiInteraction.onAiFeedback(this, { requestClient: api, getPlatform: () => wx }, e)\n}"
 }
 const FILTER_DELEGATES = {
   "_updateFilterCount": "_updateFilterCount() {\nreturn filterFlow._updateFilterCount(this)\n}",

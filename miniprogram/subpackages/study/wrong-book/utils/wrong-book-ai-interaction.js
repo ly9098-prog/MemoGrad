@@ -58,11 +58,22 @@ return
 pageContext.ensureAiDiagnosis({ force: true })
 }
 
-async function onAiFeedback(pageContext, { requestClient, getPlatform }) {
+function toggleAiInsightMethods(pageContext) {
+pageContext.setData({ aiInsightShowMethods: !pageContext.data.aiInsightShowMethods })
+}
+
+function toggleAiInsightPoint(pageContext, event) {
+const index = Number(event && event.currentTarget && event.currentTarget.dataset.index)
+if (!Number.isSafeInteger(index) || index < 0 || index >= pageContext.data.aiInsightWeakPoints.length) return
+pageContext.setData({ aiInsightOpenIndex: pageContext.data.aiInsightOpenIndex === index ? -1 : index })
+}
+
+async function onAiFeedback(pageContext, { requestClient, getPlatform }, event) {
+const helpful = event && event.currentTarget && event.currentTarget.dataset.rating === 'helpful'
 const types = ['分析不准确', '遗漏薄弱点', '建议不合理', '其他问题']
-const index = await pageContext._showAppOptions({ title: '反馈这次分析', items: types })
+const index = helpful ? 0 : await pageContext._showAppOptions({ title: '反馈这次分析', items: types })
 if (index < 0) return
-const feedbackType = types[index] || '其他问题'
+const feedbackType = helpful ? '分析有帮助' : (types[index] || '其他问题')
 try {
 await requestClient.post('/ai/feedback', { source: 'wrong_book', feedback_type: feedbackType })
 getPlatform().showToast({ title: '反馈已提交，感谢您的帮助', icon: 'success' })
@@ -71,4 +82,4 @@ getPlatform().showToast({ title: '反馈提交失败，请稍后重试', icon: '
 }
 }
 
-module.exports = { toggleAiInsight, refreshAiDiagnosis, onAiFeedback }
+module.exports = { toggleAiInsight, toggleAiInsightMethods, toggleAiInsightPoint, refreshAiDiagnosis, onAiFeedback }

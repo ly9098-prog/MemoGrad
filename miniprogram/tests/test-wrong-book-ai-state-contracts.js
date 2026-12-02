@@ -118,7 +118,7 @@ test('evidence insights retain authoritative counts and only valid representativ
   assert.equal(point.totalWrong, 4); assert.equal(point.mastered, 1)
   assert.equal(point.subject, '数据结构'); assert.equal(point.topicId, 'kp:7')
   assert.deepEqual(plain(point.evidence), [
-    { id: 12, versionId: 31, label: '近60天判错 2 次 · 复习 9 次', state: '到期未掌握' },
+    { id: 12, versionId: 31, failureLabel: '近60天判错 2 次', label: '近60天判错 2 次 · 复习 9 次', state: '到期未掌握' },
   ])
   assert.equal(raw.weak_points[0].evidence.length, 3)
 })
