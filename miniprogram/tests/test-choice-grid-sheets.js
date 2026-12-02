@@ -21,7 +21,7 @@ test('shared choice-sheet visual contract matches the review batch-size drawer',
   assert.match(css, /@media \(prefers-reduced-motion:\s*reduce\)/)
 })
 
-test('every four-grid selection drawer uses the shared visual layer and current SVG marks', () => {
+test('subject and formula selection drawers use the shared visual layer', () => {
   const targets = [
     {
       markup: 'subpackages/study/practice/practice.wxml',
@@ -32,11 +32,6 @@ test('every four-grid selection drawer uses the shared visual layer and current 
       markup: 'subpackages/formulas/library/index.wxml',
       styles: 'subpackages/formulas/library/index.wxss',
       event: 'onTagSelect',
-    },
-    {
-      markup: 'subpackages/study/wrong-detail/wrong-detail.wxml',
-      styles: 'subpackages/study/wrong-detail/wrong-detail.wxss',
-      event: 'selectDiagnosisPrimary',
     },
   ]
 
@@ -59,14 +54,32 @@ test('practice subject picker keeps circular horizontal swiping and stable actio
   assert.match(markup, /autoplay="\{\{false\}\}"/)
   assert.match(markup, /display-multiple-items="1"/)
   assert.match(markup, /bindchange="toggleParentExpansion"/)
-  assert.match(markup, /catchtap="chooseChildSubject"[^>]*data-action="confirm">确定选择/)
+  assert.match(markup, /catchtap="chooseChildSubject"[^>]*data-subject-id="\{\{subject\.subject_id\}\}"/)
+  assert.match(markup, /catchtap="chooseParentSubject"[^>]*data-subject-id="\{\{discipline\.node_id\}\}"/)
+  assert.match(markup, /catchtap="closeSubjectSheet"/)
+  assert.doesNotMatch(markup, /subject-sheet-confirm|data-action="confirm"/,
+    'selecting a subject commits immediately; the drawer has no separate confirmation step')
 })
 
 test('wrong-detail diagnosis keeps two columns even on narrow phones', () => {
   const css = read('subpackages/study/wrong-detail/wrong-detail.wxss')
-  const shared = read('styles/choice-grid-sheet.wxss')
-  assert.match(shared, /\.mini-choice-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/)
-  assert.doesNotMatch(css, /grid-template-columns:\s*(?:1fr|repeat\(1,)/)
-  assert.match(read('subpackages/study/wrong-detail/wrong-detail.wxml'), /diagnosis-option-grid mini-choice-grid/)
-
+  const markup = read('subpackages/study/wrong-detail/wrong-detail.wxml')
+  // The diagnosis drawer owns its compact design; shared option classes are not required.
+  const gridRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, selector]) => /\.diagnosis-option-grid\b/.test(selector))
+  assert.ok(gridRules.length > 0, 'diagnosis grid must have its own layout rule')
+  assert.match(gridRules[0][2], /display:\s*grid/)
+  assert.match(gridRules[0][2], /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/)
+  for (const [, selector, declarations] of gridRules) {
+    if (declarations.includes('grid-template-columns')) {
+      assert.match(declarations, /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
+        `${selector.trim()} must retain two columns, including responsive overrides`)
+    }
+  }
+  assert.match(markup, /class="diagnosis-option-grid"/)
+  assert.match(markup, /bindtap="\{\{diagnosisTab === 'secondary' \? 'toggleDiagnosisSecondary' : 'selectDiagnosisPrimary'\}\}"/)
+  assert.match(markup, /class="diagnosis-option [^"]*\? 'selected' : ''/)
+  assert.match(markup, /aria-pressed="\{\{diagnosisTab === 'secondary' \? !!diagnosisSecondaryMap\[item\.type\] : diagnosisPrimary === item\.type\}\}"/)
+  assert.match(css, /\.diagnosis-option\.selected\s*\{[^}]*border-color:[^;]+;[^}]*background:/)
+  assert.match(markup, /class="diagnosis-save"[^>]*disabled="\{\{diagnosisSaving\}\}"[^>]*bindtap="saveDiagnosis"/)
 })
