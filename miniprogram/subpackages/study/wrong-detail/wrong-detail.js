@@ -72,7 +72,7 @@ return aiState._resolvePreferredAnalysis(wq, _hasStoredAnalysisValue, _normalize
 }
 Page({
 data: {
-wq: null, questionPreview: false, blindTestMode: false, blindRevealed: false,
+wq: null, subjectLabelText: '', questionPreview: false, blindTestMode: false, blindRevealed: false,
 aiLoading: false,
 aiFallback: false,
 aiErrorText: '',

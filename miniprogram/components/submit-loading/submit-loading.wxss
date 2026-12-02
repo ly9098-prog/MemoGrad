@@ -3,12 +3,12 @@
 .submit-loading-title{margin-top:8rpx;color:#23483C;font-size:31rpx;line-height:1.35;font-weight:600;text-align:center}
 .submit-loading-desc{margin-top:9rpx;color:#78958A;font-size:22rpx;line-height:1.55;text-align:center}
 .submit-loading-wave{display:flex;align-items:center;justify-content:center;gap:8rpx;height:68rpx;margin-bottom:18rpx}
-.submit-loading-wave > view{width:6rpx;height:24rpx;flex:0 0 6rpx;border-radius:999rpx;background:#3A6F5B;transform-origin:center;animation:submitWaveFlow 1.6s cubic-bezier(.45,0,.55,1) infinite;animation-delay:-1.6s}
-.submit-loading-wave > view:nth-child(2){height:34rpx;animation-delay:-1.48s}
-.submit-loading-wave > view:nth-child(3){height:44rpx;background:#479B78;animation-delay:-1.36s}
-.submit-loading-wave > view:nth-child(4){height:52rpx;background:#55C89B;animation-delay:-1.24s}
-.submit-loading-wave > view:nth-child(5){height:44rpx;background:#479B78;animation-delay:-1.12s}
-.submit-loading-wave > view:nth-child(6){height:34rpx;animation-delay:-1s}
-.submit-loading-wave > view:nth-child(7){animation-delay:-.88s}
+.submit-loading-wave > .submit-loading-bar{width:6rpx;height:24rpx;flex:0 0 6rpx;border-radius:999rpx;background:#3A6F5B;transform-origin:center;animation:submitWaveFlow 1.6s cubic-bezier(.45,0,.55,1) infinite;animation-delay:-1.6s}
+.submit-loading-wave > .submit-loading-bar:nth-child(2){height:34rpx;animation-delay:-1.48s}
+.submit-loading-wave > .submit-loading-bar:nth-child(3){height:44rpx;background:#479B78;animation-delay:-1.36s}
+.submit-loading-wave > .submit-loading-bar:nth-child(4){height:52rpx;background:#55C89B;animation-delay:-1.24s}
+.submit-loading-wave > .submit-loading-bar:nth-child(5){height:44rpx;background:#479B78;animation-delay:-1.12s}
+.submit-loading-wave > .submit-loading-bar:nth-child(6){height:34rpx;animation-delay:-1s}
+.submit-loading-wave > .submit-loading-bar:nth-child(7){animation-delay:-.88s}
 @keyframes submitWaveFlow{0%,100%{opacity:.65;transform:scaleY(.55)}50%{opacity:1;transform:scaleY(1)}}
-@media (prefers-reduced-motion:reduce){.submit-loading-wave > view{animation:none;transform:none;opacity:.85}}
+@media (prefers-reduced-motion:reduce){.submit-loading-wave > .submit-loading-bar{animation:none;transform:none;opacity:.85}}

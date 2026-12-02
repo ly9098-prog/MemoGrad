@@ -94,7 +94,7 @@
   <text wx:if="{{!aiAvailabilityEnabled}}" class="ai-service-unavailable" aria-live="polite">{{aiAvailabilityChecking ? '正在确认 AI 服务状态…' : (aiAvailabilityMessage || 'AI 服务暂时不可用，请稍后重试')}}</text>
 </view>
 </template>
-<wrong-detail-nav question="{{!loading && !errorText ? wq : null}}" subject="{{subjectLabelText}}" currentIndex="{{currentIdx}}" totalCount="{{totalQuestions || 1}}" bind:back="goBack" />
+<wrong-detail-nav question="{{!loading && !errorText ? wq : null}}" subject="{{subjectLabelText || ''}}" currentIndex="{{currentIdx}}" totalCount="{{totalQuestions || 1}}" bind:back="goBack" />
 <view wx:if="{{loading}}" class="loading-page">
 <view class="loading-hero-skeleton">
 <view class="loading-hero-line short"></view>
