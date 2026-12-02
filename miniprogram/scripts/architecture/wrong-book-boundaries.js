@@ -19,6 +19,7 @@ const REQUEST_DELEGATES = {
   "loadStats": "async loadStats() {\nreturn requestFlow.loadStats(this, { requestClient: api })\n}",
   "loadList": "async loadList(reset = false) {\nreturn requestFlow.loadList(this, reset, { requestClient: api })\n}",
   "loadTaskFlow": "async loadTaskFlow() {\nreturn requestFlow.loadTaskFlow(this, { requestClient: api })\n}",
+  "_projectTaskFlow": "_projectTaskFlow(data) { return requestFlow._projectTaskFlow(this, data) }",
   "loadSubjects": "async loadSubjects() {\nreturn requestFlow.loadSubjects(this, { requestClient: api })\n}"
 }
 const SELECTION_DELEGATES = {
@@ -172,6 +173,8 @@ const PAGE_FIELDS = {
   "_statsRequestSeq": "_statsRequestSeq: 0",
   "_subjectsRequestSeq": "_subjectsRequestSeq: 0",
   "_taskFlowRequestSeq": "_taskFlowRequestSeq: 0",
+  "_loadedFilterKey": "_loadedFilterKey: null",
+  "_detailChangedSinceLoad": "_detailChangedSinceLoad: false",
   "_destroyed": "_destroyed: false"
 }
 

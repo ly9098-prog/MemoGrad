@@ -166,15 +166,16 @@ async function run() {
   const q = page()
   q.panel.selectDatePreset(event('week'))
   q.panel.selectDatePreset(event('today'))
-  assert.strictEqual(pending.length, 2)
-  pending[1].resolve({ items: [{ id: 2 }], total: 1, total_pages: 1 })
+  await tick()
+  assert.strictEqual(pending.length, 4)
+  pending[2].resolve({ items: [{ id: 2 }], total: 1, total_pages: 1 })
+  pending[3].resolve({ summary: { total_count: 1 }, groups: [] })
   await tick()
   pending[0].resolve({ items: [{ id: 1 }], total: 1, total_pages: 1 })
+  pending[1].resolve({ summary: { total_count: 1 }, groups: [] })
   await tick()
   assert.strictEqual(q.data.list[0].id, 2)
   assert.strictEqual(q.data.loading, false)
-  pending[2].resolve({ summary: { total_count: 1 }, groups: [] })
-  await tick()
 
   hold = false
   fail = true

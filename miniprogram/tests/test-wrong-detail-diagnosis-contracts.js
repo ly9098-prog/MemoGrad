@@ -385,3 +385,18 @@ test('refresh request and normalization failures keep fallback and still clear s
     assert.equal(f.calls.filter(call => call[0] === 'toast').length, 0)
   }
 })
+
+test('successful diagnosis saves invalidate the parent even when the detail was hidden during the request', async () => {
+  for (const hidden of [false, true]) {
+    const f = setup(), pending = deferred()
+    let notices = 0
+    f.page._notifyWrongBookChanged = () => { notices++ }
+    f.api.put = () => pending.promise
+    f.page.data.diagnosisPrimary = 'careless'
+    const work = f.page.saveDiagnosis()
+    if (hidden) f.page._alive = false
+    pending.resolve({ primary_type: 'careless', user_confirmed: true })
+    await work
+    assert.equal(notices, 1)
+  }
+})

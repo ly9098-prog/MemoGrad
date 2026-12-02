@@ -29,6 +29,7 @@ action: 'remove_from_book',
 ids: [wqId],
 })
 if (!page._alive) return
+if (page._notifyWrongBookChanged) page._notifyWrongBookChanged()
 const oldIds = page.data.questionIds || []
 const currentIdx = page.data.currentIdx
 const nextIds = oldIds.filter(id => String(id) !== String(wqId))

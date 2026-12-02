@@ -13,7 +13,11 @@ const patch = {}
 if (pageContext.data.selectedDatePreset !== 'custom') {
 Object.assign(patch, rangeHelper.presetRange(pageContext.data.selectedDatePreset, now))
 }
-pageContext.setData(patch)
+const changed = {}
+Object.keys(patch).forEach(key => {
+if (pageContext.data[key] !== patch[key]) changed[key] = patch[key]
+})
+if (Object.keys(changed).length > 0) pageContext.setData(changed)
 }
 
 function _filterParams(pageContext) {

@@ -42,15 +42,18 @@ test('filter params keep product scope, field order, original values and truthy 
   assert.deepEqual(Object.keys(f.page._filterParams()), ['product_scope', 'topic', 'date_from', 'date_to'])
 })
 
-test('date sync always reads current API time, skips range helper for custom and writes an empty patch', () => {
+test('date sync only writes changed preset dates and skips empty or unchanged patches', () => {
   const f = fixture()
   f.page.data.selectedDatePreset = 'custom'
   assert.equal(f.page._syncDateFilter(), undefined)
-  assert.deepEqual(plain(f.calls), [['now'], ['setData', {}]])
+  assert.deepEqual(plain(f.calls), [['now']])
   f.calls.length = 0; f.page.data.selectedDatePreset = 'week'
   f.page._syncDateFilter()
   assert.deepEqual(plain(f.calls), [['now'], ['range', 'week', 123], ['setData', { dateFrom: 'from', dateTo: 'to' }]])
   assert.equal(f.page.data.dateFrom, 'from')
+  f.calls.length = 0
+  f.page._syncDateFilter()
+  assert.deepEqual(plain(f.calls), [['now'], ['range', 'week', 123]])
 })
 
 test('date sync time/range failures propagate before write and do not get swallowed', () => {

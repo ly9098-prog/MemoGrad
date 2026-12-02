@@ -71,26 +71,55 @@ const previousRange = `${pageContext.data.dateFrom}/${pageContext.data.dateTo}`
 pageContext._syncDateFilter()
 if (previousRange !== `${pageContext.data.dateFrom}/${pageContext.data.dateTo}`) {
 reset = true
-pageContext._taskFlowRequestSeq++
 }
 const page = reset ? 1 : pageContext.data.page
 const seq = ++pageContext._listRequestSeq
+const taskFlowSeq = reset ? ++pageContext._taskFlowRequestSeq : null
+const filterParams = pageContext._filterParams()
+const filterKey = JSON.stringify(filterParams)
+if (reset) pageContext._loadedFilterKey = null
 pageContext.setData({ loading: true, listError: '' })
 try {
-const params = Object.assign({ page, page_size: 20 }, pageContext._filterParams())
-const data = await requestClient.get('/wrong-questions', params)
-if (seq !== pageContext._listRequestSeq || !pageContext._alive) return
+const params = Object.assign({ page, page_size: 20 }, filterParams)
+const listRequest = requestClient.get('/wrong-questions', params)
+const taskFlowRequest = reset ? _loadResetTaskFlow(pageContext, filterParams, requestClient) : Promise.resolve(null)
+const [data, taskFlow] = await Promise.all([listRequest, taskFlowRequest])
+if (seq !== pageContext._listRequestSeq || !pageContext._alive ||
+(reset && taskFlowSeq !== pageContext._taskFlowRequestSeq)) return
+_commitListResult(pageContext, data, taskFlow, { reset, page, filterKey, seq })
+} catch (e) {
+console.error('加载错题列表失败', e)
+if (seq === pageContext._listRequestSeq && pageContext._alive) {
+if (reset) pageContext._loadedFilterKey = null
+pageContext.setData({ loading: false, listError: requestClient.getErrorMessage(e) })
+}
+}
+}
+
+async function _loadResetTaskFlow(pageContext, filterParams, requestClient) {
+try {
+const params = Object.assign({ preview_size: 3 }, filterParams)
+const data = await requestClient.get('/wrong-questions/task-flow', params)
+return _projectTaskFlow(pageContext, data)
+} catch (error) {
+console.warn('加载错题任务流失败，保留当前列表分组兜底', error)
+return null
+}
+}
+
+function _commitListResult(pageContext, data, taskFlow, { reset, page, filterKey, seq }) {
 const items = (data.items || []).map(item => pageContext._decorateItem(item))
 const nextList = reset ? items : (pageContext.data.list || []).concat(items)
 const hasFilter = pageContext._hasFilters()
 const statsForAnalysis = hasFilter ? {} : (pageContext.data.stats || {})
 if (seq !== pageContext._listRequestSeq || !pageContext._alive) return
 const analysis = pageContext._buildAnalysis(statsForAnalysis, nextList)
-const taskVm = pageContext._buildTaskGroups(nextList)
+const taskVm = taskFlow || pageContext._buildTaskGroups(nextList)
 const statsHighFrequency = Number((pageContext.data.stats || {}).high_frequency_count)
-const highFrequencyCount = Number.isFinite(statsHighFrequency)
+const fallbackHighFrequencyCount = Number.isFinite(statsHighFrequency)
 ? Math.max(0, Math.round(statsHighFrequency))
 : nextList.filter(item => !item._isMastered && item._wrongCount >= 3).length
+const highFrequencyCount = taskFlow ? taskFlow.highFrequencyCount : fallbackHighFrequencyCount
 pageContext.setData({
 list: nextList,
 listTotal: Math.max(0, Number(data.total) || 0),
@@ -106,22 +135,14 @@ page: reset ? 2 : page + 1,
 loading: false,
 contentEntered: true,
 })
+if (reset) {
+pageContext._loadedFilterKey = filterKey
+pageContext._detailChangedSinceLoad = false
+}
 pageContext._syncSelectionState()
-if (reset) pageContext.loadTaskFlow()
-} catch (e) {
-console.error('加载错题列表失败', e)
-if (seq === pageContext._listRequestSeq && pageContext._alive) {
-pageContext.setData({ loading: false, listError: requestClient.getErrorMessage(e) })
-}
-}
 }
 
-async function loadTaskFlow(pageContext, { requestClient }) {
-const requestSeq = ++pageContext._taskFlowRequestSeq
-const params = Object.assign({ preview_size: 3 }, pageContext._filterParams())
-try {
-const data = await requestClient.get('/wrong-questions/task-flow', params)
-if (pageContext._destroyed || !pageContext._alive || requestSeq !== pageContext._taskFlowRequestSeq) return
+function _projectTaskFlow(pageContext, data) {
 const meta = {
 today_due: { desc: '基于复习计划，今天最值得先做的题', icon: '今', tone: 'lime' },
 high_frequency: { desc: '重复出错次数较多，建议集中攻克', icon: '频', tone: 'orange' },
@@ -151,10 +172,24 @@ const highFrequencyCount = Number.isFinite(globalHighFrequency)
 : (!hasFilter
 ? Math.max(0, Number(summary.high_frequency_count) || 0)
 : pageContext._positiveNumber(pageContext.data.highFrequencyCount, 0))
-pageContext.setData({
-taskGroups: groups,
+return {
+groups,
 ungroupedCount: Math.max(0, totalCount - previewCount),
 highFrequencyCount,
+}
+}
+
+async function loadTaskFlow(pageContext, { requestClient }) {
+const requestSeq = ++pageContext._taskFlowRequestSeq
+const params = Object.assign({ preview_size: 3 }, pageContext._filterParams())
+try {
+const data = await requestClient.get('/wrong-questions/task-flow', params)
+if (pageContext._destroyed || !pageContext._alive || requestSeq !== pageContext._taskFlowRequestSeq) return
+const taskFlow = pageContext._projectTaskFlow(data)
+pageContext.setData({
+taskGroups: taskFlow.groups,
+ungroupedCount: taskFlow.ungroupedCount,
+highFrequencyCount: taskFlow.highFrequencyCount,
 })
 pageContext._syncSelectionState()
 } catch (e) {
@@ -189,4 +224,4 @@ subjectsLoaded: false,
 }
 }
 
-module.exports = { _beginFilterReload, _loadPage, loadStats, loadList, loadTaskFlow, loadSubjects }
+module.exports = { _beginFilterReload, _loadPage, loadStats, loadList, loadTaskFlow, loadSubjects, _projectTaskFlow }
