@@ -33,6 +33,7 @@ backups/*
 !backups/.gitkeep
 *.dump
 *.backup
+!deploy/Dockerfile.backup
 *.sql.gz
 prod_*_backup_*
 

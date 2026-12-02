@@ -1,0 +1,8 @@
+# The backup image only needs the PostgreSQL backup script.  Keeping the build
+# context minimal avoids sending the full repository (including local databases,
+# node_modules and generated artifacts) to the Docker daemon.
+*
+!scripts/
+!scripts/postgres_backup.py
+!deploy/
+!deploy/Dockerfile.backup
