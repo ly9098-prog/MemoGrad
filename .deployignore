@@ -101,7 +101,6 @@ prompts/
 backend/.backend_cache/
 backend/.staging/
 backend/.work/
-backend/alembic/versions/v34_question_embeddings_hnsw.py
 backend/scripts/
 backend/tools/
 backend/var/
