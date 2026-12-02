@@ -1,20 +1,25 @@
-<p align="center">
-  <a href="https://github.com/ly9098-prog/MemoGrad/actions/workflows/ci.yml"><img src="https://github.com/ly9098-prog/MemoGrad/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
-  <a href="https://github.com/ly9098-prog/MemoGrad/actions/workflows/reliability.yml"><img src="https://github.com/ly9098-prog/MemoGrad/actions/workflows/reliability.yml/badge.svg?branch=main" alt="Reliability Gate" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-informational" alt="License" /></a>
-  <a href="https://github.com/ly9098-prog/MemoGrad"><img src="https://img.shields.io/badge/GitHub-MemoGrad-181717?logo=github&logoColor=white" alt="GitHub" /></a>
-</p>
-
 <h1 align="center">MemoGrad</h1>
 
 <p align="center"><strong>408 智能刷题与学习平台</strong></p>
 
 <p align="center">
-  408 题库 · 含 2009–2026 统考选择题 · 微信小程序 + Web 学习端 + 管理后台 + FastAPI
+  刷题、错题、间隔复习与学情分析，一站式覆盖 408 备考。<br />
+  微信小程序 · Web 学习端 · 管理后台 · Docker Compose 自部署
 </p>
 
 <p align="center">
-  从刷题、错题到间隔复习形成闭环；AI/OCR 负责提效，OCR/AI、文本和图片导入先进入人工审核。支持 Docker Compose 自部署。
+  <img src="assets/qr_code.jpg" alt="MemoGrad 小程序码" width="150" />
+</p>
+
+<p align="center">
+  <sub>微信扫码体验小程序</sub>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ly9098-prog/MemoGrad/actions/workflows/ci.yml"><img src="https://github.com/ly9098-prog/MemoGrad/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
+  <a href="https://github.com/ly9098-prog/MemoGrad/actions/workflows/reliability.yml"><img src="https://github.com/ly9098-prog/MemoGrad/actions/workflows/reliability.yml/badge.svg?branch=main" alt="Reliability Gate" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-informational" alt="License" /></a>
+  <a href="https://github.com/ly9098-prog/MemoGrad"><img src="https://img.shields.io/badge/GitHub-MemoGrad-181717?logo=github&logoColor=white" alt="GitHub" /></a>
 </p>
 
 <p align="center">
@@ -28,7 +33,7 @@
 
 - [为什么是 MemoGrad](#为什么是-memograd)
 - [界面预览](#界面预览)
-- [产品与状态](#产品与状态)
+- [功能概览](#features)
 - [系统架构](#系统架构)
 - [技术栈](#技术栈)
 - [项目结构](#项目结构)
@@ -44,7 +49,7 @@
 
 ## 为什么是 MemoGrad
 
-- **408 内容优先。** 2026-12-02 生产快照包含 4,800 条题目记录，其中 2009–2026 统考选择题 720 道，覆盖数据结构、计算机组成原理、操作系统和计算机网络。
+- **408 内容优先。** 内置 2009–2026 统考选择题与配套练习题，覆盖数据结构、计算机组成原理、操作系统和计算机网络。
 - **四个产品面，一个学习账号。** 微信小程序负责随身刷题与考试，Web 学习端负责工作台、刷题、错题和知识浏览，管理后台负责内容治理，FastAPI 提供统一 API。
 - **学习闭环完整。** 练习、错题、间隔复习、掌握状态、薄弱知识点、学习报告和下一轮练习相互衔接，而不是分散的功能列表。
 - **内容可治理，部署可自持。** 题目版本、人工审核、OCR/AI 导入、公式卡、知识图谱、RBAC、审计和异步任务均已进入现有系统；PostgreSQL + pgvector、Redis、Nginx 和 Docker Compose 可独立部署。
@@ -57,7 +62,7 @@
 </p>
 
 <p align="center">
-  <sub>微信小程序 · 学习首页、408 刷题、选择题套卷、练习结果（示例数据）</sub>
+  <sub>微信小程序 · 学习首页、408 刷题、选择题套卷、练习结果</sub>
 </p>
 
 <p align="center">
@@ -65,21 +70,11 @@
 </p>
 
 <p align="center">
-  <sub>管理工作台 · 题库运营、审核队列、年度活动、AI 用量与系统健康（示例数据）</sub>
+  <sub>管理工作台 · 题库运营、审核队列、年度活动、AI 用量与系统健康</sub>
 </p>
 
-<p align="center">
-  <img src="assets/qr_code.jpg" alt="MemoGrad 小程序码" width="140" />
-</p>
-
-<p align="center">
-  <sub>微信扫码体验小程序</sub>
-</p>
-
-<a id="产品与状态"></a>
-## 产品与状态
-
-> “已上线”指已部署的产品面；当前仓库 HEAD 可能包含尚未发布的小程序客户端或前端改动。
+<a id="features"></a>
+## 功能概览
 
 ### 微信小程序
 
@@ -156,17 +151,13 @@ Web 与 Admin 共用 `admin-frontend/` 代码，但在生产中使用独立服�
 ├── admin-frontend/           # Next.js：Web 学习端 + 管理后台
 ├── miniprogram/              # 微信小程序主包与学习/考试/公式/导出等分包
 ├── deploy/                   # Compose、Nginx、systemd、部署与备份脚本
-├── sql/
-│   ├── schema.sql            # 表、约束、索引与 pgvector/HNSW 结构
-│   ├── questions_formulas_data.sql  # 题库/公式数据，不含题目向量
-│   ├── question_embeddings_data.sql # 题目向量与序列数据
-│   └── README.md             # 导出、恢复顺序与数据边界说明
+├── sql/                      # 可选 PostgreSQL 题库初始化数据
 ├── docs/                     # 架构、认证、前端、部署与审计文档
 ├── scripts/                  # 根级导入、审计、OCR 与数据工具
 └── tests/                    # 仓库级与 OCR 回归测试
 ```
 
-`sql/` 是 2026-12-02 的生产快照，基于 PostgreSQL 15.18 + pgvector 0.8.6 导出，提供覆盖 2009–2026 统考选择题及配套练习题的初始化数据，包含 4,800 条题目记录、题库/公式数据和 4,797 条题目向量。它属于 PostgreSQL 明文 `pg_dump`，不能导入默认 SQLite；也不是可独立恢复的全库数据包，`subjects`、知识点/考纲和 `admin_ai_model_configs` 等基础数据不在数据文件中，需从可信备份或现有环境准备。
+完整题库不包含在 SQLite 中；需要时请按 [`sql/README.md`](sql/README.md) 导入 PostgreSQL。
 
 `admin-frontend/` 同时承载用户 Web 与管理后台。V1 不拆分独立的 `web-frontend/`；两站通过不同 Host、Cookie 和部署服务隔离。
 
@@ -214,31 +205,7 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 curl http://localhost:8000/health
 ```
 
-<a id="initialize-postgres-from-sql"></a>
-<details>
-<summary><strong>从 sql/ 初始化 PostgreSQL 题库</strong></summary>
-
-默认 SQLite 只创建空 schema，不包含 `sql/` 中的题库。要载入 2009–2026 408 统考选择题与配套练习题，需要新建 PostgreSQL 15 + pgvector 数据库，并确保执行角色可创建 `vector` 扩展。不要把这些 dump 导入 SQLite，也不要覆盖已有生产库。
-
-```bash
-# 目标库需预先创建；以下连接参数按实际环境替换
-export PGHOST=your-db-host
-export PGPORT=5432
-export PGUSER=your-db-user
-export PGDATABASE=postgraduate
-read -rsp 'PostgreSQL password: ' PGPASSWORD; export PGPASSWORD
-
-psql -X -v ON_ERROR_STOP=1 -f sql/schema.sql
-# 先准备 subjects、知识点/考纲、admin_ai_model_configs 等被引用基础数据
-psql -X -v ON_ERROR_STOP=1 -f sql/questions_formulas_data.sql
-psql -X -v ON_ERROR_STOP=1 -f sql/question_embeddings_data.sql
-
-unset PGPASSWORD
-```
-
-`schema.sql` 是生产结构快照，`alembic upgrade head` 是日常应用迁移路径；不要把两者混用于同一个已有库。数据文件使用 `ON CONFLICT DO NOTHING`，但题目和向量仍依赖目标库中的基础行。`formula_categories` 与 `formula_import_jobs` 存在环形外键，必要时仅在被隔离的恢复库中临时禁用触发器，完成后恢复约束并做外键与数量校验。完整说明见 [`sql/README.md`](sql/README.md)。
-
-</details>
+默认 SQLite 适合轻量开发；需要完整题库时，请按 [`sql/README.md`](sql/README.md) 导入 PostgreSQL。
 
 ### 管理后台
 
@@ -426,18 +393,9 @@ alembic heads
 
 核心数据域包括用户与刷新令牌、题库与版本、练习与错题、复习调度、408 试卷、公式卡、知识点/考纲、AI 配置与用量、导出任务和异步 outbox。`question_embeddings` 使用 pgvector 保存 1024 维向量及 HNSW 索引。
 
-`sql/` 初始化只适用于 PostgreSQL 15 + pgvector，不能导入 SQLite。完整题库恢复顺序：
-
-1. 在空 PostgreSQL 15 + pgvector 数据库中执行 `schema.sql`，执行角色需可创建 `vector` 扩展。
-2. 从可信备份或现有环境准备 `subjects`、知识点/考纲和 `admin_ai_model_configs` 等被引用基础数据。
-3. 依次导入 `questions_formulas_data.sql` 和 `question_embeddings_data.sql`。
-4. 校验外键、题量和向量数量后再启动 API；必要时用 Alembic 核对应用迁移版本。
-
-`schema.sql` 用于恢复生产结构快照，不替代日常 `alembic upgrade head`；不要将结构 dump 重复应用到已存在的库。SQLite 本地启动只会自动建空表，不会从这些 PostgreSQL dump 获得题库。初始化命令与限制见[快速开始](#initialize-postgres-from-sql)和 [`sql/README.md`](sql/README.md)。
+完整题库快照位于 [`sql/`](sql/README.md)，仅支持 PostgreSQL 15 + pgvector；恢复步骤和前置数据要求见该文件。
 
 跨环境同步必须按 `sync_uuid` 匹配；本地与生产 numeric id 已发散，禁止按 id 直接修改生产记录。
-
-生产结构与题库快照见 [`sql/README.md`](sql/README.md)。
 
 <a id="测试与-ci"></a>
 ## 测试与 CI

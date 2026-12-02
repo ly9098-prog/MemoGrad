@@ -1,20 +1,25 @@
-<p align="center">
-  <a href="https://github.com/ly9098-prog/MemoGrad/actions/workflows/ci.yml"><img src="https://github.com/ly9098-prog/MemoGrad/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
-  <a href="https://github.com/ly9098-prog/MemoGrad/actions/workflows/reliability.yml"><img src="https://github.com/ly9098-prog/MemoGrad/actions/workflows/reliability.yml/badge.svg?branch=main" alt="Reliability Gate" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-informational" alt="License" /></a>
-  <a href="https://github.com/ly9098-prog/MemoGrad"><img src="https://img.shields.io/badge/GitHub-MemoGrad-181717?logo=github&logoColor=white" alt="GitHub" /></a>
-</p>
-
 <h1 align="center">MemoGrad</h1>
 
 <p align="center"><strong>An intelligent practice and study platform for the CS 408 exam</strong></p>
 
 <p align="center">
-  CS 408 question bank with 2009–2026 past-exam coverage · WeChat Mini Program + Web + Admin + FastAPI
+  Practice, mistake review, spaced repetition, and learning insights in one place.<br />
+  WeChat Mini Program · Web · Admin · Docker Compose
 </p>
 
 <p align="center">
-  A complete loop from practice to mistakes, spaced review, and mastery insight. AI/OCR accelerates authoring, while OCR/AI, text, and image imports still require human review. Self-host with Docker Compose.
+  <img src="assets/qr_code.jpg" alt="MemoGrad Mini Program QR code" width="150" />
+</p>
+
+<p align="center">
+  <sub>Scan to open the Mini Program</sub>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ly9098-prog/MemoGrad/actions/workflows/ci.yml"><img src="https://github.com/ly9098-prog/MemoGrad/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
+  <a href="https://github.com/ly9098-prog/MemoGrad/actions/workflows/reliability.yml"><img src="https://github.com/ly9098-prog/MemoGrad/actions/workflows/reliability.yml/badge.svg?branch=main" alt="Reliability Gate" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-informational" alt="License" /></a>
+  <a href="https://github.com/ly9098-prog/MemoGrad"><img src="https://img.shields.io/badge/GitHub-MemoGrad-181717?logo=github&logoColor=white" alt="GitHub" /></a>
 </p>
 
 <p align="center">
@@ -28,7 +33,7 @@
 
 - [Why MemoGrad](#why-memograd)
 - [Preview](#preview)
-- [Product Surfaces](#product-surfaces)
+- [Features](#features)
 - [Architecture](#architecture)
 - [Tech Stack](#tech-stack)
 - [Repository Layout](#repository-layout)
@@ -44,7 +49,7 @@
 
 ## Why MemoGrad
 
-- **408-first content.** The 2026-12-02 production snapshot contains 4,800 question records, including 720 past-exam multiple-choice questions from 2009–2026 across data structures, computer organization, operating systems, and computer networks.
+- **408-first content.** Includes 2009–2026 past-exam multiple-choice questions and companion practice sets across data structures, computer organization, operating systems, and computer networks.
 - **Four surfaces, one study account.** The WeChat Mini Program handles study on the go and the 408 exam flow, the Web app covers the dashboard, practice, mistakes, and knowledge browsing, the Admin console governs content, and FastAPI provides the shared API.
 - **A real learning loop.** Practice, mistakes, spaced review, mastery state, weak knowledge points, study reports, and the next practice session are connected rather than presented as separate features.
 - **Governed content, self-hosted deployment.** Question versions, human review, OCR/AI ingestion, formula cards, knowledge graphs, RBAC, audit, and async jobs are already part of the system. PostgreSQL + pgvector, Redis, Nginx, and Docker Compose make it deployable on your own infrastructure.
@@ -57,7 +62,7 @@
 </p>
 
 <p align="center">
-  <sub>WeChat Mini Program · Learning home, 408 practice, choice-paper library, and practice report (sample data)</sub>
+  <sub>WeChat Mini Program · Learning home, 408 practice, choice-paper library, and practice report</sub>
 </p>
 
 <p align="center">
@@ -65,21 +70,11 @@
 </p>
 
 <p align="center">
-  <sub>Admin workspace · Question operations, review queues, annual activity, AI usage, and system health (sample data)</sub>
+  <sub>Admin workspace · Question operations, review queues, annual activity, AI usage, and system health</sub>
 </p>
 
-<p align="center">
-  <img src="assets/qr_code.jpg" alt="MemoGrad Mini Program QR code" width="140" />
-</p>
-
-<p align="center">
-  <sub>Scan to open the Mini Program</sub>
-</p>
-
-<a id="product-surfaces"></a>
-## Product Surfaces
-
-> “Live” refers to the deployed product surface. The current HEAD may include newer Mini Program or frontend changes that have not yet been released.
+<a id="features"></a>
+## Features
 
 ### WeChat Mini Program
 
@@ -156,17 +151,13 @@ For local development, run Web and Admin on ports `3000` and `3002` respectively
 ├── admin-frontend/           # Next.js: Web learning app + Admin console
 ├── miniprogram/              # Mini Program main package and study/exam/formula/export subpackages
 ├── deploy/                   # Compose, Nginx, systemd, deployment and backup scripts
-├── sql/
-│   ├── schema.sql            # Tables, constraints, indexes, and pgvector/HNSW schema
-│   ├── questions_formulas_data.sql  # Question/formula data without embeddings
-│   ├── question_embeddings_data.sql # Question embeddings and sequence data
-│   └── README.md             # Export, restore order, and data-boundary notes
+├── sql/                      # Optional PostgreSQL question-bank initialization data
 ├── docs/                     # Architecture, auth, frontend, deployment, and audit docs
 ├── scripts/                  # Root-level import, audit, OCR, and data tools
 └── tests/                    # Repository-level and OCR regression tests
 ```
 
-`sql/` is a 2026-12-02 production snapshot exported from PostgreSQL 15.18 with pgvector 0.8.6. It provides initialization data covering 2009–2026 CS 408 past-exam multiple-choice questions plus companion practice questions, including 4,800 question records, question/formula data, and 4,797 question embeddings. It is a plain-text PostgreSQL `pg_dump`; it cannot be imported into the default SQLite database. It is not a self-contained full-database restore package: base rows such as `subjects`, knowledge points/syllabus, and `admin_ai_model_configs` are not in the data files and must come from a trusted backup or an existing environment.
+The full question bank is not included in SQLite. To use it, import the PostgreSQL data as described in [`sql/README.md`](sql/README.md).
 
 `admin-frontend/` serves both the Web learning experience and the Admin console. V1 does not split a separate `web-frontend/`; the two sites are isolated by host, cookies, and deployment services.
 
@@ -214,31 +205,7 @@ Install `pip install -r requirements-ocr.txt` only when local OCR is needed. Hea
 curl http://localhost:8000/health
 ```
 
-<a id="initialize-postgres-from-sql"></a>
-<details>
-<summary><strong>Initialize the PostgreSQL question bank from sql/</strong></summary>
-
-The default SQLite database only creates an empty schema and does not contain the `sql/` question bank. To load the 2009–2026 CS 408 past-exam multiple-choice questions and companion practice questions, create a PostgreSQL 15 + pgvector database and ensure the executing role can create the `vector` extension. Do not import these dumps into SQLite or overwrite an existing production database.
-
-```bash
-# Create the target database first; replace these connection values
-export PGHOST=your-db-host
-export PGPORT=5432
-export PGUSER=your-db-user
-export PGDATABASE=postgraduate
-read -rsp 'PostgreSQL password: ' PGPASSWORD; export PGPASSWORD
-
-psql -X -v ON_ERROR_STOP=1 -f sql/schema.sql
-# Prepare referenced base rows such as subjects, knowledge points/syllabus, and admin_ai_model_configs first
-psql -X -v ON_ERROR_STOP=1 -f sql/questions_formulas_data.sql
-psql -X -v ON_ERROR_STOP=1 -f sql/question_embeddings_data.sql
-
-unset PGPASSWORD
-```
-
-`schema.sql` is a production schema snapshot, while `alembic upgrade head` is the day-to-day application migration path; do not apply both to the same existing database. The data files use `ON CONFLICT DO NOTHING`, but questions and embeddings still require referenced base rows in the target database. `formula_categories` and `formula_import_jobs` have a circular foreign key; if necessary, temporarily disable triggers only in an isolated restore database, then restore constraints and validate foreign keys and row counts. See [`sql/README.md`](sql/README.md) for details.
-
-</details>
+SQLite is suitable for lightweight development. To load the full question bank, follow [`sql/README.md`](sql/README.md) to import it into PostgreSQL.
 
 ### Admin Console
 
@@ -426,18 +393,9 @@ alembic heads
 
 Core domains include users and refresh tokens, questions and versions, practice and wrong answers, review scheduling, 408 papers, formula cards, knowledge points/syllabus, AI configuration and usage, export jobs, and the async outbox. `question_embeddings` stores 1024-dimensional pgvector embeddings with an HNSW index.
 
-`sql/` initialization is PostgreSQL 15 + pgvector only and cannot be imported into SQLite. Complete restore sequence:
-
-1. Run `schema.sql` in an empty PostgreSQL 15 + pgvector database; the executing role must be able to create the `vector` extension.
-2. Prepare referenced base rows such as `subjects`, knowledge points/syllabus, and `admin_ai_model_configs` from a trusted backup or an existing environment.
-3. Import `questions_formulas_data.sql`, then `question_embeddings_data.sql`.
-4. Validate foreign keys, question counts, and embedding counts before starting the API; use Alembic to verify the application migration revision when needed.
-
-`schema.sql` restores the production schema snapshot and does not replace day-to-day `alembic upgrade head`; do not apply the schema dump repeatedly to an existing database. Local SQLite startup only creates empty tables and does not populate the question bank from these PostgreSQL dumps. See [Quick Start](#initialize-postgres-from-sql) and [`sql/README.md`](sql/README.md) for commands and limitations.
+The full question-bank snapshot lives in [`sql/`](sql/README.md), requires PostgreSQL 15 + pgvector, and documents its restore steps and prerequisite data in that directory.
 
 Cross-environment synchronization must match on `sync_uuid`; local and production numeric IDs have diverged, so never update production rows by numeric ID.
-
-Production schema and question snapshots are documented in [`sql/README.md`](sql/README.md).
 
 <a id="testing-and-ci"></a>
 ## Testing and CI
