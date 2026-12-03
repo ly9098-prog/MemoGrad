@@ -32,6 +32,8 @@ WEAK_TASK_COUNT = 8
 HARD_TASK_COUNT = 5
 PATH_TASK_COUNT = 6
 SMART_TASK_COUNT = 10
+MIN_RELIABLE_CONFIDENCE = 0.3
+MIN_SUBJECT_RELIABLE_POINTS = 3
 
 _ANSWERABLE_TYPES = (
     "single_choice",
@@ -149,15 +151,19 @@ async def _fetch_subject_mastery_rows(
             else_=UserKnowledgeState.attempt_count / 10.0,
         ),
     )
+    # Broad practice must not keep a subject in "insufficient" forever: only
+    # points with enough evidence contribute to the subject-level projection.
+    reliable = evidence_confidence >= MIN_RELIABLE_CONFIDENCE
     rows = await db.execute(
         select(
             KnowledgePoint.subject_id,
-            func.avg(UserKnowledgeState.mastery_score),
-            func.avg(evidence_confidence),
+            func.avg(UserKnowledgeState.mastery_score).filter(reliable),
+            func.avg(evidence_confidence).filter(reliable),
             func.coalesce(func.sum(UserKnowledgeState.attempt_count), 0),
             func.coalesce(func.sum(UserKnowledgeState.correct_count), 0),
             func.coalesce(func.sum(UserKnowledgeState.wrong_count), 0),
             func.count(UserKnowledgeState.id),
+            func.count(UserKnowledgeState.id).filter(reliable),
         )
         .join(
             KnowledgePoint, KnowledgePoint.id == UserKnowledgeState.knowledge_point_id
@@ -186,14 +192,23 @@ def _subject_mastery_entry(subject: Subject, row) -> dict:
             "confidence": 0.0,
             "attempt_count": 0,
             "accuracy": None,
+            "reliable_point_count": 0,
         }
     attempts = int(row[3] or 0)
     correct = int(row[4] or 0)
-    raw_score = float(row[1]) if row[1] is not None and attempts > 0 else None
+    observed = int(row[6] or 0)
+    reliable = int(row[7] or 0)
+    raw_score = float(row[1]) if row[1] is not None and reliable > 0 else None
     raw_confidence = min(1.0, max(0.0, float(row[2] or 0.0)))
     confidence = round(raw_confidence, 3)
     status = "no_data" if attempts <= 0 else "insufficient"
-    if raw_score is not None and raw_confidence >= 0.3:
+    # Multiple reliable points prevent one point from claiming a whole subject.
+    sufficient = (
+        reliable >= MIN_SUBJECT_RELIABLE_POINTS
+        and raw_score is not None
+        and raw_confidence >= MIN_RELIABLE_CONFIDENCE
+    )
+    if sufficient:
         label = get_mastery_label(raw_score, raw_confidence)
         status = "developing" if label == "normal" else label
     score = (
@@ -205,9 +220,10 @@ def _subject_mastery_entry(subject: Subject, row) -> dict:
         "subject_id": int(subject.id),
         "subject_code": str(subject.code),
         "subject_name": str(subject.name),
-        "data_available": bool(row[6] and attempts > 0),
+        "data_available": bool(observed and attempts > 0),
         "status": status,
-        "observed_point_count": int(row[6] or 0),
+        "observed_point_count": observed,
+        "reliable_point_count": reliable,
         "mastery_score": score,
         "confidence": confidence,
         "attempt_count": attempts,

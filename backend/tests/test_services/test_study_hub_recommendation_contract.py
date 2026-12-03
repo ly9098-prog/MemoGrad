@@ -63,13 +63,15 @@ async def test_subject_mastery_query_keeps_aggregate_shape():
     text = sql(0, db)
     for fragment in (
         "SELECT knowledge_points.subject_id",
-        "avg(user_knowledge_states.mastery_score)",
+        "avg(user_knowledge_states.mastery_score) FILTER (WHERE",
         "avg(CASE WHEN (user_knowledge_states.confidence > ",
+        "FILTER (WHERE CASE WHEN (user_knowledge_states.confidence > ",
         "JOIN knowledge_points ON knowledge_points.id = user_knowledge_states.knowledge_point_id",
         "coalesce(sum(user_knowledge_states.attempt_count), ",
         "coalesce(sum(user_knowledge_states.correct_count), ",
         "coalesce(sum(user_knowledge_states.wrong_count), ",
         "count(user_knowledge_states.id)",
+        "count(user_knowledge_states.id) FILTER (WHERE",
         "user_knowledge_states.user_id = ",
         "knowledge_points.subject_id IN (",
         "knowledge_points.is_active IS true",
@@ -90,8 +92,8 @@ async def test_subject_mastery_projects_present_and_zero_attempt_rows():
     db = FakeDb(
         [
             [
-                (3, 41.234, 0.5, 8, 6, 2, 5),
-                (4, 0.0, 0.0, 0, 0, 0, 4),
+                (3, 41.234, 0.5, 8, 6, 2, 5, 4),
+                (4, 0.0, 0.0, 0, 0, 0, 4, 0),
             ]
         ]
     )
@@ -104,6 +106,7 @@ async def test_subject_mastery_projects_present_and_zero_attempt_rows():
         "data_available": True,
         "status": "developing",
         "observed_point_count": 5,
+        "reliable_point_count": 4,
         "mastery_score": 41.2,
         "confidence": 0.5,
         "attempt_count": 8,
@@ -120,7 +123,7 @@ async def test_subject_mastery_projects_present_and_zero_attempt_rows():
 @pytest.mark.asyncio
 async def test_subject_mastery_falls_back_to_empty_payload_and_coerces_keys():
     missing = SimpleNamespace(id=5, code="operating_system", name="操作系统")
-    db = FakeDb([[("3", None, None, None, None, None, None)]])
+    db = FakeDb([[("3", None, None, None, None, None, None, None)]])
     rows = await hub._build_subject_mastery(db, 7, [missing, SUBJECTS[0]])
     assert rows[0] == {
         "subject_id": 5,
@@ -129,6 +132,7 @@ async def test_subject_mastery_falls_back_to_empty_payload_and_coerces_keys():
         "data_available": False,
         "status": "no_data",
         "observed_point_count": 0,
+        "reliable_point_count": 0,
         "mastery_score": None,
         "confidence": 0.0,
         "attempt_count": 0,
