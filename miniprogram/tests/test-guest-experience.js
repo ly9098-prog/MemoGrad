@@ -149,7 +149,7 @@ test('guest personal routes render browse states without login redirects', () =>
     'subpackages/study/wrong-book/wrong-book.wxml',
     'subpackages/study/review-today/review-today.wxml',
     'pages/dashboard/dashboard.wxml',
-    'subpackages/study/study-plan/index.wxml',
+    'subpackages/plan/index.wxml',
     'subpackages/productivity/pomodoro-stats/index.wxml',
     'subpackages/export/export-records/export-records.wxml',
   ].map(file => fs.readFileSync(path.join(miniRoot, file), 'utf8'))
@@ -508,7 +508,7 @@ test('guest browse routes bypass login while personal-only routes return home wi
     'subpackages/productivity/pomodoro-stats/index',
     'subpackages/study/review-today/review-today',
     'subpackages/study/wrong-book/wrong-book',
-    'subpackages/study/study-plan/index',
+    'subpackages/plan/index',
     'subpackages/export/export-records/export-records',
   ]) {
     current = { route, options: { guest: '1' } }

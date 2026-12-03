@@ -39,7 +39,7 @@ test('first batch pages use transition classes without return replay', () => {
   assert.ok(read('subpackages', 'exam', 'paper-list', 'index.wxml').includes('route-enter-page'))
   assert.ok(read('subpackages', 'exam', 'history', 'index.wxml').includes('route-enter-page'))
   assert.ok(read('subpackages', 'exam', 'result', 'index.wxml').includes('route-enter-opacity'))
-  assert.ok(read('subpackages', 'study', 'study-plan', 'index.wxml').includes('route-enter-opacity'))
+  assert.ok(read('subpackages', 'plan', 'index.wxml').includes('route-enter-opacity'))
 })
 
 test('formula reader keeps native rich-text on opacity-only layers without return replay', () => {
@@ -148,7 +148,7 @@ test('legacy page-enter definitions are removed after migration', () => {
 })
 
 test('study plan refreshes silently on return without toggling route enter', () => {
-  const page = read('subpackages', 'study', 'study-plan', 'index.js')
+  const page = read('subpackages', 'plan', 'index.js')
   assert.match(page, /onShow\(\) \{[\s\S]*if \(this\._loadedOnce\) this\.loadOverview\(\{ silent: true \}\)/)
   assert.match(page, /async loadOverview\(options = \{\}\) \{[\s\S]*const silent = options\.silent === true/)
 })
