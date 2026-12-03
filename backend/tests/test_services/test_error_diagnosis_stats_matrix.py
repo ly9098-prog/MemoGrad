@@ -66,6 +66,7 @@ async def test_by_subject_exposes_per_cause_type_counts(monkeypatch):
         (3, 103, None, 1, "memory_error"),
         (4, 104, NOW, 2, "careless"),
         (5, 105, None, 2, "misread"),
+        (6, 106, None, 1, None),
     ]
     subjects = [
         FakeSubject(1, "data_structure", "数据结构"),
@@ -80,11 +81,17 @@ async def test_by_subject_exposes_per_cause_type_counts(monkeypatch):
 
     result = await service.get_stats(db, user_id=7, window_days=7)
 
-    assert result["total_errors"] == 5
+    assert result["total_errors"] == 6
+    assert result["unknown_count"] == 1
     by_subject = {row["subject_id"]: row for row in result["by_subject"]}
-    assert by_subject[1]["type_counts"] == {"knowledge_gap": 2, "memory_error": 1}
-    assert by_subject[1]["count"] == 3
+    assert by_subject[1]["type_counts"] == {
+        "knowledge_gap": 2,
+        "memory_error": 1,
+        "unknown": 1,
+    }
+    assert by_subject[1]["count"] == 4
     assert by_subject[2]["type_counts"] == {"careless": 1, "misread": 1}
 
-    # Unknown causes are never masqueraded as a classified cause bucket.
-    assert all("unknown" not in row["type_counts"] for row in result["by_subject"])
+    # Unclassified rows stay explicit and every per-subject total remains derivable
+    # from its breakdown; the client can omit "unknown" from the classified matrix.
+    assert sum(by_subject[1]["type_counts"].values()) == by_subject[1]["count"]
