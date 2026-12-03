@@ -77,12 +77,12 @@ function harness(options = {}) {
     './debug': { debugLog() {}, saveDebugSnapshot() {} },
   })
   let definition
-  const filename = path.join(root, 'subpackages/study/study-plan/index.js')
+  const filename = path.join(root, 'subpackages/plan/index.js')
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
     Page(value) { definition = value }, wx, Date: Clock, console, setTimeout, clearTimeout,
     require(name) {
-      if (name === '../../../utils/api') return api
-      if (name === '../../../utils/storage') return storage
+      if (name === '../../utils/api') return api
+      if (name === '../../utils/storage') return storage
       return require(path.resolve(path.dirname(filename), name))
     },
   }, { filename })

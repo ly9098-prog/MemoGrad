@@ -1,6 +1,6 @@
-const api = require('../../../utils/api')
-const { getChinaDate, getChinaDayStartUtcMs } = require('../../../utils/china-time')
-const storage = require('../../../utils/storage')
+const api = require('../../utils/api')
+const { getChinaDate, getChinaDayStartUtcMs } = require('../../utils/china-time')
+const storage = require('../../utils/storage')
 const { studyStrategy } = storage
 const DAILY_OPTIONS = [30, 45, 60, 90, 120, 150, 180, 240]
 const WEEKLY_OPTIONS = [3, 4, 5, 6, 7]

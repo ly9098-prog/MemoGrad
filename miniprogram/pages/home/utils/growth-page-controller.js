@@ -127,7 +127,7 @@ const growthPageMethods = {
   },
 
   goStudyPlan() {
-    wx.navigateTo({ url: `/subpackages/study/study-plan/index${this.data.guestMode ? '?guest=1' : ''}` })
+    wx.navigateTo({ url: `/subpackages/plan/index${this.data.guestMode ? '?guest=1' : ''}` })
   },
 
   getDateStr() {

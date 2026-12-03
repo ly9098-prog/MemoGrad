@@ -12,7 +12,7 @@ const PERSONAL_ROUTES = new Set([
   'subpackages/study/review-today/review-today',
   'subpackages/study/wrong-book/wrong-book',
   'subpackages/study/wrong-detail/wrong-detail',
-  'subpackages/study/study-plan/index',
+  'subpackages/plan/index',
   'subpackages/study/practice-result/index',
   'subpackages/exam/paper-list/index',
   'subpackages/exam/exam-runner/index',
@@ -29,7 +29,7 @@ const GUEST_BROWSE_ROUTES = new Set([
   'subpackages/productivity/pomodoro-stats/index',
   'subpackages/study/review-today/review-today',
   'subpackages/study/wrong-book/wrong-book',
-  'subpackages/study/study-plan/index',
+  'subpackages/plan/index',
   'subpackages/export/export-records/export-records',
 ])
 

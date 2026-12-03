@@ -27,8 +27,8 @@ assert.ok(/toggleHeroCard\(\)\s*\{[\s\S]*const nextMode[\s\S]*this\.setData\(\{ 
 assert.ok(!dashboardJs.includes('_heroCardSwapTimer'))
 
 // 2) Study plan: daily question target is restored and shares the home storage key.
-const planWxml = source('subpackages/study/study-plan/index.wxml')
-const planJs = source('subpackages/study/study-plan/index.js')
+const planWxml = source('subpackages/plan/index.wxml')
+const planJs = source('subpackages/plan/index.js')
 const homeGrowthController = source('pages/home/utils/growth-page-controller.js')
 assert.ok(planWxml.includes('每日目标题数'))
 assert.ok(planWxml.includes('{{questionGoalOptions[questionGoalIndex]}} 题'))

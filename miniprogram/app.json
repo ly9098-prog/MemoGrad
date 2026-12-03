@@ -78,8 +78,15 @@
         "wrong-book/wrong-book",
         "wrong-detail/wrong-detail",
         "review-today/review-today",
-        "practice-result/index",
-        "study-plan/index"
+        "practice-result/index"
+      ]
+    },
+    {
+      "root": "subpackages/plan",
+      "name": "plan",
+      "independent": false,
+      "pages": [
+        "index"
       ]
     },
     {
@@ -117,7 +124,8 @@
       "network": "all",
       "packages": [
         "study",
-        "knowledge"
+        "knowledge",
+        "plan"
       ]
     },
     "pages/dashboard/dashboard": {

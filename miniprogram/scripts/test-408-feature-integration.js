@@ -52,8 +52,8 @@ for (const base of ['pages', 'subpackages', 'utils']) {
 }
 
 // P0: subject stage + manual weight, stored independently from backend plan payload.
-has('subpackages/study/study-plan/index.wxml', [/四科阶段与权重/, /onStrategyStageChange/, /bindchanging="onStrategyWeightChange"/])
-has('subpackages/study/study-plan/index.js', [/studyStrategy\.saveProfile/, /strategyWeightValid/, /stageOptions/])
+has('subpackages/plan/index.wxml', [/四科阶段与权重/, /onStrategyStageChange/, /bindchanging="onStrategyWeightChange"/])
+has('subpackages/plan/index.js', [/studyStrategy\.saveProfile/, /strategyWeightValid/, /stageOptions/])
 has('utils/study-strategy.js', [/const studyStrategy =/, /buildNextBestAction/, /buildChoiceLossBudget/])
 has('utils/storage.js', [/require\('\.\/study-strategy'\)/, /^\s+studyStrategy,$/m])
 
@@ -105,7 +105,7 @@ has('subpackages/study/practice/utils/practice-launch-flow.js', [/subjectCode/, 
 has('pages/pomodoro/pomodoro.js', [/fromSubjectCode/, /opts && opts\.subject_code/])
 
 // Compatibility invariant: local strategy fields must not be added to legacy study-plan API payload.
-const plan = read('subpackages/study/study-plan/index.js')
+const plan = read('subpackages/plan/index.js')
 const payloadMatch = plan.match(/(?:const|var|let) payload = \{([\s\S]*?)\n\s*\}/)
 assert.ok(payloadMatch, 'study-plan payload not found')
 assert.ok(!/subjects|strategy|weight|stage/.test(payloadMatch[1]), 'legacy /study-plan payload was extended unexpectedly')

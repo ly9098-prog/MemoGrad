@@ -439,7 +439,7 @@ test('home goal entry opens study plan and reads its saved daily target on refre
     global.wx.navigateTo = options => routes.push(options.url)
     page.data.guestMode = false
     page.goStudyPlan()
-    assert.deepEqual(routes, ['/subpackages/study/study-plan/index'])
+    assert.deepEqual(routes, ['/subpackages/plan/index'])
     // The plan page owns this setting. Returning Home must use its stored value.
     require('../utils/storage').set('home_today_goal_total', 50)
     const snapshot = page.buildGrowthSnapshot({
