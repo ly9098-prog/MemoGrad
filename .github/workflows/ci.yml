@@ -714,6 +714,7 @@ jobs:
             tests/architecture/test_dashboard_insights_boundaries.py \
             tests/test_services/test_review_scheduler_compatibility.py \
             tests/test_services/test_error_diagnosis_compatibility.py \
+            tests/test_services/test_error_diagnosis_stats_matrix.py \
             tests/test_services/test_coverage_service_compatibility.py \
             tests/test_services/test_behavior_service_compatibility.py \
             tests/test_services/test_database_consistency_repair.py \
