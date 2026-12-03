@@ -10,7 +10,7 @@ const SUBJECT_META = {
   data_structure: { name: '数据结构', shortName: '数据结构' },
   computer_organization: { name: '计算机组成原理', shortName: '计组' },
   operating_system: { name: '操作系统', shortName: '操作系统' },
-  computer_network: { name: '计算机网络', shortName: '网络' },
+  computer_network: { name: '计算机网络', shortName: '计网' },
 
   // 其他考研科目展示定义。
   math: { name: '数学', shortName: '数学' },
