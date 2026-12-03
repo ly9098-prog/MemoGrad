@@ -108,6 +108,10 @@ class ErrorDiagnosisSubjectStats(BaseModel):
     top_type: str = "unknown"
     top_label: str = "暂未分类"
     top_count: int = 0
+    # Per-cause breakdown for this subject (error_type -> count). Only non-zero
+    # entries are included; used by the dashboard "错因 × 科目" matrix so the
+    # client never has to fabricate a cross-tab it cannot derive.
+    type_counts: dict[str, int] = Field(default_factory=dict)
 
 
 class ErrorDiagnosisKnowledgeStats(BaseModel):

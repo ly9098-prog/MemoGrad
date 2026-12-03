@@ -804,6 +804,11 @@ async def get_stats(
                     "top_type": top_type,
                     "top_label": ERROR_LABELS[top_type],
                     "top_count": int(top_count),
+                    "type_counts": {
+                        error_type: int(type_count)
+                        for error_type, type_count in subject_type_counts[sid].items()
+                        if int(type_count) > 0
+                    },
                 }
             )
 
