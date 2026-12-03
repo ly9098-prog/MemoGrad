@@ -171,7 +171,13 @@ page {
   transition: transform .22s ease;
 }
 .deep-analysis-icon.expanded { transform: rotate(180deg); }
-.deep-analysis-icon .line-icon { width: 26rpx; height: 26rpx; }
+.deep-analysis-chevron {
+  width: 30rpx;
+  height: 30rpx;
+  display: block;
+  flex-shrink: 0;
+  transform: rotate(90deg);
+}
 .deep-analysis-content { padding: 0 18rpx 20rpx; }
 
 .topic-chip-list { display: flex; flex-wrap: wrap; gap: 9rpx; margin-top: 14rpx; }
@@ -204,7 +210,7 @@ page {
 .ai-action-row { display: flex; align-items: center; justify-content: space-between; gap: 13rpx; margin-top: 11rpx; padding: 17rpx; border-radius: 18rpx; background: rgba(255, 255, 255, .07); }
 .ai-action-title { display: block; color: #FFFFFF; font-size: 22rpx; font-weight: 850; }
 .ai-action-desc { display: block; margin-top: 4rpx; color: rgba(229, 235, 245, .55); font-size: 19rpx; }
-.ai-action-row .line-icon { color: #7FA3FF; flex-shrink: 0; }
+.ai-action-chevron { width: 30rpx; height: 30rpx; flex-shrink: 0; margin-left: -8rpx; }
 .ai-footer { display: flex; justify-content: flex-end; gap: 26rpx; margin-top: 18rpx; color: rgba(228, 235, 246, .54); font-size: 19rpx; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1015,6 +1021,7 @@ page {
   border-left: 1rpx solid rgba(15, 23, 42, .08);
 }
 .a1-ring {
+  position: relative;
   width: 104rpx;
   height: 104rpx;
   border-radius: 50%;
@@ -1022,6 +1029,13 @@ page {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+.a1-ring-cap {
+  position: absolute;
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  pointer-events: none;
 }
 .a1-ring-hole {
   width: 80rpx;
@@ -1139,6 +1153,11 @@ page {
   gap: 6rpx;
 }
 .a1-cta-chevron {
+  width: 28rpx;
+  height: 28rpx;
+  display: block;
+  flex-shrink: 0;
+  margin-left: -8rpx;
   transition: transform .22s cubic-bezier(.2, .8, .2, 1);
 }
 .a1-cta-chevron.is-open {
@@ -1242,7 +1261,7 @@ page {
 .a1-attribution-pill {
   display: flex;
   align-items: center;
-  gap: 2rpx;
+  gap: 3rpx;
   font-size: 22rpx;
   font-weight: 700;
   color: #ea580c;
@@ -1251,6 +1270,7 @@ page {
   padding: 8rpx 18rpx;
   border-radius: 999rpx;
 }
+.a1-pill-chevron { width: 24rpx; height: 24rpx; display: block; flex-shrink: 0; margin-left: -7rpx; }
 .a1-cause-bar {
   display: flex;
   height: 16rpx;
@@ -1297,7 +1317,15 @@ page {
   flex-shrink: 0;
 }
 .a1-chip-label { white-space: nowrap; }
-.a1-chip-delta { font-size: 20rpx; font-weight: 700; }
+.a1-chip-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2rpx;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+.a1-chip-trend { width: 24rpx; height: 24rpx; display: block; flex-shrink: 0; }
+.a1-cause-chip.is-active .a1-chip-trend { filter: brightness(0) invert(1); opacity: .82; }
 .a1-chip-delta.good { color: #0f766e; }
 .a1-chip-delta.bad { color: #ea580c; }
 .a1-cause-chip.is-active .a1-chip-delta.good { color: #6ee7b7; }
@@ -1400,7 +1428,7 @@ page {
 .a1-matrix-empty-cta {
   display: flex;
   align-items: center;
-  gap: 2rpx;
+  gap: 3rpx;
   margin-top: 16rpx;
   padding: 8rpx 20rpx;
   border-radius: 999rpx;
@@ -1410,6 +1438,7 @@ page {
   background: rgba(16, 185, 129, .1);
   border: 1rpx solid rgba(16, 185, 129, .22);
 }
+.a1-empty-chevron { width: 22rpx; height: 22rpx; display: block; flex-shrink: 0; margin-left: -6rpx; }
 
 /* ── Weak points Top 3 ── */
 .a1-weak-focus {
@@ -1459,9 +1488,10 @@ page {
   white-space: nowrap;
 }
 .a1-weak-sub {
-  font-size: 22rpx;
-  color: #64748b;
-  margin-top: 4rpx;
+  font-size: 23rpx;
+  line-height: 1.45;
+  color: #5b6778;
+  margin-top: 5rpx;
 }
 .a1-weak-metric {
   display: flex;
@@ -1469,6 +1499,7 @@ page {
   gap: 6rpx;
   flex-shrink: 0;
 }
+.a1-weak-chevron { width: 30rpx; height: 30rpx; display: block; flex-shrink: 0; margin-left: -8rpx; }
 .a1-weak-metric-val {
   font-size: 30rpx;
   font-weight: 800;
@@ -1679,17 +1710,18 @@ page {
   color: #94a3b8;
 }
 .a1-subject-acc {
-  font-size: 22rpx;
+  font-size: 23rpx;
   font-weight: 700;
-  color: #0f766e;
-  margin-top: 2rpx;
+  color: #059669;
+  margin-top: 4rpx;
 }
 .a1-subject-acc.is-empty { color: #cbd5e1; }
 .a1-subject-coverage {
   display: block;
-  margin-top: 18rpx;
-  font-size: 20rpx;
-  color: #a3adba;
+  margin-top: 20rpx;
+  font-size: 22rpx;
+  line-height: 1.4;
+  color: #7c8796;
   text-align: right;
 }
 

@@ -53,6 +53,8 @@
       <view class="a1-rings">
         <view class="a1-ring-col">
           <view class="a1-ring" style="background: conic-gradient(#0f172a 0deg, #0f172a {{a1.rings.todayDeg}}deg, #d5dde6 {{a1.rings.todayDeg}}deg 360deg);">
+            <view wx:if="{{a1.rings.todayCaps.show}}" class="a1-ring-cap" style="left: {{a1.rings.todayCaps.startLeft}}rpx; top: {{a1.rings.todayCaps.startTop}}rpx; background: {{a1.rings.todayCaps.color}};"></view>
+            <view wx:if="{{a1.rings.todayCaps.show}}" class="a1-ring-cap" style="left: {{a1.rings.todayCaps.endLeft}}rpx; top: {{a1.rings.todayCaps.endTop}}rpx; background: {{a1.rings.todayCaps.color}};"></view>
             <view class="a1-ring-hole"><text class="a1-ring-center">{{a1.rings.todayPct}}%</text></view>
           </view>
           <view class="a1-ring-copy">
@@ -69,12 +71,14 @@
 
         <view class="a1-ring-col a1-ring-col-right">
           <view class="a1-ring" style="background: conic-gradient(#10b981 0deg, #10b981 {{a1.rings.estDeg}}deg, #d5dde6 {{a1.rings.estDeg}}deg 360deg);">
+            <view wx:if="{{a1.rings.estCaps.show}}" class="a1-ring-cap" style="left: {{a1.rings.estCaps.startLeft}}rpx; top: {{a1.rings.estCaps.startTop}}rpx; background: {{a1.rings.estCaps.color}};"></view>
+            <view wx:if="{{a1.rings.estCaps.show}}" class="a1-ring-cap" style="left: {{a1.rings.estCaps.endLeft}}rpx; top: {{a1.rings.estCaps.endTop}}rpx; background: {{a1.rings.estCaps.color}};"></view>
             <view class="a1-ring-hole"><text class="a1-ring-center a1-ring-center-emerald">{{a1.rings.estScore}}</text></view>
           </view>
           <view class="a1-ring-copy">
             <text class="a1-ring-label">408 预估</text>
             <view class="a1-ring-value a1-ring-value-plain">{{a1.rings.estScore}}<text class="a1-ring-total">/150</text></view>
-            <text class="a1-ring-note">{{a1.rings.hasScore ? '覆盖 ' + a1.rings.coverageText : '待建立数据'}}</text>
+            <text class="a1-ring-note">{{a1.rings.hasScore ? '已覆盖 ' + a1.rings.coverageText : '待建立数据'}}</text>
           </view>
         </view>
       </view>
@@ -111,7 +115,7 @@
         </button>
         <view class="a1-cta-secondary" bindtap="onToggleBudget" hover-class="surface-pressed">
           <text>失分预算</text>
-          <text class="line-icon icon-chevron-right a1-cta-chevron {{showBudgetPanel ? 'is-open' : ''}}"></text>
+          <image class="a1-cta-chevron {{showBudgetPanel ? 'is-open' : ''}}" src="/assets/icons/dashboard/chevron-right-dark.svg" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
 
@@ -141,7 +145,7 @@
         <text class="a1-section-title">错因 × 科目分布</text>
         <view class="a1-attribution-pill" wx:if="{{a1.matrix.unknownCount > 0}}" bindtap="goWrongBook" hover-class="surface-pressed">
           <text>{{a1.matrix.unknownCount}}题待归因</text>
-          <text class="line-icon icon-chevron-right"></text>
+          <image class="a1-pill-chevron" src="/assets/icons/dashboard/chevron-right-orange.svg" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
 
@@ -153,7 +157,10 @@
           <view class="a1-cause-chip {{selectedCause == item.key ? 'is-active' : ''}}" wx:for="{{a1.matrix.chips}}" wx:key="key" data-cause="{{item.key}}" bindtap="onSelectCause" hover-class="surface-pressed">
             <view class="a1-chip-dot" style="background:{{item.color}};"></view>
             <text class="a1-chip-label">{{item.label}} {{item.count}}</text>
-            <text class="a1-chip-delta {{item.deltaTone}}" wx:if="{{item.deltaText}}">{{item.deltaText}}</text>
+            <view class="a1-chip-delta {{item.deltaTone}}" wx:if="{{item.deltaAbs > 0}}">
+              <image class="a1-chip-trend" src="{{item.deltaIcon}}" mode="aspectFit" aria-hidden="true" />
+              <text>{{item.deltaAbs}}</text>
+            </view>
           </view>
         </view>
         <view class="a1-matrix {{selectedCause != 'all' ? 'has-focus' : ''}}" wx:if="{{a1.matrix.rows.length}}">
@@ -179,7 +186,7 @@
             <text class="a1-matrix-empty-desc">完成错题复盘后，这里会展开每科错因矩阵</text>
             <view class="a1-matrix-empty-cta" bindtap="goWrongBook" hover-class="surface-pressed">
               <text>去错题本归因</text>
-              <text class="line-icon icon-chevron-right"></text>
+              <image class="a1-empty-chevron" src="/assets/icons/dashboard/chevron-right-emerald.svg" mode="aspectFit" aria-hidden="true" />
             </view>
           </view>
         </view>
@@ -193,7 +200,7 @@
           <text class="a1-matrix-empty-desc">完成练习并复盘后，这里会形成错因分布</text>
           <view class="a1-matrix-empty-cta" bindtap="goWrongBook" hover-class="surface-pressed">
             <text>查看错题本</text>
-            <text class="line-icon icon-chevron-right"></text>
+            <image class="a1-empty-chevron" src="/assets/icons/dashboard/chevron-right-emerald.svg" mode="aspectFit" aria-hidden="true" />
           </view>
         </view>
       </view>
@@ -205,7 +212,7 @@
         <text class="a1-section-title">薄弱考点 Top 3</text>
         <text class="a1-section-note">提分优先</text>
       </view>
-      <view class="a1-weak-focus" data-topic="{{a1.weak.items[0].name}}" data-subject-id="{{a1.weak.items[0].subjectId}}" data-has-topic="{{a1.weak.items[0].hasTopic}}" bindtap="onWeakTap" hover-class="surface-pressed">
+      <view class="a1-weak-focus" data-topic="{{a1.weak.items[0].rawName}}" data-subject-id="{{a1.weak.items[0].subjectId}}" data-has-topic="{{a1.weak.items[0].hasTopic}}" bindtap="onWeakTap" hover-class="surface-pressed">
         <view class="a1-weak-focus-main">
           <text class="a1-weak-rank a1-weak-rank-focus">{{a1.weak.items[0].rankText}}</text>
           <view class="a1-weak-copy">
@@ -215,17 +222,17 @@
         </view>
         <view class="a1-weak-metric">
           <text class="a1-weak-metric-val a1-weak-metric-focus">{{a1.weak.items[0].metricPct}}%</text>
-          <text class="line-icon icon-chevron-right"></text>
+          <image class="a1-weak-chevron" src="/assets/icons/dashboard/chevron-right-slate.svg" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
       <view class="a1-weak-list" wx:if="{{a1.weak.items.length > 1}}">
-        <view class="a1-weak-row" wx:for="{{a1.weak.items}}" wx:key="rankText" wx:if="{{index > 0}}" data-topic="{{item.name}}" data-subject-id="{{item.subjectId}}" data-has-topic="{{item.hasTopic}}" bindtap="onWeakTap" hover-class="surface-pressed">
+        <view class="a1-weak-row" wx:for="{{a1.weak.items}}" wx:key="rankText" wx:if="{{index > 0}}" data-topic="{{item.rawName}}" data-subject-id="{{item.subjectId}}" data-has-topic="{{item.hasTopic}}" bindtap="onWeakTap" hover-class="surface-pressed">
           <text class="a1-weak-rank">{{item.rankText}}</text>
           <view class="a1-weak-copy">
             <text class="a1-weak-name">{{item.name}}</text>
             <text class="a1-weak-sub">{{item.subjectLabel}} · {{item.detailText}}</text>
           </view>
-          <view class="a1-weak-metric"><text class="a1-weak-metric-val">{{item.metricPct}}%</text><text class="line-icon icon-chevron-right"></text></view>
+          <view class="a1-weak-metric"><text class="a1-weak-metric-val">{{item.metricPct}}%</text><image class="a1-weak-chevron" src="/assets/icons/dashboard/chevron-right-slate.svg" mode="aspectFit" aria-hidden="true" /></view>
         </view>
       </view>
     </view>
@@ -297,7 +304,7 @@
           <text class="deep-analysis-desc">从诊断结论进入科目分析、记忆效率、成长与 AI</text>
         </view>
         <view class="deep-analysis-icon {{showDeepAnalysis ? 'expanded' : ''}}">
-          <text class="line-icon icon-chevron-down"></text>
+          <image class="deep-analysis-chevron" src="/assets/icons/dashboard/chevron-right-dark.svg" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
 
@@ -503,7 +510,7 @@
                   <text class="ai-result-title">下一步建议</text>
                   <view class="ai-action-row" wx:for="{{llmAnalysis.actions}}" wx:for-item="aiAction" wx:key="title" data-type="{{aiAction.type}}" bindtap="goLlmAction">
                     <view><text class="ai-action-title">{{aiAction.title}}</text><text class="ai-action-desc">{{aiAction.desc}}</text></view>
-                    <text class="line-icon icon-chevron-right"></text>
+                    <image class="ai-action-chevron" src="/assets/icons/dashboard/chevron-right-slate.svg" mode="aspectFit" aria-hidden="true" />
                   </view>
                 </view>
                 <view class="ai-footer"><text bindtap="onClearLlmAnalysis">清除结果</text><text wx:if="{{llmAnalysis.generated == false}}" bindtap="onRetryLlmAnalysis">重试 AI</text><text wx:else bindtap="onLlmFeedback">结果有误</text></view>

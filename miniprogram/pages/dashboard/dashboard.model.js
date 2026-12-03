@@ -3,13 +3,30 @@
  * Extracted from dashboard.js to keep page logic lean.
  */
 
-const { getSubjectName } = require('./utils/subject-meta')
+const { getSubjectName, getSubjectShortName, normalizeSubjectCode } = require('./utils/subject-meta')
 
 /** Subject palette (stable per index hash) */
 const SUBJECT_COLORS = ['#4F7FFF', '#22C55E', '#F59E0B', '#EF4444', '#8B5CF6', '#06B6D4']
 
 function subjectLabel(code) {
   return getSubjectName(code)
+}
+
+function subjectShortLabel(code) {
+  return normalizeSubjectCode(code) ? getSubjectShortName(code) : ''
+}
+
+/**
+ * Display-only typography for Latin/Chinese mixed knowledge-point names.
+ * Keeps database values untouched while making names such as
+ * "IEEE 754标准的浮点数" read as "IEEE 754 标准的浮点数".
+ */
+function formatKnowledgePointName(value) {
+  return String(value || '')
+    .trim()
+    .replace(/([A-Za-z0-9])([\u4e00-\u9fff])/g, '$1 $2')
+    .replace(/([\u4e00-\u9fff])([A-Za-z0-9])/g, '$1 $2')
+    .replace(/\s+/g, ' ')
 }
 
 function fmtDuration(sec) {
@@ -187,9 +204,16 @@ function buildTrends(tr) {
  */
 const buildSubjectItem = (s, i, enrichedMap) => {
   const acc = s.accuracy || 0
-  const subjectId = s.subject_id != null ? s.subject_id : (s.id != null ? s.id : null)
-  const subjectCode = s.subject_code || ''
-  const subjectName = s.subject_name || s.label || ''
+  // This builder is intentionally idempotent: `_applyInsights` rebuilds the
+  // subject rows from an already-built view-model. Accept both the API's
+  // snake_case fields and the view-model's camelCase fields so a refresh cannot
+  // erase subject codes and zero out the 408 conversion.
+  const subjectId = s.subject_id != null
+    ? s.subject_id
+    : (s.subjectId != null ? s.subjectId : (s.id != null ? s.id : null))
+  const subjectCode = s.subject_code || s.subjectCode || s.subject || ''
+  const subjectName = s.subject_name || s.subjectName || s.label || ''
+  const label = s.label || subjectName || subjectLabel(subjectCode)
   const enriched = (enrichedMap && (subjectId != null ? enrichedMap[subjectId] : enrichedMap[subjectCode])) || {}
   const totalQuestions = s.total_questions != null ? s.total_questions : (s.totalQuestions || 0)
   const correctCount = s.correct_count != null ? s.correct_count : (s.correctCount || 0)
@@ -205,7 +229,8 @@ const buildSubjectItem = (s, i, enrichedMap) => {
     subject: subjectCode,
     subjectCode,
     subjectName,
-    label: s.label || subjectName || subjectLabel(subjectCode),
+    shortName: subjectShortLabel(subjectCode) || label,
+    label,
     totalQuestions,
     correctCount,
     wrongCount,
@@ -229,9 +254,9 @@ const buildSubjectItem = (s, i, enrichedMap) => {
 
 const resolveSubjectLabel = (entry) => {
   if (typeof entry === 'string') return entry
-  return (entry && (entry.subject_name || entry.subject)
-    ? (entry.subject_name || subjectLabel(entry.subject))
-    : null)
+  if (!entry) return null
+  const code = entry.subject_code || entry.subjectCode || entry.subject
+  return entry.subject_name || entry.subjectName || entry.label || (code ? subjectLabel(code) : null)
 }
 
 function buildSubjects(sa, enrichedMap) {
@@ -395,6 +420,30 @@ function buildSubjectConversion(subjects) {
   }
 }
 
+const RING_SIZE_RPX = 104
+const RING_THICKNESS_RPX = 12
+const RING_CENTER_RPX = RING_SIZE_RPX / 2
+const RING_RADIUS_RPX = RING_CENTER_RPX - RING_THICKNESS_RPX / 2
+
+function buildRingCaps(pct, color) {
+  const normalized = Math.max(0, Math.min(100, Number(pct) || 0))
+  if (normalized <= 0) {
+    return { show: false, color, startLeft: 0, startTop: 0, endLeft: 0, endTop: 0 }
+  }
+  const radians = normalized * 3.6 * Math.PI / 180
+  const halfCap = RING_THICKNESS_RPX / 2
+  const endCenterX = RING_CENTER_RPX + RING_RADIUS_RPX * Math.sin(radians)
+  const endCenterY = RING_CENTER_RPX - RING_RADIUS_RPX * Math.cos(radians)
+  return {
+    show: true,
+    color,
+    startLeft: RING_CENTER_RPX - halfCap,
+    startTop: 0,
+    endLeft: Math.round((endCenterX - halfCap) * 10) / 10,
+    endTop: Math.round((endCenterY - halfCap) * 10) / 10,
+  }
+}
+
 /**
  * 双环：今日刷题完成度 + 408 预估分。
  */
@@ -416,6 +465,8 @@ function buildRings(hero, conversion, dailyGoal) {
     estDeg: Math.round(estPct * 3.6 * 10) / 10,
     hasScore,
     coverageText: conversion ? `${conversion.coveredCount}/${conversion.totalCount} 科` : '0/4 科',
+    todayCaps: buildRingCaps(todayPct, '#0f172a'),
+    estCaps: buildRingCaps(estPct, '#10b981'),
   }
 }
 
@@ -474,15 +525,16 @@ function buildCauseMatrix(stats) {
 
   const chips = CAUSE_BUCKETS.map((bucket) => {
     const delta = bucketDelta[bucket.key] || 0
+    const deltaDown = delta < 0
     return {
       key: bucket.key,
       label: bucket.label,
       color: bucket.color,
       count: bucketTotals[bucket.key],
-      delta,
-      deltaDir: delta < 0 ? 'down' : delta > 0 ? 'up' : 'flat',
       deltaAbs: Math.abs(delta),
-      deltaText: delta === 0 ? '' : (delta < 0 ? `↓${Math.abs(delta)}` : `↑${delta}`),
+      deltaIcon: delta === 0 ? '' : (deltaDown
+        ? '/assets/icons/dashboard/trending-down-emerald.svg'
+        : '/assets/icons/dashboard/trending-up-orange.svg'),
       deltaTone: delta < 0 ? 'good' : delta > 0 ? 'bad' : 'flat',
     }
   })
@@ -503,7 +555,10 @@ function buildCauseMatrix(stats) {
       })
       return {
         subjectId: subject.subject_id,
-        name: subject.subject_name || subjectLabel(subject.subject_code) || '其他',
+        name: subjectShortLabel(subject.subject_code)
+          || subject.subject_name
+          || subjectLabel(subject.subject_code)
+          || '其他',
         buhui: buckets.buhui,
         yiwang: buckets.yiwang,
         cuxin: buckets.cuxin,
@@ -546,20 +601,22 @@ function buildWeakTop3(insights, subjects) {
   if (weak && Array.isArray(weak.items) && weak.items.length) {
     items = weak.items.slice(0, 3).map((topic, index) => ({
       rankText: `0${index + 1}`,
-      name: topic.name,
-      subjectLabel: topic.subjectLabel || '知识点',
+      name: formatKnowledgePointName(topic.name),
+      rawName: topic.rawName || topic.name,
+      subjectLabel: subjectShortLabel(topic.subjectCode) || topic.subjectLabel || '知识点',
       metricPct: Math.round(topic.masteryScore || 0),
-      detailText: `累计错${topic.wrongCount || 0} · 近期错${topic.recentWrongCount || 0}`,
+      detailText: `累计错 ${topic.wrongCount || 0} · 近期错 ${topic.recentWrongCount || 0}`,
       subjectId: topic.subjectId != null ? topic.subjectId : '',
       hasTopic: true,
     }))
   } else if (subjects && Array.isArray(subjects.itemsByWeak) && subjects.itemsByWeak.length) {
     items = subjects.itemsByWeak.slice(0, 3).map((subject, index) => ({
       rankText: `0${index + 1}`,
-      name: subject.label,
-      subjectLabel: '最需加强的科目',
+      name: formatKnowledgePointName(subject.label),
+      rawName: subject.label,
+      subjectLabel: subject.shortName || subject.label || '最需加强的科目',
       metricPct: subject.accuracyPct,
-      detailText: `${subject.totalQuestions || 0}题 · ${subject.wrongCount || 0}错`,
+      detailText: `累计 ${subject.totalQuestions || 0} 题 · 错 ${subject.wrongCount || 0} 道`,
       subjectId: subject.subjectId != null ? subject.subjectId : '',
       hasTopic: false,
     }))
@@ -621,7 +678,9 @@ function buildWeakTopics(wt) {
   if (!wt || !wt.data_available || !wt.items || !wt.items.length) return null
   const items = wt.items.map((t, i) => ({
     knowledgePointId: t.knowledge_point_id,
-    name: t.name,
+    name: formatKnowledgePointName(t.name),
+    rawName: t.name,
+    subjectCode: t.subject_code || t.subjectCode || t.subject || '',
     subject: t.subject || '',
     subjectId: t.subject_id != null ? t.subject_id : (t.subject || null),
     subjectLabel: t.subject_label || t.subject_name || t.subject || '',
