@@ -11,19 +11,28 @@ function source(rel) {
   return fs.readFileSync(path.resolve(__dirname, '..', rel), 'utf8')
 }
 
-// 1) Dashboard: both hero views remain mounted in one stable grid deck.
+// 1) Dashboard: A1 report (双环 + 开放矩阵) replaces the old card-deck hero.
 const dashboardWxml = source('pages/dashboard/dashboard.wxml')
 const dashboardWxss = source('pages/dashboard/dashboard.wxss')
 const dashboardJs = source('pages/dashboard/dashboard.js')
-assert.ok(dashboardWxml.includes('class="hero-card-deck"'))
-assert.ok(dashboardWxml.includes("heroCardMode === 'summary' ? 'is-active'"))
-assert.ok(dashboardWxml.includes("heroCardMode === 'budget' ? 'is-active'"))
-assert.ok(!dashboardWxml.includes('hero-card-swap-'))
-assert.ok(dashboardWxss.includes('.hero-card-deck'))
-assert.ok(dashboardWxss.includes('grid-row: 1;'))
-assert.ok(dashboardWxss.includes('.hero-card-panel.is-active'))
-assert.ok(!dashboardWxss.includes('.hero-card-swap-out'))
-assert.ok(/toggleHeroCard\(\)\s*\{[\s\S]*const nextMode[\s\S]*this\.setData\(\{ heroCardMode: nextMode \}/.test(dashboardJs))
+const dashboardCharts = source('pages/dashboard/dashboard.charts.js')
+assert.ok(dashboardWxml.includes('class="a1-hero"'))
+assert.ok(dashboardWxml.includes('a1-rings'))
+assert.ok(dashboardWxml.includes('错因 × 科目分布'))
+assert.ok(dashboardWxml.includes('薄弱考点 Top 3'))
+assert.ok(dashboardWxml.includes('408 科目折算分'))
+assert.ok(dashboardWxml.includes('选择题失分预算'))
+assert.ok(dashboardWxss.includes('.a1-hero'))
+assert.ok(dashboardWxss.includes('.a1-matrix'))
+assert.ok(dashboardWxml.includes('a1-budget-wrap'))
+assert.ok(dashboardWxss.includes('.a1-budget-wrap.is-open'))
+assert.ok(dashboardWxml.includes('总题量'))
+assert.ok(dashboardJs.includes('_assembleA1'))
+assert.ok(!dashboardJs.includes('heroCardMode'))
+assert.ok(!dashboardJs.includes('errorDiagnosisLoading'))
+assert.ok(!dashboardJs.includes('buildAdaptive'))
+assert.ok(!dashboardCharts.includes('drawScoreRing'))
+assert.ok(!dashboardWxml.includes('hero-card-deck'))
 assert.ok(!dashboardJs.includes('_heroCardSwapTimer'))
 
 // 2) Study plan: daily question target is restored and shares the home storage key.

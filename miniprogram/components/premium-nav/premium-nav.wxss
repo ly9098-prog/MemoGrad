@@ -16,6 +16,10 @@
   right: 0;
 }
 
+.premium-nav.is-elevated {
+  box-shadow: 0 8rpx 28rpx rgba(15, 23, 42, 0.08);
+}
+
 .premium-nav-light {
   background: rgba(244, 244, 238, 0.96);
   color: #142219;
@@ -118,6 +122,27 @@
 .premium-nav-mint { background: #F3FBF8; color: #23483C; box-shadow: 0 1rpx 0 #D8EEE6; }
 .premium-nav-mint .premium-nav-back { background: #FFFFFF; border: 1rpx solid #D8EEE6; }
 .premium-nav-mint .premium-nav-caption { color: #507568; }
+
+/* Opt-in seamless slate canvas nav for the A1 learning report. It matches the
+ * hero's top gradient stop exactly and carries no bottom hairline so the nav and
+ * the full-bleed hero read as one continuous canvas. */
+.premium-nav-slate {
+  background: #e9eff5;
+  color: #0f172a;
+  box-shadow: none;
+}
+.premium-nav-slate .premium-nav-back {
+  width: 66rpx;
+  height: 66rpx;
+  margin-right: 16rpx;
+  background: #ffffff;
+  border: 1rpx solid #d5dde6;
+}
+.premium-nav-slate .premium-nav-back-image {
+  width: 34rpx;
+  height: 34rpx;
+  filter: brightness(0) opacity(0.7);
+}
 
 /* Opt-in practice setup stage; the native WeChat capsule stays platform-owned. */
 .premium-nav-forest { background: #2E5E49; color: #FFFFFF; }
