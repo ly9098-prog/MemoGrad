@@ -292,3 +292,11 @@ test('a repeated opening or an unfinished short formula remains a fragment', () 
     assert.equal(result.fromFallback, true)
   }
 })
+
+test('a dangling tail lead-in such as "题目问的是" is an incomplete lesson', () => {
+  for (const points of [['题目问的是'], ['这题考查的是'], ['关键步骤如下，']]) {
+    const result = teacher.normalizeResult({ action: 'explain_correct', sections: [{ heading: '关键条件：状态切换的方向与触发时机', points }] })
+    assert.equal(result.fromFallback, true, points.join('|'))
+    assert.deepEqual(result.sections, [])
+  }
+})

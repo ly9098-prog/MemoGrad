@@ -100,6 +100,27 @@ _METRIC_ASSIGNMENT_RE = re.compile(
     r"(?i)(?<![A-Za-z0-9_])(mastery(?:_score)?|confidence)\s*[:=]\s*(-?\d+(?:\.\d+)?%?)"
 )
 
+# A truncated lesson always breaks at the tail. These suffixes are lead-ins that
+# cannot end a finished sentence (e.g. the observed "题目问的是"), so a body whose
+# final point ends with one is treated as incomplete rather than shown as-is.
+_INCOMPLETE_TAIL_SUFFIXES = (
+    "的是", "是指", "指的是", "问的是", "说的是", "也就是", "换言之",
+    "包括", "如下", "以下", "例如", "比如", "因此", "所以",
+    "但是", "然而", "而且", "并且", "然后", "首先", "其次", "以及",
+    "或者", "再由", "接着", "从而", "于是", "同时", "其中", "因为",
+    "由于", "如果", "以便",
+)
+_INCOMPLETE_TAIL_PUNCT = "，,、：:…"
+
+
+def _ends_with_incomplete_fragment(text: str) -> bool:
+    value = str(text or "").strip()
+    if not value:
+        return True
+    if value[-1] in _INCOMPLETE_TAIL_PUNCT:
+        return True
+    return value.endswith(_INCOMPLETE_TAIL_SUFFIXES)
+
 
 def _mastery_percent(raw_value: object) -> int | None:
     text = str(raw_value or "").strip()
@@ -640,7 +661,14 @@ def _has_teaching_body(value: dict[str, Any], action: str) -> bool:
     if action == "connect_knowledge":
         for item in value["knowledge_points"]:
             points.extend((item["relation"], item["mastery_hint"]))
-    unique = {re.sub(r"\s", "", point) for point in points if point.strip()}
+    ordered = [point for point in points if point and point.strip()]
+    if not ordered:
+        return False
+    # Truncation breaks the tail of the body, so a dangling final point means the
+    # lesson stopped mid-sentence even when it passes the length shortcut below.
+    if _ends_with_incomplete_fragment(ordered[-1]):
+        return False
+    unique = {re.sub(r"\s", "", point) for point in ordered}
     if not unique:
         return False
     if len(unique) > 1:

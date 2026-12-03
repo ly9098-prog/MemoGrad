@@ -567,7 +567,7 @@ def test_option_prompt_requests_one_minimal_json_envelope():
     assert set(schema) == {"option_explanations"}
     assert set(schema["option_explanations"][0]) == {"option", "is_correct", "reason"}
     assert "不要直接返回数组" in system
-    assert PROMPT_VERSION == "408-teacher-v9-compact-action-output"
+    assert PROMPT_VERSION == "408-teacher-v10-complete-points"
 
 
 @pytest.mark.asyncio
@@ -756,6 +756,38 @@ async def test_teacher_rejects_repeated_or_unfinished_openings(
     )
     assert result["from_fallback"] is True
     assert result["sections"] == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "points",
+    [
+        ["题目问的是"],
+        ["这题考查的是"],
+        ["关键步骤如下，"],
+    ],
+)
+async def test_teacher_rejects_dangling_tail_fragments(prepared_teacher, points):
+    state = prepared_teacher
+    state.provider.side_effect = None
+    state.provider.return_value = {
+        "content": json.dumps(
+            {
+                "summary": "系统调用执行完毕返回用户程序时，CPU 从内核态切换回用户态。",
+                "sections": [
+                    {"heading": "关键条件：状态切换的方向与触发时机", "points": points}
+                ],
+            }
+        ),
+        "tokens_used": 21,
+        "finish_reason": "stop",
+    }
+    result = await svc.run_teacher_action(
+        state.db, user_id=3, question_id=7, action="explain_correct"
+    )
+    assert result["from_fallback"] is True
+    assert result["sections"] == []
+    assert result["fallback_reason"] == "missing_body"
 
 
 @pytest.mark.asyncio
