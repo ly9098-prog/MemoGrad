@@ -48,6 +48,7 @@ class StudyHubSubjectMastery(BaseModel):
         | None
     ) = None
     observed_point_count: int = 0
+    reliable_point_count: int = 0
     mastery_score: float | None = None
     confidence: float = 0.0
     attempt_count: int = 0
