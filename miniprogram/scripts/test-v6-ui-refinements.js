@@ -11,11 +11,27 @@ function source(rel) {
   return fs.readFileSync(path.resolve(__dirname, '..', rel), 'utf8')
 }
 
+function assertBalancedBlocks(css, label) {
+  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  let depth = 0
+  for (const ch of stripped) {
+    if (ch === '{') depth++
+    else if (ch === '}') {
+      depth--
+      assert.ok(depth >= 0, `${label}: unmatched closing brace`)
+    }
+  }
+  assert.strictEqual(depth, 0, `${label}: unclosed block`)
+}
+
 // 1) Dashboard: A1 report (双环 + 开放矩阵) replaces the old card-deck hero.
 const dashboardWxml = source('pages/dashboard/dashboard.wxml')
 const dashboardWxss = source('pages/dashboard/dashboard.wxss')
+const premiumNavWxss = source('components/premium-nav/premium-nav.wxss')
 const dashboardJs = source('pages/dashboard/dashboard.js')
 const dashboardCharts = source('pages/dashboard/dashboard.charts.js')
+assertBalancedBlocks(dashboardWxss, 'dashboard.wxss')
+assertBalancedBlocks(premiumNavWxss, 'premium-nav.wxss')
 assert.ok(dashboardWxml.includes('class="a1-hero"'))
 assert.ok(dashboardWxml.includes('a1-rings'))
 assert.ok(dashboardWxml.includes('错因 × 科目分布'))
