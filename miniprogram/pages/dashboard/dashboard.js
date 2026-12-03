@@ -3,9 +3,10 @@ const api = require('../../utils/api')
 const model = require('./dashboard.model')
 const charts = require('./dashboard.charts')
 const { getChinaDate, parseServerUtc } = require('../../utils/china-time')
-const errorDiagnosis = require('./utils/error-diagnosis')
-const { studyStrategy } = require('../../utils/storage')
+const storage = require('../../utils/storage')
+const { studyStrategy } = storage
 const numberReveal = require('../../utils/number-reveal')
+const { getExamCountdownSnapshot } = require('../../utils/exam-countdown')
 
 const DASHBOARD_AI_HTTP_TIMEOUT_MS = 55000
 const DASHBOARD_AI_SUCCESS_COOLDOWN_MS = 60000
@@ -100,8 +101,6 @@ function buildMemoryCompare(reviewRisk, speed) {
     topTopics, remainingTopicCount,
     correctSec: sm.correctSec ? Math.round(sm.correctSec * 10) / 10 : 0,
     wrongSec: sm.wrongSec ? Math.round(sm.wrongSec * 10) / 10 : 0,
-    correctWidthPct: clampPct(sm.correctSec / sm.speedMax * 100),
-    wrongWidthPct: clampPct(sm.wrongSec / sm.speedMax * 100),
     hasSpeedData: sm.hasSpeedData, correctPositionPct: sm.correctPositionPct, wrongPositionPct: sm.wrongPositionPct,
     linkLeftPct: sm.linkLeftPct, linkWidthPct: sm.linkWidthPct,
     speedDiffText: sm.speedDiffText, speedRatioText: sm.speedRatioText, speedConclusion: sm.speedConclusion,
@@ -173,44 +172,36 @@ function buildDeepAnalysisState(source) {
 Page({
   data: {
     guestMode: false,
+    navElevated: false,
     // 三种独立加载状态
     initialLoading: true,
-    refreshing: false,
     backgroundRefreshing: false,
     error: null,
     pageReady: false,
 
     hero: null,
-    _animTotalCorrect: 0,
-    _animTotalCorrectSegments: [],
+    a1: null,
+    selectedCause: 'all',
+    showBudgetPanel: false,
     _animConsecutiveDays: 0,
     _animConsecutiveSegments: [],
     _animAccuracy: 0,
     _animAccuracySegments: [],
-    _animDueReviewCount: 0,
-    _animDueReviewSegments: [],
     _animTodayQuestions: 0,
     _animTodayQuestionsSegments: [],
-    subtitle: '',
     trend: null,
     trendError: null,
     subjects: null,
     choiceLossBudget: studyStrategy.buildChoiceLossBudget([]),
     reviewRisk: null,
     growth: null,
-    adaptive: null,
     yearly: null,
 
-    // Mastery rate
-    wrongQuestionCount: 0,
-    masteredWrongCount: 0,
+    // Mastery rate (feeds the deep-diagnosis evidence)
     masteryRatePct: 0,
-    masteryStatusText: '',
 
     // UI state
-    heroCardMode: 'summary',
     trendDays: 7,
-    pendingTrendDays: null,
     _activeTabDays: 7,
     trendLoading: false,
     trendMetric: 'accuracy',
@@ -230,8 +221,6 @@ Page({
       remainingTopicCount: 0,
       correctSec: 0,
       wrongSec: 0,
-      correctWidthPct: 0,
-      wrongWidthPct: 0,
       hasSpeedData: false,
       correctPositionPct: 8,
       wrongPositionPct: 92,
@@ -254,17 +243,6 @@ Page({
     _hasData: false,
 
     // Diagnosis insights
-    insights: null,
-
-    // 408-ERROR: recent error-cause diagnosis
-    errorDiagnosisStats: null,
-    errorDiagnosisLoading: false,
-    errorDiagnosisSummary: '错因数据积累中',
-    errorDiagnosisTopTypes: [],
-    errorDiagnosisPrimary: null,
-    errorDiagnosisPrimaryChange: null,
-    errorDiagnosisChanges: [],
-    errorDiagnosisTopKnowledge: null,
 
   },
 
@@ -274,33 +252,55 @@ Page({
   _dashboardSeq: 0,
   _trendSeq: 0,
   _yearlySeq: 0,
-  _ringTimer: null,
   _trendTimer: null,
-  _gaugeTimer: null,
-  _growthTimer: null,
-  _numberRevealTimer: null,
-  _adaptiveTimer: null,
   _lastLoadAt: 0,
   _loadPromise: null,
   _chartsCancelled: false,
-  _heroHash: '',
   _trendHash: '',
-  _subjectHash: '',
-  _masteryHash: '',
-  _growthHash: '',
-  _adaptiveHash: '',
-  _insightsLoading: false,
-  _insightsError: null,
   _insightSeq: 0,
   _errorDiagnosisSeq: 0,
   _insightRetryTimer: null,
   _insightKickoffTimer: null,
+  _insights: null,
+  _errorDiagnosisStats: null,
 
   onLoad(options) {
     this._guestMode = Boolean(options && String(options.guest) === '1')
+    this._todayGoalTotal = this._readTodayGoal()
+    const countdown = getExamCountdownSnapshot()
+    this._examDays = countdown.examCountdownDays
+    this._examLabel = countdown.examCountdownLabel
     if (this._guestMode) this.setData({
       guestMode: true, initialLoading: false, error: null, pageReady: true, hero: null,
     })
+  },
+
+  _readTodayGoal() {
+    const goalOptions = [10, 20, 30, 50]
+    const stored = Number(storage.get('home_today_goal_total'))
+    return goalOptions.indexOf(stored) >= 0 ? stored : 30
+  },
+
+  // 汇总 A1 报告视图模型：双环、指标带、错因矩阵、薄弱 Top3、408 折算。
+  // 任一数据源异步更新后都可以重算，保证视图始终与最新数据一致。
+  _assembleA1(hero, trend, subjects, insights, errorStats) {
+    if (!hero) return null
+    const dailyGoal = model.buildDailyGoal(hero, this._todayGoalTotal)
+    const conversion = model.buildSubjectConversion(subjects)
+    const rings = model.buildRings(hero, conversion, dailyGoal)
+    const band = model.buildHeroBand(trend, hero, hero.todayDurationText)
+    const weak = model.buildWeakTop3(insights, subjects)
+    const matrix = model.buildCauseMatrix(errorStats)
+    return {
+      examDays: this._examDays || 0,
+      examLabel: this._examLabel || '考研倒计时',
+      dailyGoal,
+      conversion,
+      rings,
+      band,
+      weak,
+      matrix,
+    }
   },
 
   goBack() {
@@ -358,24 +358,15 @@ Page({
     this._insightRetryTimer = null
     clearTimeout(this._insightKickoffTimer)
     this._insightKickoffTimer = null
-    clearTimeout(this._ringTimer)
-    this._ringTimer = null
     clearTimeout(this._trendTimer)
     this._trendTimer = null
-    clearTimeout(this._gaugeTimer)
-    this._gaugeTimer = null
-    clearTimeout(this._growthTimer)
-    this._growthTimer = null
     numberReveal.finish(this)
-    clearTimeout(this._adaptiveTimer)
-    this._adaptiveTimer = null
     // Requests invalidated above will intentionally skip their completion
     // handlers, so clear transient loading flags here to avoid a stuck spinner
     // when the page is shown again within the normal refresh debounce window.
     this.setData({
       backgroundRefreshing: false,
       trendLoading: false,
-      pendingTrendDays: null,
       _activeTabDays: this.data.trendDays,
       yearlyLoading: false,
     })
@@ -395,17 +386,9 @@ Page({
     this._insightRetryTimer = null
     clearTimeout(this._insightKickoffTimer)
     this._insightKickoffTimer = null
-    clearTimeout(this._ringTimer)
-    this._ringTimer = null
     clearTimeout(this._trendTimer)
     this._trendTimer = null
-    clearTimeout(this._gaugeTimer)
-    this._gaugeTimer = null
-    clearTimeout(this._growthTimer)
-    this._growthTimer = null
     numberReveal.clear(this)
-    clearTimeout(this._adaptiveTimer)
-    this._adaptiveTimer = null
   },
 
   onPullDownRefresh() {
@@ -416,6 +399,11 @@ Page({
     this.loadDashboard({ mode: 'refresh' }).finally(() => {
       wx.stopPullDownRefresh()
     })
+  },
+
+  onPageScroll(e) {
+    const elevated = (e && e.scrollTop > 8) || false
+    if (elevated !== this.data.navElevated) this.setData({ navElevated: elevated })
   },
 
   async loadDashboard({ mode = 'initial' } = {}) {
@@ -448,7 +436,6 @@ Page({
         trend_days: this.data.trendDays,
         include_yearly_summary: true,
         include_growth: true,
-        include_adaptive: true,
         include_subjects: true,
       })
       if (!this._alive || !this._visible || seq !== this._dashboardSeq) return null
@@ -502,66 +489,23 @@ Page({
   async loadErrorDiagnosisStats() {
     if (!this._alive || !this._visible) return
     const seq = ++this._errorDiagnosisSeq
-    this.setData({ errorDiagnosisLoading: true })
     try {
       const raw = await api.get('/wrong-questions/diagnosis/stats', {
         window_days: this.data.trendDays || 7,
       })
       if (!this._alive || !this._visible || seq !== this._errorDiagnosisSeq) return
-      this.setData({ errorDiagnosisLoading: false, ...this._buildErrorDiagnosisPayload(raw) })
+      this.setData(this._buildErrorDiagnosisPayload(raw))
     } catch (e) {
       if (!this._alive || !this._visible || seq !== this._errorDiagnosisSeq) return
-      this.setData({ errorDiagnosisLoading: false })
+      console.warn('[dashboard] error diagnosis stats unavailable', e)
     }
   },
 
   _buildErrorDiagnosisPayload(raw) {
-    const byType = (raw.by_type || []).map(item => ({
-      ...item,
-      label: item.label || errorDiagnosis.labelOf(item.type),
-      percentPct: Math.round(Number(item.percent || 0) * 100),
-    }))
-    const classified = byType.filter(item => item.type !== 'unknown' && Number(item.count || 0) > 0)
-    const topTypes = classified.slice(0, 5)
-    const top = topTypes[0]
-    const summary = this._buildErrorDiagnosisSummary(raw, top)
-    const changes = this._buildErrorDiagnosisChanges(raw)
-    const kp = (raw.by_knowledge_point || [])[0]
-    const primaryChange = top ? changes.find(item => item.type === top.type) || changes[0] || null : changes[0] || null
+    this._errorDiagnosisStats = raw
     return {
-      errorDiagnosisStats: raw,
-      errorDiagnosisSummary: summary,
-      errorDiagnosisTopTypes: topTypes,
-      errorDiagnosisPrimary: top || null,
-      errorDiagnosisPrimaryChange: primaryChange,
-      errorDiagnosisChanges: changes,
-      errorDiagnosisTopKnowledge: kp ? {
-        name: kp.name,
-        count: kp.count,
-        topLabel: kp.top_label || errorDiagnosis.labelOf(kp.top_type),
-      } : null,
+      a1: this._assembleA1(this.data.hero, this.data.trend, this.data.subjects, this._insights, raw),
     }
-  },
-
-  _buildErrorDiagnosisSummary(raw, top) {
-    if (Number(raw.total_errors || 0) > 0 && top) {
-      return `最近主要是“${top.label}”，占已记录错误的 ${top.percentPct}%`
-    }
-    if (Number(raw.total_errors || 0) > 0) {
-      return `近 ${raw.window_days || this.data.trendDays} 天有 ${raw.total_errors} 次错误待确认错因`
-    }
-    return '近期暂无错题，继续保持'
-  },
-
-  _buildErrorDiagnosisChanges(raw) {
-    return (raw.changes || [])
-      .filter(item => item.type !== 'unknown' && Number(item.delta || 0) !== 0)
-      .slice(0, 3)
-      .map(item => ({
-        ...item,
-        label: item.label || errorDiagnosis.labelOf(item.type),
-        deltaText: Number(item.delta || 0) > 0 ? `较上期 +${item.delta}` : `较上期 ${item.delta}`,
-      }))
   },
 
   async loadInsights(retryCount = 0, requestSeq = null) {
@@ -571,7 +515,6 @@ Page({
       clearTimeout(this._insightRetryTimer)
       this._insightRetryTimer = null
       seq = ++this._insightSeq
-      this._insightsLoading = true
     }
     try {
       const res = await api.get('/stats/dashboard-insights', {
@@ -598,8 +541,6 @@ Page({
       }, 2000)
       return
     }
-    this._insightsLoading = false
-    this._insightsError = '诊断数据加载失败'
   },
 
   _buildEnrichedSubjectMap(res) {
@@ -636,6 +577,7 @@ Page({
 
   _applyInsights(res) {
     const insights = model.buildInsights(res)
+    this._insights = insights
     const enrichedMap = this._buildEnrichedSubjectMap(res)
     // Re-build subjects with enriched data and refresh the diagnosis view-model.
     // Prefer fresh subject rows returned by dashboard-insights when present;
@@ -665,9 +607,12 @@ Page({
       masteryRatePct: this.data.masteryRatePct,
       insights,
     })
-    this._insightsLoading = false
-    this._insightsError = null
-    this.setData({ subjects: nextSubjects, choiceLossBudget: nextChoiceLossBudget, insights, ...deepState })
+    this.setData({
+      subjects: nextSubjects,
+      choiceLossBudget: nextChoiceLossBudget,
+      a1: this._assembleA1(this.data.hero, this.data.trend, nextSubjects, insights, this._errorDiagnosisStats),
+      ...deepState,
+    })
   },
 
   _redrawAllCharts() {
@@ -688,14 +633,12 @@ Page({
       }, 200)
     }
     const models = this._buildDashboardModels(res, choiceSubjectStats)
-    const { hero, trend, subjects, choiceLossBudget, reviewRisk, growth, adaptive, yearly, subtitle } = models
-    const canRedraw = this._updateChartHashes(hero, trend, subjects, models.masteryRatePct, growth, adaptive)
-    this._commitDashboard(models, mode, canRedraw.trend)
+    const canRedrawTrend = this._trendSignatureChanged(models.trend)
+    this._commitDashboard(models, mode, canRedrawTrend)
   },
 
   _buildDashboardModels(res, choiceSubjectStats) {
     const hero = model.buildHero(res.overview)
-    const rec = res.recommendation
     const trend = model.buildTrends(res.trends)
     let subjects = model.buildSubjects(normalizeSubjectAnalysis(res.subjects))
     // If dashboard-v2 did not expose subject analysis, keep the dashboard
@@ -706,64 +649,45 @@ Page({
     const choiceLossBudget = buildChoiceBudgetWithFallback(subjects, choiceSubjectStats)
     const reviewRisk = model.buildReviewRisk(res.review_risk)
     const growth = model.buildGrowth(res.growth)
-    const adaptive = model.buildAdaptive(res.adaptive)
     const yearly = model.buildYearly(res.yearly_summary)
-    const subtitle = model.buildSubtitle(hero, rec, reviewRisk)
     const ov = res.overview || {}
-    const masteryRate = ov.mastery_rate || 0
-    const masteryRatePct = Math.round(masteryRate * 100)
+    const masteryRatePct = Math.round((ov.mastery_rate || 0) * 100)
     const deepState = buildDeepAnalysisState({
       hero, trend, subjects, choiceLossBudget, reviewRisk, growth, yearly, masteryRatePct,
-      insights: this.data.insights,
+      insights: this._insights,
     })
+    const a1 = this._assembleA1(hero, trend, subjects, this._insights, this._errorDiagnosisStats)
     return {
-      hero, trend, subjects, choiceLossBudget, reviewRisk, growth, adaptive, yearly, subtitle,
-      recommendation: rec,
+      hero, trend, subjects, choiceLossBudget, reviewRisk, growth, yearly,
+      a1,
       hasData: (hero.totalQuestions || 0) > 0,
-      wrongQuestionCount: ov.wrong_question_count || 0,
-      masteredWrongCount: ov.mastered_wrong_count || 0,
-      masteryRate, masteryRatePct,
-      masteryStatusText: model.buildMasteryStatus(masteryRatePct),
+      masteryRatePct,
       deepState,
     }
   },
 
-  _updateChartHashes(hero, trend, subjects, masteryRatePct, growth, adaptive) {
-    const heroHash = '' + (hero.totalAccuracy || 0)
-    const trendHash = trend ? [trend.points, trend.previousPoints || []].map(list => list.map(p => p.date + p.questions + p.accuracy).join('|')).join('::') : ''
-    const subjectHash = subjects ? subjects.items.map(s => (s.subject_id != null ? s.subject_id : s.subject) + s.accuracyPct).join('|') : ''
-    const masteryHash = '' + masteryRatePct
-    const growthHash = growth ? '' + (growth.levelProgressPct || 0) : ''
-    const adaptiveHash = adaptive ? '' + (adaptive.recallPct || 0) : ''
-    // Prevent canvas flicker: skip redraw if hash unchanged
-    const canRedraw = {
-      hero: heroHash !== this._heroHash,
-      trend: trendHash !== this._trendHash,
-      subject: subjectHash !== this._subjectHash,
-      mastery: masteryHash !== this._masteryHash,
-      growth: growthHash !== this._growthHash,
-      adaptive: adaptiveHash !== this._adaptiveHash,
-    }
-    this._heroHash = heroHash
-    this._trendHash = trendHash
-    this._subjectHash = subjectHash
-    this._masteryHash = masteryHash
-    this._growthHash = growthHash
-    this._adaptiveHash = adaptiveHash
-    return canRedraw
+  _trendSignature(trend) {
+    if (!trend) return ''
+    return [trend.points, trend.previousPoints || []]
+      .map(list => list.map(p => p.date + p.questions + p.accuracy).join('|'))
+      .join('::')
+  },
+
+  _trendSignatureChanged(trend) {
+    // Prevent canvas flicker: skip redraw if the series is unchanged.
+    const signature = this._trendSignature(trend)
+    if (signature === this._trendHash) return false
+    this._trendHash = signature
+    return true
   },
 
   _commitDashboard(models, mode, canRedrawTrend) {
-    const { hero, trend, subjects, choiceLossBudget, reviewRisk, growth, adaptive, yearly, subtitle, deepState } = models
+    const { hero, trend, subjects, choiceLossBudget, reviewRisk, growth, yearly, deepState, a1 } = models
     const sequence = this._dashboardSeq
-    this._insight = models.recommendation
-    this._masteryRate = models.masteryRate
     this.setData({
-      hero, subtitle, trend, subjects, choiceLossBudget, reviewRisk, growth, adaptive, yearly,
-      wrongQuestionCount: models.wrongQuestionCount,
-      masteredWrongCount: models.masteredWrongCount,
+      hero, trend, subjects, choiceLossBudget, reviewRisk, growth, yearly,
+      a1: a1 || null,
       masteryRatePct: models.masteryRatePct,
-      masteryStatusText: models.masteryStatusText,
       ...deepState,
       initialLoading: false,
       backgroundRefreshing: false,
@@ -782,34 +706,40 @@ Page({
     const trend = models.trend
     const hero = models.hero
     numberReveal.start(this, {
-      canStart: () => this.data.heroCardMode !== 'budget',
+      canStart: () => true,
       fields: [
         { name: '_animTodayQuestions', segmentsKey: '_animTodayQuestionsSegments', selector: '._animTodayQuestionsSegments' },
-        { name: '_animTotalCorrect', segmentsKey: '_animTotalCorrectSegments', selector: '._animTotalCorrectSegments' },
         { name: '_animConsecutiveDays', segmentsKey: '_animConsecutiveSegments', selector: '._animConsecutiveSegments' },
         { name: '_animAccuracy', kind: 'percent', segmentsKey: '_animAccuracySegments', selector: '._animAccuracySegments' },
-        { name: '_animDueReviewCount', segmentsKey: '_animDueReviewSegments', selector: '._animDueReviewSegments' },
       ],
       to: {
         _animTodayQuestions: hero.todayQuestions || 0,
-        _animTotalCorrect: hero.totalCorrect || 0,
         _animConsecutiveDays: hero.consecutiveDays || 0,
         _animAccuracy: trend ? trend.avgAccuracyPct : hero.totalAccuracyPct,
-        _animDueReviewCount: hero.dueReviewCount || 0,
       },
       durations: {
         _animTodayQuestions: 600,
-        _animTotalCorrect: 600,
         _animConsecutiveDays: 600,
         _animAccuracy: 500,
-        _animDueReviewCount: 600,
       },
+    })
+  },
+
+  _revealAccuracy(pct) {
+    if (!this._alive || !this._visible) return
+    numberReveal.start(this, {
+      canStart: () => true,
+      fields: [
+        { name: '_animAccuracy', kind: 'percent', segmentsKey: '_animAccuracySegments', selector: '._animAccuracySegments' },
+      ],
+      to: { _animAccuracy: Math.round(Number(pct) || 0) },
+      durations: { _animAccuracy: 500 },
     })
   },
 
   _afterDashboardCommit(models, mode, canRedrawTrend) {
     if (!this._alive) return
-    const { subjects, trend } = models
+    const { trend } = models
     // The redesigned dashboard uses a single primary chart to keep the page calm and focused.
     if (trend && canRedrawTrend) {
       this._trendTimer = setTimeout(() => {
@@ -842,7 +772,7 @@ Page({
     if (!days || days === this.data._activeTabDays) return
     // Highlight immediately. Existing chart stays mounted while the latest request wins.
     // but trend data/meta/chart only update after API responds
-    this.setData({ pendingTrendDays: days, _activeTabDays: days, trendLoading: true, trendError: null })
+    this.setData({ _activeTabDays: days, trendLoading: true, trendError: null })
     this._loadTrendData(days)
   },
 
@@ -853,21 +783,24 @@ Page({
         trend_days: days,
         include_yearly_summary: false,
         include_growth: false,
-        include_adaptive: false,
       })
       if (!this._alive || !this._visible || seq !== this._trendSeq) return
       const trend = model.buildTrends(res.trends)
-      const trendHash = trend ? [trend.points, trend.previousPoints || []].map(list => list.map(p => p.date + p.questions + p.accuracy).join('|')).join('::') : ''
-      this._trendHash = trendHash
+      this._trendHash = this._trendSignature(trend)
       this.setData({
         trend,
+        a1: this._assembleA1(this.data.hero, trend, this.data.subjects, this._insights, this._errorDiagnosisStats),
         trendLoading: false,
         trendError: null,
         trendDays: days,
-        pendingTrendDays: null,
         _activeTabDays: days,
       }, () => {
+        // The matrix is scoped to the same window as the selected trend period.
+        this.loadErrorDiagnosisStats()
         if (trend && this._alive) {
+          // The hero band renders number-reveal segments, so a period switch
+          // must re-reveal the new accuracy instead of leaving stale digits.
+          this._revealAccuracy(trend.avgAccuracyPct)
           // Clear any pending draw timer
           clearTimeout(this._trendTimer)
           this._trendTimer = setTimeout(() => {
@@ -880,7 +813,7 @@ Page({
       console.error('[dashboard] trend load failed', e)
       if (!this._alive || !this._visible || seq !== this._trendSeq) return
       // Keep old trend data visible, show inline error
-      this.setData({ trendLoading: false, pendingTrendDays: null, _activeTabDays: this.data.trendDays, trendError: '趋势数据加载失败' })
+      this.setData({ trendLoading: false, _activeTabDays: this.data.trendDays, trendError: '趋势数据加载失败' })
     }
   },
 
@@ -1046,14 +979,28 @@ Page({
     })
   },
 
-  toggleHeroCard() {
-    // Both reports remain mounted in the same CSS grid cell. A single state flip
-    // is enough; avoiding timer-driven unmount/remount keeps page height stable.
-    const nextMode = this.data.heroCardMode === 'budget' ? 'summary' : 'budget'
-    this.setData({ heroCardMode: nextMode }, () => {
-      digitRevealGate.suspend(this)
-      digitRevealGate.resume(this)
-    })
+  onToggleBudget() {
+    this.setData({ showBudgetPanel: !this.data.showBudgetPanel })
+  },
+
+  onSelectCause(e) {
+    const cause = e.currentTarget.dataset.cause
+    if (!cause) return
+    this.setData({ selectedCause: this.data.selectedCause === cause ? 'all' : cause })
+  },
+
+  onWeakTap(e) {
+    const ds = e.currentTarget.dataset
+    const hasTopic = ds.hasTopic === true || ds.hasTopic === 'true'
+    if (hasTopic && ds.topic) {
+      this.goTopicDetail({ currentTarget: { dataset: { topic: ds.topic, subjectId: ds.subjectId } } })
+      return
+    }
+    if (ds.subjectId != null && ds.subjectId !== '') {
+      this.goSubjectWrongBook({ currentTarget: { dataset: { subjectId: ds.subjectId } } })
+      return
+    }
+    this.goWrongBook()
   },
 
   goReview() {
@@ -1110,13 +1057,6 @@ Page({
     if (subjectId != null && subjectId !== '') params.push('subject_id=' + encodeURIComponent(subjectId))
     if (params.length) url += '?' + params.join('&')
     this.goTo(url)
-  },
-
-  onInsightCta() {
-    const ctaType = this._insight && this._insight.cta_type
-    if (ctaType === 'review') this.goReview()
-    else if (ctaType === 'wrong' || ctaType === 'subject') this.goWrongBook()
-    else this.goPractice()
   },
 
   onRetry() {

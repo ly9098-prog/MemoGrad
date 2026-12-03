@@ -40,6 +40,7 @@ function buildHero(ov) {
     todayCorrect: ov.today_correct || 0,
     todayAccuracy: accuracyPct(ov.today_accuracy),
     todayDurationText: fmtDuration(ov.today_duration_sec || 0),
+    todayDurationSec: Math.max(0, Number(ov.today_duration_sec) || 0),
     totalAccuracy: ov.accuracy || 0,
     totalAccuracyPct: accuracyPct(ov.accuracy),
     consecutiveDays: ov.consecutive_days || 0,
@@ -148,6 +149,14 @@ function buildTrends(tr) {
   const { accuracyCompareText, accuracyCompareClass } = buildTrendComparison(avgPct, previousAvgPct, hasPrevious)
   const { questionsCompareText, questionsCompareClass } = buildQuestionsComparison(totalQuestions, previousTotalQuestions, hasPrevious)
   const statusTitle = buildTrendStatusTitle(totalQuestions, avgPct, activeDays)
+  const accuracyDelta = avgPct - previousAvgPct
+  const deltaShortText = !hasPrevious
+    ? ''
+    : accuracyDelta === 0
+      ? '持平'
+      : accuracyDelta > 0
+        ? `+${accuracyDelta}%`
+        : `${accuracyDelta}%`
   return {
     days: tr.days || 7,
     points,
@@ -161,6 +170,8 @@ function buildTrends(tr) {
     previousAvgAccuracy,
     previousAvgAccuracyPct: previousAvgPct,
     hasPrevious,
+    accuracyDelta,
+    deltaShortText,
     accuracyCompareText,
     accuracyCompareClass,
     questionsCompareText,
@@ -274,19 +285,6 @@ function buildGrowth(g) {
 }
 
 /**
- * Build adaptive view-model.
- */
-function buildAdaptive(a) {
-  if (!a || !a.visible) return null
-  return {
-    intervalStatusLabel: a.interval_status_label || '节奏正常',
-    recallPct: Math.round((a.recent_due_recall_rate || 0) * 100),
-    targetPct: Math.round((a.target_recall_rate || 0.8) * 100),
-    summary: a.summary || '',
-  }
-}
-
-/**
  * Build yearly summary view-model.
  */
 function buildYearly(ys) {
@@ -298,49 +296,291 @@ function buildYearly(ys) {
   }
 }
 
+// ──────────────────────────────────────────────
+// A1 report (双环 + 开放矩阵) view models
+// ──────────────────────────────────────────────
+
+// 408 全卷科目分值（总分 150）。这是考纲固定权重，用于把各科正确率折算成
+// 预估分；只对已有作答数据的科目计入，避免用 0 分污染整体估计。
+const SUBJECT_FULL_SCORES = {
+  data_structure: 45,
+  computer_organization: 45,
+  operating_system: 35,
+  computer_network: 25,
+}
+const SUBJECT_FULL_NAMES = {
+  data_structure: '数据结构',
+  computer_organization: '计组',
+  operating_system: '操作系统',
+  computer_network: '计网',
+}
+const SUBJECT_FULL_COLORS = {
+  data_structure: '#0f172a',
+  computer_organization: '#f97316',
+  operating_system: '#10b981',
+  computer_network: '#3b82f6',
+}
+
+// 错因聚合到三种可读类别，参考图固定三列：不会 / 遗忘 / 粗心。
+// 每个原始 error_type 只归属一个类别，避免同一错误被重复计数。
+const CAUSE_BUCKETS = [
+  { key: 'buhui', label: '不会', color: '#10b981', types: ['knowledge_gap', 'concept_confusion', 'reasoning_error'] },
+  { key: 'yiwang', label: '遗忘', color: '#3b82f6', types: ['memory_error'] },
+  { key: 'cuxin', label: '粗心', color: '#f97316', types: ['careless', 'calculation_error', 'misread', 'time_pressure'] },
+]
+const CAUSE_TYPE_TO_BUCKET = CAUSE_BUCKETS.reduce((map, bucket) => {
+  bucket.types.forEach(type => { map[type] = bucket.key })
+  return map
+}, {})
+
 /**
- * Build suggestion subtitle text for hero area.
+ * Daily practice goal derived from the user's home goal setting.
+ * Returns null when there is no hero yet.
  */
-function buildSubtitle(hero, rec, reviewRisk) {
-  if (!hero || hero.totalQuestions === 0) return '完成第一道题后，这里会生成学习报告'
-  if (hero.dueReviewCount > 0) return `还有 ${hero.dueReviewCount} 道到期复习，建议优先完成`
-  if (hero.todayQuestions > 0) return `今天已完成 ${hero.todayQuestions} 题，继续保持节奏`
-  if (rec) return rec.desc
-  return '开始今日练习，积累更多学习数据'
+function buildDailyGoal(hero, goalTotal) {
+  if (!hero) return null
+  const goal = Number(goalTotal) > 0 ? Number(goalTotal) : 30
+  const done = Math.max(0, Number(hero.todayQuestions) || 0)
+  const remaining = Math.max(0, goal - done)
+  return {
+    goal,
+    done,
+    remaining,
+    donePct: goal > 0 ? Math.min(100, Math.round((done / goal) * 100)) : 0,
+    achieved: remaining === 0,
+    ctaLabel: remaining > 0 ? `再刷 ${remaining} 题达标` : '今日已达标 · 再来一组',
+  }
 }
 
 /**
- * Build mastery status text based on percentage.
+ * 408 科目折算分：按考纲分值把各科正确率折算成预估分。
  */
-function buildMasteryStatus(pct) {
-  if (pct <= 0) return '先从错题复盘开始'
-  if (pct < 60) return '仍有较多错题待巩固'
-  if (pct < 90) return '掌握情况正在提升'
-  return '错题掌握较好'
+function buildSubjectConversion(subjects) {
+  const order = ['data_structure', 'computer_organization', 'operating_system', 'computer_network']
+  const byCode = {}
+  ;((subjects && subjects.items) || []).forEach((item) => {
+    const code = String(item.subjectCode || item.subject || '').toLowerCase()
+    if (SUBJECT_FULL_SCORES[code] && !byCode[code]) byCode[code] = item
+  })
+  // 考纲固定四科：始终渲染四列，未练习科目按 0 分显示，覆盖率据此统计。
+  const items = order.map((code) => {
+    const item = byCode[code]
+    const full = SUBJECT_FULL_SCORES[code]
+    const hasData = Boolean(item) && (item.totalQuestions || 0) > 0
+    const accuracy = hasData ? Math.max(0, Math.min(1, Number(item.accuracy) || 0)) : 0
+    const est = hasData ? Math.round(full * accuracy) : 0
+    return {
+      code,
+      name: SUBJECT_FULL_NAMES[code],
+      full,
+      est,
+      accuracyPct: accuracyPct(accuracy),
+      hasData,
+      color: SUBJECT_FULL_COLORS[code],
+      barPct: Math.round((est / 150) * 1000) / 10,
+    }
+  })
+  const coveredItems = items.filter(item => item.hasData)
+  const estTotal = coveredItems.reduce((sum, item) => sum + item.est, 0)
+  const weakest = coveredItems.slice().sort((a, b) => a.accuracyPct - b.accuracyPct)[0] || null
+  items.forEach(item => { item.isWeakest = weakest ? item.code === weakest.code : false })
+  return {
+    items,
+    estTotal,
+    totalFull: 150,
+    coveredCount: coveredItems.length,
+    totalCount: order.length,
+    hasData: coveredItems.length > 0,
+    weakestCode: weakest ? weakest.code : '',
+  }
+}
+
+/**
+ * 双环：今日刷题完成度 + 408 预估分。
+ */
+function buildRings(hero, conversion, dailyGoal) {
+  const goal = dailyGoal || { goal: 30, done: 0, donePct: 0, remaining: 30 }
+  const todayPct = Math.max(0, Math.min(100, Math.round(goal.donePct || 0)))
+  const hasScore = Boolean(conversion && conversion.hasData)
+  const estScore = hasScore ? conversion.estTotal : 0
+  const estPct = hasScore ? Math.round((estScore / 150) * 100) : 0
+  return {
+    todayPct,
+    todayDeg: Math.round(todayPct * 3.6 * 10) / 10,
+    todayRemaining: goal.remaining,
+    todayDone: goal.done,
+    todayGoal: goal.goal,
+    todayAchieved: goal.achieved,
+    estScore,
+    estPct,
+    estDeg: Math.round(estPct * 3.6 * 10) / 10,
+    hasScore,
+    coverageText: conversion ? `${conversion.coveredCount}/${conversion.totalCount} 科` : '0/4 科',
+  }
+}
+
+/**
+ * Hero 三栏开放指标带。
+ */
+function buildHeroBand(trend, hero, todayDurationText) {
+  const accuracyPctValue = trend ? trend.avgAccuracyPct : (hero ? hero.totalAccuracyPct : 0)
+  // Compact study duration for the band: "85分" / "2时5分" rather than "85分12秒".
+  let durationText = todayDurationText || '0分'
+  if (hero && hero.todayDurationSec != null) {
+    const sec = Math.max(0, Number(hero.todayDurationSec) || 0)
+    durationText = sec <= 0
+      ? '0分'
+      : sec < 60
+        ? `${sec}秒`
+        : sec < 3600
+          ? `${Math.floor(sec / 60)}分`
+          : `${Math.floor(sec / 3600)}时${Math.floor((sec % 3600) / 60)}分`
+  }
+  return {
+    accuracyPct: accuracyPctValue,
+    accuracyLabel: trend ? `近${trend.days}天正确率` : '累计正确率',
+    durationText,
+    streakDays: hero ? hero.consecutiveDays || 0 : 0,
+  }
+}
+
+const pctOf = (value, total) => (total > 0 ? Math.round((value / total) * 1000) / 10 : 0)
+
+/**
+ * 错因 × 科目分布矩阵。
+ * 数据来自 /wrong-questions/diagnosis/stats：by_type（全局错因）、
+ * by_subject[].type_counts（每科每错因）、unknown_count（待归因）。
+ */
+function buildCauseMatrix(stats) {
+  if (!stats) {
+    return {
+      hasData: false, chips: [], rows: [], barSegments: [], unknownCount: 0, totalErrors: 0,
+      bucketTotals: { buhui: 0, yiwang: 0, cuxin: 0 },
+    }
+  }
+  const byType = stats.by_type || []
+  const changes = stats.changes || []
+
+  const bucketTotals = { buhui: 0, yiwang: 0, cuxin: 0 }
+  const bucketDelta = { buhui: 0, yiwang: 0, cuxin: 0 }
+  byType.forEach((item) => {
+    const bucket = CAUSE_TYPE_TO_BUCKET[item.type]
+    if (bucket) bucketTotals[bucket] += Number(item.count || 0)
+  })
+  changes.forEach((item) => {
+    const bucket = CAUSE_TYPE_TO_BUCKET[item.type]
+    if (bucket) bucketDelta[bucket] += Number(item.delta || 0)
+  })
+
+  const chips = CAUSE_BUCKETS.map((bucket) => {
+    const delta = bucketDelta[bucket.key] || 0
+    return {
+      key: bucket.key,
+      label: bucket.label,
+      color: bucket.color,
+      count: bucketTotals[bucket.key],
+      delta,
+      deltaDir: delta < 0 ? 'down' : delta > 0 ? 'up' : 'flat',
+      deltaAbs: Math.abs(delta),
+      deltaText: delta === 0 ? '' : (delta < 0 ? `↓${Math.abs(delta)}` : `↑${delta}`),
+      deltaTone: delta < 0 ? 'good' : delta > 0 ? 'bad' : 'flat',
+    }
+  })
+
+  const rows = (stats.by_subject || [])
+    .map((subject) => {
+      const typeCounts = subject.type_counts || {}
+      const buckets = { buhui: 0, yiwang: 0, cuxin: 0 }
+      Object.keys(typeCounts).forEach((type) => {
+        const bucket = CAUSE_TYPE_TO_BUCKET[type]
+        if (bucket) buckets[bucket] += Number(typeCounts[type] || 0)
+      })
+      const total = buckets.buhui + buckets.yiwang + buckets.cuxin
+      let maxKey = 'buhui'
+      let maxVal = -1
+      ;['buhui', 'yiwang', 'cuxin'].forEach((key) => {
+        if (buckets[key] > maxVal) { maxVal = buckets[key]; maxKey = key }
+      })
+      return {
+        subjectId: subject.subject_id,
+        name: subject.subject_name || subjectLabel(subject.subject_code) || '其他',
+        buhui: buckets.buhui,
+        yiwang: buckets.yiwang,
+        cuxin: buckets.cuxin,
+        total,
+        maxKey,
+      }
+    })
+    .filter(row => row.total > 0)
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 6)
+
+  const totalErrors = Number(stats.total_errors || 0)
+  const unknownCount = Number(stats.unknown_count || 0)
+  const barSegments = []
+  CAUSE_BUCKETS.forEach((bucket) => {
+    const count = bucketTotals[bucket.key]
+    if (count > 0) barSegments.push({ key: bucket.key, color: bucket.color, pct: pctOf(count, totalErrors) })
+  })
+  if (unknownCount > 0) barSegments.push({ key: 'unknown', color: '#cbd5e1', pct: pctOf(unknownCount, totalErrors) })
+
+  const classifiedTotal = bucketTotals.buhui + bucketTotals.yiwang + bucketTotals.cuxin
+  return {
+    hasData: totalErrors > 0 && (classifiedTotal > 0 || unknownCount > 0),
+    chips,
+    rows,
+    barSegments,
+    unknownCount,
+    totalErrors,
+    classifiedTotal,
+    bucketTotals,
+  }
+}
+
+/**
+ * 薄弱考点 Top 3：优先使用 insights 的知识点排行，缺失时回退到科目短板。
+ */
+function buildWeakTop3(insights, subjects) {
+  const weak = insights && insights.weakTopics
+  let items = []
+  if (weak && Array.isArray(weak.items) && weak.items.length) {
+    items = weak.items.slice(0, 3).map((topic, index) => ({
+      rankText: `0${index + 1}`,
+      name: topic.name,
+      subjectLabel: topic.subjectLabel || '知识点',
+      metricPct: Math.round(topic.masteryScore || 0),
+      detailText: `累计错${topic.wrongCount || 0} · 近期错${topic.recentWrongCount || 0}`,
+      subjectId: topic.subjectId != null ? topic.subjectId : '',
+      hasTopic: true,
+    }))
+  } else if (subjects && Array.isArray(subjects.itemsByWeak) && subjects.itemsByWeak.length) {
+    items = subjects.itemsByWeak.slice(0, 3).map((subject, index) => ({
+      rankText: `0${index + 1}`,
+      name: subject.label,
+      subjectLabel: '最需加强的科目',
+      metricPct: subject.accuracyPct,
+      detailText: `${subject.totalQuestions || 0}题 · ${subject.wrongCount || 0}错`,
+      subjectId: subject.subjectId != null ? subject.subjectId : '',
+      hasTopic: false,
+    }))
+  }
+  return { items, hasData: items.length > 0 }
 }
 
 module.exports = {
-  subjectLabel,
-  fmtDuration,
-  accuracyPct,
-  accuracyClass,
   buildHero,
   buildTrends,
   buildSubjects,
   buildReviewRisk,
   buildGrowth,
-  buildAdaptive,
   buildYearly,
-  buildSubtitle,
-  buildMasteryStatus,
   buildInsights,
-  buildTodayQuality,
-  buildWeeklyConsistency,
-  buildWeakTopics,
-  buildRepeatWrong,
-  buildSpeedAccuracy,
-  buildNewVsReview,
-  buildInputOutput,
+  buildDailyGoal,
+  buildSubjectConversion,
+  buildRings,
+  buildHeroBand,
+  buildCauseMatrix,
+  buildWeakTop3,
 }
 
 // ──────────────────────────────────────────────
@@ -355,28 +595,10 @@ function buildInsights(data) {
   const hasAny = Object.values(data).some(v => v && v.data_available !== false)
   if (!hasAny) return null
   return {
-    todayQuality: buildTodayQuality(data.today_quality),
     weeklyConsistency: buildWeeklyConsistency(data.weekly_consistency),
     weakTopics: buildWeakTopics(data.weak_topic_ranking),
     repeatWrong: buildRepeatWrong(data.repeat_wrong_analysis),
     speedAccuracy: buildSpeedAccuracy(data.speed_accuracy),
-    newVsReview: buildNewVsReview(data.new_vs_review),
-    inputOutput: buildInputOutput(data.input_output),
-  }
-}
-
-function buildTodayQuality(tq) {
-  if (!tq || !tq.data_available) return null
-  const score = tq.score || 0
-  return {
-    score,
-    displayScore: Math.round(score),
-    label: tq.label || '数据不足',
-    questions: tq.questions || 0,
-    accuracyPct: Math.round((tq.accuracy || 0) * 100),
-    avgTimeSec: tq.avg_time_sec || 0,
-    scoreColor: score >= 80 ? '#22C55E' : score >= 60 ? '#4F7FFF' : score >= 40 ? '#F59E0B' : '#EF4444',
-    labelClass: score >= 80 ? 'green' : score >= 60 ? 'primary' : score >= 40 ? 'orange' : 'red',
   }
 }
 
@@ -462,38 +684,6 @@ function buildSpeedAccuracy(sa) {
       avgTimeWrongSec: s.avg_time_wrong_sec || 0,
       questions: s.questions || 0,
       statusLabel: s.status_label || '',
-    })),
-  }
-}
-
-function buildNewVsReview(nr) {
-  if (!nr || !nr.data_available) return null
-  return {
-    dataAvailable: true,
-    newCount: nr.new_count || 0,
-    newAccuracyPct: Math.round((nr.new_accuracy || 0) * 100),
-    reviewCount: nr.review_count || 0,
-    reviewAccuracyPct: Math.round((nr.review_accuracy || 0) * 100),
-    label: nr.label || '数据不足',
-    summary: nr.summary || '',
-  }
-}
-
-function buildInputOutput(io) {
-  if (!io || !io.data_available) return null
-  return {
-    dataAvailable: true,
-    globalAvgTimeSec: io.global_avg_time_sec || 0,
-    items: (io.items || []).map(i => ({
-      subject: i.subject_code || i.subject || '',
-      subjectLabel: i.subject_name || i.subject_code || i.subject_label || i.subject || '',
-      totalQuestions: i.total_questions || 0,
-      totalDurationSec: i.total_duration_sec || 0,
-      accuracyPct: Math.round((i.accuracy || 0) * 100),
-      timePerQuestionSec: i.time_per_question_sec || 0,
-      efficiencyScore: i.efficiency_score || 0,
-      efficiencyLabel: i.efficiency_label || '数据不足',
-      suggestion: i.suggestion || '',
     })),
   }
 }

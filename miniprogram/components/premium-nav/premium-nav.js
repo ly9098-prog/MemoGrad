@@ -7,6 +7,7 @@ Component({
     variant: { type: String, value: 'light' },
     showBack: { type: Boolean, value: true },
     fixed: { type: Boolean, value: true },
+    elevated: { type: Boolean, value: false },
   },
 
   data: {

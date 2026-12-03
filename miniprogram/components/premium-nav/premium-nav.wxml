@@ -5,7 +5,7 @@
 ></view>
 
 <view
-  class="premium-nav premium-nav-{{variant}} {{fixed ? 'is-fixed' : ''}}"
+  class="premium-nav premium-nav-{{variant}} {{fixed ? 'is-fixed' : ''}} {{elevated ? 'is-elevated' : ''}}"
   style="height: {{navHeight}}px; padding-top: {{statusBarHeight}}px;"
 >
   <view class="premium-nav-inner" style="height: {{contentHeight}}px; padding-right: {{menuRight + menuWidth + 10}}px;">
@@ -19,7 +19,7 @@
       aria-role="button"
       aria-label="返回上一页"
     >
-      <image wx:if="{{variant === 'mist' || variant === 'forest'}}" class="premium-nav-back-image" src="/assets/icons/mobile-controls/chevron-left.svg" aria-hidden="true" />
+      <image wx:if="{{variant === 'mist' || variant === 'forest' || variant === 'slate'}}" class="premium-nav-back-image" src="/assets/icons/mobile-controls/chevron-left.svg" aria-hidden="true" />
       <text wx:else class="premium-nav-back-icon">‹</text>
     </view>
 

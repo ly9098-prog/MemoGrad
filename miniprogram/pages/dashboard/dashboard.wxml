@@ -1,6 +1,6 @@
-<premium-nav title="学习报告" variant="light" bind:back="goBack" />
+<premium-nav title="学习报告" variant="slate" elevated="{{navElevated}}" bind:back="goBack" />
 <app-dialog id="appDialog"></app-dialog>
-<view class="dashboard-page {{pageReady ? 'ready route-enter-opacity' : ''}} {{guestMode ? 'dashboard-page-guest' : ''}}">
+<view class="dashboard-page route-enter-opacity {{guestMode ? 'dashboard-page-guest' : ''}}">
   <!-- Initial loading -->
   <view class="dashboard-loading" wx:if="{{initialLoading && !pageReady}}">
     <view class="loading-skeleton">
@@ -38,389 +38,255 @@
   <block wx:else>
     <view class="refresh-hint" wx:if="{{backgroundRefreshing}}">正在更新学习数据…</view>
 
-    <!-- Page intro -->
-    <view class="report-intro">
-      <view>
-        <text class="report-eyebrow">LEARNING REPORT</text>
-        <text class="report-title">最近学得怎么样</text>
+    <!-- A1 · 顶部一体化画布（双环） -->
+    <view class="a1-hero" wx:if="{{hero && a1}}">
+      <view class="a1-hero-top">
+        <view class="a1-countdown" aria-label="{{a1.examLabel}}，还有 {{a1.examDays}} 天">
+          <view class="a1-countdown-dot"></view>
+          <text>距考研 {{a1.examDays}} 天</text>
+        </view>
+        <view class="a1-review-pill {{hero.dueReviewCount > 0 ? 'is-active' : ''}}" bindtap="goReview" hover-class="surface-pressed">
+          <text>{{hero.dueReviewCount > 0 ? '待复习 ' + hero.dueReviewCount + ' 题' : '待复习已清零'}}</text>
+        </view>
       </view>
-      <view class="report-period">近 {{trend ? trend.days : 7}} 天</view>
+
+      <view class="a1-rings">
+        <view class="a1-ring-col">
+          <view class="a1-ring" style="background: conic-gradient(#0f172a 0deg, #0f172a {{a1.rings.todayDeg}}deg, #d5dde6 {{a1.rings.todayDeg}}deg 360deg);">
+            <view class="a1-ring-hole"><text class="a1-ring-center">{{a1.rings.todayPct}}%</text></view>
+          </view>
+          <view class="a1-ring-copy">
+            <text class="a1-ring-label">今日刷题</text>
+            <view class="a1-ring-value reveal-metric _animTodayQuestionsSegments {{_animTodayQuestionsSegmentsPlaying ? 'number-reveal-playing' : ''}}" aria-label="今日答题数量 {{hero.todayQuestions}}">
+              <block wx:for="{{_animTodayQuestionsSegments}}" wx:key="key">
+                <text class="reveal-digit reveal-digit-{{item.direction}}" style="animation-delay: {{item.delay}}ms;">{{item.text}}</text>
+              </block>
+              <text class="a1-ring-total">/{{a1.rings.todayGoal}}</text>
+            </view>
+            <text class="a1-ring-note">{{a1.rings.todayAchieved ? '今日已达标' : '差 ' + a1.rings.todayRemaining + ' 题'}}</text>
+          </view>
+        </view>
+
+        <view class="a1-ring-col a1-ring-col-right">
+          <view class="a1-ring" style="background: conic-gradient(#10b981 0deg, #10b981 {{a1.rings.estDeg}}deg, #d5dde6 {{a1.rings.estDeg}}deg 360deg);">
+            <view class="a1-ring-hole"><text class="a1-ring-center a1-ring-center-emerald">{{a1.rings.estScore}}</text></view>
+          </view>
+          <view class="a1-ring-copy">
+            <text class="a1-ring-label">408 预估</text>
+            <view class="a1-ring-value a1-ring-value-plain">{{a1.rings.estScore}}<text class="a1-ring-total">/150</text></view>
+            <text class="a1-ring-note">{{a1.rings.hasScore ? '覆盖 ' + a1.rings.coverageText : '待建立数据'}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="a1-band">
+        <view class="a1-band-item">
+          <view class="a1-band-value a1-band-value-accent reveal-metric _animAccuracySegments {{_animAccuracySegmentsPlaying ? 'number-reveal-playing' : ''}}">
+            <block wx:for="{{_animAccuracySegments}}" wx:key="key">
+              <text class="reveal-digit reveal-digit-{{item.direction}}" style="animation-delay: {{item.delay}}ms;">{{item.text}}</text>
+            </block>
+            <text class="a1-band-unit">%</text>
+          </view>
+          <text class="a1-band-label">{{a1.band.accuracyLabel}}</text>
+        </view>
+        <view class="a1-band-item">
+          <text class="a1-band-value">{{a1.band.durationText}}</text>
+          <text class="a1-band-label">今日学习</text>
+        </view>
+        <view class="a1-band-item">
+          <view class="a1-band-value reveal-metric _animConsecutiveSegments {{_animConsecutiveSegmentsPlaying ? 'number-reveal-playing' : ''}}">
+            <block wx:for="{{_animConsecutiveSegments}}" wx:key="key">
+              <text class="reveal-digit reveal-digit-{{item.direction}}" style="animation-delay: {{item.delay}}ms;">{{item.text}}</text>
+            </block>
+            <text class="a1-band-unit">天</text>
+          </view>
+          <text class="a1-band-label">连续打卡</text>
+        </view>
+      </view>
+
+      <view class="a1-cta-row">
+        <button class="a1-cta-primary" bindtap="goPractice" hover-class="a1-cta-pressed">
+          <text class="line-icon icon-play"></text>
+          <text>{{a1.dailyGoal.ctaLabel}}</text>
+        </button>
+        <view class="a1-cta-secondary" bindtap="onToggleBudget" hover-class="surface-pressed">
+          <text>失分预算</text>
+          <text class="line-icon icon-chevron-right a1-cta-chevron {{showBudgetPanel ? 'is-open' : ''}}"></text>
+        </view>
+      </view>
+
+      <view class="a1-budget-wrap {{showBudgetPanel ? 'is-open' : ''}}" aria-hidden="{{!showBudgetPanel}}">
+        <view class="a1-budget">
+          <view class="a1-budget-head">
+            <text class="a1-budget-title">选择题失分预算</text>
+            <text class="a1-budget-status">{{choiceLossBudget.statusText}}</text>
+          </view>
+          <view class="a1-budget-main">
+            <text class="a1-budget-allow">≤{{choiceLossBudget.lossBudgetPoints}}分</text>
+            <text class="a1-budget-sub">选择题允许失分 · 目标 ≥ {{choiceLossBudget.targetPoints}}/{{choiceLossBudget.totalPoints}} · 最多错 {{choiceLossBudget.maxWrongQuestions}} 题</text>
+          </view>
+          <view class="a1-budget-grid">
+            <view class="a1-budget-item" wx:for="{{choiceLossBudget.subjects}}" wx:key="code">
+              <text class="a1-budget-name">{{item.name}}</text>
+              <text class="a1-budget-val {{item.hasData ? '' : 'is-empty'}}">{{item.lossText}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
     </view>
 
-    <!-- Shared hero region: both panels stay mounted so switching never changes page height. -->
-    <view class="hero-card hero-card-{{heroCardMode}}" wx:if="{{hero}}">
-      <view class="hero-glow hero-glow-primary"></view>
-      <view class="hero-glow hero-glow-green"></view>
+    <!-- A1 · 错因 × 科目分布（开放矩阵） -->
+    <view class="a1-section" wx:if="{{a1}}">
+      <view class="a1-section-head">
+        <text class="a1-section-title">错因 × 科目分布</text>
+        <view class="a1-attribution-pill" wx:if="{{a1.matrix.unknownCount > 0}}" bindtap="goWrongBook" hover-class="surface-pressed">
+          <text>{{a1.matrix.unknownCount}}题待归因</text>
+          <text class="line-icon icon-chevron-right"></text>
+        </view>
+      </view>
 
-      <view class="hero-card-deck">
-        <view class="hero-card-panel {{heroCardMode === 'summary' ? 'is-active' : 'is-inactive is-left'}}" aria-hidden="{{heroCardMode !== 'summary'}}">
-          <view class="hero-topline">
-            <view class="hero-status-dot"></view>
-            <text class="hero-status">{{trend ? trend.statusTitle : '学习状态'}}</text>
-            <view class="hero-top-actions">
-              <view class="hero-mode-switch" bindtap="toggleHeroCard" hover-class="surface-pressed" aria-role="button" aria-label="切换到选择题失分预算">
-                <text>失分预算</text>
-                <text class="line-icon icon-chevron-right"></text>
-              </view>
-            </view>
+      <block wx:if="{{a1.matrix.hasData}}">
+        <view class="a1-cause-bar {{selectedCause != 'all' ? 'has-focus' : ''}}">
+          <view class="a1-cause-seg {{selectedCause == item.key ? 'is-active' : ''}}" wx:for="{{a1.matrix.barSegments}}" wx:key="key" style="width:{{item.pct}}%; background:{{item.color}};"></view>
+        </view>
+        <view class="a1-cause-chips">
+          <view class="a1-cause-chip {{selectedCause == item.key ? 'is-active' : ''}}" wx:for="{{a1.matrix.chips}}" wx:key="key" data-cause="{{item.key}}" bindtap="onSelectCause" hover-class="surface-pressed">
+            <view class="a1-chip-dot" style="background:{{item.color}};"></view>
+            <text class="a1-chip-label">{{item.label}} {{item.count}}</text>
+            <text class="a1-chip-delta {{item.deltaTone}}" wx:if="{{item.deltaText}}">{{item.deltaText}}</text>
           </view>
-
-          <view class="hero-main">
-            <view class="hero-score-block">
-              <view class="hero-score-row">
-                <view class="hero-score reveal-metric _animAccuracySegments {{_animAccuracySegmentsPlaying ? 'number-reveal-playing' : ''}}" aria-label="平均正确率 {{trend ? trend.avgAccuracyPct : hero.totalAccuracyPct}}%">
-                  <block wx:for="{{_animAccuracySegments}}" wx:key="key">
-                    <text class="reveal-digit reveal-digit-{{item.direction}}" style="animation-delay: {{item.delay}}ms;">{{item.text}}</text>
-                  </block>
-                </view>
-                <text class="hero-score-unit">%</text>
-              </view>
-              <text class="hero-score-label">{{trend ? '近 ' + trend.days + ' 天正确率' : '累计正确率'}}</text>
-            </view>
-            <view class="hero-today-block">
-              <view class="hero-today-value reveal-metric _animTodayQuestionsSegments {{_animTodayQuestionsSegmentsPlaying ? 'number-reveal-playing' : ''}}" aria-label="今日答题数量 {{hero.todayQuestions}}">
-                <block wx:for="{{_animTodayQuestionsSegments}}" wx:key="key">
-                  <text class="reveal-digit reveal-digit-{{item.direction}}" style="animation-delay: {{item.delay}}ms;">{{item.text}}</text>
-                </block>
-                <text class="hero-today-unit">题</text>
-              </view>
-              <text class="hero-today-label">今日答题</text>
-            </view>
+        </view>
+        <view class="a1-matrix {{selectedCause != 'all' ? 'has-focus' : ''}}" wx:if="{{a1.matrix.rows.length}}">
+          <view class="a1-matrix-row a1-matrix-header">
+            <text class="a1-matrix-cell a1-matrix-subject">科目</text>
+            <text class="a1-matrix-cell">不会</text>
+            <text class="a1-matrix-cell">遗忘</text>
+            <text class="a1-matrix-cell">粗心</text>
           </view>
-
-          <view class="hero-metrics">
-            <view class="hero-metric">
-              <view class="hero-metric-value reveal-metric _animTotalCorrectSegments {{_animTotalCorrectSegmentsPlaying ? 'number-reveal-playing' : ''}}" aria-label="累计正确 {{hero.totalCorrect}}">
-                <block wx:for="{{_animTotalCorrectSegments}}" wx:key="key">
-                  <text class="reveal-digit reveal-digit-{{item.direction}}" style="animation-delay: {{item.delay}}ms;">{{item.text}}</text>
-                </block>
-              </view>
-              <text class="hero-metric-label">累计正确</text>
-            </view>
-            <view class="hero-metric-divider"></view>
-            <view class="hero-metric">
-              <view class="hero-metric-value accent-green reveal-metric _animConsecutiveSegments {{_animConsecutiveSegmentsPlaying ? 'number-reveal-playing' : ''}}" aria-label="连续学习天数 {{trend ? trend.activeDays : hero.consecutiveDays}}">
-                <block wx:for="{{_animConsecutiveSegments}}" wx:key="key">
-                  <text class="reveal-digit reveal-digit-{{item.direction}}" style="animation-delay: {{item.delay}}ms;">{{item.text}}</text>
-                </block>
-              </view>
-              <text class="hero-metric-label">连续学习</text>
-            </view>
-            <view class="hero-metric-divider"></view>
-            <view class="hero-metric">
-              <view class="hero-metric-value accent-orange reveal-metric _animDueReviewSegments {{_animDueReviewSegmentsPlaying ? 'number-reveal-playing' : ''}}" aria-label="今日复习数量 {{hero.dueReviewCount}}">
-                <block wx:for="{{_animDueReviewSegments}}" wx:key="key">
-                  <text class="reveal-digit reveal-digit-{{item.direction}}" style="animation-delay: {{item.delay}}ms;">{{item.text}}</text>
-                </block>
-              </view>
-              <text class="hero-metric-label">今日待复习</text>
-            </view>
+          <view class="a1-matrix-row" wx:for="{{a1.matrix.rows}}" wx:key="subjectId">
+            <text class="a1-matrix-cell a1-matrix-subject">{{item.name}}</text>
+            <view class="a1-matrix-cell"><text class="a1-matrix-num {{(selectedCause == 'all' && item.maxKey == 'buhui') || (selectedCause == 'buhui' && item.buhui > 0) ? 'is-hot buhui' : ''}}">{{item.buhui}}</text></view>
+            <view class="a1-matrix-cell"><text class="a1-matrix-num {{(selectedCause == 'all' && item.maxKey == 'yiwang') || (selectedCause == 'yiwang' && item.yiwang > 0) ? 'is-hot yiwang' : ''}}">{{item.yiwang}}</text></view>
+            <view class="a1-matrix-cell"><text class="a1-matrix-num {{(selectedCause == 'all' && item.maxKey == 'cuxin') || (selectedCause == 'cuxin' && item.cuxin > 0) ? 'is-hot cuxin' : ''}}">{{item.cuxin}}</text></view>
           </view>
-
-          <view class="hero-actions">
-            <button class="hero-primary-button" bindtap="goPractice" hover-class="button-pressed">
-              <text class="line-icon icon-play"></text>
-              <text>继续练习</text>
-            </button>
-            <view class="hero-secondary-button" bindtap="goReview" hover-class="surface-pressed">
-              <text>去复习</text>
+        </view>
+        <view class="a1-matrix-empty" wx:else>
+          <view class="a1-matrix-empty-head">
+            <text class="a1-matrix-empty-subject">科目</text><text>不会</text><text>遗忘</text><text>粗心</text>
+          </view>
+          <view class="a1-matrix-empty-body">
+            <text class="a1-matrix-empty-title">还没有按科目归因的数据</text>
+            <text class="a1-matrix-empty-desc">完成错题复盘后，这里会展开每科错因矩阵</text>
+            <view class="a1-matrix-empty-cta" bindtap="goWrongBook" hover-class="surface-pressed">
+              <text>去错题本归因</text>
               <text class="line-icon icon-chevron-right"></text>
             </view>
           </view>
         </view>
-
-        <view class="hero-card-panel {{heroCardMode === 'budget' ? 'is-active' : 'is-inactive is-right'}}" aria-hidden="{{heroCardMode !== 'budget'}}">
-          <view class="hero-topline">
-            <view class="hero-status-dot"></view>
-            <text class="hero-status">选择题失分预算</text>
-            <view class="hero-top-actions">
-              <view class="hero-mode-switch" bindtap="toggleHeroCard" hover-class="surface-pressed" aria-role="button" aria-label="切换到学习状态">
-                <text>学习状态</text>
-                <text class="line-icon icon-chevron-right"></text>
-              </view>
-            </view>
-          </view>
-
-          <view class="hero-budget-main">
-            <view class="hero-budget-score-block">
-              <view class="hero-budget-score-row">
-                <text class="hero-budget-prefix">≤</text>
-                <text class="hero-budget-score">{{choiceLossBudget.lossBudgetPoints}}</text>
-                <text class="hero-budget-unit">分</text>
-              </view>
-              <text class="hero-score-label">选择题允许失分</text>
-            </view>
-            <view class="hero-copy hero-budget-copy">
-              <text class="hero-copy-title">目标 ≥ {{choiceLossBudget.targetPoints}} / {{choiceLossBudget.totalPoints}} 分</text>
-              <text class="hero-copy-desc">{{choiceLossBudget.statusText}}</text>
-              <text class="hero-budget-note">最多错 {{choiceLossBudget.maxWrongQuestions}} 题 · 按四科选择题估算</text>
-            </view>
-          </view>
-
-          <view class="hero-budget-subjects">
-            <view class="hero-budget-subject" wx:for="{{choiceLossBudget.subjects}}" wx:key="code">
-              <text class="hero-budget-subject-name">{{item.name}}</text>
-              <text class="hero-budget-subject-value {{item.hasData ? '' : 'is-empty'}}">{{item.lossText}}</text>
-            </view>
-          </view>
-
-          <view class="hero-budget-coverage">
-            <view class="hero-budget-coverage-head">
-              <text>科目数据覆盖</text>
-              <text>{{choiceLossBudget.coveredSubjects}} / 4</text>
-            </view>
-            <view class="hero-budget-coverage-track">
-              <view class="hero-budget-coverage-fill" style="width: {{choiceLossBudget.coveragePct}}%;"></view>
-            </view>
-          </view>
-
-          <view class="hero-actions hero-budget-actions">
-            <button class="hero-primary-button" bindtap="goPractice" hover-class="button-pressed">
-              <text class="line-icon icon-play"></text>
-              <text>继续积累数据</text>
-            </button>
-            <view class="hero-secondary-button" bindtap="toggleHeroCard" hover-class="surface-pressed">
-              <text>返回学习状态</text>
-              <text class="line-icon icon-chevron-right"></text>
-            </view>
+      </block>
+      <view class="a1-matrix-empty" wx:else>
+        <view class="a1-matrix-empty-head">
+          <text class="a1-matrix-empty-subject">科目</text><text>不会</text><text>遗忘</text><text>粗心</text>
+        </view>
+        <view class="a1-matrix-empty-body">
+          <text class="a1-matrix-empty-title">近期暂无错题</text>
+          <text class="a1-matrix-empty-desc">完成练习并复盘后，这里会形成错因分布</text>
+          <view class="a1-matrix-empty-cta" bindtap="goWrongBook" hover-class="surface-pressed">
+            <text>查看错题本</text>
+            <text class="line-icon icon-chevron-right"></text>
           </view>
         </view>
       </view>
     </view>
 
-    <!-- P0: Trend -->
-    <view class="dashboard-section trend-section">
-      <view class="section-heading">
-        <view>
-          <text class="section-kicker">TREND</text>
-          <text class="section-title">学习趋势</text>
+    <!-- A1 · 薄弱考点 Top 3（焦点卡 + 开放列表） -->
+    <view class="a1-section" wx:if="{{a1 && a1.weak.hasData}}">
+      <view class="a1-section-head">
+        <text class="a1-section-title">薄弱考点 Top 3</text>
+        <text class="a1-section-note">提分优先</text>
+      </view>
+      <view class="a1-weak-focus" data-topic="{{a1.weak.items[0].name}}" data-subject-id="{{a1.weak.items[0].subjectId}}" data-has-topic="{{a1.weak.items[0].hasTopic}}" bindtap="onWeakTap" hover-class="surface-pressed">
+        <view class="a1-weak-focus-main">
+          <text class="a1-weak-rank a1-weak-rank-focus">{{a1.weak.items[0].rankText}}</text>
+          <view class="a1-weak-copy">
+            <text class="a1-weak-name">{{a1.weak.items[0].name}}</text>
+            <text class="a1-weak-sub">{{a1.weak.items[0].subjectLabel}} · {{a1.weak.items[0].detailText}}</text>
+          </view>
         </view>
-        <view class="period-switch">
-          <text class="period-item {{_activeTabDays == 7 ? 'active' : ''}}" data-days="7" bindtap="onTrendTab">7天</text>
-          <text class="period-item {{_activeTabDays == 30 ? 'active' : ''}}" data-days="30" bindtap="onTrendTab">30天</text>
-          <text class="period-item {{_activeTabDays == 90 ? 'active' : ''}}" data-days="90" bindtap="onTrendTab">90天</text>
+        <view class="a1-weak-metric">
+          <text class="a1-weak-metric-val a1-weak-metric-focus">{{a1.weak.items[0].metricPct}}%</text>
+          <text class="line-icon icon-chevron-right"></text>
         </view>
       </view>
-
-      <view class="trend-card">
-        <view class="trend-toolbar" wx:if="{{trend}}">
-          <view class="metric-switch">
-            <text class="metric-item {{trendMetric == 'accuracy' ? 'active' : ''}}" data-metric="accuracy" bindtap="onTrendMetric">正确率</text>
-            <text class="metric-item {{trendMetric == 'questions' ? 'active' : ''}}" data-metric="questions" bindtap="onTrendMetric">做题量</text>
+      <view class="a1-weak-list" wx:if="{{a1.weak.items.length > 1}}">
+        <view class="a1-weak-row" wx:for="{{a1.weak.items}}" wx:key="rankText" wx:if="{{index > 0}}" data-topic="{{item.name}}" data-subject-id="{{item.subjectId}}" data-has-topic="{{item.hasTopic}}" bindtap="onWeakTap" hover-class="surface-pressed">
+          <text class="a1-weak-rank">{{item.rankText}}</text>
+          <view class="a1-weak-copy">
+            <text class="a1-weak-name">{{item.name}}</text>
+            <text class="a1-weak-sub">{{item.subjectLabel}} · {{item.detailText}}</text>
           </view>
-          <view class="trend-summary-block">
-            <view class="trend-primary-row">
-              <text class="trend-primary-value" wx:if="{{trendMetric == 'accuracy'}}">{{trend.avgAccuracyPct}}%</text>
-              <text class="trend-primary-value" wx:else>{{trend.totalQuestions}}</text>
-              <text class="trend-primary-unit" wx:if="{{trendMetric == 'questions'}}">题</text>
-            </view>
-            <text class="trend-compare {{trendMetric == 'accuracy' ? trend.accuracyCompareClass : trend.questionsCompareClass}}">
-              {{trendMetric == 'accuracy' ? trend.accuracyCompareText : trend.questionsCompareText}}
-            </text>
-          </view>
-        </view>
-
-        <view class="trend-series-key" wx:if="{{trend}}">
-          <view class="trend-key-set" wx:if="{{trendMetric == 'questions'}}">
-            <view class="trend-key-item"><text class="trend-key-swatch correct"></text><text>正确题</text></view>
-            <view class="trend-key-item"><text class="trend-key-swatch current"></text><text>本期总量</text></view>
-            <view class="trend-key-item" wx:if="{{trend.hasPrevious}}"><text class="trend-key-swatch previous"></text><text>上期总量</text></view>
-          </view>
-          <view class="trend-key-set" wx:else>
-            <view class="trend-key-item"><text class="trend-key-swatch accuracy-current"></text><text>本期</text></view>
-            <view class="trend-key-item" wx:if="{{trend.hasPrevious}}"><text class="trend-key-swatch accuracy-previous"></text><text>上期</text></view>
-          </view>
-        </view>
-
-        <view class="trend-chart-stage {{trendLoading ? 'is-updating' : ''}}">
-          <view class="trend-chart-wrap" hidden="{{!trend}}">
-            <canvas class="trend-canvas" canvas-id="trend-chart" id="trend-chart"></canvas>
-          </view>
-          <view class="trend-updating-badge" wx:if="{{trendLoading}}">
-            <view class="trend-updating-dot"></view>
-            <text>更新中</text>
-          </view>
-          <view class="trend-error trend-error-overlay" wx:if="{{trendError && !trend}}">
-            <text>{{trendError}}</text>
-            <text class="inline-action" bindtap="onRetryTrend">重新加载</text>
-          </view>
-        </view>
-
-        <view class="trend-foot" wx:if="{{trend}}">
-          <view class="trend-foot-item">
-            <text class="trend-foot-value">{{trend.activeDays}}<text class="trend-foot-unit">/{{trend.days}}</text></text>
-            <text class="trend-foot-label">活跃天数</text>
-          </view>
-          <view class="trend-foot-divider"></view>
-          <view class="trend-foot-item">
-            <text class="trend-foot-value">{{trend.totalQuestions}}</text>
-            <text class="trend-foot-label">本期做题</text>
-          </view>
-          <view class="trend-foot-divider"></view>
-          <view class="trend-foot-item">
-            <text class="trend-foot-value">{{trend.avgAccuracyPct}}%</text>
-            <text class="trend-foot-label">本期正确率</text>
-          </view>
+          <view class="a1-weak-metric"><text class="a1-weak-metric-val">{{item.metricPct}}%</text><text class="line-icon icon-chevron-right"></text></view>
         </view>
       </view>
     </view>
 
-    <!-- P0: Weak focus -->
-    <view class="dashboard-section" wx:if="{{(insights && insights.weakTopics && insights.weakTopics.items.length) || (subjects && subjects.focusItem)}}">
-      <view class="section-heading">
-        <view>
-          <text class="section-kicker">FOCUS</text>
-          <text class="section-title">当前薄弱点</text>
-        </view>
-        <text class="section-side-note">优先处理</text>
-      </view>
-
-      <view class="focus-card focus-card-light" wx:if="{{insights && insights.weakTopics && insights.weakTopics.items.length}}"
-        data-topic="{{insights.weakTopics.items[0].name}}"
-        data-subject-id="{{insights.weakTopics.items[0].subjectId}}"
-        bindtap="goTopicDetail" hover-class="surface-pressed">
-        <view class="focus-card-top">
-          <view class="focus-index">01</view>
-          <view class="focus-title-wrap">
-            <text class="focus-subject">{{insights.weakTopics.items[0].subjectLabel}}</text>
-            <text class="focus-title">{{insights.weakTopics.items[0].name}}</text>
+    <!-- A1 · 学习趋势（全页唯一白色图表锚点） -->
+    <view class="a1-section">
+      <view class="a1-trend-card">
+        <view class="a1-trend-head">
+          <view class="a1-trend-title-wrap">
+            <text class="a1-section-title">学习趋势</text>
+            <text class="a1-trend-summary" wx:if="{{trend}}">{{trendMetric == 'accuracy' ? trend.avgAccuracyPct + '%' + (trend.deltaShortText ? ' (' + trend.deltaShortText + ')' : '') : trend.totalQuestions + '题'}}</text>
           </view>
-          <text class="focus-percent">{{insights.weakTopics.items[0].masteryScore}}%</text>
-        </view>
-        <view class="focus-progress-track">
-          <view class="focus-progress-fill" style="width:{{insights.weakTopics.items[0].masteryScore}}%;"></view>
-        </view>
-        <view class="focus-footer">
-          <text>{{insights.weakTopics.items[0].wrongCount}} 次错误 · {{insights.weakTopics.items[0].attemptCount}} 次练习</text>
-          <view class="focus-action">专项巩固 <text class="line-icon icon-chevron-right"></text></view>
-        </view>
-      </view>
-
-      <view class="focus-card focus-card-light" wx:elif="{{subjects && subjects.focusItem}}"
-        data-subject-id="{{subjects.focusItem.subjectId}}" bindtap="goSubjectWrongBook" hover-class="surface-pressed">
-        <view class="focus-card-top">
-          <view class="focus-index">01</view>
-          <view class="focus-title-wrap">
-            <text class="focus-subject">最需加强的科目</text>
-            <text class="focus-title">{{subjects.focusItem.label}}</text>
+          <view class="a1-period-switch">
+            <view class="a1-period-item {{_activeTabDays == 7 ? 'is-active' : ''}}" data-days="7" bindtap="onTrendTab" hover-class="a1-control-pressed" hover-stay-time="60">7天</view>
+            <view class="a1-period-item {{_activeTabDays == 30 ? 'is-active' : ''}}" data-days="30" bindtap="onTrendTab" hover-class="a1-control-pressed" hover-stay-time="60">30天</view>
+            <view class="a1-period-item {{_activeTabDays == 90 ? 'is-active' : ''}}" data-days="90" bindtap="onTrendTab" hover-class="a1-control-pressed" hover-stay-time="60">90天</view>
           </view>
-          <text class="focus-percent">{{subjects.focusItem.accuracyPct}}%</text>
         </view>
-        <view class="focus-progress-track">
-          <view class="focus-progress-fill" style="width:{{subjects.focusItem.accuracyPct}}%;"></view>
+        <view class="a1-trend-tools">
+          <view class="a1-metric-switch">
+            <view class="a1-metric-item {{trendMetric == 'accuracy' ? 'is-active' : ''}}" data-metric="accuracy" bindtap="onTrendMetric" hover-class="a1-control-pressed" hover-stay-time="60">正确率</view>
+            <view class="a1-metric-item {{trendMetric == 'questions' ? 'is-active' : ''}}" data-metric="questions" bindtap="onTrendMetric" hover-class="a1-control-pressed" hover-stay-time="60">做题量</view>
+          </view>
+          <view class="a1-trend-legend" wx:if="{{trend && trendMetric == 'accuracy'}}">
+            <view class="a1-legend-item"><view class="a1-legend-line is-solid"></view><text>本期</text></view>
+            <view class="a1-legend-item" wx:if="{{trend.hasPrevious}}"><view class="a1-legend-line is-dashed"></view><text>上期</text></view>
+          </view>
+          <view class="a1-trend-legend" wx:if="{{trend && trendMetric == 'questions'}}">
+            <view class="a1-legend-item"><view class="a1-legend-swatch is-correct"></view><text>答对</text></view>
+            <view class="a1-legend-item"><view class="a1-legend-swatch is-total"></view><text>总题量</text></view>
+            <view class="a1-legend-item" wx:if="{{trend.hasPrevious}}"><view class="a1-legend-swatch is-previous"></view><text>上期</text></view>
+          </view>
         </view>
-        <view class="focus-footer">
-          <text>{{subjects.focusItem.totalQuestions}} 题 · {{subjects.focusItem.wrongCount}} 错</text>
-          <view class="focus-action">查看错题 <text class="line-icon icon-chevron-right"></text></view>
-        </view>
-      </view>
-
-      <view class="focus-mini-list" wx:if="{{insights && insights.weakTopics && insights.weakTopics.items.length > 1}}">
-        <block wx:for="{{insights.weakTopics.items}}" wx:for-item="topic" wx:key="knowledgePointId">
-          <view class="focus-mini-item" wx:if="{{index > 0 && index < 3}}"
-            data-topic="{{topic.name}}" data-subject-id="{{topic.subjectId}}" bindtap="goTopicDetail" hover-class="surface-pressed">
-            <view class="focus-mini-rank">0{{index + 1}}</view>
-            <view class="focus-mini-copy">
-              <text class="focus-mini-title">{{topic.name}}</text>
-              <text class="focus-mini-sub">{{topic.subjectLabel}} · {{topic.wrongCount}}错</text>
-            </view>
-            <text class="focus-mini-value">{{topic.masteryScore}}%</text>
+        <view class="a1-trend-stage {{trendLoading ? 'is-updating' : ''}}">
+          <view class="a1-trend-canvas-wrap" hidden="{{!trend}}">
+            <canvas class="a1-trend-canvas" canvas-id="trend-chart" id="trend-chart"></canvas>
           </view>
-        </block>
-      </view>
-    </view>
-
-    <!-- P1: Error-cause diagnosis · Scheme 2 / data-visualization card -->
-    <view class="dashboard-section diagnosis-report-section">
-      <view class="error-pattern-card {{errorDiagnosisPrimary ? 'has-pattern' : 'is-empty-pattern'}}">
-        <view class="error-pattern-ambient"></view>
-
-        <view class="error-pattern-bars" aria-hidden="true">
-          <view class="bar bar-a"></view>
-          <view class="bar bar-b"></view>
-          <view class="bar bar-c"></view>
-        </view>
-
-        <view class="error-pattern-content">
-          <view class="error-pattern-title-row">
-            <view class="error-pattern-title-copy">
-              <text class="error-pattern-eyebrow">ERROR PATTERN</text>
-              <text class="error-pattern-title">错误诊断</text>
-            </view>
-            <text class="error-pattern-window">近 {{errorDiagnosisStats ? errorDiagnosisStats.window_days : trendDays}} 天</text>
-          </view>
-
-          <view class="error-pattern-summary-panel">
-            <text class="error-pattern-summary">{{errorDiagnosisLoading && !errorDiagnosisStats ? '正在分析近期错误模式…' : errorDiagnosisSummary}}</text>
-            <view class="error-pattern-meta" wx:if="{{errorDiagnosisStats}}">
-              <view class="error-pattern-meta-item"><text class="meta-value">{{errorDiagnosisStats.total_errors}}</text><text class="meta-label">次错误</text></view>
-              <view class="error-pattern-meta-divider"></view>
-              <view class="error-pattern-meta-item"><text class="meta-value">{{errorDiagnosisStats.confirmed_count}}</text><text class="meta-label">次已确认</text></view>
-              <view class="error-pattern-meta-divider" wx:if="{{errorDiagnosisStats.unknown_count}}"></view>
-              <view class="error-pattern-meta-item" wx:if="{{errorDiagnosisStats.unknown_count}}"><text class="meta-value">{{errorDiagnosisStats.unknown_count}}</text><text class="meta-label">次待分类</text></view>
-            </view>
-          </view>
-
-          <view class="error-pattern-focus-card" wx:if="{{errorDiagnosisPrimary}}">
-            <view class="error-pattern-primary-head">
-              <view class="error-pattern-symbol">
-                <image class="error-pattern-symbol-image" src="/assets/icons/dashboard/error-diagnosis.png" mode="aspectFit" />
-              </view>
-              <text class="error-pattern-primary-label">{{errorDiagnosisPrimary.label}}</text>
-              <text class="error-pattern-primary-count">{{errorDiagnosisPrimary.count}} 次 · {{errorDiagnosisPrimary.percentPct}}%</text>
-            </view>
-
-            <view class="error-pattern-progress-row">
-              <view class="error-pattern-track">
-                <view class="error-pattern-fill" style="width:{{errorDiagnosisPrimary.percentPct}}%;"></view>
-              </view>
-              <text class="error-pattern-track-value">{{errorDiagnosisPrimary.percentPct}}%</text>
-            </view>
-
-            <view class="error-pattern-change" wx:if="{{errorDiagnosisPrimaryChange}}">
-              <view class="change-arrow">↗</view>
-              <text>{{errorDiagnosisPrimaryChange.label}} {{errorDiagnosisPrimaryChange.deltaText}}</text>
-            </view>
-
-            <view class="error-pattern-kp" wx:if="{{errorDiagnosisTopKnowledge}}">
-              <view class="error-pattern-kp-mark"><view class="kp-dot"></view></view>
-              <view class="error-pattern-kp-copy">
-                <text class="error-pattern-kp-label">近期高频知识点：</text>
-                <text class="error-pattern-kp-name">{{errorDiagnosisTopKnowledge.name}}</text>
-              </view>
-              <text class="error-pattern-kp-meta">{{errorDiagnosisTopKnowledge.count}} 次 · 主要{{errorDiagnosisTopKnowledge.topLabel}}</text>
-            </view>
-          </view>
-
-          <view class="error-pattern-empty" wx:elif="{{!errorDiagnosisLoading}}">近期暂无已分类错因，完成错题复盘后会在这里形成趋势。</view>
+          <view class="a1-trend-empty" wx:if="{{!trend && !trendLoading}}">完成练习后显示趋势</view>
+          <view class="a1-trend-updating" wx:if="{{trendLoading}}"><view class="a1-trend-updating-dot"></view><text>更新中</text></view>
+          <view class="a1-trend-error" wx:if="{{trendError && !trend}}"><text>{{trendError}}</text><text class="inline-action" bindtap="onRetryTrend">重新加载</text></view>
         </view>
       </view>
     </view>
 
-    <!-- Compact overview -->
-    <view class="dashboard-section" wx:if="{{insights || wrongQuestionCount > 0}}">
-      <view class="section-heading compact-heading">
-        <view>
-          <text class="section-title no-kicker">数据速览</text>
+    <!-- A1 · 408 科目折算分（通栏比例条 + 开放四列） -->
+    <view class="a1-section a1-subject-section" wx:if="{{a1 && a1.conversion.items.length}}">
+      <view class="a1-section-head">
+        <text class="a1-section-title">408 科目折算分</text>
+        <text class="a1-subject-total">{{a1.conversion.estTotal}} <text class="a1-subject-total-unit">/ 150 分</text></text>
+      </view>
+      <view class="a1-subject-bar">
+        <view class="a1-subject-seg" wx:for="{{a1.conversion.items}}" wx:key="code" style="width:{{item.barPct}}%; background:{{item.color}};"></view>
+      </view>
+      <view class="a1-subject-grid">
+        <view class="a1-subject-cell" wx:for="{{a1.conversion.items}}" wx:key="code">
+          <text class="a1-subject-name {{item.isWeakest ? 'is-weak' : ''}}">{{item.name}}</text>
+          <text class="a1-subject-est {{item.isWeakest ? 'is-weak' : ''}}">{{item.est}}<text class="a1-subject-full">/{{item.full}}</text></text>
+          <text class="a1-subject-acc {{item.hasData ? '' : 'is-empty'}}">{{item.hasData ? item.accuracyPct + '%' : '—'}}</text>
         </view>
       </view>
-      <view class="snapshot-grid">
-        <view class="snapshot-card">
-          <text class="snapshot-label">学习稳定性</text>
-          <text class="snapshot-value">{{insights && insights.weeklyConsistency ? insights.weeklyConsistency.displayScore : '--'}}</text>
-          <text class="snapshot-note">{{insights && insights.weeklyConsistency ? insights.weeklyConsistency.activeDays + '/' + insights.weeklyConsistency.days + '天活跃' : '数据积累中'}}</text>
-        </view>
-        <view class="snapshot-card orange">
-          <text class="snapshot-label">错题复发率</text>
-          <text class="snapshot-value">{{insights && insights.repeatWrong ? insights.repeatWrong.repeatRatePct + '%' : '--'}}</text>
-          <text class="snapshot-note">{{insights && insights.repeatWrong ? insights.repeatWrong.statusLabel : '数据积累中'}}</text>
-        </view>
-        <view class="snapshot-card green">
-          <text class="snapshot-label">错题掌握率</text>
-          <text class="snapshot-value">{{wrongQuestionCount > 0 ? masteryRatePct + '%' : '--'}}</text>
-          <text class="snapshot-note">{{wrongQuestionCount > 0 ? masteredWrongCount + '/' + wrongQuestionCount + '道' : '暂无错题'}}</text>
-        </view>
-      </view>
+      <text class="a1-subject-coverage">已覆盖 {{a1.conversion.coveredCount}}/{{a1.conversion.totalCount}} 科 · 按考纲分值折算</text>
     </view>
 
     <!-- Deep analysis: diagnosis + tabbed evidence -->
