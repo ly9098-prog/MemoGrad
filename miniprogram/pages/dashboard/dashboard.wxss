@@ -1344,7 +1344,6 @@ page {
 }
 .a1-matrix.has-focus .a1-matrix-num { opacity: .42; }
 .a1-matrix.has-focus .a1-matrix-num.is-hot { opacity: 1; }
-}
 .a1-matrix-num.is-hot.buhui {
   background: rgba(16, 185, 129, .14);
   color: #0f766e;
