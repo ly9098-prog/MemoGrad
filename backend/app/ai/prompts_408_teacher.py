@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-PROMPT_VERSION = "408-teacher-v9-compact-action-output"
+PROMPT_VERSION = "408-teacher-v10-complete-points"
 
 ACTION_DEFINITIONS: dict[str, dict[str, str]] = {
     "explain_correct": {
@@ -141,7 +141,8 @@ def build_408_teacher_prompt(
                 "不得只留下‘题干明确’‘先看条件’等开头短语。"
                 "解释正确项时，必须写完适用条件、关键推理和所得结论；"
                 "简短题可以在一条完整说明中写完，不需要为了分段重复内容。"
-                "不得停在‘再由公式’‘因此’等未完成的语句，也不得省略得出结论所需的步骤。"
+                "不得停在‘再由公式’‘因此’等未完成的语句，禁止以‘……的是’‘包括’‘如下’"
+                "‘例如’‘所以’等引导词结尾就停止；也不得省略得出结论所需的步骤。"
                 + (
                     "sections 只写 1 组，points 最多 3 条，正文总计不超过 300 字并完整收句；"
                     if body_only

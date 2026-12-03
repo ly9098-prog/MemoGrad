@@ -133,13 +133,33 @@ difficultyDelta: Number(practiceRaw.difficulty_delta ?? practiceRaw.difficultyDe
 }
 return practiceQuestion
 }
+// A truncated lesson always breaks at the tail. These suffixes are lead-ins that
+// cannot end a finished sentence (e.g. the observed "题目问的是"), so a body whose
+// final point ends with one is treated as incomplete rather than shown as-is.
+const INCOMPLETE_TAIL_SUFFIXES = [
+'的是', '是指', '指的是', '问的是', '说的是', '也就是', '换言之',
+'包括', '如下', '以下', '例如', '比如', '因此', '所以',
+'但是', '然而', '而且', '并且', '然后', '首先', '其次', '以及',
+'或者', '再由', '接着', '从而', '于是', '同时', '其中', '因为',
+'由于', '如果', '以便',
+]
+const INCOMPLETE_TAIL_PUNCT = '，,、：:…'
+function endsWithIncompleteFragment(value) {
+const text = cleanText(value)
+if (!text) return true
+if (INCOMPLETE_TAIL_PUNCT.indexOf(text.charAt(text.length - 1)) >= 0) return true
+return INCOMPLETE_TAIL_SUFFIXES.some(suffix => text.endsWith(suffix))
+}
 function hasTeachingBody(sections, knowledgePoints, action) {
 if (action === 'explain_options') return sections.length > 0
 const points = sections.reduce((items, section) => items.concat(section.points), [])
 if (action === 'connect_knowledge') {
 knowledgePoints.forEach(item => points.push(item.relation, item.masteryHint))
 }
-const unique = [...new Set(points.map(point => point.replace(/\s/g, '')).filter(Boolean))]
+const ordered = points.filter(point => point && String(point).trim())
+if (!ordered.length) return false
+if (endsWithIncompleteFragment(ordered[ordered.length - 1])) return false
+const unique = [...new Set(ordered.map(point => point.replace(/\s/g, '')))]
 if (!unique.length) return false
 if (unique.length > 1) return true
 const text = unique[0]
