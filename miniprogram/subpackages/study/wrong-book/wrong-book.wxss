@@ -53,12 +53,10 @@ button:focus-visible{outline:2px solid #1F5E43;outline-offset:2px}
 .insight-state{color:#60786A;font-size:max(22rpx,11px);line-height:1.5}
 .insight-summary{position:absolute;inset:0;display:-webkit-box;overflow:hidden;padding-top:2rpx;color:#60786A;font-size:max(22rpx,11px);line-height:1.5;-webkit-box-orient:vertical;-webkit-line-clamp:2;transition:opacity 160ms ease-out,visibility 160ms}
 .insight-card.expanded .insight-summary{opacity:0;visibility:hidden;pointer-events:none}
-.insight-card button.insight-refresh{display:flex;align-items:center;justify-content:center;flex:0 0 auto;gap:8rpx;min-width:56px;min-height:44px;padding:0 4rpx;border-radius:999rpx;background:#1D4E3C;color:#FFF;font-size:max(23rpx,12px);line-height:1.4;font-weight:500;transition:background-color 160ms ease-out,color 160ms ease-out}
+.insight-card button.insight-refresh{display:flex;align-items:center;justify-content:center;flex:0 0 auto;gap:6rpx;min-width:44px;min-height:44px;padding:0 2rpx;border-radius:0;background:transparent;color:#385446;font-size:max(23rpx,12px);line-height:1.4;font-weight:500;transition:opacity 160ms ease-out}
 .insight-refresh[disabled]{opacity:.55}
-.insight-refresh-pressed{background:#174A34}
-.insight-card.expanded button.insight-refresh{background:transparent;color:#385446}
-.insight-refresh-icon{width:28rpx;height:28rpx;flex-shrink:0;filter:brightness(0) invert(1)}
-.insight-card.expanded .insight-refresh-icon{filter:none}
+.insight-refresh-pressed{opacity:.6}
+.insight-refresh-icon{width:28rpx;height:28rpx;flex-shrink:0}
 .insight-detail{padding:0 30rpx 32rpx}
 .insight-detail-summary{display:block;margin:8rpx 0 28rpx;padding-left:18rpx;border-left:2rpx solid #C9DFD2;color:#60786A;font-size:max(24rpx,12px);line-height:1.8;overflow-wrap:anywhere}
 .insight-scope-count{color:#243B2F;font-weight:600;font-variant-numeric:tabular-nums}
