@@ -30,3 +30,21 @@ Please include the affected version, component, environment, minimal reproductio
 测试应限定在自己拥有或明确获授权的环境中，避免影响在线服务或访问他人数据。若发现已泄露的凭据，请只报告位置和类型，不要验证凭据或在报告中重复粘贴。
 
 Please coordinate disclosure with the maintainer. There is no guaranteed response or remediation deadline. Test only in environments you own or are authorized to assess; report exposed credentials by location and type without using or reproducing them.
+
+## 凭据泄露处置 / Credential incident response
+
+一旦发现 secret 被提交到 Git，即使后续提交删除了它，也必须按“已泄露”处理：
+
+1. **先轮换，再清理历史**：立即更换对应凭据，并撤销相关会话或 Token；不要先花时间重写历史而让凭据继续有效。
+2. **确认影响范围**：分别在开发、预发布、生产、CI、监控和第三方平台核对是否复用了同一值；不要把 secret 原文粘贴到 Issue、聊天或提交中。
+3. **清理 Git 历史**：使用备份镜像和 `git filter-repo` 等工具在隔离克隆中处理，随后协调协作者重新克隆并 force-push；public 仓库还应假定旧提交已被复制，历史清理不能替代轮换。
+4. **验证与防复发**：运行 `gitleaks`、仓库 `quality_gate` 测试和 CI secret scan；在 GitHub 开启 Secret Scanning 与 Push Protection，并在 pre-commit 阶段阻止 `.env`、私钥和高熵凭据。
+
+可用本地命令（不要把报告文件提交到仓库）：
+
+```bash
+gitleaks detect --source . --config .gitleaks.toml --redact --report-format json --report-path /tmp/gitleaks.json
+gitleaks protect --staged --config .gitleaks.toml --redact
+```
+
+当前仓库的 CI 还会扫描已跟踪文件的当前内容；历史提交的清理需要维护者单独授权和执行。
