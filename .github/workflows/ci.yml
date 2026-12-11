@@ -268,6 +268,7 @@ jobs:
         run: |
           python -m pytest \
             tests/core/test_cache_local_expiry.py \
+            tests/quality_gate/test_public_env_example.py \
             tests/test_core/test_sentry_redaction.py \
             tests/test_api/test_app_question_write_boundary.py \
             tests/test_api/test_question_detail_answer_boundaries.py \
@@ -907,6 +908,43 @@ jobs:
         with:
           name: requirements-lock
           path: backend/requirements-lock.txt
+
+  secret-scan:
+    name: Secret scan (tracked files)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned Gitleaks
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+          GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+        run: |
+          set -euo pipefail
+          archive="/tmp/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  ${archive}" | sha256sum -c -
+          tar -xzf "$archive" -C /tmp gitleaks
+          sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+
+      - name: Scan tracked files only
+        run: |
+          set -euo pipefail
+          scan_dir="$(mktemp -d)"
+          git archive HEAD | tar -x -C "$scan_dir"
+          gitleaks detect \
+            --source "$scan_dir" \
+            --no-git \
+            --config .gitleaks.toml \
+            --redact \
+            --no-banner \
+            --exit-code 1
 
   docker-build:
     runs-on: ubuntu-latest

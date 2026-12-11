@@ -1,0 +1,68 @@
+title = "MemoGrad secret scan"
+
+# Keep the provider rules maintained by gitleaks, but disable the very broad
+# generic-api-key rule that treats UI labels, test fixtures, and CSS values as
+# credentials. The repository-specific rules below cover the authentication
+# secrets that are actually configured by this project.
+[extend]
+useDefault = true
+disabledRules = ["generic-api-key"]
+
+[[rules]]
+id = "memo-auth-secret-assignment"
+description = "Authentication secret assignment"
+regex = '''(?i)(?:USER_JWT_SECRET|ADMIN_JWT_SECRET|OBSERVABILITY_TOKEN|APP_SECRET|WECHAT_APP_SECRET|WECHAT_WEB_APP_SECRET|GITHUB_CLIENT_SECRET|SMTP_PASSWORD|DEEPSEEK_API_KEY|EMBEDDING_API_KEY|AI_CONFIG_ENCRYPT_KEY|OCR_REMOTE_TOKEN|INTERNAL_API_KEY|JWT_SECRET|SECRET_KEY|POSTGRES_PASSWORD)[ \t]*=[ \t]*[A-Za-z0-9_+/=-]{24,}'''
+entropy = 3.2
+keywords = [
+  "USER_JWT_SECRET",
+  "ADMIN_JWT_SECRET",
+  "OBSERVABILITY_TOKEN",
+  "APP_SECRET",
+  "WECHAT_APP_SECRET",
+  "WECHAT_WEB_APP_SECRET",
+  "GITHUB_CLIENT_SECRET",
+  "SMTP_PASSWORD",
+  "DEEPSEEK_API_KEY",
+  "EMBEDDING_API_KEY",
+  "AI_CONFIG_ENCRYPT_KEY",
+  "OCR_REMOTE_TOKEN",
+  "INTERNAL_API_KEY",
+  "JWT_SECRET",
+  "SECRET_KEY",
+  "POSTGRES_PASSWORD",
+]
+
+[[rules]]
+id = "memo-api-token-assignment"
+description = "Third-party API token assignment"
+regex = '''(?i)(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|GITHUB_TOKEN|AWS_SECRET_ACCESS_KEY|AWS_ACCESS_KEY_ID|STRIPE_SECRET_KEY|SLACK_BOT_TOKEN|OPENAI_KEY|ANTHROPIC_KEY)[ \t]*=[ \t]*["']?[A-Za-z0-9_+/=-]{16,}'''
+entropy = 3.2
+keywords = [
+  "OPENAI_API_KEY",
+  "ANTHROPIC_API_KEY",
+  "GITHUB_TOKEN",
+  "AWS_SECRET_ACCESS_KEY",
+  "AWS_ACCESS_KEY_ID",
+  "STRIPE_SECRET_KEY",
+  "SLACK_BOT_TOKEN",
+  "OPENAI_KEY",
+  "ANTHROPIC_KEY",
+]
+
+[[allowlists]]
+description = "Explicit CI and public-template placeholders"
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''(?i)(?:^|/)\.env\.example$''',
+  '''(?i)(?:^|/)backend/\.env\.example$''',
+  '''(?i)(?:^|/)deploy/\.env\.example$''',
+  '''(?i)(?:^|/)\.github/workflows/(ci|reliability)\.yml$''',
+  '''(?i)(?:^|/)deploy/docker-compose\.dev\.yml$''',
+]
+regexes = [
+  '''(?i)(change-me|changeme|placeholder|example|not-for-production|your-|replace-me|sk-xxx|ci-|test-|dummy|fake|fixture|sample|\{\{SECRET_[A-Z0-9_]+\}\})''',
+]
+
+# Historical scans intentionally do not allowlist old commits: a full-history
+# scan must keep reporting removed credentials until the history is rewritten.
