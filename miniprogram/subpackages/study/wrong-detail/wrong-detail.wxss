@@ -84,7 +84,7 @@ button:focus-visible{outline:2px solid #1D4B37;outline-offset:2px}
 .ask-error-message{display:block;margin-top:10rpx;color:#4E6659;font-size:25rpx;line-height:1.7;overflow-wrap:anywhere}
 .ask-retry{display:inline-flex;align-items:center;justify-content:center;gap:10rpx;width:auto;max-width:100%;min-height:44px;margin:18rpx 0 0;padding:0 24rpx;border:0;border-radius:999rpx;background:#1D4B37;color:#FFF;font-size:25rpx;font-weight:600;line-height:1.2;box-sizing:border-box;transition:transform .15s ease,opacity .15s ease}
 .ask-retry::after{border:0}
-.ask-retry-icon{display:block;flex:0 0 28rpx;width:28rpx;height:28rpx}
+.ask-retry-icon{display:block;flex:0 0 28rpx;width:28rpx;height:28rpx;filter:brightness(0) invert(1)}
 .ask-retry[disabled]{opacity:.55}
 .ask-retry-pressed{transform:scale(.98);opacity:.86}
 .ask-reply>.ask-retry{margin-top:18rpx}
