@@ -284,8 +284,12 @@
         </view>
       </scroll-view>
       <view class="fl-filter-footer">
-        <button class="fl-filter-reset" hover-class="fl-pressed" bindtap="resetFilters" disabled="{{!searchValue && !activeChapterId && !activeTags.length && !onlyFavorites && !activeStudyCardType}}">重置筛选</button>
-        <button class="fl-filter-done" hover-class="fl-pressed" bindtap="toggleMoreSheet">完成</button>
+        <view class="fl-filter-action">
+          <button class="fl-filter-reset" hover-class="fl-pressed" bindtap="resetFilters" disabled="{{!searchValue && !activeChapterId && !activeTags.length && !onlyFavorites && !activeStudyCardType}}">重置筛选</button>
+        </view>
+        <view class="fl-filter-action">
+          <button class="fl-filter-done" hover-class="fl-pressed" bindtap="toggleMoreSheet">完成</button>
+        </view>
       </view>
     </view>
   </motion-sheet>

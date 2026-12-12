@@ -328,10 +328,18 @@ for (const [styles, control] of [[cardWxss, 'fc-flip-action'], [cardWxss, 'fc-ex
     control + ' keeps a 44px target on a 320px phone instead of shrinking with rpx')
 }
 assert.match(libraryStyles,
-  /\.fl-filter-footer\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
-  'filter actions stay inside the sheet even when the native buttons reach their intrinsic width')
-assert.match(libraryStyles, /\.fl-filter-reset\s*\{[^}]*min-width:\s*0;/)
-assert.match(libraryStyles, /\.fl-filter-done\s*\{[^}]*min-width:\s*0;/)
+  /\.fl-filter-footer\s*\{[^}]*display:\s*flex;[^}]*width:\s*100%;[^}]*min-width:\s*0;/,
+  'filter footer owns its width so native buttons cannot expand past the sheet padding')
+assert.match(libraryStyles,
+  /\.fl-filter-action\s*\{[^}]*flex:\s*1 1 0;[^}]*min-width:\s*0;[^}]*max-width:\s*calc\(\(100% - 12px\) \/ 2\);/,
+  'each native button is capped by an equal-width flex wrapper')
+for (const control of ['fl-filter-reset', 'fl-filter-done']) {
+  assert.match(libraryStyles,
+    new RegExp('\\.' + control + '\\s*\\{[^}]*width:\\s*100%;[^}]*max-width:\\s*100%;[^}]*box-sizing:\\s*border-box;'),
+    control + ' fills its wrapper without intrinsic-width overflow')
+}
+assert.equal((read('subpackages/formulas/library/index.wxml').match(/class="fl-filter-action"/g) || []).length, 2,
+  'both filter actions are wrapped so WeChat grid stretch cannot widen native buttons')
 for (const control of ['fc-flip-front-scroll', 'fc-flip-back-scroll']) {
   const tag = template.match(new RegExp('<scroll-view[^>]*class="' + control + '"[^>]*>'))[0]
   assert.doesNotMatch(tag, /(?:bind|catch)touch(?:start|end|cancel)/,

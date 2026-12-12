@@ -1,9 +1,17 @@
 // Builds a practice-result compatible payload for a review group or session.
-// Mirrors the `lastPracticeResult` cache contract so every review group can
-// hand off to the shared result page without maintaining a second result UI.
 
 function buildCacheKey(now, random) {
   return 'pr_' + now + '_' + random.toString(36).slice(2, 8).padEnd(4, '0')
+}
+
+function normalizeKp(value) {
+  const items = Array.isArray(value) ? value : typeof value === 'string' ? [value] : []
+  return items.reduce((out, item) => {
+    const raw = typeof item === 'string' ? item : (item && (item.name || item.title || item.knowledge_point_name || item.label)) || ''
+    const names = String(raw).split(/[,，、]/).map(name => name.trim())
+    names.filter(name => name && name !== '未标注知识点' && !out.includes(name)).forEach(name => out.push(name))
+    return out
+  }, [])
 }
 
 function toStoredResult(result) {
@@ -31,7 +39,8 @@ function toStoredResult(result) {
 function toLightQuestion(question) {
   if (!question) return null
   const content = question.content || {}
-  const kp = question.knowledge_points || question.knowledgePoints
+  const fields = ['knowledge_points', 'knowledgePoints', 'knowledgePoint', 'knowledge_point', 'knowledge_point_name']
+  const kp = fields.map(field => normalizeKp(question[field])).find(list => list.length) || []
   return {
     id: question.question_id != null ? question.question_id : question.id,
     schedule_id: question.schedule_id != null ? question.schedule_id : null,
@@ -40,7 +49,7 @@ function toLightQuestion(question) {
     stem: content.text || content.stem || question.stem || '',
     options: question.options || null,
     question_type: question.question_type || '',
-    knowledge_points: Array.isArray(kp) ? kp : [],
+    knowledge_points: kp,
   }
 }
 
@@ -73,9 +82,7 @@ function collectResultQuestions(groupResults, groupQuestions) {
 
 function countByStatus(results) {
   const counts = { correct: 0, wrong: 0, skipped: 0, partial: 0 }
-  results.forEach(item => {
-    if (counts[item.status] !== undefined) counts[item.status] += 1
-  })
+  results.forEach(item => { if (counts[item.status] !== undefined) counts[item.status] += 1 })
   return counts
 }
 
@@ -92,22 +99,13 @@ function buildReviewResultPayload(input) {
   const randomValue = typeof options.random === 'number' ? options.random : Math.random()
   const cacheKey = options.cacheKey || buildCacheKey(now, randomValue)
   return {
-    correct: counts.correct,
-    wrong: counts.wrong,
-    skipped: counts.skipped,
-    partial: counts.partial,
-    total: storedResults.length,
-    subject_id: null,
-    subject_name: '今日复习',
+    correct: counts.correct, wrong: counts.wrong, skipped: counts.skipped, partial: counts.partial,
+    total: storedResults.length, subject_id: null, subject_name: '今日复习',
     duration: Math.max(0, Math.round(Number(options.durationSec) || 0)),
-    results: storedResults,
-    questions: lightQuestions,
-    answers: [],
+    results: storedResults, questions: lightQuestions, answers: [],
     review_session_only: Boolean(options.reviewSessionOnly),
     review_remaining_count: Math.max(0, Number(options.remainingCount) || 0),
-    _cacheKey: cacheKey,
-    _createdAt: now,
-    _source: 'review_today',
+    _cacheKey: cacheKey, _createdAt: now, _source: 'review_today',
   }
 }
 

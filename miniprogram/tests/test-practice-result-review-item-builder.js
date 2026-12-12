@@ -57,6 +57,29 @@ test('buildReviewItem: defaults knowledgePoint when no KP', () => {
   assert.equal(item.knowledgePoint, '未标注知识点')
 })
 
+test('buildReviewItem: empty result KP array falls back to the question KP', () => {
+  const item = buildReviewItem(
+    { id: 1, content: { text: 'Q' }, knowledge_points: ['线性表'] },
+    { knowledge_points: [] },
+    {},
+    0,
+    helpers
+  )
+  assert.deepEqual(item.knowledgePoints, ['线性表'])
+  assert.equal(item.knowledgePoint, '线性表')
+})
+
+test('buildReviewItem: singular question KP is used when list fields are empty', () => {
+  const item = buildReviewItem(
+    { id: 1, content: { text: 'Q' }, knowledge_point: '栈的基本概念' },
+    { knowledgePoints: [] },
+    {},
+    0,
+    helpers
+  )
+  assert.equal(item.knowledgePoint, '栈的基本概念')
+})
+
 test('normalizeReviewItem: normalizes from raw item', () => {
   const item = normalizeReviewItem(
     { questionId: 5, title: 'Question 5', status: 'correct', userAnswer: 'A', correctAnswer: 'A' },
@@ -78,4 +101,20 @@ test('normalizeReviewItem: falls back to index for questionId', () => {
 test('normalizeReviewItem: handles missing title', () => {
   const item = normalizeReviewItem({ questionId: 1 }, 0, helpers)
   assert.equal(item.title, '第 1 题')
+})
+
+test('normalizeReviewItem: empty KP list falls back to singular KP', () => {
+  const item = normalizeReviewItem({ questionId: 1, knowledge_points: [], knowledgePoint: '图的定义' }, 0, helpers)
+  assert.deepEqual(item.knowledgePoints, ['图的定义'])
+  assert.equal(item.knowledgePoint, '图的定义')
+})
+
+test('normalizeReviewItem: placeholder KP does not hide a valid legacy field', () => {
+  const item = normalizeReviewItem(
+    { questionId: 1, knowledge_points: [], knowledgePoint: '未标注知识点', knowledge_point_name: '图的定义' },
+    0,
+    helpers
+  )
+  assert.deepEqual(item.knowledgePoints, ['图的定义'])
+  assert.equal(item.knowledgePoint, '图的定义')
 })
