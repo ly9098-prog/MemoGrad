@@ -144,3 +144,37 @@ test('uses enriched cumulative results when older group question payloads are un
   assert.equal(payload.questions[0].stem, '来自第一组的结果快照')
   assert.equal(payload.questions[1].stem, '最后一组题目元数据')
 })
+
+test('does not let an empty KP list hide a populated legacy KP field', () => {
+  const payload = buildReviewResultPayload({
+    groupResults: [{ question_id: 31, question_version_id: 41, schedule_id: 51, wasSubmitted: true, isCorrect: true }],
+    groupQuestions: [{
+      question_id: 31,
+      question_version_id: 41,
+      schedule_id: 51,
+      content: { text: '题目' },
+      knowledge_points: [],
+      knowledgePoints: ['栈的基本概念'],
+    }],
+    now: 3,
+    random: 0.3,
+  })
+  assert.deepEqual(payload.questions[0].knowledge_points, ['栈的基本概念'])
+})
+
+test('ignores dirty and placeholder KP values when a legacy field is populated', () => {
+  const payload = buildReviewResultPayload({
+    groupResults: [{ question_id: 32, question_version_id: 42, schedule_id: 52, wasSubmitted: true, isCorrect: true }],
+    groupQuestions: [{
+      question_id: 32,
+      question_version_id: 42,
+      schedule_id: 52,
+      content: { text: '题目' },
+      knowledge_points: ['', '未标注知识点'],
+      knowledgePoints: ' 栈的基本概念 ',
+    }],
+    now: 3,
+    random: 0.3,
+  })
+  assert.deepEqual(payload.questions[0].knowledge_points, ['栈的基本概念'])
+})

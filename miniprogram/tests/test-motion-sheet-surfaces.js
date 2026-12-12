@@ -104,7 +104,6 @@ test('result review and AI teacher share a single reader surface', () => {
 
 test('paired drawer actions allow both native buttons to shrink inside the sheet', () => {
   const pairs = [
-    ['subpackages/formulas/library/index.wxss', 'fl-filter-footer'],
     ['subpackages/study/review-today/review-today.wxss', 'decision-actions'],
     ['subpackages/study/wrong-detail/wrong-detail.wxss', 'decision-actions'],
     ['subpackages/study/practice-result/result-reader.wxss', 'review-dialog-footer-ai'],
@@ -115,6 +114,15 @@ test('paired drawer actions allow both native buttons to shrink inside the sheet
     assert.match(rules.at(-1)[1], /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
       `${file}: ${selector} must cap both tracks to the available width`)
   }
+})
+
+test('formula filter actions cap native buttons with flex wrappers', () => {
+  const styles = read('subpackages/formulas/library/index.wxss')
+  const markup = read('subpackages/formulas/library/index.wxml')
+  assert.match(styles, /\.fl-filter-footer\s*\{[^}]*display:\s*flex;[^}]*width:\s*100%;[^}]*min-width:\s*0;/)
+  assert.match(styles, /\.fl-filter-action\s*\{[^}]*flex:\s*1 1 0;[^}]*min-width:\s*0;[^}]*max-width:\s*calc\(\(100% - 12px\) \/ 2\);/)
+  assert.equal((markup.match(/class="fl-filter-action"/g) || []).length, 2,
+    'both native buttons live inside a capped wrapper')
 })
 
 test('AI teacher actions keep visible gutters', () => {

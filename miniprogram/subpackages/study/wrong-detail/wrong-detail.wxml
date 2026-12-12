@@ -87,8 +87,15 @@
   </view>
   <view class="ask-reply" aria-live="polite" aria-busy="{{!!teacherLoadingAction}}">
     <view wx:if="{{teacherLoadingAction}}" class="ask-reply-loading"><view class="ai-action-loading-spinner" aria-hidden="true"></view><text>正在结合这道题梳理讲解…</text></view>
-    <view wx:elif="{{teacherErrorText}}" class="ask-reply-error"><text class="ask-error-title">讲解暂未完成</text><text user-select="true">{{teacherErrorText}}</text><button wx:if="{{teacherLastAction}}" class="ask-retry" data-action="{{teacherLastAction}}" data-inline="{{true}}" bindtap="run408TeacherAction" disabled="{{showSwitchMask || aiLoading || aiRegenerating || !aiAvailabilityEnabled}}" hover-class="ai-control-pressed">重新尝试</button></view>
-    <block wx:elif="{{teacherResult}}"><template is="ai-teacher-content" data="{{teacherResult, generatedNote: '内容由 AI 生成，仅供学习参考'}}" /><button wx:if="{{teacherResult.fromFallback && teacherLastAction}}" class="ask-retry" data-action="{{teacherLastAction}}" data-inline="{{true}}" bindtap="run408TeacherAction" disabled="{{showSwitchMask || aiLoading || aiRegenerating || !aiAvailabilityEnabled}}" hover-class="ai-control-pressed">重新尝试</button></block>
+    <view wx:elif="{{teacherErrorText}}" class="ask-reply-error" role="status">
+      <view class="ai-error-heading">
+        <image class="ai-error-icon" src="/assets/icons/wrong-detail/circle-question-mark.svg" mode="aspectFit" aria-hidden="true" />
+        <text class="ask-error-title">讲解暂未完成</text>
+      </view>
+      <text user-select="true" class="ask-error-message">{{teacherErrorText}}</text>
+      <button wx:if="{{teacherLastAction}}" class="ask-retry" data-action="{{teacherLastAction}}" data-inline="{{true}}" bindtap="run408TeacherAction" disabled="{{showSwitchMask || aiLoading || aiRegenerating || !aiAvailabilityEnabled}}" hover-class="ask-retry-pressed"><image class="ask-retry-icon" src="/assets/icons/wrong-detail/refresh-cw-light.svg" mode="aspectFit" aria-hidden="true" /><text>重新尝试</text></button>
+    </view>
+    <block wx:elif="{{teacherResult}}"><template is="ai-teacher-content" data="{{teacherResult, generatedNote: '内容由 AI 生成，仅供学习参考'}}" /><button wx:if="{{teacherResult.fromFallback && teacherLastAction}}" class="ask-retry" data-action="{{teacherLastAction}}" data-inline="{{true}}" bindtap="run408TeacherAction" disabled="{{showSwitchMask || aiLoading || aiRegenerating || !aiAvailabilityEnabled}}" hover-class="ask-retry-pressed"><image class="ask-retry-icon" src="/assets/icons/wrong-detail/refresh-cw-light.svg" mode="aspectFit" aria-hidden="true" /><text>重新尝试</text></button></block>
     <view wx:else class="ask-empty"><image src="/assets/icons/wrong-detail/message-square.svg" aria-hidden="true" /><text>选择一个方向，继续讲解</text></view>
   </view>
   <text wx:if="{{!aiAvailabilityEnabled}}" class="ai-service-unavailable" aria-live="polite">{{aiAvailabilityChecking ? '正在确认 AI 服务状态…' : (aiAvailabilityMessage || 'AI 服务暂时不可用，请稍后重试')}}</text>
