@@ -58,6 +58,32 @@ assert.doesNotMatch(numericInlineMath, /\$2\$|\\displaystyle \\tau\$\$/,
   'currency protection must not split a numeric inline formula')
 assert.match(content.normalizeMixedContent(String.raw`$2x$ 与 $2 + x$`), /\$\\displaystyle 2x\$/)
 assert.match(content.normalizeMixedContent(String.raw`$2x$ 与 $2 + x$`), /\$\\displaystyle 2 \+ x\$/)
+assert.equal(
+  content.normalizeMixedContent('$a, b$ and $x$'),
+  '$\\displaystyle a, b$ and $\\displaystyle x$',
+  'punctuation inside an inline formula must not desynchronize later delimiters',
+)
+assert.equal(
+  content.normalizeMixedContent('$a; b$ = $x$'),
+  '$\\displaystyle a; b$ = $\\displaystyle x$',
+)
+assert.equal(content.normalizeMixedContent('$5 + $10'), '$5 + $10',
+  'adjacent currency amounts around operators must stay prose')
+assert.equal(
+  content.normalizeMixedContent('Price $5, extra $10; formula $x$'),
+  'Price $5, extra $10; formula $\\displaystyle x$',
+  'ASCII currency prose and punctuation must not consume a later inline formula',
+)
+assert.equal(
+  content.normalizeMixedContent('Price $5 and $10; formula $x$'),
+  'Price $5 and $10; formula $\\displaystyle x$',
+  'currency connectors must stay prose instead of becoming math tokens',
+)
+assert.equal(
+  content.normalizeMixedContent('$5 + 2 + $x$'),
+  '$5 + 2 + $\\displaystyle x$',
+  'currency must not swallow a following inline formula',
+)
 const currencyWithInlineMath = content.normalizeMixedContent(
   '价格 $5，另付 $10；公式 $x$。',
 )
@@ -83,12 +109,24 @@ assert.doesNotMatch(csmaConditions, /\$2\$|\\displaystyle \\text\{为争用期/)
 const slashTerms = content.normalizeMixedContent('CSMA/CD 与 I/O、P/V、C/S、load/store')
 assert.equal(slashTerms, 'CSMA/CD 与 I/O、P/V、C/S、load/store',
   '408 protocol and operation names must stay prose instead of becoming fractions')
+assert.equal(content.normalizeMixedContent('HTTP/2 与 TLS/1.2'), 'HTTP/2 与 TLS/1.2')
 assert.equal(content.normalizeMixedContent('ASCII/多媒体'), 'ASCII/多媒体')
 assert.equal(content.normalizeMixedContent('由 0/1 决定'), '由 0/1 决定')
 const mathRatios = content.normalizeMixedContent('S/N 与 1/2 与 bit/s')
 for (const fraction of ['\\frac{S}{N}', '\\frac{1}{2}', '\\frac{bit}{s}']) {
   assert.ok(mathRatios.includes(fraction), 'mathematical ratios remain fractions: ' + fraction)
 }
+const derivativeProse = content.normalizeMixedContent(
+  '参数方程给出 x=x(t)、y=y(t) 时，可通过参数 t 消去变化率，得到 dy/dx 及更高阶导数。',
+)
+assert.ok(derivativeProse.includes('$\\displaystyle \\frac{dy}{dx}$'),
+  'standalone derivative notation must remain mathematical')
+const derivativeTerms = content.normalizeMixedContent('dy/dx 与 dx/dt')
+for (const fraction of ['\\frac{dy}{dx}', '\\frac{dx}{dt}']) {
+  assert.ok(derivativeTerms.includes(fraction), 'derivatives remain fractions: ' + fraction)
+}
+assert.equal(content.normalizeMixedContent('IPv4 /p 前缀'), 'IPv4 /p 前缀',
+  'CIDR prefix notation must not become a fraction')
 // Exercise component methods and observer invalidation without a WeChat runtime.
 const previousGetApp = global.getApp
 global.getApp = () => ({ getRecallFlip: () => require('../utils/recall-flip') })
