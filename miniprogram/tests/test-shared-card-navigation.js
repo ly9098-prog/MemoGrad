@@ -57,7 +57,7 @@ test('shared navigation captures geometry once, guards delayed measurement, and 
   assert.equal(navigations[2].animationDuration, 300)
 })
 
-test('shared transition reveals existing loading UI, has finite fallbacks, and cancels stale return geometry on resize', () => {
+test('shared transition reveals existing loading UI, has finite fallbacks, and cancels stale opening geometry on resize', () => {
   const timers = new Map()
   let serial = 0, definition
   load('components/shared-card-transition/index.js', {
@@ -76,59 +76,58 @@ test('shared transition reveals existing loading UI, has finite fallbacks, and c
   assert.equal(component._arrived, true)
   flush()
   assert.equal(component.data.visible, false, 'slow content reveals the original loading UI; no blank blocking surface')
-  let departed = 0, cancelled = 0
-  assert.equal(component.leave(() => departed++, () => cancelled++), true)
-  definition.pageLifetimes.resize.call(component)
-  flush()
-  assert.equal(departed, 0)
-  assert.equal(cancelled, 1, 'cancelled return releases the page navigation guard')
-  assert.equal(component.leave(() => departed++), false)
-  assert.equal(component.data.visible, false)
-
   component.start('card-2')
-  assert.equal(component.leave(() => departed++), true)
-  flush()
-  component.departed()
-  assert.equal(departed, 1, 'native completion and fallback cannot navigate twice')
+  definition.pageLifetimes.resize.call(component)
+  assert.equal(component.data.visible, false)
+  assert.equal(component.data.command.active, false)
+  assert.equal(timers.size, 0, 'resize cancels the pending opening surface')
   definition.lifetimes.detached.call(component)
   assert.equal(timers.size, 0)
 })
 
-test('native return animation remains available when there is no shared element', () => {
-  const api = load('utils/shared-card-navigation.js', {})
-  const values = []
-  api.back({}, value => values.push(value))
-  api.back({ selectComponent: () => ({ leave: callback => { callback(); return true } }) }, value => values.push(value))
-  assert.deepEqual(values, [false, true])
-})
-
-test('failed shared return cancels the completed surface and restores the reader', () => {
+test('reader returns directly without shrinking a reader-page surface first', () => {
   let definition
-  const timers = new Map()
-  let serial = 0, releases = 0, retry
-  load('components/shared-card-transition/index.js', {
-    require: () => ({ take: () => ({ title: '公式', rect: { left: 12, top: 80, width: 300, height: 160 } }) }),
-    Component: value => { definition = value },
-    wx: { getWindowInfo: () => ({ windowWidth: 390, windowHeight: 844 }) },
-    setTimeout: callback => { timers.set(++serial, callback); return serial },
-    clearTimeout: id => timers.delete(id),
+  let currentPages = [{}, {}]
+  const navigations = []
+  const reLaunches = []
+  let failNextNavigation = false
+  const wx = {
+    navigateBack(options) {
+      navigations.push(options)
+      if (failNextNavigation) options.fail()
+    },
+    reLaunch(options) { reLaunches.push(options) },
+  }
+  load('subpackages/formulas/reader/index.js', {
+    require: () => ({}), Page: value => { definition = value }, wx, console,
+    clearTimeout() {}, setTimeout: callback => { callback(); return 1 },
+    getCurrentPages: () => currentPages,
   })
-  const component = { ...definition.methods, data: { ...definition.data },
-    properties: { transitionKey: 'card-1' },
-    setData(patch) { Object.assign(this.data, patch) } }
-  definition.lifetimes.attached.call(component)
-  const api = load('utils/shared-card-navigation.js', {})
-  api.back({ selectComponent: () => component }, (morphed, onFailure) => {
-    assert.equal(morphed, true)
-    retry = onFailure
-  }, () => releases++)
-  component.departed()
-  assert.equal(component.data.visible, true)
-  assert.equal(typeof retry, 'function', 'navigation failure must have a surface rollback')
-  retry()
-  assert.equal(component.data.visible, false)
-  assert.equal(component.data.command.active, false)
-  assert.equal(timers.size, 0)
-  assert.equal(releases, 1, 'failure releases the navigation guard once')
-  assert.equal(component.leave(() => {}), false, 'failed geometry is discarded before a native retry')
+  let transitionReads = 0
+  const page = {
+    _navigatingBack: false,
+    _readerAlive: true,
+    selectComponent() {
+      transitionReads += 1
+      return { leave() { throw new Error('reader return must not run a pre-shrink animation') } }
+    },
+  }
+  definition.goBack.call(page)
+  definition.goBack.call(page)
+  assert.equal(navigations.length, 1, 'overlapping back taps navigate once')
+  assert.equal(Object.hasOwn(navigations[0], 'animationDuration'), false,
+    'return keeps the native page animation instead of a zero-duration morph')
+  assert.equal(transitionReads, 0, 'reader does not request the shared transition on return')
+  assert.equal(page._navigatingBack, true)
+
+  page._navigatingBack = false
+  failNextNavigation = true
+  definition.goBack.call(page)
+  assert.equal(page._navigatingBack, false, 'a rejected native return releases the guard')
+
+  currentPages = [{}]
+  wx.reLaunch = options => reLaunches.push(options)
+  page._navigatingBack = false
+  definition.goBack.call(page)
+  assert.equal(reLaunches.length, 1, 'direct entries still fall back to the library page')
 })
