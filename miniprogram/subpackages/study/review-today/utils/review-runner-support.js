@@ -30,11 +30,8 @@ return /刷新|已失效|已经提交|已标记掌握|复习记录不存在|版�
 function normalizeReviewQuestion(raw) {
 if (!raw || typeof raw !== 'object') return null
 var content = raw.content
-if (typeof content === 'string') {
-content = { text: content }
-} else if (!content || typeof content !== 'object') {
-content = { text: raw.stem || '' }
-}
+if (typeof content === 'string') content = { text: content }
+else if (!content || typeof content !== 'object') content = { text: raw.stem || '' }
 var opts = raw.options
 if (!opts || typeof opts !== 'object' || Array.isArray(opts)) {
 opts = {}
@@ -56,6 +53,9 @@ image_url: raw.image_url || null,
 interval: raw.interval || 0,
 repetitions: raw.repetitions || 0,
 ease_factor: raw.ease_factor || 2.5,
+knowledge_points: raw.knowledge_points, knowledgePoints: raw.knowledgePoints,
+knowledgePoint: raw.knowledgePoint, knowledge_point: raw.knowledge_point,
+knowledge_point_name: raw.knowledge_point_name,
 }
 }
 

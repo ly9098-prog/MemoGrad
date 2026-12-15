@@ -4,6 +4,7 @@ const {
   buildReviewResultPayload,
   buildReviewResultUrl,
 } = require('../subpackages/study/review-today/utils/review-result-payload-builder')
+const { normalizeReviewQuestion } = require('../subpackages/study/review-today/utils/review-runner-support')
 
 const groupQuestions = [
   { question_id: 11, question_version_id: 3, content: { text: '题目甲' }, options: { A: '1' }, question_type: 'single', knowledge_points: ['线性表'] },
@@ -177,4 +178,39 @@ test('ignores dirty and placeholder KP values when a legacy field is populated',
     random: 0.3,
   })
   assert.deepEqual(payload.questions[0].knowledge_points, ['栈的基本概念'])
+})
+
+test('keeps backend knowledge points through review-question normalization', () => {
+  const question = normalizeReviewQuestion({
+    question_id: 33,
+    question_version_id: 43,
+    schedule_id: 53,
+    content: { text: '题目' },
+    knowledge_points: ['操作系统'],
+  })
+  const payload = buildReviewResultPayload({
+    groupResults: [{ question_id: 33, question_version_id: 43, schedule_id: 53, wasSubmitted: true, isCorrect: true }],
+    groupQuestions: [question],
+    now: 4,
+    random: 0.4,
+  })
+  assert.deepEqual(payload.questions[0].knowledge_points, ['操作系统'])
+})
+
+test('keeps populated legacy KP fields through review-question normalization', () => {
+  const question = normalizeReviewQuestion({
+    question_id: 34,
+    question_version_id: 44,
+    schedule_id: 54,
+    content: { text: '题目' },
+    knowledge_points: [],
+    knowledge_point_name: '网络协议',
+  })
+  const payload = buildReviewResultPayload({
+    groupResults: [{ question_id: 34, question_version_id: 44, schedule_id: 54, wasSubmitted: true, isCorrect: true }],
+    groupQuestions: [question],
+    now: 5,
+    random: 0.5,
+  })
+  assert.deepEqual(payload.questions[0].knowledge_points, ['网络协议'])
 })
