@@ -49,6 +49,46 @@ for (const block of [fixture, grouped, ...preserved.slice(0, 4).map(prepare)]) {
     assert.doesNotMatch(katex.renderToString(latex, { throwOnError: true }), /katex-error/)
   }
 }
+const numericInlineMath = content.normalizeMixedContent(
+  String.raw`$\tau$ 为单程最大传播时延，$2\tau$ 为争用期（往返传播时延）。`,
+)
+assert.match(numericInlineMath, /\$\\displaystyle 2\\tau\$/,
+  'an inline formula beginning with a digit must survive currency protection')
+assert.doesNotMatch(numericInlineMath, /\$2\$|\\displaystyle \\tau\$\$/,
+  'currency protection must not split a numeric inline formula')
+assert.match(content.normalizeMixedContent(String.raw`$2x$ 与 $2 + x$`), /\$\\displaystyle 2x\$/)
+assert.match(content.normalizeMixedContent(String.raw`$2x$ 与 $2 + x$`), /\$\\displaystyle 2 \+ x\$/)
+const currencyWithInlineMath = content.normalizeMixedContent(
+  '价格 $5，另付 $10；公式 $x$。',
+)
+assert.match(currencyWithInlineMath, /价格\s+\$5，另付\s+\$10；公式/, 'real dollar amounts remain plain text')
+assert.doesNotMatch(currencyWithInlineMath, /\\displaystyle (?:5|10)\b/)
+assert.match(currencyWithInlineMath, /\$\\displaystyle x\$/)
+assert.equal(content.normalizeMixedContent('USD $5，RMB $10。'), 'USD $5，RMB $10。',
+  'named currency amounts remain verbatim')
+assert.doesNotMatch(
+  content.normalizeMixedContent('价格 $5 + 税费，公式 $x$。'),
+  /\\displaystyle 5|\\text\{/,
+  'currency followed by Chinese prose must not swallow the next inline formula',
+)
+const csmaConditions = content.normalizeStructuredContent(
+  String.raw`$\tau$ 为端到端单程最大传播时延，$2\tau$ 为争用期，$R$ 为链路比特率。现代全双工交换以太网无碰撞，不使用 CSMA/CD。`,
+  'conditions',
+)
+for (const latex of ['\\tau', '2\\tau', 'R']) {
+  assert.ok(csmaConditions.includes('$\\displaystyle ' + latex + '$'),
+    '408 prose keeps each inline formula intact: ' + latex)
+}
+assert.doesNotMatch(csmaConditions, /\$2\$|\\displaystyle \\text\{为争用期/)
+const slashTerms = content.normalizeMixedContent('CSMA/CD 与 I/O、P/V、C/S、load/store')
+assert.equal(slashTerms, 'CSMA/CD 与 I/O、P/V、C/S、load/store',
+  '408 protocol and operation names must stay prose instead of becoming fractions')
+assert.equal(content.normalizeMixedContent('ASCII/多媒体'), 'ASCII/多媒体')
+assert.equal(content.normalizeMixedContent('由 0/1 决定'), '由 0/1 决定')
+const mathRatios = content.normalizeMixedContent('S/N 与 1/2 与 bit/s')
+for (const fraction of ['\\frac{S}{N}', '\\frac{1}{2}', '\\frac{bit}{s}']) {
+  assert.ok(mathRatios.includes(fraction), 'mathematical ratios remain fractions: ' + fraction)
+}
 // Exercise component methods and observer invalidation without a WeChat runtime.
 const previousGetApp = global.getApp
 global.getApp = () => ({ getRecallFlip: () => require('../utils/recall-flip') })
