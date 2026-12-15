@@ -878,9 +878,13 @@ function isMathRun(value) {
   if (/^[A-Za-z]:[\\/]/.test(source)) return false
   if (/^(?:\.{0,2}\/|\/)[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)+$/.test(source)) return false
   if (/^\$\s*\d/.test(source) || /^(?:USD|RMB|CNY)\s*\$?\s*\d/i.test(source)) return false
-  if (/^(?:I\/O|P\/V|C\/S|R\/W)$/.test(source) || source === '0/1') return false
+  if (/^(?:I|P|C|R)\s*\/\s*(?:O|V|S|W)$/.test(source) || /^0\s*\/\s*1$/.test(source)) return false
+  if (/^(?:[A-Z]{2,}|[A-Z][A-Za-z]*\d+)(?:\s*\/\s*[A-Z0-9.-]+)+$/.test(source)) return false
+  if (/^IPv[46]\s*\/\s*[A-Za-z0-9]+$/i.test(source)) return false
+  if (/^d[A-Za-z0-9_]*\s*\/\s*d[A-Za-z0-9_]*$/.test(source)) return true
   if (/^(?:[A-Za-z][A-Za-z0-9_-]+\/)+[A-Za-z][A-Za-z0-9_-]+$/.test(source)) return false
   if (/^[A-Z]{2,}\/$/.test(source)) return false
+  if (/(?:^|[^\\])[=+\-*/^_<>]\s*$/.test(source)) return false
 
   // Any LaTeX control word is a strong math signal after URLs and filesystem
   // paths have already been protected above. A whitelist caused valid commands
@@ -948,46 +952,81 @@ function protectCurrencyTokens(source, store) {
 function isExplicitInlineMathSegment(value, nextChar) {
   var source = String(value == null ? '' : value).trim()
   if (!source) return false
+  // A dangling binary operator is not a complete math span. Rejecting these
+  // candidates prevents currency such as `$5 + $10` from consuming the next
+  // opening dollar sign as a closing delimiter.
+  if (/[=+\-*/^_<>≈≠≤≥→→∞∑√∛∜∂∫∏∈∉⇒∀±≡∝≺⋯ℝℤℕ]\s*$/.test(source)) return false
   if (/\\[A-Za-z]+/.test(source)) return true
   if (/[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/.test(source)) return false
-  if (/[=+\-*/^_<>≈≠≤≥→→∞∑√∛∜∂∫∏∈∉⇒∀±≡∝≺⋯ℝℤℕ]/.test(source)) return true
   if (/^[\d\s.,;:!?'"()[\]{}]+$/.test(source)) {
     return !/[A-Za-z0-9]/.test(String(nextChar == null ? '' : nextChar))
   }
-  if (/\s/.test(source)) {
-    return source.split(/\s+/).every(function (token) {
-      return /^(?:[A-Za-z]|\d*[A-Za-z]\d*|\d+(?:\.\d+)?|[A-Za-z]\([^()]*\))$/.test(token) ||
-        /^(?:sin|cos|tan|cot|sec|csc|ln|log|exp|lim|arcsin|arccos|arctan)$/.test(token)
+  if (/^[\d\s.]/.test(source) && /\s/.test(source)) {
+    var words = source.match(/[A-Za-z]+/g) || []
+    return words.every(function (word) {
+      return word.length === 1 ||
+        /^(?:sin|cos|tan|cot|sec|csc|ln|log|exp|lim|arcsin|arccos|arctan|arccot|det|sgn|d[xyzstuvr])$/i.test(word)
     })
   }
   return true
 }
 
-function protectExplicitMath(source, store) {
-  var pattern = /\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$\$[\s\S]*?\$\$|\$(?:\\.|[^$\\\n])+\$/g
+function storeExplicitMath(value, display, store) {
+  var normalized = normalizeMathRun(stripOuterMathDelimiters(value))
+  if (!normalized) return ''
+  var key = '\u0007MATH' + store.length + '\u0007'
+  store.push(serializeMathHtml(normalized, display))
+  return key
+}
+
+function protectDelimitedMath(source, store) {
+  var pattern = /\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$\$[\s\S]*?\$\$/g
+  return source.replace(pattern, function (match) {
+    var display = match.indexOf('\\[') === 0 || match.indexOf('$$') === 0
+    return storeExplicitMath(match, display, store)
+  })
+}
+
+function isEscapedAt(source, index) {
+  var slashCount = 0
+  for (var i = index - 1; i >= 0 && source.charAt(i) === '\\'; i--) slashCount += 1
+  return slashCount % 2 === 1
+}
+
+function protectSingleDollarMath(source, store) {
   var result = ''
   var cursor = 0
-  var match
-  while ((match = pattern.exec(source))) {
-    var isSingleDollar = match[0].charAt(0) === '$' && match[0].charAt(1) !== '$'
-    if (isSingleDollar && !isExplicitInlineMathSegment(
-      match[0].slice(1, -1),
-      source.charAt(pattern.lastIndex),
-    )) {
-      pattern.lastIndex = match.index + 1
+  var index = 0
+  while (index < source.length) {
+    if (source.charAt(index) !== '$' || isEscapedAt(source, index)) {
+      index += 1
       continue
     }
-    var inner = match[0]
-    var display = false
-    if (match[0].indexOf('\\[') === 0 || match[0].indexOf('$$') === 0) display = true
-    inner = normalizeMathRun(stripOuterMathDelimiters(match[0]))
-    var normalized = serializeMathHtml(inner, display)
-    var key = '\u0007MATH' + store.length + '\u0007'
-    store.push(normalized)
-    result += source.slice(cursor, match.index) + key
-    cursor = pattern.lastIndex
+    var close = index + 1
+    while (close < source.length &&
+           source.charAt(close) !== '\n' &&
+           source.charAt(close) !== '\r' &&
+           !(source.charAt(close) === '$' && !isEscapedAt(source, close))) {
+      close += 1
+    }
+    if (close >= source.length || source.charAt(close) !== '$') {
+      index += 1
+      continue
+    }
+    var inner = source.slice(index + 1, close)
+    if (!isExplicitInlineMathSegment(inner, source.charAt(close + 1))) {
+      index += 1
+      continue
+    }
+    result += source.slice(cursor, index) + storeExplicitMath('$' + inner + '$', false, store)
+    cursor = close + 1
+    index = close + 1
   }
   return result + source.slice(cursor)
+}
+
+function protectExplicitMath(source, store) {
+  return protectSingleDollarMath(protectDelimitedMath(source, store), store)
 }
 
 function extractStandaloneStructuredMath(source) {
