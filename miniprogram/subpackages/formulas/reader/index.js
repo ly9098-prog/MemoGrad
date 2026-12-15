@@ -2,7 +2,6 @@ const api = require('../../../utils/api')
 const auth = require('../../../utils/auth')
 const storage = require('../../../utils/storage')
 const readerState = require('../utils/formula-reader-state')
-const sharedCard = require('../../../utils/shared-card-navigation')
 const { resolveGraphImageUrl, resolveGraphThumbnailUrl } = require('../utils/formula-graph')
 const { parseServerUtc, getChinaWallParts } = require('../../../utils/china-time')
 
@@ -234,7 +233,7 @@ Page({
     const fail = () => {
       if (this._readerAlive) this._navigatingBack = false
     }
-    if (pages.length > 1) sharedCard.back(this, (morphed, restore) => wx.navigateBack({ fail: restore, ...(morphed ? { animationDuration: 0 } : {}) }), fail)
+    if (pages.length > 1) wx.navigateBack({ fail })
     else wx.reLaunch({ url: '/subpackages/formulas/library/index', fail })
   },
 

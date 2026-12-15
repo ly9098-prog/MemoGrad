@@ -35,15 +35,4 @@ function open(page, event, url, title, isCurrent = () => true) {
   wx.createSelectorQuery().in(page).select('#' + id).boundingClientRect(navigate).exec()
 }
 
-function back(page, navigate, cancelled) {
-  const transition = typeof page.selectComponent === 'function' && page.selectComponent('#readerSharedTransition')
-  const restore = () => {
-    // (2) A rejected native return must not leave the completed surface visible.
-    if (transition) transition.cancel()
-    if (cancelled) cancelled()
-  }
-  if (transition && transition.leave(() => navigate(true, restore), cancelled)) return
-  navigate(false, cancelled)
-}
-
-module.exports = { open, take, back }
+module.exports = { open, take }

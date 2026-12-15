@@ -19,7 +19,7 @@ function sync(model, old, owner) {
   s.title = owner.selectComponent('.shared-title');
   if (!s.scene || !s.surface) return;
   s.scene.setStyle({ opacity: 1 });
-  if (s.p === undefined || !old || !old.active) { s.p = model.close ? 1 : 0; s.v = 0; }
+  if (s.p === undefined || !old || !old.active) { s.p = 0; s.v = 0; }
   var last = now(), elapsed = 0;
   paint(s);
   function step() {
@@ -30,12 +30,12 @@ function sync(model, old, owner) {
       s.scene.setStyle({ opacity: 1 - P.clamp(elapsed / 0.12, 0, 1) });
       if (elapsed >= 0.12) return owner.callMethod('revealed', {});
     } else {
-      var target = model.close ? 0 : 1;
+      var target = 1;
       var result = P.spring(s.p, s.v, target, dt, 460, 43);
       s.p = result.x; s.v = result.v;
       if (elapsed >= 0.5 || (Math.abs(s.p - target) < 0.001 && Math.abs(s.v) < 0.01)) {
         s.p = target; paint(s);
-        owner.callMethod(model.close ? 'departed' : 'arrived', {});
+        owner.callMethod('arrived', {});
         return;
       }
       paint(s);
