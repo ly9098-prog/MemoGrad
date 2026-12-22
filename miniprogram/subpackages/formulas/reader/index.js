@@ -77,6 +77,7 @@ Page({
     formulaId: null,
     sequenceIds: [],
     sequenceIndex: 0,
+    sequencePosition: 1,
     sequenceHasPrev: false,
     sequenceHasNext: false,
     canGoPrev: false,
@@ -187,8 +188,7 @@ Page({
     const status = Number(info.statusBarHeight || 20)
     const navHeight = status + Number(menu && menu.height || 32) + Math.max(4, Number(menu && menu.top || status + 6) - status) * 2
     const bottomInset = Math.max(0, Number(info.screenHeight || height) - Number(info.safeArea && info.safeArea.bottom || info.screenHeight || height))
-    // Navigation floats over the footer; only the safe area and outer gap
-    // reduce the stable stage. Its visibility never changes card geometry.
+    // The paging controls share the 44px metadata row above the card.
     const footerHeight = bottomInset + 12
     this._readerLayout = { height, footerHeight }
     this._readerLayoutMeasured = false
@@ -240,7 +240,9 @@ Page({
   syncNavigationState() {
     const { isRandom, currentIndex, sequenceIndex } = this.data
     const sequenceIds = Array.isArray(this.data.sequenceIds) ? this.data.sequenceIds : []
+    const { firstPage = 1, pageSize = 0 } = this._sequenceContext || {}
     this.setData({
+      sequencePosition: (firstPage - 1) * pageSize + sequenceIndex + 1,
       canGoPrev: isRandom ? currentIndex > 0 : sequenceIds.length > 0 && (sequenceIndex > 0 || this.data.sequenceHasPrev),
       canGoNext: isRandom ? true : sequenceIds.length > 0 && (sequenceIndex < sequenceIds.length - 1 || this.data.sequenceHasNext),
     })

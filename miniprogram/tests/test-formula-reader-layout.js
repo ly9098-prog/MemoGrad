@@ -563,6 +563,14 @@ if (process.argv[2]) {
     sequenceIds: [1, 2, 3], sequenceIndex: 0, canGoPrev: false, canGoNext: true })
   assert.equal(byClass(swipeReader, 'fr-nav-capsule').length, 0,
     'native reader template contains no floating switching capsule')
+  const [previous, next] = byClass(swipeReader, 'fr-step')
+  assert.equal(previous.attr.bindtap, 'goPrev')
+  assert.equal(previous.attr.disabled, true)
+  assert.equal(next.attr.bindtap, 'goNext')
+  assert.equal(next.attr.disabled, false)
+  const busyReader = renderReader({ ...readerDefinition.data, loading: false, currentCard: fixtureData.card,
+    isRandom: true, recitationMode: true, canGoPrev: true, canGoNext: true, loadingNext: true })
+  assert.deepEqual(byClass(busyReader, 'fr-step').map(step => step.attr.disabled), [true, true])
 
   for (const recitationMode of [false, true]) {
     const readerTree = renderReader({ ...readerDefinition.data, loading: false, currentCard: fixtureData.card, recitationMode, recitationHeight: 600 })

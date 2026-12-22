@@ -22,49 +22,116 @@
   box-sizing: border-box;
   min-width: 0;
   padding: 32rpx;
-  border: 1rpx solid #D8EEE6;
-  border-radius: 28rpx;
+  border: 1rpx solid #D9EAE2;
+  border-radius: 36rpx;
   background: #FFFFFF;
+  box-shadow: 0 12rpx 34rpx rgba(20, 84, 66, .065);
 }
-.fc-flip-front { background: #F5F9F6; }
+.fc-flip-front {
+  overflow: hidden;
+  border-color: #1D6654;
+  background-color: #104737;
+  background-image: linear-gradient(90deg, rgba(255,255,255,.028) 1px, transparent 1px),
+    linear-gradient(rgba(255,255,255,.028) 1px, transparent 1px),
+    radial-gradient(ellipse at 86% 0%, #277961, transparent 72%),
+    linear-gradient(135deg, #155C4C, #0E4036);
+  background-size: 44rpx 44rpx, 44rpx 44rpx, cover, cover;
+  color: #FFFFFF;
+}
+.fc-wave {
+  position: absolute;
+  bottom: 16%;
+  left: -15%;
+  width: 130%;
+  height: 24%;
+  pointer-events: none;
+  transform: rotate(-9deg);
+}
+.fc-wave::before, .fc-wave::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-radial-gradient(ellipse 46% 88% at 28% -8%, transparent 0, transparent 6rpx, rgba(142, 247, 211, .38) 7rpx, transparent 8rpx);
+  mask-image: radial-gradient(ellipse 65% 50% at 28% 66%, #000, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse 65% 50% at 28% 66%, #000, transparent 78%);
+}
+.fc-wave::after { transform: rotate(180deg); }
+.fc-question-heading, .fc-answer-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 16rpx;
+}
+.fc-question-heading { position: relative; }
+.fc-ribbon {
+  position: absolute;
+  top: -34rpx;
+  right: 12rpx;
+  width: 42rpx;
+  height: 56rpx;
+  background: linear-gradient(100deg, #FFDE93, #FFC25A);
+}
+.fc-ribbon::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  border-left: 21rpx solid #FFDB8C;
+  border-right: 21rpx solid #FFC158;
+  border-bottom: 14rpx solid transparent;
+}
+.fc-face-label { font-size: max(26rpx, 13px); line-height: 1.5; font-weight: 600; }
+.fc-question-heading .fc-face-label { color: #AFECD4; }
+.fc-answer-heading { margin-bottom: 24rpx; color: #16644D; }
+.fc-scroll-note { color: #557368; font-size: max(23rpx, 12px); }
 .fc-flip-front-scroll, .fc-flip-back-scroll { flex: 1; height: 0; min-height: 0; width: 100%; }
-.fc-flip-front-scroll { margin-bottom: 24rpx; }
-.fc-recall-question { min-height: 100%; display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; padding: 16rpx 0; }
-.fc-answer-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16rpx; margin-bottom: 24rpx; }
-.fc-face-label, .fc-scroll-note { color: #507568; font-size: 24rpx; line-height: 1.5; }
-.fc-scroll-note { flex-shrink: 0; }
-.fc-recall-prompt { display: block; flex-shrink: 0; margin-bottom: 16rpx; color: #507568; font-size: max(26rpx, 13px); line-height: 1.8; text-align: center; }
+.fc-flip-front-scroll { position: relative; margin-bottom: 24rpx; }
+.fc-recall-question {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 28rpx 0;
+}
+.fc-recall-prompt {
+  display: block;
+  position: relative;
+  flex-shrink: 0;
+  margin-bottom: 24rpx;
+  color: #D0EFE3;
+  font-size: max(26rpx, 13px);
+  line-height: 1.5;
+  text-align: center;
+}
 .fc-flip-action {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 14rpx;
   flex-shrink: 0;
   box-sizing: border-box;
   align-self: center;
-  width: auto;
-  min-width: 128px;
-  max-width: 100%;
+  width: 100%;
   min-height: 44px;
   margin: 0;
-  padding: 12rpx 32rpx;
+  padding: 24rpx 32rpx;
   border: 0;
-  border-radius: 16rpx;
-  background: #3A6F5B;
-  color: #FFFFFF;
-  font-size: max(28rpx, 14px);
-  font-weight: 500;
+  border-radius: 24rpx;
+  background: #A2F1CB;
+  color: #103F36;
+  font-size: max(30rpx, 15px);
+  font-weight: 600;
   line-height: 1.5;
 }
+.fc-flip-icon { width: 20px; height: 20px; }
 .fc-flip-action::after { border: 0; }
-@media (max-width: 360px) {
-  .fc-flip-action { min-width: 112px; }
-}
 .fc-flip-return { margin-top: 20rpx; background: #EAF9F4; color: #315D49; }
 .fc-control-pressed { opacity: .72; }
 .fc-flip-action:focus-visible, .fc-expand-button:focus-visible { outline: 2px solid #3A6F5B; outline-offset: 2px; }
 
-.fc-header { padding-bottom: 24rpx; border-bottom: 1rpx solid #D8EEE6; }
-.fc-title { display: block; color: #23483C; font-size: 36rpx; line-height: 1.55; font-weight: 500; }
+.fc-header { padding: 4rpx 0 30rpx; border-bottom: 1rpx solid #D8EEE6; }
+.fc-title { display: block; color: #143F35; font-size: 40rpx; line-height: 1.45; font-weight: 600; }
 .fc-title-rich, .fc-block-label-rich {
   min-width: 0;
   width: 100%;
@@ -84,12 +151,13 @@
   white-space: nowrap;
 }
 .fc-flip-front .fc-header { padding: 0; border: 0; }
-.fc-flip-front .fc-title { font-size: 38rpx; text-align: center; }
+.fc-flip-front .fc-title { color: #FFFFFF; font-size: 48rpx; line-height: 1.55; text-align: center; }
+.fc-flip-front .fc-tag { color: #E5FFF3; background: rgba(235, 255, 247, .13); }
+.fc-recall-question.is-long-question .fc-title { font-size: 36rpx; text-align: left; }
 .fc-flip-front .fc-tags { justify-content: center; }
-.fc-recall-question.is-long-question .fc-title { text-align: left; }
 .fc-recall-question.is-long-question .fc-tags { justify-content: flex-start; }
 .fc-tags { display: flex; flex-wrap: wrap; gap: 8rpx; margin-top: 20rpx; }
-.fc-tag { box-sizing: border-box; min-width: 0; max-width: 100%; padding: 4rpx 12rpx; border-radius: 8rpx; font-size: 24rpx; line-height: 1.5; font-weight: 400; word-break: break-all; }
+.fc-tag { box-sizing: border-box; min-width: 0; max-width: 100%; padding: 4rpx 12rpx; border-radius: 8rpx; font-size: 24rpx; line-height: 1.5; font-weight: 400; word-break: break-all; background: #EBF6F1; color: #366C5A; }
 .fc-tag-study, .fc-tag-basic { background: #EAF9F4; color: #3A6F5B; }
 .fc-tag-high_frequency { background: #FFF0D8; color: #7A521E; }
 .fc-tag-error_prone { background: #F8E4DF; color: #923F36; }
@@ -97,21 +165,46 @@
 
 /* Formula groups and prose share the card, separated by type and spacing. */
 .fc-formula-section { padding-top: 28rpx; }
-.fc-section-title { display: block; color: #23483C; font-size: 28rpx; line-height: 1.5; font-weight: 600; }
+.fc-section-title {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  color: #155B49;
+  font-size: max(29rpx, 15px);
+  line-height: 1.5;
+  font-weight: 600;
+}
+.fc-section-title::before {
+  content: '';
+  width: 6rpx;
+  height: 1em;
+  border-radius: 4rpx;
+  background: #25AB82;
+}
 .fc-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16rpx; margin-bottom: 20rpx; }
 .fc-formula-block { padding: 24rpx 0; }
 .fc-formula-block + .fc-formula-block { border-top: 1rpx solid #D8EEE6; }
 .fc-block-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx; min-height: 44rpx; margin-bottom: 12rpx; }
 .fc-block-label { display: block; min-width: 0; flex: 1; color: #3A6F5B; font-size: 26rpx; font-weight: 500; line-height: 1.65; }
-.fc-expand-button { display: flex; align-items: center; flex-shrink: 0; min-height: 44px; margin: -20rpx -12rpx -20rpx 0; padding: 0 12rpx; color: #3A6F5B; font-size: 22rpx; font-weight: 500; line-height: 1.4; }
+.fc-expand-icon { width: 14px; height: 14px; margin-right: 8rpx; }
+.fc-expand-button { display: flex; align-items: center; flex-shrink: 0; min-height: 44px; margin: -20rpx -12rpx -20rpx auto; padding: 0 12rpx; color: #3A6F5B; font-size: max(23rpx, 12px); font-weight: 500; line-height: 1.4; }
 .fc-block-note { display: block; margin: 8rpx 0 0; color: #507568; font-size: 26rpx; line-height: 1.8; }
 .fc-formula-rich { display: inline-block; width: auto; max-width: none; color: #23483C; white-space: nowrap; vertical-align: middle; line-height: 1.2; }
 .fc-formula-rich .katex { display: inline-block; width: auto; max-width: none; white-space: nowrap; }
 .fc-formula-rich .katex-html, .fc-formula-rich .base { white-space: nowrap; }
 .fc-reading-section, .fc-graph-section { margin-top: 28rpx; padding-top: 28rpx; border-top: 1rpx solid #D8EEE6; min-width: 0; max-width: 100%; box-sizing: border-box; }
 .fc-reading-section, .fc-example-detail { overflow: hidden; }
+.fc-header + .fc-reading-section, .fc-header + .fc-graph-section { margin-top: 0; border-top: 0; }
 .fc-reading-section > .fc-section-title { margin-bottom: 16rpx; }
+.fc-error-section, .fc-header + .fc-error-section {
+  margin-top: 28rpx;
+  padding: 24rpx;
+  border: none;
+  border-radius: 20rpx;
+  background: #FFF4EC;
+}
 .fc-error-section > .fc-section-title { color: #923F36; }
+.fc-error-section > .fc-section-title::before { background: #DF835A; }
 .fc-rich-text { display: block; min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; color: #23483C; font-size: 30rpx; line-height: 1.8; white-space: normal; word-break: normal; overflow-wrap: anywhere; }
 .fc-rich-text .katex { display: inline-block; width: auto; max-width: none; font-size: 1.12em; line-height: 1.22; vertical-align: middle; white-space: nowrap; }
 .fc-rich-text .katex-html, .fc-rich-text .base { white-space: nowrap; }
@@ -199,6 +292,11 @@
   color: #3A6F5B;
 }
 .fc-close-icon { width: 20px; height: 20px; }
+.fc-formula-list {
+  background: #F1F9F6;
+  border-radius: 18rpx;
+  padding: 6rpx 0;
+}
 .fc-formula-list,
 .fc-formula-row { min-width: 0; width: 100%; box-sizing: border-box; }
 .fc-formula-row + .fc-formula-row {
@@ -241,10 +339,21 @@
 
 @media (max-width: 360px) {
   .formula-card-wrap, .fc-rich-text { font-size: 34rpx; }
-  .fc-title, .fc-flip-front .fc-title { font-size: 40rpx; }
+  .fc-title { font-size: 42rpx; }
   .fc-tag, .fc-face-label, .fc-scroll-note, .fc-flip-action { font-size: max(28rpx, 14px); }
   .fc-reading-line .fc-formula-rich { font-size: 34rpx; }
   .fc-expanded-content .fc-reading-line .fc-formula-rich { font-size: 38rpx; }
+}
+@media (max-height: 480px) {
+  .fc-flip-face.recall-face { padding-top: 12px; padding-bottom: 12px; }
+  .fc-flip-front-scroll, .fc-answer-heading { margin-bottom: 6px; }
+  .fc-recall-question { padding: 6px 0; }
+  .fc-flip-front .fc-recall-prompt, .fc-wave, .fc-ribbon { display: none; }
+  .fc-flip-action { padding: 8px; font-size: 15px; }
+  .fc-face-label, .fc-scroll-note, .fc-tag { font-size: 13px; }
+  .fc-flip-front .fc-title, .fc-recall-question.is-long-question .fc-title, .fc-title { font-size: 20px; }
+  .fc-tags { margin-top: 8px; }
+  .fc-flip-return { margin-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fc-flip-stage.is-recite, .fc-flip-face {
