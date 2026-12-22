@@ -135,7 +135,7 @@ test('a blocked login highlights the consent control until the user checks it', 
   assert.equal(page.data.agreed, true)
 })
 
-test('login sail motion follows visibility without starting authentication or navigation', () => {
+test('login background motion follows visibility without starting authentication or navigation', () => {
   const harness = fixture(undefined, { values: { token: '' }, agreed: false })
   assert.equal(harness.page.data.sceneMotionActive, false)
   harness.page.onShow()
