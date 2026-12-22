@@ -1,7 +1,7 @@
 import type { DashboardDailyPoint } from "@/lib/api/types";
 import { buildSkylineModel, type SkylineCell, type SkylineModel } from "@/lib/skyline";
 
-export type ActivityMetric = "questions_new" | "imports_new";
+export type ActivityMetric = "practice_answers" | "practice_users";
 export type ActivityCell = SkylineCell;
 export type ActivityModel = SkylineModel;
 

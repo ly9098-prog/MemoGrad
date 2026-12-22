@@ -630,6 +630,9 @@ export type DashboardOverview = {
 
 export type DashboardDailyPoint = {
   date: string;
+  practice_users: number;
+  practice_answers: number;
+  practice_correct: number;
   users_new: number;
   questions_new: number;
   imports_new: number;

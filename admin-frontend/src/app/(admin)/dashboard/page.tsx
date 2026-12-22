@@ -156,7 +156,7 @@ export default function DashboardPage() {
         <header className="border-b border-border pb-5">
           <h1 className="text-[30px] font-semibold leading-[1.12] tracking-[-0.04em] text-foreground">工作台</h1>
           <p className="mt-2 max-w-2xl text-[13px] leading-6 text-muted-foreground">
-            聚合用户、题库、审核、导入、AI 与系统状态的实时运营视图。
+            查看刷题活动、用户增长、运营待办与系统状态。
           </p>
         </header>
         <ManagementPanel

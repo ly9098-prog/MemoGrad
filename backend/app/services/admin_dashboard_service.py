@@ -2,15 +2,17 @@ import asyncio
 from datetime import date, datetime, timedelta
 from uuid import uuid4
 
-from sqlalchemy import Date, cast, func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import cache
 from app.core.time_utils import shanghai_date_utc_range, shanghai_today
 from app.models.admin import AuditLog, Subject
+from app.models.practice_record import PracticeRecord
 from app.models.question import Question
 from app.models.question_import import QuestionImport
 from app.models.user import User
+from app.services.learning_time_projection import china_date_expr, coerce_date
 
 
 def _day_bounds(day: date) -> tuple[datetime, datetime]:
@@ -82,7 +84,7 @@ async def compute_dashboard_overview(db: AsyncSession) -> dict:
 
 
 async def get_dashboard_overview(db: AsyncSession) -> dict:
-    key = "admin:dashboard:overview"
+    key = f"admin:dashboard:overview:{shanghai_today().isoformat()}"
     cached_data = await cache.get(key)
     if cached_data is not None:
         return cached_data
@@ -110,10 +112,9 @@ async def get_dashboard_daily(
 ) -> list[dict]:
     start, end = _normalize_daily_range(created_from, created_to)
 
-    # admin:stats:daily:{from}:{to} — short-range windows are cache-friendly;
-    # long custom ranges share the same TTL + jitter to avoid stampedes.
-    if (end - start).days <= 31:
-        stats_key = f"admin:stats:daily:{start.isoformat()}:{end.isoformat()}"
+    # Cache the annual dashboard window too. Older cached rows lack practice counts.
+    if (end - start).days <= 31 or (end - start).days == 364:
+        stats_key = f"admin:stats:daily:v2:{start.isoformat()}:{end.isoformat()}"
         try:
             cached_daily = await cache.get(stats_key)
         except Exception:
@@ -144,38 +145,53 @@ async def _compute_dashboard_daily(
     db: AsyncSession, start: date, end: date
 ) -> list[dict]:
     start_dt = shanghai_date_utc_range(start)[0]
-    end_dt = shanghai_date_utc_range(end + timedelta(days=1))[0]
-
-    bind = await db.connection()
+    end_dt = shanghai_date_utc_range(end)[1]
 
     async def grouped(model):
-        if bind.sync_connection.dialect.name == "sqlite":
-            bucket = func.date(model.created_at, "+8 hours")
-        else:
-            bucket = cast(model.created_at + text("INTERVAL '8 hours'"), Date)
+        bucket = await china_date_expr(db, model.created_at)
         result = await db.execute(
             select(bucket, func.count())
             .where(model.created_at >= start_dt, model.created_at < end_dt)
             .group_by(bucket)
         )
-        return {
-            date.fromisoformat(row[0]) if isinstance(row[0], str) else row[0]: int(
-                row[1]
-            )
-            for row in result.all()
-        }
+        return {coerce_date(day): count for day, count in result.all()}
 
     users = await grouped(User)
     questions = await grouped(Question)
     imports = await grouped(QuestionImport)
     audits = await grouped(AuditLog)
 
+    # Count answers, not sessions. One learner may contribute on multiple days.
+    answer_day = await china_date_expr(db, PracticeRecord.answered_at)
+    result = await db.execute(
+        select(
+            answer_day,
+            func.count(PracticeRecord.user_id.distinct()),
+            func.count(),
+            func.count().filter(PracticeRecord.is_correct.is_(True)),
+        )
+        .where(
+            PracticeRecord.answered_at >= start_dt,
+            PracticeRecord.answered_at < end_dt,
+            PracticeRecord.question_id.is_not(None),
+        )
+        .group_by(answer_day)
+    )
+    practice = {
+        coerce_date(day): (learners, answers, correct)
+        for day, learners, answers, correct in result.all()
+    }
+
     items = []
     current = start
     while current <= end:
+        learners, answers, correct = practice.get(current, (0, 0, 0))
         items.append(
             {
                 "date": current,
+                "practice_users": learners,
+                "practice_answers": answers,
+                "practice_correct": correct,
                 "users_new": users.get(current, 0),
                 "questions_new": questions.get(current, 0),
                 "imports_new": imports.get(current, 0),

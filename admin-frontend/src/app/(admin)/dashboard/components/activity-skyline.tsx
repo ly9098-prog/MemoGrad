@@ -20,28 +20,37 @@ function subscribePointer(callback: () => void) {
 }
 
 export function ActivitySkyline({
-  data, from, to, loading, error,
+  data, today, from, to, loading, error,
 }: {
   data?: DashboardDailyPoint[];
+  today?: DashboardDailyPoint;
   from: string;
   to: string;
   loading: boolean;
   error?: boolean;
 }) {
-  const [metric, setMetric] = useState<ActivityMetric>("questions_new");
+  const [metric, setMetric] = useState<ActivityMetric>("practice_answers");
   const [view, setView] = useState<View>("3d");
   const [activeDate, setActiveDate] = useState<string | null>(null);
   const [recordDate, setRecordDate] = useState<string | null>(null);
   const [recordsExpanded, setRecordsExpanded] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   const finePointer = useSyncExternalStore(subscribePointer, () => window.matchMedia(POINTER_QUERY).matches, () => false);
-  const model = useMemo(() => buildActivityModel(data ?? [], from, to, metric), [data, from, to, metric]);
+  const model = useMemo(() => {
+    // Reuse the short window's current day when the annual cache is older.
+    const rows = today && data ? data.map((row) => row.date === today.date ? today : row) : data;
+    return buildActivityModel(rows ?? [], from, to, metric);
+  }, [data, today, from, to, metric]);
   const recordsExpandedRef = useRef(false);
   const tableRef = useRef<HTMLDivElement>(null);
   const pinnedDateRef = useRef<string | null>(null);
   const selected = model.cells.find((cell) => cell.inRange && cell.date === activeDate);
-  const unit = metric === "questions_new" ? "题" : "批次";
+  const answers = metric === "practice_answers";
+  const unit = answers ? "题" : "人";
+  const label = answers ? "答题量" : "刷题人数";
   const hasData = model.coveredDays > 0;
+  const summary = answers || !hasData ? model.total : model.total / model.coveredDays;
+  const formatted = hasData ? summary.toLocaleString("zh-CN", { maximumFractionDigits: 1 }) : "--";
 
   const revealRecord = useCallback((date: string) => {
     if (!recordsExpandedRef.current) return;
@@ -80,28 +89,29 @@ export function ActivitySkyline({
   return (
     <section className={styles.activityPanel} aria-labelledby="dashboard-activity-title">
       <header className={styles.panelHeader}>
-        <div><h2 id="dashboard-activity-title">题库生长轨迹</h2><p className={styles.panelSubtitle}>近一年 · 每一格是一天，每一次新增都留下刻度</p></div>
+        <div><h2 id="dashboard-activity-title">年度刷题活动</h2><p className={styles.panelSubtitle}>近 365 天</p></div>
         <div className={styles.segmented} role="group" aria-label="活动图视角">
-          <button type="button" aria-pressed={view === "2d"} onClick={() => setView("2d")} aria-label="切换为 2D 热力图"><Grid2X2 size={14} />2D</button>
-          <button type="button" aria-pressed={view === "3d"} onClick={() => setView("3d")} aria-label="切换为 3D 活动图"><Box size={14} />3D</button>
+          <button type="button" aria-pressed={view === "2d"} onClick={() => setView("2d")} aria-label="切换为 2D 热力图"><Grid2X2 size={16} />2D</button>
+          <button type="button" aria-pressed={view === "3d"} onClick={() => setView("3d")} aria-label="切换为 3D 活动图"><Box size={16} />3D</button>
         </div>
       </header>
       <div className={styles.activityTopline}>
         <div className={styles.activityTotal}>
-          <strong aria-label={hasData ? model.total.toLocaleString("zh-CN") : "--"}>
-            {hasData ? <AnimatedDigits value={model.total.toLocaleString("zh-CN")} metricKey={`activity:${metric}`} /> : "--"}
-          </strong><span>{unit}新增</span>
+          <span>{answers ? "累计答题" : "日均刷题"}</span>
+          <strong aria-label={formatted}>
+            {hasData ? <AnimatedDigits value={formatted} metricKey={`activity:${metric}`} /> : "--"}
+          </strong><span>{unit}</span>
         </div>
         <div className={styles.textSwitch} role="group" aria-label="活动统计内容">
-          <button type="button" aria-pressed={metric === "questions_new"} onClick={() => setMetric("questions_new")}>新增题目</button>
-          <button type="button" aria-pressed={metric === "imports_new"} onClick={() => setMetric("imports_new")}>导入批次</button>
+          <button type="button" aria-pressed={metric === "practice_answers"} onClick={() => setMetric("practice_answers")}>答题量</button>
+          <button type="button" aria-pressed={metric === "practice_users"} onClick={() => setMetric("practice_users")}>刷题人数</button>
         </div>
       </div>
       {loading && !hasData ? <div className={styles.activityState} role="status">正在读取年度活动记录</div> : !hasData ? (
-        <div className={styles.activityState} role={error ? "alert" : "status"}>{error ? "活动记录加载失败，请刷新重试" : "暂无活动记录，新增题目后可在这里查看"}</div>
+        <div className={styles.activityState} role={error ? "alert" : "status"}>{error ? "活动记录加载失败，请刷新重试" : "暂无刷题记录"}</div>
       ) : (
         <>
-          <div className={styles.activityRange}><span>{from} — {to}</span><span>按上海自然日统计</span></div>
+          <div className={styles.activityRange}><span>{from} — {to}</span><span>{answers ? "按提交次数统计" : "同一用户每天只计一次"}</span></div>
           <div className={styles.skylineStage} data-view={view}>
             <SkylineCanvas
               cells={model.cells}
@@ -114,7 +124,7 @@ export function ActivitySkyline({
               onClear={clearSelection}
               resetSignal={resetSignal}
               className={styles.skylineCanvas}
-              ariaLabel={`近一年${metric === "questions_new" ? "新增题目" : "导入批次"}，${model.coveredDays}天记录。方向键逐日查看，Home 和 End 跳到首尾日期，点按选择日期后可查看每日记录`}
+              ariaLabel={`近一年${label}，${model.coveredDays}天记录。方向键逐日查看，Home 和 End 跳到首尾日期，点按选择日期后可查看每日记录`}
               fallbackText="当前浏览器无法显示活动图，请查看下方每日记录"
             />
           </div>
@@ -124,7 +134,7 @@ export function ActivitySkyline({
           </div>
           <div className={styles.activityFoot}>
             <span>
-              <strong>{model.activeDays}</strong> 天有新增<span className={styles.activityDivider}>/</span>
+              <strong>{model.activeDays}</strong> 天有答题<span className={styles.activityDivider}>/</span>
               {model.peakDate ? (
                 <button
                   type="button"
@@ -144,19 +154,19 @@ export function ActivitySkyline({
                 </button>
               ) : <>单日最高 <strong>{model.peak.toLocaleString("zh-CN")}</strong> {unit}</>}
             </span>
-            <div className={styles.heatLegend} aria-label="颜色由浅到深表示每日新增数量由少到多"><span>少</span>{SKYLINE_PALETTE.map((color) => <i key={color} style={{ backgroundColor: color }} />)}<span>多</span></div>
+            <div className={styles.heatLegend} aria-label="颜色由浅到深表示每日刷题活动由少到多"><span>少</span>{SKYLINE_PALETTE.map((color) => <i key={color} style={{ backgroundColor: color }} />)}<span>多</span></div>
           </div>
           {finePointer ? <div className={styles.activityHint} data-visible={view === "3d"} inert={view !== "3d"} aria-hidden={view !== "3d"}>
             <span>拖动旋转 · 双击复位</span>
-            <button type="button" onClick={() => setResetSignal((value) => value + 1)} aria-label="复位活动图视角"><RotateCcw size={13} />复位</button>
+            <button type="button" onClick={() => setResetSignal((value) => value + 1)} aria-label="复位活动图视角"><RotateCcw size={16} />复位</button>
           </div> : null}
           {error ? <p className={styles.inlineWarning} role="status">更新失败，当前保留上次读取的活动记录</p> : null}
-          {model.coveredDays < 365 ? <p className={styles.inlineWarning}>已返回 {model.coveredDays} 天记录；未返回的日期不计为 0</p> : null}
+          {model.coveredDays < 365 ? <p className={styles.inlineWarning}>仅统计已返回的 {model.coveredDays} 天记录</p> : null}
         </>
       )}
     {hasData && <RecordDialog
       id="dashboard-activity-records-panel"
-      label="每日记录"
+      label={label + "每日记录"}
       meta={`${model.coveredDays} 天数据`}
       open={recordsExpanded}
       onOpenChange={changeRecordsExpanded}
@@ -165,7 +175,7 @@ export function ActivitySkyline({
             <div id="dashboard-activity-records" ref={tableRef} className={styles.activityTable} tabIndex={0} role="region" aria-label="年度活动每日记录">
               <table>
                 <caption className="sr-only">年度活动每日记录</caption>
-                <thead><tr><th scope="col">日期</th><th scope="col">新增{unit === "题" ? "题目" : "导入"}</th></tr></thead>
+                <thead><tr><th scope="col">日期</th><th scope="col">{label}</th></tr></thead>
                 <tbody>{model.cells.filter((cell) => cell.inRange).map((cell) => (
                   <tr key={cell.date} data-date={cell.date} data-selected={recordDate === cell.date}>
                     <th scope="row">{cell.date}{recordDate === cell.date ? <span className="sr-only">，已选日期</span> : null}</th>

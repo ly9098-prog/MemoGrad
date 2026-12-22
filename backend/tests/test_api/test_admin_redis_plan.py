@@ -562,11 +562,14 @@ async def test_dashboard_daily_cache_roundtrip():
 
     start = date(2026, 9, 1)
     end = date(2026, 9, 3)
-    key = f"admin:stats:daily:{start.isoformat()}:{end.isoformat()}"
+    key = f"admin:stats:daily:v2:{start.isoformat()}:{end.isoformat()}"
     payload = [
         {
             "date": (start + timedelta(days=i)).isoformat(),
             "users_new": i,
+            "practice_users": i,
+            "practice_answers": i * 3,
+            "practice_correct": i * 2,
             "questions_new": 0,
             "imports_new": 0,
             "audits_total": 0,
@@ -579,6 +582,7 @@ async def test_dashboard_daily_cache_roundtrip():
     db.connection = AsyncMock()
     items = await get_dashboard_daily(db, start, end)
     assert [item["users_new"] for item in items] == [0, 1, 2]
+    assert [item["practice_users"] for item in items] == [0, 1, 2]
     assert all(isinstance(item["date"], date) for item in items)
     db.connection.assert_not_awaited()
 
