@@ -52,6 +52,17 @@ for (const block of [fixture, grouped, ...preserved.slice(0, 4).map(prepare)]) {
 const numericInlineMath = content.normalizeMixedContent(
   String.raw`$\tau$ 为单程最大传播时延，$2\tau$ 为争用期（往返传播时延）。`,
 )
+for (const source of ['n\\in\\mathbb{N}^+', 'x\\to0^+', 'x→0^+', 'x→0^-', 'A^*', 'A ^ *']) {
+  const normalized = content.normalizeMixedContent(source)
+  const math = content.ensureDisplayStyle(content.normalizeMathRun(source))
+  assert.equal(normalized, '$' + math + '$',
+    'a complete sign or star superscript enters the math renderer: ' + source)
+  assert.doesNotThrow(() => katex.renderToString(math, { throwOnError: true }))
+}
+for (const source of ['x+', 'x-', 'x*', 'x/', 'x^', 'x_', 'x=', 'x+^+', 'A^^*']) {
+  assert.equal(content.normalizeMixedContent(source), source,
+    'an incomplete expression remains prose: ' + source)
+}
 assert.match(numericInlineMath, /\$\\displaystyle 2\\tau\$/,
   'an inline formula beginning with a digit must survive currency protection')
 assert.doesNotMatch(numericInlineMath, /\$2\$|\\displaystyle \\tau\$\$/,

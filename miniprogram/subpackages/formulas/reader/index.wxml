@@ -52,14 +52,14 @@
             <text class="fr-mode-label">{{recitationMode ? '背诵' : '浏览'}}</text>
           </view>
           <view class="fr-sequence" wx:if="{{canGoPrev || canGoNext}}">
-            <button class="fr-step" disabled="{{!canGoPrev || loadingNext}}" hover-class="fr-control-pressed" bindtap="goPrev" aria-label="上一张">
+            <button class="fr-step" size="mini" disabled="{{!canGoPrev || loadingNext}}" hover-class="fr-control-pressed" bindtap="goPrev" aria-label="上一张">
               <image class="fr-meta-icon" src="/assets/icons/mobile-controls/chevron-left.svg" mode="aspectFit" aria-hidden="true" />
             </button>
             <text class="fr-position" wx:if="{{loadingNext}}">加载中</text>
             <text class="fr-position" wx:elif="{{isRandom}}">随机</text>
             <text class="fr-position" wx:elif="{{sequenceHasPrev || sequenceHasNext}}">第 {{sequencePosition}} 张</text>
             <text class="fr-position" wx:else>{{sequenceIndex + 1}} / {{sequenceIds.length}}</text>
-            <button class="fr-step" disabled="{{!canGoNext || loadingNext}}" hover-class="fr-control-pressed" bindtap="goNext" aria-label="下一张">
+            <button class="fr-step" size="mini" disabled="{{!canGoNext || loadingNext}}" hover-class="fr-control-pressed" bindtap="goNext" aria-label="下一张">
               <image class="fr-meta-icon" src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" />
             </button>
           </view>
