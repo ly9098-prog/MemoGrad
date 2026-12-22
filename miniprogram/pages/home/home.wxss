@@ -564,18 +564,12 @@ page {
   transform: translateY(-50%) rotate(45deg);
 }
 
-.task-icon {
+.task-icon,
+.subject-icon {
   flex: none;
   width: 48rpx;
   height: 48rpx;
   margin: 0 24rpx 0 8rpx;
-}
-
-.subject-icon {
-  flex: none;
-  width: 44rpx;
-  height: 44rpx;
-  margin: 0 26rpx 0 8rpx;
 }
 
 .task-title,
