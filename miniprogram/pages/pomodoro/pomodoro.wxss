@@ -91,59 +91,7 @@
   letter-spacing: -.03em;
   margin: 0 0 12rpx -4rpx;
 }
-.dial {
-  --dial-track: #e4ecee;
-  position: relative;
-  width: 216rpx;
-  height: 216rpx;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background-color: var(--dial-track);
-}
-.theme-dark .dial { --dial-track: #303a3c; }
-.dial-face, .dial-face::before {
-  position: absolute;
-  top: 12rpx;
-  left: 12rpx;
-  right: 12rpx;
-  bottom: 12rpx;
-  border-radius: 50%;
-}
-.dial-face { background: var(--desk); }
-.dial-face::before {
-  content: '';
-  background: repeating-conic-gradient(var(--muted) 0deg 1deg, transparent 1deg 6deg);
-  -webkit-mask: radial-gradient(circle, transparent 65%, #000 66%);
-  opacity: .65;
-}
-.dial-tick, .dial-pointer {
-  position: absolute;
-  width: 4rpx;
-  height: 14rpx;
-  top: 24rpx;
-  left: 106rpx;
-  border-radius: 4rpx;
-  background: var(--ink);
-  transform-origin: 50% 84rpx;
-}
-.dial-pointer {
-  width: 6rpx;
-  left: 105rpx;
-  height: 100rpx;
-  background: var(--rest);
-  transition: transform 220ms cubic-bezier(.22,1,.36,1);
-}
-.dial-adjusting .dial-pointer { transition: none; }
-.dial-pin {
-  position: absolute;
-  left: 96rpx;
-  top: 96rpx;
-  width: 24rpx;
-  height: 24rpx;
-  border-radius: 50%;
-  border: 7rpx solid var(--ink);
-  background: var(--desk);
-}
+.dial { width: 216rpx; height: 216rpx; flex-shrink: 0; }
 /* A preset occupies one major division of the timer scale. */
 .mode-row {
   --tick: #bac7cf;
@@ -852,7 +800,7 @@
     opacity: 1;
     animation: none !important;
   }
-  .duration-thumb, .dial-pointer, .mode-option, .mode-cursor, .subj-icon-wrap,
+  .duration-thumb, .mode-option, .mode-cursor, .subj-icon-wrap,
   .clock-row, .task-type-section, .subj-section, .btn-start, .subj-grid, .subj-option, .custom-area { transition: none; }
   .ring-time-timed {
     animation: none !important;
