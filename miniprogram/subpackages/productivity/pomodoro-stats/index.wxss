@@ -103,7 +103,10 @@
   margin: 0 14rpx 0 8rpx;
 }
 .daily-count-unit { font-size: 30rpx; margin-right: 0; }
-.daily-duration-value-row.duration-reveal-playing .daily-duration-digit { animation-duration: 220ms; }
+.daily-duration-value-row.duration-reveal-playing .daily-duration-digit {
+  animation-duration: 780ms;
+  animation-timing-function: cubic-bezier(.22, .61, .36, 1);
+}
 .updating { opacity: .45; }
 .chart-stage, .subject-legend, .daily-focus-metrics, .cumulative-values { transition: opacity 140ms ease-out; }
 .report-section { padding: 44rpx var(--gutter); }
