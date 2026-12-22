@@ -78,23 +78,23 @@ assert.ok(homeGrowthController.includes("const TODAY_GOAL_KEY = 'home_today_goal
 assert.ok(planJs.includes('storage.set(QUESTION_GOAL_KEY, value)'))
 assert.ok(planJs.includes('this._syncQuestionGoalFromStorage()'))
 
-// 3-6) Pomodoro: divider-heading direction, centered task types, denser/larger subject circles,
-// and an explicit dark palette for the subject launcher module.
+// Pomodoro: prominent time preview, flat subject grid and visible selection in both themes.
 const pomodoroWxml = source('pages/pomodoro/pomodoro.wxml')
 const pomodoroWxss = source('pages/pomodoro/pomodoro.wxss')
 const headingCount = (pomodoroWxml.match(/class="control-section-title"/g) || []).length
-assert.strictEqual(headingCount, 3)
+assert.strictEqual(headingCount, 2)
 assert.ok(pomodoroWxml.includes('<text class="control-section-text">选择科目</text>'))
 assert.ok(pomodoroWxml.includes('<text class="control-section-text">任务类型</text>'))
-assert.ok(pomodoroWxml.includes('<text class="control-section-text">时长</text>'))
+assert.ok(pomodoroWxml.includes('class="clock-preview"'))
 assert.ok(!pomodoroWxml.includes('——任务类型——'))
 assert.ok(!pomodoroWxml.includes('——时长——'))
 assert.ok(!pomodoroWxml.includes('<scroll-view class="task-type-scroll"'), 'task types should not depend on horizontal scroll centering')
 assert.ok(/\.task-type-row\s*\{[\s\S]*justify-content:\s*center;/.test(pomodoroWxss))
-assert.ok(/\.subj-icon-wrap\s*\{[\s\S]*width:\s*104rpx;[\s\S]*height:\s*104rpx;/.test(pomodoroWxss))
-assert.ok(/\.subj-grid\s*\{[\s\S]*row-gap:\s*6rpx;/.test(pomodoroWxss))
-assert.ok(pomodoroWxss.includes('.theme-dark .subj-icon-wrap'))
-assert.ok(pomodoroWxss.includes('.theme-dark .subj-card.active .subj-icon-wrap'))
-assert.ok(pomodoroWxss.includes('.theme-dark .subj-card.active .subj-name'))
+assert.match(pomodoroWxss, /\.subj-grid\s*\{[^}]*repeat\(3, minmax\(0, 1fr\)\)/)
+assert.match(pomodoroWxss, /\.subj-option\s*\{[^}]*min-height:\s*136rpx/)
+assert.match(pomodoroWxss, /\.subj-option\.active\s*\{[^}]*background: var\(--mint\)/)
+assert.match(pomodoroWxml, /subj-check[^>]*selectedSubjectId === item.id/)
+assert.match(pomodoroWxml, /themeMode === 'dark' \? item\._iconDark : item\._icon/)
+assert.match(source('styles/pomodoro.wxss'), /\.page\.theme-dark\s*\{[^}]*--accent:/)
 
 console.log('v6 targeted UI regression checks passed')

@@ -3,7 +3,7 @@ const LIGHT_PALETTE = Object.freeze({
   baseline: 'rgba(21,51,35,0.14)',
   emptyBar: 'rgba(21,51,35,0.10)',
   pendingBar: 'rgba(21,51,35,0.065)',
-  dateText: 'rgba(21,35,26,0.44)',
+  dateText: 'rgba(21,35,26,0.76)',
   badgeFill: 'rgba(255,255,255,0.96)',
   badgeText: 'rgba(21,35,26,0.92)',
   pieLeader: 'rgba(57,76,64,0.52)',
@@ -16,7 +16,7 @@ const LIGHT_PALETTE = Object.freeze({
   shadowStart: 'rgba(21,35,26,0.16)',
   shadowMid: 'rgba(21,35,26,0.06)',
   separator: 'rgba(21,35,26,0.14)',
-  selectedMask: 'rgba(244,244,238,0.88)',
+  selectedMask: 'rgba(250,251,252,0.88)',
 })
 
 const DARK_PALETTE = Object.freeze({
@@ -24,8 +24,8 @@ const DARK_PALETTE = Object.freeze({
   baseline: 'rgba(255,255,255,0.08)',
   emptyBar: 'rgba(255,255,255,0.05)',
   pendingBar: 'rgba(255,255,255,0.03)',
-  dateText: 'rgba(255,255,255,0.25)',
-  badgeFill: 'rgba(11,17,33,0.9)',
+  dateText: 'rgba(255,255,255,0.78)',
+  badgeFill: 'rgba(21,25,28,0.9)',
   badgeText: 'rgba(255,255,255,0.92)',
   pieLeader: 'rgba(255,255,255,0.44)',
   pieLabelText: 'rgba(255,255,255,0.90)',

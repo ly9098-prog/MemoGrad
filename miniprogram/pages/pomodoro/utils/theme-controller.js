@@ -14,8 +14,6 @@ function viewModel(mode, options) {
   const isLight = themeMode === 'light'
   return {
     themeMode,
-    sliderBlockColor: isLight ? '#153323' : '#ffffff',
-    sliderTrackColor: isLight ? 'rgba(21,51,35,0.12)' : 'rgba(255,255,255,0.06)',
     celebrationTheme: isLight ? 'light' : 'dark',
   }
 }

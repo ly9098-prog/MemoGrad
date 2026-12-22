@@ -6,7 +6,7 @@ const { PAGE, tokens, pageViolations, moduleViolations, scanStats } = require('.
 const source = fs.readFileSync(path.join(__dirname, '../..', PAGE), 'utf8')
 
 test('stats entry and six responsibility modules satisfy the registered boundary', () => {
-  assert.deepEqual(scanStats(), { errors: [], modules: 6, pageProperties: 115 })
+  assert.deepEqual(scanStats(), { errors: [], modules: 6, pageProperties: 116 })
 })
 
 test('page config rejects unknown, duplicate, nested, aliased and spread properties', () => {

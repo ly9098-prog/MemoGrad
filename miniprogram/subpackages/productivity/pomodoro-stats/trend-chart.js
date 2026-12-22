@@ -1,226 +1,153 @@
-const LIGHT_TREND_COLORS = ['#2F6B4F', '#7A9B76', '#2B8C83', '#B59A38', '#C4773B', '#D96B5F', '#6685A3']
-const DARK_TREND_COLORS = ['#22C55E', '#06B6D4', '#3B82F6', '#818CF8', '#A78BFA', '#D946EF']
+const { formatMin } = require('./duration-formatter')
 
-function fadeIn(progress, start) {
-  return Math.max(0, Math.min(1, (progress - start) / (1 - start)))
+const LIGHT_TREND_COLORS = ['#688f82', '#087f68']
+const DARK_TREND_COLORS = ['#6b9386', '#8cceb5']
+const LIGHT_STYLE = {
+  grid: '#e5ece8', axis: '#65766f', label: '#4c6057',
+  selectedFill: '#e1f2eb', selectedText: '#08715e', empty: '#bccdc4',
+}
+const DARK_STYLE = {
+  grid: '#2d3933', axis: '#a6b6b0', label: '#c0d0c9',
+  selectedFill: '#293d35', selectedText: '#a0dfc7', empty: '#4a6054',
 }
 
-function drawGrid(ctx, layout, palette) {
-  const { w, padL, padR, padT, chartH } = layout
-  for (let i = 0; i <= 3; i++) {
-    const y = padT + chartH * (1 - i / 3)
+function getDuration(trend) {
+  const duration = Number(trend && trend.duration_sec)
+  return Number.isFinite(duration) ? Math.max(0, duration) : 0
+}
+
+function getScale(maximum) {
+  const unit = maximum >= 3600 ? 3600 : maximum >= 60 ? 60 : 1
+  const half = Math.max(1, maximum) / unit / 2
+  const magnitude = Math.pow(10, Math.floor(Math.log10(half)))
+  const step = [1, 1.5, 2, 2.5, 5, 10].find(value => value * magnitude >= half)
+  return step * magnitude * unit * 2
+}
+
+function formatTick(seconds) {
+  if (!seconds) return '0'
+  if (seconds >= 3600) return Number((seconds / 3600).toFixed(1)) + '时'
+  if (seconds >= 60) return Number((seconds / 60).toFixed(1)) + '分'
+  return Number(seconds.toFixed(1)) + '秒'
+}
+
+function roundedRect(ctx, x, y, width, height, radius, roundBottom = true) {
+  const r = Math.min(radius, width / 2, height / 2)
+  ctx.beginPath()
+  ctx.moveTo(x, y + r)
+  ctx.quadraticCurveTo(x, y, x + r, y)
+  ctx.lineTo(x + width - r, y)
+  ctx.quadraticCurveTo(x + width, y, x + width, y + r)
+  if (roundBottom) {
+    ctx.lineTo(x + width, y + height - r)
+    ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height)
+    ctx.lineTo(x + r, y + height)
+    ctx.quadraticCurveTo(x, y + height, x, y + height - r)
+  } else {
+    ctx.lineTo(x + width, y + height)
+    ctx.lineTo(x, y + height)
+  }
+  ctx.closePath()
+  ctx.fill()
+}
+
+function drawGrid(ctx, layout, style) {
+  ctx.font = '10px sans-serif'
+  ctx.textAlign = 'right'
+  ctx.textBaseline = 'middle'
+  for (let tick = 0; tick <= 2; tick++) {
+    const y = layout.baseY - layout.chartH * tick / 2
+    ctx.fillStyle = style.axis
+    ctx.fillText(formatTick(layout.maximum * tick / 2), layout.left - 10, y)
     ctx.beginPath()
-    ctx.strokeStyle = palette.grid
+    ctx.strokeStyle = style.grid
     ctx.lineWidth = 0.5
-    ctx.moveTo(padL, y)
-    ctx.lineTo(w - padR, y)
+    ctx.moveTo(layout.left, y)
+    ctx.lineTo(layout.right, y)
     ctx.stroke()
   }
-}
-
-function drawBaseline(ctx, layout, palette) {
-  const { w, padL, padR, padT, chartH } = layout
-  ctx.beginPath()
-  ctx.strokeStyle = palette.baseline
-  ctx.lineWidth = 1
-  ctx.moveTo(padL, padT + chartH)
-  ctx.lineTo(w - padR, padT + chartH)
-  ctx.stroke()
-}
-
-function parseColor(hex) {
-  return [
-    parseInt(hex.slice(1, 3), 16),
-    parseInt(hex.slice(3, 5), 16),
-    parseInt(hex.slice(5, 7), 16),
-  ]
-}
-
-function drawGroundShadow(ctx, x, baseY, barW, finalFade) {
-  ctx.save()
-  ctx.globalAlpha = finalFade * 0.45
-  ctx.translate(x + barW / 2, baseY + 2)
-  ctx.scale(1, 0.28)
-  const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, barW * 0.75)
-  gradient.addColorStop(0, 'rgba(0,0,0,0.32)')
-  gradient.addColorStop(0.5, 'rgba(0,0,0,0.14)')
-  gradient.addColorStop(1, 'rgba(0,0,0,0)')
-  ctx.fillStyle = gradient
-  ctx.beginPath()
-  ctx.arc(0, 0, barW * 0.75, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-}
-
-function drawRightFace(ctx, x, topY, baseY, barW, depth, topTilt, finalFade, color) {
-  const [red, green, blue] = color
-  ctx.save()
-  ctx.globalAlpha = finalFade
-  ctx.fillStyle = `rgba(${Math.round(red*0.5)},${Math.round(green*0.5)},${Math.round(blue*0.5)},0.85)`
-  ctx.beginPath()
-  ctx.moveTo(x + barW, topY)
-  ctx.lineTo(x + barW + depth, topY - depth * topTilt)
-  ctx.lineTo(x + barW + depth, baseY - depth * topTilt)
-  ctx.lineTo(x + barW, baseY)
-  ctx.closePath()
-  ctx.fill()
-  ctx.restore()
-}
-
-function drawFrontFace(ctx, x, topY, baseY, barW, barH, color) {
-  const [red, green, blue] = color
-  ctx.fillStyle = `rgba(${Math.min(255,red+110)},${Math.min(255,green+110)},${Math.min(255,blue+110)},0.3)`
-  ctx.fillRect(x, topY + 2, 1.5, barH - 4)
-
-  const gradient = ctx.createLinearGradient(0, topY, 0, baseY)
-  gradient.addColorStop(0, 'rgba(255,255,255,0.12)')
-  gradient.addColorStop(0.1, `rgba(${red},${green},${blue},0.6)`)
-  gradient.addColorStop(0.42, `rgba(${red},${green},${blue},0.92)`)
-  gradient.addColorStop(0.82, `rgba(${Math.round(red*0.7)},${Math.round(green*0.7)},${Math.round(blue*0.7)},0.72)`)
-  gradient.addColorStop(1, `rgba(${Math.round(red*0.4)},${Math.round(green*0.4)},${Math.round(blue*0.4)},0.5)`)
-  ctx.fillStyle = gradient
-  ctx.fillRect(x, topY, barW, barH)
-}
-
-function drawLightChannel(ctx, x, topY, barW, barH) {
-  if (barH <= 8) return
-  const width = Math.max(2, barW * 0.28)
-  const left = x + (barW - width) / 2
-  const gradient = ctx.createLinearGradient(0, topY, 0, topY + barH * 0.7)
-  gradient.addColorStop(0, 'rgba(255,255,255,0.52)')
-  gradient.addColorStop(0.35, 'rgba(255,255,255,0.12)')
-  gradient.addColorStop(1, 'rgba(255,255,255,0)')
-  ctx.fillStyle = gradient
-  ctx.fillRect(left, topY, width, barH)
-}
-
-function drawTopEdge(ctx, x, topY, barW, barH) {
-  if (barH <= 4) return
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'
-  ctx.fillRect(x, topY, barW, Math.min(2.5, barH / 5))
-  ctx.fillStyle = 'rgba(255,255,255,0.15)'
-  ctx.fillRect(x, topY + Math.min(2.5, barH / 5), barW, Math.min(1.5, barH / 8))
-}
-
-function drawGloss(ctx, x, topY, barW, barH, alpha) {
-  ctx.save()
-  ctx.globalAlpha = alpha
-  const gradient = ctx.createLinearGradient(x, topY, x + barW, topY)
-  gradient.addColorStop(0, 'rgba(255,255,255,0)')
-  gradient.addColorStop(0.2, 'rgba(255,255,255,0.5)')
-  gradient.addColorStop(0.45, 'rgba(255,255,255,0.04)')
-  gradient.addColorStop(1, 'rgba(255,255,255,0)')
-  ctx.fillStyle = gradient
-  ctx.fillRect(x, topY, barW, barH * 0.55)
-  ctx.restore()
-}
-
-function drawTopFace(ctx, x, topY, barW, depth, topTilt, alpha, color) {
-  const [red, green, blue] = color
-  ctx.save()
-  ctx.globalAlpha = alpha
-  ctx.fillStyle = `rgba(${Math.min(255,red+100)},${Math.min(255,green+100)},${Math.min(255,blue+100)},0.6)`
-  ctx.beginPath()
-  ctx.moveTo(x, topY)
-  ctx.lineTo(x + depth, topY - depth * topTilt)
-  ctx.lineTo(x + barW + depth, topY - depth * topTilt)
-  ctx.lineTo(x + barW, topY)
-  ctx.closePath()
-  ctx.fill()
-
-  ctx.fillStyle = 'rgba(255,255,255,0.4)'
-  ctx.fillRect(x + depth * 0.15, topY - depth * topTilt * 0.3, barW * 0.7, depth * topTilt * 0.3)
-  ctx.fillStyle = 'rgba(255,255,255,0.18)'
-  const spotW = barW * 0.3
-  const spotX = x + barW * 0.5
-  ctx.fillRect(spotX, topY - depth * topTilt * 0.65, spotW, depth * topTilt * 0.35)
-  ctx.restore()
-}
-
-function drawDateLabel(ctx, trend, x, baseY, barW, palette) {
-  ctx.fillStyle = palette.dateText
-  ctx.font = '9px sans-serif'
-  ctx.textAlign = 'center'
-  ctx.fillText(trend._shortDate || '', x + barW / 2, baseY + 18)
+  ctx.textBaseline = 'alphabetic'
 }
 
 function drawTrendBar(ctx, trend, index, options) {
-  const { layout, palette, progress, trendColors } = options
-  const x = layout.padL + layout.gap * index + (layout.gap - layout.barW) / 2
-  const finalBarH = (trend.duration_sec || 0) / layout.maxDur * layout.chartH
-  const barH = Math.max(0, finalBarH * progress)
-  const baseY = layout.padT + layout.chartH
-  const topY = baseY - barH
-  const finalFade = options.finalFade
-  const show3D = finalFade > 0.01 && barH > layout.depth * layout.topTilt * 2
-
-  if (trend.duration_sec > 0 && barH > 0) {
-    if (finalFade > 0) drawGroundShadow(ctx, x, baseY, layout.barW, finalFade)
-    const color = parseColor(trendColors[index % trendColors.length])
-    if (show3D) {
-      drawRightFace(ctx, x, topY, baseY, layout.barW, layout.depth, layout.topTilt, finalFade, color)
-    }
-    drawFrontFace(ctx, x, topY, baseY, layout.barW, barH, color)
-    drawLightChannel(ctx, x, topY, layout.barW, barH)
-    drawTopEdge(ctx, x, topY, layout.barW, barH)
-    if (show3D && barH > 20) drawGloss(ctx, x, topY, layout.barW, barH, options.glossAlpha)
-    if (show3D) {
-      drawTopFace(ctx, x, topY, layout.barW, layout.depth, layout.topTilt, options.topFaceAlpha, color)
-    }
-  } else if (trend.duration_sec > 0) {
-    ctx.fillStyle = palette.emptyBar
-    ctx.fillRect(x, baseY - 1, layout.barW, 1)
-  } else {
-    ctx.fillStyle = palette.pendingBar
-    ctx.fillRect(x, baseY - 2, layout.barW, 2)
+  const { layout, style, colors, progress, selectedIndex } = options
+  const selected = index === selectedIndex
+  const duration = getDuration(trend)
+  const x = layout.left + layout.gap * (index + 0.5)
+  const height = duration / layout.maximum * layout.chartH
+  const color = colors[selected ? 1 : 0]
+  ctx.fillStyle = color
+  if (duration && progress > 0) {
+    roundedRect(ctx, x - layout.barW / 2, layout.baseY - height * progress, layout.barW, height * progress, 6, false)
+  } else if (!duration) {
+    ctx.beginPath()
+    ctx.strokeStyle = selected ? color : style.empty
+    ctx.lineCap = 'round'
+    ctx.lineWidth = 3
+    ctx.moveTo(x - 4, layout.baseY - 1.5)
+    ctx.lineTo(x + 4, layout.baseY - 1.5)
+    ctx.stroke()
   }
-  drawDateLabel(ctx, trend, x, baseY, layout.barW, palette)
+
+  ctx.textAlign = 'center'
+  ctx.font = selected ? '600 11px sans-serif' : '11px sans-serif'
+  if (selected) {
+    ctx.fillStyle = style.selectedFill
+    roundedRect(ctx, x - layout.gap * 0.46, layout.baseY + 12, layout.gap * 0.92, 26, 8)
+  }
+  ctx.fillStyle = selected ? style.selectedText : style.axis
+  ctx.fillText(trend._shortDate || (trend.date || '').slice(5), x, layout.baseY + 29)
+
+  if (duration) {
+    ctx.globalAlpha = Math.max(0, (progress - 0.5) * 2)
+    ctx.fillStyle = selected ? style.selectedText : style.label
+    const labelY = layout.baseY - height - 9
+    const hours = Math.floor(duration / 3600)
+    const minutes = Math.floor(duration / 60) % 60
+    if (hours && minutes) {
+      ctx.fillText(hours + '时', x, labelY - 14, layout.gap - 3)
+      ctx.fillText(minutes + '分', x, labelY, layout.gap - 3)
+    } else {
+      const label = duration < 60 ? Math.floor(duration) + '秒' : formatMin(duration).replace('分钟', '分').replace('时0分', '时')
+      ctx.fillText(label, x, labelY, layout.gap - 3)
+    }
+    ctx.globalAlpha = 1
+  }
 }
 
 function renderTrendBars(ctx, options) {
-  const { trends, rect, progress, themeMode, palette } = options
-  if (!trends || !trends.length) return
-  if (!ctx || !rect || !rect.width) return
-
-  const trendColors = themeMode === 'light' ? LIGHT_TREND_COLORS : DARK_TREND_COLORS
+  const { trends, rect, themeMode, selectedDate } = options
+  if (!ctx || !rect || !(rect.width > 64) || !(rect.height > 80)) return
   const w = rect.width
   const h = rect.height
-  const padL = 44
-  const padR = 16
-  const padT = 24
-  const padB = 32
-  const chartW = w - padL - padR
-  const chartH = h - padT - padB
-  const barW = Math.min(32, chartW / trends.length * 0.5)
-  const gap = chartW / trends.length
-  const layout = {
-    w,
-    padL,
-    padR,
-    padT,
-    chartW,
-    chartH,
-    barW,
-    gap,
-    maxDur: Math.max.apply(Math, [1].concat(trends.map(trend => trend.duration_sec || 0))),
-    depth: Math.min(7, barW * 0.28),
-    topTilt: 0.45,
-  }
-  const finalFade = fadeIn(progress, 0.82)
-  const barOptions = {
-    layout,
-    palette,
-    progress,
-    trendColors,
-    finalFade,
-    glossAlpha: fadeIn(progress, 0.84) * 0.28,
-    topFaceAlpha: fadeIn(progress, 0.83),
-  }
-
   ctx.clearRect(0, 0, w, h)
-  drawGrid(ctx, layout, palette)
-  drawBaseline(ctx, layout, palette)
-  trends.forEach((trend, index) => drawTrendBar(ctx, trend, index, barOptions))
+  if (!trends || !trends.length) return
+
+  const light = themeMode === 'light'
+  const colors = light ? LIGHT_TREND_COLORS : DARK_TREND_COLORS
+  const style = light ? LIGHT_STYLE : DARK_STYLE
+  const matchedIndex = trends.findIndex(trend => trend.date && trend.date === selectedDate)
+  const maximum = Math.max(1, ...trends.map(getDuration))
+  const left = 34
+  const right = w - 2
+  const gap = (right - left) / trends.length
+  const layout = {
+    left, right, gap,
+    baseY: h - 44,
+    chartH: h - 84,
+    barW: Math.min(28, gap * 0.52),
+    maximum: getScale(maximum),
+  }
+  const inputProgress = Number(options.progress)
+  const progress = Number.isFinite(inputProgress) ? Math.max(0, Math.min(1, inputProgress)) : 1
+  ctx.save()
+  ctx.globalAlpha = 1
+  drawGrid(ctx, layout, style)
+  trends.forEach((trend, index) => drawTrendBar(ctx, trend, index, {
+    layout, style, colors, progress,
+    selectedIndex: matchedIndex >= 0 ? matchedIndex : trends.length - 1,
+  }))
+  ctx.restore()
 }
 
 module.exports = {

@@ -21,7 +21,8 @@ function createDateCommitController(options) {
         if (options.getChartMode() !== 'pie') return
         if (options.isPieReady()) options.animatePieOnly()
         else options.initCanvases(() => {
-          if (options.isAlive() && options.isVisible() && options.getChartMode() === 'pie') {
+          if (options.isAlive() && options.isVisible() && context.seq === options.getDateRequestSeq() &&
+              options.getChartMode() === 'pie') {
             options.animatePieOnly()
           }
         })

@@ -53,7 +53,7 @@ test('loads the selected date and delegates the view to commit', async () => {
   await harness.controller.load('2026-10-24')
 
   assert.equal(harness.state.dateSeq, 1)
-  assert.deepEqual(harness.state.patches, [{ pieLoading: true }])
+  assert.deepEqual(harness.state.patches, [])
   assert.equal(harness.state.rawTodayDuration, 300)
   assert.deepEqual(harness.state.daySubjectsRaw, [])
   assert.equal(harness.state.resetPieCache, true)

@@ -33,7 +33,14 @@ const { createChartModeController, getPlatform, getSetTimeout } = dependencies
         incrementBarAnimationToken: () => {
           page._barAnimationToken = (page._barAnimationToken || 0) + 1
         },
-        setData: (patch, callback) => page.setData(patch, callback),
+        setData: (patch, callback) => {
+          if (patch.chartMode === 'bar') {
+            page._animActive = false
+            page._pieLabelToken = (page._pieLabelToken || 0) + 1
+            page._pieAnimationToken = (page._pieAnimationToken || 0) + 1
+          }
+          page.setData(patch, callback)
+        },
         hasNextTick: () => !!getPlatform().nextTick,
         nextTick: callback => getPlatform().nextTick(callback),
         setTimeout: getSetTimeout(),
@@ -64,6 +71,7 @@ const { createDeferredHistoryController, getClearTimeout, getSetTimeout } = depe
         getDateRequestSeq: () => page._dateRequestSeq,
         getSelectedDate: () => page.data.selectedDate,
         formatSession: item => page._formatSession(item),
+        getCurrentData: () => page.data,
         setData: patch => page.setData(patch),
       })
     }
@@ -100,6 +108,8 @@ const { createPieAnimationController, getDate, getSetTimeout } = dependencies
         getPieCtx: () => page._pieCtx,
         getPieRect: () => page._pieRect,
         getPieCanvasNode: () => page._pieCanvasNode,
+        getSubjectCount: () => page.data.subjects.length,
+        getChartMode: () => page.data.chartMode,
         getPieAnimationToken: () => page._pieAnimationToken,
         incrementPieAnimationToken: () => { page._pieAnimationToken = (page._pieAnimationToken || 0) + 1; return page._pieAnimationToken },
         incrementPieLabelToken: () => { page._pieLabelToken = (page._pieLabelToken || 0) + 1 },
@@ -142,15 +152,12 @@ const { createStartAnimationsController, durationReveal, getDate, getSetTimeout 
         isVisible: () => page._isVisible,
         getRequestId: () => page._requestId,
         getChartMode: () => page.data.chartMode,
-        getTodaySessions: () => page.data.todaySessions,
         getRawTodayDurationSec: () => page._rawTodayDur,
         getAnimActive: () => page._animActive,
-        getFinalDrawn: () => page._finalDrawn,
+        getSubjectCount: () => page.data.subjects.length,
         getPieCanvasNode: () => page._pieCanvasNode,
         setAnimActive: value => { page._animActive = value },
         setFinalDrawn: value => { page._finalDrawn = value },
-        setDisplayDurationSec: value => { page._displayTodayDurationSec = value },
-        setAnimTimer: timer => { page._animTimer = timer },
         setRafId: id => { page._rafId = id },
         incrementPieLabelToken: () => { page._pieLabelToken = (page._pieLabelToken || 0) + 1 },
         now: () => getDate().now(),

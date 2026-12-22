@@ -8,7 +8,7 @@ function createLoadFailureController(options) {
         context.requestedDate !== options.getSelectedDate()
       ) return
 
-      options.logError(context.logMessage, error)
+      options.logError(context.logMessage || '加载统计失败', error)
       const keepSnapshot = context.background && options.isContentReady()
       const patch = keepSnapshot
         ? { loading: false, pieLoading: false, cumulativeLoading: false }
@@ -16,7 +16,7 @@ function createLoadFailureController(options) {
             loading: false,
             pieLoading: false,
             cumulativeLoading: false,
-            errorText: context.errorText,
+            errorText: context.errorText || '统计加载失败，请重试',
           }
       options.setData(patch)
     },

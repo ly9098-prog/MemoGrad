@@ -1,5 +1,3 @@
-const { roundRectPath } = require('./pie-geometry')
-
 /**
  * Draws the compact one-line callout near each pie slice.  All inputs are
  * explicit, so this module does not touch Page state, theme mode, or the
@@ -9,9 +7,7 @@ const { roundRectPath } = require('./pie-geometry')
 function drawPieLabels(ctx, layout, reveal, palette, dpr, startIndex = 0, endIndex = layout ? layout.length : 0) {
   if (!layout || !layout.length || reveal <= 0) return
   // Badge positions come from the collision solver, so they are fractional.
-  // Drawing the box and a 10px label on a fractional device-pixel boundary is
-  // the other half of the blur problem: snap them so both land on whole
-  // device pixels.
+  // Snap the glyph origin to device pixels for crisp labels.
   const ratio = dpr || 1
   const snap = value => Math.round(value * ratio) / ratio
   ctx.save()
@@ -43,21 +39,15 @@ function drawSinglePieLabel(ctx, item, palette, snap) {
 
   const badgeX = snap(item.badgeX)
   const badgeY = snap(item.badgeY)
-  roundRectPath(ctx, badgeX, badgeY, item.badgeW, item.badgeH, 8)
-  ctx.fillStyle = palette.badgeFill
-  ctx.fill()
-  ctx.strokeStyle = sec.color
-  ctx.lineWidth = 0.8
-  ctx.stroke()
-
   ctx.fillStyle = palette.badgeText
-  ctx.font = '600 10px sans-serif'
+  ctx.font = '500 12px sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(
-    sec.subject._durationBadgeText || '0时0分',
+    sec.subject._durationText || sec.subject._durationBadgeText || '0分钟',
     snap(badgeX + item.badgeW / 2),
-    badgeY + item.badgeH / 2 + 0.5
+    snap(badgeY + item.badgeH / 2),
+    item.badgeW
   )
 }
 

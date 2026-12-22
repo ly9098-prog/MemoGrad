@@ -1,3 +1,5 @@
+const { changedFields } = require('./stats-view-patch')
+
 function createDeferredHistoryController(options) {
   const buildPending = (reqId, dateSeq, selectedDate, sessions, total) => ({
     reqId,
@@ -19,25 +21,26 @@ function createDeferredHistoryController(options) {
       this.cancel(true)
       const pending = buildPending(reqId, dateSeq, selectedDate, sessions, total)
       options.setPending(pending)
-      // Keep the below-the-fold list out of the first layout and animation frames.
-      options.setTimer(options.setTimeout(() => {
+      const commit = result => {
+        if (options.getPending() !== pending) return
         options.setTimer(null)
-        const queued = options.getPending()
         options.setPending(null)
-        if (
-          !queued ||
-          !options.isAlive() ||
-          !options.isVisible() ||
-          queued.reqId !== options.getRequestId() ||
-          queued.dateSeq !== options.getDateRequestSeq() ||
-          queued.selectedDate !== options.getSelectedDate()
-        ) return
-        options.setData({
-          history: queued.sessions.map(options.formatSession),
-          historyTotal: queued.total,
+        if (!options.isAlive() || !options.isVisible() || reqId !== options.getRequestId() ||
+            dateSeq !== options.getDateRequestSeq() || selectedDate !== options.getSelectedDate()) return
+        const items = Array.isArray(result && result.items) ? result.items : []
+        const patch = changedFields(options.getCurrentData(), {
+          history: items.slice(0, 20).map(options.formatSession),
+          historyTotal: Number(result && result.total) || 0,
           historyReady: true,
+          historyError: !result || !!result.historyError,
         })
-      }, 1300))
+        if (Object.keys(patch).length) options.setData(patch)
+      }
+      if (sessions && typeof sessions.then === 'function') {
+        sessions.then(commit)
+      } else {
+        options.setTimer(options.setTimeout(() => commit({ items: pending.sessions, total: pending.total }), 0))
+      }
     },
   }
 }
