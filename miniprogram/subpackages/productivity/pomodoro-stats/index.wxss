@@ -38,17 +38,29 @@
 .section-title { font-size: 36rpx; font-weight: 650; line-height: 1.35; color: var(--ink); margin: 0; }
 .daily-summary {
   margin: 0 var(--gutter);
-  padding: 4rpx 0 44rpx;
-  border-bottom: 1px solid var(--rule);
+  padding: 12rpx 0 24rpx;
 }
-.daily-date-nav { margin-left: -20rpx; }
-.daily-date-picker, .cumulative-start-picker, .day-start-picker {
+.daily-date-nav { width: 100%; gap: 8rpx; }
+.daily-date-control { flex: 1; min-width: 0; }
+.daily-date-picker {
+  min-height: 44px;
+  gap: 16rpx;
+  font: 600 32rpx/1.3 var(--digits);
+  white-space: nowrap;
+}
+.daily-date-picker .micro-chevron { color: var(--muted); }
+.cumulative-start-picker, .day-start-picker {
   gap: 12rpx;
   font: 500 26rpx/84rpx var(--digits);
   white-space: nowrap;
 }
-.daily-date-picker { font-size: 28rpx; font-weight: 600; }
-.day-start-picker { color: var(--muted); font-weight: 400; }
+.day-start-picker {
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 24rpx;
+  line-height: 1.4;
+  font-weight: 400;
+}
 .theme-dark .stat-lock { filter: brightness(0) invert(1); }
 .micro-chevron {
   width: 10rpx;
@@ -57,9 +69,17 @@
   border-width: 0 3rpx 3rpx 0;
   transform: rotate(45deg);
   margin-top: -5rpx;
+  flex-shrink: 0;
 }
-.daily-date-nav-btn { justify-content: center; width: 72rpx; height: 88rpx; }
-.daily-date-nav-disabled { opacity: .38; }
+.daily-date-nav-btn {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 18rpx;
+  background: var(--tint);
+}
+.daily-date-nav-disabled { opacity: .35; }
 .daily-date-nav-pressed { opacity: .6; }
 .daily-nav-chevron {
   width: 16rpx;
@@ -70,39 +90,45 @@
   margin-right: 6rpx;
 }
 .daily-nav-chevron-prev { transform: rotate(-135deg); margin: 0 0 0 6rpx; }
-.back-today { padding: 24rpx 12rpx; font-size: 26rpx; color: var(--accent); }
-.daily-focus-metrics {
+.back-today { padding: 0 16rpx; font-size: 24rpx; line-height: 44px; color: var(--accent); flex-shrink: 0; }
+.daily-focus-metrics { padding-top: 24rpx; }
+.daily-duration-metric { display: flex; flex-direction: column; }
+.daily-metric-label { color: var(--muted); font-size: 26rpx; line-height: 1.5; margin-bottom: 12rpx; }
+.daily-duration-value-row {
   display: flex;
-  align-items: stretch;
-  padding-top: 28rpx;
+  align-items: baseline;
+  overflow: hidden;
+  padding: 8rpx 0;
+  margin: -8rpx 0;
+  font: 600 128rpx/1.05 var(--digits);
+  letter-spacing: -.03em;
 }
-.daily-duration-metric, .daily-count-metric {
+.daily-duration-segment-unit {
+  color: var(--muted);
+  font-size: 32rpx;
+  font-weight: 450;
+  letter-spacing: 0;
+  margin: 0 20rpx 0 8rpx;
+}
+.summary-footer {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   justify-content: space-between;
+  gap: 16rpx;
+  padding-top: 12rpx;
+  margin-top: 16rpx;
+  border-top: 1rpx solid var(--line);
 }
-.daily-duration-metric { flex: 1; }
-.daily-count-metric {
-  min-width: 30%;
-  padding-left: 40rpx;
-  border-left: 1px solid var(--rule);
-}
-.daily-metric-label { color: var(--muted); font-size: 28rpx; margin-bottom: 12rpx; }
-.daily-count-value, .daily-duration-value-row, .cumulative-total {
+.daily-count-metric { display: flex; align-items: baseline; gap: 16rpx; white-space: nowrap; }
+.daily-count-metric .daily-metric-label { margin: 0; }
+.daily-count-value { display: flex; align-items: baseline; gap: 6rpx; font: 600 34rpx/1.3 var(--digits); }
+.daily-count-unit { color: var(--muted); font-size: 24rpx; font-weight: 400; }
+.cumulative-total {
   display: flex;
   align-items: baseline;
   font: 590 104rpx/1 var(--digits);
   letter-spacing: -.03em;
 }
-.daily-count-value { font-size: 72rpx; padding-bottom: 4rpx; color: var(--accent); }
-.daily-duration-segment-unit, .daily-count-unit {
-  color: var(--muted);
-  font-size: 34rpx;
-  font-weight: 450;
-  letter-spacing: 0;
-  margin: 0 14rpx 0 8rpx;
-}
-.daily-count-unit { font-size: 30rpx; margin-right: 0; }
 .daily-duration-value-row.duration-reveal-playing .daily-duration-digit {
   animation-duration: 780ms;
   animation-timing-function: cubic-bezier(.22, .61, .36, 1);
@@ -304,10 +330,10 @@
   .legend-action, .subject-name, .subject-duration { font-size: 12px; }
   .subject-values { gap: 10rpx; }
   .cumulative { padding-left: 24rpx; padding-right: 24rpx; }
-  .daily-count-metric { padding-left: 28rpx; }
-  .daily-duration-value-row { font-size: 96rpx; }
+  .daily-duration-value-row { font-size: 112rpx; }
+  .daily-date-picker { font-size: 28rpx; }
   .range-label, .metric-label, .hist-status, .subject-percent, .back-today,
-  .trend-caption, .daily-date-picker, .day-start-picker, .cumulative-start-picker { font-size: 12px; }
+  .trend-caption, .day-start-picker, .cumulative-start-picker { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .chart-stage, .subject-legend, .daily-focus-metrics, .cumulative-values { transition: none; }
