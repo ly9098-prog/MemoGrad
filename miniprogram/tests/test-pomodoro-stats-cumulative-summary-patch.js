@@ -15,6 +15,11 @@ test('maps a summary into the cumulative view patch', () => {
     cumulativeStartDate: '2024-01-01',
     cumulativeSessions: 10,
     cumulativeDurationText: '60分钟',
+    cumulativeDurationSegments: [
+      { type: 'num', text: '6', key: 'pos-0' },
+      { type: 'num', text: '0', key: 'pos-1' },
+      { type: 'unit', text: '分钟', key: 'pos-2' },
+    ],
     cumulativeAverageText: '20分钟',
     cumulativeActiveDays: 3,
     cumulativeLoading: false,

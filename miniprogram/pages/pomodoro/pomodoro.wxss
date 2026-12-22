@@ -151,27 +151,71 @@
   border: 8rpx solid #153e30;
   background: #f7f8ec;
 }
+/* A preset occupies one major division of the timer scale. */
 .mode-row {
+  --tick: #b7c5ba;
+  --needle: #cd4b23;
+  position: relative;
   display: flex;
-  padding: 6rpx;
-  border-radius: 24rpx;
-  background: var(--tint);
+  border-bottom: 1px solid var(--tick);
 }
+.theme-dark .mode-row { --tick: #445966; --needle: #ff9266; }
 .mode-option {
+  position: relative;
+  display: flex;
   flex: 1;
-  line-height: 76rpx;
-  text-align: center;
-  font-size: 26rpx;
+  justify-content: center;
+  align-items: baseline;
+  padding: 10rpx 0 36rpx;
+  line-height: 48rpx;
+  font-size: 28rpx;
   color: var(--muted);
-  border-radius: 18rpx;
-  transition: background-color 140ms ease-out, color 140ms ease-out;
+  transition: color 160ms ease-out;
 }
-.mode-option.active {
-  font-weight: 600;
-  color: var(--accent);
-  background: var(--paper);
-  box-shadow: 0 2rpx 6rpx rgba(0,0,0,.06);
+.mode-minutes { font: 550 36rpx/48rpx var(--digits); }
+.mode-unit { margin-left: 6rpx; font-size: 24rpx; }
+.mode-option.active { color: var(--accent); font-weight: 650; }
+.mode-option.active .mode-minutes { font-weight: 700; }
+.mode-option::before, .mode-option::after, .mode-cursor::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
 }
+.mode-option::before {
+  left: 0;
+  width: 100%;
+  height: 12rpx;
+  background: linear-gradient(90deg, var(--tick) 1px, transparent 1px) left bottom / 10% 100% repeat-x;
+}
+.mode-option::after {
+  left: 50%;
+  width: 1px;
+  height: 22rpx;
+  background: var(--tick);
+}
+.mode-cursor {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 25%;
+  height: 30rpx;
+  pointer-events: none;
+  transition: transform 220ms cubic-bezier(.22,1,.36,1);
+}
+.mode-cursor::before {
+  left: calc(50% - 3rpx + .5px);
+  height: 100%;
+  width: 6rpx;
+  border-radius: 4rpx 4rpx 0 0;
+  background: var(--needle);
+}
+.cursor-long { transform: translateX(100%); }
+.cursor-custom { transform: translateX(200%); }
+.cursor-free { transform: translateX(300%); }
+.cursor-debug { transform: translateX(400%); }
+.has-debug .mode-cursor { width: 20%; }
+.has-debug .mode-option { font-size: 24rpx; }
+.has-debug .mode-minutes { font-size: 30rpx; }
 .custom-area { padding-top: 16rpx; }
 .custom-row { display: flex; align-items: center; font-size: 28rpx; }
 .custom-row slider { flex: 1; margin-right: 0; }
@@ -697,14 +741,16 @@
 }
 
 
-.size-large .subj-name, .size-large .mode-option, .size-large .stats-link,
+.size-large .mode-option { font-size: 32rpx; }
+.size-large .has-debug .mode-option { font-size: 26rpx; }
+.size-large .subj-name, .size-large .stats-link,
 .size-large .custom-label, .size-large .mode-info { font-size: 28rpx; }
 .size-large .control-section-title, .size-large .task-option { font-size: 32rpx; }
 .size-large .btn-start-text, .size-large .timer-subject { font-size: 40rpx; }
 .size-large .ring-time { font-size: 110rpx; }
 .size-large .ring-time-free { font-size: 84rpx; letter-spacing: 2rpx; }
 @media (max-width: 350px) {
-  .mode-option, .subj-name, .stats-link, .top-left { font-size: 12px; }
+  .mode-unit, .subj-name, .stats-link, .top-left { font-size: 12px; }
 }
 @media (max-height: 690px) {
   .clock-row { padding: 24rpx 16rpx 32rpx 0; }
@@ -719,7 +765,7 @@
     opacity: 1;
     animation: none !important;
   }
-  .dial-pointer { transition: none; }
+  .dial-pointer, .mode-option, .mode-cursor { transition: none; }
   .ring-time-timed {
     animation: none !important;
     transition: none !important;

@@ -34,19 +34,12 @@ function setTheme(value) {
 
 function getNativeTheme(value) {
   const theme = normalizeTheme(value)
-  if (theme === 'dark') {
-    return {
-      mode: theme,
-      frontColor: '#ffffff',
-      backgroundColor: '#0B1121',
-      backgroundTextStyle: 'light',
-    }
-  }
   return {
     mode: theme,
-    frontColor: '#000000',
-    backgroundColor: '#F4F4EE',
-    backgroundTextStyle: 'dark',
+    frontColor: '#ffffff',
+    backgroundColor: theme === 'dark' ? '#122C2B' : '#144839',
+    backgroundColorBottom: theme === 'dark' ? '#0B1121' : '#FFFEFA',
+    backgroundTextStyle: 'light',
   }
 }
 
@@ -64,7 +57,7 @@ function applyNativeTheme(value) {
       wx.setBackgroundColor({
         backgroundColor: meta.backgroundColor,
         backgroundColorTop: meta.backgroundColor,
-        backgroundColorBottom: meta.backgroundColor,
+        backgroundColorBottom: meta.backgroundColorBottom,
       })
     }
   } catch (_) {}
