@@ -47,11 +47,18 @@
                 <view class="dial-pin"></view>
               </view>
             </view>
-            <view class="mode-row" aria-role="radiogroup">
+            <view class="mode-row {{debugMode ? 'has-debug' : ''}}" aria-role="radiogroup" aria-label="计时模式">
               <view wx:for="{{presets}}" wx:key="key" class="mode-option {{selectedPreset === item.key ? 'active' : ''}}"
                 catchtap="selectPreset" data-key="{{item.key}}" hover-class="control-pressed"
-                aria-role="radio" aria-checked="{{selectedPreset === item.key}}">{{item.work && item.key !== 'custom' ? item.work + ' 分钟' : item.label}}</view>
-              <view wx:if="{{debugMode}}" class="mode-option {{selectedPreset === 'debug' ? 'active' : ''}}" catchtap="selectPreset" data-key="debug">10s 测试</view>
+                aria-role="radio" aria-checked="{{selectedPreset === item.key}}">
+                <block wx:if="{{item.work && item.key !== 'custom'}}">
+                  <text class="mode-minutes">{{item.work}}</text><text class="mode-unit">分钟</text>
+                </block>
+                <text wx:else>{{item.label}}</text>
+              </view>
+              <view wx:if="{{debugMode}}" class="mode-option {{selectedPreset === 'debug' ? 'active' : ''}}" catchtap="selectPreset" data-key="debug"
+                aria-role="radio" aria-checked="{{selectedPreset === 'debug'}}" aria-label="10 秒测试">10 秒</view>
+              <view class="mode-cursor cursor-{{selectedPreset}}" aria-hidden="true"></view>
             </view>
             <!-- Custom sliders -->
             <view class="custom-area" wx:if="{{showCustom}}" catchtouchstart="onCustomAreaTouch" catchtouchend="onCustomAreaTouch">

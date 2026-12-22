@@ -11,24 +11,28 @@
     <view class="stats-content {{contentReady && !errorText ? 'route-enter-opacity' : 'stats-content-pending'}}">
       <!-- 当日专注 -->
       <view class="daily-summary">
-        <view class="summary-head daily-focus-head">
-          <view class="summary-title-line daily-title-line">
-            <text class="summary-title">{{selectedDate === _todayDate ? '今日专注' : '当日专注'}}</text>
+        <view class="summary-head">
+          <view class="daily-date-nav" aria-label="切换统计日期">
+            <view aria-disabled="{{guestMode}}" class="daily-date-nav-btn {{guestMode ? 'daily-date-nav-disabled' : ''}}" hover-class="daily-date-nav-pressed" hover-start-time="20" hover-stay-time="80" catchtap="{{guestMode ? 'noop' : 'goPrevDay'}}" aria-role="button" aria-label="前一天"><view class="daily-nav-chevron daily-nav-chevron-prev" aria-hidden="true"></view></view>
             <picker mode="date" disabled="{{guestMode}}" value="{{selectedDate}}" start="{{datePickerMinDate}}" end="{{_todayDate}}" bindchange="onDateChange">
-              <view class="daily-date-picker {{guestMode ? 'is-locked' : ''}}" hover-class="soft-control-pressed" hover-start-time="20" hover-stay-time="80" aria-label="选择统计日期">
-                <text>{{selectedDate}}</text><view class="micro-chevron"></view>
+              <view class="daily-date-picker" hover-class="soft-control-pressed" aria-label="选择统计日期 {{selectedDate}}">
+                <text>{{selectedDate}}</text><view wx:if="{{!guestMode}}" class="micro-chevron"></view>
               </view>
             </picker>
-          </view>
-          <view class="daily-date-nav" aria-label="切换统计日期">
-            <view wx:if="{{canGoNextDate && !guestMode}}" class="back-today" catchtap="goToToday" aria-role="button">今天</view>
-            <view aria-disabled="{{guestMode}}" class="daily-date-nav-btn {{guestMode ? 'daily-date-nav-disabled' : ''}}" hover-class="daily-date-nav-pressed" hover-start-time="20" hover-stay-time="80" catchtap="{{guestMode ? 'noop' : 'goPrevDay'}}" aria-role="button" aria-label="前一天"><view class="daily-nav-chevron daily-nav-chevron-prev" aria-hidden="true"></view></view>
             <view class="daily-date-nav-btn {{canGoNextDate && !guestMode ? '' : 'daily-date-nav-disabled'}}" hover-class="{{canGoNextDate && !guestMode ? 'daily-date-nav-pressed' : ''}}" hover-start-time="20" hover-stay-time="80" catchtap="{{guestMode ? 'noop' : 'goNextDay'}}" aria-role="button" aria-label="后一天" aria-disabled="{{!canGoNextDate || guestMode}}"><view class="daily-nav-chevron daily-nav-chevron-next" aria-hidden="true"></view></view>
+            <view wx:if="{{canGoNextDate && !guestMode}}" class="back-today" catchtap="goToToday" aria-role="button">今天</view>
           </view>
+          <picker mode="time" disabled="{{guestMode}}" value="{{dayStartTime}}" bindchange="onDayStartChange">
+            <view class="day-start-picker" hover-class="soft-control-pressed" aria-label="调整统计日开始时间，{{studyDayRangeText}}">
+              <text>每日 {{dayStartTime}} 起算</text>
+              <image wx:if="{{guestMode}}" class="stat-lock" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
+              <view wx:else class="micro-chevron" aria-hidden="true"></view>
+            </view>
+          </picker>
         </view>
         <view class="daily-focus-metrics {{durationValueAnimating ? 'updating' : ''}}" aria-busy="{{durationValueAnimating}}">
           <view class="daily-duration-metric">
-            <text class="daily-metric-label">学习时长</text>
+            <text class="daily-metric-label">{{selectedDate === _todayDate ? '今日专注' : '当日专注'}}</text>
             <view class="daily-duration-value-row duration-value {{_durationRevealPlaying ? 'duration-reveal-playing' : ''}}" aria-label="学习时长 {{_dispTodayDurationText}}">
               <block wx:for="{{_dispTodayDurationSegments}}" wx:key="key">
                 <text wx:if="{{item.type === 'unit'}}" class="daily-duration-segment-unit">{{item.text}}</text>
@@ -38,7 +42,7 @@
           </view>
           <view class="daily-count-metric">
             <text class="daily-metric-label">专注次数</text>
-            <text class="daily-count-value">{{_dispTodaySessions}}</text>
+            <view class="daily-count-value"><text>{{_dispTodaySessions}}</text><text class="daily-count-unit">次</text></view>
           </view>
         </view>
       </view>
@@ -100,44 +104,35 @@
         </view>
       </view>
 
-      <!-- ===== 累计专注 ===== -->
       <view class="report-section cumulative">
-        <view class="summary-head">
-          <view class="summary-title-line">
-            <text class="summary-title">累计专注</text>
-            <picker mode="date" disabled="{{guestMode}}" value="{{cumulativeStartDate}}" start="{{cumulativePickerStartDate}}" end="{{_todayDate}}" bindchange="onCumulativeStartChange">
-              <view class="cumulative-start-picker {{guestMode ? 'is-locked' : ''}}" hover-class="soft-control-pressed" hover-start-time="20" hover-stay-time="80" aria-label="选择累计专注起始日期">
-                <text>自 {{cumulativeStartDate || _todayDate}} 起</text>
-                <image wx:if="{{guestMode}}" class="stat-lock" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
-                <view wx:else class="micro-chevron" aria-hidden="true"></view>
-              </view>
-            </picker>
-          </view>
-          <picker mode="time" disabled="{{guestMode}}" value="{{dayStartTime}}" bindchange="onDayStartChange">
-            <view class="study-day-chip {{guestMode ? 'is-locked' : ''}}" hover-class="soft-control-pressed" hover-start-time="20" hover-stay-time="80" aria-label="调整统计日开始时间">
-              <text>统计日起点 {{dayStartTime}}</text>
+        <view class="section-header">
+          <text class="section-title">累计专注</text>
+          <picker mode="date" disabled="{{guestMode}}" value="{{cumulativeStartDate}}" start="{{cumulativePickerStartDate}}" end="{{_todayDate}}" bindchange="onCumulativeStartChange">
+            <view class="cumulative-start-picker" hover-class="soft-control-pressed" aria-label="选择累计专注起始日期 {{cumulativeStartDate || _todayDate}}">
+              <text>自 {{cumulativeStartDate || _todayDate}} 起</text>
               <image wx:if="{{guestMode}}" class="stat-lock" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
               <view wx:else class="micro-chevron" aria-hidden="true"></view>
             </view>
           </picker>
         </view>
-
-        <view class="cumulative-metrics {{cumulativeLoading ? 'cumulative-metrics-loading' : ''}}">
-          <view class="cumulative-metric">
-            <text class="metric-label">次数</text>
-            <view class="metric-value-row"><text class="metric-value">{{cumulativeSessions}}</text><text class="metric-unit">次</text></view>
+        <view class="cumulative-values {{cumulativeLoading ? 'updating' : ''}}" aria-busy="{{cumulativeLoading}}">
+          <view class="cumulative-total" aria-label="累计专注时长 {{cumulativeDurationText}}">
+            <text wx:for="{{cumulativeDurationSegments}}" wx:key="key" class="total-{{item.type}}">{{item.text}}</text>
           </view>
-          <view class="cumulative-metric cumulative-metric-wide">
-            <text class="metric-label">总时长</text>
-            <text class="metric-value metric-value-text">{{cumulativeDurationText}}</text>
+          <view class="cumulative-metrics">
+            <view class="cumulative-metric">
+              <text class="metric-label">专注次数</text>
+              <text class="metric-value">{{cumulativeSessions}} 次</text>
+            </view>
+            <view class="cumulative-metric">
+              <text class="metric-label">活跃天数</text>
+              <text class="metric-value">{{cumulativeActiveDays}} 天</text>
+            </view>
+            <view class="cumulative-metric">
+              <text class="metric-label">活跃日均时长</text>
+              <text class="metric-value">{{cumulativeAverageText}}</text>
+            </view>
           </view>
-          <view class="cumulative-metric cumulative-metric-wide">
-            <text class="metric-label">活跃日均时长</text>
-            <text class="metric-value metric-value-text">{{cumulativeAverageText}}</text>
-          </view>
-        </view>
-        <view class="cumulative-foot">
-          <text>{{studyDayRangeText}}</text><text class="cumulative-foot-sep">·</text><text>{{cumulativeActiveDays}} 个活跃日</text>
         </view>
       </view>
 

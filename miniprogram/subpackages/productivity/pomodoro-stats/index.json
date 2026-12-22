@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "专注统计",
-  "navigationBarBackgroundColor": "#F4F4EE",
-  "navigationBarTextStyle": "black",
-  "backgroundColor": "#F4F4EE"
+  "navigationBarBackgroundColor": "#144839",
+  "navigationBarTextStyle": "white",
+  "backgroundColor": "#FFFEFA",
+  "backgroundColorTop": "#144839"
 }

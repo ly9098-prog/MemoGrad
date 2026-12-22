@@ -1,3 +1,5 @@
+const { buildDurationSegments } = require('./duration-formatter')
+
 function createPageInitController(options) {
   return {
     initialize: () => initializeImpl(options),
@@ -54,6 +56,7 @@ function buildInitialData(options, themeMode) {
     _todayDate: today,
     pieDateLabel: '今日',
     distributionError: false,
+    cumulativeDurationSegments: buildDurationSegments('0分钟'),
     canGoNextDate: false,
     cumulativePickerStartDate: options.shiftDate(today, -365),
     customRangePickerStartDate: options.shiftDate(today, -365),

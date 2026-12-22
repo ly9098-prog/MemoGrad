@@ -47,6 +47,10 @@ test('initializes page state and the default view', () => {
     _todayDate: '2026-10-24',
     pieDateLabel: '今日',
     distributionError: false,
+    cumulativeDurationSegments: [
+      { type: 'num', text: '0', key: 'pos-0' },
+      { type: 'unit', text: '分钟', key: 'pos-1' },
+    ],
     canGoNextDate: false,
     cumulativePickerStartDate: 'shifted:-365',
     customRangePickerStartDate: 'shifted:-365',
