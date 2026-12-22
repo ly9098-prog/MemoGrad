@@ -60,7 +60,8 @@ page {
   border-bottom: 0;
 }
 .memo-brand-mark {
-  background: #23483C;
+  border-radius: 25.5%;
+  background: transparent;
   box-shadow: none;
 }
 .memo-brand-name { color: #23483C; }
@@ -163,7 +164,6 @@ page {
   z-index: 1;
   width: 120rpx;
   height: 120rpx;
-  border-radius: 30rpx;
   box-shadow: 0 12rpx 20rpx -12rpx rgba(34, 52, 43, .24);
 }
 .hero-brand-name {

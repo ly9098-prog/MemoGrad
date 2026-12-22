@@ -33,6 +33,7 @@ page {
 .brand-mark {
   width: 52rpx;
   height: 52rpx;
+  border-radius: 25.5%;
 }
 
 .brand-name {
