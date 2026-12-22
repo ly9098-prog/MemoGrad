@@ -124,15 +124,26 @@ test('first-time entry reveals consent and login instead of a stuck startup scre
   assert.deepEqual(harness.navigations, [])
 })
 
-test('login water motion follows visibility without starting authentication or navigation', () => {
+test('a blocked login highlights the consent control until the user checks it', async () => {
+  const { page, wechatLogins } = fixture(undefined, { values: { token: '' }, agreed: false })
+  await page.onWechatLogin()
+  assert.equal(page.data.highlightAgreement, true)
+  assert.equal(page.data.agreed, false)
+  assert.equal(wechatLogins.length, 0)
+  page.onAgreementChange({ detail: { value: ['agreed'] } })
+  assert.equal(page.data.highlightAgreement, false)
+  assert.equal(page.data.agreed, true)
+})
+
+test('login sail motion follows visibility without starting authentication or navigation', () => {
   const harness = fixture(undefined, { values: { token: '' }, agreed: false })
-  assert.equal(harness.page.data.discMotionActive, false)
+  assert.equal(harness.page.data.sceneMotionActive, false)
   harness.page.onShow()
-  assert.equal(harness.page.data.discMotionActive, true)
+  assert.equal(harness.page.data.sceneMotionActive, true)
   harness.page.onHide()
-  assert.equal(harness.page.data.discMotionActive, false)
+  assert.equal(harness.page.data.sceneMotionActive, false)
   harness.page.onShow()
-  assert.equal(harness.page.data.discMotionActive, true)
+  assert.equal(harness.page.data.sceneMotionActive, true)
   assert.equal(harness.resolveCount, 0)
   assert.deepEqual(harness.navigations, [])
   harness.page.onUnload()
