@@ -1,68 +1,42 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
-import { cn } from "@/lib/utils";
-import {
-  formatMonthDay,
-  formatPercent,
-  ratioPercent,
-  trendDelta,
-} from "@/lib/learner/dashboard";
-import type { DashboardTrendPointV2 } from "@/lib/api/learner-types";
+import { ArrowDownRight, ArrowUpRight, CalendarRange, ChartNoAxesCombined } from "lucide-react";
+import type { DashboardTrendsV2 } from "@/lib/api/learner-types";
+import { formatCount, formatMonthDay, formatPercent, ratioPercent, trendDelta } from "@/lib/learner/dashboard";
 import { ChartLine } from "@/components/charts/chart-line";
-import { LearnerCard, LearnerCardHeader, LearnerSegmented } from "../ui/learner-ui";
+import { LearnerCard, LearnerCardHeader, LearnerEmpty, LearnerSegmented } from "../ui/learner-ui";
 
 type TrendPeriod = 7 | 30;
 
 export function DashboardTrend({
-  points,
-  previousPoints,
+  trends,
   days,
-  totalQuestions,
-  previousTotalQuestions,
-  avgAccuracy,
-  previousAvgAccuracy,
-  summary,
   loading,
   error,
   onDaysChange,
-  leading,
-  className,
 }: {
-  points: DashboardTrendPointV2[];
-  previousPoints: DashboardTrendPointV2[];
-  days: number;
-  totalQuestions: number;
-  previousTotalQuestions: number;
-  avgAccuracy: number;
-  previousAvgAccuracy: number;
-  summary: string;
+  trends?: DashboardTrendsV2;
+  days: TrendPeriod;
   loading: boolean;
   error: boolean;
   onDaysChange: (days: TrendPeriod) => void;
-  leading?: ReactNode;
-  className?: string;
 }) {
-  const questionDelta = trendDelta(totalQuestions, previousTotalQuestions);
-  const accuracyDelta = trendDelta(avgAccuracy, previousAvgAccuracy);
-  const hasData = points.some((point) => point.questions > 0);
-  const percentAvgAccuracy = ratioPercent(avgAccuracy);
-  const chartData = points.map((point) => ({
+  const points = trends?.points.map((point) => ({
     ...point,
-    accuracy: ratioPercent(point.accuracy),
-  }));
+    accuracy: point.questions ? ratioPercent(point.accuracy) : null,
+  })) ?? [];
+  const hasData = points.some((point) => point.questions > 0);
 
   return (
-    <LearnerCard className={cn("flex h-full flex-col", className)}>
+    <LearnerCard className="flex flex-col">
       <LearnerCardHeader
-        title="学习趋势"
-        description={summary || "做题量与正确率按天汇总"}
+        title={<><ChartNoAxesCombined size={19} aria-hidden />学习趋势</>}
+        className="items-center"
         action={
           <LearnerSegmented
             ariaLabel="趋势周期"
-            value={days as TrendPeriod}
-            onChange={(value) => onDaysChange(value)}
+            value={days}
+            onChange={onDaysChange}
             items={[
               { value: 7, label: "7 天" },
               { value: 30, label: "30 天" },
@@ -70,126 +44,81 @@ export function DashboardTrend({
           />
         }
       />
-
-      <p className="sr-only">
-        最近 {days} 天共 {totalQuestions} 道题，正确率{" "}
-        {formatPercent(percentAvgAccuracy)}；上一周期 {previousTotalQuestions} 道题
-        {previousAvgAccuracy > 0
-          ? `，正确率 ${formatPercent(ratioPercent(previousAvgAccuracy))}`
-          : ""}
-        。
-      </p>
-
-      {leading ? <div className="mt-5">{leading}</div> : null}
-
-      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border/60 pt-4 text-[11px] leading-5 text-muted-foreground">
-        <span className="tabular-nums">近 {days} 天</span>
-        <span className="flex items-baseline gap-1.5">
-          <strong className="text-[17px] font-medium tabular-nums leading-none text-foreground">
-            {totalQuestions.toLocaleString("zh-CN")}
-          </strong>
-          <span>题</span>
-          <TrendChip value={questionDelta.value} direction={questionDelta.direction} />
-        </span>
-        <span className="flex items-baseline gap-1.5">
-          <strong className="text-[17px] font-medium tabular-nums leading-none text-foreground">
-            {formatPercent(percentAvgAccuracy)}
-          </strong>
-          <span>正确率</span>
-          <TrendChip value={accuracyDelta.value} direction={accuracyDelta.direction} />
-        </span>
-        <span className="ml-auto tabular-nums">上一周期 {previousTotalQuestions} 题</span>
-      </div>
-
-      <div className="mt-4 h-[240px] w-full">
-        {loading ? (
-          <div className="h-full animate-pulse rounded-xl bg-secondary/50 motion-reduce:animate-none" />
-        ) : error ? (
-          <div className="grid h-full place-items-center text-xs text-muted-foreground">
-            趋势数据加载失败
+      {trends && hasData ? (
+        <>
+          <div className="my-4 flex flex-wrap items-center gap-x-6 gap-y-1 text-xs text-muted-foreground">
+            <span className="flex items-center gap-2">
+              <i className="size-2.5 rounded-[3px] bg-[#8cbde9]" aria-hidden />
+              做题量 <strong className="text-base font-semibold text-foreground">{formatCount(trends.total_questions)}</strong>
+            </span>
+            <span className="flex items-center gap-2">
+              <i className="h-[3px] w-4 rounded-full bg-[#108574]" aria-hidden />
+              正确率 <strong className="text-base font-semibold text-foreground">{formatPercent(ratioPercent(trends.avg_accuracy))}</strong>
+            </span>
           </div>
-        ) : !hasData ? (
-          <div className="grid h-full place-items-center text-xs text-muted-foreground">
-            完成第一次练习后，这里会出现你的学习趋势
-          </div>
-        ) : (
           <ChartLine
-            data={chartData}
+            data={points}
             index="date"
-            bars={[
-              {
-                key: "questions",
-                label: "题量",
-                color: "var(--primary)",
-                opacity: 0.22,
-                format: (value) => `${value} 题`,
-              },
-            ]}
-            series={[
-              {
-                key: "accuracy",
-                label: "正确率",
-                color: "var(--primary)",
-                axis: "right",
-                area: true,
-                width: 2,
-                format: (value) => `${value.toFixed(1)}%`,
-              },
-            ]}
-            height={214}
+            bars={[{
+              key: "questions", label: "做题量", color: "#8cbde9", opacity: 0.9,
+              format: (value) => value + " 题",
+            }]}
+            series={[{
+              key: "accuracy", label: "正确率", color: "#108574", axis: "right", width: 2.5,
+              format: (value) => formatPercent(value),
+            }]}
+            height={212}
             rightDomain={[0, 100]}
             formatX={formatMonthDay}
-            formatRight={(value) => `${value}%`}
-            showPoints="last"
+            formatRight={(value) => value + "%"}
+            showPoints="all"
             ariaLabel={`近 ${days} 天做题量与正确率趋势，使用左右方向键查看每日数据`}
           />
-        )}
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] leading-5 text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <i className="h-2 w-2 rounded-full bg-primary/30" aria-hidden="true" />
-          题量
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <i className="h-0.5 w-4 rounded-full bg-primary" aria-hidden="true" />
-          正确率
-        </span>
-        {previousPoints.length > 0 ? (
-          <span className="ml-auto">已对比上一周期（{previousPoints.length} 天）数据</span>
-        ) : null}
-      </div>
+          <div className="mt-4 flex min-h-[41px] flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/70 pt-2 text-xs leading-5 text-muted-foreground">
+            <span>活跃 {trends.active_days} 天</span>
+            <span className="sm:ml-auto">上期 {formatCount(trends.previous_total_questions)} 题</span>
+            {trends.previous_total_questions > 0 && (
+              <>
+                <span className="sr-only">上期正确率 {formatPercent(ratioPercent(trends.previous_avg_accuracy))}</span>
+                <TrendChange label="题量" current={trends.total_questions} previous={trends.previous_total_questions} />
+                <TrendChange
+                  label="正确率"
+                  current={ratioPercent(trends.avg_accuracy)}
+                  previous={ratioPercent(trends.previous_avg_accuracy)}
+                />
+              </>
+            )}
+          </div>
+        </>
+      ) : loading ? (
+        <div role="status" aria-label="正在加载学习趋势" className="mt-4 min-h-[333px] animate-pulse rounded-xl bg-secondary/50 motion-reduce:animate-none" />
+      ) : (
+        <LearnerEmpty
+          className="flex-1"
+          icon={<CalendarRange size={20} aria-hidden />}
+          title={error ? "学习趋势加载失败" : "近 " + days + " 天还没有练习记录"}
+          description={error ? undefined : "完成练习后，就能比较每天的题量和正确率。"}
+        />
+      )}
     </LearnerCard>
   );
 }
 
-function TrendChip({
-  value,
-  direction,
-}: {
-  value: number;
-  direction: "up" | "down" | "flat";
-}) {
-  if (direction === "flat") {
-    return (
-      <span className="inline-flex items-center gap-0.5 rounded-full bg-secondary/70 px-1.5 py-0.5 text-[10px] font-medium leading-4 text-muted-foreground">
-        <Minus className="h-2.5 w-2.5" aria-hidden="true" />
-        持平
-      </span>
-    );
-  }
+function TrendChange({ label, current, previous }: { label: string; current: number; previous: number }) {
+  if (previous === 0) return <span>上期{label}为 0%</span>;
+  const { value, direction } = trendDelta(current, previous);
   const up = direction === "up";
   const Icon = up ? ArrowUpRight : ArrowDownRight;
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium leading-4 tabular-nums",
-        up ? "bg-success/10 text-success" : "bg-destructive-light text-destructive",
+    <span className="inline-flex items-center gap-1">
+      {label}
+      {direction === "flat" ? "持平" : (
+        <span className={up ? "text-success" : "text-destructive"}>
+          <Icon className="inline" size={14} aria-hidden />
+          <span className="sr-only">{up ? "上升" : "下降"}</span>
+          {Math.abs(value).toFixed(1)}%
+        </span>
       )}
-    >
-      <Icon className="h-2.5 w-2.5" aria-hidden="true" />
-      {up ? "+" : ""}
-      {value.toFixed(1)}%
     </span>
   );
 }

@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Box, Grid2X2, Mountain } from "lucide-react";
+import { Box, Grid2X2, Mountain, RotateCcw } from "lucide-react";
 import { SKYLINE_PALETTE, buildSkylineModel } from "@/lib/skyline";
+import { formatCount, formatPercent, ratioPercent } from "@/lib/learner/dashboard";
 import { chinaDateString } from "@/lib/time";
 import type { TrendPoint } from "@/lib/api/learner-types";
 import { SkylineCanvas } from "@/components/dashboard/skyline-canvas";
-import { LearnerCard, LearnerCardHeader, LearnerSegmented } from "../ui/learner-ui";
+import { LearnerCard, LearnerCardHeader, LearnerEmpty, LearnerSegmented } from "../ui/learner-ui";
 
 type SkylineView = "2d" | "3d";
 
@@ -36,109 +37,90 @@ export function DashboardHeatmap({
   const byDate = useMemo(() => new Map(points.map((point) => [point.date, point])), [points]);
   const selected = model.cells.find((cell) => cell.inRange && cell.date === activeDate);
   const selectedPoint = selected ? byDate.get(selected.date) : undefined;
-  const hasData = model.coveredDays > 0;
+  const hasData = model.activeDays > 0;
 
   return (
-    <LearnerCard className="flex h-full flex-col bg-[linear-gradient(160deg,#f3f9fd,#ffffff_58%)]">
+    <LearnerCard className="flex flex-col">
       <LearnerCardHeader
-        title="练习地形"
-        description="近一年 · 每一格是一天，做题量堆成地形"
-        action={
+        title={<><Mountain size={19} aria-hidden />练习地形</>}
+        className="min-h-10 items-center"
+        action={hasData && (
           <LearnerSegmented
             ariaLabel="练习地形视角"
             value={view}
             onChange={setView}
             items={[
-              { value: "2d", label: "2D", icon: <Grid2X2 className="h-3.5 w-3.5" aria-hidden="true" /> },
-              { value: "3d", label: "3D", icon: <Box className="h-3.5 w-3.5" aria-hidden="true" /> },
+              { value: "2d", label: "2D", icon: <Grid2X2 size={14} aria-hidden /> },
+              { value: "3d", label: "3D", icon: <Box size={14} aria-hidden /> },
             ]}
           />
-        }
+        )}
       />
-      <div className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <strong className="text-[40px] font-medium leading-[1.05] tracking-[-0.035em] tabular-nums text-foreground">
-          {hasData ? model.total.toLocaleString("zh-CN") : "—"}
-        </strong>
-        <span className="text-xs text-muted-foreground">道题 · 全年</span>
-      </div>
-
-      {loading && !hasData ? (
-        <div className="mt-3 min-h-[280px] flex-1 animate-pulse rounded-xl bg-secondary/50 motion-reduce:animate-none" role="status" aria-label="正在读取年度练习记录" />
-      ) : error ? (
-        <div className="mt-3 grid min-h-[280px] flex-1 place-items-center text-xs text-muted-foreground">
-          练习地形加载失败，稍后重试
-        </div>
-      ) : !hasData ? (
-        <div className="mt-3 grid min-h-[280px] flex-1 place-items-center text-center text-xs leading-5 text-muted-foreground">
-          <span className="inline-flex flex-col items-center gap-2">
-            <Mountain className="h-5 w-5 text-muted-foreground/60" aria-hidden="true" />
-            完成练习后，这里会生长出你的年度地形
-          </span>
-        </div>
-      ) : (
+      {hasData ? (
         <>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] leading-5 text-muted-foreground">
-            <span className="tabular-nums">{from} — {to}</span>
-            <span>按上海自然日统计</span>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" title={from + " 至 " + to + "（上海时间）"}>
+            <span>近一年 <strong className="mx-1 text-base font-semibold text-foreground">{formatCount(model.total)}</strong> 题</span>
+            <span>练习 {model.activeDays} 天</span>
+            <span title={model.peakDate ?? undefined}>单日最高 {formatCount(model.peak)} 题</span>
           </div>
-          <div className="relative mt-1 min-h-[280px] flex-1">
+          <div className="relative min-h-[212px] flex-1">
             <SkylineCanvas
               cells={model.cells}
               weeks={model.weeks}
               peak={model.peak}
               view={view}
               selectedDate={activeDate}
-              onPreview={(date) => setActiveDate(date)}
-              onSelect={(date) => setActiveDate(date)}
+              onPreview={setActiveDate}
+              onSelect={setActiveDate}
               onClear={() => setActiveDate(null)}
               resetSignal={resetSignal}
-              className={`block h-full w-full touch-pan-y rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+              className={`absolute inset-0 block h-full w-full touch-pan-y rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                 view === "3d" ? "cursor-grab active:cursor-grabbing" : ""
               }`}
               ariaLabel={`近一年做题量地形，${model.coveredDays} 天记录。方向键逐日查看，Home 和 End 跳到首尾日期，点按选择日期查看当天题量`}
               fallbackText="当前浏览器无法显示练习地形"
             />
           </div>
-          <div className="grid min-h-7 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-xs leading-5 text-muted-foreground">
-            <span>{selected ? selected.date : "选择日期查看当天记录"}</span>
-            <strong className="font-medium tabular-nums text-foreground">
-              {selected
-                ? selected.count == null
-                  ? "未返回数据"
-                  : `${selected.count.toLocaleString("zh-CN")} 道题${
-                      selectedPoint && selected.count > 0
-                        ? ` · 正确率 ${Math.round(selectedPoint.accuracy * 100)}%`
-                        : ""
-                    }`
-                : "—"}
-            </strong>
-          </div>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] leading-5 text-muted-foreground">
-            <span>
-              <strong className="font-medium text-foreground">{model.activeDays}</strong> 天有练习
-              <span className="mx-2 text-border">/</span>
-              单日最高 <strong className="font-medium text-foreground">{model.peak.toLocaleString("zh-CN")}</strong> 道题
-              {model.peakDate ? ` · ${model.peakDate.slice(5)}` : ""}
+          <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border/70 pt-2 text-xs leading-5 text-muted-foreground">
+            <span aria-live="polite">
+              {selected ? (
+                <>
+                  {selected.date} · {selected.count == null ? "未返回数据" : formatCount(selected.count) + " 题"}
+                  {selectedPoint && selectedPoint.questions > 0 && " · 正确率 " + formatPercent(ratioPercent(selectedPoint.accuracy))}
+                </>
+              ) : view === "3d" ? "拖动旋转，点按查看每日记录" : "点按或用方向键查看每日记录"}
             </span>
-            <span className="flex items-center gap-1" aria-label="颜色由浅到深表示每日做题量由少到多">
-              <span className="mr-1">少</span>
-              {SKYLINE_PALETTE.map((color) => (
-                <i key={color} className="h-[9px] w-[9px] rounded-[2px]" style={{ backgroundColor: color }} aria-hidden="true" />
-              ))}
-              <span className="ml-1">多</span>
-            </span>
-          </div>
-          <div className="mt-2 flex min-h-7 items-center justify-between gap-2 text-[11px] leading-5 text-muted-foreground/80">
-            <span className="hidden sm:inline">拖动旋转 · 双击复位 · 方向键逐日查看</span>
-            <button
-              type="button"
-              onClick={() => setResetSignal((value) => value + 1)}
-              className="inline-flex min-h-7 items-center gap-1 rounded px-1 text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              复位视角
-            </button>
+            <div className="ml-auto flex min-h-8 items-center gap-3">
+              <span className="flex items-center gap-1" aria-label="每日做题量由少到多">
+                少
+                {SKYLINE_PALETTE.map((color) => (
+                  <i key={color} className="size-2.5 rounded-[2px]" style={{ backgroundColor: color }} aria-hidden />
+                ))}
+                多
+              </span>
+              {view === "3d" && (
+                <button
+                  type="button"
+                  aria-label="复位视角"
+                  title="复位视角"
+                  onClick={() => setResetSignal((value) => value + 1)}
+                  className="grid size-8 place-items-center rounded-lg hover:bg-secondary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <RotateCcw size={15} aria-hidden />
+                </button>
+              )}
+            </div>
           </div>
         </>
+      ) : loading ? (
+        <div role="status" aria-label="正在加载年度记录" className="mt-4 min-h-[333px] animate-pulse rounded-xl bg-secondary/50 motion-reduce:animate-none" />
+      ) : (
+        <LearnerEmpty
+          className="flex-1"
+          icon={<Box size={20} aria-hidden />}
+          title={error ? "练习地形加载失败" : "近一年还没有练习记录"}
+          description={error ? undefined : "每一格代表一天，练习的题目越多，地形越高。"}
+        />
       )}
     </LearnerCard>
   );

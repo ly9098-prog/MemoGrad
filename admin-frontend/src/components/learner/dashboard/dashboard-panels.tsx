@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BookOpen, CircleAlert, Clock3, Flame, RotateCcw } from "lucide-react";
+import {
+  ArrowRight, BookOpen, BookOpenCheck, BrainCircuit, ChartColumn, CircleAlert,
+  Clock3, History, ListOrdered, NotebookTabs, RotateCcw, Shuffle, Target,
+} from "lucide-react";
 import type {
   DashboardReviewRiskV2,
   DashboardSubjectAnalysisV2,
@@ -39,7 +42,7 @@ function PanelCard({
 }) {
   return (
     <LearnerCard className="h-full">
-      <LearnerCardHeader title={title} description={description} action={action} />
+      <LearnerCardHeader className="items-baseline" title={title} description={description} action={action} />
       <div className="mt-4">{children}</div>
     </LearnerCard>
   );
@@ -49,7 +52,7 @@ function PanelLink({ href, children }: { href: string; children: React.ReactNode
   return (
     <Link
       href={href}
-      className="inline-flex min-h-7 items-center gap-1 rounded text-xs font-medium text-primary transition-colors hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-flex min-h-9 items-center gap-1 rounded text-xs font-medium text-primary transition-colors hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {children}
       <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -61,28 +64,30 @@ export function SubjectPanel({
   subjects,
   loading,
 }: {
-  subjects: DashboardSubjectAnalysisV2 | null;
+  subjects?: DashboardSubjectAnalysisV2;
   loading: boolean;
 }) {
   const items = subjects?.items ?? [];
   return (
     <PanelCard
-      title="学科表现"
-      description="按科目统计做题量与正确率"
+      title={<><ChartColumn size={19} aria-hidden />学科表现</>}
+      description="累计做题量与正确率"
       action={<PanelLink href="/practice">去练习</PanelLink>}
     >
       {loading ? (
         <div className="h-32 animate-pulse rounded-lg bg-secondary/60 motion-reduce:animate-none" />
+      ) : !subjects ? (
+        <LearnerEmpty title="学科表现加载失败" />
       ) : items.length === 0 ? (
         <LearnerEmpty title="还没有分科数据" description="完成练习后自动汇总。" />
       ) : (
-        <ul className="space-y-4">
+        <ul className="space-y-5">
           {items.map((item) => {
             const weakest = subjects?.weakest?.subject_id === item.subject_id;
             const accuracy = ratioPercent(item.accuracy);
             return (
               <li key={item.subject_id}>
-                <div className="flex items-baseline justify-between gap-3 text-xs">
+                <div className="flex items-baseline justify-between gap-3 text-[13px]">
                   <span className="flex min-w-0 items-baseline gap-2">
                     <span className="truncate font-medium text-foreground">
                       {item.subject_name || item.label || "未命名科目"}
@@ -97,9 +102,9 @@ export function SubjectPanel({
                     <span className="font-medium text-foreground">{formatPercent(accuracy)}</span>
                   </span>
                 </div>
-                <div className="mt-2 h-[5px] overflow-hidden rounded-full bg-secondary">
+                <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-secondary">
                   <span
-                    className={`block h-full rounded-full ${weakest ? "bg-warning" : "bg-primary"}`}
+                    className={`block h-full rounded-full ${weakest ? "bg-[#e5a354]" : "bg-[#5796c8]"}`}
                     style={{ width: `${accuracy}%` }}
                   />
                 </div>
@@ -123,7 +128,7 @@ export function WeakTopicPanel({
 }) {
   return (
     <PanelCard
-      title="薄弱知识点"
+      title={<><Target size={19} aria-hidden />薄弱知识点</>}
       description="近 30 天掌握度较低的知识点"
       action={<PanelLink href="/practice?mode=smart">智能练习</PanelLink>}
     >
@@ -134,17 +139,17 @@ export function WeakTopicPanel({
       ) : topics.length === 0 ? (
         <LearnerEmpty title="暂无薄弱知识点" description="积累更多练习后，这里会列出优先补强的知识点。" />
       ) : (
-        <ul className="-mx-2 divide-y divide-border/60">
+        <ul className="divide-y divide-border/60">
           {topics.slice(0, 5).map((topic, index) => {
             const linkable = topic.subject_id != null && topic.knowledge_point_id > 0;
             const content = (
               <>
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <span className="w-4 shrink-0 text-[10px] font-medium tabular-nums text-muted-foreground/60">
+                  <span className="w-4 shrink-0 text-xs font-semibold tabular-nums text-primary">
                     {String(index + 1).padStart(2, "0")}
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-medium text-foreground">
+                    <span className="block truncate text-[13px] font-medium text-foreground">
                       {topic.name}
                     </span>
                     <span className="mt-0.5 block text-[11px] leading-4 text-muted-foreground">
@@ -171,12 +176,12 @@ export function WeakTopicPanel({
                       knowledgePointName: topic.name,
                       includeDescendants: true,
                     })}
-                    className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-h-11 items-center justify-between gap-3 rounded-lg py-2 transition-colors hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {content}
                   </Link>
                 ) : (
-                  <div className="flex min-h-11 items-center justify-between gap-3 px-2 py-2">
+                  <div className="flex min-h-11 items-center justify-between gap-3 py-2">
                     {content}
                   </div>
                 )}
@@ -193,7 +198,7 @@ export function ReviewRiskPanel({
   risk,
   loading,
 }: {
-  risk: DashboardReviewRiskV2 | null;
+  risk?: DashboardReviewRiskV2;
   loading: boolean;
 }) {
   const items = [
@@ -203,24 +208,26 @@ export function ReviewRiskPanel({
   ];
   return (
     <PanelCard
-      title="复习风险"
+      title={<><BrainCircuit size={19} aria-hidden />复习风险</>}
       description="基于间隔重复与错题掌握度"
       action={<PanelLink href="/mistakes">去错题本</PanelLink>}
     >
       {loading ? (
         <div className="h-28 animate-pulse rounded-lg bg-secondary/60 motion-reduce:animate-none" />
+      ) : !risk ? (
+        <LearnerEmpty title="复习风险加载失败" />
       ) : (
         <>
           <dl className="grid grid-cols-3 divide-x divide-border/60">
             {items.map((item, index) => {
               const Icon = item.icon;
               return (
-                <div key={item.label} className={index === 0 ? "pr-3" : "px-3"}>
+                <div key={item.label} className={index === 0 ? "pr-2" : "pl-2 sm:pl-3"}>
                   <Icon className={`h-3.5 w-3.5 ${item.tone}`} aria-hidden="true" />
                   <dd className="mt-2 text-[22px] font-medium leading-7 tabular-nums text-foreground">
                     {item.value}
                   </dd>
-                  <dt className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{item.label}</dt>
+                  <dt className="mt-0.5 text-xs leading-4 text-muted-foreground">{item.label}</dt>
                 </div>
               );
             })}
@@ -228,7 +235,7 @@ export function ReviewRiskPanel({
           {risk?.top_topics?.length ? (
             <ul className="mt-4 space-y-1 border-t border-border/60 pt-3">
               {risk.top_topics.slice(0, 4).map((topic) => (
-                <li key={topic.topic} className="flex items-center justify-between gap-3 text-[11px] leading-5 text-muted-foreground">
+                <li key={topic.topic} className="flex items-center justify-between gap-3 text-xs leading-7 text-muted-foreground">
                   <span className="truncate">{topic.topic}</span>
                   <span className="shrink-0 tabular-nums">{topic.count}</span>
                 </li>
@@ -245,13 +252,15 @@ export function RecentActivityPanel({
   records,
   loading,
 }: {
-  records: PracticeRecordItem[];
+  records?: PracticeRecordItem[];
   loading: boolean;
 }) {
   return (
-    <PanelCard title="最近练习" description="最近答过的题">
+    <PanelCard title={<><History size={19} aria-hidden />最近练习</>} action={<PanelLink href="/practice">继续练习</PanelLink>}>
       {loading ? (
         <div className="h-28 animate-pulse rounded-lg bg-secondary/60 motion-reduce:animate-none" />
+      ) : !records ? (
+        <LearnerEmpty title="练习记录加载失败" />
       ) : records.length === 0 ? (
         <LearnerEmpty
           icon={<BookOpen className="h-4 w-4" aria-hidden="true" />}
@@ -265,7 +274,7 @@ export function RecentActivityPanel({
       ) : (
         <ul className="divide-y divide-border/60">
           {records.slice(0, 5).map((record) => (
-            <li key={record.id} className="flex min-h-10 items-center justify-between gap-3 py-2 text-xs">
+            <li key={record.id} className="flex min-h-14 items-center justify-between gap-3 py-2 text-[13px]">
               <span className="flex min-w-0 items-center gap-2">
                 <span
                   className={`h-1.5 w-1.5 shrink-0 rounded-full ${record.is_correct ? "bg-success" : "bg-destructive"}`}
@@ -278,6 +287,7 @@ export function RecentActivityPanel({
               </span>
               <time className="shrink-0 tabular-nums text-[11px] text-muted-foreground" dateTime={record.answered_at}>
                 {formatChinaDateTime(record.answered_at, {
+                  year: undefined,
                   month: "2-digit",
                   day: "2-digit",
                   hour: "2-digit",
@@ -296,17 +306,18 @@ export function RecentMistakesPanel({
   mistakes,
   loading,
 }: {
-  mistakes: WrongQuestionItem[];
+  mistakes?: WrongQuestionItem[];
   loading: boolean;
 }) {
   return (
     <PanelCard
-      title="最近错题"
-      description="从错题本继续巩固"
+      title={<><NotebookTabs size={19} aria-hidden />最近错题</>}
       action={<PanelLink href="/mistakes">全部错题</PanelLink>}
     >
       {loading ? (
         <div className="h-28 animate-pulse rounded-lg bg-secondary/60 motion-reduce:animate-none" />
+      ) : !mistakes ? (
+        <LearnerEmpty title="错题加载失败" />
       ) : mistakes.length === 0 ? (
         <LearnerEmpty title="还没有错题" description="保持这个状态。" />
       ) : (
@@ -316,7 +327,7 @@ export function RecentMistakesPanel({
             return (
               <li key={item.id} className="py-2.5">
                 <div className="flex items-start justify-between gap-3">
-                  <p className="line-clamp-2 min-w-0 text-xs leading-5 text-foreground">
+                  <p className="line-clamp-2 min-w-0 text-[13px] leading-5 text-foreground">
                     {wrongQuestionExcerpt(item.content, 70)}
                   </p>
                   <StatusBadge tone={masteryTone(status)} variant="compact">
@@ -338,29 +349,30 @@ export function RecentMistakesPanel({
 }
 
 export function NewLearnerOnboarding() {
+  const modes = [
+    { title: "随机练习", icon: Shuffle, mode: "random", description: "从所选科目随机抽题" },
+    { title: "顺序推进", icon: ListOrdered, mode: "sequential", description: "按推荐章节逐步练习" },
+    { title: "智能练习", icon: BookOpenCheck, mode: "smart", description: "根据掌握情况安排题目" },
+  ] as const;
+
   return (
-    <LearnerCard className="bg-[linear-gradient(135deg,#f4f9fd,#ffffff)]">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-accent text-primary">
-          <Flame className="h-[18px] w-[18px]" aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold tracking-[-0.01em] text-foreground">
-            开始你的第一次练习
-          </h2>
-          <p className="mt-1 max-w-xl text-[13px] leading-6 text-muted-foreground">
-            选择科目与模式，完成一组题后这里会生成学习趋势、薄弱知识点和复习提醒。
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <LearnerLinkButton href="/practice" variant="primary" size="sm">
-              开始刷题
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </LearnerLinkButton>
-            <LearnerLinkButton href="/questions" variant="secondary" size="sm">
-              浏览题库
-            </LearnerLinkButton>
-          </div>
-        </div>
+    <LearnerCard>
+      <h2 className="font-semibold">选择练习方式</h2>
+      <div className="mt-3 grid gap-3 md:grid-cols-3">
+        {modes.map(({ title, icon: Icon, mode, description }) => (
+          <Link
+            key={mode}
+            href={buildPracticeHref({ mode })}
+            className="flex items-center gap-3 rounded-xl bg-secondary/60 p-4 transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Icon size={20} className="shrink-0 text-primary" aria-hidden />
+            <span className="flex-1 text-sm font-medium">
+              {title}
+              <span className="mt-1 block text-xs font-normal text-muted-foreground">{description}</span>
+            </span>
+            <ArrowRight size={16} className="text-primary" aria-hidden />
+          </Link>
+        ))}
       </div>
     </LearnerCard>
   );
