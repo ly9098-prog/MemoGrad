@@ -39,6 +39,7 @@ function createHarness(overrides = {}) {
     isAlive: () => state.alive,
     isVisible: () => state.visible,
     getRequestId: () => state.requestId,
+    getDateRequestSeq: () => state.dateSeq,
     setDisplayTodayDurationSec: value => { state.displayTodayDurationSec = value },
     setDaySubjectsRaw: value => { state.daySubjectsRaw = value },
     setRawTodayDuration: value => { state.rawTodayDuration = value },
@@ -100,11 +101,11 @@ function fireTimers(state) {
   while (state.timers.length) state.timers.shift().callback()
 }
 
-test('commits load state and starts the deferred first-load animation', () => {
+test('commits load state and starts the first-load animation immediately', () => {
   const harness = createHarness()
   harness.controller.commit(harness.viewState, harness.context)
 
-  assert.equal(harness.state.displayTodayDurationSec, 0)
+  assert.equal(harness.state.displayTodayDurationSec, 300)
   assert.deepEqual(harness.state.daySubjectsRaw, [{ duration_sec: 300 }])
   assert.equal(harness.state.rawTodayDuration, 300)
   assert.equal(harness.state.rawWeekDuration, 3600)
@@ -118,7 +119,8 @@ test('commits load state and starts the deferred first-load animation', () => {
   })
 
   fireLatestPieInit(harness.state)
-  assert.deepEqual(harness.state.pieRenders, [[0, false]])
+  assert.deepEqual(harness.state.pieRenders, [])
+  assert.equal(harness.state.timers.length, 0)
   fireTimers(harness.state)
   assert.equal(harness.state.startedAnimations, 9)
 })
@@ -190,4 +192,25 @@ test('skips pie and bar callbacks when the page dies, hides, or changes mode', (
   modeChanged.state.chartMode = 'bar'
   fireLatestPieInit(modeChanged.state)
   assert.deepEqual(modeChanged.state.pieRenders, [])
+})
+
+test('a late canvas callback cannot animate over a newer date', () => {
+  const h = createHarness()
+  h.controller.commit(h.viewState, h.context)
+  h.state.dateSeq++
+  fireLatestPieInit(h.state)
+  assert.equal(h.state.startedAnimations, undefined)
+  assert.deepEqual(h.state.pieRenders, [])
+})
+
+test('unchanged refresh skips the view bridge and canvas, but still processes pending history', () => {
+  const h = createHarness()
+  h.context.willAnimate = false
+  h.context.effectiveHistory = { pending: Promise.resolve({ items: [] }) }
+  h.viewState.skipPie = true
+  h.viewState.dataPatch = {}
+  h.controller.commit(h.viewState, h.context)
+  assert.equal(h.state.deferredHistory.sessions, h.context.effectiveHistory.pending)
+  assert.deepEqual(h.state.patches, [])
+  assert.equal(h.state.initPieCallbacks.length, 0)
 })

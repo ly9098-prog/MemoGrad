@@ -1,3 +1,4 @@
+const { requestSummary } = require('./summary-request')
 const { buildDateViewState } = require('./date-view-state')
 const overviewMapping = require('./overview-mapping')
 
@@ -21,17 +22,13 @@ function buildDateRequestStateCapabilities(page) {
     getSelectedDate: () => page.data.selectedDate,
     getTodayDate: () => page.data._todayDate,
     getDistributionPeriod: () => page.data.distributionPeriod,
-    setData: patch => page.setData(patch),
   }
 }
 
 function buildDateRequestNetworkCapabilities(page, api) {
   return {
-    getInitialResponses: (requestDate, viewingToday) => Promise.all([
-      // Viewing today omits date so the backend returns the authoritative study day.
-      api.get('/pomodoro/daily-summary', viewingToday ? {} : { date: requestDate }),
-      api.get('/pomodoro/history', { page: 1, page_size: 20, date: requestDate }),
-    ]),
+    getInitialResponses: (requestDate, viewingToday) =>
+      requestSummary(api, '/pomodoro/daily-summary', requestDate, viewingToday),
     getHistory: date => api.get('/pomodoro/history', {
       page: 1,
       page_size: 20,
@@ -66,6 +63,9 @@ function buildDateRequestViewCapabilities(page) {
     resetPieCache: () => page._resetPieCache(),
     commitDate: (viewState, context) => {
       page._getDateCommitController().commit(viewState, context)
+      if (viewState.pendingHistory) {
+        page._queueDeferredHistory(page._requestId, context.seq, page.data.selectedDate, viewState.pendingHistory)
+      }
     },
     handleDateFailure: (error, context) => {
       page._getDateFailureController().handle(error, context)

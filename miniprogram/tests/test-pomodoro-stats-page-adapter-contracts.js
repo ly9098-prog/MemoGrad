@@ -65,7 +65,7 @@ function recordingPage() {
     _animateSelectedDuration: (...args) => calls.push(['duration', ...args]),
     _animatePieOnly: () => calls.push(['pieAnimation']),
     _reconcileFromServer: (...args) => calls.push(['reconcile', ...args]),
-    _buildSubjectItems: subjects => ({ subjects }),
+    _buildSubjectItems: subjects => subjects.map(item => ({ ...item })),
     _hasDistributionData: subjects => subjects.length > 0,
     _fmtMin: sec => `${sec}m`,
     _formatSelectedDurationLabel: date => `selected:${date}`,
@@ -110,7 +110,7 @@ test('load commit adapter delegates state and rendering callbacks', () => {
 
   assert.equal(capabilities.getRequestId(), 9)
   assert.equal(capabilities.isBarMounted(), false)
-  assert.equal(capabilities.getPieCanvasNode(), page._pieCanvasNode)
+  assert.equal(capabilities.getDateRequestSeq(), page._dateRequestSeq)
   assert.deepEqual(calls.map(call => call[0]), [
     'setData',
     'deferred',

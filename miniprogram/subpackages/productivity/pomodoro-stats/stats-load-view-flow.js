@@ -52,8 +52,9 @@ function _getLoadRequestController(page) {
 
 function _buildLoadViewState(page, overrides, dependencies) {
 const { buildLoadViewState, overviewMapping } = dependencies
-    return buildLoadViewState({
+    const view = buildLoadViewState({
       ...overrides,
+      currentData: page.data,
       currentLifetimeStartDate: page.data.lifetimeStartDate,
       currentSubjects: page.data.subjects,
       currentDistributionHasData: page.data.distributionHasData,
@@ -69,6 +70,11 @@ const { buildLoadViewState, overviewMapping } = dependencies
       getDurationDisplayPatch: text => page._getTodayDurationDisplayPatch(text),
       buildCumulativePatch: (lifetimeSummary, lifetimeStart) => page._buildCumulativePatch(lifetimeSummary, lifetimeStart),
     })
+    if (overrides.background && page.data.contentReady) {
+      view.skipPie = !!page._pieCtx && !view.dataPatch.subjects
+      view.skipTrend = !!page._trendCtx && !view.dataPatch.trends
+    }
+    return view
   }
 
 function _buildCumulativePatch(page, lifetimeSummary, lifetimeStart) {
@@ -93,7 +99,11 @@ const { chinaTime, reconcileFromServer } = dependencies
       shiftDate: (date, delta) => page._shiftDate(date, delta),
     })
     if (stats && stats.day_start_minute != null) page._settingsLoaded = true
-    if (Object.keys(result.patch).length) page.setData(result.patch)
+    const changed = {}
+    for (const key of Object.keys(result.patch)) {
+      if (result.patch[key] !== page.data[key]) changed[key] = result.patch[key]
+    }
+    if (Object.keys(changed).length) page.setData(changed)
     return {
       changedToday: result.changedToday,
       today: result.today,

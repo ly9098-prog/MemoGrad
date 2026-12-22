@@ -77,20 +77,20 @@ test('animates trend bars from 0 to 1 and marks rendered once', () => {
   assert.ok(h.state.dataPatches.some(p => p.barRendering === false))
 })
 
-test('throttles intermediate redraws to at least 40ms', () => {
+test('draws on consecutive display frames without a fixed throttle', () => {
   const h = createHarness()
   h.controller.animate()
-  h.state.now += 30
+  h.state.now += 16
   const raf = h.state.barRafId
   h.state.barRafId = null
   raf.callback()
   const renderCount = h.state.renders.length
 
-  h.state.now += 10
+  h.state.now += 17
   const raf2 = h.state.barRafId
   h.state.barRafId = null
   raf2.callback()
-  assert.equal(h.state.renders.length, renderCount)
+  assert.equal(h.state.renders.length, renderCount + 1)
 
   h.state.now += 35
   drainRaf(h.state, () => { h.state.now += 50 })

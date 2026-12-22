@@ -35,8 +35,8 @@ test('buildDurationSegments splits numbers and units', () => {
   assert.deepEqual(buildDurationSegments('4时19分', true), [
     { type: 'num', text: '4', key: 'pos-0', direction: 'top', delay: 0 },
     { type: 'unit', text: '时', key: 'pos-1' },
-    { type: 'num', text: '1', key: 'pos-2', direction: 'bottom', delay: 28 },
-    { type: 'num', text: '9', key: 'pos-3', direction: 'top', delay: 56 },
+    { type: 'num', text: '1', key: 'pos-2', direction: 'bottom', delay: 64 },
+    { type: 'num', text: '9', key: 'pos-3', direction: 'top', delay: 128 },
     { type: 'unit', text: '分', key: 'pos-4' },
   ])
 })
@@ -75,4 +75,10 @@ test('buildDurationSegments omits reveal animation while counting', () => {
     { type: 'num', text: '9', key: 'pos-3' },
     { type: 'unit', text: '分', key: 'pos-4' },
   ])
+})
+
+test('duration reveal staggers digits while bounding the total entrance time', () => {
+  const digits = buildDurationSegments('123456时59分', true).filter(item => item.type === 'num')
+  assert.deepEqual(digits.map(item => item.delay), [0, 64, 128, 192, 192, 192, 192, 192])
+  assert.deepEqual(digits.map(item => item.direction), ['top', 'bottom', 'top', 'bottom', 'top', 'bottom', 'top', 'bottom'])
 })

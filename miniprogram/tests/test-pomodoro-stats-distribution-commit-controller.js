@@ -50,6 +50,7 @@ test('commits subjects, clears loading and selection, and animates the pie', () 
   assert.deepEqual(h.state.dataPatch, {
     subjects: h.state.subjectItems,
     distributionHasData: true,
+    distributionDurationText: '0分钟',
     pieLoading: false,
     selectedSubjectDetail: null,
     _selectedSubject: null,

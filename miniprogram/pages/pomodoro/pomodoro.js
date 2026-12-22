@@ -213,8 +213,6 @@ Page({
     // shared light/dark theme (default light, stored per local user)
     themeMode: 'light',
     themeSwitching: false,
-    sliderBlockColor: '#153323',
-    sliderTrackColor: 'rgba(21,51,35,0.12)',
     celebrationTheme: 'light',
 
     // new features
@@ -653,11 +651,13 @@ Page({
 
   onWorkChange(e) {
     const v = Math.max(5, Math.min(120, parseInt(e.detail.value, 10) || 25))
+    if (v === this.data.workDuration) return
     this.setData({ workDuration: v })
   },
 
   onBreakChange(e) {
     const v = Math.max(5, Math.min(120, parseInt(e.detail.value, 10) || 5))
+    if (v === this.data.breakDuration) return
     this.setData({ breakDuration: v })
   },
 

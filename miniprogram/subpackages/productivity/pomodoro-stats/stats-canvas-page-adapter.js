@@ -50,7 +50,7 @@ const { createPieTapController, getPlatform, getSetTimeout } = dependencies
     if (!page._pieTapController) {
       page._pieTapController = createPieTapController({
         isAlive: () => page._alive,
-        hasDistributionData: () => page.data.distributionHasData,
+        hasDistributionData: () => page.data.distributionHasData && !page.data.pieLoading && !page.data.distributionError,
         getSubjects: () => page.data.subjects,
         getSelectedSubjectDetail: () => page.data.selectedSubjectDetail,
         getGeometry: rect => page._getPieGeometry(rect),
@@ -98,6 +98,7 @@ function _renderTrendBars(page, progress, dependencies) {
 const { trendChart } = dependencies
     trendChart.renderTrendBars(page._trendCtx, {
       trends: page.data.trends,
+      selectedDate: page.data.selectedDate,
       rect: page._trendBarsRect,
       progress,
       themeMode: page.data.themeMode,
@@ -106,6 +107,9 @@ const { trendChart } = dependencies
   }
 
 function _resetPieCache(page) {
+    page._animActive = false
+    page._pieAnimationToken = (page._pieAnimationToken || 0) + 1
+    page._pieLabelToken = (page._pieLabelToken || 0) + 1
     page._pieRenderCache = { sectors: null, wallSteps: null, labelLayout: null }
     if (page._shadeColorCache) page._shadeColorCache.reset()
   }
