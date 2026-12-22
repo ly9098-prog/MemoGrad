@@ -30,12 +30,16 @@ function animatePieFrames(options, isCurrent, setFrame, finish) {
 function createPieAnimationController(options) {
   return {
     animate() {
-      if (!options.getPieCtx() || !options.getPieRect() || !options.getSubjectCount()) return
-      const token = options.incrementPieAnimationToken()
+      if (!options.getPieCtx() || !options.getPieRect() || !options.getSubjectCount() ||
+          !options.isAlive() || !options.isVisible() || options.getChartMode() !== 'pie') return
+      options.incrementPieAnimationToken()
       options.incrementPieLabelToken()
-      const isCurrent = () => options.isAlive() && options.isVisible() &&
-        options.getChartMode() === 'pie' && token === options.getPieAnimationToken()
-      animatePieFrames(options, isCurrent, options.setPieDateRafId, () => {})
+      options.setPieDateRafId(null)
+      // Filter/date updates keep the existing extrusion. The loading opacity
+      // transition provides feedback while the first-entry rise stays separate.
+      const inlineLabels = options.getSubjectCount() <= 9
+      options.renderPie(1, inlineLabels)
+      if (!inlineLabels) options.revealPieLabelsIncrementally()
     },
   }
 }

@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 const { test } = require('node:test')
 const {
   createPieAnimationController,
+  animatePieFrames,
 } = require('../subpackages/productivity/pomodoro-stats/pie-animation-controller')
 
 function createHarness(overrides = {}) {
@@ -43,122 +44,82 @@ function createHarness(overrides = {}) {
   return { controller: createPieAnimationController(options), options, state }
 }
 
-function drainRaf(state, advanceTime) {
-  while (state.pieDateRafId) {
-    const raf = state.pieDateRafId
-    state.pieDateRafId = null
-    advanceTime()
-    raf.callback()
-  }
-}
-
 test('does nothing when the pie canvas is not ready', () => {
   const noCtx = createHarness()
   noCtx.state.pieCtx = null
   noCtx.controller.animate()
-
   const noRect = createHarness()
   noRect.state.pieRect = null
   noRect.controller.animate()
-
-  for (const harness of [noCtx, noRect]) {
-    assert.equal(harness.state.pieAnimationToken, 0)
-    assert.equal(harness.state.pieLabelToken, 0)
-    assert.deepEqual(harness.state.renders, [])
-    assert.equal(harness.state.revealed, 0)
+  const empty = createHarness({ getSubjectCount: () => 0 })
+  empty.controller.animate()
+  for (const h of [noCtx, noRect, empty]) {
+    assert.equal(h.state.pieAnimationToken, 0)
+    assert.equal(h.state.pieLabelToken, 0)
+    assert.deepEqual(h.state.renders, [])
+    assert.equal(h.state.revealed, 0)
   }
 })
 
-test('animates the date pie to completion without labels in motion frames', () => {
-  const harness = createHarness()
-  harness.controller.animate()
-
-  assert.equal(harness.state.pieAnimationToken, 1)
-  assert.equal(harness.state.pieLabelToken, 1)
-  assert.deepEqual(harness.state.renders[0], { progress: 0, includeLabels: false })
-  assert.ok(harness.state.pieDateRafId)
-
-  drainRaf(harness.state, () => { harness.state.now += 500 })
-
-  assert.deepEqual(harness.state.renders.at(-1), { progress: 1, includeLabels: false })
-  assert.equal(harness.state.pieDateRafId, null)
-  assert.equal(harness.state.revealed, 1)
-  assert.ok(harness.state.renders.slice(1, -1).every(render => !render.includeLabels))
-})
-
-test('draws on consecutive display frames without a fixed throttle', () => {
-  const harness = createHarness()
-  harness.controller.animate()
-  harness.state.now += 16
-  const firstRaf = harness.state.pieDateRafId
-  harness.state.pieDateRafId = null
-  firstRaf.callback()
-  const renderCount = harness.state.renders.length
-
-  harness.state.now += 17
-  const nextRaf = harness.state.pieDateRafId
-  harness.state.pieDateRafId = null
-  nextRaf.callback()
-  assert.equal(harness.state.renders.length, renderCount + 1)
-
-  harness.state.now += 20
-  drainRaf(harness.state, () => { harness.state.now += 50 })
-  assert.ok(harness.state.renders.length > renderCount)
-})
-
-test('uses canvas requestAnimationFrame when available', () => {
-  const harness = createHarness()
-  let rafCalls = 0
-  harness.state.pieCanvasNode = {
-    requestAnimationFrame(callback) {
-      rafCalls += 1
-      const handle = { callback }
-      harness.state.pieDateRafId = handle
-      return handle
-    },
-  }
-  harness.controller.animate()
-
-  assert.equal(rafCalls, 1)
-  assert.ok(harness.state.pieDateRafId)
-})
-
-test('stops when the page is dead, hidden, or a newer animation starts', () => {
-  const dead = createHarness()
-  dead.controller.animate()
-  const deadRaf = dead.state.pieDateRafId
-  dead.state.pieDateRafId = null
-  dead.state.alive = false
-  deadRaf.callback()
-  assert.equal(dead.state.renders.length, 1)
-  assert.equal(dead.state.revealed, 0)
-
-  const hidden = createHarness()
-  hidden.controller.animate()
-  const hiddenRaf = hidden.state.pieDateRafId
-  hidden.state.pieDateRafId = null
-  hidden.state.visible = false
-  hiddenRaf.callback()
-  assert.equal(hidden.state.renders.length, 1)
-  assert.equal(hidden.state.revealed, 0)
-
-  const stale = createHarness()
-  stale.controller.animate()
-  const staleRaf = stale.state.pieDateRafId
-  stale.state.pieDateRafId = null
-  stale.state.pieAnimationToken += 1
-  staleRaf.callback()
-  assert.equal(stale.state.renders.length, 1)
-  assert.equal(stale.state.revealed, 0)
-})
-
-test('common distributions paint labels immediately and stop when the chart changes', () => {
-  let mode = 'pie'
-  const h = createHarness({ getSubjectCount: () => 5, getChartMode: () => mode })
+test('filter updates paint the complete extrusion and labels in one draw', () => {
+  const h = createHarness({ getSubjectCount: () => 5 })
   h.controller.animate()
-  assert.deepEqual(h.state.renders, [{ progress: 0, includeLabels: true }])
-  mode = 'bar'
-  drainRaf(h.state, () => { h.state.now += 200 })
-  assert.equal(h.state.renders.length, 1)
+  assert.equal(h.state.pieAnimationToken, 1)
+  assert.equal(h.state.pieLabelToken, 1)
+  assert.deepEqual(h.state.renders, [{ progress: 1, includeLabels: true }])
+  assert.equal(h.state.pieDateRafId, null)
   assert.equal(h.state.revealed, 0)
+})
+
+test('dense distributions keep full extrusion while revealing labels incrementally', () => {
+  const h = createHarness()
+  h.controller.animate()
+  assert.deepEqual(h.state.renders, [{ progress: 1, includeLabels: false }])
+  assert.equal(h.state.revealed, 1)
+  assert.equal(h.state.pieDateRafId, null)
+})
+
+test('repeated filter changes never restart the rise or queue geometry frames', () => {
+  const h = createHarness({
+    getSubjectCount: () => 5,
+    setTimeout() { throw new Error('Filter geometry must not schedule timers') },
+    getPieCanvasNode: () => ({
+      requestAnimationFrame() { throw new Error('Filter geometry must not schedule frames') },
+    }),
+  })
+  for (let change = 0; change < 8; change++) h.controller.animate()
+  assert.equal(h.state.renders.length, 8)
+  assert.ok(h.state.renders.every(frame => frame.progress === 1 && frame.includeLabels))
+  assert.equal(h.state.pieAnimationToken, 8)
+  assert.equal(h.state.pieLabelToken, 8)
+})
+
+test('updates invalidate pending animation frames from an older pie', () => {
+  const h = createHarness({ getSubjectCount: () => 5 })
+  const token = h.state.pieAnimationToken
+  animatePieFrames(h.options, () => token === h.state.pieAnimationToken,
+    id => { h.state.pieDateRafId = id }, () => {})
+  const pending = h.state.pieDateRafId
+  assert.ok(pending)
+  h.controller.animate()
+  pending.callback()
+  assert.deepEqual(h.state.renders, [
+    { progress: 0, includeLabels: true },
+    { progress: 1, includeLabels: true },
+  ])
+  assert.equal(h.state.pieDateRafId, null)
+})
+
+test('does not draw after hiding, unloading, or changing chart mode', () => {
+  const dead = createHarness()
+  dead.state.alive = false
+  const hidden = createHarness()
+  hidden.state.visible = false
+  const bar = createHarness({ getChartMode: () => 'bar' })
+  for (const h of [dead, hidden, bar]) {
+    h.controller.animate()
+    assert.deepEqual(h.state.renders, [])
+    assert.equal(h.state.pieAnimationToken, 0)
+    assert.equal(h.state.revealed, 0)
+  }
 })
