@@ -48,6 +48,7 @@ Page({
     _animDueReviewCount: 0,
     remainingCount: TODAY_GOAL_TOTAL,
     primaryTaskType: 'practice',
+    primaryTaskIcon: '/assets/icons/home-study/flag.png',
     primaryTaskKicker: '今日目标',
     primaryTaskTitle: `完成今日 ${TODAY_GOAL_TOTAL} 道练习`,
     primaryTaskDesc: '先完成一组练习建立节奏，之后再根据结果安排复习。',
