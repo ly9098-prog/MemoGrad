@@ -13,22 +13,15 @@
       <view class="daily-summary">
         <view class="summary-head">
           <view class="daily-date-nav" aria-label="切换统计日期">
-            <view aria-disabled="{{guestMode}}" class="daily-date-nav-btn {{guestMode ? 'daily-date-nav-disabled' : ''}}" hover-class="daily-date-nav-pressed" hover-start-time="20" hover-stay-time="80" catchtap="{{guestMode ? 'noop' : 'goPrevDay'}}" aria-role="button" aria-label="前一天"><view class="daily-nav-chevron daily-nav-chevron-prev" aria-hidden="true"></view></view>
-            <picker mode="date" disabled="{{guestMode}}" value="{{selectedDate}}" start="{{datePickerMinDate}}" end="{{_todayDate}}" bindchange="onDateChange">
+            <picker class="daily-date-control" mode="date" disabled="{{guestMode}}" value="{{selectedDate}}" start="{{datePickerMinDate}}" end="{{_todayDate}}" bindchange="onDateChange">
               <view class="daily-date-picker" hover-class="soft-control-pressed" aria-label="选择统计日期 {{selectedDate}}">
                 <text>{{selectedDate}}</text><view wx:if="{{!guestMode}}" class="micro-chevron"></view>
               </view>
             </picker>
-            <view class="daily-date-nav-btn {{canGoNextDate && !guestMode ? '' : 'daily-date-nav-disabled'}}" hover-class="{{canGoNextDate && !guestMode ? 'daily-date-nav-pressed' : ''}}" hover-start-time="20" hover-stay-time="80" catchtap="{{guestMode ? 'noop' : 'goNextDay'}}" aria-role="button" aria-label="后一天" aria-disabled="{{!canGoNextDate || guestMode}}"><view class="daily-nav-chevron daily-nav-chevron-next" aria-hidden="true"></view></view>
             <view wx:if="{{canGoNextDate && !guestMode}}" class="back-today" catchtap="goToToday" aria-role="button">今天</view>
+            <view aria-disabled="{{guestMode}}" class="daily-date-nav-btn {{guestMode ? 'daily-date-nav-disabled' : ''}}" hover-class="daily-date-nav-pressed" hover-start-time="20" hover-stay-time="80" catchtap="{{guestMode ? 'noop' : 'goPrevDay'}}" aria-role="button" aria-label="前一天"><view class="daily-nav-chevron daily-nav-chevron-prev" aria-hidden="true"></view></view>
+            <view class="daily-date-nav-btn {{canGoNextDate && !guestMode ? '' : 'daily-date-nav-disabled'}}" hover-class="{{canGoNextDate && !guestMode ? 'daily-date-nav-pressed' : ''}}" hover-start-time="20" hover-stay-time="80" catchtap="{{guestMode ? 'noop' : 'goNextDay'}}" aria-role="button" aria-label="后一天" aria-disabled="{{!canGoNextDate || guestMode}}"><view class="daily-nav-chevron daily-nav-chevron-next" aria-hidden="true"></view></view>
           </view>
-          <picker mode="time" disabled="{{guestMode}}" value="{{dayStartTime}}" bindchange="onDayStartChange">
-            <view class="day-start-picker" hover-class="soft-control-pressed" aria-label="调整统计日开始时间，{{studyDayRangeText}}">
-              <text>每日 {{dayStartTime}} 起算</text>
-              <image wx:if="{{guestMode}}" class="stat-lock" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
-              <view wx:else class="micro-chevron" aria-hidden="true"></view>
-            </view>
-          </picker>
         </view>
         <view class="daily-focus-metrics {{durationValueAnimating ? 'updating' : ''}}" aria-busy="{{durationValueAnimating}}">
           <view class="daily-duration-metric">
@@ -40,10 +33,19 @@
               </block>
             </view>
           </view>
+        </view>
+        <view class="summary-footer">
           <view class="daily-count-metric">
             <text class="daily-metric-label">专注次数</text>
             <view class="daily-count-value"><text>{{_dispTodaySessions}}</text><text class="daily-count-unit">次</text></view>
           </view>
+          <picker mode="time" disabled="{{guestMode}}" value="{{dayStartTime}}" bindchange="onDayStartChange">
+            <view class="day-start-picker" hover-class="soft-control-pressed" aria-label="调整统计日开始时间，{{studyDayRangeText}}">
+              <text>每日 {{dayStartTime}} 起算</text>
+              <image wx:if="{{guestMode}}" class="stat-lock" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
+              <view wx:else class="micro-chevron" aria-hidden="true"></view>
+            </view>
+          </picker>
         </view>
       </view>
 
