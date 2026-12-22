@@ -1,144 +1,305 @@
+/* Let the landscape reach the edges of the learner's scroll area. */
+main:has(> .dashboard) {
+  padding: 0;
+  background: #fff;
+  border-radius: 0;
+}
+
 .dashboard {
-  --primary: #246795;
-  --primary-hover: #174d77;
-  --border: #dae5ee;
-  --gap: clamp(14px, 1.4vw, 22px);
+  --primary: #135c63;
+  --primary-hover: #0c434d;
+  --foreground: #152f3b;
+  --muted-foreground: #526977;
+  --border: #dce6e9;
+  --accent: #e5f1f0;
+  --secondary: #e8f1f4;
+  position: relative;
   container-type: inline-size;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap);
-  max-width: 1560px;
-  margin-inline: auto;
   color: var(--foreground);
   font-variant-numeric: tabular-nums;
 }
 
+.date, .welcome, .journal, .onboarding {
+  --inset: max(4.5cqw, (100cqw - 1480px) / 2);
+  padding-inline: var(--inset);
+}
+
 .welcome {
-  display: flex;
-  align-items: center;
-  min-height: clamp(218px, 17cqw, 260px);
-  padding: 26px clamp(24px, 3cqw, 52px);
-  border-radius: 22px;
-  background: linear-gradient(90deg, #e5f3fc, transparent 56%),
-    #edf7fc url("/images/study-lake.webp") right center / auto 100% no-repeat;
-  box-shadow: inset 0 0 0 1px rgb(29 83 121 / 6%);
+  position: relative;
+  isolation: isolate;
+  padding-block: calc(clamp(36px, 3.25cqw, 60px) + 38px) 36px;
+  background: linear-gradient(120deg, #f8fbfa, #eaf5fa 64%);
+}
+
+.welcome::before {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  inset: 0 0 0 auto;
+  width: min(66%, 1080px);
+  background: url("/images/study-lake.webp") center bottom / cover no-repeat;
+  mask-image: linear-gradient(90deg, transparent, black 38%),
+    radial-gradient(ellipse 52% 85% at left bottom, transparent 54%, #0001 78%, black 106%);
+  mask-composite: intersect;
+}
+
+.welcome:not(:has(.stats))::before {
+  width: min(60%, 690px);
+  mask-image: linear-gradient(90deg, transparent, black 44%);
 }
 
 .intro {
-  min-width: 0;
-  max-width: min(43%, 540px);
+  width: min(48%, 640px);
   overflow-wrap: anywhere;
 }
 
-.stats, .charts, .analysis, .history {
-  display: grid;
-  gap: var(--gap);
+.date {
+  position: absolute;
+  z-index: 1;
+  top: clamp(36px, 3.25cqw, 60px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #42636f;
+  font-size: 13px;
+  letter-spacing: 0.035em;
+}
+
+.intro h1 {
+  font: 600 clamp(34px, 3.1cqw, 52px)/1.2 "Noto Serif SC", "Songti SC", "SimSun", serif;
+  letter-spacing: 0.015em;
 }
 
 .stats {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: grid;
+  grid-template-columns: 1.05fr 0.94fr 1.04fr 1.12fr;
+  width: min(66%, 845px);
+  margin-top: clamp(32px, 3.25cqw, 60px);
 }
 
-.stat, .dashboard section {
-  min-width: 0;
-  border-radius: 18px;
-  border: 1px solid rgb(207 221 233 / 66%);
-  background-color: var(--card);
-  box-shadow: 0 3px 10px rgb(28 78 116 / 3%);
+.stats > div + div {
+  padding-inline: clamp(12px, 1.5cqw, 28px) 5px;
+  border-left: 1px solid #b8cdd5a6;
 }
 
-.stat {
-  padding: 16px clamp(18px, 1.9cqw, 30px) 20px;
+.stats dt {
+  color: #395461;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.statValue {
+  margin-block: 4px 6px;
+  font-size: clamp(30px, 2.6cqw, 44px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+.statValue span {
+  margin-left: 6px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.statHint {
+  min-height: 18px;
+  font-size: 12px;
+  color: #425d6a;
+  text-wrap: pretty;
+}
+
+.journal {
+  --gutter: clamp(24px, 3.3cqw, 60px);
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  column-gap: calc(var(--gutter) * 2);
+  /* Center the background change in the gutter between the 3:2 columns. */
+  background: linear-gradient(to right, #fff calc(60% - (var(--inset) + var(--gutter)) / 5), #f5f9fa 0);
+}
+
+.journal > section {
+  padding: 32px 0;
+}
+
+.journal > section:nth-child(n + 3) {
+  border-top: 1px solid var(--border);
 }
 
 .dashboard h2 {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 17px;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 36px;
+  letter-spacing: 0.015em;
 }
 
-.dashboard h2 svg {
-  color: var(--primary);
-}
-
-.dashboard button {
-  cursor: pointer;
-  font-size: 13px;
-}
-
-.dashboard button:focus-visible {
+.dashboard button { cursor: pointer; }
+.dashboard button:focus-visible, .subjects a:focus-visible {
   outline: 2px solid var(--ring);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
-.charts {
-  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+/* Use the same underline for the chart switches and the practice log. */
+.switches, .historyTabs {
+  display: inline-flex;
+  gap: 20px;
+  padding: 0;
+  background: none;
 }
 
-.analysis {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.journal button[aria-pressed] {
+  min-height: 38px;
+  padding-inline: 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted-foreground);
+  background: none;
+  font-size: 14px;
+  box-shadow: none;
 }
 
-.history {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.journal button[aria-pressed="true"], .journal button[aria-pressed]:hover {
+  color: var(--primary);
+  border-color: currentColor;
+}
+
+.journal .historyTabs button { font-size: inherit; }
+
+.subjects {
+  width: 100%;
+  font-size: 14px;
+  text-align: right;
+}
+
+.shortDuration { display: none; }
+.subjects th { font-weight: 500; }
+.subjects th:first-child { text-align: left; }
+.subjects thead th {
+  height: 36px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.subjects td, .subjects tbody th {
+  height: 63px;
+  border-top: 1px solid var(--border);
+}
+
+.subjects a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+
+.subjects a svg { color: #72929f; flex-shrink: 0; }
+.subjects a:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 4px; }
+.weakest { margin-left: 8px; color: var(--warning-foreground); font-size: 12px; }
+.meter { width: min(10cqw, 165px); background: var(--secondary); }
+.meter, .meter span { display: block; height: 6px; border-radius: 1px; }
+
+.onboarding { padding-block: 32px 0; }
+
+@container (max-width: 1200px) {
+  .stats { width: 69%; }
+  .journal { --gutter: 24px; }
+  .meter { width: 7cqw; }
+  .levelBar { width: 22px; }
 }
 
 @container (max-width: 1080px) {
-  .welcome {
-    background-image: linear-gradient(90deg, #e5f3fc 20%, #edf7fcde 39%, transparent 64%), url("/images/study-lake.webp");
-    background-position: center, left calc(74cqw - 540px) center;
+  .welcome::before {
+    height: 266px;
+    width: 58%;
+    mask-image: linear-gradient(90deg, transparent 2%, black 44%),
+      linear-gradient(0deg, transparent, black 16%);
   }
-  .dashboard section { padding: 18px; }
+  .welcome { padding-bottom: 24px; background: #f3f9fa; }
+  .welcome:not(:has(.stats))::before { height: 100%; }
+  .stats { width: 100%; margin-top: 54px; }
+  .meter { width: 6cqw; }
+  .weakest { display: block; margin: -4px 0 6px; }
 }
 
-@container (max-width: 950px) {
-  .analysis { grid-template-columns: minmax(0, 1fr); }
-  .stat { padding-inline: 14px; }
-  .intro { max-width: 49%; }
+@container (max-width: 860px) {
+  .journal { grid-template-columns: minmax(0, 1fr); background: white; }
+  .journal > section + section { border-top: 1px solid var(--border); }
+  .meter { width: 16cqw; }
 }
 
-@container (max-width: 850px) {
-  .charts { grid-template-columns: minmax(0, 1fr); }
-  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-@container (max-width: 670px) {
-  .history { grid-template-columns: minmax(0, 1fr); }
-  .welcome {
-    padding: 22px 20px 142px;
-    background-image: linear-gradient(#edf7fc 0%, #edf7fc calc(100% - 167px), transparent calc(100% - 104px)), url("/images/study-lake.webp");
-    background-position: center, 78% bottom;
-    background-size: cover, auto 166px;
+@media (width < 1024px) {
+  .date {
+    position: sticky;
+    top: 0;
+    height: 64px;
+    padding-left: 74px;
+    background: #f3f9fa;
   }
-  .intro { max-width: 100%; }
-  .intro a { padding-inline: 14px; }
-  .stats { gap: 10px; }
-  .stat { padding: 12px 14px; }
-  .stat dt span { width: 28px; height: 28px; border-radius: 9px; }
-  .stat dt svg { width: 16px; }
+  .welcome { padding-top: 12px; }
+  .welcome::before {
+    height: 216px;
+    mask-image: linear-gradient(90deg, transparent, black 45%),
+      linear-gradient(0deg, transparent, black 12%, black 84%, transparent);
+  }
+}
+
+@container (max-width: 740px) {
+  .welcome, .journal, .onboarding { --inset: 5.5cqw; }
+  .welcome { padding-bottom: 0; }
+  .intro {
+    --art-height: clamp(188px, 39cqw, 285px);
+    position: relative;
+    width: 100%;
+    padding-bottom: calc(var(--art-height) - 24px);
+  }
+  .intro h1 { font-size: 32px; }
+  .intro p { font-size: 14px; }
+  .welcome::before { display: none; }
+  .intro::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: auto calc(-1 * var(--inset)) 0;
+    height: var(--art-height);
+    background: url("/images/study-lake.webp") center bottom / cover;
+    mask-image: linear-gradient(transparent, black 42%);
+  }
+  .stats {
+    grid-template-columns: 1fr 1fr;
+    margin: 0;
+    row-gap: 22px;
+    padding-block: 24px;
+  }
+  .stats > div:nth-child(odd) { border: none; padding: 0; }
   .statHint { font-size: 11px; }
-  .statHint > span { gap: 5px; }
-  .dashboard h2 { font-size: 16px; gap: 6px; }
-  .dashboard [role="group"] button { padding-inline: 9px; }
+  .statValue { font-size: 28px; }
+  .journal > section { padding-block: 24px; }
+  .dashboard h2 { font-size: 19px; }
+  .subjects { font-size: 13px; }
+  .duration { display: none; }
+  .shortDuration { display: block; margin-top: 2px; font-size: 11px; color: var(--muted-foreground); }
+}
+
+@container (max-width: 510px) {
+  .meter { display: none; }
+  .subjects th:first-child { width: 44%; }
+  .levelBar { display: none; }
+  .subjects thead th { padding-bottom: 6px; }
+  .stats > div + div { padding-right: 0; }
+  .intro a { padding-inline: 14px; }
 }
 
 @container (max-width: 360px) {
-  .stat { padding-inline: 10px; }
-  .dashboard section { padding: 15px; }
-  .dashboard [role="group"] button svg { display: none; }
-  .statValue { font-size: 26px; }
+  .journal .historyTabs button { font-size: 16px; }
+  .journal button[aria-pressed] svg { display: none; }
   .statHint { text-wrap: balance; }
 }
 
-@container (max-width: 340px) {
-  .levelBar { display: none; }
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .dashboard > * { animation: settle 360ms ease-out backwards; }
-  .stats { animation-delay: 45ms; }
-  .charts { animation-delay: 90ms; }
+  .intro, .stats, .journal { animation: settle 380ms ease-out backwards; }
+  .stats { animation-delay: 50ms; }
+  .journal { animation-delay: 100ms; }
 }
 
 @keyframes settle {

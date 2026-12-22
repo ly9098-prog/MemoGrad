@@ -2,9 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  BookOpen, CalendarDays, CircleCheckBig, Flame, NotebookPen, RotateCcw, TimerReset,
-} from "lucide-react";
+import { ArrowRight, BookOpen, CalendarDays, RotateCcw } from "lucide-react";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { learnerGet } from "@/lib/learner/api";
 import type {
@@ -28,8 +26,7 @@ import { DashboardTrend } from "./dashboard-trend";
 import { DashboardHeatmap } from "./dashboard-heatmap";
 import {
   NewLearnerOnboarding,
-  RecentActivityPanel,
-  RecentMistakesPanel,
+  PracticeHistory,
   ReviewRiskPanel,
   SubjectPanel,
   WeakTopicPanel,
@@ -115,42 +112,42 @@ export function LearnerDashboard() {
 
   return (
     <div className={styles.dashboard}>
+      <time dateTime={today} className={styles.date}>
+        <CalendarDays size={15} aria-hidden />
+        {calendarDate.toLocaleDateString("zh-CN", {
+          timeZone: "Asia/Shanghai", year: "numeric", month: "long", day: "numeric",
+        })}
+        <span>{calendarDate.toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", weekday: "long" })}</span>
+      </time>
       <header className={styles.welcome}>
         <div className={styles.intro}>
-          <time dateTime={today} className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
-            <CalendarDays size={15} aria-hidden />
-            {calendarDate.toLocaleDateString("zh-CN", {
-              timeZone: "Asia/Shanghai", year: "numeric", month: "long", day: "numeric",
-            })}
-            <span>{calendarDate.toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", weekday: "long" })}</span>
-          </time>
-          <h1 className="mt-3 truncate text-[26px] leading-tight font-semibold tracking-tight sm:text-[32px]" title={displayName}>
+          <h1 className="truncate" title={displayName}>
             {greeting}，{displayName}
           </h1>
-          <p className="mt-2 text-sm leading-6 text-[#415d71] text-pretty">
+          <p className="mt-3 text-[15px] leading-6 text-pretty text-muted-foreground">
             {suggestion || (dashboard.isLoading ? "正在汇总学习数据…" : "从一组练习开始今天的学习。")}
           </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <LearnerLinkButton href="/practice" className="h-11 px-5">
-              <NotebookPen size={17} aria-hidden />
-              开始刷题
+          <div className="mt-6 flex flex-wrap items-center gap-4">
+            <LearnerLinkButton href="/practice" className="h-11 gap-4 rounded-full px-6">
+              开始刷题 <ArrowRight size={17} aria-hidden />
             </LearnerLinkButton>
             {isNewLearner ? (
-              <LearnerLinkButton href="/questions" variant="secondary" className="h-11">
+              <LearnerLinkButton href="/questions" variant="ghost" className="h-11 rounded-full px-3 text-primary">
                 <BookOpen size={17} aria-hidden />浏览题库
               </LearnerLinkButton>
             ) : (
-              <LearnerLinkButton href="/mistakes" variant="secondary" className="h-11">
+              <LearnerLinkButton href="/mistakes" variant="ghost" className="h-11 rounded-full px-3 text-primary">
                 <RotateCcw size={17} aria-hidden />
                 {reviewMistakes ? "查看错题" : "复习错题"}
               </LearnerLinkButton>
             )}
           </div>
         </div>
+        {!isNewLearner && <DashboardStats data={data} loading={dashboard.isLoading} />}
       </header>
 
       {failed.length > 0 && (
-        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-warning-light px-4 py-2 text-sm text-warning-foreground">
+        <div role="alert" className="flex items-center justify-between gap-3 bg-warning-light px-4 py-2 text-sm text-warning-foreground">
           部分学习数据加载失败
           <button type="button" className="min-h-9 px-2 font-semibold underline underline-offset-4" onClick={() => failed.forEach((query) => void query.refetch())}>
             重新加载
@@ -158,9 +155,9 @@ export function LearnerDashboard() {
         </div>
       )}
 
-      {isNewLearner ? <NewLearnerOnboarding /> : <DashboardStats data={data} loading={dashboard.isLoading} />}
+      {isNewLearner && <NewLearnerOnboarding />}
 
-      <div className={styles.charts}>
+      <div className={styles.journal}>
         <DashboardTrend
           trends={trend.data?.trends}
           days={trendDays}
@@ -169,25 +166,24 @@ export function LearnerDashboard() {
           onDaysChange={setTrendDays}
         />
         <DashboardHeatmap points={yearly.data ?? []} loading={yearly.isLoading} error={yearly.isError} />
-      </div>
-
-      {!isNewLearner && (
-        <>
-          <div className={styles.analysis}>
+        {!isNewLearner && (
+          <>
             <SubjectPanel subjects={data?.subjects} loading={dashboard.isLoading} />
             <WeakTopicPanel
               topics={insights.data?.weak_topic_ranking?.items ?? []}
               loading={insights.isLoading}
               error={insights.isError}
             />
+            <PracticeHistory
+              mistakes={mistakes.data?.items}
+              mistakesLoading={mistakes.isLoading}
+              records={records.data?.items}
+              recordsLoading={records.isLoading}
+            />
             <ReviewRiskPanel risk={data?.review_risk} loading={dashboard.isLoading} />
-          </div>
-          <div className={styles.history}>
-            <RecentMistakesPanel mistakes={mistakes.data?.items} loading={mistakes.isLoading} />
-            <RecentActivityPanel records={records.data?.items} loading={records.isLoading} />
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -199,8 +195,6 @@ function DashboardStats({ data, loading }: { data?: DashboardV2Response; loading
   const items = [
     {
       label: "今日做题",
-      icon: NotebookPen,
-      color: "bg-[#e6f1ff] text-[#326fbb]",
       value: formatCount(overview?.today_questions ?? 0),
       unit: "题",
       hint: overview?.today_questions
@@ -209,22 +203,18 @@ function DashboardStats({ data, loading }: { data?: DashboardV2Response; loading
     },
     {
       label: "累计正确率",
-      icon: CircleCheckBig,
-      color: "bg-[#e0f6ef] text-[#11816c]",
       value: overview?.total_questions ? formatPercent(ratioPercent(overview.accuracy)) : "—",
       hint: `累计完成 ${formatCount(overview?.total_questions ?? 0)} 题`,
     },
     {
       label: "连续学习",
-      icon: Flame,
-      color: "bg-[#fff0dc] text-[#cb691a]",
       value: formatCount(overview?.consecutive_days ?? 0),
       unit: "天",
       hint: growth ? (
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-1.5">
           {growth.level_title || `等级 ${growth.level}`}
-          <span className={`${styles.levelBar} h-1.5 max-w-20 min-w-5 flex-1 overflow-hidden rounded-full bg-secondary`}>
-            <span className="block h-full rounded-full bg-[#ed9a46]" style={{ width: `${progress}%` }} />
+          <span className={`${styles.levelBar} h-1 w-10 overflow-hidden rounded-full bg-[#d2e3e7]`}>
+            <span className="block h-full rounded-full bg-[#238673]" style={{ width: `${progress}%` }} />
           </span>
           <span><span className="sr-only">等级进度</span>{progress}%</span>
         </span>
@@ -232,31 +222,24 @@ function DashboardStats({ data, loading }: { data?: DashboardV2Response; loading
     },
     {
       label: "待复习",
-      icon: TimerReset,
-      color: "bg-[#f0ebff] text-[#7555be]",
       value: formatCount(overview?.due_review_count ?? 0),
       unit: "题",
       hint: overview?.wrong_question_count
-        ? `错题 ${formatCount(overview.wrong_question_count)} 道 · 掌握率 ${formatPercent(ratioPercent(overview.mastery_rate))}`
+        ? `错题 ${formatCount(overview.wrong_question_count)} · 掌握率 ${formatPercent(ratioPercent(overview.mastery_rate))}`
         : "暂无错题",
     },
   ];
 
   return (
     <dl className={styles.stats} aria-label="学习概览" aria-busy={loading}>
-      {items.map(({ label, icon: Icon, color, value, unit, hint }) => (
-        <div key={label} className={styles.stat}>
-          <dt className="flex items-center justify-between gap-2 text-[13px] font-medium text-muted-foreground">
-            {label}
-            <span className={`grid size-9 place-items-center rounded-xl ${color}`}>
-              <Icon size={19} aria-hidden />
-            </span>
-          </dt>
-          <dd className={`${styles.statValue} mt-1 text-[30px] leading-9 font-semibold tracking-tight sm:text-[34px]`}>
+      {items.map(({ label, value, unit, hint }) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd className={styles.statValue}>
             {overview ? value : "—"}
-            {overview && unit && <span className="ml-1.5 text-sm font-normal text-muted-foreground">{unit}</span>}
+            {overview && unit && <span>{unit}</span>}
           </dd>
-          <dd className={`${styles.statHint} mt-1.5 min-h-5 text-xs leading-5 text-muted-foreground`}>
+          <dd className={styles.statHint}>
             {overview && hint}
           </dd>
         </div>

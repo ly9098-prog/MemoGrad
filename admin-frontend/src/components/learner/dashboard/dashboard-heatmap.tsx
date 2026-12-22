@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Box, Grid2X2, Mountain, RotateCcw } from "lucide-react";
+import { Box, Grid2X2, RotateCcw } from "lucide-react";
 import { SKYLINE_PALETTE, buildSkylineModel } from "@/lib/skyline";
 import { formatCount, formatPercent, ratioPercent } from "@/lib/learner/dashboard";
 import { chinaDateString } from "@/lib/time";
 import type { TrendPoint } from "@/lib/api/learner-types";
 import { SkylineCanvas } from "@/components/dashboard/skyline-canvas";
-import { LearnerCard, LearnerCardHeader, LearnerEmpty, LearnerSegmented } from "../ui/learner-ui";
+import { LearnerCardHeader, LearnerEmpty, LearnerSegmented } from "../ui/learner-ui";
+import styles from "./dashboard.module.css";
 
 type SkylineView = "2d" | "3d";
 
@@ -40,12 +41,13 @@ export function DashboardHeatmap({
   const hasData = model.activeDays > 0;
 
   return (
-    <LearnerCard className="flex flex-col">
+    <section className="flex min-w-0 flex-col">
       <LearnerCardHeader
-        title={<><Mountain size={19} aria-hidden />练习地形</>}
+        title="练习地形"
         className="min-h-10 items-center"
         action={hasData && (
           <LearnerSegmented
+            className={styles.switches}
             ariaLabel="练习地形视角"
             value={view}
             onChange={setView}
@@ -58,8 +60,8 @@ export function DashboardHeatmap({
       />
       {hasData ? (
         <>
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" title={from + " 至 " + to + "（上海时间）"}>
-            <span>近一年 <strong className="mx-1 text-base font-semibold text-foreground">{formatCount(model.total)}</strong> 题</span>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" title={from + " 至 " + to + "（上海时间）"}>
+            <span>近一年 <strong className="mx-1 text-lg font-medium text-foreground">{formatCount(model.total)}</strong> 题</span>
             <span>练习 {model.activeDays} 天</span>
             <span title={model.peakDate ?? undefined}>单日最高 {formatCount(model.peak)} 题</span>
           </div>
@@ -81,7 +83,7 @@ export function DashboardHeatmap({
               fallbackText="当前浏览器无法显示练习地形"
             />
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border/70 pt-2 text-xs leading-5 text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-1 text-xs leading-5 text-muted-foreground">
             <span aria-live="polite">
               {selected ? (
                 <>
@@ -113,7 +115,7 @@ export function DashboardHeatmap({
           </div>
         </>
       ) : loading ? (
-        <div role="status" aria-label="正在加载年度记录" className="mt-4 min-h-[333px] animate-pulse rounded-xl bg-secondary/50 motion-reduce:animate-none" />
+        <div role="status" aria-label="正在加载年度记录" className="mt-4 min-h-[315px] animate-pulse rounded-xl bg-secondary/50 motion-reduce:animate-none" />
       ) : (
         <LearnerEmpty
           className="flex-1"
@@ -122,6 +124,6 @@ export function DashboardHeatmap({
           description={error ? undefined : "每一格代表一天，练习的题目越多，地形越高。"}
         />
       )}
-    </LearnerCard>
+    </section>
   );
 }
