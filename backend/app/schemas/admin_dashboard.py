@@ -16,6 +16,9 @@ class AdminDashboardOverview(BaseModel):
 
 class AdminDashboardDailyPoint(BaseModel):
     date: date
+    practice_users: int
+    practice_answers: int
+    practice_correct: int
     users_new: int
     questions_new: int
     imports_new: int

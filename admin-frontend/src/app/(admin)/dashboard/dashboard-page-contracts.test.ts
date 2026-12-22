@@ -218,7 +218,15 @@ describe("dashboard page request ownership", () => {
     expect(h.setters[0]).toHaveBeenCalledWith("7d");
   });
 
-  it("routes pending imports to the review workspace", () => {
+  it.each([
+    { users: 2, answers: 5, correct: 4, accuracy: "80.0%", pending: 1 },
+    { users: 1, answers: 1, correct: 0, accuracy: "0.0%", pending: 0 },
+    { users: 0, answers: 0, correct: 0, accuracy: "--", pending: 0 },
+  ])("uses today's practice counts and shows imports only when pending (%j)", ({ users, answers, correct, accuracy, pending }) => {
+    const point = {
+      date: "2026-10-30", practice_users: users, practice_answers: answers, practice_correct: correct,
+      users_new: 0, questions_new: 0, imports_new: 0, audits_total: 0,
+    };
     const tree = renderDashboardWorkbench({
       dateLabel: "2026-10-30",
       manualRefreshing: false,
@@ -232,13 +240,16 @@ describe("dashboard page request ownership", () => {
           questions_total: 3403,
           questions_pending_review: 0,
           imports_total: 483,
-          imports_pending: 1,
+          imports_pending: pending,
           audit_critical_today: 0,
           cache: {},
         },
         isLoading: false,
       },
-      daily: { data: [], isLoading: false },
+      daily: {
+        data: [{ ...point, date: "2026-10-29", practice_users: 4, practice_answers: 7 }, point],
+        isLoading: false,
+      },
       stats: {
         data: { by_subject: [], by_review_status: [], by_difficulty: [] },
         isLoading: false,
@@ -257,7 +268,11 @@ describe("dashboard page request ownership", () => {
       importsHint: "进入导入审核",
       auditHint: "无权限查看",
     });
-    expect(find(tree, (element) => element.props.href === "/imports/review")).toBeDefined();
+    const metric = (label: string) => find(tree, (element) => element.props.label === label)?.props;
+    expect(metric("今日刷题用户数")).toMatchObject({ value: String(users), hint: "昨日 4 人" });
+    expect(metric("今日答题量")?.value).toBe(String(answers));
+    expect(metric("今日正确率")?.value).toBe(accuracy);
+    expect(Boolean(find(tree, (element) => element.props.href === "/imports/review"))).toBe(pending > 0);
   });
 
   it("waits for every refresh despite one rejection and clears the busy state last", async () => {

@@ -36,14 +36,14 @@ export function QuestionDistribution({ data, loading, error }: { data?: Dashboar
   return (
     <section className={styles.distributionPanel} aria-labelledby="dashboard-distribution-title">
       <header className={styles.panelHeader}>
-        <div><h2 id="dashboard-distribution-title">题库分布</h2><p className={styles.panelSubtitle}>面积对应题量，查看当前题库构成</p></div>
+        <div><h2 id="dashboard-distribution-title">题库分布</h2><p className={styles.panelSubtitle}>按题量占比分布</p></div>
         <div className={styles.segmented} role="group" aria-label="题库分布维度">
           {DIMENSIONS.map((item) => <button key={item.key} type="button" aria-pressed={dimension === item.key} onClick={() => { setDimension(item.key); setActive(null); }} {...springPressHandlers()}>{item.label}</button>)}
         </div>
       </header>
       <div className={styles.distributionSummary}>
         <span>{selected ? label(selected.name, dimension) : `已通过占比`}<strong>{selected ? numberValue(selected.count) : reviewedRate}</strong><small>{selected ? `占当前分布 ${total > 0 ? (selected.count / total * 100).toFixed(1) : "0"}%` : "已审核 + 已发布"}</small></span>
-        <span>{data ? data.by_subject.filter((item) => item.count > 0).length : "--"}<small>个科目</small></span>
+        <span>{data ? numberValue(total) : "--"}<small>题</small></span>
       </div>
       {loading && !data ? <div className={styles.distributionState} role="status">正在读取题库分布</div> : tiles.length > 0 ? (
         <>
