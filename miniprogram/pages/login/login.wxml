@@ -1,45 +1,30 @@
-<view class="login-page">
-  <view class="login-nav" style="padding-top: {{statusBarHeight}}px;">
-    <view class="login-brand" style="height: {{navContentHeight}}px; padding-right: {{navRightPadding}}px;">
+<view class="login-page" style="padding-top: {{navHeight}}px;">
+  <view class="intro route-enter-page">
+    <view class="symbol">
+      <image class="contours {{sceneMotionActive && !loading ? 'moving' : ''}}" src="/assets/images/login/contours.svg" mode="scaleToFill" aria-hidden="true" />
       <image class="brand-mark" src="/assets/icons/memograd-mark.svg" mode="aspectFit" aria-hidden="true" />
-      <text>MemoGrad</text>
     </view>
-  </view>
-
-  <view class="intro">
-    <view class="intro-copy route-enter-page">
-      <text class="headline">今天，</text>
-      <text class="headline">从一道题开始</text>
-      <text class="subject">考研 408 · 刷题与复习</text>
-    </view>
-    <view class="landscape" aria-hidden="true">
-      <image class="lake" src="/assets/images/login/lake.jpg" mode="scaleToFill" />
-      <image class="sail {{sceneMotionActive && !loading ? 'sailing' : ''}}" src="/assets/images/login/sail.svg" mode="aspectFit" />
-    </view>
+    <text class="wordmark">MemoGrad</text>
+    <text class="subject">考研 408 刷题与复习</text>
   </view>
 
   <view class="actions route-enter-page">
+    <view class="feedback" aria-live="polite">
+      <text wx:if="{{error && !entryPending}}" aria-role="alert">{{error}}</text>
+    </view>
     <view wx:if="{{entryPending}}" class="entry-pending" role="status" aria-live="polite">
       <view class="spinner" aria-hidden="true"></view>
       <text>正在打开学习空间</text>
     </view>
-    <block wx:else>
-      <button class="login-primary-btn" size="mini" hover-class="login-pressed" hover-start-time="20" hover-stay-time="80"
-        bindtap="onWechatLogin" disabled="{{loading}}" aria-busy="{{loading}}">
-        <view wx:if="{{loading}}" class="spinner" aria-hidden="true"></view>
-        <image wx:else class="wechat-icon" src="/assets/icons/login/wechat.svg" mode="aspectFit" aria-hidden="true" />
-        <text>{{loading ? '正在登录…' : '微信一键登录'}}</text>
-      </button>
-    </block>
-    <text wx:if="{{error && !entryPending}}" class="error-msg" aria-role="alert">{{error}}</text>
-    <text wx:else class="sync-hint">{{entryPending ? '正在同步你的学习进度' : '登录后同步错题、复习计划和打卡记录'}}</text>
-    <view class="guest-browse" bindtap="onGuestBrowse" hover-class="soft-pressed" aria-role="button" aria-label="暂不登录，先以游客身份体验">
-      <text>先以游客身份体验</text><view class="chevron" aria-hidden="true"></view>
-    </view>
+    <button wx:else class="login-primary-btn" size="mini" hover-class="login-pressed" hover-start-time="20" hover-stay-time="80"
+      bindtap="onWechatLogin" disabled="{{loading}}" aria-busy="{{loading}}">
+      <view wx:if="{{loading}}" class="spinner" aria-hidden="true"></view>
+      <image wx:else class="wechat-icon" src="/assets/icons/login/wechat.svg" mode="aspectFit" aria-hidden="true" />
+      <text>{{loading ? '正在登录…' : '微信一键登录'}}</text>
+    </button>
+    <view class="guest-browse" bindtap="onGuestBrowse" hover-class="guest-pressed" aria-role="button">以游客身份体验</view>
     <view wx:if="{{showDevLogin && !entryPending}}" class="dev-entry" hover-class="soft-pressed" bindtap="onDevLogin" aria-role="button">开发者模式</view>
-  </view>
 
-  <view class="footer">
     <view class="agreement-box {{entryPending ? 'is-pending' : ''}} {{highlightAgreement ? 'needs-consent' : ''}}" aria-hidden="{{entryPending}}">
       <checkbox-group class="agreement-group" bindchange="onAgreementChange">
         <label class="agreement-check">
@@ -56,6 +41,7 @@
         <text class="agreement-link" data-type="ai" hover-class="soft-pressed" bindtap="openAgreement" aria-role="link">AI 免责声明</text>
       </view>
     </view>
-    <text class="filing">桂ICP备2026003057号-2X</text>
   </view>
+
+  <text class="filing">桂ICP备2026003057号-2X</text>
 </view>

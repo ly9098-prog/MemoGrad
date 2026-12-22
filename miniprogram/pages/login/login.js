@@ -16,9 +16,7 @@ Page({
     highlightAgreement: false,
     entryPending: true,
     sceneMotionActive: false,
-    statusBarHeight: 20,
-    navContentHeight: 44,
-    navRightPadding: 116,
+    navHeight: 64,
   },
 
   _pageDestroyed: false,
@@ -39,7 +37,7 @@ Page({
     // visible now so a direct-login redirect can be scheduled without relying
     // on lifecycle ordering details across base-library versions.
     this._pageVisible = true
-    this.setData(getNavigationMetrics())
+    this.setData({ navHeight: getNavigationMetrics().navHeight })
 
     // Automatic auth invalidation intentionally preserves the current privacy
     // acceptance. Restore that state into the checkbox so returning users are
