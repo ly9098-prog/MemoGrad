@@ -98,6 +98,7 @@ function _renderTrendBars(page, progress, dependencies) {
 const { trendChart } = dependencies
     trendChart.renderTrendBars(page._trendCtx, {
       trends: page.data.trends,
+      selectedDate: page.data.selectedDate,
       rect: page._trendBarsRect,
       progress,
       themeMode: page.data.themeMode,

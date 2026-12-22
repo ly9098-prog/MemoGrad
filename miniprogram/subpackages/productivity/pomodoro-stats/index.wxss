@@ -30,7 +30,7 @@
 }
 .summary-head, .section-header, .daily-date-nav, .daily-date-picker,
 .daily-date-nav-btn, .cumulative-start-picker, .day-start-picker, .chart-switch-btn,
-.period-row, .period-segment, .subject-row, .bar-legend, .detail-header {
+.period-row, .period-segment, .subject-row, .trend-caption, .trend-selection-key, .detail-header {
   display: flex;
   align-items: center;
 }
@@ -147,7 +147,13 @@
 }
 .range-label { height: 48rpx; line-height: 48rpx; font-size: 24rpx; color: var(--muted); text-align: center; }
 .chart-stage { position: relative; height: 464rpx; }
-.trend { padding: 40rpx 0 24rpx; }
+.trend { position: relative; padding-top: 20rpx; }
+.trend-caption { justify-content: space-between; color: var(--muted); font-size: 24rpx; line-height: 40rpx; }
+.trend-selection-key { gap: 12rpx; }
+.trend-key-mark { width: 14rpx; height: 20rpx; border-radius: 4rpx 4rpx 0 0; background: #087f68; }
+.theme-dark .trend-key-mark { background: #8cceb5; }
+.trend-stage { height: 448rpx; margin-top: 12rpx; }
+.trend-accessible-data { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 .chart-canvas { width: 100%; height: 100%; }
 .chart-message, .history-empty-state, .history-empty-copy {
   display: flex;
@@ -160,9 +166,6 @@
 }
 .chart-message { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .empty-image, .history-empty-image { width: 200rpx; height: 164rpx; }
-.bar-legend { justify-content: center; gap: 16rpx; font-size: 24rpx; color: var(--muted); }
-.empty-dot { margin-left: 28rpx; background: var(--line); }
-.record-dot { background: var(--accent); }
 .distribution-total, .legend-action, .subject-heading, .subject-values {
   display: flex;
   align-items: center;
@@ -301,7 +304,7 @@
   .daily-count-metric { padding-left: 28rpx; }
   .daily-duration-value-row { font-size: 96rpx; }
   .range-label, .metric-label, .hist-status, .subject-percent, .back-today,
-  .bar-legend, .daily-date-picker, .day-start-picker, .cumulative-start-picker { font-size: 12px; }
+  .trend-caption, .daily-date-picker, .day-start-picker, .cumulative-start-picker { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .chart-stage, .subject-legend, .daily-focus-metrics, .cumulative-values { transition: none; }
