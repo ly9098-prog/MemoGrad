@@ -9,9 +9,9 @@
 .formula-card-wrap {
   padding: 0;
   min-width: 0;
-  color: #20302B;
+  color: #1F2925;
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  font-size: 30rpx;
+  font-size: max(32rpx, 16px);
   font-weight: 400;
   line-height: 1.8;
 }
@@ -21,7 +21,7 @@
 .fc-flip-face {
   box-sizing: border-box;
   min-width: 0;
-  padding: 32rpx;
+  padding: max(32rpx, 16px);
   border: 1px solid #E5EBE8;
   border-radius: 20px;
   background: #FFFFFF;
@@ -76,7 +76,7 @@
 .fc-flip-action:focus-visible, .fc-expand-button:focus-visible { outline: 2px solid #3A6F5B; outline-offset: 2px; }
 
 .fc-header { padding: 4rpx 0 30rpx; border-bottom: 1rpx solid #E8EEEB; }
-.fc-title { display: block; color: #172D25; font-size: 42rpx; line-height: 1.45; font-weight: 600; }
+.fc-title { display: block; color: #16251E; font-size: max(42rpx, 22px); line-height: 1.45; font-weight: 600; }
 .fc-title-rich, .fc-block-label-rich {
   min-width: 0;
   width: 100%;
@@ -111,15 +111,15 @@
 
 /* Formula groups and prose share the card, separated by type and spacing. */
 .fc-formula-section { padding-top: 28rpx; }
-.fc-section-title { display: block; color: #1B3029; font-size: 16px; line-height: 1.5; font-weight: 600; }
+.fc-section-title { display: block; color: #1B3029; font-size: 17px; line-height: 1.5; font-weight: 600; }
 .fc-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16rpx; margin-bottom: 20rpx; }
 .fc-formula-block { padding: 24rpx 0; }
 .fc-formula-block + .fc-formula-block { border-top: 1rpx solid #E8EEEB; }
 .fc-block-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx; min-height: 44rpx; margin-bottom: 12rpx; }
-.fc-block-label { display: block; min-width: 0; flex: 1; color: #3A6F5B; font-size: 26rpx; font-weight: 500; line-height: 1.65; }
+.fc-block-label { display: block; min-width: 0; flex: 1; color: #375448; font-size: max(26rpx, 14px); font-weight: 500; line-height: 1.65; }
 .fc-expand-icon { width: 14px; height: 14px; margin-right: 8rpx; }
 .fc-expand-button { display: flex; align-items: center; flex-shrink: 0; min-height: 44px; margin: -20rpx -12rpx -20rpx auto; padding: 0 12rpx; color: #3A6F5B; font-size: max(23rpx, 12px); font-weight: 500; line-height: 1.4; }
-.fc-block-note { display: block; margin: 8rpx 0 0; color: #5B7068; font-size: 26rpx; line-height: 1.8; }
+.fc-block-note { display: block; margin: 16rpx 0 0; color: #475A52; font-size: max(28rpx, 14px); line-height: 1.8; }
 .fc-formula-rich { display: inline-block; width: auto; max-width: none; color: #1D322B; white-space: nowrap; vertical-align: middle; line-height: 1.2; }
 .fc-formula-rich .katex { display: inline-block; width: auto; max-width: none; white-space: nowrap; }
 .fc-formula-rich .katex-html, .fc-formula-rich .base { white-space: nowrap; }
@@ -135,7 +135,7 @@
   background: #FFF4EC;
 }
 .fc-error-section > .fc-section-title { color: #923F36; }
-.fc-rich-text { display: block; min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; color: #1D322B; font-size: 30rpx; line-height: 1.8; white-space: normal; word-break: normal; overflow-wrap: anywhere; }
+.fc-rich-text { display: block; min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; color: #1F2925; font-size: max(32rpx, 16px); line-height: 1.85; white-space: normal; word-break: normal; overflow-wrap: anywhere; }
 .fc-rich-text .katex { display: inline-block; width: auto; max-width: none; font-size: 1.12em; line-height: 1.22; vertical-align: middle; white-space: nowrap; }
 .fc-rich-text .katex-html, .fc-rich-text .base { white-space: nowrap; }
 .fc-example {
@@ -150,7 +150,7 @@
   padding-top: 24rpx;
   border-top: 1rpx solid #E4F0EA;
 }
-.fc-example-label, .fc-example-detail-label { display: block; margin-bottom: 6rpx; color: #5B7068; font-size: 24rpx; font-weight: 500; line-height: 1.5; }
+.fc-example-label, .fc-example-detail-label { display: block; margin-bottom: 6rpx; color: #475A52; font-size: max(26rpx, 13px); font-weight: 500; line-height: 1.5; }
 .fc-example-notes {
   margin-top: 16rpx;
   padding: 2rpx 16rpx;
@@ -189,7 +189,7 @@
 .fc-rich-text .fc-structured-row {
   display: block;
   position: relative;
-  margin-top: 12rpx;
+  margin-top: 16rpx;
   padding: 0;
   box-sizing: border-box;
 }
@@ -209,7 +209,7 @@
 }
 
 .fc-rich-text .fc-structured-primary { color: inherit; }
-.fc-rich-text .fc-structured-note { color: #5B7068; }
+.fc-rich-text .fc-structured-note { color: #475A52; }
 
 .fc-reading-close {
   flex: 0 0 44px;
@@ -232,7 +232,7 @@
 .fc-formula-row + .fc-formula-row {
   margin-top: 18rpx;
   padding-top: 18rpx;
-  border-top: 1rpx solid #E5F2ED;
+  border-top: 1px solid #E0E8E3;
 }
 .fc-formula-line-scroll { width: 100%; white-space: nowrap; }
 .fc-reading-line {
@@ -246,8 +246,8 @@
 }
 .fc-reading-line.is-long { text-align: left; }
 .fc-reading-line.is-continuation { padding-top: 6rpx; padding-left: 22rpx; }
-.fc-reading-line .fc-formula-rich { font-size: 32rpx; font-weight: 400; color: #1D322B; }
-.fc-row-scroll-hint { display: block; color: #5B7068; font-size: 20rpx; line-height: 1.5; padding: 0 6rpx 4rpx; }
+.fc-reading-line .fc-formula-rich { font-size: max(32rpx, 17px); font-weight: 400; color: #16251E; }
+.fc-row-scroll-hint { display: block; color: #475A52; font-size: max(22rpx, 12px); line-height: 1.5; padding: 8rpx 6rpx 4rpx; }
 .fc-expanded-reading { display: flex; flex-direction: column; width: 100%; overflow: hidden; background: #FBFFFD; color: #1D322B; }
 .fc-expanded-header {
   box-sizing: border-box;
@@ -264,15 +264,11 @@
 .fc-expanded-subtitle { display: block; margin-top: 8rpx; color: #5B7068; font-size: 22rpx; line-height: 1.5; }
 .fc-expanded-scroll { flex: none; min-height: 0; }
 .fc-expanded-content { padding: 16rpx 18rpx calc(24rpx + env(safe-area-inset-bottom)); }
-.fc-expanded-content .fc-reading-line .fc-formula-rich { font-size: 36rpx; }
+.fc-expanded-content .fc-reading-line .fc-formula-rich { font-size: max(36rpx, 19px); }
 
 
 @media (max-width: 360px) {
-  .formula-card-wrap, .fc-rich-text { font-size: 34rpx; }
-  .fc-title { font-size: 42rpx; }
   .fc-tag, .fc-face-label, .fc-scroll-note, .fc-flip-action { font-size: max(28rpx, 14px); }
-  .fc-reading-line .fc-formula-rich { font-size: 34rpx; }
-  .fc-expanded-content .fc-reading-line .fc-formula-rich { font-size: 38rpx; }
 }
 @media (max-height: 480px) {
   .fc-flip-face.recall-face { padding-top: 12px; padding-bottom: 12px; }

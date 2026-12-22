@@ -18,9 +18,9 @@ function readingViewport(info) {
 /** Size from already-visible reader nodes BEFORE opening; no hidden math tree. */
 function prepareReadingLayout(block, measurements, viewport) {
   var rpx = viewport.rpx
-  // Match the reader's compact-width reading floor and the larger panel math.
-  var readerMathSize = viewport.width <= 360 ? 34 : 32
-  var expandedMathSize = viewport.width <= 360 ? 38 : 36
+  // Match the CSS pixel floors when scaling measured reader math into the panel.
+  var readerMathSize = Math.max(32 * rpx, 17)
+  var expandedMathSize = Math.max(36 * rpx, 19)
   var scale = expandedMathSize / readerMathSize
   var rects = measurements && measurements[0] || []
   var cursor = 0
@@ -53,9 +53,10 @@ function prepareReadingLayout(block, measurements, viewport) {
   var title = measurements && measurements[1]
   var note = measurements && measurements[2]
   // Header dimensions match the actual CSS, including the close target's margins.
-  var titleHeight = title && title.height ? title.height * (28 * 1.4) / (26 * 1.65) : 40 * rpx
+  var labelFontSize = Math.max(26 * rpx, 14)
+  var titleHeight = title && title.height ? title.height * (28 * rpx * 1.4) / (labelFontSize * 1.65) : 40 * rpx
   var headerHeight = Math.ceil(Math.max(60 * rpx, titleHeight + (hasWideRows ? 41 * rpx : 0)) + 45 * rpx)
-  if (block.noteNodes && block.noteNodes.length) contentHeight += (note && note.height || 34 * rpx) + 9 * rpx
+  if (block.noteNodes && block.noteNodes.length) contentHeight += (note && note.height || Math.max(28 * rpx, 14) * 1.8) + 16 * rpx
   var fitted = fitReadingHeight(contentHeight, headerHeight, viewport.maxHeight)
   return {
     expandedBlock: {
