@@ -13,9 +13,9 @@ Page({
     error: '',
     showDevLogin: false,
     agreed: false,
+    highlightAgreement: false,
     entryPending: true,
-    discMotionActive: false,
-    navHeight: 88,
+    sceneMotionActive: false,
     statusBarHeight: 20,
     navContentHeight: 44,
     navRightPadding: 116,
@@ -57,7 +57,7 @@ Page({
 
   onShow() {
     this._pageVisible = true
-    this._safeSetData({ discMotionActive: true })
+    this._safeSetData({ sceneMotionActive: true })
     if (this._pendingHomeRedirect) {
       this._scheduleHomeRedirect(0)
     }
@@ -65,7 +65,7 @@ Page({
 
   onHide() {
     this._pageVisible = false
-    this._safeSetData({ discMotionActive: false })
+    this._safeSetData({ sceneMotionActive: false })
     this._clearHomeRedirectTimer()
   },
 
@@ -273,7 +273,7 @@ Page({
     if (this.data.loading) return
     const values = e && e.detail && Array.isArray(e.detail.value) ? e.detail.value : []
     const agreed = values.includes('agreed')
-    this.setData({ agreed })
+    this.setData({ agreed, highlightAgreement: false })
     // 不在此处保存协议记录，仅在登录成功后保存
   },
 
@@ -293,6 +293,7 @@ Page({
 
   ensureAgreementAccepted() {
     if (this.data.agreed) return true
+    this.setData({ highlightAgreement: true })
     wx.showToast({ title: '请先阅读并同意相关协议', icon: 'none' })
     return false
   },
