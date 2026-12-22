@@ -47,7 +47,8 @@ const TASK_TYPES = {
 }
 
 function taskType(task) {
-  return TASK_TYPES[task.task_type] || { label: '今日任务', icon: 'flag' }
+  const type = TASK_TYPES[task.task_type] || { label: '今日任务', icon: 'flag' }
+  return { label: type.label, iconSrc: '/assets/icons/home-study/' + type.icon + '.png' }
 }
 
 function taskEstimate(task) {
@@ -65,7 +66,7 @@ function buildHubTaskDisplay(task) {
     key: task.key,
     taskType: task.task_type,
     eyebrow: meta.label,
-    iconSrc: '/assets/icons/home-study/' + meta.icon + '.png',
+    iconSrc: meta.iconSrc,
     title: task.title || '继续学习',
     reason: task.reason || '',
     actionLabel: task.action_label || '开始',
@@ -128,11 +129,19 @@ function getPrimaryTaskSnapshot(options = {}) {
   const todayGoalTotal = options.todayGoalTotal || 0
   const dueReviewCount = options.dueReviewCount || 0
   const remainingCount = Math.max(0, todayGoalTotal - todayGoalDone)
-  const base = { dueReviewCount, remainingCount, primaryTaskKey: '', primaryTaskRoute: '', primaryTaskParams: {} }
+  const base = {
+    dueReviewCount,
+    remainingCount,
+    primaryTaskKey: '',
+    primaryTaskRoute: '',
+    primaryTaskParams: {},
+    primaryTaskIcon: '/assets/icons/home-study/flag.png',
+  }
   if (dueReviewCount > 0) {
     return {
       ...base,
       primaryTaskType: 'review',
+      primaryTaskIcon: '/assets/icons/home-study/clock-circle.png',
       primaryTaskKicker: '到期复习',
       primaryTaskTitle: `先复习 ${dueReviewCount} 道到期错题`,
       primaryTaskDesc: '这些错题已进入复习窗口。先巩固记忆，再开始新练习，效率会更高。',
@@ -161,13 +170,15 @@ function getPrimaryTaskSnapshot(options = {}) {
 
 function primaryTaskDetails(task) {
   const type = taskType(task)
+  const title = task.title || '继续今日学习'
   const estimate = taskEstimate(task)
   const detail = task.completed_today ? '今日已完成' : estimate
   return {
     primaryTaskKey: task.key || '',
     primaryTaskType: task.task_type || 'practice',
+    primaryTaskIcon: type.iconSrc,
     primaryTaskKicker: detail ? type.label + ' · ' + detail : type.label,
-    primaryTaskTitle: task.title || '继续今日学习',
+    primaryTaskTitle: task.task_type === 'strategy_progress' ? title.replace(/^(启动|推进)/, '') : title,
     primaryTaskDesc: task.reason || '',
     primaryTaskAction: task.completed_today ? '再练一次' : (task.action_label || '开始学习'),
     primaryTaskRoute: task.route || '',

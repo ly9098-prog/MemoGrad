@@ -106,16 +106,14 @@
         <text>学习报告</text><view class="home-chevron" aria-hidden="true"></view>
       </view>
     </view>
-    <view wx:if="{{!guestMode}}" class="primary-task" bindtap="startPrimaryTask" hover-class="task-pressed"
+    <view wx:if="{{!guestMode}}" class="task primary-task" bindtap="startPrimaryTask" hover-class="task-pressed"
       aria-role="button" aria-label="{{primaryTaskTitle}}，{{primaryTaskKicker}}，{{primaryTaskDesc}} {{primaryTaskAction}}">
+      <image class="task-icon" src="{{primaryTaskIcon}}" mode="aspectFit" aria-hidden="true" />
       <view class="task-copy">
-        <view class="priority-meta"><view class="priority-dot" aria-hidden="true"></view>{{primaryTaskKicker}}</view>
-        <text class="primary-title">{{primaryTaskTitle}}</text>
+        <text class="task-title">{{primaryTaskTitle}}</text>
+        <view class="task-meta">{{primaryTaskKicker}}</view>
       </view>
-      <view class="start-task">
-        <view class="play-mark" aria-hidden="true"></view>
-        <text>{{primaryTaskAction}}</text>
-      </view>
+      <text class="start-task">{{primaryTaskAction}}</text>
     </view>
     <block wx:if="{{studyHubAvailable}}">
       <view wx:for="{{hubTasks}}" wx:key="key" class="task" data-task-key="{{item.key}}" bindtap="openHubTask" hover-class="soft-pressed" aria-role="button">
