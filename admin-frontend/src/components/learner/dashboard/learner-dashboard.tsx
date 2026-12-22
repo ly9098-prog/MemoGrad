@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Compass, RotateCcw, Target } from "lucide-react";
-import { cn } from "@/lib/utils";
+import {
+  BookOpen, CalendarDays, CircleCheckBig, Flame, NotebookPen, RotateCcw, TimerReset,
+} from "lucide-react";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { learnerGet } from "@/lib/learner/api";
 import type {
@@ -12,7 +13,6 @@ import type {
   PaginatedResponse,
   PracticeRecordItem,
   TrendPoint,
-  WeakTopicItem,
   WrongQuestionListResponse,
 } from "@/lib/api/learner-types";
 import {
@@ -22,11 +22,8 @@ import {
   greetingForHour,
   ratioPercent,
 } from "@/lib/learner/dashboard";
-import {
-  LearnerCard,
-  LearnerLinkButton,
-  LearnerPageHeader,
-} from "../ui/learner-ui";
+import { chinaDateString, formatChinaClock } from "@/lib/time";
+import { LearnerLinkButton } from "../ui/learner-ui";
 import { DashboardTrend } from "./dashboard-trend";
 import { DashboardHeatmap } from "./dashboard-heatmap";
 import {
@@ -37,30 +34,29 @@ import {
   SubjectPanel,
   WeakTopicPanel,
 } from "./dashboard-panels";
+import styles from "./dashboard.module.css";
 
-type TrendPeriod = 7 | 30;
+function useDashboard(userId: number | null, days: 7 | 30, enabled = true) {
+  return useQuery({
+    queryKey: ["learner", userId, "dashboard-v2", days],
+    queryFn: () =>
+      learnerGet<DashboardV2Response>("/stats/dashboard-v2", {
+        trend_days: days,
+        include_growth: true,
+        include_adaptive: true,
+      }),
+    enabled: userId != null && enabled,
+    staleTime: 30_000,
+  });
+}
 
 export function LearnerDashboard() {
   const learnerUser = useAuthStore((state) => state.learnerUser);
   const userId = learnerUser?.id ?? null;
-  const [trendDays, setTrendDays] = useState<TrendPeriod>(7);
-  const [hour, setHour] = useState<number | null>(null);
-
-  useEffect(() => {
-    setHour(new Date().getHours());
-  }, []);
-
-  const dashboard = useQuery({
-    queryKey: ["learner", userId, "dashboard-v2", trendDays],
-    queryFn: () =>
-      learnerGet<DashboardV2Response>("/stats/dashboard-v2", {
-        trend_days: trendDays,
-        include_growth: true,
-        include_adaptive: true,
-      }),
-    enabled: userId != null,
-    staleTime: 30_000,
-  });
+  const [trendDays, setTrendDays] = useState<7 | 30>(7);
+  const dashboard = useDashboard(userId, 7);
+  const monthly = useDashboard(userId, 30, trendDays === 30);
+  const trend = trendDays === 30 ? monthly : dashboard;
 
   const yearly = useQuery({
     queryKey: ["learner", userId, "trends", 365],
@@ -103,220 +99,168 @@ export function LearnerDashboard() {
     staleTime: 30_000,
   });
 
-  const overview = dashboard.data?.overview;
-  const recommendation = dashboard.data?.recommendation;
-  const weakTopics: WeakTopicItem[] =
-    insights.data?.weak_topic_ranking?.items ?? [];
-  const isNewLearner =
-    !dashboard.isLoading &&
-    (overview?.total_questions ?? 0) === 0 &&
-    (mistakes.data?.total ?? 0) === 0;
-
-  const greeting = hour == null ? "你好" : greetingForHour(hour);
-  const displayName =
-    learnerUser?.nickname?.trim() || learnerUser?.email || "同学";
+  const data = dashboard.data;
+  const recommendation = data?.recommendation;
+  const isNewLearner = data?.overview.total_questions === 0 && mistakes.data?.total === 0;
+  const suggestion = isNewLearner
+    ? "选一门科目，开始你的第一次练习。"
+    : recommendation?.desc || recommendation?.title;
+  const reviewMistakes = recommendation?.cta_type === "wrong" || recommendation?.cta_type === "subject";
+  const displayName = learnerUser?.nickname?.trim() || learnerUser?.email || "同学";
+  const today = chinaDateString();
+  const calendarDate = new Date(today);
+  const greeting = greetingForHour(Number(formatChinaClock().slice(0, 2)));
+  const failed = [dashboard, yearly, insights, records, mistakes, ...(trendDays === 30 ? [monthly] : [])]
+    .filter((query) => query.isError);
 
   return (
-    <div className="space-y-5">
-      <LearnerPageHeader
-        title={`${greeting}，${displayName}`}
-        description={
-          dashboard.isLoading
-            ? "正在汇总你的学习数据…"
-            : overview && overview.today_questions > 0
-              ? `今天已完成 ${overview.today_questions} 道题，正确率 ${formatPercent(ratioPercent(overview.today_accuracy))}，用时 ${formatDurationLabel(overview.today_duration_sec)}。`
-              : "今天还没有练习，先从一组小题开始。"
-        }
-        actions={
-          <>
-            <LearnerLinkButton href="/practice" variant="primary">
-              <Target className="h-4 w-4" aria-hidden="true" />
+    <div className={styles.dashboard}>
+      <header className={styles.welcome}>
+        <div className={styles.intro}>
+          <time dateTime={today} className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
+            <CalendarDays size={15} aria-hidden />
+            {calendarDate.toLocaleDateString("zh-CN", {
+              timeZone: "Asia/Shanghai", year: "numeric", month: "long", day: "numeric",
+            })}
+            <span>{calendarDate.toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", weekday: "long" })}</span>
+          </time>
+          <h1 className="mt-3 truncate text-[26px] leading-tight font-semibold tracking-tight sm:text-[32px]" title={displayName}>
+            {greeting}，{displayName}
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-[#415d71] text-pretty">
+            {suggestion || (dashboard.isLoading ? "正在汇总学习数据…" : "从一组练习开始今天的学习。")}
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <LearnerLinkButton href="/practice" className="h-11 px-5">
+              <NotebookPen size={17} aria-hidden />
               开始刷题
             </LearnerLinkButton>
-            <LearnerLinkButton href="/mistakes" variant="secondary">
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              复习错题
-            </LearnerLinkButton>
-          </>
-        }
-      />
-
-      {isNewLearner ? <NewLearnerOnboarding /> : null}
-
-      {recommendation?.title ? (
-        <LearnerCard className="flex flex-col gap-4 bg-[linear-gradient(120deg,#eef6fc,#ffffff_65%)] py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-primary">
-              <Compass className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">
-                {recommendation.title}
-              </p>
-              {recommendation.desc ? (
-                <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
-                  {recommendation.desc}
-                </p>
-              ) : null}
-              {recommendation.tags?.length ? (
-                <p className="mt-1 text-[11px] leading-5 text-muted-foreground/80">
-                  {recommendation.tags.slice(0, 4).join(" · ")}
-                </p>
-              ) : null}
-            </div>
+            {isNewLearner ? (
+              <LearnerLinkButton href="/questions" variant="secondary" className="h-11">
+                <BookOpen size={17} aria-hidden />浏览题库
+              </LearnerLinkButton>
+            ) : (
+              <LearnerLinkButton href="/mistakes" variant="secondary" className="h-11">
+                <RotateCcw size={17} aria-hidden />
+                {reviewMistakes ? "查看错题" : "复习错题"}
+              </LearnerLinkButton>
+            )}
           </div>
-          <LearnerLinkButton
-            href={recommendation.cta_type === "review" ? "/mistakes" : "/practice"}
-            variant="secondary"
-            size="sm"
-            className="shrink-0 self-start sm:self-auto"
-          >
-            {recommendation.cta_text || "去练习"}
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </LearnerLinkButton>
-        </LearnerCard>
-      ) : null}
+        </div>
+      </header>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12 xl:gap-5">
-        <div className="min-w-0 md:col-span-2 xl:col-span-7">
-          <DashboardTrend
-            points={dashboard.data?.trends.points ?? []}
-            previousPoints={dashboard.data?.trends.previous_points ?? []}
-            days={trendDays}
-            totalQuestions={dashboard.data?.trends.total_questions ?? 0}
-            previousTotalQuestions={
-              dashboard.data?.trends.previous_total_questions ?? 0
-            }
-            avgAccuracy={dashboard.data?.trends.avg_accuracy ?? 0}
-            previousAvgAccuracy={
-              dashboard.data?.trends.previous_avg_accuracy ?? 0
-            }
-            summary={dashboard.data?.trends.summary ?? ""}
-            loading={dashboard.isLoading}
-            error={dashboard.isError}
-            onDaysChange={setTrendDays}
-            leading={<DashboardStats data={dashboard.data} />}
-          />
+      {failed.length > 0 && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-warning-light px-4 py-2 text-sm text-warning-foreground">
+          部分学习数据加载失败
+          <button type="button" className="min-h-9 px-2 font-semibold underline underline-offset-4" onClick={() => failed.forEach((query) => void query.refetch())}>
+            重新加载
+          </button>
         </div>
+      )}
 
-        <div className="min-w-0 md:col-span-2 xl:col-span-5 xl:row-span-2">
-          <DashboardHeatmap
-            points={yearly.data ?? []}
-            loading={yearly.isLoading}
-            error={yearly.isError}
-          />
-        </div>
+      {isNewLearner ? <NewLearnerOnboarding /> : <DashboardStats data={data} loading={dashboard.isLoading} />}
 
-        <div className="min-w-0 xl:col-span-4">
-          <WeakTopicPanel
-            topics={weakTopics}
-            loading={insights.isLoading}
-            error={insights.isError}
-          />
-        </div>
-        <div className="min-w-0 xl:col-span-3">
-          <SubjectPanel
-            subjects={dashboard.data?.subjects ?? null}
-            loading={dashboard.isLoading}
-          />
-        </div>
-        <div className="min-w-0 xl:col-span-4">
-          <ReviewRiskPanel
-            risk={dashboard.data?.review_risk ?? null}
-            loading={dashboard.isLoading}
-          />
-        </div>
-        <div className="min-w-0 xl:col-span-4">
-          <RecentMistakesPanel
-            mistakes={mistakes.data?.items ?? []}
-            loading={mistakes.isLoading}
-          />
-        </div>
-        <div className="min-w-0 md:col-span-2 xl:col-span-4">
-          <RecentActivityPanel
-            records={records.data?.items ?? []}
-            loading={records.isLoading}
-          />
-        </div>
+      <div className={styles.charts}>
+        <DashboardTrend
+          trends={trend.data?.trends}
+          days={trendDays}
+          loading={trend.isLoading}
+          error={trend.isError}
+          onDaysChange={setTrendDays}
+        />
+        <DashboardHeatmap points={yearly.data ?? []} loading={yearly.isLoading} error={yearly.isError} />
       </div>
+
+      {!isNewLearner && (
+        <>
+          <div className={styles.analysis}>
+            <SubjectPanel subjects={data?.subjects} loading={dashboard.isLoading} />
+            <WeakTopicPanel
+              topics={insights.data?.weak_topic_ranking?.items ?? []}
+              loading={insights.isLoading}
+              error={insights.isError}
+            />
+            <ReviewRiskPanel risk={data?.review_risk} loading={dashboard.isLoading} />
+          </div>
+          <div className={styles.history}>
+            <RecentMistakesPanel mistakes={mistakes.data?.items} loading={mistakes.isLoading} />
+            <RecentActivityPanel records={records.data?.items} loading={records.isLoading} />
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
-function DashboardStats({ data }: { data?: DashboardV2Response }) {
+function DashboardStats({ data, loading }: { data?: DashboardV2Response; loading: boolean }) {
   const overview = data?.overview;
   const growth = data?.growth;
   const progress = Math.min(100, Math.max(0, growth?.level_progress_pct ?? 0));
   const items = [
     {
       label: "今日做题",
+      icon: NotebookPen,
+      color: "bg-[#e6f1ff] text-[#326fbb]",
       value: formatCount(overview?.today_questions ?? 0),
       unit: "题",
-      hint: overview
+      hint: overview?.today_questions
         ? `正确率 ${formatPercent(ratioPercent(overview.today_accuracy))} · ${formatDurationLabel(overview.today_duration_sec)}`
-        : "—",
+        : "今天还没有练习",
     },
     {
       label: "累计正确率",
-      value: formatPercent(ratioPercent(overview?.accuracy ?? 0)),
-      unit: "",
-      hint: `累计 ${formatCount(overview?.total_questions ?? 0)} 题`,
+      icon: CircleCheckBig,
+      color: "bg-[#e0f6ef] text-[#11816c]",
+      value: overview?.total_questions ? formatPercent(ratioPercent(overview.accuracy)) : "—",
+      hint: `累计完成 ${formatCount(overview?.total_questions ?? 0)} 题`,
     },
     {
       label: "连续学习",
+      icon: Flame,
+      color: "bg-[#fff0dc] text-[#cb691a]",
       value: formatCount(overview?.consecutive_days ?? 0),
       unit: "天",
-      hint: "保持每日练习",
+      hint: growth ? (
+        <span className="flex items-center gap-2">
+          {growth.level_title || `等级 ${growth.level}`}
+          <span className={`${styles.levelBar} h-1.5 max-w-20 min-w-5 flex-1 overflow-hidden rounded-full bg-secondary`}>
+            <span className="block h-full rounded-full bg-[#ed9a46]" style={{ width: `${progress}%` }} />
+          </span>
+          <span><span className="sr-only">等级进度</span>{progress}%</span>
+        </span>
+      ) : null,
     },
     {
       label: "待复习",
+      icon: TimerReset,
+      color: "bg-[#f0ebff] text-[#7555be]",
       value: formatCount(overview?.due_review_count ?? 0),
       unit: "题",
-      hint: overview
-        ? `错题 ${formatCount(overview.wrong_question_count)} · 掌握率 ${formatPercent(ratioPercent(overview.mastery_rate))}`
-        : "—",
+      hint: overview?.wrong_question_count
+        ? `错题 ${formatCount(overview.wrong_question_count)} 道 · 掌握率 ${formatPercent(ratioPercent(overview.mastery_rate))}`
+        : "暂无错题",
     },
   ];
 
   return (
-    <div>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
-        {items.map((item, index) => (
-          <div
-            key={item.label}
-            className={cn(
-              "min-w-0",
-              index % 2 === 1 && "border-l border-border/60 pl-4",
-              index > 0 && "sm:border-l sm:border-border/60 sm:pl-4",
-            )}
-          >
-            <p className="text-[11px] leading-4 text-muted-foreground">{item.label}</p>
-            <p className="mt-1.5 flex items-baseline gap-1">
-              <span className="text-[30px] font-medium leading-none tracking-[-0.035em] tabular-nums text-foreground sm:text-[32px]">
-                {item.value}
-              </span>
-              {item.unit ? (
-                <span className="text-xs text-muted-foreground">{item.unit}</span>
-              ) : null}
-            </p>
-            <p className="mt-2 min-h-8 text-[11px] leading-4 text-muted-foreground">
-              {item.hint}
-            </p>
-          </div>
-        ))}
-      </div>
-      <div className="mt-5 flex items-center gap-3 border-t border-border/60 pt-3 text-[11px] leading-4 text-muted-foreground">
-        <span className="shrink-0">
-          {growth ? growth.level_title || `等级 ${growth.level}` : "等级进度"}
-        </span>
-        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
-          <span
-            className="block h-full rounded-full bg-primary"
-            style={{ width: `${progress}%` }}
-          />
-        </span>
-        <span className="shrink-0 tabular-nums text-foreground">{progress}%</span>
-      </div>
-    </div>
+    <dl className={styles.stats} aria-label="学习概览" aria-busy={loading}>
+      {items.map(({ label, icon: Icon, color, value, unit, hint }) => (
+        <div key={label} className={styles.stat}>
+          <dt className="flex items-center justify-between gap-2 text-[13px] font-medium text-muted-foreground">
+            {label}
+            <span className={`grid size-9 place-items-center rounded-xl ${color}`}>
+              <Icon size={19} aria-hidden />
+            </span>
+          </dt>
+          <dd className={`${styles.statValue} mt-1 text-[30px] leading-9 font-semibold tracking-tight sm:text-[34px]`}>
+            {overview ? value : "—"}
+            {overview && unit && <span className="ml-1.5 text-sm font-normal text-muted-foreground">{unit}</span>}
+          </dd>
+          <dd className={`${styles.statHint} mt-1.5 min-h-5 text-xs leading-5 text-muted-foreground`}>
+            {overview && hint}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }

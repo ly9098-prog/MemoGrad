@@ -1,0 +1,146 @@
+.dashboard {
+  --primary: #246795;
+  --primary-hover: #174d77;
+  --border: #dae5ee;
+  --gap: clamp(14px, 1.4vw, 22px);
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  max-width: 1560px;
+  margin-inline: auto;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.welcome {
+  display: flex;
+  align-items: center;
+  min-height: clamp(218px, 17cqw, 260px);
+  padding: 26px clamp(24px, 3cqw, 52px);
+  border-radius: 22px;
+  background: linear-gradient(90deg, #e5f3fc, transparent 56%),
+    #edf7fc url("/images/study-lake.webp") right center / auto 100% no-repeat;
+  box-shadow: inset 0 0 0 1px rgb(29 83 121 / 6%);
+}
+
+.intro {
+  min-width: 0;
+  max-width: min(43%, 540px);
+  overflow-wrap: anywhere;
+}
+
+.stats, .charts, .analysis, .history {
+  display: grid;
+  gap: var(--gap);
+}
+
+.stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.stat, .dashboard section {
+  min-width: 0;
+  border-radius: 18px;
+  border: 1px solid rgb(207 221 233 / 66%);
+  background-color: var(--card);
+  box-shadow: 0 3px 10px rgb(28 78 116 / 3%);
+}
+
+.stat {
+  padding: 16px clamp(18px, 1.9cqw, 30px) 20px;
+}
+
+.dashboard h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 17px;
+}
+
+.dashboard h2 svg {
+  color: var(--primary);
+}
+
+.dashboard button {
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.dashboard button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.charts {
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+}
+
+.analysis {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.history {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container (max-width: 1080px) {
+  .welcome {
+    background-image: linear-gradient(90deg, #e5f3fc 20%, #edf7fcde 39%, transparent 64%), url("/images/study-lake.webp");
+    background-position: center, left calc(74cqw - 540px) center;
+  }
+  .dashboard section { padding: 18px; }
+}
+
+@container (max-width: 950px) {
+  .analysis { grid-template-columns: minmax(0, 1fr); }
+  .stat { padding-inline: 14px; }
+  .intro { max-width: 49%; }
+}
+
+@container (max-width: 850px) {
+  .charts { grid-template-columns: minmax(0, 1fr); }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container (max-width: 670px) {
+  .history { grid-template-columns: minmax(0, 1fr); }
+  .welcome {
+    padding: 22px 20px 142px;
+    background-image: linear-gradient(#edf7fc 0%, #edf7fc calc(100% - 167px), transparent calc(100% - 104px)), url("/images/study-lake.webp");
+    background-position: center, 78% bottom;
+    background-size: cover, auto 166px;
+  }
+  .intro { max-width: 100%; }
+  .intro a { padding-inline: 14px; }
+  .stats { gap: 10px; }
+  .stat { padding: 12px 14px; }
+  .stat dt span { width: 28px; height: 28px; border-radius: 9px; }
+  .stat dt svg { width: 16px; }
+  .statHint { font-size: 11px; }
+  .statHint > span { gap: 5px; }
+  .dashboard h2 { font-size: 16px; gap: 6px; }
+  .dashboard [role="group"] button { padding-inline: 9px; }
+}
+
+@container (max-width: 360px) {
+  .stat { padding-inline: 10px; }
+  .dashboard section { padding: 15px; }
+  .dashboard [role="group"] button svg { display: none; }
+  .statValue { font-size: 26px; }
+  .statHint { text-wrap: balance; }
+}
+
+@container (max-width: 340px) {
+  .levelBar { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard > * { animation: settle 360ms ease-out backwards; }
+  .stats { animation-delay: 45ms; }
+  .charts { animation-delay: 90ms; }
+}
+
+@keyframes settle {
+  from { opacity: 0; transform: translateY(6px); }
+}
