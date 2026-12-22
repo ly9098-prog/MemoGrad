@@ -1,26 +1,5 @@
-<svg
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="#4C8067"
-  stroke-width="1.7"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M12 20v2" />
-  <path d="M12 2v2" />
-  <path d="M17 20v2" />
-  <path d="M17 2v2" />
-  <path d="M2 12h2" />
-  <path d="M2 17h2" />
-  <path d="M2 7h2" />
-  <path d="M20 12h2" />
-  <path d="M20 17h2" />
-  <path d="M20 7h2" />
-  <path d="M7 20v2" />
-  <path d="M7 2v2" />
-  <rect x="4" y="4" width="16" height="16" rx="2" />
-  <rect x="8" y="8" width="8" height="8" rx="1" />
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 1024 1024" fill="#A96926">
+  <path fill="#FFD094" d="M232 888h560V680H232v208z m448-140c22.1 0 40 17.9 40 40s-17.9 40-40 40-40-17.9-40-40 17.9-40 40-40zM232 616h560V408H232v208z m72-128c0-4.4 3.6-8 8-8h184c4.4 0 8 3.6 8 8v48c0 4.4-3.6 8-8 8H312c-4.4 0-8-3.6-8-8v-48z m-72-144h560V136H232v208z m72-128c0-4.4 3.6-8 8-8h184c4.4 0 8 3.6 8 8v48c0 4.4-3.6 8-8 8H312c-4.4 0-8-3.6-8-8v-48z" />
+  <path d="M832 64H192c-17.7 0-32 14.3-32 32v832c0 17.7 14.3 32 32 32h640c17.7 0 32-14.3 32-32V96c0-17.7-14.3-32-32-32z m-40 824H232V680h560v208z m0-272H232V408h560v208z m0-272H232V136h560v208z" />
+  <path d="M312 544h184c4.4 0 8-3.6 8-8v-48c0-4.4-3.6-8-8-8H312c-4.4 0-8 3.6-8 8v48c0 4.4 3.6 8 8 8z m0-272h184c4.4 0 8-3.6 8-8v-48c0-4.4-3.6-8-8-8H312c-4.4 0-8 3.6-8 8v48c0 4.4 3.6 8 8 8z m328 516a40 40 0 1 0 80 0 40 40 0 1 0-80 0z" />
 </svg>
