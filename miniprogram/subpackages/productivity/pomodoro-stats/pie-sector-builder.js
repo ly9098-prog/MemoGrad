@@ -23,8 +23,7 @@ function buildPieSectors(subjects, geometry, shade) {
     angle = endA
   })
 
-  // Keep layer count stable across the animation. The previous final-frame
-  // jump from 3 layers to ~12 caused the visible tail-end hitch.
+  // Sample the curved wall's shading once for the cached gradient.
   const wallSteps = Math.max(5, Math.min(7, Math.round(geometry.depth)))
   sectors.forEach(sec => {
     sec._wallShades = []

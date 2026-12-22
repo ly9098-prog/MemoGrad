@@ -126,3 +126,17 @@ test('delegates page callbacks without changing their arguments', () => {
     ['failure', failure, { context: 4 }],
   ])
 })
+
+test('the overview can paint while history is in flight, with an independent history failure', async () => {
+  const { page } = createPage()
+  let rejectHistory
+  const request = buildLoadRequestPageCapabilities(page, {
+    api: { get: path => path.endsWith('/history')
+      ? new Promise((resolve, reject) => { rejectHistory = reject })
+      : Promise.resolve({ sessions: 3 }) },
+  })
+  const [overview, history] = await request.getInitialResponses('2026-10-24', true)
+  assert.equal(overview.sessions, 3)
+  rejectHistory(new Error('offline'))
+  assert.equal((await history.pending).historyError, true)
+})

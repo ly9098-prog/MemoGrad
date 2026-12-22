@@ -50,8 +50,8 @@ test('builds the first-load animation view patch', () => {
   assert.equal(state.hasBleedInSubjects, false)
   assert.equal(state.lifetimeStart, '2026-01-01')
   assert.deepEqual(state.historyPatch, { history: [], historyTotal: 2, historyReady: false })
-  assert.equal(state.dataPatch._dispTodaySessions, 0)
-  assert.equal(state.dataPatch.durationValueAnimating, true)
+  assert.equal(state.dataPatch._dispTodaySessions, 2)
+  assert.equal(state.dataPatch.durationValueAnimating, false)
   assert.equal(state.dataPatch.durationText, '5分钟')
   assert.deepEqual(state.dataPatch.history, [])
   assert.equal(state.dataPatch.trends[0]._shortDate, '10-01')
@@ -94,4 +94,13 @@ test('detects cross-day bleed-in and disables next-day navigation at today', () 
 
   const today = createHarness({ effectiveDate: '2026-10-02' })
   assert.equal(today.state.dataPatch.canGoNextDate, false)
+})
+
+test('background patches include only changed values, including changes within a history row', () => {
+  const { changedFields } = require('../subpackages/productivity/pomodoro-stats/stats-view-patch')
+  const current = { history: [{ id: 1, duration: 300 }], subjects: [{ id: 1 }], todaySessions: 1 }
+  const next = structuredClone(current)
+  assert.deepEqual(changedFields(current, next), {})
+  next.history[0].duration = 600
+  assert.deepEqual(changedFields(current, next), { history: next.history })
 })

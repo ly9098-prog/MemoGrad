@@ -106,6 +106,9 @@ const { trendChart } = dependencies
   }
 
 function _resetPieCache(page) {
+    page._animActive = false
+    page._pieAnimationToken = (page._pieAnimationToken || 0) + 1
+    page._pieLabelToken = (page._pieLabelToken || 0) + 1
     page._pieRenderCache = { sectors: null, wallSteps: null, labelLayout: null }
     if (page._shadeColorCache) page._shadeColorCache.reset()
   }

@@ -53,6 +53,7 @@ test('builds the selected-date view and animation transition', () => {
     history: [{ id: 1 }, { id: 2 }, { id: 3 }],
     historyTotal: 25,
     historyReady: true,
+    historyError: false,
     pieDateLabel: '10-01',
     distributionRangeStart: '2026-10-01',
     distributionRangeEnd: '2026-10-01',

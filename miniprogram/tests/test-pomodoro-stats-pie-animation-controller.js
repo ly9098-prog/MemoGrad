@@ -23,7 +23,9 @@ function createHarness(overrides = {}) {
     isVisible: () => state.visible,
     getPieCtx: () => state.pieCtx,
     getPieRect: () => state.pieRect,
+    getSubjectCount: () => 8,
     getPieCanvasNode: () => state.pieCanvasNode,
+    getChartMode: () => 'pie',
     getPieAnimationToken: () => state.pieAnimationToken,
     incrementPieAnimationToken: () => { state.pieAnimationToken += 1; return state.pieAnimationToken },
     incrementPieLabelToken: () => { state.pieLabelToken += 1 },
@@ -148,4 +150,15 @@ test('stops when the page is dead, hidden, or a newer animation starts', () => {
   staleRaf.callback()
   assert.equal(stale.state.renders.length, 1)
   assert.equal(stale.state.revealed, 0)
+})
+
+test('common distributions paint labels immediately and stop when the chart changes', () => {
+  let mode = 'pie'
+  const h = createHarness({ getSubjectCount: () => 5, getChartMode: () => mode })
+  h.controller.animate()
+  assert.deepEqual(h.state.renders, [{ progress: 0, includeLabels: true }])
+  mode = 'bar'
+  drainRaf(h.state, () => { h.state.now += 200 })
+  assert.equal(h.state.renders.length, 1)
+  assert.equal(h.state.revealed, 0)
 })

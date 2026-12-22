@@ -13,15 +13,13 @@ function onLoad(page, options) {
   }
 
 async function _init(page, dependencies) {
-if (page._guestMode) return
-const { getConsole } = dependencies
-    await page._ensureSettings()
-    page._ensureSubjectMeta().catch(err => {
-      getConsole().warn('加载科目树失败，将使用原始分布数据', err)
-    })
-    // 首次加载由 onReady 的 loadData 完成（其内部 await _ensureSettings），
-    // 此处不再重复触发，避免首屏并发两次 4 请求批次。
-  }
+  if (page._guestMode) return
+  const settings = page._ensureSettings()
+  page._ensureSubjectMeta().catch(err => {
+    dependencies.getConsole().warn('加载科目树失败，将使用原始分布数据', err)
+  })
+  await settings
+}
 
 function _getPageInitController(page, dependencies) {
 const { chinaTime, createPageInitController, createShadeColorCache, pomodoroTheme } = dependencies
@@ -111,7 +109,8 @@ const { STATS_DYNAMIC_REFRESH_MS, createDynamicRefreshController, getClearTimeou
         clearTimeout: getClearTimeout(),
         setTimeout: getSetTimeout(),
         getDefaultDelayMs: () => STATS_DYNAMIC_REFRESH_MS,
-        getStatsLoadInFlight: () => page._statsLoadInFlight || 0,
+        getStatsLoadInFlight: () => page._statsLoadInFlight || page.data.durationValueAnimating ||
+          page.data.pieLoading || 0,
         isCumulativeLoading: () => !!page.data.cumulativeLoading,
         incrementRequestId: () => { page._requestId++ },
         loadBackground: () => page.loadData({ background: true }),

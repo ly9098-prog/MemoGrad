@@ -3,7 +3,7 @@ const durationFormatter = require('./duration-formatter')
 
 const DARK_SUBJECT_COLORS = ['#3B82F6', '#F59E0B', '#10B981', '#06B6D4', '#F97316', '#2DD4BF', '#EA580C', '#8B5CF6', '#6366F1', '#EC4899']
 const LIGHT_SUBJECT_COLORS = ['#2F6B4F', '#7A9B76', '#2B8C83', '#B59A38', '#C4773B', '#D96B5F', '#6685A3', '#718C45', '#B45E46', '#876F8F']
-const LIGHT_PIE_COLORS = ['#E76F51', '#2A9D8F', '#457B9D', '#E9C46A', '#8E6BBE', '#F28482', '#6A994E', '#43AA8B', '#B56576', '#577590']
+const LIGHT_PIE_COLORS = ['#F29A57', '#6388D3', '#E2BF54', '#B177BC', '#E27481', '#69B5C9', '#87995B', '#AF795F', '#735FB2', '#219478']
 
 function getColorBySubject(subject, colors) {
   let hash = 0

@@ -23,6 +23,7 @@ function buildDateViewState(options) {
 
   return {
     daySessions,
+    pendingHistory: effectiveHistory && effectiveHistory.pending,
     subjectBreakdown,
     selectedDurationSec,
     selectedSessionCount,
@@ -45,9 +46,12 @@ function buildDateDataPatch(options, ctx) {
       : options.currentDistributionHasData,
     todayDurationText: options.formatMin(selectedDurationSec),
     selectedDurationLabel: options.formatSelectedDurationLabel(effectiveDate),
-    history: daySessions.slice(0, 20).map(options.formatSession),
-    historyTotal: (effectiveHistory && effectiveHistory.total) || 0,
-    historyReady: true,
+    ...(effectiveHistory && effectiveHistory.pending ? { historyReady: false } : {
+      history: daySessions.slice(0, 20).map(options.formatSession),
+      historyTotal: (effectiveHistory && effectiveHistory.total) || 0,
+      historyReady: true,
+      historyError: false,
+    }),
     pieDateLabel: options.formatPieDateLabel(effectiveDate),
     distributionRangeStart: showDayDistribution ? effectiveDate : options.currentRangeStart,
     distributionRangeEnd: showDayDistribution ? effectiveDate : options.currentRangeEnd,

@@ -1,0 +1,61 @@
+page {
+  min-height: 100vh;
+  background: #F4F4EE;
+}
+
+.page {
+  --desk: #f4f4ee;
+  --paper: #fffefa;
+  --ink: #172f26;
+  --muted: #607068;
+  --line: #e0e5dc;
+  --tint: #e7ede5;
+  --accent: #17624b;
+  --mint: #d9f3df;
+  --button: #154a39;
+  --on-button: #f6fff6;
+  --lime: #c4ef7a;
+  --digits: 'Report Inter', sans-serif;
+  min-height: 100vh;
+  background: var(--desk);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.page.theme-dark {
+  --desk: #0b1121;
+  --paper: #172233;
+  --ink: #edf6f3;
+  --muted: #acbcbf;
+  --line: #29394a;
+  --tint: #223144;
+  --accent: #9ce7bc;
+  --mint: #193d36;
+  --button: #b8ec93;
+  --on-button: #11352b;
+}
+
+.page-inner {
+  padding: 0 30rpx calc(32rpx + env(safe-area-inset-bottom));
+}
+
+.clock-card,
+.daily-focus-card {
+  position: relative;
+  overflow: hidden;
+  color: #f6ffef;
+  background: radial-gradient(ellipse at 95% 8%, #3b7960 0%, transparent 62%),
+    linear-gradient(125deg, #113d32, #1d5841);
+  border-radius: 40rpx;
+  box-shadow: 0 12rpx 32rpx rgba(20, 58, 41, .09);
+}
+
+.theme-dark .clock-card,
+.theme-dark .daily-focus-card {
+  background: radial-gradient(ellipse at 95% 8%, #32685c 0%, transparent 62%), #103830;
+}
+
+.control-pressed,
+.soft-control-pressed {
+  opacity: .68;
+}
