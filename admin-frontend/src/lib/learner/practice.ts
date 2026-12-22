@@ -501,7 +501,8 @@ export const PRACTICE_MODE_LABELS: Record<PracticeMode, string> = {
   similar: "相似题",
 };
 
-export function practiceModeLabel(mode: PracticeMode): string {
+export function practiceModeLabel(mode: PracticeMode, questionIds?: number[]): string {
+  if (questionIds?.length) return "错题重练";
   return PRACTICE_MODE_LABELS[mode] ?? PRACTICE_MODE_LABELS.random;
 }
 

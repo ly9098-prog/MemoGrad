@@ -11,11 +11,9 @@ import {
 import {
   ArrowLeft,
   ArrowUpToLine,
-  CheckCircle2,
   Clock3,
   Flag,
   LayoutGrid,
-  Send,
   X,
 } from "lucide-react";
 import { QuestionContentRenderer } from "@/components/question-content-renderer";
@@ -23,13 +21,13 @@ import { QuestionImageList } from "@/components/questions/question-image-list";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { ProgressRing } from "@/components/ui/progress-ring";
+import common from "./practice.module.css";
+import styles from "./practice-session.module.css";
 import { getQuestionTypeShortLabel } from "@/lib/question-types";
 import {
   countAnswered,
   formatDuration,
   isQuestionAnswered,
-  practiceModeLabel,
   questionStemText,
   type PracticeSession,
 } from "@/lib/learner/practice";
@@ -99,7 +97,7 @@ function useActiveQuestionId(
               };
             })()
           : { top: 0, bottom: window.innerHeight, height: window.innerHeight };
-      const anchor = bounds.top + bounds.height * 0.28;
+      const anchor = bounds.top + Math.min(192, bounds.height * 0.28);
       let nextId: number | null = null;
       let bestDistance = Number.POSITIVE_INFINITY;
       for (const question of session.questions) {
@@ -109,10 +107,11 @@ function useActiveQuestionId(
         if (!element) continue;
         const rect = element.getBoundingClientRect();
         if (rect.bottom < bounds.top || rect.top > bounds.bottom) continue;
-        const distance = Math.abs(rect.top - anchor);
+        const distance = Math.max(rect.top - anchor, anchor - rect.bottom, 0);
         if (distance < bestDistance) {
           bestDistance = distance;
           nextId = question.id;
+          if (distance === 0) break;
         }
       }
       if (nextId != null) {
@@ -140,133 +139,55 @@ function useActiveQuestionId(
 function PracticeSidebar({
   session,
   activeQuestionId,
-  activeIndex,
   answered,
   markedCount,
-  elapsed,
-  modeLabel,
   submitting,
-  onJump,
   onRequestSubmit,
-  onRequestExit,
 }: {
   session: PracticeSession;
   activeQuestionId: number | null;
-  activeIndex: number;
   answered: number;
   markedCount: number;
-  elapsed: number;
-  modeLabel: string;
   submitting: boolean;
-  onJump: (questionId: number) => void;
   onRequestSubmit: () => void;
-  onRequestExit: () => void;
 }) {
   const total = session.questions.length;
-  const unanswered = Math.max(0, total - answered);
-  const progress = total > 0 ? Math.round((answered / total) * 100) : 0;
+  const numbersRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const numbers = numbersRef.current;
+    const current = numbers?.querySelector('[aria-current="true"]');
+    if (!numbers || !current) return;
+    // Scroll the answer sheet only, leaving the reading position on the paper intact.
+    const bounds = numbers.getBoundingClientRect();
+    const item = current.getBoundingClientRect();
+    if (item.top < bounds.top) numbers.scrollTop += item.top - bounds.top - 4;
+    if (item.bottom > bounds.bottom) numbers.scrollTop += item.bottom - bounds.bottom + 4;
+  }, [activeQuestionId]);
 
   return (
-    <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-[0_1px_2px_rgba(31,72,100,0.03)]">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-medium text-primary">练习进度</p>
-          <p className="mt-1 text-[30px] font-medium leading-none tracking-[-0.03em] tabular-nums text-foreground">
-            {answered}
-            <span className="text-sm font-normal text-muted-foreground">
-              {" "}
-              / {total}
-            </span>
-          </p>
-          <p className="mt-1 text-[11px] text-muted-foreground">已作答</p>
-        </div>
-        <span className="rounded-full border border-border/70 bg-secondary/40 px-2.5 py-1 text-[11px] tabular-nums text-muted-foreground">
-          标记 {markedCount}
-        </span>
+    <aside className={styles.sidebar} aria-label="答题卡">
+      <div className={styles.sheetHeading}>
+        <h2>答题卡</h2>
+        <span>已答 {answered} / {total}</span>
       </div>
-
-      <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-secondary/30 px-3 py-2.5">
-        <div className="min-w-0">
-          <p className="text-[11px] font-medium text-foreground">完成度</p>
-          <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
-            还剩 {unanswered} 题未作答
-          </p>
-        </div>
-        <ProgressRing
-          value={progress}
-          size={56}
-          strokeWidth={5}
-          ariaLabel="练习进度"
-        />
-      </div>
-
-      <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-border/60 pt-4 text-[11px]">
-        <div>
-          <dt className="text-muted-foreground">当前题</dt>
-          <dd className="mt-0.5 font-medium tabular-nums text-foreground">
-            {activeIndex + 1} / {total}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">未作答</dt>
-          <dd className="mt-0.5 font-medium tabular-nums text-foreground">
-            {unanswered}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">当前题用时</dt>
-          <dd className="mt-0.5 font-medium tabular-nums text-foreground">
-            {formatDuration(elapsed)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">模式</dt>
-          <dd className="mt-0.5 truncate font-medium text-foreground">
-            {modeLabel}
-          </dd>
-        </div>
-      </dl>
-
-      <div className="mt-4 border-t border-border/60 pt-4">
-        <p className="text-[11px] font-medium text-muted-foreground">答题卡</p>
-        <div className="mt-2">
-          <AnswerSheetLegend />
-        </div>
+      <AnswerSheetLegend />
+      <div className={styles.numbers} ref={numbersRef}>
         <PracticeQuestionGrid
           session={session}
           activeQuestionId={activeQuestionId}
-          onJump={onJump}
-          className="mt-3"
+          onJump={scrollPracticeQuestionIntoView}
         />
       </div>
-
-      <Button
-        type="button"
-        className="mt-4 w-full"
-        onClick={onRequestSubmit}
-        disabled={submitting}
-      >
-        <Send className="h-3.5 w-3.5" aria-hidden="true" />
+      <p>未作答 {total - answered} 题 · 已标记 {markedCount} 题</p>
+      <Button type="button" onClick={onRequestSubmit} disabled={submitting}>
         {submitting ? "正在交卷…" : "交卷"}
       </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        className="mt-2 w-full"
-        onClick={onRequestExit}
-        disabled={submitting}
-      >
-        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-        退出练习
-      </Button>
-      <p className="mt-3 text-[11px] leading-5 text-muted-foreground">
-        退出后进度会保存在本机草稿中，下次进入可主动选择继续。
-      </p>
-    </div>
+      <p>退出后可在本机继续练习</p>
+    </aside>
   );
 }
 
-const QuestionCard = memo(function QuestionCard({
+const PaperQuestion = memo(function PaperQuestion({
   question,
   index,
   answer,
@@ -295,54 +216,24 @@ const QuestionCard = memo(function QuestionCard({
       aria-label={`第 ${index + 1} 题`}
       onFocusCapture={() => onActivate(question.id)}
       onPointerDown={() => onActivate(question.id)}
-      className={`scroll-mt-36 rounded-2xl border bg-card px-5 py-5 transition-colors sm:px-6 sm:py-6 lg:scroll-mt-24 ${
-        active
-          ? "border-primary/30 shadow-[0_18px_40px_-34px_rgba(31,72,100,0.5)]"
-          : "border-border/60"
-      }`}
+      className={styles.question}
+      data-active={active}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <span
-            className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-sm font-medium tabular-nums ${
-              active
-                ? "bg-primary text-primary-foreground"
-                : "bg-secondary text-secondary-foreground"
-            }`}
-          >
-            {index + 1}
-          </span>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-5 text-muted-foreground">
-            <span className="font-medium text-foreground">
-              {getQuestionTypeShortLabel(question.question_type)}
-            </span>
-            <span className="text-border" aria-hidden="true">
-              /
-            </span>
-            {answered ? (
-              <span className="inline-flex items-center gap-1 text-success">
-                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                已作答
-              </span>
-            ) : (
-              <span>未作答</span>
-            )}
-          </div>
-        </div>
-        <Button
+      <div className={styles.questionLine}>
+        <h2>第 {index + 1} 题</h2>
+        <span>{getQuestionTypeShortLabel(question.question_type)}</span>
+        <span className={answered ? "text-success" : undefined}>{answered ? "已作答" : "未作答"}</span>
+        <button
           type="button"
-          variant={marked ? "success" : "ghost"}
-          size="sm"
           onClick={() => onToggleMark(question.id)}
           aria-pressed={marked}
           disabled={submitting}
         >
-          <Flag className="h-3 w-3" aria-hidden="true" />
+          <Flag size={16} fill={marked ? "currentColor" : "none"} aria-hidden="true" />
           {marked ? "已标记" : "标记"}
-        </Button>
+        </button>
       </div>
-
-      <div className="mt-4 whitespace-pre-wrap text-[15px] leading-7 text-foreground">
+      <div className={styles.stem}>
         <QuestionContentRenderer
           content={question.content}
           fallbackText={questionStemText(question)}
@@ -356,7 +247,7 @@ const QuestionCard = memo(function QuestionCard({
         className="mt-3"
       />
 
-      <div className="mt-5 border-t border-border/70 pt-4">
+      <div className="mt-4">
         <PracticeQuestionInput
           key={question.id}
           question={question}
@@ -365,17 +256,13 @@ const QuestionCard = memo(function QuestionCard({
           onChange={(value) => onAnswer(question.id, value)}
         />
       </div>
-
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3 text-[11px] text-muted-foreground">
-        <span>{answered ? "答案已保存" : "选择或填写答案后自动保存"}</span>
-        <span className="tabular-nums">第 {index + 1} 题</span>
-      </div>
     </article>
   );
 });
 
 export function PracticeSessionView({
   session,
+  modeLabel,
   submitting,
   error,
   onAnswer,
@@ -388,6 +275,7 @@ export function PracticeSessionView({
   onDismissError,
 }: {
   session: PracticeSession;
+  modeLabel: string;
   submitting: boolean;
   error: string | null;
   onAnswer: (questionId: number, value: string) => void;
@@ -485,87 +373,40 @@ export function PracticeSessionView({
     );
   }
 
-  const modeLabel = practiceModeLabel(session.mode);
+  const seconds = (session.usedTime[String(activeQuestion.id)] ?? 0) + elapsed;
 
   return (
-    <div
-      data-practice-session
-      className="space-y-5 pb-24 pt-16 [--practice-rail-width:292px] lg:pb-0 lg:pt-8 xl:[--practice-rail-width:320px]"
-    >
-      <header className="fixed inset-x-0 top-16 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-border/70 bg-background/95 px-4 backdrop-blur transition-[left] duration-500 ease-out motion-reduce:transition-none lg:left-[var(--admin-sidebar-width)] lg:top-0 lg:px-8">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setExitOpen(true)}
-            disabled={submitting}
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            退出
+    <div data-practice-session className={`${common.workspace} ${styles.paper}`}>
+      <header className={styles.toolbar}>
+        <div className={styles.toolbarContent}>
+          <Button type="button" variant="ghost" onClick={() => setExitOpen(true)} disabled={submitting}>
+            <ArrowLeft size={16} aria-hidden="true" />退出
           </Button>
-          <div className="min-w-0 border-l border-border/70 pl-3">
-            <p className="truncate text-sm font-semibold text-foreground">
-              {session.subjectName || "练习"}
-            </p>
-            <p className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">
-              {modeLabel}
-              <span className="mx-1.5 text-border">/</span>
-              已答 {answered} · 共 {total} 题
-            </p>
-          </div>
-        </div>
-        <div className="hidden shrink-0 items-center gap-2 lg:flex">
-          <span
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border/80 bg-card px-2.5 text-xs tabular-nums text-muted-foreground"
-            aria-label={`当前题已用时 ${formatDuration(elapsed)}`}
-          >
-            <Clock3 className="h-3 w-3" aria-hidden="true" />
-            {formatDuration(elapsed)}
+          <h1>{session.subjectName || "练习"}</h1>
+          <span className={styles.mode}>{modeLabel}</span>
+          <span className={styles.timer} aria-label={`当前题已用时 ${formatDuration(seconds)}`}>
+            <Clock3 size={16} aria-hidden="true" />
+            当前题 {formatDuration(seconds)}
           </span>
         </div>
+        <ProgressBar value={progress} ariaLabel="答题进度" className="h-1 rounded-none" />
+        {error && (
+          <div role="alert" className={styles.error}>
+            <span>{error}</span>
+            <button type="button" onClick={onDismissError} aria-label="关闭错误提示"><X size={16} /></button>
+          </div>
+        )}
       </header>
-
-      <div className="flex items-center gap-3">
-        <ProgressBar
-          value={progress}
-          ariaLabel="答题进度"
-          className="h-1 flex-1"
-        />
-        <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-          已答 {answered} / {total}
-        </span>
-      </div>
-
-      {session.sequentialProgress ? (
-        <p className="text-[11px] text-muted-foreground">
-          顺序进度：已完成 {session.sequentialProgress.completed_questions} /{" "}
-          {session.sequentialProgress.total_questions} 题
-          {session.sequentialProgress.cycle_completed ? "（本轮已完成）" : ""}
-        </p>
-      ) : null}
-
-      {error ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive-light px-4 py-3 text-xs text-destructive"
-        >
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={onDismissError}
-            className="inline-flex min-h-7 items-center rounded px-1.5 hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="关闭错误提示"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      ) : null}
-
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_var(--practice-rail-width)]">
-        <div className="space-y-4">
+      <div className={styles.spread}>
+        <div className={styles.questions}>
+          {session.sequentialProgress && (
+            <p className={styles.chapter}>
+              顺序进度 · 已完成 {session.sequentialProgress.completed_questions} / {session.sequentialProgress.total_questions} 题
+              {session.sequentialProgress.cycle_completed ? "（本轮已完成）" : ""}
+            </p>
+          )}
           {session.questions.map((question, index) => (
-            <QuestionCard
+            <PaperQuestion
               key={question.id}
               question={question}
               index={index}
@@ -578,61 +419,28 @@ export function PracticeSessionView({
               onActivate={setActiveQuestionId}
             />
           ))}
-
         </div>
-
-        <aside className="hidden lg:sticky lg:top-20 lg:block">
-          <PracticeSidebar
-            session={session}
-            activeQuestionId={activeQuestionId}
-            activeIndex={activeIndex}
-            answered={answered}
-            markedCount={markedCount}
-            elapsed={elapsed}
-            modeLabel={modeLabel}
-            submitting={submitting}
-            onJump={scrollPracticeQuestionIntoView}
-            onRequestSubmit={() => setConfirmOpen(true)}
-            onRequestExit={() => setExitOpen(true)}
-          />
-        </aside>
+        <PracticeSidebar
+          session={session}
+          activeQuestionId={activeQuestionId}
+          answered={answered}
+          markedCount={markedCount}
+          submitting={submitting}
+          onRequestSubmit={() => setConfirmOpen(true)}
+        />
       </div>
 
-      <div className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 rounded-xl border border-border/80 bg-card/95 p-2 shadow-[0_10px_30px_rgba(31,72,100,0.14)] backdrop-blur lg:hidden">
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-              <span className="tabular-nums">
-                已答 {answered} / {total}
-              </span>
-              <span className="tabular-nums">{formatDuration(elapsed)}</span>
-            </div>
-            <ProgressBar
-              value={progress}
-              ariaLabel="答题进度（底部）"
-              className="mt-1 h-1"
-            />
-          </div>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => setSheetOpen(true)}
-            disabled={submitting}
-          >
-            <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-            答题卡
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setConfirmOpen(true)}
-            disabled={submitting}
-          >
-            <Send className="h-3.5 w-3.5" aria-hidden="true" />
-            交卷
-          </Button>
+      <div className={styles.mobileBar}>
+        <div>
+          <p>已答 {answered} / {total}</p>
+          <span>当前题 {formatDuration(seconds)}</span>
         </div>
+        <Button variant="secondary" onClick={() => setSheetOpen(true)} disabled={submitting}>
+          <LayoutGrid size={16} aria-hidden="true" />答题卡
+        </Button>
+        <Button onClick={() => setConfirmOpen(true)} disabled={submitting}>
+          {submitting ? "正在交卷…" : "交卷"}
+        </Button>
       </div>
 
       <button
@@ -660,11 +468,7 @@ export function PracticeSessionView({
         aria-label="返回顶部"
         aria-hidden={!showBackToTop}
         tabIndex={showBackToTop ? 0 : -1}
-        className={`fixed left-1/2 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-30 grid h-12 w-12 -translate-x-1/2 place-items-center rounded-full border border-border/80 bg-card/95 text-muted-foreground shadow-[0_10px_30px_-14px_rgba(31,72,100,0.5)] backdrop-blur transition-[opacity,transform,color,border-color] duration-200 motion-reduce:transition-none hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:bottom-8 lg:left-auto lg:right-[calc(var(--practice-rail-width)/2_+_0.5rem)] lg:translate-x-0 ${
-          showBackToTop
-            ? "translate-y-0 opacity-100"
-            : "pointer-events-none translate-y-1 opacity-0"
-        }`}
+        className={styles.backToTop}
       >
         <ArrowUpToLine className="h-5 w-5" aria-hidden="true" />
       </button>
@@ -691,8 +495,7 @@ export function PracticeSessionView({
           setConfirmOpen(false);
           onSubmit({
             questionId: activeQuestion.id,
-            seconds:
-              (session.usedTime[String(activeQuestion.id)] ?? 0) + elapsed,
+            seconds,
           });
         }}
         onCancel={() => setConfirmOpen(false)}
@@ -710,8 +513,7 @@ export function PracticeSessionView({
           setExitOpen(false);
           onExit({
             questionId: activeQuestion.id,
-            seconds:
-              (session.usedTime[String(activeQuestion.id)] ?? 0) + elapsed,
+            seconds,
           });
         }}
         onCancel={() => setExitOpen(false)}

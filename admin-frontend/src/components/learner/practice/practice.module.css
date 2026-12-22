@@ -1,0 +1,29 @@
+main:has(> .workspace) {
+  padding: 0;
+  border-radius: 0;
+  background: white;
+}
+
+.workspace {
+  --primary: #135c63;
+  --primary-hover: #0c434d;
+  --foreground: #18333b;
+  --muted-foreground: #556971;
+  --border: #dce5e6;
+  --accent: #e7f3f0;
+  --accent-foreground: #104e50;
+  --secondary: #e8eeee;
+  --ring: #217872;
+  --title-face: "Noto Serif SC", "Songti SC", "SimSun", serif;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.workspace :is(button, a, input):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.workspace :is(button, a) { cursor: pointer; }
+.workspace button:disabled { cursor: not-allowed; }
+.workspace [data-slot="button"] { border-radius: 8px; box-shadow: none; font-weight: 500; }

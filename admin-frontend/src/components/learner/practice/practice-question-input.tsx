@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check } from "lucide-react";
+import styles from "./practice-session.module.css";
 import { MathFormula } from "@/components/ui/math-formula";
 import { Textarea } from "@/components/ui/textarea";
 import { resolveAssetUrl } from "@/lib/asset-url";
@@ -50,7 +50,7 @@ function OptionImage({ imageUrl, optionKey }: { imageUrl: string; optionKey: str
 function OptionContent({ option }: { option: NormalizedQuestionOption }) {
   if (option.text) {
     return (
-      <span className="min-w-0 whitespace-pre-wrap text-sm leading-6">
+      <span className="min-w-0 overflow-x-auto whitespace-pre-wrap text-[15px] leading-7">
         <MathFormula text={option.text} />
       </span>
     );
@@ -61,10 +61,12 @@ function OptionContent({ option }: { option: NormalizedQuestionOption }) {
   return <span className="text-sm text-muted-foreground">—</span>;
 }
 
-function optionStateClass(active: boolean) {
-  return active
-    ? "border-primary/45 bg-accent/55 text-accent-foreground disabled:cursor-not-allowed disabled:opacity-60"
-    : "border-border/70 bg-card text-foreground hover:border-primary/25 hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-60";
+export function practiceOptions(question: PracticeQuestion): NormalizedQuestionOption[] {
+  const normalized = normalizeQuestionOptions(resolveQuestionOptions(question));
+  if (question.question_type === "true_false" && !normalized.length) {
+    return [{ key: "A", text: "正确" }, { key: "B", text: "错误" }];
+  }
+  return normalized;
 }
 
 export function PracticeQuestionInput({
@@ -104,9 +106,7 @@ export function PracticeQuestionInput({
   }
 
   if (isMultiBlankQuestion(question)) {
-    const groups = resolveQuestionBlankOptionGroups(
-      question as unknown as Record<string, unknown>,
-    );
+    const groups = resolveQuestionBlankOptionGroups(question);
     if (groups.length > 0) {
       const parsed = new Map(
         parseMultiBlankChoiceAnswer(answer).map((item) => [
@@ -133,7 +133,7 @@ export function PracticeQuestionInput({
                   </span>
                   该空选项{isMulti ? "（可多选）" : ""}
                 </legend>
-                <div className="grid gap-2">
+                <div className="grid gap-1">
                   {group.options.map((option) => {
                     const active = selected.has(option.key.toUpperCase());
                     return (
@@ -153,15 +153,9 @@ export function PracticeQuestionInput({
                             ),
                           )
                         }
-                        className={`flex min-h-11 w-full items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${optionStateClass(active)}`}
+                        className={styles.option}
                       >
-                        <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md bg-secondary text-[10px] font-bold text-secondary-foreground">
-                          {active ? (
-                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                          ) : (
-                            option.key
-                          )}
-                        </span>
+                        <span className={styles.letter}>{option.key}</span>
                         <OptionContent option={option} />
                       </button>
                     );
@@ -175,22 +169,12 @@ export function PracticeQuestionInput({
     }
   }
 
-  const rawOptions = resolveQuestionOptions(
-    question as unknown as Record<string, unknown>,
-  );
-  const normalized = normalizeQuestionOptions(rawOptions);
-  const options =
-    questionType === "true_false" && normalized.length === 0
-      ? [
-          { key: "A", text: "正确" },
-          { key: "B", text: "错误" },
-        ]
-      : normalized;
+  const options = practiceOptions(question);
 
   if (options.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-xs text-muted-foreground">
-        这道题暂无可选项，请直接填写答案。
+        这道题暂无可选项。
       </p>
     );
   }
@@ -216,7 +200,7 @@ export function PracticeQuestionInput({
     <div
       role={isMultiple ? "group" : "radiogroup"}
       aria-label={isMultiple ? "多选题选项" : "单选题选项"}
-      className="grid gap-2"
+      className="grid gap-1"
     >
       {options.map((option, index) => {
         const active = selectedKeys.has(option.key.toUpperCase());
@@ -247,21 +231,9 @@ export function PracticeQuestionInput({
                 onChange(option.key);
               }
             }}
-            className={`flex min-h-11 w-full items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${optionStateClass(active)}`}
+            className={styles.option}
           >
-            <span
-              className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md text-[10px] font-bold ${
-                active
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-secondary text-secondary-foreground"
-              }`}
-            >
-              {active ? (
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                option.key
-              )}
-            </span>
+            <span className={styles.letter}>{option.key}</span>
             <OptionContent option={option} />
           </button>
         );

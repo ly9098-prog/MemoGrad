@@ -1,0 +1,155 @@
+.paper { --gutter: clamp(32px, 5vw, 88px); }
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #fff;
+}
+.toolbarContent, .sheetHeading, .questionLine, .error, .mobileBar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.toolbarContent, .spread {
+  max-width: 1440px;
+  padding-inline: var(--gutter);
+  margin: auto;
+}
+.toolbarContent { height: 72px; color: var(--muted-foreground); font-size: 14px; }
+.toolbarContent button { margin-left: -12px; padding: 12px; }
+.toolbarContent h1 {
+  padding-left: 20px;
+  border-left: 1px solid var(--border);
+  color: var(--foreground);
+  font: 600 20px/28px var(--title-face);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toolbarContent span { flex-shrink: 0; }
+.timer { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.error { justify-content: space-between; background: var(--destructive-light); color: var(--destructive); font-size: 14px; padding: 8px var(--gutter); }
+.error button { padding: 8px; }
+
+.spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(276px, 24vw, 336px);
+  align-items: start;
+  gap: var(--gutter);
+}
+.questions { min-width: 0; }
+/* Leave enough scroll range to align even a short final question below the toolbar. */
+.question:last-of-type { min-height: calc(100dvh - 80px); }
+.chapter { padding-top: 16px; font-size: 14px; color: var(--muted-foreground); }
+.question { padding-block: 28px 36px; scroll-margin-top: 80px; }
+.question + .question { border-top: 1px solid var(--border); }
+.questionLine { margin-bottom: 12px; font-size: 13px; color: var(--muted-foreground); }
+.questionLine h2, .sheetHeading h2 { color: var(--foreground); font-size: 18px; line-height: 28px; font-weight: 600; }
+.question[data-active="true"] h2 { color: var(--primary); }
+.questionLine button { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
+.questionLine button:hover { color: var(--primary); }
+.questionLine button[aria-pressed="true"] { color: #925512; }
+.stem { font-size: 17px; line-height: 1.85; white-space: pre-wrap; overflow-x: auto; }
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  min-width: 0;
+  min-height: 48px;
+  scroll-margin-block: 100px;
+  transition: background-color 140ms;
+}
+.option:hover:enabled { background: #f4f7f7; }
+.letter {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 50%;
+  border: 1px solid #bfcecf;
+  font-size: 14px;
+  font-weight: 500;
+}
+.option[role="checkbox"] .letter { border-radius: 6px; }
+.option:is([aria-checked="true"], [aria-pressed="true"]) { background: var(--accent); color: var(--accent-foreground); }
+.option:is([aria-checked="true"], [aria-pressed="true"]) .letter { border-color: var(--primary); background: var(--primary); color: #fff; }
+
+.sidebar {
+  position: sticky;
+  top: 108px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: calc(100dvh - 144px);
+  overflow: auto;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.sheetHeading { justify-content: space-between; min-height: 32px; }
+.numbers { padding: 4px; overflow-y: auto; min-height: 64px; scrollbar-width: thin; }
+.numbers button { scroll-margin: 4px; }
+.sidebar > button { margin: 4px; height: 44px; }
+.sidebar p:last-child { text-align: center; }
+.mobileBar { display: none; }
+.backToTop {
+  position: fixed;
+  bottom: 24px;
+  right: 16px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--muted-foreground);
+  transition: opacity 160ms;
+}
+.backToTop[aria-hidden="true"] { opacity: 0; pointer-events: none; }
+@media (max-width: 1023px) {
+  .paper { --gutter: clamp(16px, 5vw, 48px); }
+  .toolbarContent { padding-inline: 72px 64px; height: 68px; gap: 8px; font-size: 12px; }
+  .toolbarContent h1 { padding-left: 12px; font-size: 16px; }
+  .toolbarContent button { gap: 4px; }
+  .timer, .sidebar { display: none; }
+  .mode { white-space: nowrap; }
+  .spread { display: block; }
+  .question { padding-block: 20px 24px; }
+  .question:last-of-type { min-height: calc(100dvh - 140px); }
+  .questionLine { gap: 12px; font-size: 12px; }
+  .questionLine h2 { font-size: 16px; }
+  .stem { font-size: 16px; }
+  .option { padding-inline: 8px; gap: 12px; }
+  .mobileBar {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px var(--gutter) max(12px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: #fff;
+    font-size: 14px;
+  }
+  .mobileBar div { flex: 1; }
+  .mobileBar span { font-size: 12px; color: var(--muted-foreground); }
+  .mobileBar button { height: 44px; padding-inline: 12px; }
+  .backToTop { top: 12px; bottom: auto; }
+}
+@media (max-width: 480px) {
+  .toolbarContent { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; position: relative; padding-left: 132px; }
+  .toolbarContent h1 { width: 100%; padding-left: 0; border: 0; }
+  .toolbarContent button { position: absolute; left: 72px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .backToTop, .option { transition: none; }
+}
+@media (forced-colors: active) {
+  .option:is([aria-checked="true"], [aria-pressed="true"]) .letter { outline: 3px solid Highlight; }
+}

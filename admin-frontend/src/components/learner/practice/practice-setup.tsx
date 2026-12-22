@@ -2,17 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  BookOpenCheck,
-  Clock3,
-  ListOrdered,
-  Play,
-  Shuffle,
-  Sparkles,
-  Target,
-  X,
-} from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, ArrowUpRight, X } from "lucide-react";
 import { learnerGet } from "@/lib/learner/api";
 import type {
   LearnerSubjectNode,
@@ -45,7 +36,8 @@ import {
   writeRecentPracticeSubject,
   type RecentPracticeSubject,
 } from "@/lib/learner/practice-prefs";
-import { LearnerSurface } from "../ui/learner-ui";
+import common from "./practice.module.css";
+import styles from "./practice-setup.module.css";
 import { useResetPracticeScrollOnMount } from "./practice-scroll";
 import { SubjectTreePicker } from "./subject-tree-picker";
 
@@ -53,25 +45,21 @@ const MODES: Array<{
   value: PracticeMode;
   label: string;
   description: string;
-  icon: typeof Shuffle;
 }> = [
   {
     value: "random",
     label: PRACTICE_MODE_LABELS.random,
     description: "从所选范围随机抽题",
-    icon: Shuffle,
   },
   {
     value: "sequential",
     label: PRACTICE_MODE_LABELS.sequential,
     description: "按章节诊断推进，题量自动确定",
-    icon: ListOrdered,
   },
   {
     value: "smart",
     label: PRACTICE_MODE_LABELS.smart,
     description: "优先薄弱知识点与推荐题",
-    icon: Sparkles,
   },
 ];
 
@@ -140,7 +128,7 @@ export function PracticeSetup({
     selected?.node.display_name || selected?.node.subject_name || "";
 
   const selectedSubjectHasChildren = (selected?.node.children?.length ?? 0) > 0;
-  const sequentialBlocked = mode === "sequential" && selectedSubjectHasChildren;
+  const sequentialBlocked = !lockedByRedo && mode === "sequential" && selectedSubjectHasChildren;
   const canStart =
     effectiveSubjectId != null &&
     !loading &&
@@ -187,389 +175,175 @@ export function PracticeSetup({
     });
   };
 
-  const modeLabel = practiceModeLabel(mode);
-  const resumeModeLabel = resumeDraft?.session
-    ? practiceModeLabel(resumeDraft.session.mode)
-    : "";
-  const estimatedMinutes = estimatePracticeMinutes(effectiveCount);
+  const draft = resumeDraft?.session;
+  const availableRecent = recent.filter(({ id }) => flatSubjects.some(({ node }) => node.subject_id === id));
+  const modeLabel = practiceModeLabel(mode, initial.questionIds);
+  const countLabel = automaticCount ? "自动题量" : effectiveCount + " 题";
   const countIndex = Math.max(0, PRACTICE_COUNT_STOPS.indexOf(count));
-  const summaryStatus = loading
-    ? "正在取题"
-    : sequentialBlocked
-      ? "需选子科目"
-      : canStart
-        ? "可开始"
-        : "准备中";
+  const duration = automaticCount ? "题量由章节诊断确定" : `预计用时 ${estimatePracticeMinutes(effectiveCount)} 分钟`;
 
   return (
-    <div
-      data-practice-setup
-      className="mx-auto w-full max-w-[1400px] space-y-4 [@media(min-height:900px)]:space-y-5"
-    >
-      <header className="flex flex-col gap-4 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between [@media(min-height:900px)]:pb-5">
-        <div className="min-w-0">
-          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-primary">
-            {displaySubjectName || "408 练习"}
-          </p>
-          <h1 className="mt-2 text-[32px] font-medium leading-none tracking-[-0.04em] text-foreground sm:text-[36px] [@media(min-height:900px)]:sm:text-[40px]">
-            开始一组练习
-          </h1>
-        </div>
-        <span className="inline-flex w-fit items-center gap-1.5 rounded-md border border-border/70 bg-card px-2.5 py-1.5 text-[11px] tabular-nums text-muted-foreground">
-          <Clock3 className="h-3 w-3" aria-hidden="true" />
-          {automaticCount ? "题量由章节诊断确定" : `约 ${estimatedMinutes} 分钟`}
-        </span>
-      </header>
+    <div data-practice-setup className={`${common.workspace} ${styles.setup}`}>
+      <div className={styles.settings}>
+        <header className={styles.heading}>
+          <h1>{lockedByRedo ? "错题重练" : "刷题练习"}</h1>
+          <Link href="/mistakes">错题本 <ArrowUpRight size={16} aria-hidden="true" /></Link>
+        </header>
 
-      {resumeDraft?.session ? (
-        <div className="rounded-2xl border border-border/70 bg-accent/30 px-5 py-4 sm:px-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-start gap-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
-                <Play className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[11px] font-medium text-primary">
-                  上次练习未交卷
-                </p>
-                <p className="mt-1 truncate text-sm font-medium text-foreground">
-                  {resumeDraft.session.subjectName || "练习"} ·{" "}
-                  {resumeModeLabel}
-                </p>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  已答 {countAnswered(resumeDraft.session)} /{" "}
-                  {resumeDraft.session.questions.length} 题 · 24 小时内可继续
-                </p>
+        {draft && (
+          <section className={styles.resume}>
+            <div>
+              <h2>上次练习未交卷</h2>
+              <p>
+                {draft.subjectName} · {practiceModeLabel(resumeDraft?.config?.mode ?? draft.mode, resumeDraft?.config?.questionIds)}
+                {" · "}已答 {countAnswered(draft)} / {draft.questions.length} 题
+              </p>
+              <small>24 小时内可继续</small>
+            </div>
+            <div className={styles.resumeActions}>
+              <Button type="button" onClick={onResumeDraft}>继续练习</Button>
+              <Button type="button" variant="ghost" onClick={onDiscardDraft}>放弃</Button>
+            </div>
+          </section>
+        )}
+
+        <section className={styles.section}>
+          <div className={styles.line}>
+            <h2>练习科目</h2>
+            {availableRecent.length > 0 && !lockedByRedo && (
+              <div className={styles.recent}>
+                <span>最近</span>
+                {availableRecent.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={loading}
+                    aria-pressed={effectiveSubjectId === item.id}
+                    onClick={() => setSubjectId(item.id)}
+                  >
+                    {item.name}
+                  </button>
+                ))}
               </div>
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <Button type="button" onClick={onResumeDraft}>
-                <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                继续练习
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onDiscardDraft}
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-                放弃
-              </Button>
-            </div>
+            )}
           </div>
-        </div>
-      ) : null}
+          {subjects.isLoading ? (
+            <p role="status" className={styles.message}>正在加载科目…</p>
+          ) : subjects.isError ? (
+            <div role="alert" className={styles.message}>
+              科目加载失败
+              <Button variant="ghost" onClick={() => void subjects.refetch()}>重新加载</Button>
+            </div>
+          ) : lockedByRedo ? (
+            <p className={styles.message}>{displaySubjectName || "错题本"} · 本次练习所选的 {effectiveCount} 道错题</p>
+          ) : flatSubjects.length === 0 ? (
+            <p className={styles.message}>当前没有可用科目，请联系管理员启用科目。</p>
+          ) : (
+            <SubjectTreePicker
+              nodes={subjects.data ?? []}
+              selectedId={effectiveSubjectId}
+              disabled={loading}
+              onSelect={(node) => setSubjectId(node.subject_id)}
+            />
+          )}
+          {scopedKnowledgePointId != null && (
+            <div className={styles.scope}>
+              <span>
+                知识点专项 · {scopeLabel}
+                {scopeApplies && initial.includeDescendants ? "（含子知识点）" : ""}
+                {!scopeApplies ? "（仅随机模式生效）" : ""}
+              </span>
+              <Button variant="ghost" size="sm" disabled={loading} onClick={() => setScopeDismissed(true)}>
+                <X size={16} aria-hidden="true" />改为全科目
+              </Button>
+            </div>
+          )}
+        </section>
 
-      {lockedByRedo ? (
-        <div className="rounded-2xl border border-border/70 bg-accent/30 px-5 py-3 text-sm font-medium text-foreground sm:px-6">
-          错题重练 · {initial.questionIds?.length ?? 0} 道题
-        </div>
-      ) : null}
-
-      {scopedKnowledgePointId != null ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-accent/25 px-4 py-2.5">
-          <p className="flex min-w-0 items-center gap-2 text-xs text-foreground">
-            <Target className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-            <span className="truncate">
-              知识点专项：{scopeLabel}
-              {scopeApplies && initial.includeDescendants
-                ? " · 含子知识点"
-                : ""}
-              {!scopeApplies ? " · 仅随机模式生效" : ""}
-            </span>
-          </p>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="shrink-0"
-            onClick={() => setScopeDismissed(true)}
-          >
-            <X className="h-3 w-3" aria-hidden="true" />
-            改为全科目
-          </Button>
-        </div>
-      ) : null}
-
-      <LearnerSurface className="flex flex-col shadow-[0_26px_64px_-50px_rgba(37,99,138,0.45)] [@media(min-height:900px)]:min-h-[calc(100dvh_-_12rem)]">
-        <div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_340px] [@media(min-height:900px)]:lg:grid-cols-[minmax(0,1fr)_380px]">
-          <div className="min-w-0 lg:flex lg:flex-col">
-            <section className="px-5 py-3.5 sm:px-7 sm:py-3.5 lg:flex lg:flex-col [@media(min-height:900px)]:sm:py-5 [@media(min-height:900px)]:lg:grow-[3.2] [@media(min-height:900px)]:lg:basis-0">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex items-baseline gap-2">
-                  <p className="font-mono text-[10px] tracking-[0.12em] text-primary">
-                    01
-                  </p>
-                  <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-foreground [@media(min-height:900px)]:text-[20px]">
-                    选择科目
-                  </h2>
-                </div>
-                {recent.length > 0 && !lockedByRedo ? (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] text-muted-foreground">
-                      最近
-                    </span>
-                    {recent.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          setSubjectId(item.id);
-                        }}
-                        className={`inline-flex min-h-7 items-center gap-1 rounded-md border px-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                          effectiveSubjectId === item.id
-                            ? "border-primary/35 bg-accent text-accent-foreground"
-                            : "border-border/80 bg-card text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        <BookOpenCheck
-                          className="h-3 w-3"
-                          aria-hidden="true"
-                        />
-                        {item.name}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-
-              {subjects.isLoading ? (
-                <div className="mt-4" aria-hidden="true">
-                  {Array.from({ length: 3 }).map((_, index) => (
-                    <div
-                      key={index}
-                      className={`grid grid-cols-[30px_minmax(0,1fr)_20px] items-center gap-3 py-3.5 ${
-                        index > 0 ? "border-t border-border/60" : ""
-                      }`}
-                    >
-                      <span className="h-3 w-5 animate-pulse rounded bg-secondary/70 motion-reduce:animate-none" />
-                      <div className="space-y-1.5">
-                        <span className="block h-3.5 w-2/5 animate-pulse rounded bg-secondary/70 motion-reduce:animate-none" />
-                        <span className="block h-3 w-1/4 animate-pulse rounded bg-secondary/60 motion-reduce:animate-none" />
-                      </div>
-                      <span className="h-5 w-5 animate-pulse rounded-full bg-secondary/70 motion-reduce:animate-none" />
-                    </div>
-                  ))}
-                </div>
-              ) : subjects.isError ? (
-                <p className="mt-4 text-xs text-destructive">
-                  科目加载失败，请稍后重试。
-                </p>
-              ) : flatSubjects.length === 0 ? (
-                <p className="mt-4 text-xs text-muted-foreground">
-                  当前没有可用科目，请联系管理员启用科目。
-                </p>
-              ) : (
-                <SubjectTreePicker
-                  nodes={subjects.data ?? []}
-                  selectedId={effectiveSubjectId}
-                  disabled={lockedByRedo}
-                  onSelect={(node) => {
-                    setSubjectId(node.subject_id);
-                  }}
-                />
-              )}
-            </section>
-
-            <section className="border-t border-border/60 px-5 py-3.5 sm:px-7 sm:py-3.5 lg:flex lg:flex-col [@media(min-height:900px)]:sm:py-5 [@media(min-height:900px)]:lg:grow-[3] [@media(min-height:900px)]:lg:basis-0">
-              <div className="flex items-baseline gap-2">
-                <p className="font-mono text-[10px] tracking-[0.12em] text-primary">
-                  02
-                </p>
-                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-foreground [@media(min-height:900px)]:text-[20px]">
-                  选择模式
-                </h2>
-              </div>
-              <div
-                role="radiogroup"
-                aria-label="选择练习模式"
-                className="mt-3"
-              >
-                {MODES.map((item, index) => {
-                  const Icon = item.icon;
-                  const active = mode === item.value;
-                  const blocked =
-                    item.value === "sequential" &&
-                    selectedSubjectHasChildren;
+        {!lockedByRedo && (
+          <>
+            <section className={styles.section}>
+              <h2>练习模式</h2>
+              <div role="radiogroup" aria-label="选择练习模式" className={styles.modes}>
+                {MODES.map((item) => {
+                  const blocked = item.value === "sequential" && selectedSubjectHasChildren;
                   return (
-                    <button
-                      key={item.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      disabled={blocked || lockedByRedo}
-                      onClick={() => {
-                        setMode(item.value);
-                      }}
-                      className={`grid w-full grid-cols-[20px_minmax(0,1fr)_16px] items-center gap-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45 [@media(min-height:900px)]:py-3 ${
-                        index > 0 ? "border-t border-border/60" : ""
-                      } ${active ? "bg-accent/25" : "hover:bg-secondary/20"}`}
-                    >
-                      <Icon
-                        className={`h-4 w-4 ${
-                          active ? "text-primary" : "text-muted-foreground"
-                        }`}
-                        aria-hidden="true"
+                    <label key={item.value} className={styles.choice}>
+                      <input
+                        type="radio"
+                        name="practice-mode"
+                        checked={mode === item.value}
+                        disabled={blocked || loading}
+                        onChange={() => setMode(item.value)}
                       />
-                      <span className="min-w-0">
-                        <span className="block text-[13px] font-medium text-foreground">
-                          {item.label}
-                        </span>
-                        <span className="mt-0.5 block text-[11px] leading-4 text-muted-foreground">
-                          {blocked ? "需选择子科目" : item.description}
-                        </span>
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className={`h-3.5 w-3.5 rounded-full border ${
-                          active
-                            ? "border-[4px] border-primary"
-                            : "border-border"
-                        }`}
-                      />
-                    </button>
+                      <span>{item.label}</span>
+                      <small>{blocked ? "选择子科目后可用" : item.description}</small>
+                    </label>
                   );
                 })}
               </div>
             </section>
-
-            <section className="border-t border-border/60 px-5 py-3.5 sm:px-7 sm:py-3.5 lg:flex lg:flex-col [@media(min-height:900px)]:sm:py-5 [@media(min-height:900px)]:lg:grow-[1] [@media(min-height:900px)]:lg:basis-0">
-              <div className="flex items-end justify-between gap-4">
-                <div className="flex items-baseline gap-2">
-                  <p className="font-mono text-[10px] tracking-[0.12em] text-primary">
-                    03
-                  </p>
-                  <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-foreground [@media(min-height:900px)]:text-[20px]">
-                    题量
-                  </h2>
-                </div>
-                <p className="shrink-0 text-right">
-                  <span className="font-mono text-3xl font-medium tabular-nums text-foreground [@media(min-height:900px)]:text-4xl">
-                    {automaticCount ? "自动" : String(effectiveCount).padStart(2, "0")}
-                  </span>
-                  <span className="ml-1 text-xs text-muted-foreground">{automaticCount ? "" : "题"}</span>
-                </p>
+            <section className={styles.section}>
+              <div className={styles.line}>
+                <h2>练习题量</h2>
+                <span className={styles.count}>{automaticCount ? "由章节诊断自动确定" : countLabel}</span>
               </div>
-              {lockedByRedo ? (
-                <p className="mt-4 text-xs leading-5 text-muted-foreground">
-                  本次固定为 {effectiveCount} 道错题
-                </p>
-              ) : (
-                <div className="mt-3 [@media(min-height:900px)]:mt-5">
-                  {automaticCount ? <p className="mb-3 text-xs text-muted-foreground">由章节诊断自动确定</p> : null}
-                  <Slider
-                    value={[countIndex]}
-                    onValueChange={(values) => {
-                      const next = PRACTICE_COUNT_STOPS[values[0] ?? 0];
-                      if (!automaticCount && next !== undefined) setCount(next);
-                    }}
-                    min={0}
-                    max={PRACTICE_COUNT_STOPS.length - 1}
-                    step={1}
-                    disabled={loading || automaticCount}
-                    aria-label="选择题量"
-                    aria-valuetext={automaticCount ? "由章节诊断自动确定" : `${count} 题`}
-                  />
-                  <div
-                    role="group"
-                    aria-label="题量快捷选择"
-                    className="mt-2 flex justify-between font-mono text-[10px] tabular-nums text-muted-foreground"
-                  >
-                    {PRACTICE_COUNT_STOPS.map((stop) => (
-                      <button
-                        key={stop}
-                        type="button"
-                        aria-label={`${stop} 题`}
-                        aria-pressed={!automaticCount && stop === count}
-                        disabled={loading || automaticCount}
-                        onClick={() => { if (!automaticCount) setCount(stop); }}
-                        className={`rounded px-1 py-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                          !automaticCount && stop === count
-                            ? "font-semibold text-primary"
-                            : ""
-                        }`}
-                      >
-                        {stop}
-                      </button>
-                    ))}
-                  </div>
+              <div className={styles.scale}>
+                <Slider
+                  value={[countIndex]}
+                  onValueChange={([index]) => {
+                    const next = PRACTICE_COUNT_STOPS[index];
+                    if (!automaticCount && next !== undefined) setCount(next);
+                  }}
+                  min={0}
+                  max={PRACTICE_COUNT_STOPS.length - 1}
+                  step={1}
+                  disabled={loading || automaticCount}
+                  aria-label="选择题量"
+                  aria-valuetext={automaticCount ? "由章节诊断自动确定" : countLabel}
+                />
+                <div className={styles.stops} role="group" aria-label="题量快捷选择">
+                  {PRACTICE_COUNT_STOPS.map((stop) => (
+                    <button
+                      key={stop}
+                      type="button"
+                      aria-label={stop + " 题"}
+                      aria-pressed={!automaticCount && stop === count}
+                      disabled={loading || automaticCount}
+                      onClick={() => setCount(stop)}
+                    >
+                      {stop}
+                    </button>
+                  ))}
                 </div>
-              )}
+              </div>
             </section>
-          </div>
+          </>
+        )}
+      </div>
 
-          <aside
-            className="border-t border-dashed border-border/70 bg-secondary/20 px-5 py-5 sm:px-6 sm:py-6 lg:flex lg:flex-col lg:border-l lg:border-t-0 [@media(min-height:900px)]:sm:py-8"
-          >
-            <div className="flex items-center justify-between gap-3">
-              <p className="font-mono text-[10px] tracking-[0.12em] text-primary">
-                本组练习
-              </p>
-              <span
-                className={`rounded-full border px-2 py-1 text-[10px] ${
-                  canStart
-                    ? "border-primary/25 bg-accent/40 text-primary"
-                    : "border-border/70 bg-secondary/40 text-muted-foreground"
-                }`}
-              >
-                {summaryStatus}
-              </span>
+      <aside className={styles.preview} aria-label="本组练习">
+        <div className={styles.previewInner}>
+          <div className={styles.book} aria-hidden="true">
+            <div className={styles.cover}>
+              <span className={styles.imprint}>MemoGrad</span>
+              <strong data-long={displaySubjectName.length > 7}>{displaySubjectName || "练习册"}</strong>
+              <span>{modeLabel} · {countLabel}</span>
             </div>
-            <p className="mt-6 font-mono text-[76px] font-medium leading-[0.82] tracking-[-0.08em] text-foreground [@media(min-height:900px)]:text-[92px]">
-              {automaticCount ? "自动" : String(effectiveCount).padStart(2, "0")}
-              <span className="ml-2 font-sans text-xs font-normal tracking-normal text-muted-foreground">
-                {automaticCount ? "" : "题"}
-              </span>
-            </p>
-            <p className="mt-3 text-xs text-muted-foreground">
-              {lockedByRedo ? "错题重练" : modeLabel} · {automaticCount ? "题量自动确定" : `约 ${estimatedMinutes} 分钟`}
-            </p>
-            <div className="my-5 h-px bg-border/60 [@media(min-height:900px)]:my-6" />
-            <dl className="space-y-3 text-xs">
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">科目</dt>
-                <dd className="max-w-[70%] truncate text-right font-medium text-foreground">
-                  {displaySubjectName || "—"}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">模式</dt>
-                <dd className="font-medium text-foreground">
-                  {lockedByRedo ? "错题重练" : modeLabel}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">范围</dt>
-                <dd className="max-w-[70%] truncate text-right font-medium text-foreground">
-                  {lockedByRedo
-                    ? "所选错题"
-                    : scopeApplies
-                      ? scopeLabel
-                      : automaticCount ? "诊断推荐章节" : "全科目"}
-                </dd>
-              </div>
-            </dl>
-            <Button
-              type="button"
-              onClick={handleStart}
-              disabled={!canStart}
-              className="mt-6 h-10 w-full lg:mt-auto [@media(min-height:900px)]:h-11"
-            >
+          </div>
+          <div className={styles.start}>
+            <div className={styles.summary} aria-live="polite">
+              <strong>{displaySubjectName || "练习"} · {countLabel}</strong>
+              <span>{sequentialBlocked ? "顺序推进需选择子科目" : duration}</span>
+            </div>
+            <Button type="button" onClick={handleStart} disabled={!canStart}>
               {loading ? "正在取题…" : "开始练习"}
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              <ArrowRight size={18} aria-hidden="true" />
             </Button>
-          </aside>
+            {error && <p role="alert">{error}</p>}
+          </div>
         </div>
-      </LearnerSurface>
-
-      {error ? (
-        <p
-          role="alert"
-          className="bg-destructive-light px-4 py-3 text-xs text-destructive"
-        >
-          {error}
-        </p>
-      ) : null}
+      </aside>
     </div>
   );
 }
