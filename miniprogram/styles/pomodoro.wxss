@@ -1,20 +1,22 @@
 page {
   min-height: 100vh;
-  background: #F4F4EE;
+  background: #FAFBFC;
 }
 
 .page {
-  --desk: #f4f4ee;
-  --paper: #fffefa;
-  --ink: #172f26;
-  --muted: #607068;
-  --line: #e0e5dc;
-  --tint: #e7ede5;
-  --accent: #17624b;
-  --mint: #d9f3df;
-  --button: #154a39;
-  --on-button: #f6fff6;
-  --rule: #d3dbd2;
+  --desk: #fafbfc;
+  --paper: #ffffff;
+  --ink: #14212b;
+  --muted: #596975;
+  --line: #e9edf1;
+  --tint: #eef2f5;
+  --accent: #00775f;
+  --mint: #ddf6ee;
+  --button: #152932;
+  --on-button: #ffffff;
+  --rule: #e2e8ed;
+  --focus: #0cad8b;
+  --rest: #f18a52;
   --digits: 'Report Inter', sans-serif;
   min-height: 100vh;
   background: var(--desk);
@@ -25,15 +27,17 @@ page {
 .page.theme-dark {
   --desk: #0b1121;
   --paper: #172233;
-  --ink: #edf6f3;
-  --muted: #acbcbf;
+  --ink: #f2f6fb;
+  --muted: #afbed0;
   --line: #29394a;
   --tint: #223144;
-  --accent: #9ce7bc;
-  --mint: #193d36;
-  --rule: #344554;
-  --button: #ace6bf;
-  --on-button: #11352b;
+  --accent: #75e8c3;
+  --mint: #123b39;
+  --rule: #283749;
+  --button: #80efd0;
+  --on-button: #0b3029;
+  --focus: #61deba;
+  --rest: #ffac76;
 }
 
 .page-inner {

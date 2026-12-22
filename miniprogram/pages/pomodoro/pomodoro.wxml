@@ -32,16 +32,16 @@
 
       <!-- ===== IDLE STATE ===== -->
       <block wx:if="{{phase === 'idle'}}">
-        <view class="idle-wrap">
+        <view class="idle-wrap {{showCustom ? 'custom-mode' : ''}}">
           <view class="mode-section">
             <view class="clock-row">
               <view class="clock-copy">
                 <text class="clock-preview" aria-label="{{selectedPreset === 'free' ? '自由计时' : selectedPreset === 'debug' ? '10 秒' : workDuration + ' 分钟'}}">{{selectedPreset === 'debug' ? '00:10' : selectedPreset === 'free' ? '00:00' : (10 > workDuration ? '0' : '') + workDuration + ':00'}}</text>
                 <text class="mode-info">{{selectedPreset === 'debug' ? '测试 · 休息 5 秒' : selectedPreset === 'free' ? '正向计时 · 最长5小时' : '专注后休息 ' + breakDuration + ' 分钟'}}</text>
               </view>
-              <view class="dial" aria-hidden="true">
-                <view class="dial-crown"></view>
-                <view class="dial-face" style="background-image: conic-gradient(#b8e790 {{workDuration > 60 ? (workDuration - 60) * 6 : workDuration * 6}}deg, #f7f8ec 0deg);"></view>
+              <view class="dial {{showCustom ? 'dial-adjusting' : ''}}" aria-hidden="true"
+                style="background-image: conic-gradient(var(--focus) {{workDuration > 60 ? (workDuration - 60) * 6 : workDuration * 6}}deg, var(--dial-track) 0deg);">
+                <view class="dial-face"></view>
                 <view class="dial-tick" wx:for="{{[0,1,2,3,4,5,6,7,8,9,10,11]}}" wx:key="*this" style="transform:rotate({{item * 30}}deg);"></view>
                 <view class="dial-pointer" style="transform:rotate({{workDuration * 6}}deg);"></view>
                 <view class="dial-pin"></view>
@@ -60,25 +60,24 @@
                 aria-role="radio" aria-checked="{{selectedPreset === 'debug'}}" aria-label="10 秒测试">10 秒</view>
               <view class="mode-cursor cursor-{{selectedPreset}}" aria-hidden="true"></view>
             </view>
-            <!-- Custom sliders -->
             <view class="custom-area" wx:if="{{showCustom}}" catchtouchstart="onCustomAreaTouch" catchtouchend="onCustomAreaTouch">
-              <view class="custom-row">
-                <text class="custom-label">学习</text>
-                <slider
-                  min="5" max="120" value="{{workDuration}}"
-                  bindchange="onWorkChange" show-value
-                  activeColor="#258365" block-size="16" block-color="{{sliderBlockColor}}"
-                  backgroundColor="{{sliderTrackColor}}"
-                />
-              </view>
-              <view class="custom-row">
-                <text class="custom-label">休息</text>
-                <slider
-                  min="5" max="120" value="{{breakDuration}}"
-                  bindchange="onBreakChange" show-value
-                  activeColor="#F97316" block-size="16" block-color="{{sliderBlockColor}}"
-                  backgroundColor="{{sliderTrackColor}}"
-                />
+              <view class="custom-row {{item.key}}-slider" wx:key="key"
+                wx:for="{{[{key: 'study', label: '学习', minutes: workDuration, change: 'onWorkChange'}, {key: 'rest', label: '休息', minutes: breakDuration, change: 'onBreakChange'}]}}">
+                <text class="custom-label">{{item.label}}</text>
+                <view class="duration-control">
+                  <view class="duration-track" aria-hidden="true">
+                    <view class="duration-fill" style="width: {{(item.minutes - 5) * 100 / 115}}%;">
+                      <view class="duration-thumb"></view>
+                    </view>
+                  </view>
+                  <slider class="duration-input" min="5" max="120" step="1" value="{{item.minutes}}" block-size="22"
+                    aria-label="{{item.label}}时长，{{item.minutes}} 分钟"
+                    bindchanging="{{item.change}}"
+                    bindchange="{{item.change}}" />
+                </view>
+                <view class="duration-readout" aria-hidden="true">
+                  <text class="duration-number">{{item.minutes}}</text><text class="duration-unit">分钟</text>
+                </view>
               </view>
             </view>
           </view>
