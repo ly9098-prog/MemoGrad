@@ -48,6 +48,7 @@ test('builds the selected-date view and animation transition', () => {
     todaySessions: 3,
     subjects: [{ duration_sec: 480, sessions: 3, _color: '#fff' }],
     distributionHasData: true,
+    distributionDurationText: '8分钟',
     todayDurationText: '8分钟',
     selectedDurationLabel: '2026-10-01学习',
     history: [{ id: 1 }, { id: 2 }, { id: 3 }],

@@ -25,7 +25,7 @@ const DARK_PALETTE = Object.freeze({
   emptyBar: 'rgba(255,255,255,0.05)',
   pendingBar: 'rgba(255,255,255,0.03)',
   dateText: 'rgba(255,255,255,0.78)',
-  badgeFill: 'rgba(11,17,33,0.9)',
+  badgeFill: 'rgba(21,25,28,0.9)',
   badgeText: 'rgba(255,255,255,0.92)',
   pieLeader: 'rgba(255,255,255,0.44)',
   pieLabelText: 'rgba(255,255,255,0.90)',

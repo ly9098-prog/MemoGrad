@@ -25,19 +25,19 @@ page {
 }
 
 .page.theme-dark {
-  --desk: #0b1121;
-  --paper: #172233;
-  --ink: #f2f6fb;
-  --muted: #afbed0;
-  --line: #29394a;
-  --tint: #223144;
-  --accent: #75e8c3;
-  --mint: #123b39;
-  --rule: #283749;
-  --button: #80efd0;
-  --on-button: #0b3029;
-  --focus: #61deba;
-  --rest: #ffac76;
+  --desk: #15191c;
+  --paper: #202529;
+  --ink: #f1f3f2;
+  --muted: #acb7b9;
+  --line: #2c3337;
+  --tint: #293134;
+  --accent: #94d4bf;
+  --mint: #233e38;
+  --rule: #353e42;
+  --button: #9cdac6;
+  --on-button: #122e27;
+  --focus: #77c7ae;
+  --rest: #e8a579;
 }
 
 .page-inner {

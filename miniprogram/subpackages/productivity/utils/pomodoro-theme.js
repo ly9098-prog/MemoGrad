@@ -38,7 +38,7 @@ function getNativeTheme(value) {
   return {
     mode: theme,
     frontColor: dark ? '#ffffff' : '#000000',
-    backgroundColor: dark ? '#0B1121' : '#FAFBFC',
+    backgroundColor: dark ? '#15191C' : '#FAFBFC',
     backgroundTextStyle: dark ? 'light' : 'dark',
   }
 }

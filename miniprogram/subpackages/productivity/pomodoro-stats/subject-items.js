@@ -1,7 +1,7 @@
 const subjectDistribution = require('./subject-distribution')
 const durationFormatter = require('./duration-formatter')
 
-const DARK_SUBJECT_COLORS = ['#FFA776', '#8B9DFB', '#F0CD66', '#B398E9', '#EF8EAA', '#69CCE0', '#A5CC78', '#D79379', '#8C83DA', '#4AC8AC']
+const DARK_SUBJECT_COLORS = ['#E49B78', '#8E9FDA', '#DCBD74', '#B59AD6', '#DA8FA4', '#79B9C9', '#A3BD7F', '#C08E78', '#887EC3', '#6DC1A6']
 const LIGHT_SUBJECT_COLORS = ['#2F6B4F', '#7A9B76', '#2B8C83', '#B59A38', '#C4773B', '#D96B5F', '#6685A3', '#718C45', '#B45E46', '#876F8F']
 const LIGHT_PIE_COLORS = ['#F59969', '#788BE5', '#EBC255', '#AC86D8', '#E47D99', '#5EB5CF', '#90AF65', '#BD8069', '#7063BE', '#16A589']
 
@@ -32,9 +32,9 @@ function getSubjectColor(subject, themeMode) {
  */
 function buildSubjectItems(subjects, subjectMeta, themeMode) {
   const normalized = subjectDistribution.normalizeDistributionSubjects(subjects, subjectMeta)
-  const totalDur = Math.max(1, normalized.reduce((sum, item) => sum + (item.duration_sec || 0), 0))
+  const totalDur = Math.max(1, normalized.reduce((sum, item) => sum + (Number(item.duration_sec) || 0), 0))
   return normalized.map(item => {
-    const dur = item.duration_sec || 0
+    const dur = Number(item.duration_sec) || 0
     const pct = dur / totalDur
     const code = item.subject_code || ''
     const subjectId = item.subject_id != null ? item.subject_id : null

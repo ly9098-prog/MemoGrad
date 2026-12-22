@@ -97,6 +97,19 @@ test('timer shorthand ports capture current timer once while wrapped lifecycle t
   assert.equal(options.setTimeout, first)
 })
 
+test('folding the legend only changes its visibility and preserves the current range', () => {
+  const { page, calls } = fixture()
+  page.data.distributionDurationText = '3时20分'
+  assert.equal(page.data.legendCollapsed, false)
+  page.toggleSubjectLegend()
+  page.toggleSubjectLegend()
+  assert.deepEqual(plain(calls), [
+    ['setData', { legendCollapsed: true }],
+    ['setData', { legendCollapsed: false }],
+  ])
+  assert.equal(page.data.distributionDurationText, '3时20分')
+})
+
 test('distribution commit retains live render hooks, raw array identity and setData callback', () => {
   const f = fixture(), options = f.page._getDistributionCommitController().options, rows = []
   options.setRawSubjects(rows)

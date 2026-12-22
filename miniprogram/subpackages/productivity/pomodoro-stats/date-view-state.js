@@ -1,3 +1,5 @@
+const { buildDistributionPatch } = require('./stats-view-patch')
+
 function buildDateViewState(options) {
   const {
     summary,
@@ -38,12 +40,10 @@ function buildDateDataPatch(options, ctx) {
     effectiveDate, todayDate, effectiveHistory, daySessions } = ctx
   return {
     todaySessions: selectedSessionCount,
-    subjects: showDayDistribution
-      ? options.buildSubjectItems(subjectBreakdown)
-      : options.currentSubjects,
-    distributionHasData: showDayDistribution
-      ? options.hasDistributionData(subjectBreakdown)
-      : options.currentDistributionHasData,
+    ...(showDayDistribution ? buildDistributionPatch(options, subjectBreakdown) : {
+      subjects: options.currentSubjects,
+      distributionHasData: options.currentDistributionHasData,
+    }),
     todayDurationText: options.formatMin(selectedDurationSec),
     selectedDurationLabel: options.formatSelectedDurationLabel(effectiveDate),
     ...(effectiveHistory && effectiveHistory.pending ? { historyReady: false } : {

@@ -1,7 +1,7 @@
 const { formatMin } = require('./duration-formatter')
 
 const LIGHT_TREND_COLORS = ['#2F6B4F']
-const DARK_TREND_COLORS = ['#9CE7BC']
+const DARK_TREND_COLORS = ['#94D4BF']
 
 function drawGrid(ctx, layout, palette) {
   const { w, padL, padR, padT, chartH } = layout

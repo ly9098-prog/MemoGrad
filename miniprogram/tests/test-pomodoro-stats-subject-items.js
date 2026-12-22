@@ -11,12 +11,13 @@ const {
 
 test('maps normalized subjects into pie view-model items', () => {
   const items = buildSubjectItems([
-    { subject_id: 101, subject_code: 'cs', subject_name: '计算机', duration_sec: 90, sessions: 2, participation_sessions: 2 },
+    { subject_id: 101, subject_code: 'cs', subject_name: '计算机', duration_sec: '90', sessions: 2, participation_sessions: 2 },
     { subject_id: 202, subject_code: 'math', subject_name: '数学', duration_sec: 30, sessions: 1, participation_sessions: 1 },
   ], null, 'light')
 
   assert.equal(items.length, 2)
   assert.equal(items[0].subject, 101)
+  assert.equal(items[0].duration_sec, 90)
   assert.equal(items[0]._label, '计算机')
   assert.equal(items[0]._durationText, '1分钟')
   assert.equal(items[0]._durationBadgeText, '0时1分')

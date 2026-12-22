@@ -86,7 +86,7 @@ test('uses light and dark trend palettes', () => {
   const dark = render({ trends: [{ duration_sec: 100 }], progress: 1, themeMode: 'dark' }).log
   const light = render({ trends: [{ duration_sec: 100 }], progress: 1, themeMode: 'light' }).log
 
-  assert.ok(dark.some(entry => entry[0] === 'fillRect' && entry[5] === '#9CE7BC'))
+  assert.ok(dark.some(entry => entry[0] === 'fillRect' && entry[5] === '#94D4BF'))
   assert.ok(light.some(entry => entry[0] === 'fillRect' && entry[5] === '#2F6B4F'))
   assert.ok(light.some(entry => entry[0] === 'fillText' && entry[1] === '1分钟'))
 })
@@ -130,7 +130,7 @@ test('keeps progress clamped through fade calculations', () => {
   const { ctx, log } = render({ progress: 0 })
 
   assert.equal(ctx.globalAlpha, 1)
-  assert.ok(log.some(entry => entry[0] === 'fillRect' && entry[5] === '#9CE7BC' && entry[4] === 2))
+  assert.ok(log.some(entry => entry[0] === 'fillRect' && entry[5] === '#94D4BF' && entry[4] === 2))
   assert.ok(log.some(entry => entry[0] === 'fillRect' && entry[5] === 'pending'))
   assert.ok(!log.some(entry => entry[0] === 'save'))
 })

@@ -1,4 +1,4 @@
-const { changedFields } = require('./stats-view-patch')
+const { changedFields, buildDistributionPatch } = require('./stats-view-patch')
 
 function buildLoadViewState(options) {
   const {
@@ -54,12 +54,10 @@ function buildDataPatch(options, stats, trends, lifetime, subjectBreakdown, ctx)
     weekDurationText: options.formatMin(stats.week_duration_sec || 0),
     trends,
     trendHasData: options.hasDistributionData(trends),
-    subjects: displayDaySubjects
-      ? options.buildSubjectItems(subjectBreakdown)
-      : options.currentSubjects,
-    distributionHasData: displayDaySubjects
-      ? options.hasDistributionData(subjectBreakdown)
-      : options.currentDistributionHasData,
+    ...(displayDaySubjects ? buildDistributionPatch(options, subjectBreakdown) : {
+      subjects: options.currentSubjects,
+      distributionHasData: options.currentDistributionHasData,
+    }),
     pieDateLabel: options.formatPieDateLabel(effectiveDate),
     distributionRangeStart: displayDaySubjects ? effectiveDate : options.currentRangeStart,
     distributionRangeEnd: displayDaySubjects ? effectiveDate : options.currentRangeEnd,

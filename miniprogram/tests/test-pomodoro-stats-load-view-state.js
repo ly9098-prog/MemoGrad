@@ -58,6 +58,14 @@ test('builds the first-load animation view patch', () => {
   assert.equal(state.dataPatch.subjects[0]._color, '#fff')
 })
 
+test('sums seconds across slices and leaves range totals alone on a daily refresh', () => {
+  const summary = { subjects: [{ duration_sec: 3599 }, { duration_sec: 61 }] }
+  const { state } = createHarness({ summary })
+  assert.equal(state.dataPatch.distributionDurationText, '1时1分')
+  const range = createHarness({ summary, displayDaySubjects: false })
+  assert.equal(Object.hasOwn(range.state.dataPatch, 'distributionDurationText'), false)
+})
+
 test('builds the refresh view patch with immediate history and counters', () => {
   const { state } = createHarness({
     willAnimate: false,
