@@ -15,7 +15,7 @@ button::after { border: none; }
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: linear-gradient(180deg, #F3FBF8 20%, #E8F6EF);
+  background: linear-gradient(#F3FBF8, #F7F9F8 160px);
 }
 
 .fr-card-scroll {
@@ -50,7 +50,7 @@ button::after { border: none; }
 .fr-sequence { display: flex; align-items: center; }
 .fr-position {
   min-width: 62px;
-  color: #365F52;
+  color: #43564F;
   font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -78,16 +78,15 @@ button::after { border: none; }
   height: 44px;
   min-width: 44px;
   min-height: 44px;
-  border-radius: 50%;
-  background: #FFFFFF;
-  box-shadow: 0 3px 12px rgba(29, 86, 62, .06);
+  border-radius: 12px;
+  background: transparent;
   color: #507568;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: background .14s ease, color .14s ease;
 }
-.fr-card-favorite.active { color: #3A6F5B; background: #C6F2DC; }
+.fr-card-favorite.active { color: #3A6F5B; background: #E1F1E9; }
 .fr-card-favorite.disabled { opacity: .52; pointer-events: none; }
 .fr-step:focus-visible, .fr-card-favorite:focus-visible { outline: 2px solid #3A6F5B; outline-offset: 2px; }
 
