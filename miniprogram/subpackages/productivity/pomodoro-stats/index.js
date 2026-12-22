@@ -144,6 +144,8 @@ var pageConfig = {
     barCanvasMounted: false,
     barRendering: false,
     distributionPeriod: 'day',
+    distributionDurationText: '0分钟',
+    legendCollapsed: false,
     customRangeStartDate: '',
     distributionRangeStart: '',
     distributionRangeEnd: '',
@@ -603,6 +605,10 @@ return canvasPage._renderPieChart(this, progress, includeLabels, { buildPieRende
 },
 
   /* ==================== Touch Interactions ==================== */
+
+  toggleSubjectLegend() {
+    this.setData({ legendCollapsed: !this.data.legendCollapsed })
+  },
 
   onPieTap(e) {
     this._getPieTapController().handleTap(e)

@@ -968,14 +968,18 @@ async function test(name, fn) {
     page._applySubjects(subjects)
     assert.strictEqual(page.data.aggregateAvailable, true)
     assert.strictEqual(page.data.coreSubjects.length, 4)
-    for (const [code, icon] of [['exam408', 'monitor'], ['data_structure', 'list-tree']]) {
+    for (const [code, icon] of [
+      ['exam408', 'monitor'], ['data_structure', 'list-tree'], ['computer_organization', 'computer-organization'],
+      ['operating_system', 'operating-system'], ['computer_network', 'computer-network'],
+    ]) {
       const subject = page.data.subjects.find(item => item.code === code)
       for (const [field, suffix] of [['_icon', ''], ['_iconDark', '-dark']]) {
         const expected = `/assets/icons/pomodoro-subject/${icon}${suffix}.svg`
         assert.strictEqual(subject[field], expected)
         const svg = fs.readFileSync(path.resolve(__dirname, '..', expected.slice(1)), 'utf8')
-        assert.ok(svg.includes('fill="none"') && svg.includes('stroke-width="2"'))
-        assert.ok(svg.includes(suffix ? '#A5CBA8' : '#27634B'))
+        assert.match(svg, /stroke="#[0-9A-F]{6}" stroke-width="2"/)
+        assert.ok(svg.includes('viewBox="0 0 32 32"'))
+        assert.match(svg, /fill="#[0-9A-F]{6}"/)
       }
       page.data.selectedSubject = subject
       capturedPage._updateComputedFields.call(page)

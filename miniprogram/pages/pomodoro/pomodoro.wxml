@@ -60,9 +60,9 @@
                 aria-role="radio" aria-checked="{{selectedPreset === 'debug'}}" aria-label="10 秒测试">10 秒</view>
               <view class="mode-cursor cursor-{{selectedPreset}}" aria-hidden="true"></view>
             </view>
-            <view class="custom-area" wx:if="{{showCustom}}" catchtouchstart="onCustomAreaTouch" catchtouchend="onCustomAreaTouch">
+            <view class="custom-area" aria-hidden="{{!showCustom}}" catchtouchstart="onCustomAreaTouch" catchtouchend="onCustomAreaTouch">
               <view class="custom-row {{item.key}}-slider" wx:key="key"
-                wx:for="{{[{key: 'study', label: '学习', minutes: workDuration, change: 'onWorkChange'}, {key: 'rest', label: '休息', minutes: breakDuration, change: 'onBreakChange'}]}}">
+                wx:for="{{[{key: 'study', label: '学习', minutes: workDuration || 25, change: 'onWorkChange'}, {key: 'rest', label: '休息', minutes: breakDuration || 5, change: 'onBreakChange'}]}}">
                 <text class="custom-label">{{item.label}}</text>
                 <view class="duration-control">
                   <view class="duration-track" aria-hidden="true">
@@ -70,7 +70,7 @@
                       <view class="duration-thumb"></view>
                     </view>
                   </view>
-                  <slider class="duration-input" min="5" max="120" step="1" value="{{item.minutes}}" block-size="22"
+                  <slider class="duration-input" disabled="{{!showCustom}}" min="5" max="120" step="1" value="{{item.minutes}}" block-size="22"
                     aria-label="{{item.label}}时长，{{item.minutes}} 分钟"
                     bindchanging="{{item.change}}"
                     bindchange="{{item.change}}" />
@@ -84,7 +84,10 @@
 
           <!-- Subject Grid -->
           <view class="subj-section">
-            <view class="control-section-title"><text class="control-section-text">选择科目</text></view>
+            <view class="control-section-title">
+              <text class="control-section-text">选择科目</text>
+              <text class="subj-subtitle" wx:if="{{selectedSubject && selectedSubject._isAggregate}}">四科各 25%</text>
+            </view>
             <view wx:if="{{subjectsLoading}}" class="subj-loading">
               <text class="subj-loading-text">正在加载科目</text>
             </view>
@@ -114,7 +117,7 @@
                 </view>
                 <view class="subj-check" wx:if="{{selectedSubjectId === item.id}}" aria-hidden="true"></view>
                 <text class="subj-name">{{item.name}}</text>
-                <text wx:if="{{item._isAggregate}}" class="subj-subtitle">{{item._disabled ? '科目配置不可用' : '四科各 25%'}}</text>
+                <text wx:if="{{item._disabled}}" class="subj-subtitle">配置不可用</text>
               </view>
             </view>
           </view>

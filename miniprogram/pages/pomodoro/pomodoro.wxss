@@ -65,6 +65,8 @@
   justify-content: center;
 }
 .idle-wrap {
+  --resize-time: 260ms;
+  --resize-ease: cubic-bezier(.22,1,.36,1);
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -98,7 +100,7 @@
   border-radius: 50%;
   background-color: var(--dial-track);
 }
-.theme-dark .dial { --dial-track: #233347; }
+.theme-dark .dial { --dial-track: #303a3c; }
 .dial-face, .dial-face::before {
   position: absolute;
   top: 12rpx;
@@ -149,7 +151,7 @@
   display: flex;
   border-bottom: 1px solid var(--tick);
 }
-.theme-dark .mode-row { --tick: #445966; }
+.theme-dark .mode-row { --tick: #495354; }
 .mode-option {
   position: relative;
   display: flex;
@@ -206,7 +208,23 @@
 .has-debug .mode-cursor { width: 20%; }
 .has-debug .mode-option { font-size: 24rpx; }
 .has-debug .mode-minutes { font-size: 30rpx; }
-.custom-area { padding-top: 10rpx; }
+/* Keep both controls mounted so a reversal starts at the current height. */
+.custom-area {
+  height: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: height var(--resize-time) var(--resize-ease), opacity 160ms ease;
+}
+.custom-area::before { content: ''; display: block; height: 10rpx; }
+.custom-mode .custom-area {
+  height: calc(88px + 10rpx);
+  opacity: 1;
+  pointer-events: auto;
+}
+.clock-row, .task-type-section, .subj-section, .btn-start {
+  transition: padding var(--resize-time) var(--resize-ease), margin var(--resize-time) var(--resize-ease);
+}
 .custom-row {
   display: flex;
   align-items: center;
@@ -249,6 +267,7 @@
   box-shadow: 0 2px 8px rgba(12, 31, 43, .22);
   transition: transform 120ms ease-out;
 }
+.theme-dark .duration-thumb { border-color: #e5ece9; }
 .duration-control:active .duration-thumb { transform: scale(1.15); }
 /* The native slider owns touch and accessibility. Both tracks use a 22px thumb. */
 .duration-input {
@@ -270,11 +289,13 @@
 }
 .duration-number { font: 600 34rpx/1 var(--digits); }
 .duration-unit { font-size: 24rpx; color: var(--muted); }
-.subj-section { margin: 40rpx 0 24rpx; }
+.subj-section { margin: 36rpx 0 24rpx; }
+.subj-section .control-section-title { display: flex; justify-content: space-between; align-items: center; }
 .subj-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8rpx;
+  transition: gap var(--resize-time) var(--resize-ease);
 }
 .subj-option {
   position: relative;
@@ -282,10 +303,12 @@
   flex-direction: column;
   align-items: center;
   min-height: 136rpx;
-  padding: 20rpx 4rpx 8rpx;
+  justify-content: center;
+  padding: 10rpx 4rpx;
   border-radius: 26rpx;
   text-align: center;
-  transition: background-color 140ms ease-out;
+  transition: min-height var(--resize-time) var(--resize-ease), padding var(--resize-time) var(--resize-ease),
+    background-color 150ms ease, color 150ms ease;
 }
 .subj-option.active { background: var(--mint); color: var(--accent); font-weight: 600; }
 .subj-option.disabled { opacity: .5; }
@@ -308,9 +331,11 @@
   border-width: 0 0 3rpx 3rpx;
   transform: rotate(-45deg);
 }
-.subj-icon-wrap, .subj-icon { width: 44rpx; height: 44rpx; }
+.subj-icon-wrap, .subj-icon { width: 60rpx; height: 60rpx; }
+.subj-icon-wrap { transition: transform 160ms ease; }
+.subj-option-pressed .subj-icon-wrap { transform: scale(.91); }
 .subj-name { font-size: 26rpx; line-height: 1.3; margin-top: 8rpx; }
-.subj-subtitle { font-size: 12px; line-height: 1.3; color: var(--muted); }
+.subj-subtitle { font-size: 12px; font-weight: 400; line-height: 1.3; color: var(--muted); }
 .subj-empty, .subj-error, .subj-loading { padding: 64rpx 0; color: var(--muted); text-align: center; }
 .subj-retry { display: block; color: var(--accent); padding: 24rpx; }
 .task-type-section { padding-top: 24rpx; border-top: 1rpx solid var(--rule); }
@@ -827,7 +852,8 @@
     opacity: 1;
     animation: none !important;
   }
-  .duration-thumb, .dial-pointer, .mode-option, .mode-cursor { transition: none; }
+  .duration-thumb, .dial-pointer, .mode-option, .mode-cursor, .subj-icon-wrap,
+  .clock-row, .task-type-section, .subj-section, .btn-start, .subj-grid, .subj-option, .custom-area { transition: none; }
   .ring-time-timed {
     animation: none !important;
     transition: none !important;

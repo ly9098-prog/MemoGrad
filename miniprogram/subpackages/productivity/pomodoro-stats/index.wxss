@@ -5,7 +5,7 @@
   --gutter: 40rpx;
   --summary-bg: #e8f5f1;
 }
-.page.theme-dark { --summary-bg: #142733; }
+.page.theme-dark { --summary-bg: #202e2c; }
 .page-inner { padding: 0 0 calc(32rpx + env(safe-area-inset-bottom)); }
 .stats-content-pending { position: absolute; visibility: hidden; left: 0; right: 0; top: 0; }
 .initial-state { min-height: 90vh; padding: 1rpx var(--gutter); }
@@ -61,7 +61,7 @@
 .daily-date-nav-btn { justify-content: center; width: 72rpx; height: 88rpx; }
 .daily-date-nav-disabled { opacity: .38; }
 .daily-date-nav-pressed { opacity: .6; }
-.daily-nav-chevron, .row-chevron {
+.daily-nav-chevron {
   width: 16rpx;
   height: 16rpx;
   border: solid currentColor;
@@ -163,14 +163,44 @@
 .bar-legend { justify-content: center; gap: 16rpx; font-size: 24rpx; color: var(--muted); }
 .empty-dot { margin-left: 28rpx; background: var(--line); }
 .record-dot { background: var(--accent); }
-.subject-legend { margin-top: 8rpx; }
-.subject-row { min-height: 88rpx; gap: 18rpx; font-size: 28rpx; }
-.subject-row + .subject-row { border-top: 1rpx solid var(--line); }
-.subject-dot, .detail-dot { width: 20rpx; height: 20rpx; border-radius: 50%; flex-shrink: 0; }
-.subject-name { flex: 1; overflow-wrap: anywhere; }
-.subject-duration { text-align: right; font: 550 28rpx/1.4 var(--digits); }
-.subject-percent { width: 112rpx; text-align: right; color: var(--muted); font: 400 26rpx/1 var(--digits); }
-.row-chevron { width: 12rpx; height: 12rpx; color: var(--muted); }
+.distribution-total, .legend-action, .subject-heading, .subject-values {
+  display: flex;
+  align-items: center;
+}
+.distribution-total {
+  min-height: 96rpx;
+  gap: 16rpx;
+  margin-top: 8rpx;
+  border-bottom: 1rpx solid var(--rule);
+}
+.distribution-total-label { font-size: 28rpx; color: var(--muted); }
+.distribution-total-value { font: 600 38rpx/1.2 var(--digits); }
+.legend-action { margin-left: auto; gap: 14rpx; font-size: 26rpx; color: var(--accent); }
+.legend-action .micro-chevron { transition: transform 240ms ease; }
+.legend-action .points-up { transform: translateY(5rpx) rotate(225deg); }
+.legend-fold {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 36rpx;
+  /* The fold allows 120rpx per pair, including rounding on narrow screens. */
+  overflow: hidden;
+  transition: max-height 260ms cubic-bezier(.22,1,.36,1), opacity 180ms ease;
+}
+.legend-fold.is-collapsed { opacity: 0; pointer-events: none; }
+.subject-row {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  height: 118rpx;
+  gap: 8rpx;
+}
+.subject-row:only-child { grid-column: 1 / -1; }
+.subject-heading { gap: 12rpx; }
+.subject-dot, .detail-dot { width: 18rpx; height: 18rpx; border-radius: 50%; flex-shrink: 0; }
+.subject-name { font-size: 27rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.subject-values { gap: 14rpx; padding-left: 30rpx; align-items: baseline; white-space: nowrap; }
+.subject-duration { font: 570 28rpx/1.35 var(--digits); }
+.subject-percent { font: 400 24rpx/1 var(--digits); color: var(--muted); }
 .cumulative {
   margin: 12rpx var(--gutter) 8rpx;
   padding: 20rpx 32rpx 36rpx;
@@ -230,7 +260,7 @@
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(11, 17, 33, 0.85);
+  background: rgba(9, 12, 14, .72);
   -webkit-backdrop-filter: blur(12rpx);
   backdrop-filter: blur(12rpx);
 }
@@ -264,6 +294,9 @@
 .distribution-note { display: block; color: var(--muted); font-size: 24rpx; margin: 12rpx 0; }
 @media (max-width: 350px) {
   .page { --gutter: 32rpx; }
+  .legend-fold { column-gap: 24rpx; }
+  .legend-action, .subject-name, .subject-duration { font-size: 12px; }
+  .subject-values { gap: 10rpx; }
   .cumulative { padding-left: 24rpx; padding-right: 24rpx; }
   .daily-count-metric { padding-left: 28rpx; }
   .daily-duration-value-row { font-size: 96rpx; }
@@ -272,5 +305,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .chart-stage, .subject-legend, .daily-focus-metrics, .cumulative-values { transition: none; }
+  .legend-fold, .legend-action .micro-chevron { transition: none; }
   .detail-overlay .detail-card { animation: none; }
 }

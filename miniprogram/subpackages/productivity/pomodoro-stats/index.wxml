@@ -80,12 +80,29 @@
             </view>
           </view>
           <view class="subject-legend {{pieLoading ? 'updating' : ''}}" wx:if="{{distributionHasData && !distributionError}}">
-            <view class="subject-row" wx:for="{{subjects}}" wx:key="subject" data-index="{{index}}" catchtap="{{pieLoading ? 'noop' : 'onPieTap'}}" aria-role="button" aria-disabled="{{pieLoading}}" hover-class="soft-control-pressed">
-              <view class="subject-dot" style="background: {{item._color}};"></view>
-              <text class="subject-name">{{item._label}}</text>
-              <text class="subject-duration">{{item._durationText}}</text>
-              <text class="subject-percent">{{item._pctText}}</text>
-              <view class="row-chevron"></view>
+            <view class="distribution-total" catchtap="toggleSubjectLegend" hover-class="soft-control-pressed"
+              aria-role="button" aria-expanded="{{!legendCollapsed}}" aria-label="总时长 {{distributionDurationText}}，{{legendCollapsed ? '展开' : '收起'}}科目明细">
+              <text class="distribution-total-label">总时长</text>
+              <text class="distribution-total-value">{{distributionDurationText}}</text>
+              <view class="legend-action">
+                <text>{{legendCollapsed ? '展开明细' : '收起'}}</text>
+                <view class="micro-chevron {{legendCollapsed ? '' : 'points-up'}}"></view>
+              </view>
+            </view>
+            <view class="legend-fold {{legendCollapsed ? 'is-collapsed' : ''}}" aria-hidden="{{legendCollapsed}}"
+              style="max-height: {{legendCollapsed ? 0 : (subjects.length + subjects.length % 2) * 60}}rpx;">
+              <view class="subject-row" wx:for="{{subjects}}" wx:key="subject" data-index="{{index}}"
+                catchtap="{{pieLoading || legendCollapsed ? 'noop' : 'onPieTap'}}" aria-role="button" aria-disabled="{{pieLoading}}"
+                aria-label="{{item._label}}，{{item._durationText}}，占比 {{item._pctText}}" hover-class="soft-control-pressed">
+                <view class="subject-heading">
+                  <view class="subject-dot" style="background: {{item._color}};"></view>
+                  <text class="subject-name">{{item._label}}</text>
+                </view>
+                <view class="subject-values">
+                  <text class="subject-duration">{{item._durationText}}</text>
+                  <text class="subject-percent">{{item._pctText}}</text>
+                </view>
+              </view>
             </view>
           </view>
         </view>
