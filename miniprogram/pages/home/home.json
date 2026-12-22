@@ -1,7 +1,7 @@
 {
   "navigationStyle": "custom",
-  "backgroundColor": "#FAFCFB",
-  "backgroundColorTop": "#FAFCFB",
-  "backgroundColorBottom": "#FAFCFB",
+  "backgroundColor": "#FFFFFF",
+  "backgroundColorTop": "#EDF8F4",
+  "backgroundColorBottom": "#FFFFFF",
   "usingComponents": {}
 }

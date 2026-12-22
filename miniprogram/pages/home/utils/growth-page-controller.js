@@ -66,10 +66,9 @@ const growthPageMethods = {
       userInitial: '游',
       primaryTaskKicker: 'GUEST PREVIEW',
       primaryTaskTitle: '先体验随机练习',
-      primaryTaskDesc: '可完成整组练习并查看答案解析，体验结果仅保存在本机。',
+      primaryTaskDesc: '交卷后可看解析，练习结果仅保存在本机。',
       primaryTaskAction: '开始体验',
-      secondaryTaskAction: '学习报告',
-      missionText: '顺序、推荐与个人记录登录后解锁',
+      missionText: '登录后可解锁顺序练习、智能推荐和学习记录。',
     }
   },
 
