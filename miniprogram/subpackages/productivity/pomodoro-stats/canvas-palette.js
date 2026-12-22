@@ -16,7 +16,7 @@ const LIGHT_PALETTE = Object.freeze({
   shadowStart: 'rgba(21,35,26,0.16)',
   shadowMid: 'rgba(21,35,26,0.06)',
   separator: 'rgba(21,35,26,0.14)',
-  selectedMask: 'rgba(244,244,238,0.88)',
+  selectedMask: 'rgba(250,251,252,0.88)',
 })
 
 const DARK_PALETTE = Object.freeze({

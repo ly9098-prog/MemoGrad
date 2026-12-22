@@ -1,9 +1,9 @@
 const subjectDistribution = require('./subject-distribution')
 const durationFormatter = require('./duration-formatter')
 
-const DARK_SUBJECT_COLORS = ['#3B82F6', '#F59E0B', '#10B981', '#06B6D4', '#F97316', '#2DD4BF', '#EA580C', '#8B5CF6', '#6366F1', '#EC4899']
+const DARK_SUBJECT_COLORS = ['#FFA776', '#8B9DFB', '#F0CD66', '#B398E9', '#EF8EAA', '#69CCE0', '#A5CC78', '#D79379', '#8C83DA', '#4AC8AC']
 const LIGHT_SUBJECT_COLORS = ['#2F6B4F', '#7A9B76', '#2B8C83', '#B59A38', '#C4773B', '#D96B5F', '#6685A3', '#718C45', '#B45E46', '#876F8F']
-const LIGHT_PIE_COLORS = ['#F29A57', '#6388D3', '#E2BF54', '#B177BC', '#E27481', '#69B5C9', '#87995B', '#AF795F', '#735FB2', '#219478']
+const LIGHT_PIE_COLORS = ['#F59969', '#788BE5', '#EBC255', '#AC86D8', '#E47D99', '#5EB5CF', '#90AF65', '#BD8069', '#7063BE', '#16A589']
 
 function getColorBySubject(subject, colors) {
   let hash = 0

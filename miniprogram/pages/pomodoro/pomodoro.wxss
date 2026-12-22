@@ -85,28 +85,20 @@
 .mode-info { font-size: 28rpx; color: var(--muted); }
 .clock-preview {
   display: block;
-  font: 500 116rpx/1.12 var(--digits);
+  font: 570 118rpx/1.1 var(--digits);
   letter-spacing: -.03em;
   margin: 0 0 12rpx -4rpx;
 }
 .dial {
+  --dial-track: #e4ecee;
   position: relative;
   width: 216rpx;
   height: 216rpx;
   flex-shrink: 0;
   border-radius: 50%;
-  background: linear-gradient(150deg, #49816a, #123e31 72%);
-  box-shadow: 0 8rpx 0 #0e3026, 0 20rpx 28rpx rgba(0, 0, 0, .15);
+  background-color: var(--dial-track);
 }
-.dial-crown {
-  position: absolute;
-  top: -16rpx;
-  left: 86rpx;
-  height: 18rpx;
-  width: 44rpx;
-  border-radius: 8rpx 8rpx 0 0;
-  background: repeating-linear-gradient(90deg, #275f4c 0, #275f4c 4rpx, #1d493c 4rpx, #1d493c 6rpx);
-}
+.theme-dark .dial { --dial-track: #233347; }
 .dial-face, .dial-face::before {
   position: absolute;
   top: 12rpx;
@@ -115,51 +107,49 @@
   bottom: 12rpx;
   border-radius: 50%;
 }
-.dial-face {
-  background-color: #f7f8ec;
-  box-shadow: inset 0 4rpx 8rpx rgba(0,0,0,.15);
-}
+.dial-face { background: var(--desk); }
 .dial-face::before {
   content: '';
-  background: repeating-conic-gradient(#728673 0deg 1deg, transparent 1deg 6deg);
-  -webkit-mask: radial-gradient(circle, transparent 64%, #000 65%);
+  background: repeating-conic-gradient(var(--muted) 0deg 1deg, transparent 1deg 6deg);
+  -webkit-mask: radial-gradient(circle, transparent 65%, #000 66%);
+  opacity: .65;
 }
 .dial-tick, .dial-pointer {
   position: absolute;
   width: 4rpx;
-  height: 16rpx;
+  height: 14rpx;
   top: 24rpx;
   left: 106rpx;
   border-radius: 4rpx;
-  background: #163e30;
+  background: var(--ink);
   transform-origin: 50% 84rpx;
 }
 .dial-pointer {
-  width: 8rpx;
-  left: 104rpx;
+  width: 6rpx;
+  left: 105rpx;
   height: 100rpx;
-  background: #d8552b;
+  background: var(--rest);
   transition: transform 220ms cubic-bezier(.22,1,.36,1);
 }
+.dial-adjusting .dial-pointer { transition: none; }
 .dial-pin {
   position: absolute;
-  left: 94rpx;
-  top: 94rpx;
-  width: 28rpx;
-  height: 28rpx;
+  left: 96rpx;
+  top: 96rpx;
+  width: 24rpx;
+  height: 24rpx;
   border-radius: 50%;
-  border: 8rpx solid #153e30;
-  background: #f7f8ec;
+  border: 7rpx solid var(--ink);
+  background: var(--desk);
 }
 /* A preset occupies one major division of the timer scale. */
 .mode-row {
-  --tick: #b7c5ba;
-  --needle: #cd4b23;
+  --tick: #bac7cf;
   position: relative;
   display: flex;
   border-bottom: 1px solid var(--tick);
 }
-.theme-dark .mode-row { --tick: #445966; --needle: #ff9266; }
+.theme-dark .mode-row { --tick: #445966; }
 .mode-option {
   position: relative;
   display: flex;
@@ -207,7 +197,7 @@
   height: 100%;
   width: 6rpx;
   border-radius: 4rpx 4rpx 0 0;
-  background: var(--needle);
+  background: var(--rest);
 }
 .cursor-long { transform: translateX(100%); }
 .cursor-custom { transform: translateX(200%); }
@@ -216,9 +206,70 @@
 .has-debug .mode-cursor { width: 20%; }
 .has-debug .mode-option { font-size: 24rpx; }
 .has-debug .mode-minutes { font-size: 30rpx; }
-.custom-area { padding-top: 16rpx; }
-.custom-row { display: flex; align-items: center; font-size: 28rpx; }
-.custom-row slider { flex: 1; margin-right: 0; }
+.custom-area { padding-top: 10rpx; }
+.custom-row {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  font-size: 28rpx;
+  font-weight: 500;
+}
+.study-slider { --fill: var(--focus); }
+.rest-slider { --fill: var(--rest); }
+.duration-control {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+}
+.duration-track {
+  position: absolute;
+  left: 11px;
+  right: 11px;
+  top: calc(50% - 4px);
+  height: 8px;
+  border-radius: 4px;
+  background: var(--rule);
+}
+.duration-fill {
+  position: relative;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fill);
+}
+.duration-thumb {
+  position: absolute;
+  right: -11px;
+  top: -7px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--fill);
+  border: 5px solid #fff;
+  box-shadow: 0 2px 8px rgba(12, 31, 43, .22);
+  transition: transform 120ms ease-out;
+}
+.duration-control:active .duration-thumb { transform: scale(1.15); }
+/* The native slider owns touch and accessibility. Both tracks use a 22px thumb. */
+.duration-input {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.duration-readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  width: 124rpx;
+  gap: 6rpx;
+}
+.duration-number { font: 600 34rpx/1 var(--digits); }
+.duration-unit { font-size: 24rpx; color: var(--muted); }
 .subj-section { margin: 40rpx 0 24rpx; }
 .subj-grid {
   display: grid;
@@ -232,7 +283,7 @@
   align-items: center;
   min-height: 136rpx;
   padding: 20rpx 4rpx 8rpx;
-  border-radius: 20rpx;
+  border-radius: 26rpx;
   text-align: center;
   transition: background-color 140ms ease-out;
 }
@@ -245,7 +296,7 @@
   width: 30rpx;
   height: 30rpx;
   border-radius: 50%;
-  background: var(--button);
+  background: var(--accent);
 }
 .subj-check::after {
   content: '';
@@ -302,11 +353,12 @@
   height: 104rpx;
   margin: 40rpx 0 0;
   padding: 0;
-  border-radius: 20rpx;
+  border-radius: 32rpx;
 }
 .btn-start[disabled] { background: var(--button); color: var(--on-button); opacity: .55; }
 .btn-start-text { font-size: 34rpx; font-weight: 600; }
 .btn-start-lock { width: 32rpx; height: 32rpx; }
+.theme-light .play-mark { color: #78ebc7; }
 .play-mark { border: 15rpx solid transparent; border-left: 24rpx solid currentColor; border-right: 0; }
 .stats-link {
   display: flex;
@@ -432,10 +484,11 @@
 .time-dim { opacity: .58; }
 .ring-status { font-size: 26rpx; color: var(--muted); margin-top: 16rpx; }
 .controls-row { display: flex; gap: 48rpx; align-items: center; margin-top: 80rpx; }
-.ctrl-btn { border-radius: 50%; width: 126rpx; height: 126rpx; background: #175941; }
-.ctrl-secondary { width: 102rpx; height: 102rpx; background: #56675f; }
+.ctrl-btn { border-radius: 50%; width: 126rpx; height: 126rpx; }
+.ctrl-secondary { width: 102rpx; height: 102rpx; background: var(--tint); color: var(--ink); }
 .page-break .ctrl-primary { background: #aa521c; }
 .ctrl-icon { width: 52rpx; height: 52rpx; filter: brightness(0) invert(1); }
+.theme-light .ctrl-secondary .ctrl-icon, .theme-dark.page-focus .ctrl-primary .ctrl-icon { filter: brightness(.15); }
 .ctrl-icon--stop { width: 38rpx; height: 38rpx; }
 
 /* ── HH:MM:SS — gradient shimmer ── */
@@ -744,13 +797,14 @@
 .size-large .mode-option { font-size: 32rpx; }
 .size-large .has-debug .mode-option { font-size: 26rpx; }
 .size-large .subj-name, .size-large .stats-link,
-.size-large .custom-label, .size-large .mode-info { font-size: 28rpx; }
+.size-large .mode-info { font-size: 28rpx; }
+.size-large .custom-label { font-size: 32rpx; }
 .size-large .control-section-title, .size-large .task-option { font-size: 32rpx; }
 .size-large .btn-start-text, .size-large .timer-subject { font-size: 40rpx; }
 .size-large .ring-time { font-size: 110rpx; }
 .size-large .ring-time-free { font-size: 84rpx; letter-spacing: 2rpx; }
 @media (max-width: 350px) {
-  .mode-unit, .subj-name, .stats-link, .top-left { font-size: 12px; }
+  .duration-unit, .mode-unit, .subj-name, .stats-link, .top-left { font-size: 12px; }
 }
 @media (max-height: 690px) {
   .clock-row { padding: 24rpx 16rpx 32rpx 0; }
@@ -760,12 +814,20 @@
   .btn-start { margin-top: 28rpx; }
   .stats-link { padding-top: 24rpx; }
 }
+@media (max-height: 860px) {
+  .custom-mode .clock-row { padding: 8rpx 16rpx 20rpx 0; }
+  .custom-mode .subj-section { margin: 16rpx 0 12rpx; }
+  .custom-mode .subj-grid { gap: 4rpx; }
+  .custom-mode .subj-option { min-height: 116rpx; padding: 10rpx 4rpx 4rpx; }
+  .custom-mode .task-type-section { padding-top: 16rpx; }
+  .custom-mode .btn-start { margin-top: 20rpx; }
+}
 @media (prefers-reduced-motion: reduce) {
   .animation-entrance, .timer-wrap, .spinner-ring, .ring-time-free {
     opacity: 1;
     animation: none !important;
   }
-  .dial-pointer, .mode-option, .mode-cursor { transition: none; }
+  .duration-thumb, .dial-pointer, .mode-option, .mode-cursor { transition: none; }
   .ring-time-timed {
     animation: none !important;
     transition: none !important;
