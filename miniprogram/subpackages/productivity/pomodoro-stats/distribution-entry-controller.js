@@ -4,7 +4,7 @@ function createDistributionEntryController(options) {
       const period = event && event.currentTarget && event.currentTarget.dataset
         ? event.currentTarget.dataset.period
         : ''
-      if (!period || period === options.getDistributionPeriod()) return null
+      if (!period || (period === options.getDistributionPeriod() && !options.hasDistributionError())) return null
       options.loadDistributionForPeriod(period, true)
       return period
     },

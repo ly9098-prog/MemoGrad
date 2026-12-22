@@ -46,6 +46,7 @@ test('initializes page state and the default view', () => {
     selectedDate: '2026-10-24',
     _todayDate: '2026-10-24',
     pieDateLabel: '今日',
+    distributionError: false,
     canGoNextDate: false,
     cumulativePickerStartDate: 'shifted:-365',
     customRangePickerStartDate: 'shifted:-365',

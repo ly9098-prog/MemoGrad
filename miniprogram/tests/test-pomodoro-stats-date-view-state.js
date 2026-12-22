@@ -84,6 +84,7 @@ test('preserves non-day distribution state', () => {
   })
 
   assert.deepEqual(state.dataPatch.subjects, [])
+  assert.equal(state.dataPatch.pieLoading, true)
   assert.equal(state.dataPatch.distributionHasData, true)
   assert.equal(state.dataPatch.distributionRangeStart, '2026-09-01')
   assert.equal(state.dataPatch.distributionRangeEnd, '2026-09-30')

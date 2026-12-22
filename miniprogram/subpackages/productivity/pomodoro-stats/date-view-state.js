@@ -57,7 +57,7 @@ function buildDateDataPatch(options, ctx) {
     distributionRangeEnd: showDayDistribution ? effectiveDate : options.currentRangeEnd,
     canGoNextDate: !!(effectiveDate && todayDate && effectiveDate < todayDate),
     _crossDayBleedIn: options.hasCrossDayBleedInSubjects(subjectBreakdown),
-    pieLoading: false,
+    pieLoading: !showDayDistribution,
     selectedSubjectDetail: null,
     _selectedSubject: null,
   }

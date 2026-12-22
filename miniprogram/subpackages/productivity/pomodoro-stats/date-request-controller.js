@@ -37,8 +37,6 @@ async function loadImpl(options, isCurrent, fetchEffectiveHistory, date) {
 
   options.incrementDateRequestSeq()
   const seq = options.getDateRequestSeq()
-  const showDayDistribution = options.getDistributionPeriod() === 'day'
-  if (showDayDistribution) options.setData({ pieLoading: true })
   const viewingToday = requestDate === options.getTodayDate()
 
   try {

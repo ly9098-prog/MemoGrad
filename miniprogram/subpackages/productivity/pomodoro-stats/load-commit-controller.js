@@ -40,7 +40,7 @@ function commitCallback(options, renderPieAfterCommit, viewState, context) {
   }
   if (!context.displayDaySubjects) {
     // Week/month/custom distributions follow the new daily anchor.
-    options.loadDistributionForPeriod(options.getDistributionPeriod(), !context.willAnimate)
+    options.loadDistributionForPeriod(options.getDistributionPeriod(), !context.willAnimate && !viewState.background)
   }
   if (options.getChartMode() === 'bar' && options.isBarMounted() && !viewState.skipTrend) {
     // This branch can only run after the user has explicitly mounted the bar.

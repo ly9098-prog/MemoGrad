@@ -53,6 +53,7 @@ function buildInitialData(options, themeMode) {
     selectedDate: today,
     _todayDate: today,
     pieDateLabel: '今日',
+    distributionError: false,
     canGoNextDate: false,
     cumulativePickerStartDate: options.shiftDate(today, -365),
     customRangePickerStartDate: options.shiftDate(today, -365),

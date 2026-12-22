@@ -14,18 +14,13 @@ function createTrendAnimationController(options) {
       const raf = node && node.requestAnimationFrame
         ? cb => node.requestAnimationFrame(cb)
         : cb => options.setTimeout(cb, 16)
-      let lastDrawAt = -Infinity
       options.renderTrendBars(0)
 
       const tick = () => {
         if (!options.isAlive() || !options.isVisible() || token !== options.getBarAnimationToken() || options.getChartMode() !== 'bar') return
-        const elapsed = options.now() - startedAt
-        const raw = Math.min(1, elapsed / duration)
-        if (raw < 1 && elapsed - lastDrawAt >= 40) {
-          lastDrawAt = elapsed
-          options.renderTrendBars(viewHelpers.easeOutCubic(raw))
-        }
-        if (raw < 1) {
+        const elapsed = Math.max(0, options.now() - startedAt)
+        if (elapsed < duration) {
+          options.renderTrendBars(viewHelpers.easeOutCubic(elapsed / duration))
           options.setBarRafId(raf(tick))
         } else {
           options.renderTrendBars(1)

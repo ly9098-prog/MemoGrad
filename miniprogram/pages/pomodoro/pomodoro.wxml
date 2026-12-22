@@ -34,26 +34,24 @@
       <block wx:if="{{phase === 'idle'}}">
         <view class="idle-wrap">
           <view class="mode-section">
-            <view class="clock-card">
-              <view class="clock-row">
-                <view class="clock-copy">
-                  <view class="control-section-title"><text class="control-section-text">时长</text></view>
-                  <text class="clock-preview">{{selectedPreset === 'debug' ? '00:10' : selectedPreset === 'free' ? '00:00' : (10 > workDuration ? '0' : '') + workDuration + ':00'}}</text>
-                  <text class="mode-info">{{selectedPreset === 'debug' ? '测试 · 休息 5 秒' : selectedPreset === 'free' ? '正向计时 · 最长5小时' : '专注后休息 ' + breakDuration + ' 分钟'}}</text>
-                </view>
-                <view class="dial" aria-hidden="true">
-                  <view class="dial-face" style="background-image: conic-gradient(#c4ef7a {{workDuration > 60 ? (workDuration - 60) * 6 : workDuration * 6}}deg, #f7ffe8 0deg);"></view>
-                  <view class="dial-tick" wx:for="{{[0,1,2,3,4,5,6,7,8,9,10,11]}}" wx:key="*this" style="transform:rotate({{item * 30}}deg);"></view>
-                  <view class="dial-pointer" style="transform:rotate({{workDuration > 60 ? (workDuration - 60) * 6 : workDuration * 6}}deg);"></view>
-                  <view class="dial-pin"></view>
-                </view>
+            <view class="clock-row">
+              <view class="clock-copy">
+                <text class="clock-preview" aria-label="{{selectedPreset === 'free' ? '自由计时' : selectedPreset === 'debug' ? '10 秒' : workDuration + ' 分钟'}}">{{selectedPreset === 'debug' ? '00:10' : selectedPreset === 'free' ? '00:00' : (10 > workDuration ? '0' : '') + workDuration + ':00'}}</text>
+                <text class="mode-info">{{selectedPreset === 'debug' ? '测试 · 休息 5 秒' : selectedPreset === 'free' ? '正向计时 · 最长5小时' : '专注后休息 ' + breakDuration + ' 分钟'}}</text>
               </view>
-              <view class="mode-row" aria-role="radiogroup">
-                <view wx:for="{{presets}}" wx:key="key" class="mode-option {{selectedPreset === item.key ? 'active' : ''}}"
-                  catchtap="selectPreset" data-key="{{item.key}}" hover-class="control-pressed"
-                  aria-role="radio" aria-checked="{{selectedPreset === item.key}}">{{item.work && item.key !== 'custom' ? item.work + ' 分钟' : item.label}}</view>
-                <view wx:if="{{debugMode}}" class="mode-option {{selectedPreset === 'debug' ? 'active' : ''}}" catchtap="selectPreset" data-key="debug">10s 测试</view>
+              <view class="dial" aria-hidden="true">
+                <view class="dial-crown"></view>
+                <view class="dial-face" style="background-image: conic-gradient(#b8e790 {{workDuration > 60 ? (workDuration - 60) * 6 : workDuration * 6}}deg, #f7f8ec 0deg);"></view>
+                <view class="dial-tick" wx:for="{{[0,1,2,3,4,5,6,7,8,9,10,11]}}" wx:key="*this" style="transform:rotate({{item * 30}}deg);"></view>
+                <view class="dial-pointer" style="transform:rotate({{workDuration * 6}}deg);"></view>
+                <view class="dial-pin"></view>
               </view>
+            </view>
+            <view class="mode-row" aria-role="radiogroup">
+              <view wx:for="{{presets}}" wx:key="key" class="mode-option {{selectedPreset === item.key ? 'active' : ''}}"
+                catchtap="selectPreset" data-key="{{item.key}}" hover-class="control-pressed"
+                aria-role="radio" aria-checked="{{selectedPreset === item.key}}">{{item.work && item.key !== 'custom' ? item.work + ' 分钟' : item.label}}</view>
+              <view wx:if="{{debugMode}}" class="mode-option {{selectedPreset === 'debug' ? 'active' : ''}}" catchtap="selectPreset" data-key="debug">10s 测试</view>
             </view>
             <!-- Custom sliders -->
             <view class="custom-area" wx:if="{{showCustom}}" catchtouchstart="onCustomAreaTouch" catchtouchend="onCustomAreaTouch">
@@ -82,20 +80,20 @@
           <view class="subj-section">
             <view class="control-section-title"><text class="control-section-text">选择科目</text></view>
             <view wx:if="{{subjectsLoading}}" class="subj-loading">
-              <text class="subj-loading-text">科目加载中...</text>
+              <text class="subj-loading-text">正在加载科目</text>
             </view>
             <view wx:elif="{{subjectsError}}" class="subj-error">
               <text class="subj-error-text">{{subjectsError}}</text>
-              <text class="subj-retry" catchtap="_loadSubjects">重新加载</text>
+              <text class="subj-retry" aria-role="button" catchtap="_loadSubjects">重新加载</text>
             </view>
             <view wx:elif="{{subjects.length === 0}}" class="subj-empty">
               <text class="subj-empty-text">暂无可用科目</text>
             </view>
             <view wx:else class="subj-grid">
               <view
-                class="subj-card {{selectedSubjectId === item.id ? 'active' : ''}} {{item._disabled ? 'disabled' : ''}}"
+                class="subj-option {{selectedSubjectId === item.id ? 'active' : ''}} {{item._disabled ? 'disabled' : ''}}"
                 wx:for="{{subjects}}" wx:key="id"
-                hover-class="subj-card-pressed" hover-start-time="20" hover-stay-time="80"
+                hover-class="subj-option-pressed" hover-start-time="20" hover-stay-time="80"
                 catchtap="selectSubject"
                 data-id="{{item.id}}"
                 data-disabled="{{item._disabled}}"
@@ -118,19 +116,17 @@
           <!-- Task Type -->
           <view class="task-type-section">
             <view class="control-section-title"><text class="control-section-text">任务类型</text></view>
-            <view class="task-type-scroll">
-              <view class="task-type-row">
-                <view
-                  class="task-type-chip {{selectedTaskType === item.value ? 'active' : ''}}"
-                  wx:for="{{taskTypes}}" wx:key="value"
-                  data-type="{{item.value}}"
-                  catchtap="selectTaskType"
-                  hover-class="task-type-chip-pressed"
-                  aria-role="button"
-                  aria-pressed="{{selectedTaskType === item.value}}"
-                >
-                  <text>{{item.label}}</text>
-                </view>
+            <view class="task-type-row">
+              <view
+                class="task-option {{selectedTaskType === item.value ? 'active' : ''}}"
+                wx:for="{{taskTypes}}" wx:key="value"
+                data-type="{{item.value}}"
+                catchtap="selectTaskType"
+                hover-class="task-option-pressed"
+                aria-role="button"
+                aria-pressed="{{selectedTaskType === item.value}}"
+              >
+                <text>{{item.label}}</text>
               </view>
             </view>
           </view>
@@ -143,7 +139,7 @@
           <!-- START BUTTON -->
           <button class="btn-start {{guestMode ? 'is-locked' : ''}}" catchtap="startSession" hover-class="{{guestMode ? 'none' : 'btn-hover'}}" disabled="{{guestMode || subjectsLoading || subjectsError || !selectedSubjectId}}" aria-disabled="{{guestMode || subjectsLoading || subjectsError || !selectedSubjectId}}">
             <view wx:if="{{!guestMode}}" class="play-mark" aria-hidden="true"></view>
-            <text class="btn-start-text">开始专注</text>
+            <text class="btn-start-text">{{guestMode ? '登录后可专注' : '开始专注'}}</text>
             <image wx:if="{{guestMode}}" class="btn-start-lock" src="/assets/icons/lock-light.svg" mode="aspectFit" aria-hidden="true" />
           </button>
         </view>

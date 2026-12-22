@@ -23,7 +23,7 @@ function createHarness(overrides = {}) {
     isVisible: () => state.visible,
     getPieCtx: () => state.pieCtx,
     getPieRect: () => state.pieRect,
-    getSubjectCount: () => 8,
+    getSubjectCount: () => 12,
     getPieCanvasNode: () => state.pieCanvasNode,
     getChartMode: () => 'pie',
     getPieAnimationToken: () => state.pieAnimationToken,
@@ -86,20 +86,20 @@ test('animates the date pie to completion without labels in motion frames', () =
   assert.ok(harness.state.renders.slice(1, -1).every(render => !render.includeLabels))
 })
 
-test('throttles intermediate date-pie frames to at least 28ms', () => {
+test('draws on consecutive display frames without a fixed throttle', () => {
   const harness = createHarness()
   harness.controller.animate()
-  harness.state.now += 30
+  harness.state.now += 16
   const firstRaf = harness.state.pieDateRafId
   harness.state.pieDateRafId = null
   firstRaf.callback()
   const renderCount = harness.state.renders.length
 
-  harness.state.now += 10
-  const throttledRaf = harness.state.pieDateRafId
+  harness.state.now += 17
+  const nextRaf = harness.state.pieDateRafId
   harness.state.pieDateRafId = null
-  throttledRaf.callback()
-  assert.equal(harness.state.renders.length, renderCount)
+  nextRaf.callback()
+  assert.equal(harness.state.renders.length, renderCount + 1)
 
   harness.state.now += 20
   drainRaf(harness.state, () => { harness.state.now += 50 })

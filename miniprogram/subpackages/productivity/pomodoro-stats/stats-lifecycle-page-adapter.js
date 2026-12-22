@@ -109,8 +109,8 @@ const { STATS_DYNAMIC_REFRESH_MS, createDynamicRefreshController, getClearTimeou
         clearTimeout: getClearTimeout(),
         setTimeout: getSetTimeout(),
         getDefaultDelayMs: () => STATS_DYNAMIC_REFRESH_MS,
-        getStatsLoadInFlight: () => page._statsLoadInFlight || page.data.durationValueAnimating ||
-          page.data.pieLoading || 0,
+        getStatsLoadInFlight: () => page._statsLoadInFlight ||
+          Number(!!(page.data.durationValueAnimating || page.data.pieLoading || page.data.selectedSubjectDetail)),
         isCumulativeLoading: () => !!page.data.cumulativeLoading,
         incrementRequestId: () => { page._requestId++ },
         loadBackground: () => page.loadData({ background: true }),

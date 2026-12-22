@@ -14,6 +14,8 @@ function createSelectDateController(options) {
         selectedSubjectDetail: null,
         _selectedSubject: null,
         historyReady: false,
+        pieLoading: true,
+        distributionError: false,
         durationValueAnimating: true,
       }
       const customMin = patch.customRangePickerStartDate

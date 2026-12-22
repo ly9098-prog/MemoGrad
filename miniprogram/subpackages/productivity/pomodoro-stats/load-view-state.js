@@ -29,7 +29,7 @@ function buildLoadViewState(options) {
   const dataPatch = options.background && options.currentData.contentReady
     ? changedFields(options.currentData, patch)
     : patch
-  return { ...state, historyPatch, dataPatch }
+  return { ...state, historyPatch, dataPatch, background: options.background }
 }
 
 function buildHistoryPatch(options, effectiveHistory, daySessions, willAnimate) {

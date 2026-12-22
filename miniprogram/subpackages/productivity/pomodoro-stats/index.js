@@ -132,7 +132,7 @@ var pageConfig = {
     // 当日无"开始"记录但有时长（跨统计日 session 归属到本日）时用于空态文案
     _crossDayBleedIn: false,
 
-    // 当日卡片的日期同时过滤最近记录，并作为周/月/自定义分布的锚点。
+    // 当日专注的日期同时过滤最近记录，并作为周/月/自定义分布的锚点。
     selectedDate: '',
     _todayDate: '',
     pieDateLabel: '今日',

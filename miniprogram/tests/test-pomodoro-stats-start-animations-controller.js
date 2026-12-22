@@ -35,7 +35,7 @@ function createHarness(overrides = {}) {
     getRawTodayDurationSec: () => state.rawTodayDur,
     getAnimActive: () => state.animActive,
     getFinalDrawn: () => state.finalDrawn,
-    getSubjectCount: () => 8,
+    getSubjectCount: () => 12,
     getPieCanvasNode: () => state.pieCanvasNode,
     setAnimActive: value => { state.animActive = value },
     setFinalDrawn: value => { state.finalDrawn = value },
@@ -122,20 +122,20 @@ test('reveals final duration once without ticking through intermediate counts', 
   assert.equal(h.state.rafId, null)
 })
 
-test('throttles pie redraws to at least 28ms', () => {
+test('draws on consecutive display frames without a fixed throttle', () => {
   const h = createHarness()
   h.controller.start(1)
-  h.state.now += 30
+  h.state.now += 16
   runRafOnce(h.state, () => {})
   const renderCount = h.state.renders.length
 
-  h.state.now += 10
+  h.state.now += 17
   runRafOnce(h.state, () => {})
-  assert.equal(h.state.renders.length, renderCount)
+  assert.equal(h.state.renders.length, renderCount + 1)
 
   h.state.now += 20
   runRafOnce(h.state, () => {})
-  assert.equal(h.state.renders.length, renderCount + 1)
+  assert.equal(h.state.renders.length, renderCount + 2)
 })
 
 test('uses canvas requestAnimationFrame when available', () => {
