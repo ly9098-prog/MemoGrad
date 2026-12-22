@@ -86,10 +86,9 @@ test('uses light and dark trend palettes', () => {
   const dark = render({ trends: [{ duration_sec: 100 }], progress: 1, themeMode: 'dark' }).log
   const light = render({ trends: [{ duration_sec: 100 }], progress: 1, themeMode: 'light' }).log
 
-  const darkColor = dark.find(entry => entry[0] === 'fillRect' && entry[5].stops?.some(stop => stop.color.includes('34,197,94')))
-  const lightColor = light.find(entry => entry[0] === 'fillRect' && entry[5].stops?.some(stop => stop.color.includes('47,107,79')))
-  assert.ok(darkColor)
-  assert.ok(lightColor)
+  assert.ok(dark.some(entry => entry[0] === 'fillRect' && entry[5] === '#9CE7BC'))
+  assert.ok(light.some(entry => entry[0] === 'fillRect' && entry[5] === '#2F6B4F'))
+  assert.ok(light.some(entry => entry[0] === 'fillText' && entry[1] === '1分钟'))
 })
 
 test('renders a zero-duration bar as pending and skips bar decorations', () => {
@@ -131,7 +130,7 @@ test('keeps progress clamped through fade calculations', () => {
   const { ctx, log } = render({ progress: 0 })
 
   assert.equal(ctx.globalAlpha, 1)
-  assert.ok(log.some(entry => entry[0] === 'fillRect' && entry[5] === 'empty' && entry[4] === 1))
+  assert.ok(log.some(entry => entry[0] === 'fillRect' && entry[5] === '#9CE7BC' && entry[4] === 2))
   assert.ok(log.some(entry => entry[0] === 'fillRect' && entry[5] === 'pending'))
   assert.ok(!log.some(entry => entry[0] === 'save'))
 })

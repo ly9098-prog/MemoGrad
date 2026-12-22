@@ -50,7 +50,7 @@ const { createPieTapController, getPlatform, getSetTimeout } = dependencies
     if (!page._pieTapController) {
       page._pieTapController = createPieTapController({
         isAlive: () => page._alive,
-        hasDistributionData: () => page.data.distributionHasData,
+        hasDistributionData: () => page.data.distributionHasData && !page.data.pieLoading && !page.data.distributionError,
         getSubjects: () => page.data.subjects,
         getSelectedSubjectDetail: () => page.data.selectedSubjectDetail,
         getGeometry: rect => page._getPieGeometry(rect),

@@ -10,10 +10,10 @@
     </view>
     <view class="stats-content {{contentReady && !errorText ? 'route-enter-opacity' : 'stats-content-pending'}}">
       <!-- 当日专注 -->
-      <view class="daily-focus-card">
-        <view class="focus-card-head daily-focus-head">
-          <view class="focus-card-title-line daily-title-line">
-            <text class="focus-card-title">{{selectedDate === _todayDate ? '今日专注' : '当日专注'}}</text>
+      <view class="daily-summary">
+        <view class="summary-head daily-focus-head">
+          <view class="summary-title-line daily-title-line">
+            <text class="summary-title">{{selectedDate === _todayDate ? '今日专注' : '当日专注'}}</text>
             <picker mode="date" disabled="{{guestMode}}" value="{{selectedDate}}" start="{{datePickerMinDate}}" end="{{_todayDate}}" bindchange="onDateChange">
               <view class="daily-date-picker {{guestMode ? 'is-locked' : ''}}" hover-class="soft-control-pressed" hover-start-time="20" hover-stay-time="80" aria-label="选择统计日期">
                 <text>{{selectedDate}}</text><view class="micro-chevron"></view>
@@ -22,17 +22,13 @@
           </view>
           <view class="daily-date-nav" aria-label="切换统计日期">
             <view wx:if="{{canGoNextDate && !guestMode}}" class="back-today" catchtap="goToToday" aria-role="button">今天</view>
-            <view class="daily-date-nav-btn {{guestMode ? 'daily-date-nav-disabled' : ''}}" hover-class="daily-date-nav-pressed" hover-start-time="20" hover-stay-time="80" catchtap="{{guestMode ? 'noop' : 'goPrevDay'}}" aria-role="button" aria-label="前一天"><view class="daily-nav-chevron daily-nav-chevron-prev" aria-hidden="true"></view></view>
+            <view aria-disabled="{{guestMode}}" class="daily-date-nav-btn {{guestMode ? 'daily-date-nav-disabled' : ''}}" hover-class="daily-date-nav-pressed" hover-start-time="20" hover-stay-time="80" catchtap="{{guestMode ? 'noop' : 'goPrevDay'}}" aria-role="button" aria-label="前一天"><view class="daily-nav-chevron daily-nav-chevron-prev" aria-hidden="true"></view></view>
             <view class="daily-date-nav-btn {{canGoNextDate && !guestMode ? '' : 'daily-date-nav-disabled'}}" hover-class="{{canGoNextDate && !guestMode ? 'daily-date-nav-pressed' : ''}}" hover-start-time="20" hover-stay-time="80" catchtap="{{guestMode ? 'noop' : 'goNextDay'}}" aria-role="button" aria-label="后一天" aria-disabled="{{!canGoNextDate || guestMode}}"><view class="daily-nav-chevron daily-nav-chevron-next" aria-hidden="true"></view></view>
           </view>
         </view>
-        <view class="daily-focus-metrics {{durationValueAnimating ? 'updating' : ''}}">
-          <view class="daily-count-metric">
-            <text class="daily-metric-label">专注次数</text>
-            <text class="daily-count-value">{{_dispTodaySessions}}</text>
-          </view>
+        <view class="daily-focus-metrics {{durationValueAnimating ? 'updating' : ''}}" aria-busy="{{durationValueAnimating}}">
           <view class="daily-duration-metric">
-            <text class="daily-metric-label daily-duration-label">学习时长</text>
+            <text class="daily-metric-label">学习时长</text>
             <view class="daily-duration-value-row duration-value {{_durationRevealPlaying ? 'duration-reveal-playing' : ''}}" aria-label="学习时长 {{_dispTodayDurationText}}">
               <block wx:for="{{_dispTodayDurationSegments}}" wx:key="key">
                 <text wx:if="{{item.type === 'unit'}}" class="daily-duration-segment-unit">{{item.text}}</text>
@@ -40,15 +36,19 @@
               </block>
             </view>
           </view>
+          <view class="daily-count-metric">
+            <text class="daily-metric-label">专注次数</text>
+            <text class="daily-count-value">{{_dispTodaySessions}}</text>
+          </view>
         </view>
       </view>
 
-      <view class="card-section distribution-card">
+      <view class="report-section distribution">
         <view class="section-header">
-          <text class="section-title">{{chartMode === 'pie' ? '专注时长分布' : '近 7 日学习趋势'}}</text>
+          <text class="section-title">{{chartMode === 'pie' ? '科目分布' : '近 7 日学习趋势'}}</text>
           <view class="chart-switch-btn" hover-class="soft-control-pressed" catchtap="toggleChartMode" aria-role="button">
             <view class="chart-icon {{chartMode === 'pie' ? 'chart-icon-bars' : 'chart-icon-pie'}}" aria-hidden="true"></view>
-            <text>{{chartMode === 'pie' ? '柱状图' : '饼图'}}</text>
+            <text>{{chartMode === 'pie' ? '近 7 日趋势' : '科目分布'}}</text>
           </view>
         </view>
         <view hidden="{{chartMode !== 'pie'}}">
@@ -61,27 +61,31 @@
               <view class="period-segment {{distributionPeriod === 'custom' ? 'period-active' : ''}}" aria-label="选择起始日期">自定义<view class="micro-chevron"></view></view>
             </picker>
           </view>
-          <text class="range-label" wx:if="{{distributionPeriod !== 'day'}}">{{distributionRangeStart}} 至 {{distributionRangeEnd}}</text>
-          <view class="chart-stage" id="pie-chart-wrap">
-            <canvas class="chart-canvas" type="2d" id="pie-canvas" catchtap="onPieTap" hidden="{{!distributionHasData || !!selectedSubjectDetail || pieLoading}}"></canvas>
-            <view class="chart-message" wx:if="{{pieLoading}}">正在更新分布</view>
-            <view class="chart-message" wx:elif="{{!distributionHasData}}">
+          <view class="range-label" aria-live="polite">
+            <text wx:if="{{pieLoading}}">正在更新分布…</text>
+            <text wx:elif="{{distributionPeriod !== 'day'}}">{{distributionRangeStart}} 至 {{distributionRangeEnd}}</text>
+          </view>
+          <view class="chart-stage {{pieLoading ? 'updating' : ''}}" id="pie-chart-wrap" aria-busy="{{pieLoading}}">
+            <canvas class="chart-canvas" type="2d" id="pie-canvas" catchtap="{{pieLoading ? 'noop' : 'onPieTap'}}" hidden="{{!distributionHasData || !!selectedSubjectDetail || distributionError}}"></canvas>
+            <view class="chart-message" wx:if="{{distributionError}}" aria-role="button" data-period="{{distributionPeriod}}" catchtap="onDistributionPeriodTap">
+              <text>分布加载失败</text><text class="retry-link">重新加载</text>
+            </view>
+            <view class="chart-message" wx:elif="{{!distributionHasData && !pieLoading}}">
               <image class="empty-image" src="./assets/empty-duration.png" mode="aspectFit"></image>
               <text>{{distributionPeriod === 'day' ? pieDateLabel : '所选区间'}}暂无专注记录</text>
             </view>
           </view>
-          <view class="subject-legend" wx:if="{{distributionHasData && !pieLoading}}">
-            <view class="subject-row" wx:for="{{subjects}}" wx:key="subject" data-index="{{index}}" catchtap="onPieTap" aria-role="button" hover-class="soft-control-pressed">
+          <view class="subject-legend {{pieLoading ? 'updating' : ''}}" wx:if="{{distributionHasData && !distributionError}}">
+            <view class="subject-row" wx:for="{{subjects}}" wx:key="subject" data-index="{{index}}" catchtap="{{pieLoading ? 'noop' : 'onPieTap'}}" aria-role="button" aria-disabled="{{pieLoading}}" hover-class="soft-control-pressed">
               <view class="subject-dot" style="background: {{item._color}};"></view>
               <text class="subject-name">{{item._label}}</text>
-              <view class="share-track"><view class="share-fill" style="width: {{item._pctText}}; background: {{item._color}};"></view></view>
               <text class="subject-duration">{{item._durationText}}</text>
               <text class="subject-percent">{{item._pctText}}</text>
               <view class="row-chevron"></view>
             </view>
           </view>
         </view>
-        <view wx:if="{{barCanvasMounted}}" hidden="{{chartMode !== 'bar'}}">
+        <view wx:if="{{barCanvasMounted}}" class="trend" hidden="{{chartMode !== 'bar'}}">
           <view class="chart-stage">
             <canvas class="chart-canvas" type="2d" id="trend-bars-canvas" hidden="{{!trendHasData || !!selectedSubjectDetail}}"></canvas>
             <view class="chart-message" wx:if="{{!trendHasData}}">
@@ -97,10 +101,10 @@
       </view>
 
       <!-- ===== 累计专注 ===== -->
-      <view class="card-section cumulative-focus-card">
-        <view class="focus-card-head">
-          <view class="focus-card-title-line">
-            <text class="focus-card-title">累计专注</text>
+      <view class="report-section cumulative">
+        <view class="summary-head">
+          <view class="summary-title-line">
+            <text class="summary-title">累计专注</text>
             <picker mode="date" disabled="{{guestMode}}" value="{{cumulativeStartDate}}" start="{{cumulativePickerStartDate}}" end="{{_todayDate}}" bindchange="onCumulativeStartChange">
               <view class="cumulative-start-picker {{guestMode ? 'is-locked' : ''}}" hover-class="soft-control-pressed" hover-start-time="20" hover-stay-time="80" aria-label="选择累计专注起始日期">
                 <text>自 {{cumulativeStartDate || _todayDate}} 起</text>
@@ -111,7 +115,7 @@
           </view>
           <picker mode="time" disabled="{{guestMode}}" value="{{dayStartTime}}" bindchange="onDayStartChange">
             <view class="study-day-chip {{guestMode ? 'is-locked' : ''}}" hover-class="soft-control-pressed" hover-start-time="20" hover-stay-time="80" aria-label="调整统计日开始时间">
-              <text>每日起点 {{dayStartTime}}</text>
+              <text>统计日起点 {{dayStartTime}}</text>
               <image wx:if="{{guestMode}}" class="stat-lock" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
               <view wx:else class="micro-chevron" aria-hidden="true"></view>
             </view>
@@ -123,14 +127,12 @@
             <text class="metric-label">次数</text>
             <view class="metric-value-row"><text class="metric-value">{{cumulativeSessions}}</text><text class="metric-unit">次</text></view>
           </view>
-          <view class="metric-divider"></view>
           <view class="cumulative-metric cumulative-metric-wide">
-            <text class="metric-label">时长</text>
+            <text class="metric-label">总时长</text>
             <text class="metric-value metric-value-text">{{cumulativeDurationText}}</text>
           </view>
-          <view class="metric-divider"></view>
           <view class="cumulative-metric cumulative-metric-wide">
-            <text class="metric-label">活跃日均</text>
+            <text class="metric-label">活跃日均时长</text>
             <text class="metric-value metric-value-text">{{cumulativeAverageText}}</text>
           </view>
         </view>
@@ -139,7 +141,7 @@
         </view>
       </view>
 
-      <view class="card-section history-card-section">
+      <view class="report-section history">
         <view class="section-header">
           <text class="section-title">最近记录</text>
           <text class="history-date">{{selectedDate}}</text>
@@ -165,7 +167,6 @@
           <text class="history-day-note" wx:if="{{selectedDate === _todayDate && _crossDayBleedIn}}">含上一统计日开始的学习时长</text>
           <view class="history-item" wx:for="{{history}}" wx:key="record_key">
             <text class="hist-time">{{item._time}}</text>
-            <view class="hist-marker" style="background: {{item._color}};"></view>
             <view class="hist-left">
               <text class="hist-subject">{{item._subjectLabel}}</text>
               <text class="hist-meta" wx:if="{{item._taskTypeLabel}}">{{item._taskTypeLabel}}</text>

@@ -33,7 +33,14 @@ const { createChartModeController, getPlatform, getSetTimeout } = dependencies
         incrementBarAnimationToken: () => {
           page._barAnimationToken = (page._barAnimationToken || 0) + 1
         },
-        setData: (patch, callback) => page.setData(patch, callback),
+        setData: (patch, callback) => {
+          if (patch.chartMode === 'bar') {
+            page._animActive = false
+            page._pieLabelToken = (page._pieLabelToken || 0) + 1
+            page._pieAnimationToken = (page._pieAnimationToken || 0) + 1
+          }
+          page.setData(patch, callback)
+        },
         hasNextTick: () => !!getPlatform().nextTick,
         nextTick: callback => getPlatform().nextTick(callback),
         setTimeout: getSetTimeout(),

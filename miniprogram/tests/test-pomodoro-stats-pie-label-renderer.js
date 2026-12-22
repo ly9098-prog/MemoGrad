@@ -46,11 +46,11 @@ const LAYOUT = [{
   badgeH: 18,
 }]
 
-test('draws each label with an elbow line, dot, badge and text', () => {
+test('draws each label with a leader and unboxed text', () => {
   const { ctx, calls } = createRecordingCtx()
   drawPieLabels(ctx, LAYOUT, 1, { badgeFill: '#fff', badgeText: '#000' }, 1)
 
-  assert.equal(calls.filter(c => c.name === 'moveTo').length, 2)
+  assert.equal(calls.filter(c => c.name === 'moveTo').length, 1)
   assert.equal(calls.filter(c => c.name === 'fillText').length, 1)
   assert.equal(calls[0].name, 'save')
   assert.equal(calls.at(-1).name, 'restore')

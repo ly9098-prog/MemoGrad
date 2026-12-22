@@ -47,6 +47,8 @@ test('selects a date, clears selection and loads date data', () => {
     selectedSubjectDetail: null,
     _selectedSubject: null,
     historyReady: false,
+    pieLoading: true,
+    distributionError: false,
     durationValueAnimating: true,
   })
   assert.equal(h.state.loadedDate, null)

@@ -22,7 +22,6 @@ function buildDateRequestStateCapabilities(page) {
     getSelectedDate: () => page.data.selectedDate,
     getTodayDate: () => page.data._todayDate,
     getDistributionPeriod: () => page.data.distributionPeriod,
-    setData: patch => page.setData(patch),
   }
 }
 
