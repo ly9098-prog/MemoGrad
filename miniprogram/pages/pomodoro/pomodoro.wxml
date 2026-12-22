@@ -39,13 +39,7 @@
                 <text class="clock-preview" aria-label="{{selectedPreset === 'free' ? '自由计时' : selectedPreset === 'debug' ? '10 秒' : workDuration + ' 分钟'}}">{{selectedPreset === 'debug' ? '00:10' : selectedPreset === 'free' ? '00:00' : (10 > workDuration ? '0' : '') + workDuration + ':00'}}</text>
                 <text class="mode-info">{{selectedPreset === 'debug' ? '测试 · 休息 5 秒' : selectedPreset === 'free' ? '正向计时 · 最长5小时' : '专注后休息 ' + breakDuration + ' 分钟'}}</text>
               </view>
-              <view class="dial {{showCustom ? 'dial-adjusting' : ''}}" aria-hidden="true"
-                style="background-image: conic-gradient(var(--focus) {{workDuration > 60 ? (workDuration - 60) * 6 : workDuration * 6}}deg, var(--dial-track) 0deg);">
-                <view class="dial-face"></view>
-                <view class="dial-tick" wx:for="{{[0,1,2,3,4,5,6,7,8,9,10,11]}}" wx:key="*this" style="transform:rotate({{item * 30}}deg);"></view>
-                <view class="dial-pointer" style="transform:rotate({{workDuration * 6}}deg);"></view>
-                <view class="dial-pin"></view>
-              </view>
+              <pomodoro-dial class="dial" minutes="{{workDuration}}" theme="{{themeMode}}" adjusting="{{showCustom}}" aria-hidden="true" />
             </view>
             <view class="mode-row {{debugMode ? 'has-debug' : ''}}" aria-role="radiogroup" aria-label="计时模式">
               <view wx:for="{{presets}}" wx:key="key" class="mode-option {{selectedPreset === item.key ? 'active' : ''}}"
