@@ -52,7 +52,6 @@ Page({
     primaryTaskTitle: `完成今日 ${TODAY_GOAL_TOTAL} 道练习`,
     primaryTaskDesc: '先完成一组练习建立节奏，之后再根据结果安排复习。',
     primaryTaskAction: '开始练习',
-    secondaryTaskAction: '查看复习计划',
     studyHubAvailable: false,
     studyHubFallback: false,
     hubPrimaryTask: null,
@@ -607,7 +606,6 @@ Page({
       this.startGuestTrial()
       return
     }
-    // Stage 8 turns the focus card into the first concrete item of today's plan.
     // The practice setup page is still shown (autostart=0), so users can inspect
     // or change the recommendation before starting. If they change its scope,
     // backend plan-token validation simply drops attribution.
@@ -633,20 +631,6 @@ Page({
       return
     }
     this.startRandom()
-  },
-
-  startSecondaryTask() {
-    if (this.data.guestMode) return
-    if (!this._requireLogin('学习报告需要登录后查看。你仍可以浏览公式或试做题目。')) return
-    if (this.data.studyHubAvailable) {
-      this.goDashboard()
-      return
-    }
-    if (this.data.primaryTaskType === 'review') {
-      this.startRandom()
-      return
-    }
-    this.goReview()
   },
 
   openHubTask(e) {

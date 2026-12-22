@@ -90,7 +90,7 @@ function getHubDisplaySnapshot(options = {}) {
   const allTasks = Array.isArray(hub.tasks) ? hub.tasks : []
   const primaryKey = hub.primary_task && hub.primary_task.key
   const secondaryRaw = allTasks.find(task => task && task.key !== primaryKey) || null
-  // The focus card plus these two cards are the complete recommendation surface.
+  // The primary task is shown separately above the two additional recommendations.
   const displayTasks = allTasks
     .filter(task => task && task.key !== primaryKey)
     .slice(0, 2)
@@ -128,7 +128,6 @@ function getPrimaryTaskSnapshot(options = {}) {
       primaryTaskTitle: `先复习 ${dueReviewCount} 道到期错题`,
       primaryTaskDesc: '这些错题已进入复习窗口。先巩固记忆，再开始新练习，效率会更高。',
       primaryTaskAction: '开始今日复习',
-      secondaryTaskAction: '先做新题',
     }
   }
   if (remainingCount > 0) {
@@ -140,7 +139,6 @@ function getPrimaryTaskSnapshot(options = {}) {
       primaryTaskTitle: `完成剩余 ${remainingCount} 道练习`,
       primaryTaskDesc: `今天已完成 ${todayGoalDone} 道练习。保持稳定节奏即可，不必一次全部做完。`,
       primaryTaskAction: '开始练习',
-      secondaryTaskAction: '查看复习计划',
     }
   }
   return {
@@ -151,7 +149,6 @@ function getPrimaryTaskSnapshot(options = {}) {
     primaryTaskTitle: '今天的核心任务已完成',
     primaryTaskDesc: '节奏已经守住。可以用少量新题保持手感，也可以安心结束今天的学习。',
     primaryTaskAction: '再练一组',
-    secondaryTaskAction: '查看复习记录',
   }
 }
 
@@ -176,7 +173,6 @@ function getHubPrimaryTaskSnapshot(options = {}) {
     primaryTaskTitle: task.title || '继续今日学习',
     primaryTaskDesc: task.reason || '根据当前学习状态安排下一项任务。',
     primaryTaskAction: task.completed_today ? '再练一次' : (task.action_label || '开始学习'),
-    secondaryTaskAction: '查看学习报告',
   }
 }
 
@@ -206,7 +202,6 @@ function getStrategyPrimaryTaskSnapshot(options = {}) {
       primaryTaskAction: task.action_label || '开始学习',
       primaryTaskRoute: task.route,
       primaryTaskParams: task.route_params || {},
-      secondaryTaskAction: '查看学习报告',
     }
   } catch (error) {
     console.warn('[HOME_STRATEGY_NBA] unavailable', error)
