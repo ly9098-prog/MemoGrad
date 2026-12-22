@@ -85,14 +85,16 @@
       bindtouchstart="onCardTouchStart" bindtouchmove="onCardTouchMove" bindtouchend="onCardTouchEnd" bindtouchcancel="onCardTouchCancel">
       <recall-flip-card enabled="{{recitationMode}}" angle="{{flipAngle}}">
       <view wx:if="{{recitationMode}}" class="fc-flip-face fc-flip-front recall-face recall-front" aria-hidden="{{isFlipped}}">
-        <view class="fc-wave" aria-hidden="true"></view>
-        <view class="fc-question-heading"><text class="fc-face-label">题面</text><view class="fc-ribbon" aria-hidden="true"></view></view>
+        <view class="fc-question-heading">
+          <text class="fc-face-label">题面</text>
+          <text class="fc-scroll-note" wx:if="{{card.isFunctionGraph || card.card_type === 'function_graph' || card.is_function_graph}}">回想图像与性质</text>
+          <text class="fc-scroll-note" wx:elif="{{card.study_card_type === 'formula'}}">回想公式与适用条件</text>
+        </view>
         <scroll-view class="fc-flip-front-scroll" scroll-y enhanced show-scrollbar="{{false}}" scroll-top="{{recitationScrollTop}}">
           <view class="fc-recall-question {{card.title.length > 48 ? 'is-long-question' : ''}}">
             <template is="card-heading" data="{{card: card, content: content}}" />
           </view>
         </scroll-view>
-        <text class="fc-recall-prompt">{{card.isFunctionGraph || card.card_type === 'function_graph' || card.is_function_graph ? '试着画出图像，回想它的性质' : '先回想要点，再核对答案'}}</text>
         <button class="fc-flip-action" bindtap="toggleCardFlip" hover-class="fc-control-pressed" aria-label="显示答案" aria-expanded="{{isFlipped}}" disabled="{{isFlipped}}">
           <image class="fc-flip-icon" src="/assets/icons/wrong-detail/repeat.svg" mode="aspectFit" aria-hidden="true" />
           <text>显示答案</text>

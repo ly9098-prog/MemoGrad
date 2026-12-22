@@ -603,6 +603,16 @@ if (process.argv[2]) {
     activeTags: [1], _shownActiveTags: [{ id: 1, name: '高频' }], onlyFavorites: true })
   assert.equal(byClass(filteredLibrary, 'fl-active-tag').length, 4, 'applied chapter, content type, favorites and tag remain visible and removable')
   assert.equal(byClass(filteredLibrary, 'fl-filter-dot').length, 1)
+  const tagFilter = {
+    initialLoading: false, showMoreSheet: true, formulas: [], total: 17, hasMore: true,
+    activeTags: [8], _shownActiveTags: [{ id: 8, name: '高频' }],
+    tags: Array.from({ length: 8 }, (_, index) => ({ id: index + 1, name: '标签' + index, _active: index === 7 })),
+  }
+  const filterBody = byClass(renderLibrary(tagFilter), 'fl-filter-body')[0]
+  const visibleTags = byClass(filterBody, 'fl-tag-item')
+  assert.equal(visibleTags.length, 7, 'selected tags beyond the first six stay visible in the filter sheet')
+  assert.equal(visibleTags.at(-1).attr.ariaPressed, true)
+  assert.equal(byClass(renderLibrary({ ...tagFilter, allTagsVisible: true }), 'fl-tag-item').length, 8)
   const guestFilters = renderLibrary({ initialLoading: false, formulas: [], activeTags: [], _shownActiveTags: [], showMoreSheet: true, guestMode: true })
   assert.equal(byClass(guestFilters, 'fl-filter-option')[0].attr.disabled, true, 'guest filters cannot issue favorite requests')
   console.log('Native WXML mode, single-surface, complete-content and graph/empty branch checks passed')
