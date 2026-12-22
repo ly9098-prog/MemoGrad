@@ -110,7 +110,7 @@ test('load commit adapter delegates state and rendering callbacks', () => {
 
   assert.equal(capabilities.getRequestId(), 9)
   assert.equal(capabilities.isBarMounted(), false)
-  assert.equal(capabilities.getPieCanvasNode(), page._pieCanvasNode)
+  assert.equal(capabilities.getDateRequestSeq(), page._dateRequestSeq)
   assert.deepEqual(calls.map(call => call[0]), [
     'setData',
     'deferred',

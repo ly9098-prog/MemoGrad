@@ -96,6 +96,7 @@ test('loads the overview and delegates the normalized result to commit', async (
   assert.deepEqual(view, {
     ...harness.viewState,
     ...harness.state.overview,
+    background: false,
     effectiveHistory: { items: [{ id: 1 }], total: 1 },
     effectiveDate: '2026-10-24',
     authoritativeToday: '2026-10-24',
@@ -198,4 +199,25 @@ test('delegates load failures and always clears the in-flight guard', async () =
     requestedDate: '2026-10-24',
   }])
   assert.equal(harness.state.inFlight, 0)
+})
+
+test('preloads the undated overview while settings resolve and replaces provisional history', async () => {
+  const h = createHarness()
+  h.state.hasData = false
+  const provisional = h.state.todayDate
+  let release
+  h.options.ensureSettings = () => new Promise(resolve => { release = resolve })
+  const calls = []
+  h.options.getInitialResponses = async (date, today) => {
+    calls.push([date, today])
+    return [h.state.overview, { items: [{ id: 99 }] }]
+  }
+  const loading = h.controller.load(false)
+  assert.deepEqual(calls, [[provisional, true]])
+  h.state.selectedDate = h.state.todayDate = '2026-10-23'
+  release()
+  await loading
+  assert.equal(calls.length, 1)
+  assert.equal(h.state.getHistoryDate, '2026-10-23')
+  assert.deepEqual(h.state.commit[1].effectiveHistory.items, [])
 })

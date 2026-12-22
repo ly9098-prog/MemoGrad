@@ -1,3 +1,5 @@
+const { changedFields } = require('./stats-view-patch')
+
 function buildLoadViewState(options) {
   const {
     stats, summary, lifetime, trends, effectiveHistory,
@@ -11,32 +13,38 @@ function buildLoadViewState(options) {
   const lifetimeStart = lifetime.start_date
     || options.currentLifetimeStartDate || effectiveDate || authoritativeToday
 
-  const historyPatch = buildHistoryPatch(options, effectiveHistory, daySessions, willAnimate)
+  const historyPatch = effectiveHistory && effectiveHistory.pending
+    ? (willAnimate ? { historyReady: false } : {})
+    : buildHistoryPatch(options, effectiveHistory, daySessions, willAnimate)
   const state = {
     daySessions, subjectBreakdown, selectedDurationSec, selectedSessionCount,
     hasBleedInSubjects: options.hasCrossDayBleedInSubjects(subjectBreakdown),
     lifetimeStart,
   }
-  const dataPatch = buildDataPatch(options, stats, trends, lifetime, subjectBreakdown, {
+  const patch = buildDataPatch(options, stats, trends, lifetime, subjectBreakdown, {
     lifetime,
-    effectiveDate, authoritativeToday, willAnimate, displayDaySubjects,
+    effectiveDate, authoritativeToday, displayDaySubjects,
     selectedDurationSec, selectedSessionCount, lifetimeStart, historyPatch,
   })
+  const dataPatch = options.background && options.currentData.contentReady
+    ? changedFields(options.currentData, patch)
+    : patch
   return { ...state, historyPatch, dataPatch }
 }
 
 function buildHistoryPatch(options, effectiveHistory, daySessions, willAnimate) {
   return willAnimate
-    ? { history: [], historyTotal: effectiveHistory.total || 0, historyReady: false }
+    ? { history: [], historyTotal: (effectiveHistory && effectiveHistory.total) || 0, historyReady: false }
     : {
         history: daySessions.map(options.formatSession),
-        historyTotal: effectiveHistory.total || 0,
+        historyTotal: (effectiveHistory && effectiveHistory.total) || 0,
         historyReady: true,
+        historyError: false,
       }
 }
 
 function buildDataPatch(options, stats, trends, lifetime, subjectBreakdown, ctx) {
-  const { effectiveDate, authoritativeToday, willAnimate, displayDaySubjects,
+  const { effectiveDate, authoritativeToday, displayDaySubjects,
     selectedDurationSec, selectedSessionCount, lifetimeStart, historyPatch } = ctx
   return {
     todaySessions: selectedSessionCount,
@@ -58,11 +66,11 @@ function buildDataPatch(options, stats, trends, lifetime, subjectBreakdown, ctx)
     canGoNextDate: !!(effectiveDate && authoritativeToday && effectiveDate < authoritativeToday),
     _crossDayBleedIn: options.hasCrossDayBleedInSubjects(subjectBreakdown),
     pieLoading: false, loading: false, contentReady: true, errorText: '',
-    _dispTodaySessions: willAnimate ? 0 : selectedSessionCount,
+    _dispTodaySessions: selectedSessionCount,
     ...options.getDurationDisplayPatch(options.formatMin(selectedDurationSec)),
-    durationValueAnimating: willAnimate,
-    _dispWeekSessions: willAnimate ? 0 : (stats.week_sessions || 0),
-    _dispWeekDurationText: willAnimate ? '0分钟' : options.formatMin(stats.week_duration_sec || 0),
+    durationValueAnimating: false,
+    _dispWeekSessions: stats.week_sessions || 0,
+    _dispWeekDurationText: options.formatMin(stats.week_duration_sec || 0),
     ...options.buildCumulativePatch(lifetime, lifetimeStart),
     ...historyPatch,
   }

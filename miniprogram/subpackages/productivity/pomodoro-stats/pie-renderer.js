@@ -33,41 +33,42 @@ function drawShadow(ctx, geometry, reveal, palette) {
   ctx.restore()
 }
 
-function drawSideWalls(ctx, sectors, selectedSubject, geometry, progress, wallSteps, shade) {
+// Only the front half of the ellipse has a visible wall. Two opposing
+// arcs enclose it exactly, so depth costs one fill per visible slice.
+function drawSideWalls(ctx, sectors, geometry) {
   const { centerX, centerY, radius, tilt, depth } = geometry
-  const sortedSectors = sortSectorsBySelected(sectors, selectedSubject)
-  for (let layer = wallSteps; layer >= 1; layer--) {
-    const layerOffset = depth * layer / wallSteps * progress
-    sortedSectors.forEach(sec => {
-      const curEnd = sec.startA + (sec.endA - sec.startA) * progress
-      if (curEnd - sec.startA < 0.002) return
-      const mid = (sec.startA + curEnd) / 2
-      const isSelected = selectedSubject && sec.subject.subject === selectedSubject
-      const pull = isSelected ? 6 : 0
-      const cx = centerX + Math.cos(mid) * pull
-      const cy = centerY + Math.sin(mid) * pull * tilt + layerOffset
-      pieGeometry.drawEllipticSector(
-        ctx, cx, cy, radius, tilt, sec.startA, curEnd,
-        sec._wallShades[layer - 1]
-      )
-    })
+  ctx.save()
+  ctx.translate(centerX, centerY)
+  ctx.scale(1, tilt)
+  for (const sector of sectors) {
+    const start = Math.max(0, sector.startA)
+    const end = Math.min(Math.PI, sector.endA)
+    if (start >= end) continue
+    if (!sector.wallGradient) {
+      const gradient = ctx.createLinearGradient(0, 0, 0, radius + depth / tilt)
+      sector._wallShades.forEach((color, i, shades) => gradient.addColorStop(i / (shades.length - 1), color))
+      sector.wallGradient = gradient
+    }
+    ctx.beginPath()
+    ctx.arc(0, 0, radius, start, end)
+    ctx.arc(0, depth / tilt, radius, end, start, true)
+    ctx.closePath()
+    ctx.fillStyle = sector.wallGradient
+    ctx.fill()
   }
-  return sortedSectors
+  ctx.restore()
 }
 
-function drawTopSectors(ctx, sortedSectors, selectedSubject, geometry, progress, shade) {
+function drawTopSectors(ctx, sectors, selectedSubject, geometry, shade) {
   const { centerX, centerY, radius, tilt } = geometry
-  sortedSectors.forEach(sec => {
-    const curEnd = sec.startA + (sec.endA - sec.startA) * progress
-    if (curEnd - sec.startA < 0.002) return
-    const mid = (sec.startA + curEnd) / 2
-    const isSelected = selectedSubject && sec.subject.subject === selectedSubject
-    const pull = isSelected ? 6 : 0
-    const cx = centerX + Math.cos(mid) * pull
-    const cy = centerY + Math.sin(mid) * pull * tilt
-    const fillColor = isSelected ? shade(sec.color, 12) : sec.color
-    pieGeometry.drawEllipticSector(ctx, cx, cy, radius, tilt, sec.startA, curEnd, fillColor)
-  })
+  for (const sector of sectors) {
+    const selected = selectedSubject && sector.subject.subject === selectedSubject
+    const mid = (sector.startA + sector.endA) / 2
+    const cx = centerX + (selected ? Math.cos(mid) * 6 : 0)
+    const cy = centerY + (selected ? Math.sin(mid) * 6 * tilt : 0)
+    const fill = selected ? shade(sector.color, 12) : sector.color
+    pieGeometry.drawEllipticSector(ctx, cx, cy, radius, tilt, sector.startA, sector.endA, fill)
+  }
 }
 
 function drawSeparators(ctx, sectors, geometry, reveal, palette) {
@@ -136,7 +137,6 @@ function renderPieChart(options) {
     ctx,
     rect,
     subjects,
-    themeMode,
     dpr,
     selectedSubject,
     progress,
@@ -150,7 +150,6 @@ function renderPieChart(options) {
   const geometry = pieGeometry.getPieGeometry(rect)
   const { w, h } = geometry
   const reveal = Math.max(0, Math.min(1, (progress - 0.5) / 0.5))
-  const labelReveal = Math.max(0, Math.min(1, (progress - 0.62) / 0.38))
 
   ctx.clearRect(0, 0, w, h)
 
@@ -167,13 +166,15 @@ function renderPieChart(options) {
   }
 
   if (reveal > 0) drawShadow(ctx, geometry, reveal, palette)
-  const sortedSectors = drawSideWalls(ctx, cache.sectors, selectedSubject, geometry, progress, cache.wallSteps, shade)
-  drawTopSectors(ctx, sortedSectors, selectedSubject, geometry, progress, shade)
+  // Animate the extrusion, keeping the proportions and hit targets accurate from frame one.
+  geometry.depth *= 0.24 + progress * 0.76
+  drawSideWalls(ctx, cache.sectors, geometry)
+  drawTopSectors(ctx, sortSectorsBySelected(cache.sectors, selectedSubject), selectedSubject, geometry, shade)
   if (reveal > 0 && cache.sectors.length > 1) drawSeparators(ctx, cache.sectors, geometry, reveal, palette)
   if (reveal > 0) drawLighting(ctx, geometry, reveal)
   if (selectedSubject && reveal > 0.9) drawSelectedMask(ctx, cache.sectors, selectedSubject, geometry, palette)
   if (includeLabels) {
-    pieLabelRenderer.drawPieLabels(ctx, cache.labelLayout, labelReveal, palette, dpr)
+    pieLabelRenderer.drawPieLabels(ctx, cache.labelLayout, 1, palette, dpr)
   }
 }
 

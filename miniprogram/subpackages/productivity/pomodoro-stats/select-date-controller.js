@@ -13,6 +13,7 @@ function createSelectDateController(options) {
         customRangePickerStartDate: options.shiftDate(nextDate, -365),
         selectedSubjectDetail: null,
         _selectedSubject: null,
+        historyReady: false,
         durationValueAnimating: true,
       }
       const customMin = patch.customRangePickerStartDate

@@ -1,42 +1,47 @@
-const viewHelpers = require('./view-helpers')
+const { easeOutCubic } = require('./view-helpers')
+const RISE_MS = 180
+
+// Keep ordinary charts readable from the first paint. For dense charts the
+// legend is already visible, so stagger the extra text work after the rise.
+function animatePieFrames(options, isCurrent, setFrame, finish) {
+  const inlineLabels = options.getSubjectCount() <= 6
+  const node = options.getPieCanvasNode()
+  const raf = node && node.requestAnimationFrame
+    ? callback => node.requestAnimationFrame(callback)
+    : callback => options.setTimeout(callback, 16)
+  const start = options.now()
+  let lastDraw = 0
+  options.renderPie(0, inlineLabels)
+  const tick = () => {
+    if (!isCurrent()) return
+    const elapsed = Math.max(0, options.now() - start)
+    if (elapsed >= RISE_MS) {
+      options.renderPie(1, inlineLabels)
+      setFrame(null)
+      finish()
+      if (!inlineLabels) options.revealPieLabelsIncrementally()
+      return
+    }
+    if (elapsed - lastDraw >= 28) {
+      lastDraw = elapsed
+      options.renderPie(easeOutCubic(elapsed / RISE_MS), inlineLabels)
+    }
+    setFrame(raf(tick))
+  }
+  setFrame(raf(tick))
+}
 
 function createPieAnimationController(options) {
   return {
     animate() {
-      if (!options.getPieCtx() || !options.getPieRect()) return
+      if (!options.getPieCtx() || !options.getPieRect() || !options.getSubjectCount()) return
       const token = options.incrementPieAnimationToken()
       options.incrementPieLabelToken()
-      const duration = 980
-      const start = options.now()
-      const node = options.getPieCanvasNode()
-      const raf = node && node.requestAnimationFrame
-        ? cb => node.requestAnimationFrame(cb)
-        : cb => options.setTimeout(cb, 16)
-      let lastDraw = 0
-
-      options.renderPie(0, false)
-      const tick = () => {
-        if (!options.isAlive() || !options.isVisible() || token !== options.getPieAnimationToken()) return
-        const elapsed = options.now() - start
-        const raw = Math.min(1, elapsed / duration)
-        if (raw < 1 && elapsed - lastDraw >= 28) {
-          lastDraw = elapsed
-          options.renderPie(viewHelpers.easeInOutCubic(raw), false)
-        }
-        if (raw < 1) {
-          options.setPieDateRafId(raf(tick))
-        } else {
-          // Keep the expensive percentage badges out of the final motion frame.
-          options.renderPie(1, false)
-          options.setPieDateRafId(null)
-          options.revealPieLabelsIncrementally()
-        }
-      }
-      options.setPieDateRafId(raf(tick))
+      const isCurrent = () => options.isAlive() && options.isVisible() &&
+        options.getChartMode() === 'pie' && token === options.getPieAnimationToken()
+      animatePieFrames(options, isCurrent, options.setPieDateRafId, () => {})
     },
   }
 }
 
-module.exports = {
-  createPieAnimationController,
-}
+module.exports = { createPieAnimationController, animatePieFrames }

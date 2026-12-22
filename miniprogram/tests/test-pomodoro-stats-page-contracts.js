@@ -69,12 +69,13 @@ test('page load preserves initialization identity, private writes then patch and
   assert.deepEqual(f.calls, [['setData', data], ['init', true]])
 })
 
-test('initial settings wait uses current subject metadata hook and catches only that async rejection', async () => {
+test('settings and metadata start in parallel and handle metadata rejection independently', async () => {
   const f = fixture()
   let done
   f.page._ensureSettings = () => new Promise(resolve => { done = resolve })
-  const result = f.page._init()
   f.page._ensureSubjectMeta = () => { f.calls.push(['meta']); return Promise.reject(Error('meta')) }
+  const result = f.page._init()
+  assert.equal(f.calls[0][0], 'meta')
   done()
   await result
   await Promise.resolve()

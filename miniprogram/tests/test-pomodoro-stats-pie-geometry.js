@@ -34,16 +34,16 @@ test('getPieGeometry returns centered geometry with side gutters and fixed tilt'
   assert.equal(geometry.h, 600)
   assert.equal(geometry.centerX, 200)
   assert.equal(geometry.centerY, 294)
-  assert.equal(geometry.radius, Math.min(400 * 0.215, 600 * 0.275))
+  assert.equal(geometry.radius, Math.min(400 * 0.24, 600 * 0.335))
   assert.equal(geometry.tilt, 0.74)
-  assert.equal(geometry.depth, geometry.radius * 0.08)
+  assert.equal(geometry.depth, geometry.radius * 0.19)
 })
 
 test('getPieGeometry clamps radius to the shorter dimension', () => {
   const tall = getPieGeometry({ width: 200, height: 1000 })
-  assert.equal(tall.radius, 200 * 0.215)
+  assert.equal(tall.radius, 200 * 0.24)
   const wide = getPieGeometry({ width: 1000, height: 100 })
-  assert.equal(wide.radius, 100 * 0.275)
+  assert.equal(wide.radius, 100 * 0.335)
 })
 
 test('drawEllipticSector saves, scales by scaleY and restores', () => {

@@ -8,7 +8,7 @@ function createTrendAnimationController(options) {
         return
       }
       const token = options.incrementBarAnimationToken()
-      const duration = 620
+      const duration = 220
       const startedAt = options.now()
       const node = options.getTrendCanvasNode()
       const raf = node && node.requestAnimationFrame

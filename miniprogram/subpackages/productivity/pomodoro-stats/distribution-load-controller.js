@@ -27,8 +27,10 @@ function createDistributionLoadController(options) {
         _selectedSubject: null,
       })
       try {
-        await options.ensureSubjectMeta().catch(() => null)
-        const summary = await options.getRangeSummary(range.start, range.end)
+        const [summary] = await Promise.all([
+          options.getRangeSummary(range.start, range.end),
+          options.ensureSubjectMeta().catch(() => null),
+        ])
         if (
           !options.isAlive() ||
           current !== options.getRequestSeq() ||
@@ -38,7 +40,7 @@ function createDistributionLoadController(options) {
         ) return
         options.commitDistributionSubjects((summary && summary.subjects) || [], animate)
       } catch (e) {
-        if (!options.isAlive() || current !== options.getRequestSeq()) return
+        if (!options.isAlive() || current !== options.getRequestSeq() || normalized !== options.getDistributionPeriod()) return
         options.logError('加载区间专注分布失败', e)
         options.setData({ pieLoading: false })
         options.showToast('分布统计加载失败')

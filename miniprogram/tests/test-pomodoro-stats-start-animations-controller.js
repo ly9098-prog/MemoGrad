@@ -35,6 +35,7 @@ function createHarness(overrides = {}) {
     getRawTodayDurationSec: () => state.rawTodayDur,
     getAnimActive: () => state.animActive,
     getFinalDrawn: () => state.finalDrawn,
+    getSubjectCount: () => 8,
     getPieCanvasNode: () => state.pieCanvasNode,
     setAnimActive: value => { state.animActive = value },
     setFinalDrawn: value => { state.finalDrawn = value },
@@ -58,14 +59,6 @@ function createHarness(overrides = {}) {
     ...overrides,
   }
   return { controller: createStartAnimationsController(options), options, state }
-}
-
-function drainNumberAnimation(state) {
-  while (state.animTimer) {
-    const timer = state.animTimer
-    state.animTimer = null
-    timer.callback()
-  }
 }
 
 function runRafOnce(state, advanceTime) {
@@ -107,7 +100,7 @@ test('does not start outside the live, visible, current pie request', () => {
   }
 })
 
-test('reveals final duration once while session count and pie frames animate', () => {
+test('reveals final duration once without ticking through intermediate counts', () => {
   const h = createHarness()
   h.controller.start(1)
 
@@ -116,17 +109,9 @@ test('reveals final duration once while session count and pie frames animate', (
   assert.equal(h.state.pieLabelToken, 1)
   assert.equal(h.state.data.length, 1)
   assert.ok(h.state.rafId)
-  assert.equal(h.state.data[0]._dispTodaySessions, 3)
-  assert.equal(h.state.data[0].durationValueAnimating, true)
-
-  drainNumberAnimation(h.state)
-  assert.equal(h.state.data.length, 7)
-  assert.equal(h.state.data.at(-1)._dispTodaySessions, 7)
-  assert.deepEqual(h.state.data.filter(patch => patch.display !== undefined).map(patch => [patch.display, patch.reveal]), [['20分钟', true]])
-  assert.equal(h.state.displayDurationSec, 1200)
-  assert.equal(h.state.data.at(-1).durationValueAnimating, false)
+  assert.deepEqual(h.state.data, [{ display: '20分钟', reveal: true }])
+  assert.deepEqual(h.state.renders, [{ progress: 0, includeLabels: false }])
   assert.equal(h.state.animTimer, null)
-  assert.equal(h.state.timers.filter(timer => timer.delay === 60).length, 6)
 
   drainRaf(h.state, () => { h.state.now += 500 })
   assert.equal(h.state.finalDrawn, true)
@@ -164,7 +149,7 @@ test('uses canvas requestAnimationFrame when available', () => {
   }
   h.controller.start(1)
 
-  assert.equal(h.state.timers.length, 1)
+  assert.equal(h.state.timers.length, 0)
   assert.equal(h.state.timers.filter(timer => timer.delay === 16).length, 0)
   assert.ok(h.state.rafId)
 })
@@ -175,11 +160,11 @@ test('later ticks stop after the request becomes stale or the page is hidden', (
   const staleRaf = stale.state.rafId
   stale.state.requestId = 2
   staleRaf.callback()
-  assert.equal(stale.state.renders.length, 0)
+  assert.equal(stale.state.renders.length, 1)
 
   const hidden = createHarness()
   hidden.controller.start(1)
   hidden.state.visible = false
   hidden.state.rafId.callback()
-  assert.equal(hidden.state.renders.length, 0)
+  assert.equal(hidden.state.renders.length, 1)
 })
