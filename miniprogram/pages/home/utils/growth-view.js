@@ -64,12 +64,9 @@ function buildHubTaskDisplay(task) {
   const meta = taskType(task)
   return {
     key: task.key,
-    taskType: task.task_type,
     eyebrow: meta.label,
     iconSrc: meta.iconSrc,
     title: task.title || '继续学习',
-    reason: task.reason || '',
-    actionLabel: task.action_label || '开始',
     metaText: task.completed_today ? '今日已完成' : taskEstimate(task),
     completedToday: Boolean(task.completed_today),
     route: task.route || '',
@@ -85,43 +82,16 @@ function getHubDisplaySnapshot(options = {}) {
     dashboardSubjectStats,
   })
   const available = !!(hub && hub.scope_ready !== false && hub.primary_task)
-  if (!available) {
-    return {
-      studyHubAvailable: false,
-      studyHubFallback: false,
-      hubPrimaryTask: null,
-      hubSecondaryTask: null,
-      hubTasks: [],
-      hubRecommendationCount: 0,
-      hubCompletedRecommendationCount: 0,
-      subjectMastery,
-    }
-  }
+  if (!available) return { studyHubAvailable: false, hubTasks: [], subjectMastery }
+
   const allTasks = Array.isArray(hub.tasks) ? hub.tasks : []
-  const primaryKey = hub.primary_task && hub.primary_task.key
-  const secondaryRaw = allTasks.find(task => task && task.key !== primaryKey) || null
+  const primaryKey = hub.primary_task.key
   // The primary task is shown separately above the two additional recommendations.
   const displayTasks = allTasks
     .filter(task => task && task.key !== primaryKey)
     .slice(0, 2)
-    .map(task => buildHubTaskDisplay(task))
-  const completedRecommendationCount = Math.min(
-    3,
-    toNonNegativeInt(hub.completed_recommendation_count),
-  )
-  return {
-    studyHubAvailable: true,
-    studyHubFallback: !!hub.fallback_used,
-    hubPrimaryTask: hub.primary_task,
-    hubSecondaryTask: secondaryRaw,
-    hubTasks: displayTasks,
-    hubRecommendationCount: Math.min(
-      3,
-      toNonNegativeInt(hub.recommended_task_count) || (1 + displayTasks.length),
-    ),
-    hubCompletedRecommendationCount: completedRecommendationCount,
-    subjectMastery,
-  }
+    .map(buildHubTaskDisplay)
+  return { studyHubAvailable: true, hubTasks: displayTasks, subjectMastery }
 }
 
 function getPrimaryTaskSnapshot(options = {}) {
@@ -130,8 +100,6 @@ function getPrimaryTaskSnapshot(options = {}) {
   const dueReviewCount = options.dueReviewCount || 0
   const remainingCount = Math.max(0, todayGoalTotal - todayGoalDone)
   const base = {
-    dueReviewCount,
-    remainingCount,
     primaryTaskKey: '',
     primaryTaskRoute: '',
     primaryTaskParams: {},
@@ -186,24 +154,6 @@ function primaryTaskDetails(task) {
   }
 }
 
-function getHubPrimaryTaskSnapshot(options = {}) {
-  const hub = options.hub
-  const task = hub && hub.primary_task ? hub.primary_task : null
-  if (!task) {
-    return getPrimaryTaskSnapshot({
-      todayGoalDone: options.todayGoalDone,
-      todayGoalTotal: options.todayGoalTotal,
-      dueReviewCount: 0,
-    })
-  }
-  const dueReviewCount = toNonNegativeInt(hub && hub.review && hub.review.remaining_count)
-  return {
-    dueReviewCount,
-    remainingCount: Math.max(0, (options.todayGoalTotal || 0) - (options.todayGoalDone || 0)),
-    ...primaryTaskDetails(task),
-  }
-}
-
 // Explicit strategy injection keeps this pure view layer independent of storage.
 function getStrategyPrimaryTaskSnapshot(options = {}) {
   const studyStrategy = options.studyStrategy
@@ -215,40 +165,19 @@ function getStrategyPrimaryTaskSnapshot(options = {}) {
       subjectMastery: options.subjectMastery,
     })
     if (!task || !task.route) return null
-    return {
-      dueReviewCount: options.dueReviewCount || 0,
-      remainingCount: Math.max(0, (options.todayGoalTotal || 0) - (options.todayGoalDone || 0)),
-      ...primaryTaskDetails(task),
-    }
+    return primaryTaskDetails(task)
   } catch (error) {
     console.warn('[HOME_STRATEGY_NBA] unavailable', error)
     return null
   }
 }
 
-function getLevelMeta(totalQuestions) {
-  const levels = [
-    { level: 1, title: 'Lv1 起步', min: 0, next: 50 },
-    { level: 2, title: 'Lv2 坚持者', min: 50, next: 200 },
-    { level: 3, title: 'Lv3 刷题达人', min: 200, next: 500 },
-    { level: 4, title: 'Lv4 高效进阶', min: 500, next: 1000 },
-    { level: 5, title: 'Lv5 上岸冲刺', min: 1000, next: null },
-  ]
-  const current = levels.slice().reverse().find(item => totalQuestions >= item.min) || levels[0]
-  if (!current.next) {
-    return {
-      studyLevel: current.title,
-      expText: `${totalQuestions} EXP`,
-      nextLevelText: '已进入冲刺等级，继续保持题感',
-    }
-  }
-  const currentExp = Math.max(0, totalQuestions - current.min)
-  const nextExp = current.next - current.min
-  return {
-    studyLevel: current.title,
-    expText: `${currentExp} / ${nextExp} EXP`,
-    nextLevelText: `距离 Lv${current.level + 1} 还差 ${Math.max(0, current.next - totalQuestions)} 题`,
-  }
+function getStudyLevel(totalQuestions) {
+  if (totalQuestions >= 1000) return 'Lv5 上岸冲刺'
+  if (totalQuestions >= 500) return 'Lv4 高效进阶'
+  if (totalQuestions >= 200) return 'Lv3 刷题达人'
+  if (totalQuestions >= 50) return 'Lv2 坚持者'
+  return 'Lv1 起步'
 }
 
 function getDailyBoostText(options = {}) {
@@ -260,51 +189,13 @@ function getDailyBoostText(options = {}) {
   return `不需要追求一次做完；先完成一组，再决定是否继续。今天还剩 ${remaining} 题。`
 }
 
-function getBadgeList(options = {}) {
-  return [
-    { key: 'today', title: '今日目标', desc: '完成每日题量', unlocked: (options.levelProgress || 0) >= 100 },
-    { key: 'streak7', title: '连续 7 天', desc: '保持复习节奏', unlocked: (options.streakDays || 0) >= 7 },
-    { key: 'hundred', title: '百题积累', desc: '累计完成 100 题', unlocked: (options.totalQuestions || 0) >= 100 },
-  ]
-}
-
-function getStudyLevel(totalQuestions) {
-  return getLevelMeta(totalQuestions).studyLevel
-}
-
-function getBadgeTitle(options = {}) {
-  const levelProgress = options.levelProgress || 0
-  const streakDays = options.streakDays || 0
-  if (levelProgress >= 100) return '今日目标已完成'
-  if (streakDays >= 30) return '连续 30 天徽章'
-  if (streakDays >= 15) return '连续 15 天徽章'
-  if (streakDays >= 7) return '连续 7 天徽章'
-  if (streakDays > 0) return '坚持学习徽章'
-  return '今日待点亮'
-}
-
-function getMissionText(options = {}) {
-  const remaining = Math.max(0, (options.todayGoalTotal || 0) - (options.todayGoalDone || 0))
-  const dueReviewCount = options.dueReviewCount || 0
-  if (remaining === 0) {
-    if (dueReviewCount > 0) return `目标已完成，仍有 ${dueReviewCount} 道到期复习`
-    return '今日目标已完成，保持节奏'
-  }
-  if (dueReviewCount > 0) return `先处理到期复习，再完成 ${remaining} 道新题`
-  return `再完成 ${remaining} 题，点亮今日目标`
-}
-
 module.exports = {
   getStudyPlanDisplaySnapshot,
   buildHubTaskDisplay,
   getHubDisplaySnapshot,
-  getHubPrimaryTaskSnapshot,
+  primaryTaskDetails,
   getStrategyPrimaryTaskSnapshot,
   getPrimaryTaskSnapshot,
-  getLevelMeta,
   getDailyBoostText,
-  getBadgeList,
   getStudyLevel,
-  getBadgeTitle,
-  getMissionText,
 }

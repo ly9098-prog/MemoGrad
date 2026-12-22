@@ -138,11 +138,6 @@ page {
   overflow-wrap: anywhere;
 }
 
-.dev-entry {
-  line-height: 44px;
-  font-size: 13px;
-}
-
 .soft-pressed { opacity: .62; }
 
 .agreement-box,

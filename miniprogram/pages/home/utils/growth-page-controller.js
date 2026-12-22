@@ -36,7 +36,6 @@ const growthPageMethods = {
     this._clearAnimTimer()
     this._hasGrowthSnapshot = false
     this._lastDashboardSubjectStats = []
-    this._lastHub = null
     this._growthTargets = { streakDays: 0, todayGoalDone: 0, levelProgress: 0 }
   },
 
@@ -64,7 +63,6 @@ const growthPageMethods = {
       subjectMastery: [],
       displayName: '游客',
       userInitial: '游',
-      primaryTaskKicker: 'GUEST PREVIEW',
       primaryTaskTitle: '先体验随机练习',
       primaryTaskDesc: '交卷后可看解析，练习结果仅保存在本机。',
       primaryTaskAction: '开始体验',
@@ -113,16 +111,6 @@ const growthPageMethods = {
     if (h < 14) return '中午好'
     if (h < 18) return '下午好'
     return '晚上好'
-  },
-
-  getMotto() {
-    const h = getChinaWallParts(Date.now()).hour
-    if (h < 6) return '休息也是学习的一部分，明天再战'
-    if (h < 9) return '清晨是记忆的黄金时间'
-    if (h < 12) return '开始今天的学习计划吧'
-    if (h < 14) return '午后小憩一下，学习更高效'
-    if (h < 18) return '保持专注，坚持就是胜利'
-    return '完成今日计划，收获满满成就感'
   },
 
   goStudyPlan() {
@@ -213,10 +201,6 @@ const growthPageMethods = {
     })
   },
 
-  _animateNumbersTick(from, to, durations, startTime) {
-    growthAnimation.tick(this, { from, to, durations, startTime })
-  },
-
   _clearAnimTimer() {
     growthAnimation.clear(this)
   },
@@ -229,7 +213,6 @@ const growthPageMethods = {
 
   buildGrowthSnapshot(options = {}) {
     const opts = options || {}
-    this._lastHub = opts.hub || null
     if (Array.isArray(opts.dashboardSubjectStats)) {
       this._lastDashboardSubjectStats = opts.dashboardSubjectStats
     }

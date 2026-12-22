@@ -68,7 +68,7 @@ function homeHarness() {
     '../../utils/auth': {}, '../../utils/user-avatar': {},
     '../../utils/exam-countdown': require('../utils/exam-countdown'),
     '../../utils/china-time': require('../utils/china-time'),
-    './utils/profile-sheet-controller': {}, './utils/home-canvas': {}, './utils/guest-login-guide': {},
+    './utils/profile-sheet-controller': {}, './utils/guest-login-guide': {},
     './utils/growth-page-controller': { clearGrowthLifecycleTimers() {} },
   }
   const clock = { Date: { now: () => now },
@@ -132,7 +132,7 @@ if (process.argv[2]) {
       ['2026-12-21T00:00:00Z', '考研 · 预计362天'],
     ]) {
       for (const guestMode of [false, true]) {
-        const all = nodes(render({ ...at(date), guestMode, hubTasks: [], badgeList: [], subjectMastery: [] }))
+        const all = nodes(render({ ...at(date), guestMode, hubTasks: [], subjectMastery: [] }))
         const counter = all.find(n => has(n, 'editorial-countdown'))
         assert.equal(counter.tag, 'wx-view')
         assert.equal(counter.attr.bindtap, undefined)

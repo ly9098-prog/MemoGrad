@@ -525,7 +525,6 @@ function loginPage(stackSize) {
     '../../utils/api': { normalizeExpiresAt: value => value, now: () => Date.now(), resetRedirecting() {} },
     '../../utils/storage': { KEYS: { TOKEN: 'token', TOKEN_EXPIRES_AT: 'expires', USER: 'user' }, get: () => '' },
     '../../utils/privacy': { hasAcceptedCurrentPrivacy: () => true, savePrivacyAcceptance() {} },
-    '../../config': {},
     '../../utils/navigation': { getNavigationMetrics: () => ({}) },
     '../../utils/launch-resume': { createLoginResume: () => ({ resolve: async () => '/pages/home/home', complete() {} }) },
     '../../utils/launch-session-store': { userId: () => '' },
