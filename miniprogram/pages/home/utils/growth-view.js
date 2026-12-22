@@ -35,32 +35,41 @@ function getStudyPlanDisplaySnapshot(plan) {
   }
 }
 
+const TASK_TYPES = {
+  review: { label: '错题复习', icon: 'clock-circle' },
+  weakness: { label: '弱项强化', icon: 'fire' },
+  hard_questions: { label: '难题重练', icon: 'thunderbolt' },
+  knowledge_path: { label: '知识路径', icon: 'flag' },
+  knowledge_chapter: { label: '章节专项', icon: 'folder-open' },
+  smart_practice: { label: '智能练习', icon: 'bulb' },
+  strategy_progress: { label: '听课', icon: 'hourglass' },
+  maintenance: { label: '巩固练习', icon: 'book' },
+}
+
+function taskType(task) {
+  return TASK_TYPES[task.task_type] || { label: '今日任务', icon: 'flag' }
+}
+
+function taskEstimate(task) {
+  const count = toNonNegativeInt(task.estimated_question_count)
+  const minutes = toNonNegativeInt(task.estimated_minutes)
+  const parts = []
+  if (count > 0) parts.push(count + ' 题')
+  if (minutes > 0) parts.push(minutes + ' 分钟')
+  return parts.length ? '约 ' + parts.join(' · ') : ''
+}
+
 function buildHubTaskDisplay(task) {
-  const taskTypeMeta = {
-    review: { eyebrow: '记忆优先', iconSrc: '/assets/icons/home-actions/refresh-cw.svg' },
-    weakness: { eyebrow: '弱项强化', iconSrc: '/assets/icons/home-actions/target.svg' },
-    hard_questions: { eyebrow: '困难题重练', iconSrc: '/assets/icons/home-actions/triangle-alert.svg' },
-    knowledge_path: { eyebrow: '知识路径', iconSrc: '/assets/icons/home-actions/route.svg' },
-    knowledge_chapter: { eyebrow: '章节专项', iconSrc: '/assets/icons/home-actions/book-open-check.svg' },
-    smart_practice: { eyebrow: '智能新题', iconSrc: '/assets/icons/home-actions/sparkles.svg' },
-  }
-  const meta = taskTypeMeta[task.task_type] || {
-    eyebrow: '今日任务',
-    iconSrc: '/assets/icons/home-actions/target.svg',
-  }
-  const q = toNonNegativeInt(task.estimated_question_count)
-  const m = toNonNegativeInt(task.estimated_minutes)
+  const meta = taskType(task)
   return {
     key: task.key,
     taskType: task.task_type,
-    eyebrow: meta.eyebrow,
-    iconSrc: meta.iconSrc,
+    eyebrow: meta.label,
+    iconSrc: '/assets/icons/home-study/' + meta.icon + '.png',
     title: task.title || '继续学习',
     reason: task.reason || '',
     actionLabel: task.action_label || '开始',
-    metaText: task.completed_today
-      ? `今日已完成 · ${q > 0 ? '约 ' + q + ' 题' : '可再次练习'}`
-      : (q > 0 ? `约 ${q} 题 · ${m || 1} 分钟` : '按当前学习状态推荐'),
+    metaText: task.completed_today ? '今日已完成' : taskEstimate(task),
     completedToday: Boolean(task.completed_today),
     route: task.route || '',
     routeParams: task.route_params || {},
@@ -119,12 +128,12 @@ function getPrimaryTaskSnapshot(options = {}) {
   const todayGoalTotal = options.todayGoalTotal || 0
   const dueReviewCount = options.dueReviewCount || 0
   const remainingCount = Math.max(0, todayGoalTotal - todayGoalDone)
+  const base = { dueReviewCount, remainingCount, primaryTaskKey: '', primaryTaskRoute: '', primaryTaskParams: {} }
   if (dueReviewCount > 0) {
     return {
-      dueReviewCount,
-      remainingCount,
+      ...base,
       primaryTaskType: 'review',
-      primaryTaskKicker: 'MEMORY FIRST · 今日优先',
+      primaryTaskKicker: '到期复习',
       primaryTaskTitle: `先复习 ${dueReviewCount} 道到期错题`,
       primaryTaskDesc: '这些错题已进入复习窗口。先巩固记忆，再开始新练习，效率会更高。',
       primaryTaskAction: '开始今日复习',
@@ -132,23 +141,37 @@ function getPrimaryTaskSnapshot(options = {}) {
   }
   if (remainingCount > 0) {
     return {
-      dueReviewCount,
-      remainingCount,
+      ...base,
       primaryTaskType: 'practice',
-      primaryTaskKicker: 'TODAY PLAN · 今日目标',
+      primaryTaskKicker: '今日目标',
       primaryTaskTitle: `完成剩余 ${remainingCount} 道练习`,
       primaryTaskDesc: `今天已完成 ${todayGoalDone} 道练习。保持稳定节奏即可，不必一次全部做完。`,
       primaryTaskAction: '开始练习',
     }
   }
   return {
-    dueReviewCount,
-    remainingCount,
+    ...base,
     primaryTaskType: 'complete',
-    primaryTaskKicker: 'TODAY COMPLETE · 今日已完成',
+    primaryTaskKicker: '目标已完成',
     primaryTaskTitle: '今天的核心任务已完成',
     primaryTaskDesc: '节奏已经守住。可以用少量新题保持手感，也可以安心结束今天的学习。',
     primaryTaskAction: '再练一组',
+  }
+}
+
+function primaryTaskDetails(task) {
+  const type = taskType(task)
+  const estimate = taskEstimate(task)
+  const detail = task.completed_today ? '今日已完成' : estimate
+  return {
+    primaryTaskKey: task.key || '',
+    primaryTaskType: task.task_type || 'practice',
+    primaryTaskKicker: detail ? type.label + ' · ' + detail : type.label,
+    primaryTaskTitle: task.title || '继续今日学习',
+    primaryTaskDesc: task.reason || '',
+    primaryTaskAction: task.completed_today ? '再练一次' : (task.action_label || '开始学习'),
+    primaryTaskRoute: task.route || '',
+    primaryTaskParams: task.route_params || {},
   }
 }
 
@@ -165,14 +188,8 @@ function getHubPrimaryTaskSnapshot(options = {}) {
   const dueReviewCount = toNonNegativeInt(hub && hub.review && hub.review.remaining_count)
   return {
     dueReviewCount,
-    remainingCount: Math.max(0, options.todayGoalTotal - options.todayGoalDone),
-    primaryTaskType: task.task_type || 'practice',
-    primaryTaskKicker: task.completed_today
-      ? 'SMART STUDY · 今日已完成'
-      : 'SMART STUDY · 今日优先',
-    primaryTaskTitle: task.title || '继续今日学习',
-    primaryTaskDesc: task.reason || '根据当前学习状态安排下一项任务。',
-    primaryTaskAction: task.completed_today ? '再练一次' : (task.action_label || '开始学习'),
+    remainingCount: Math.max(0, (options.todayGoalTotal || 0) - (options.todayGoalDone || 0)),
+    ...primaryTaskDetails(task),
   }
 }
 
@@ -187,21 +204,10 @@ function getStrategyPrimaryTaskSnapshot(options = {}) {
       subjectMastery: options.subjectMastery,
     })
     if (!task || !task.route) return null
-    const fallback = getPrimaryTaskSnapshot({
-      todayGoalDone: options.todayGoalDone || 0,
-      todayGoalTotal: options.todayGoalTotal || 0,
-      dueReviewCount: options.dueReviewCount || 0,
-    })
     return {
-      dueReviewCount: fallback.dueReviewCount,
-      remainingCount: fallback.remainingCount,
-      primaryTaskType: task.task_type || 'practice',
-      primaryTaskKicker: 'STRATEGY · 今日优先',
-      primaryTaskTitle: task.title || '继续今日学习',
-      primaryTaskDesc: task.reason || '根据四科学习策略安排下一项任务。',
-      primaryTaskAction: task.action_label || '开始学习',
-      primaryTaskRoute: task.route,
-      primaryTaskParams: task.route_params || {},
+      dueReviewCount: options.dueReviewCount || 0,
+      remainingCount: Math.max(0, (options.todayGoalTotal || 0) - (options.todayGoalDone || 0)),
+      ...primaryTaskDetails(task),
     }
   } catch (error) {
     console.warn('[HOME_STRATEGY_NBA] unavailable', error)
@@ -279,6 +285,7 @@ function getMissionText(options = {}) {
 
 module.exports = {
   getStudyPlanDisplaySnapshot,
+  buildHubTaskDisplay,
   getHubDisplaySnapshot,
   getHubPrimaryTaskSnapshot,
   getStrategyPrimaryTaskSnapshot,

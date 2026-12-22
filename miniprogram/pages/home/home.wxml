@@ -40,7 +40,7 @@
 
     <view wx:if="{{!guestMode}}" class="progress-summary">
       <view class="goal-entry" bindtap="goStudyPlan" hover-class="soft-pressed" aria-role="button" aria-label="今日刷题进度 {{_animGoalDone}} / {{todayGoalTotal}}，完成 {{_animLevelProgress}}%，打开学习计划">
-        <view class="goal-label">今日刷题<view class="home-chevron" aria-hidden="true"></view></view>
+        <view class="goal-label">今日目标<view class="home-chevron" aria-hidden="true"></view></view>
         <view class="goal-amount">
           <text class="goal-count">{{_animGoalDone}}</text>
           <text class="goal-total">/ {{todayGoalTotal}} 题</text>
@@ -77,25 +77,25 @@
 
   <view class="desk route-enter-page">
     <view class="shortcuts">
-      <view class="shortcut" bindtap="startRandom" hover-class="soft-pressed" aria-role="button">
-        <image class="shortcut-icon" src="/assets/icons/home-actions/shuffle.svg" mode="aspectFit" aria-hidden="true" />
+      <view class="shortcut" bindtap="startRandom" hover-class="shortcut-pressed" aria-role="button">
+        <image class="shortcut-icon" src="/assets/icons/home-study/compass.png" mode="aspectFit" aria-hidden="true" />
         <text>随机练习</text>
       </view>
-      <view class="shortcut" bindtap="goWrongBook" hover-class="soft-pressed" aria-role="button">
-        <image class="shortcut-icon" src="/assets/icons/home-actions/wrong-book.svg" mode="aspectFit" aria-hidden="true" />
+      <view class="shortcut" bindtap="goWrongBook" hover-class="shortcut-pressed" aria-role="button">
+        <image class="shortcut-icon" src="/assets/icons/home-study/book.png" mode="aspectFit" aria-hidden="true" />
         <text>错题本</text>
       </view>
-      <view class="shortcut {{guestMode ? 'is-locked' : ''}}" bindtap="goExams" hover-class="soft-pressed" aria-role="button" aria-label="选择题真题与模拟套卷" aria-disabled="{{guestMode}}">
-        <image class="shortcut-icon" src="/assets/icons/home-actions/list-checks.svg" mode="aspectFit" aria-hidden="true" />
+      <view class="shortcut {{guestMode ? 'is-locked' : ''}}" bindtap="goExams" hover-class="shortcut-pressed" aria-role="button" aria-label="选择题真题与模拟套卷" aria-disabled="{{guestMode}}">
+        <image class="shortcut-icon" src="/assets/icons/home-study/file-text.png" mode="aspectFit" aria-hidden="true" />
         <text>真题套卷</text>
         <image wx:if="{{guestMode}}" class="exam-lock" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
       </view>
-      <view class="shortcut" bindtap="goPomodoro" hover-class="soft-pressed" aria-role="button">
-        <image class="shortcut-icon" src="/assets/icons/study-plan/clock-3.svg" mode="aspectFit" aria-hidden="true" />
+      <view class="shortcut" bindtap="goPomodoro" hover-class="shortcut-pressed" aria-role="button">
+        <image class="shortcut-icon" src="/assets/icons/home-study/hourglass.png" mode="aspectFit" aria-hidden="true" />
         <text>专注计时</text>
       </view>
-      <view class="shortcut" bindtap="goFormulas" hover-class="soft-pressed" aria-role="button">
-        <text class="formula-icon" aria-hidden="true">∑</text>
+      <view class="shortcut" bindtap="goFormulas" hover-class="shortcut-pressed" aria-role="button">
+        <image class="shortcut-icon" src="/assets/icons/home-study/calculator.png" mode="aspectFit" aria-hidden="true" />
         <text>公式速记</text>
       </view>
     </view>
@@ -106,13 +106,15 @@
         <text>学习报告</text><view class="home-chevron" aria-hidden="true"></view>
       </view>
     </view>
-    <view wx:if="{{!guestMode}}" class="task primary-task" bindtap="startPrimaryTask" hover-class="soft-pressed" aria-role="button">
+    <view wx:if="{{!guestMode}}" class="primary-task" bindtap="startPrimaryTask" hover-class="task-pressed"
+      aria-role="button" aria-label="{{primaryTaskTitle}}，{{primaryTaskKicker}}，{{primaryTaskDesc}} {{primaryTaskAction}}">
       <view class="task-copy">
+        <view class="priority-meta"><view class="priority-dot" aria-hidden="true"></view>{{primaryTaskKicker}}</view>
         <text class="primary-title">{{primaryTaskTitle}}</text>
-        <text class="task-desc">{{primaryTaskDesc}}</text>
       </view>
-      <view class="primary-action">
-        <text>{{primaryTaskAction}}</text><view wx:if="{{primaryTaskAction.length <= 4}}" class="action-arrow" aria-hidden="true"></view>
+      <view class="start-task">
+        <view class="play-mark" aria-hidden="true"></view>
+        <text>{{primaryTaskAction}}</text>
       </view>
     </view>
     <block wx:if="{{studyHubAvailable}}">
@@ -122,14 +124,14 @@
           <text class="task-title">{{item.title}}</text>
           <view class="task-meta">
             <text class="task-type">{{item.eyebrow}}</text>
-            <text>{{item.metaText}}</text>
+            <text wx:if="{{item.metaText}}" class="task-estimate {{item.completedToday ? 'task-complete' : ''}}">{{item.metaText}}</text>
           </view>
         </view>
         <view class="home-chevron" aria-hidden="true"></view>
       </view>
     </block>
     <view wx:else class="task" bindtap="goReview" hover-class="soft-pressed" aria-role="button">
-      <image class="task-icon" src="/assets/icons/home-actions/refresh-cw.svg" mode="aspectFit" aria-hidden="true" />
+      <image class="task-icon" src="/assets/icons/home-study/clock-circle.png" mode="aspectFit" aria-hidden="true" />
       <view class="task-copy"><text class="task-title">今日复习</text></view>
       <view class="home-chevron" aria-hidden="true"></view>
     </view>

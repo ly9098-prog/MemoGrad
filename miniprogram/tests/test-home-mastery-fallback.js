@@ -16,6 +16,7 @@ const HOME_UTILS = path.resolve(__dirname, '../pages/home/utils')
 const growthAnimation = require('../pages/home/utils/growth-animation')
 const growthClient = require('../pages/home/utils/growth-client')
 const { buildSubjectMastery } = require('../pages/home/utils/growth-mastery')
+const { buildGrowthSnapshot } = require('../pages/home/utils/growth-snapshot')
 
 const SUBJECT_STATS = [
   {
@@ -451,6 +452,46 @@ test('home goal entry opens study plan and reads its saved daily target on refre
     assert.equal(page._growthTargets.levelProgress, 26)
     require('../utils/storage').set('home_today_goal_total', 999)
     assert.equal(page.getStoredTodayGoal(), 30)
+  })
+})
+
+test('the highlighted task opens its own route, including after strategy and hub changes', async () => {
+  await withHomePage(async ({ page }) => {
+    const routes = []
+    global.wx.navigateTo = ({ url }) => routes.push(url)
+    page._authed = true
+    page.data.guestMode = false
+    const review = { key: 'review', title: '今日复习', route: 'review_today', task_type: 'review' }
+    const chapter = {
+      key: 'chapter', title: '高速缓存', task_type: 'knowledge_chapter', route: 'practice',
+      route_params: { count: 8, chapter_id: 12, autostart: 1 },
+    }
+    function showTask(task, hub = { primary_task: review, tasks: [review, chapter] }) {
+      const { snapshot } = buildGrowthSnapshot({
+        todayGoalTotal: 30, hub, studyStrategy: { buildNextBestAction: () => task },
+      })
+      page.setData(snapshot)
+      page.startPrimaryTask()
+    }
+
+    showTask({
+      key: 'os', title: '启动操作系统强化', task_type: 'strategy_progress', estimated_minutes: 50,
+      route: 'pomodoro', route_params: { subject_id: 9, task_type: 'lecture' },
+    })
+    assert.match(page.data.primaryTaskKicker, /50 分钟/)
+    assert.equal(routes.pop(), '/pages/pomodoro/pomodoro?subject_id=9&task_type=lecture')
+
+    showTask(chapter)
+    assert.deepEqual(page.data.hubTasks.map(item => item.key), ['review'])
+    const practice = new URL(routes.pop(), 'https://example.test')
+    assert.equal(practice.pathname, '/subpackages/study/practice/practice')
+    assert.equal(practice.searchParams.get('chapter_id'), '12')
+    assert.equal(practice.searchParams.get('autostart'), '0')
+
+    showTask(null)
+    assert.equal(routes.pop(), '/subpackages/study/review-today/review-today')
+    showTask(null, null)
+    assert.equal(routes.pop(), '/subpackages/study/practice/practice')
   })
 })
 

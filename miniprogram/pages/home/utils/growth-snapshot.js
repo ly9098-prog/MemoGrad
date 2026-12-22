@@ -36,6 +36,12 @@ function buildGrowthContext(options = {}) {
     todayGoalTotal,
     subjectMastery: hubDisplay.subjectMastery || [],
   })
+  // Keep the promoted recommendation out of the two supporting rows.
+  if (strategySnapshot && strategySnapshot.primaryTaskKey && hubDisplay.studyHubAvailable) {
+    hubDisplay.hubTasks = hubDisplay.hubTasks.map(task => task.key === strategySnapshot.primaryTaskKey
+      ? growthView.buildHubTaskDisplay(hub.primary_task)
+      : task)
+  }
   return {
     streakDays,
     todayGoalDone,

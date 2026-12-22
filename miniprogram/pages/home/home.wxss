@@ -324,7 +324,7 @@ page {
 }
 
 .goal-entry {
-  width: 310rpx;
+  width: 298rpx;
 }
 
 .goal-label {
@@ -365,7 +365,7 @@ page {
 .goal-track,
 .subject-track {
   height: 8rpx;
-  background: #dbece5;
+  background: #d6e8df;
   border-radius: 12rpx;
   overflow: hidden;
 }
@@ -392,15 +392,13 @@ page {
   padding-bottom: 42rpx;
 }
 
-.trial-title,
-.primary-title {
+.trial-title {
   display: block;
   font-size: 34rpx;
   font-weight: 600;
 }
 
 .trial-desc,
-.task-desc,
 .task-meta,
 .sample,
 .status,
@@ -410,7 +408,6 @@ page {
 }
 
 .trial-desc,
-.task-desc,
 .sample {
   display: block;
   margin-top: 6rpx;
@@ -429,8 +426,8 @@ page {
 
 .shortcuts {
   display: flex;
-  margin: 0 -18rpx 30rpx;
-  padding-bottom: 30rpx;
+  margin: 0 -20rpx 24rpx;
+  padding-bottom: 26rpx;
   position: relative;
 }
 
@@ -456,35 +453,21 @@ page {
   font-weight: 500;
 }
 
-.shortcut::before {
-  content: '';
-  position: absolute;
-  top: 24rpx;
-  left: 50%;
-  width: 40rpx;
-  height: 40rpx;
-  background: #e0f4e9;
-  border-radius: 65% 35% 64% 36%;
-}
-
-.shortcut-icon,
-.formula-icon {
-  position: relative;
-  width: 48rpx;
-  height: 48rpx;
+.shortcut-icon {
+  width: 54rpx;
+  height: 54rpx;
   margin-bottom: 16rpx;
+  transition: transform 160ms ease-out;
 }
 
-.formula-icon {
-  font: 600 46rpx/48rpx Georgia, serif;
-  text-align: center;
-  color: #396e62;
+.shortcut-pressed .shortcut-icon {
+  transform: translateY(3rpx) scale(.91);
 }
 
 .exam-lock {
   position: absolute;
   left: 68%;
-  top: 4rpx;
+  top: 2rpx;
   width: 22rpx;
   height: 22rpx;
 }
@@ -524,8 +507,88 @@ page {
 }
 
 .primary-task {
-  padding: 18rpx 0 32rpx;
-  gap: 24rpx;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  overflow: hidden;
+  margin: 14rpx 0 4rpx;
+  padding: 30rpx 28rpx 30rpx 32rpx;
+  border-radius: 26rpx;
+  background: linear-gradient(110deg, #123f34, #1d644f 62%, #34876a);
+  color: #fff;
+}
+
+.primary-task::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #123f34, rgba(20, 74, 59, .82) 31%, transparent 78%),
+    repeating-radial-gradient(ellipse 61% 113% at 103% -53%,
+      transparent 0, transparent 16rpx, rgba(181, 250, 212, .24) 17rpx, transparent 19rpx);
+  pointer-events: none;
+}
+
+.primary-task .task-copy {
+  position: relative;
+}
+
+.priority-meta {
+  display: flex;
+  align-items: center;
+  gap: 15rpx;
+  color: #d3f4e3;
+  font-size: max(23rpx, 12px);
+  line-height: 1.5;
+}
+
+.priority-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  background: #adf1bc;
+  box-shadow: 0 0 0 6rpx rgba(173, 241, 188, .14);
+  flex: none;
+}
+
+.primary-title {
+  display: block;
+  margin-top: 9rpx;
+  font-size: 34rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.start-task {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  max-width: 46%;
+  min-height: 76rpx;
+  padding: 16rpx 26rpx;
+  border-radius: 60rpx;
+  background: #f0fff6;
+  color: #13533c;
+  font-size: max(26rpx, 13px);
+  font-weight: 600;
+}
+
+.play-mark {
+  flex: none;
+  width: 0;
+  height: 0;
+  border-top: 10rpx solid transparent;
+  border-bottom: 10rpx solid transparent;
+  border-left: 16rpx solid currentColor;
+}
+
+.task-pressed .start-task {
+  background: #c9f3dc;
+  transform: scale(.96);
 }
 
 .primary-action {
@@ -564,12 +627,18 @@ page {
   transform: translateY(-50%) rotate(45deg);
 }
 
-.task-icon,
+.task-icon {
+  flex: none;
+  width: 46rpx;
+  height: 46rpx;
+  margin: 0 26rpx 0 8rpx;
+}
+
 .subject-icon {
   flex: none;
   width: 44rpx;
   height: 44rpx;
-  margin-right: 26rpx;
+  margin: 0 26rpx 0 8rpx;
 }
 
 .task-title,
@@ -582,11 +651,30 @@ page {
   display: flex;
   flex-wrap: wrap;
   margin-top: 6rpx;
-  column-gap: 18rpx;
+  column-gap: 14rpx;
 }
 
 .task-type {
   color: #32765c;
+}
+
+.task-estimate {
+  display: flex;
+  align-items: center;
+  color: #607870;
+}
+
+.task-estimate::before {
+  content: '';
+  height: 18rpx;
+  width: 1px;
+  margin-right: 14rpx;
+  background: #ccdad4;
+}
+
+.task-complete {
+  color: #28775a;
+  font-weight: 500;
 }
 
 .task > .home-chevron,
@@ -657,6 +745,15 @@ page {
   .profile-chip {
     padding: 0;
   }
+
+  .primary-task {
+    gap: 14rpx;
+    padding: 28rpx 22rpx;
+  }
+
+  .start-task {
+    padding: 16rpx 20rpx;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -665,5 +762,14 @@ page {
   .login-guide-arrow,
   .profile-entry-guide .profile-chip::after {
     animation: none !important;
+  }
+
+  .shortcut-icon {
+    transition: none;
+  }
+
+  .shortcut-pressed .shortcut-icon,
+  .task-pressed .start-task {
+    transform: none;
   }
 }
