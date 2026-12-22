@@ -3,5 +3,10 @@
   "backgroundColor": "#FFFFFF",
   "backgroundColorTop": "#EDF8F4",
   "backgroundColorBottom": "#FFFFFF",
-  "usingComponents": {}
+  "usingComponents": {
+    "daily-formula": "/subpackages/formulas/components/daily-formula/index"
+  },
+  "componentPlaceholder": {
+    "daily-formula": "view"
+  }
 }

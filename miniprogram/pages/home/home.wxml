@@ -134,6 +134,8 @@
       <view class="home-chevron" aria-hidden="true"></view>
     </view>
 
+    <daily-formula day="{{chinaDate}}" />
+
     <view wx:if="{{subjectMastery.length}}" class="mastery">
       <view class="section-heading">
         <text class="desk-title">四科掌握</text>
