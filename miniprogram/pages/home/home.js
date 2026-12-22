@@ -48,7 +48,7 @@ Page({
     _animDueReviewCount: 0,
     remainingCount: TODAY_GOAL_TOTAL,
     primaryTaskType: 'practice',
-    primaryTaskKicker: 'TODAY PLAN · 优先级 01',
+    primaryTaskKicker: '今日目标',
     primaryTaskTitle: `完成今日 ${TODAY_GOAL_TOTAL} 道练习`,
     primaryTaskDesc: '先完成一组练习建立节奏，之后再根据结果安排复习。',
     primaryTaskAction: '开始练习',
@@ -606,27 +606,22 @@ Page({
       this.startGuestTrial()
       return
     }
-    // The practice setup page is still shown (autostart=0), so users can inspect
-    // or change the recommendation before starting. If they change its scope,
-    // backend plan-token validation simply drops attribution.
-    if (this.data.studyHubAvailable && this.data.hubPrimaryTask) {
-      this.openHubTaskByData(this.data.hubPrimaryTask)
+    // The strategy can promote a different task from the server's first recommendation.
+    const { primaryTaskRoute, primaryTaskParams, primaryTaskType } = this.data
+    if (primaryTaskRoute === 'pomodoro') {
+      const params = primaryTaskParams || {}
+      const query = Object.keys(params)
+        .filter(key => params[key] !== undefined && params[key] !== null && params[key] !== '')
+        .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(params[key]))}`)
+        .join('&')
+      wx.navigateTo({ url: '/pages/pomodoro/pomodoro' + (query ? '?' + query : '') })
       return
     }
-    const params = this.data.primaryTaskParams || {}
-    const query = Object.keys(params)
-      .filter(key => params[key] !== undefined && params[key] !== null && params[key] !== '')
-      .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(params[key]))}`)
-      .join('&')
-    if (this.data.primaryTaskRoute === 'pomodoro') {
-      wx.navigateTo({ url: `/pages/pomodoro/pomodoro${query ? '?' + query : ''}` })
+    if (primaryTaskRoute) {
+      this.openHubTaskByData({ route: primaryTaskRoute, route_params: primaryTaskParams })
       return
     }
-    if (this.data.primaryTaskRoute === 'practice') {
-      this.openHubTaskByData({ route: 'practice', route_params: this.data.primaryTaskParams || {} })
-      return
-    }
-    if (this.data.primaryTaskType === 'review') {
+    if (primaryTaskType === 'review') {
       this.goReview()
       return
     }
