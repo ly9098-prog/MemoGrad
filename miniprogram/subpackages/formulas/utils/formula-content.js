@@ -1450,6 +1450,7 @@ function createRenderKey(card) {
 module.exports = {
   createRenderKey: createRenderKey,
   ensureDisplayStyle: ensureDisplayStyle,
+  serializeMathHtml: serializeMathHtml,
   normalizeLatexSource: normalizeLatexSource,
   normalizeMathRun: normalizeMathRun,
   normalizeMixedContent: normalizeMixedContent,
