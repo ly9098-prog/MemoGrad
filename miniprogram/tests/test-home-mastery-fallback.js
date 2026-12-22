@@ -427,7 +427,6 @@ test('home page stays within 800 lines and delegates growth infrastructure', () 
     'growth-mastery.js',
     'growth-snapshot.js',
     'growth-view.js',
-    'home-canvas.js',
   ]) {
     const moduleSource = fs.readFileSync(path.join(HOME_UTILS, filename), 'utf8')
     assert.doesNotMatch(moduleSource, /require\('.*utils\/(?:api|storage)'\)/)
@@ -455,7 +454,7 @@ test('home goal entry opens study plan and reads its saved daily target on refre
   })
 })
 
-test('the highlighted task opens its own route, including after strategy and hub changes', async () => {
+test('primary and supporting tasks follow the displayed routes after strategy and hub changes', async () => {
   await withHomePage(async ({ page }) => {
     const routes = []
     global.wx.navigateTo = ({ url }) => routes.push(url)
@@ -487,11 +486,19 @@ test('the highlighted task opens its own route, including after strategy and hub
     assert.equal(practice.pathname, '/subpackages/study/practice/practice')
     assert.equal(practice.searchParams.get('chapter_id'), '12')
     assert.equal(practice.searchParams.get('autostart'), '0')
+    page.openHubTask({ currentTarget: { dataset: { taskKey: 'review' } } })
+    assert.equal(routes.pop(), '/subpackages/study/review-today/review-today')
 
     showTask(null)
     assert.equal(routes.pop(), '/subpackages/study/review-today/review-today')
+    const chapterTap = { currentTarget: { dataset: { taskKey: 'chapter' } } }
+    page.openHubTask(chapterTap)
+    assert.equal(routes.pop(), practice.pathname + practice.search)
+
     showTask(null, null)
     assert.equal(routes.pop(), '/subpackages/study/practice/practice')
+    page.openHubTask(chapterTap)
+    assert.deepEqual(routes, [])
   })
 })
 

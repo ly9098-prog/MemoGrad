@@ -39,7 +39,6 @@ function fixture(resumeOverride, options = {}) {
       hasAcceptedCurrentPrivacy: () => options.agreed !== false,
       savePrivacyAcceptance() {},
     },
-    '../../config': {},
     '../../utils/navigation': { getNavigationMetrics: () => ({}) },
     '../../utils/launch-resume': { createLoginResume: () => resume },
     '../../utils/launch-session-store': {

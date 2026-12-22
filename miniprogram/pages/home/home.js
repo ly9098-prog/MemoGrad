@@ -6,13 +6,11 @@ const {
   clearGrowthLifecycleTimers,
   growthPageMethods,
 } = require('./utils/growth-page-controller')
-const { homeCanvasMethods } = require('./utils/home-canvas')
 const { guestLoginGuideMethods } = require('./utils/guest-login-guide')
 const { getExamCountdownSnapshot, examCountdownMethods } = require('./utils/exam-countdown-controller')
 Page({
   ...growthPageMethods,
   ...examCountdownMethods,
-  ...homeCanvasMethods,
   ...guestLoginGuideMethods,
   ...profileSheetMethods,
   _growthApi: null,
@@ -31,7 +29,6 @@ Page({
     isDevtools: false,
     greeting: '',
     dateStr: '',
-    motto: '',
 
     navHeight: 88,
     statusBarHeight: 20,
@@ -40,13 +37,11 @@ Page({
 
     _animStreakDays: 0,
     studyLevel: 'Lv1 起步',
-    levelProgress: 0,
     _animLevelProgress: 0,
     _animGoalDone: 0,
     todayGoalTotal: TODAY_GOAL_TOTAL,
 
     _animDueReviewCount: 0,
-    remainingCount: TODAY_GOAL_TOTAL,
     primaryTaskType: 'practice',
     primaryTaskIcon: '/assets/icons/home-study/flag.png',
     primaryTaskKicker: '今日目标',
@@ -54,12 +49,7 @@ Page({
     primaryTaskDesc: '先完成一组练习建立节奏，之后再根据结果安排复习。',
     primaryTaskAction: '开始练习',
     studyHubAvailable: false,
-    studyHubFallback: false,
-    hubPrimaryTask: null,
-    hubSecondaryTask: null,
     hubTasks: [],
-    hubRecommendationCount: 0,
-    hubCompletedRecommendationCount: 0,
     subjectMastery: [],
     studyPlanConfigured: false,
     planDaysRemaining: 0,
@@ -71,11 +61,7 @@ Page({
     planProgressPercent: 0,
     planPrimaryText: '设置目标日期后生成每日配比',
 
-    expText: '0 / 50 EXP',
-    nextLevelText: '距离 Lv2 还差 50 题',
     dailyBoostText: '完成今日目标后，可点亮坚持徽章',
-    badgeList: [],
-    badgeTitle: '今日待点亮',
     missionText: '完成一组练习，点亮今日目标',
   },
 
@@ -116,7 +102,6 @@ Page({
     await this._validateHomeSession()
     if (!this._alive || !this._visible || showSeq !== this._showSeq) return
     this._resumeNumberReveal()
-    this._isAdmin = this._authed ? auth.isAdmin() : false
     this._applyHomeBasePatch()
     if (this._authed) this._maybeResumeColdLaunch()
     if (!this._authed) return
@@ -136,7 +121,6 @@ Page({
       userInitial: this.getUserInitial(localUser),
       greeting: this.getGreeting(),
       dateStr: this.getDateStr(),
-      motto: this.getMotto(),
     }
     if (!this._authed || !this._hasGrowthSnapshot) {
       Object.assign(basePatch, {
@@ -157,7 +141,6 @@ Page({
       const syncedUser = await auth.syncCurrentUser()
       if (!this._alive || !this._visible || showSeq !== this._showSeq) return false
       if (syncedUser) {
-        this._isAdmin = auth.isAdmin()
         this.setData({
           user: syncedUser,
           displayName: this.getDisplayName(syncedUser),
@@ -185,10 +168,6 @@ Page({
   _getProfileAvatar(user) {
     const profile = user || {}
     return String(profile.avatar_url || profile.avatarUrl || profile.avatar || '').trim()
-  },
-
-  _isProfileSetupComplete(user) {
-    return !!this._getProfileNickname(user) && !!this._getProfileAvatar(user)
   },
 
   async openProfileSheet() {
@@ -619,7 +598,7 @@ Page({
       return
     }
     if (primaryTaskRoute) {
-      this.openHubTaskByData({ route: primaryTaskRoute, route_params: primaryTaskParams })
+      this._openHubRoute(primaryTaskRoute, primaryTaskParams)
       return
     }
     if (primaryTaskType === 'review') {
@@ -634,27 +613,21 @@ Page({
       ? String(e.currentTarget.dataset.taskKey || '')
       : ''
     if (!key) return
-    const candidates = []
-    if (this.data.hubPrimaryTask) candidates.push(this.data.hubPrimaryTask)
-    if (this.data.hubSecondaryTask) candidates.push(this.data.hubSecondaryTask)
-    const rawTasks = Array.isArray(this._lastHub && this._lastHub.tasks) ? this._lastHub.tasks : []
-    Array.prototype.push.apply(candidates, rawTasks)
-    const task = candidates.find(item => item && item.key === key)
-    if (task) this.openHubTaskByData(task)
+    const task = this.data.hubTasks.find(item => String(item.key) === key)
+    if (task) this._openHubRoute(task.route, task.routeParams)
   },
 
-  openHubTaskByData(task) {
-    if (!task) return
+  _openHubRoute(route, rawParams) {
     if (!this._authed) {
       this.startGuestTrial()
       return
     }
-    if (task.route === 'review_today') {
+    if (route === 'review_today') {
       this.goReview()
       return
     }
-    if (task.route !== 'practice') return
-    const routeParams = task.route_params && typeof task.route_params === 'object' ? task.route_params : {}
+    if (route !== 'practice') return
+    const routeParams = rawParams && typeof rawParams === 'object' ? rawParams : {}
     // Home is the configuration entry: recommendation parameters may preselect
     // subject/mode/count, but the user must still see and confirm the setup page.
     // Other entry points can keep using autostart when they explicitly request it.

@@ -23,7 +23,6 @@
       <text>{{loading ? '正在登录…' : '微信一键登录'}}</text>
     </button>
     <view class="guest-browse" bindtap="onGuestBrowse" hover-class="guest-pressed" aria-role="button">以游客身份体验</view>
-    <view wx:if="{{showDevLogin && !entryPending}}" class="dev-entry" hover-class="soft-pressed" bindtap="onDevLogin" aria-role="button">开发者模式</view>
 
     <view class="agreement-box {{entryPending ? 'is-pending' : ''}} {{highlightAgreement ? 'needs-consent' : ''}}" aria-hidden="{{entryPending}}">
       <checkbox-group class="agreement-group" bindchange="onAgreementChange">
