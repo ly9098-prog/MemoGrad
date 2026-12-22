@@ -12,9 +12,14 @@ import {
 import { QuestionContentRenderer } from "@/components/question-content-renderer";
 import { QuestionImageList } from "@/components/questions/question-image-list";
 import { QuestionAnalysis } from "@/components/questions/question-analysis";
-import { MathFormula } from "@/components/ui/math-formula";
+import Link from "next/link";
+import { MultiBlankQuestionOptions, QuestionOptions } from "@/components/question-options";
+import { QuestionAnswerDisplay } from "@/components/questions/question-answer-display";
+import { resolveQuestionBlankOptionGroups } from "@/lib/question-options";
+import { practiceOptions } from "./practice-question-input";
+import common from "./practice.module.css";
+import styles from "./practice-result.module.css";
 import { Button } from "@/components/ui/button";
-import { ProgressRing } from "@/components/ui/progress-ring";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { learnerGet } from "@/lib/learner/api";
 import type { PracticeKnowledgeSummary } from "@/lib/api/learner-types";
@@ -23,18 +28,12 @@ import {
   buildResultRows,
   computeAccuracy,
   formatDuration,
+  isMultiBlankQuestion,
   questionStemText,
   type PracticeResultRow,
   type PracticeResultState,
 } from "@/lib/learner/practice";
 import { getQuestionTypeShortLabel } from "@/lib/question-types";
-import {
-  LearnerLinkButton,
-  LearnerPageHeader,
-  LearnerSection,
-  LearnerSegmented,
-  LearnerSurface,
-} from "../ui/learner-ui";
 import { useResetPracticeScrollOnMount } from "./practice-scroll";
 
 type ResultFilter = "all" | "correct" | "wrong" | "skipped";
@@ -46,14 +45,23 @@ const FILTERS: Array<{ value: ResultFilter; label: string }> = [
   { value: "skipped", label: "跳过" },
 ];
 
+function ReviewOptions({ question }: Pick<PracticeResultRow, "question">) {
+  if (isMultiBlankQuestion(question)) {
+    const groups = resolveQuestionBlankOptionGroups(question);
+    if (groups.length) return <MultiBlankQuestionOptions groups={groups} className="mt-4" />;
+  }
+  const options = practiceOptions(question);
+  return options.length ? <QuestionOptions options={options} className="mt-4" /> : null;
+}
+
 function ResultRow({ row }: { row: PracticeResultRow }) {
   const [open, setOpen] = useState(false);
   const statusMeta =
     row.status === "correct"
-      ? { label: "答对", tone: "success" as const, icon: CheckCircle2, color: "text-success" }
+      ? { label: "答对", icon: CheckCircle2, color: "text-success" }
       : row.status === "wrong"
-        ? { label: "答错", tone: "danger" as const, icon: XCircle, color: "text-destructive" }
-        : { label: "跳过", tone: "neutral" as const, icon: CircleSlash, color: "text-muted-foreground" };
+        ? { label: "答错", icon: XCircle, color: "text-destructive" }
+        : { label: "跳过", icon: CircleSlash, color: "text-muted-foreground" };
   const Icon = statusMeta.icon;
 
   return (
@@ -62,20 +70,20 @@ function ResultRow({ row }: { row: PracticeResultRow }) {
         type="button"
         onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
-        className="flex w-full items-start gap-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-full items-start gap-3 py-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${statusMeta.color}`} aria-hidden="true" />
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[11px] text-muted-foreground">
+          <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[13px] text-muted-foreground">
             <span className="font-medium text-foreground">
               {getQuestionTypeShortLabel(row.question.question_type)}
             </span>
             <span className="tabular-nums">第 {row.index + 1} 题</span>
             <span className={statusMeta.color}>{statusMeta.label}</span>
           </span>
-          <span className="mt-1 line-clamp-2 block text-[13px] leading-6 text-foreground">
+          {!open && <span className="mt-2 line-clamp-2 text-[15px] leading-6 text-foreground">
             {questionStemText(row.question) || "（题干渲染见下方）"}
-          </span>
+          </span>}
         </span>
         <ArrowRight
           className={`mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 ${open ? "rotate-90" : ""}`}
@@ -98,18 +106,19 @@ function ResultRow({ row }: { row: PracticeResultRow }) {
             content={row.question.content}
             className="mt-3"
           />
-          <dl className="mt-4 grid gap-2 sm:grid-cols-2">
-            <div className="rounded-lg bg-secondary/35 px-3 py-2">
-              <dt className="text-[11px] text-muted-foreground">我的答案</dt>
+          <ReviewOptions question={row.question} />
+          <dl className={styles.answers}>
+            <div>
+              <dt className="text-[13px] text-muted-foreground">我的答案</dt>
               <dd className="mt-1 text-sm font-medium text-foreground">
-                {row.answer ? <MathFormula text={row.answer} /> : "未作答"}
+                {row.answer ? <QuestionAnswerDisplay questionType={row.question.question_type} answer={row.answer} /> : "未作答"}
               </dd>
             </div>
-            <div className="rounded-lg bg-secondary/35 px-3 py-2">
-              <dt className="text-[11px] text-muted-foreground">正确答案</dt>
+            <div>
+              <dt className="text-[13px] text-muted-foreground">正确答案</dt>
               <dd className="mt-1 text-sm font-medium text-foreground">
                 {row.result?.correct_answer ? (
-                  <MathFormula text={row.result.correct_answer} />
+                  <QuestionAnswerDisplay questionType={row.question.question_type} answer={row.result.correct_answer} />
                 ) : (
                   "—"
                 )}
@@ -117,7 +126,7 @@ function ResultRow({ row }: { row: PracticeResultRow }) {
             </div>
           </dl>
           <div className="mt-3">
-            <p className="text-[11px] font-medium text-muted-foreground">解析</p>
+            <p className="text-[13px] font-medium text-muted-foreground">解析</p>
             <div className="mt-1 text-sm leading-7 text-foreground">
               <QuestionAnalysis value={row.result?.analysis} />
             </div>
@@ -190,171 +199,105 @@ export function PracticeResultView({
     return () => window.clearTimeout(timer);
   }, [knowledge.data?.status, refetchKnowledge, pollCount]);
 
-  return (
-    <div data-practice-result className="space-y-5">
-      <LearnerPageHeader
-        eyebrow="练习结果"
-        title="本组完成"
-        description={`${result.subjectName || "练习"} · 用时 ${formatDuration(result.durationSec)}`}
-        actions={
-          <>
-            <Button type="button" onClick={onNewPractice}>
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              再来一组
-            </Button>
-            <Button type="button" variant="secondary" onClick={onExit}>
-              {exitLabel}
-            </Button>
-          </>
-        }
-      />
+  const answered = counts.correct + counts.wrong;
+  const report = knowledge.data;
+  const chapter = report?.chapter;
 
-      <LearnerSurface>
-        <LearnerSection>
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          <ProgressRing
-            value={accuracy}
-            size={104}
-            strokeWidth={7}
-            ariaLabel={`本组正确率 ${Math.round(accuracy)}%`}
-          >
-            <span className="text-[22px] font-medium tabular-nums tracking-[-0.02em] text-foreground">
-              {Math.round(accuracy)}%
-            </span>
-          </ProgressRing>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-foreground">
-              {accuracy >= 80
-                ? "状态不错，继续保持"
-                : accuracy >= 60
-                  ? "基础还可以，重点看错题"
-                  : "先弄懂错题，再练一组"}
-            </p>
-            <dl className="mt-3 grid max-w-md grid-cols-3 divide-x divide-border/60 text-center">
-              {[
-                { label: "答对", value: counts.correct, tone: "text-success" },
-                { label: "答错", value: counts.wrong, tone: "text-destructive" },
-                { label: "跳过", value: counts.skipped, tone: "text-muted-foreground" },
-              ].map((item, index) => (
-                <div key={item.label} className={index === 0 ? "pr-2" : "px-2"}>
-                  <dd className={`text-[22px] font-medium leading-7 tabular-nums ${item.tone}`}>
-                    {item.value}
-                  </dd>
-                  <dt className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{item.label}</dt>
-                </div>
+  return (
+    <div data-practice-result className={`${common.workspace} ${styles.result}`}>
+      <header className={styles.heading}>
+        <div>
+          <h1>练习结果</h1>
+          <p>{result.subjectName || "练习"} · 共 {rows.length} 题 · 用时 {formatDuration(result.durationSec)}</p>
+        </div>
+        <div className={styles.actions}>
+          <Button variant="ghost" onClick={onExit}>{exitLabel}</Button>
+          <Button onClick={onNewPractice}><RotateCcw size={16} aria-hidden="true" />再来一组</Button>
+        </div>
+      </header>
+      <div className={styles.report}>
+        <aside className={styles.summary}>
+          <h2>作答正确率</h2>
+          <div className={styles.score}>
+            <strong>{answered ? Math.round(accuracy) + "%" : "—"}</strong>
+            <span>{answered ? `已作答 ${answered} 题` : "本组未作答"}</span>
+          </div>
+          <div className={styles.breakdown} aria-hidden="true">
+            {rows.map((row) => <span key={row.question.id} data-status={row.status} />)}
+          </div>
+          <dl className={styles.totals}>
+            <div><dt>答对</dt><dd>{counts.correct}</dd></div>
+            <div><dt>答错</dt><dd>{counts.wrong}</dd></div>
+            <div><dt>跳过</dt><dd>{counts.skipped}</dd></div>
+          </dl>
+          <div className={styles.links}>
+            {wrongQuestionIds.length > 0 && (
+              <Link href={buildPracticeHref({
+                subjectId: result.subjectId,
+                mode: "random",
+                count: wrongQuestionIds.length,
+                questionIds: wrongQuestionIds,
+                autostart: true,
+                returnTo: "/practice",
+              })}>
+                错题重练（{wrongQuestionIds.length}）<ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            )}
+            <Link href="/mistakes">查看错题本</Link>
+          </div>
+          {report && report.status !== "unavailable" && (
+            <section className={styles.knowledge}>
+              <h2>知识点变化</h2>
+              {report.status === "processing" ? (
+                <p role="status">{pollCount >= 3 && !knowledge.isFetching ? "知识点仍在汇总中" : "正在汇总知识点…"}</p>
+              ) : (
+                <>
+                  {chapter && (
+                    <p>{chapter.root_name} · 掌握度 {chapter.mastery_before ?? "—"} → {chapter.mastery_after ?? "—"}
+                      {chapter.mastery_delta != null && `（${chapter.mastery_delta >= 0 ? "+" : ""}${chapter.mastery_delta.toFixed(1)}）`}
+                    </p>
+                  )}
+                  {!report.points.length ? <p>本组暂无可统计的知识点</p> : (
+                    <ul>
+                      {report.points.slice(0, 8).map((point) => (
+                        <li key={point.knowledge_point_id}>
+                          <span>{point.name}</span>
+                          <span>{point.mastery_before ?? "—"} → {point.mastery_after ?? "—"}
+                            {point.mastery_delta != null && (
+                              <span className={point.mastery_delta >= 0 ? "ml-2 text-success" : "ml-2 text-destructive"}>
+                                {point.mastery_delta >= 0 ? "+" : ""}{point.mastery_delta.toFixed(1)}
+                              </span>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+        </aside>
+        <section className={styles.review}>
+          <div className={styles.reviewHeading}>
+            <h2>逐题解析</h2>
+            <div className={styles.filters} role="group" aria-label="筛选解析">
+              {FILTERS.map((item) => (
+                <button key={item.value} type="button" aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}>
+                  {item.label} {item.value === "all" ? rows.length : counts[item.value]}
+                </button>
               ))}
-            </dl>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {wrongQuestionIds.length > 0 ? (
-                <LearnerLinkButton
-                  href={buildPracticeHref({
-                    subjectId: result.subjectId,
-                    mode: "random",
-                    count: wrongQuestionIds.length,
-                    questionIds: wrongQuestionIds,
-                    autostart: true,
-                    returnTo: "/practice",
-                  })}
-                  variant="secondary"
-                  size="sm"
-                >
-                  错题重练（{wrongQuestionIds.length}）
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </LearnerLinkButton>
-              ) : null}
-              <LearnerLinkButton href="/mistakes" variant="ghost" size="sm">
-                查看错题本
-              </LearnerLinkButton>
             </div>
           </div>
-          </div>
-        </LearnerSection>
-
-        {knowledge.data && knowledge.data.status !== "unavailable" ? (
-          <LearnerSection
-            title="知识点变化"
-            description="本组作答对知识点掌握度的影响"
-            className="border-t border-border/60"
-          >
-          {knowledge.data.status === "processing" ? (
-            <p className="text-xs text-muted-foreground">
-              正在汇总本组知识点影响…（最多重试 3 次）
-            </p>
+          {filteredRows.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">当前筛选下没有题目</p>
           ) : (
-            <>
-              {knowledge.data.chapter ? (
-                <p className="text-xs leading-5 text-muted-foreground">
-                  {knowledge.data.chapter.root_name}：掌握度{" "}
-                  <strong className="font-medium tabular-nums text-foreground">
-                    {knowledge.data.chapter.mastery_before ?? "—"} → {knowledge.data.chapter.mastery_after ?? "—"}
-                  </strong>
-                  {knowledge.data.chapter.mastery_delta != null
-                    ? `（${knowledge.data.chapter.mastery_delta >= 0 ? "+" : ""}${knowledge.data.chapter.mastery_delta.toFixed(1)}）`
-                    : ""}
-                </p>
-              ) : null}
-              {knowledge.data.points.length === 0 ? (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  本组题目暂未关联可统计的知识点。
-                </p>
-              ) : (
-                <ul className="mt-2 divide-y divide-border/60">
-                  {knowledge.data.points.slice(0, 8).map((point) => (
-                    <li
-                      key={point.knowledge_point_id}
-                      className="flex items-center justify-between gap-3 py-2 text-xs"
-                    >
-                      <span className="min-w-0 truncate text-foreground">{point.name}</span>
-                      <span className="shrink-0 tabular-nums text-muted-foreground">
-                        {point.mastery_before ?? "—"} → {point.mastery_after ?? "—"}
-                        {point.mastery_delta != null ? (
-                          <span
-                            className={
-                              point.mastery_delta >= 0
-                                ? "ml-1 text-success"
-                                : "ml-1 text-destructive"
-                            }
-                          >
-                            {point.mastery_delta >= 0 ? "+" : ""}
-                            {point.mastery_delta.toFixed(1)}
-                          </span>
-                        ) : null}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
+            <ul className="divide-y divide-border">
+              {filteredRows.map((row) => <ResultRow key={row.question.id} row={row} />)}
+            </ul>
           )}
-          </LearnerSection>
-        ) : null}
-
-        <LearnerSection className="border-t border-border/60">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">逐题解析</h2>
-          <LearnerSegmented
-            ariaLabel="筛选解析"
-            value={filter}
-            onChange={(value) => setFilter(value)}
-            items={FILTERS.map((item) => ({
-              value: item.value,
-              label: `${item.label} ${item.value === "all" ? rows.length : counts[item.value]}`,
-            }))}
-          />
-        </div>
-        {filteredRows.length === 0 ? (
-          <p className="py-8 text-center text-xs text-muted-foreground">
-            当前筛选下没有题目。
-          </p>
-        ) : (
-          <ul className="mt-3 divide-y divide-border/60">
-            {filteredRows.map((row) => (
-              <ResultRow key={row.question.id} row={row} />
-            ))}
-          </ul>
-        )}
-        </LearnerSection>
-      </LearnerSurface>
+        </section>
+      </div>
     </div>
   );
 }

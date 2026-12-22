@@ -17,6 +17,7 @@ import {
   initialPracticeState,
   loadPracticeDraft,
   parsePracticeLaunchParams,
+  practiceModeLabel,
   practiceReducer,
   resolvePracticeSetup,
   savePracticeDraft,
@@ -29,19 +30,10 @@ import { PracticeSetup } from "./practice-setup";
 import { PracticeSessionView } from "./practice-session";
 import { PracticeResultView } from "./practice-result";
 
-function PracticeSkeleton() {
+export function PracticeSkeleton() {
   return (
-    <div className="space-y-5" aria-hidden="true">
-      <div className="border-b border-border pb-5">
-        <div className="h-3 w-16 animate-pulse rounded bg-muted" />
-        <div className="mt-3 h-8 w-64 animate-pulse rounded bg-muted" />
-        <div className="mt-3 h-4 w-full max-w-xl animate-pulse rounded bg-muted" />
-      </div>
-      <div className="h-40 animate-pulse rounded-[18px] bg-muted motion-reduce:animate-none" />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="h-28 animate-pulse rounded-[18px] bg-muted motion-reduce:animate-none" />
-        <div className="h-28 animate-pulse rounded-[18px] bg-muted motion-reduce:animate-none" />
-      </div>
+    <div role="status" className="grid min-h-[60dvh] place-items-center text-sm text-muted-foreground">
+      正在准备练习…
     </div>
   );
 }
@@ -97,7 +89,8 @@ export function PracticeWorkspace() {
         dispatch({
           type: "LOADED",
           response,
-          config: batchConfig,
+          // Keep the selected mode for the paper and draft. Submission uses the server’s session.mode.
+          config: { ...batchConfig, mode: effectiveConfig.mode },
           startedAtMs: Date.now(),
         });
         setResumeDraft(null);
@@ -321,6 +314,7 @@ export function PracticeWorkspace() {
     return (
       <PracticeSessionView
         session={state.session}
+        modeLabel={practiceModeLabel(state.config?.mode ?? state.session.mode, state.config?.questionIds)}
         submitting={state.phase === "submitting"}
         error={state.error}
         onAnswer={answerQuestion}

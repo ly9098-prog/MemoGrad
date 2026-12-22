@@ -493,6 +493,7 @@ describe("practice helpers", () => {
 
   it("labels every practice mode consistently", () => {
     expect(practiceModeLabel("random")).toBe("随机挑战");
+    expect(practiceModeLabel("random", [42])).toBe("错题重练");
     expect(practiceModeLabel("sequential")).toBe("顺序推进");
     expect(practiceModeLabel("smart")).toBe("智能推荐");
     expect(practiceModeLabel("similar")).toBe("相似题");
