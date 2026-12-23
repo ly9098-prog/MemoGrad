@@ -1,13 +1,13 @@
+const { buildDistributionPatch } = require('./stats-view-patch')
+
 function createDistributionCommitController(options) {
   return {
     commit(rawSubjects, animate) {
       const subjects = Array.isArray(rawSubjects) ? rawSubjects.slice() : []
       options.setRawSubjects(subjects)
       options.resetPieCache()
-      const subjectItems = options.buildSubjectItems(subjects)
       options.setData({
-        subjects: subjectItems,
-        distributionHasData: options.hasDistributionData(subjectItems),
+        ...buildDistributionPatch(options, subjects),
         pieLoading: false,
         selectedSubjectDetail: null,
         _selectedSubject: null,

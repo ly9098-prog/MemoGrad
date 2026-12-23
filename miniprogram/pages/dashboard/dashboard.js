@@ -1,5 +1,6 @@
 const digitRevealGate = require('../../utils/digit-reveal-gate')
 const api = require('../../utils/api')
+const studyReads = require('../../utils/api-read-cache')
 const model = require('./dashboard.model')
 const charts = require('./dashboard.charts')
 const { getChinaDate, parseServerUtc } = require('../../utils/china-time')
@@ -7,10 +8,12 @@ const storage = require('../../utils/storage')
 const { studyStrategy } = storage
 const numberReveal = require('../../utils/number-reveal')
 const { getExamCountdownSnapshot } = require('../../utils/exam-countdown')
+const { getNavigationMetrics } = require('../../utils/navigation')
 
 const DASHBOARD_AI_HTTP_TIMEOUT_MS = 55000
 const DASHBOARD_AI_SUCCESS_COOLDOWN_MS = 60000
 const DASHBOARD_AI_FALLBACK_COOLDOWN_MS = 15000
+const calendarWeeks = new WeakMap()
 
 function clampPct(value) {
   return Math.max(0, Math.min(100, Math.round(Number(value) || 0)))
@@ -26,6 +29,13 @@ function normalizeSubjectAnalysis(raw) {
 
 function choiceBudgetItemsFromSubjects(subjects) {
   return subjects && Array.isArray(subjects.items) ? subjects.items : []
+}
+
+// The two daily series are canvas inputs. Only the summary is bound in WXML.
+function trendSummary(trend) {
+  if (!trend) return null
+  const { points, previousPoints, ...summary } = trend
+  return summary
 }
 
 function buildChoiceBudgetWithFallback(subjects, fallbackStats) {
@@ -52,22 +62,17 @@ const buildSpeedMetrics = (speed) => {
   const wrongSec = speed ? Number(speed.avgTimeWrongSec || 0) : 0
   const hasSpeedData = correctSec > 0 && wrongSec > 0
   const speedMax = Math.max(correctSec, wrongSec, 1)
-  const ratio = correctSec > 0 ? wrongSec / correctSec : 0
-  const speedRatioText = ratio > 0 ? `错题耗时 ${ratio.toFixed(1)}×` : '数据积累中'
   const speedDiff = Math.abs(wrongSec - correctSec)
-  const speedDiffText = hasSpeedData
-    ? `${wrongSec >= correctSec ? '错题平均多用' : '正确题平均多用'} ${speedDiff.toFixed(1)} 秒`
-    : '数据积累中'
-  const positionFor = (seconds) => Math.round((8 + (seconds / speedMax) * 84) * 10) / 10
-  const correctPositionPct = hasSpeedData ? positionFor(correctSec) : 8
-  const wrongPositionPct = hasSpeedData ? positionFor(wrongSec) : 92
-  const linkLeftPct = Math.min(correctPositionPct, wrongPositionPct)
-  const linkWidthPct = Math.max(0, Math.abs(wrongPositionPct - correctPositionPct))
-  const speedConclusion = speed ? speed.conclusion : '完成更多练习后，将显示正确题与错题的耗时差异。'
+  const slower = wrongSec > correctSec ? '答错' : '答对'
   return {
-    correctSec, wrongSec, hasSpeedData, speedMax,
-    correctPositionPct, wrongPositionPct, linkLeftPct, linkWidthPct,
-    speedDiffText, speedRatioText, speedConclusion,
+    correctSec: Math.round(correctSec * 10) / 10,
+    wrongSec: Math.round(wrongSec * 10) / 10,
+    hasSpeedData,
+    correctWidth: clampPct(correctSec / speedMax * 100),
+    wrongWidth: clampPct(wrongSec / speedMax * 100),
+    speedRatioText: hasSpeedData ? `答错耗时是答对的 ${(wrongSec / correctSec).toFixed(1)} 倍` : '',
+    speedDiffText: speedDiff < 0.05 ? '两者平均用时相同' : `${slower}时平均多用 ${speedDiff.toFixed(1)} 秒`,
+    speedConclusion: hasSpeedData ? speed.conclusion : '积累答对和答错的用时记录后，可查看耗时对比。',
   }
 }
 
@@ -76,88 +81,46 @@ function buildMemoryCompare(reviewRisk, speed) {
   const stuck = reviewRisk ? (reviewRisk.stuckQuestions || 0) : 0
   const pseudo = reviewRisk ? (reviewRisk.pseudoMasteredCount || 0) : 0
   const riskTotal = highForget + stuck + pseudo
-  const riskWidthPct = clampPct(riskTotal <= 0 ? 0 : Math.min(100, riskTotal * 8))
   const riskEntries = [
     { key: 'stuck', value: stuck, priority: 3 },
     { key: 'highForget', value: highForget, priority: 2 },
     { key: 'pseudo', value: pseudo, priority: 1 },
   ].sort((a, b) => b.value - a.value || b.priority - a.priority)
   const primaryRisk = riskEntries[0].value > 0 ? riskEntries[0].key : 'none'
-  const allTopics = reviewRisk && reviewRisk.topTopics ? reviewRisk.topTopics : []
-  const topTopics = allTopics.slice(0, 3)
-  const remainingTopicCount = Math.max(0, allTopics.length - topTopics.length)
-  const sm = buildSpeedMetrics(speed)
-  let riskLabel = '风险较低'
-  let riskTone = 'green'
-  if (stuck >= 8 || riskTotal >= 12) {
-    riskLabel = '需要优先处理'
-    riskTone = 'orange'
-  } else if (riskTotal > 0) {
-    riskLabel = '建议持续复盘'
-    riskTone = 'blue'
-  }
+  let riskLabel = reviewRisk ? '风险较低' : '暂无复习记录'
+  if (stuck >= 8 || riskTotal >= 12) riskLabel = '需要优先处理'
+  else if (riskTotal > 0) riskLabel = '建议持续复盘'
   return {
-    highForget, stuck, pseudo, riskTotal, riskWidthPct, riskLabel, riskTone, primaryRisk,
-    topTopics, remainingTopicCount,
-    correctSec: sm.correctSec ? Math.round(sm.correctSec * 10) / 10 : 0,
-    wrongSec: sm.wrongSec ? Math.round(sm.wrongSec * 10) / 10 : 0,
-    hasSpeedData: sm.hasSpeedData, correctPositionPct: sm.correctPositionPct, wrongPositionPct: sm.wrongPositionPct,
-    linkLeftPct: sm.linkLeftPct, linkWidthPct: sm.linkWidthPct,
-    speedDiffText: sm.speedDiffText, speedRatioText: sm.speedRatioText, speedConclusion: sm.speedConclusion,
+    highForget, stuck, pseudo, primaryRisk, riskLabel,
+    topTopics: reviewRisk ? reviewRisk.topTopics : [],
+    ...buildSpeedMetrics(speed),
   }
 }
 
-const diag = (tone, levelLabel, title, desc, evidence) => ({ tone, levelLabel, title, desc, evidence })
-
-function buildDiagnosis(source, memoryCompare) {
-  const { hero, trend, yearly, insights, subjects } = source
+function buildDiagnosis({ hero, trend, insights, subjects }, memoryCompare) {
   const repeatWrong = insights && insights.repeatWrong
   const consistency = insights && insights.weeklyConsistency
-  const weakest = subjects && subjects.itemsByWeak && subjects.itemsByWeak[0]
-  const { stuck, highForget } = memoryCompare
+  const weakest = subjects && subjects.focusItem
   if (repeatWrong && repeatWrong.repeatRatePct >= 40) {
-    return diag('orange', '优先级高', '重复错题正在拖慢整体提升',
-      '先处理反复答错的题目，再进入新题练习，能够更快降低无效重复。',
-      [
-        { label: '错题复发率', value: `${repeatWrong.repeatRatePct}%`, tone: 'orange' },
-        { label: '反复错题', value: `${repeatWrong.repeatWrongCount || 0}道`, tone: '' },
-        { label: '待复习', value: `${hero.dueReviewCount || 0}道`, tone: 'blue' },
-      ])
+    return { title: '重做反复答错的题', action: 'wrong' }
   }
-  if (stuck >= 5) {
-    return diag('orange', '需要巩固', '长期未掌握内容需要集中突破',
-      '当前主要问题不是练习数量，而是部分知识点长期停留在低掌握状态。',
-      [
-        { label: '长期未掌握', value: `${stuck}`, tone: 'orange' },
-        { label: '高频遗忘', value: `${highForget}`, tone: '' },
-        { label: '错题掌握率', value: `${source.masteryRatePct || 0}%`, tone: 'blue' },
-      ])
+  if (memoryCompare.stuck >= 5) {
+    return { title: '复习长期未掌握的错题', action: 'wrong' }
   }
   if (weakest && weakest.accuracyPct < 50) {
-    return diag('blue', '重点关注', `${weakest.label}是当前最明显的短板`,
-      `该科目正确率为 ${weakest.accuracyPct}%，建议围绕高频错题进行小范围专项练习。`,
-      [
-        { label: '当前正确率', value: `${weakest.accuracyPct}%`, tone: 'orange' },
-        { label: '累计错题', value: `${weakest.wrongCount || 0}道`, tone: '' },
-        { label: '练习题量', value: `${weakest.totalQuestions || 0}题`, tone: 'blue' },
-      ])
+    return { title: `复习${weakest.shortName}错题`, action: 'subject' }
   }
-  if (consistency && consistency.activeDays <= 2) {
-    return diag('blue', '节奏提醒', '学习节奏仍不够连续',
-      '正确率之外，更稳定的活跃天数会让复习计划和薄弱点判断更加可靠。',
-      [
-        { label: '活跃天数', value: `${consistency.activeDays}/${consistency.days}`, tone: 'orange' },
-        { label: '本期做题', value: `${trend.totalQuestions || 0}题`, tone: '' },
-        { label: '平均正确率', value: `${trend.avgAccuracyPct || 0}%`, tone: 'blue' },
-      ])
+  if (trend && trend.totalQuestions && consistency && consistency.activeDays <= 2) {
+    return { title: '今天先练一组', action: 'practice' }
   }
-  return diag('green', '状态稳定', '当前学习节奏基本稳定',
-    '继续保持练习频率，并优先处理到期复习与当前排名最低的知识点。',
-    [
-      { label: '平均正确率', value: `${trend.avgAccuracyPct || 0}%`, tone: 'green' },
-      { label: '活跃天数', value: `${trend.activeDays || 0}天`, tone: '' },
-      { label: '今年学习', value: `${yearly ? yearly.activeDays : 0}天`, tone: 'blue' },
-    ])
+  if (hero && hero.dueReviewCount) {
+    return { title: `复习到期的 ${hero.dueReviewCount} 道题`, action: 'review' }
+  }
+  if (!trend || !trend.totalQuestions) return null
+  if (weakest && weakest.wrongCount) {
+    return { title: `复习${weakest.shortName}错题`, action: 'subject' }
+  }
+  return { title: '继续练习', action: 'practice' }
 }
 
 function buildDeepAnalysisState(source) {
@@ -183,10 +146,11 @@ Page({
     a1: null,
     selectedCause: 'all',
     showBudgetPanel: false,
+    showEstimateDetails: false,
+    scoreTicks: Array.from({ length: 26 }, (_, index) => index * 4),
+    visibleChart: 0,
     _animConsecutiveDays: 0,
     _animConsecutiveSegments: [],
-    _animAccuracy: 0,
-    _animAccuracySegments: [],
     _animTodayQuestions: 0,
     _animTodayQuestionsSegments: [],
     trend: null,
@@ -197,41 +161,16 @@ Page({
     growth: null,
     yearly: null,
 
-    // Mastery rate (feeds the deep-diagnosis evidence)
-    masteryRatePct: 0,
-
     // UI state
     trendDays: 7,
     _activeTabDays: 7,
     trendLoading: false,
     trendMetric: 'accuracy',
-    showYearlyHeatmap: false,
-    showDeepAnalysis: false,
-    analysisActiveTab: 'subjects',
+    analysisOpen: { subjects: false, memory: false, ai: false },
     deepDiagnosis: null,
-    memoryCompare: {
-      highForget: 0,
-      stuck: 0,
-      pseudo: 0,
-      riskWidthPct: 0,
-      riskLabel: '数据积累中',
-      riskTone: '',
-      primaryRisk: 'none',
-      topTopics: [],
-      remainingTopicCount: 0,
-      correctSec: 0,
-      wrongSec: 0,
-      hasSpeedData: false,
-      correctPositionPct: 8,
-      wrongPositionPct: 92,
-      linkLeftPct: 8,
-      linkWidthPct: 84,
-      speedDiffText: '数据积累中',
-      speedRatioText: '数据积累中',
-      speedConclusion: '完成更多练习后显示效率比较。',
-    },
+    memoryCompare: buildMemoryCompare(null, null),
     yearlyLoading: false,
-    yearlyError: null,
+    yearlyError: false,
     yearlyHeatmapWeeks: [],
 
     // LLM analysis
@@ -239,6 +178,7 @@ Page({
     llmAnalysisLoading: false,
     llmAnalysisError: null,
     llmAnalysisGeneratedAt: null,
+    llmAnalysisDays: null,
 
     _hasData: false,
 
@@ -252,7 +192,9 @@ Page({
   _dashboardSeq: 0,
   _trendSeq: 0,
   _yearlySeq: 0,
-  _trendTimer: null,
+  _trendDrawSeq: 0,
+  _trendHistory: null,
+  _estimate: null,
   _lastLoadAt: 0,
   _loadPromise: null,
   _chartsCancelled: false,
@@ -260,7 +202,6 @@ Page({
   _insightSeq: 0,
   _errorDiagnosisSeq: 0,
   _insightRetryTimer: null,
-  _insightKickoffTimer: null,
   _insights: null,
   _errorDiagnosisStats: null,
 
@@ -281,14 +222,11 @@ Page({
     return goalOptions.indexOf(stored) >= 0 ? stored : 30
   },
 
-  // 汇总 A1 报告视图模型：双环、指标带、错因矩阵、薄弱 Top3、408 折算。
   // 任一数据源异步更新后都可以重算，保证视图始终与最新数据一致。
-  _assembleA1(hero, trend, subjects, insights, errorStats) {
+  _assembleA1(hero, subjects, insights, errorStats) {
     if (!hero) return null
     const dailyGoal = model.buildDailyGoal(hero, this._todayGoalTotal)
-    const conversion = model.buildSubjectConversion(subjects)
-    const rings = model.buildRings(hero, conversion, dailyGoal)
-    const band = model.buildHeroBand(trend, hero, hero.todayDurationText)
+    const conversion = model.buildSubjectConversion(subjects, this._estimate)
     const weak = model.buildWeakTop3(insights, subjects)
     const matrix = model.buildCauseMatrix(errorStats)
     return {
@@ -296,8 +234,6 @@ Page({
       examLabel: this._examLabel || '考研倒计时',
       dailyGoal,
       conversion,
-      rings,
-      band,
       weak,
       matrix,
     }
@@ -313,6 +249,12 @@ Page({
 
   onShow() {
     if (this._guestMode) return
+    const session = storage.currentSessionGeneration()
+    if (this._session !== undefined && this._session !== session) {
+      wx.reLaunch({ url: '/pages/home/home' })
+      return
+    }
+    this._session = session
     this._alive = true
     this._visible = true
     digitRevealGate.resume(this)
@@ -325,6 +267,10 @@ Page({
       return
     }
 
+    if (this._chartsCancelled) {
+      this._chartsCancelled = false
+      this._scheduleTrendDraw()
+    }
     if (forceRefresh) {
       this.loadDashboard({ mode: 'silent' })
       return
@@ -332,12 +278,10 @@ Page({
 
     var now = Date.now()
     // 30s debounce: avoid rapid background refreshes
-    if (now - this._lastLoadAt < 30000) {
-      // Redraw charts if they were cancelled by hide
-      if (this._chartsCancelled) {
-        this._chartsCancelled = false
-        this._redrawAllCharts()
-      }
+    if (now - this._lastLoadAt < 30000 && this._reportReads === studyReads.current()) {
+      if (!this._insights) this.loadInsights()
+      if (!this._errorDiagnosisStats) this.loadErrorDiagnosisStats()
+      this._loadYearlyHeatmap()
       return
     }
 
@@ -356,10 +300,7 @@ Page({
     this._loadPromise = null  // 页面隐藏后使当前加载失效，允许下一次 onShow 发起新请求
     clearTimeout(this._insightRetryTimer)
     this._insightRetryTimer = null
-    clearTimeout(this._insightKickoffTimer)
-    this._insightKickoffTimer = null
-    clearTimeout(this._trendTimer)
-    this._trendTimer = null
+    this._trendDrawSeq++
     numberReveal.finish(this)
     // Requests invalidated above will intentionally skip their completion
     // handlers, so clear transient loading flags here to avoid a stuck spinner
@@ -384,10 +325,7 @@ Page({
     this._loadPromise = null
     clearTimeout(this._insightRetryTimer)
     this._insightRetryTimer = null
-    clearTimeout(this._insightKickoffTimer)
-    this._insightKickoffTimer = null
-    clearTimeout(this._trendTimer)
-    this._trendTimer = null
+    this._trendDrawSeq++
     numberReveal.clear(this)
   },
 
@@ -413,14 +351,19 @@ Page({
     if (this._loadPromise) return this._loadPromise
     const hasExistingData = this.data.pageReady && this.data.hero
     const seq = ++this._dashboardSeq
-    if (mode === 'initial' && !hasExistingData) {
+    if (mode === 'initial' && !hasExistingData && !this.data.initialLoading) {
       this.setData({ initialLoading: true, error: null })
     } else if (mode === 'background') {
       this.setData({ backgroundRefreshing: true })
     }
     // silent: no visual change
+    if (mode === 'refresh' || mode === 'silent') studyReads.invalidate()
     const loadPromise = this._runDashboardLoad(seq, mode, hasExistingData)
     this._loadPromise = loadPromise
+    // Start independent reads immediately. Commit enrichments only once the
+    // matching overview is ready, even when the auxiliary responses win.
+    this.loadErrorDiagnosisStats(loadPromise)
+    this.loadInsights(0, null, loadPromise)
     try {
       return await loadPromise
     } finally {
@@ -432,18 +375,20 @@ Page({
 
   async _runDashboardLoad(seq, mode, hasExistingData) {
     try {
-      const res = await api.get('/stats/dashboard-v2', {
-        trend_days: this.data.trendDays,
+      const reads = studyReads.current()
+      const res = await studyReads.get(api, '/stats/dashboard-v2', {
+        // One 90-day series and its previous period cover all three filters.
+        trend_days: 90,
         include_yearly_summary: true,
         include_growth: true,
+        include_adaptive: false,
         include_subjects: true,
-      })
-      if (!this._alive || !this._visible || seq !== this._dashboardSeq) return null
-      const choiceSubjectStats = await this._fetchLegacySubjectStats(res, seq)
-      if (choiceSubjectStats === null) return null
+      }, reads)
+      if (!this._alive || !this._visible || seq !== this._dashboardSeq || !this._sameSession()) return null
+      this._reportReads = reads
       this._lastLoadAt = Date.now()
-      this._processDashboard(res, mode, choiceSubjectStats)
-      this.loadErrorDiagnosisStats()
+      this._processDashboard(res, mode)
+      this._fetchLegacySubjectStats(res, seq)
       return res
     } catch (e) {
       console.error('[dashboard] load failed', e)
@@ -459,11 +404,14 @@ Page({
     }
   },
 
+  _sameSession() {
+    return this._session === undefined || this._session === storage.currentSessionGeneration()
+  },
+
   async _fetchLegacySubjectStats(res, seq) {
     // dashboard-v2 is the primary source. Only an actual contract gap warrants
     // the legacy endpoint; users who have practiced 1-3 subjects must not trigger
     // a compatibility request on every dashboard load.
-    let choiceSubjectStats = []
     const subjectsResponse = res && res.subjects
     const totalQuestions = Math.max(0, Number(res && res.overview && res.overview.total_questions) || 0)
     const hasSubjectContract = Boolean(
@@ -475,25 +423,31 @@ Page({
     if (totalQuestions > 0 && !hasSubjectContract) {
       try {
         const legacyDashboard = await api.get('/stats/dashboard')
-        if (!this._alive || !this._visible || seq !== this._dashboardSeq) return null
-        choiceSubjectStats = legacyDashboard && Array.isArray(legacyDashboard.subject_stats)
-          ? legacyDashboard.subject_stats
-          : []
+        if (!this._alive || !this._visible || seq !== this._dashboardSeq || !this._sameSession()) return
+        const rows = legacyDashboard && legacyDashboard.subject_stats
+        if (!Array.isArray(rows) || !rows.length || choiceBudgetItemsFromSubjects(this.data.subjects).length) return
+        const subjects = model.buildSubjects({ items: rows })
+        this.setData({
+          subjects,
+          choiceLossBudget: buildChoiceBudgetWithFallback(subjects, rows),
+          a1: this._assembleA1(this.data.hero, subjects, this._insights, this._errorDiagnosisStats),
+          ...buildDeepAnalysisState({ ...this.data, subjects, insights: this._insights }),
+        })
       } catch (fallbackError) {
         console.warn('[dashboard] choice loss budget fallback unavailable', fallbackError)
       }
     }
-    return choiceSubjectStats
   },
 
-  async loadErrorDiagnosisStats() {
+  async loadErrorDiagnosisStats(overviewReady) {
     if (!this._alive || !this._visible) return
     const seq = ++this._errorDiagnosisSeq
     try {
-      const raw = await api.get('/wrong-questions/diagnosis/stats', {
+      const raw = await studyReads.get(api, '/wrong-questions/diagnosis/stats', {
         window_days: this.data.trendDays || 7,
       })
-      if (!this._alive || !this._visible || seq !== this._errorDiagnosisSeq) return
+      if (overviewReady && !await overviewReady) return
+      if (!this._alive || !this._visible || seq !== this._errorDiagnosisSeq || !this._sameSession()) return
       this.setData(this._buildErrorDiagnosisPayload(raw))
     } catch (e) {
       if (!this._alive || !this._visible || seq !== this._errorDiagnosisSeq) return
@@ -503,12 +457,10 @@ Page({
 
   _buildErrorDiagnosisPayload(raw) {
     this._errorDiagnosisStats = raw
-    return {
-      a1: this._assembleA1(this.data.hero, this.data.trend, this.data.subjects, this._insights, raw),
-    }
+    return { 'a1.matrix': model.buildCauseMatrix(raw) }
   },
 
-  async loadInsights(retryCount = 0, requestSeq = null) {
+  async loadInsights(retryCount = 0, requestSeq = null, overviewReady = null) {
     if (!this._alive || !this._visible) return
     let seq = requestSeq
     if (retryCount === 0 || seq == null) {
@@ -517,14 +469,16 @@ Page({
       seq = ++this._insightSeq
     }
     try {
-      const res = await api.get('/stats/dashboard-insights', {
+      const res = await studyReads.get(api, '/stats/dashboard-insights', {
         days: this.data.trendDays,
         include_subjects: true,
         include_topics: true,
       })
-      if (!this._alive || !this._visible || seq !== this._insightSeq) return
+      if (overviewReady && !await overviewReady) return
+      if (!this._alive || !this._visible || seq !== this._insightSeq || !this._sameSession()) return
       this._applyInsights(res)
     } catch (e) {
+      if (overviewReady && !await overviewReady) return
       console.error('[dashboard] insights load failed', e)
       if (!this._alive || !this._visible || seq !== this._insightSeq) return
       this._retryInsights(retryCount, seq)
@@ -602,36 +556,42 @@ Page({
       trend: this.data.trend,
       subjects: nextSubjects,
       reviewRisk: this.data.reviewRisk,
-      growth: this.data.growth,
-      yearly: this.data.yearly,
-      masteryRatePct: this.data.masteryRatePct,
       insights,
     })
     this.setData({
       subjects: nextSubjects,
       choiceLossBudget: nextChoiceLossBudget,
-      a1: this._assembleA1(this.data.hero, this.data.trend, nextSubjects, insights, this._errorDiagnosisStats),
+      'a1.weak': model.buildWeakTop3(insights, nextSubjects),
+      'a1.conversion': model.buildSubjectConversion(nextSubjects, this._estimate),
       ...deepState,
     })
   },
 
-  _redrawAllCharts() {
-    if (!this._alive || !this._visible) return
-    const tr = this.data.trend
-    if (tr && tr.points && tr.points.length) {
-      charts.drawTrendChart('trend-chart', this, tr.points, { metric: this.data.trendMetric, previousPoints: tr.previousPoints })
-    }
+  onResize() {
+    this._scheduleTrendDraw()
+  },
+
+  _scheduleTrendDraw() {
+    const seq = ++this._trendDrawSeq
+    const { trendMetric, trendDays, visibleChart } = this.data
+    const trend = this._chartTrend
+    if (!this._alive || !this._visible || !trend || !trend.totalQuestions) return
+    const next = 1 - visibleChart
+    const isCurrent = () => this._visible && this._alive && seq === this._trendDrawSeq
+      && trendDays === this.data.trendDays && trendMetric === this.data.trendMetric
+    // Draw offscreen. Swap only after WeChat has committed the new canvas.
+    charts.drawTrendChart('trend-chart-' + next, this, trend.points, {
+      metric: trendMetric,
+      previousPoints: trend.previousPoints,
+      questionGroupDays: trend.questionGroupDays,
+      isCurrent,
+      onDrawn: () => {
+        if (isCurrent()) this.setData({ visibleChart: next })
+      },
+    })
   },
 
   _processDashboard(res, mode = 'initial', choiceSubjectStats = []) {
-    // Kick off insights load (non-blocking, after main content renders)
-    if (this._alive && this._visible) {
-      clearTimeout(this._insightKickoffTimer)
-      this._insightKickoffTimer = setTimeout(() => {
-        this._insightKickoffTimer = null
-        if (this._alive && this._visible) this.loadInsights()
-      }, 200)
-    }
     const models = this._buildDashboardModels(res, choiceSubjectStats)
     const canRedrawTrend = this._trendSignatureChanged(models.trend)
     this._commitDashboard(models, mode, canRedrawTrend)
@@ -639,7 +599,13 @@ Page({
 
   _buildDashboardModels(res, choiceSubjectStats) {
     const hero = model.buildHero(res.overview)
-    const trend = model.buildTrends(res.trends)
+    this._estimate = res.exam408_estimate || null
+    const series = res.trends
+    this._trendHistory = series && series.days === 90 && series.points && series.points.length === 90
+      ? (series.previous_points || []).concat(series.points)
+      : null
+    const trend = model.selectTrendWindow(this._trendHistory, this.data.trendDays)
+      || model.buildTrends(series)
     let subjects = model.buildSubjects(normalizeSubjectAnalysis(res.subjects))
     // If dashboard-v2 did not expose subject analysis, keep the dashboard
     // useful by building the same subject view-model from legacy subject_stats.
@@ -650,18 +616,16 @@ Page({
     const reviewRisk = model.buildReviewRisk(res.review_risk)
     const growth = model.buildGrowth(res.growth)
     const yearly = model.buildYearly(res.yearly_summary)
-    const ov = res.overview || {}
-    const masteryRatePct = Math.round((ov.mastery_rate || 0) * 100)
+    this._calendar = res.yearly_summary || null
     const deepState = buildDeepAnalysisState({
-      hero, trend, subjects, choiceLossBudget, reviewRisk, growth, yearly, masteryRatePct,
+      hero, trend, subjects, reviewRisk,
       insights: this._insights,
     })
-    const a1 = this._assembleA1(hero, trend, subjects, this._insights, this._errorDiagnosisStats)
+    const a1 = this._assembleA1(hero, subjects, this._insights, this._errorDiagnosisStats)
     return {
       hero, trend, subjects, choiceLossBudget, reviewRisk, growth, yearly,
       a1,
       hasData: (hero.totalQuestions || 0) > 0,
-      masteryRatePct,
       deepState,
     }
   },
@@ -669,7 +633,7 @@ Page({
   _trendSignature(trend) {
     if (!trend) return ''
     return [trend.points, trend.previousPoints || []]
-      .map(list => list.map(p => p.date + p.questions + p.accuracy).join('|'))
+      .map(list => list.map(p => [p.date, p.questions, p.correct, p.accuracy].join(',')).join('|'))
       .join('::')
   },
 
@@ -684,10 +648,15 @@ Page({
   _commitDashboard(models, mode, canRedrawTrend) {
     const { hero, trend, subjects, choiceLossBudget, reviewRisk, growth, yearly, deepState, a1 } = models
     const sequence = this._dashboardSeq
+    // Invalidate a pending calendar request before committing a newer report.
+    this._yearlySeq++
+    this._chartTrend = trend
     this.setData({
-      hero, trend, subjects, choiceLossBudget, reviewRisk, growth, yearly,
+      yearlyLoading: false,
+      hero, trend: trendSummary(trend), subjects, choiceLossBudget, reviewRisk, growth, yearly,
+      _animTodayQuestions: hero.todayQuestions || 0,
+      _animConsecutiveDays: hero.consecutiveDays || 0,
       a1: a1 || null,
-      masteryRatePct: models.masteryRatePct,
       ...deepState,
       initialLoading: false,
       backgroundRefreshing: false,
@@ -696,182 +665,169 @@ Page({
       _hasData: models.hasData,
     }, () => {
       if (!this._alive || !this._visible || sequence !== this._dashboardSeq) return
+      if (trend && (mode === 'initial' || canRedrawTrend)) this._scheduleTrendDraw()
       this._startNumberReveal(models)
-      this._afterDashboardCommit(models, mode, canRedrawTrend)
+      this._loadYearlyHeatmap()
     })
   },
 
   _startNumberReveal(models) {
     if (!this._alive || !this._visible) return
-    const trend = models.trend
     const hero = models.hero
     numberReveal.start(this, {
       canStart: () => true,
       fields: [
         { name: '_animTodayQuestions', segmentsKey: '_animTodayQuestionsSegments', selector: '._animTodayQuestionsSegments' },
         { name: '_animConsecutiveDays', segmentsKey: '_animConsecutiveSegments', selector: '._animConsecutiveSegments' },
-        { name: '_animAccuracy', kind: 'percent', segmentsKey: '_animAccuracySegments', selector: '._animAccuracySegments' },
       ],
       to: {
         _animTodayQuestions: hero.todayQuestions || 0,
         _animConsecutiveDays: hero.consecutiveDays || 0,
-        _animAccuracy: trend ? trend.avgAccuracyPct : hero.totalAccuracyPct,
       },
       durations: {
         _animTodayQuestions: 600,
         _animConsecutiveDays: 600,
-        _animAccuracy: 500,
       },
     })
-  },
-
-  _revealAccuracy(pct) {
-    if (!this._alive || !this._visible) return
-    numberReveal.start(this, {
-      canStart: () => true,
-      fields: [
-        { name: '_animAccuracy', kind: 'percent', segmentsKey: '_animAccuracySegments', selector: '._animAccuracySegments' },
-      ],
-      to: { _animAccuracy: Math.round(Number(pct) || 0) },
-      durations: { _animAccuracy: 500 },
-    })
-  },
-
-  _afterDashboardCommit(models, mode, canRedrawTrend) {
-    if (!this._alive) return
-    const { trend } = models
-    // The redesigned dashboard uses a single primary chart to keep the page calm and focused.
-    if (trend && canRedrawTrend) {
-      this._trendTimer = setTimeout(() => {
-        if (!this._alive || !this._visible) return
-        charts.drawTrendChart('trend-chart', this, trend.points, { metric: this.data.trendMetric, previousPoints: trend.previousPoints })
-      }, 160)
-    }
   },
 
   // ── Trend ──
   onTrendMetric(e) {
     const metric = e.currentTarget.dataset.metric
     if (!metric || metric === this.data.trendMetric) return
-    this.setData({ trendMetric: metric }, () => {
-      const trend = this.data.trend
-      if (!trend || !trend.points || !trend.points.length) return
-      clearTimeout(this._trendTimer)
-      this._trendTimer = setTimeout(() => {
-        if (!this._alive || !this._visible) return
-        charts.drawTrendChart('trend-chart', this, trend.points, {
-          metric,
-          previousPoints: trend.previousPoints,
-        })
-      }, 40)
-    })
+    this.setData({ trendMetric: metric }, () => this._scheduleTrendDraw())
   },
 
   onTrendTab(e) {
     const days = parseInt(e.currentTarget.dataset.days, 10)
-    if (!days || days === this.data._activeTabDays) return
-    // Highlight immediately. Existing chart stays mounted while the latest request wins.
-    // but trend data/meta/chart only update after API responds
-    this.setData({ _activeTabDays: days, trendLoading: true, trendError: null })
+    if (![7, 30, 90].includes(days) || days === this.data._activeTabDays) return
     this._loadTrendData(days)
   },
 
   async _loadTrendData(days) {
     const seq = ++this._trendSeq
     try {
-      const res = await api.get('/stats/dashboard-v2', {
-        trend_days: days,
-        include_yearly_summary: false,
-        include_growth: false,
-      })
-      if (!this._alive || !this._visible || seq !== this._trendSeq) return
-      const trend = model.buildTrends(res.trends)
+      let trend = model.selectTrendWindow(this._trendHistory, days)
+      if (!trend) {
+        this.setData({ _activeTabDays: days, trendLoading: true, trendError: null })
+        const res = await api.get('/stats/dashboard-v2', {
+          trend_days: days,
+          include_yearly_summary: false,
+          include_growth: false,
+          include_adaptive: false,
+        })
+        if (!this._alive || !this._visible || seq !== this._trendSeq) return
+        trend = model.buildTrends(res.trends)
+      }
       this._trendHash = this._trendSignature(trend)
+      this._chartTrend = trend
+      clearTimeout(this._insightRetryTimer)
+      this._errorDiagnosisStats = null
+      this._insights = null
       this.setData({
-        trend,
-        a1: this._assembleA1(this.data.hero, trend, this.data.subjects, this._insights, this._errorDiagnosisStats),
+        trend: trendSummary(trend),
+        'a1.weak': model.buildWeakTop3(null, this.data.subjects),
+        'a1.matrix': model.buildCauseMatrix(null),
+        selectedCause: 'all',
+        ...buildDeepAnalysisState({ ...this.data, trend }),
         trendLoading: false,
         trendError: null,
         trendDays: days,
         _activeTabDays: days,
       }, () => {
-        // The matrix is scoped to the same window as the selected trend period.
-        this.loadErrorDiagnosisStats()
-        if (trend && this._alive) {
-          // The hero band renders number-reveal segments, so a period switch
-          // must re-reveal the new accuracy instead of leaving stale digits.
-          this._revealAccuracy(trend.avgAccuracyPct)
-          // Clear any pending draw timer
-          clearTimeout(this._trendTimer)
-          this._trendTimer = setTimeout(() => {
-            if (!this._alive || !this._visible) return
-            charts.drawTrendChart('trend-chart', this, trend.points, { metric: this.data.trendMetric, previousPoints: trend.previousPoints })
-          }, 80)
-        }
+        if (!this._alive || !this._visible || seq !== this._trendSeq) return
+        this._scheduleTrendDraw()
       })
+      // setData updates this.data synchronously. Invalidate previous requests
+      // immediately, before the view layer finishes committing the new period.
+      this.loadErrorDiagnosisStats()
+      this.loadInsights()
     } catch (e) {
       console.error('[dashboard] trend load failed', e)
       if (!this._alive || !this._visible || seq !== this._trendSeq) return
-      // Keep old trend data visible, show inline error
-      this.setData({ trendLoading: false, _activeTabDays: this.data.trendDays, trendError: '趋势数据加载失败' })
+      this._failedTrendDays = days
+      this.setData({ trendLoading: false, _activeTabDays: this.data.trendDays, trendError: days + ' 天趋势加载失败' })
     }
   },
 
   onRetryTrend() {
-    this.setData({ trendError: null, trendLoading: true })
-    this._loadTrendData(this.data.trendDays)
+    const days = this._failedTrendDays || this.data.trendDays
+    this._loadTrendData(days)
   },
 
-  onToggleDeepAnalysis() {
-    this.setData({ showDeepAnalysis: !this.data.showDeepAnalysis })
+  onToggleAnalysis(e) {
+    const { section } = e.currentTarget.dataset
+    const { analysisOpen } = this.data
+    if (typeof analysisOpen[section] !== 'boolean') return
+    const open = !analysisOpen[section]
+    this.setData({ analysisOpen: { ...analysisOpen, [section]: open } }, () => {
+      if (open) this._revealAnalysis(section)
+    })
   },
 
-  onAnalysisTab(e) {
-    const tab = e.currentTarget.dataset.tab
-    if (!tab || tab === this.data.analysisActiveTab) return
-    this.setData({ analysisActiveTab: tab })
+  // 展开过程中外层还在变高，按内层完整内容计算滚动距离，并保留标题。
+  _revealAnalysis(section) {
+    if (!this._visible || !this.data.analysisOpen[section]) return
+    const query = this.createSelectorQuery()
+    const selector = '#analysis-' + section
+    query.select(selector + ' .analysis-heading').boundingClientRect()
+    query.select(selector + ' .analysis-panel').boundingClientRect()
+    query.selectViewport().scrollOffset()
+    query.exec(([heading, panel, viewport]) => {
+      if (!heading || !panel || !viewport || !this._visible || !this.data.analysisOpen[section]) return
+      const { windowHeight, screenHeight, safeArea } = wx.getWindowInfo()
+      const bottomInset = safeArea ? screenHeight - safeArea.bottom : 0
+      const overflow = panel.bottom + bottomInset + 12 - windowHeight
+      const shift = Math.min(overflow, heading.top - getNavigationMetrics().navHeight)
+      if (shift > 0) {
+        const reduced = wx.getSystemSetting && wx.getSystemSetting().reduceMotion
+        wx.pageScrollTo({ scrollTop: viewport.scrollTop + shift, duration: reduced ? 0 : 300 })
+      }
+    })
   },
 
   // ── Yearly heatmap ──
-  onToggleYearly() {
-    if (this.data.showYearlyHeatmap) {
-      this.setData({ showYearlyHeatmap: false })
-      return
-    }
-    this._loadYearlyHeatmap()
-  },
-
   async _loadYearlyHeatmap() {
-    if (!this._alive || !this._visible || this.data.yearlyLoading) return
-    this.setData({ yearlyLoading: true, yearlyError: null })
+    const { yearly, _hasData, yearlyLoading } = this.data
+    if (!this._alive || !this._visible || !_hasData || !yearly || yearlyLoading) return
+    const today = getChinaDate()
+    const calendar = this._calendar
+    const counts = calendar && calendar.end_date === today && Array.isArray(calendar.daily_questions)
+      && calendar.daily_questions.length === 365 ? calendar.daily_questions : null
+    const key = counts || [today, yearly.activeDays, yearly.totalQuestions, yearly.bestDayText].join(':')
+    if (this._heatmapKey === key && !this.data.yearlyError) return
     const seq = ++this._yearlySeq
+    if (!counts) this.setData({ yearlyLoading: true, yearlyError: false })
     try {
-      const res = await api.get('/stats/trends', { days: 365 })
-      if (!this._alive || !this._visible || seq !== this._yearlySeq) return
-      const weeks = this._buildHeatmapWeeks(res || [])
-      this.setData({ showYearlyHeatmap: true, yearlyLoading: false, yearlyHeatmapWeeks: weeks })
+      const points = !counts && yearly.activeDays ? await studyReads.get(api, '/stats/trends', { days: 365 }) : []
+      if (!this._alive || !this._visible || seq !== this._yearlySeq || !this._sameSession()) return
+      const weeks = this._buildHeatmapWeeks(points, counts)
+      this._heatmapKey = key
+      this.setData({ yearlyLoading: false, yearlyError: false, yearlyHeatmapWeeks: weeks })
     } catch (e) {
-      console.error('[dashboard] yearly heatmap load failed', e)
       if (!this._alive || !this._visible || seq !== this._yearlySeq) return
-      this.setData({ yearlyLoading: false, yearlyError: '热力图加载失败' })
-      wx.showToast({ title: '热力图加载失败', icon: 'none' })
+      console.error('[dashboard] yearly heatmap load failed', e)
+      this.setData({ yearlyLoading: false, yearlyError: true })
     }
   },
 
-  _buildHeatmapWeeks(trends) {
+  _buildHeatmapWeeks(trends, counts) {
+    if (counts && calendarWeeks.has(counts)) return calendarWeeks.get(counts)
     const byDate = {}
     ;(trends || []).forEach(t => { if (t && t.date) byDate[t.date] = t })
     const cells = []
+    const now = Date.now()
     for (let i = 364; i >= 0; i--) {
-      const date = getChinaDate(-i)
+      const date = getChinaDate(-i, now)
       const src = byDate[date] || {}
-      const q = src.questions || 0
-      cells.push({ date, questions: q, shortDate: date.slice(5), heatClass: q === 0 ? '' : q <= 5 ? 'lv1' : q <= 15 ? 'lv2' : q <= 30 ? 'lv3' : 'lv4' })
+      const q = counts ? counts[364 - i] : src.questions || 0
+      cells.push({ date, questions: q, heatClass: q === 0 ? '' : q <= 5 ? 'lv1' : q <= 15 ? 'lv2' : q <= 30 ? 'lv3' : 'lv4' })
     }
     const weeks = []
     for (let i = 0; i < cells.length; i += 7) {
       weeks.push({ key: 'w' + i, days: cells.slice(i, i + 7) })
     }
+    if (counts) calendarWeeks.set(counts, weeks)
     return weeks
   },
 
@@ -899,13 +855,15 @@ Page({
   },
 
   async _doLlmAnalysis() {
+    const days = this.data.trendDays
     try {
       const res = await api.post('/stats/dashboard-llm-analysis', {
-        trend_days: this.data.trendDays,
+        trend_days: days,
       }, { timeout: DASHBOARD_AI_HTTP_TIMEOUT_MS })
       if (!this._alive) return
       this.setData({
         llmAnalysis: res,
+        llmAnalysisDays: days,
         llmAnalysisLoading: false,
         llmAnalysisError: null,
         llmAnalysisGeneratedAt: res.generated_at || new Date().toISOString(),
@@ -945,7 +903,7 @@ Page({
   },
 
   onClearLlmAnalysis() {
-    this.setData({ llmAnalysis: null, llmAnalysisError: null, llmAnalysisGeneratedAt: null })
+    this.setData({ llmAnalysis: null, llmAnalysisError: null, llmAnalysisGeneratedAt: null, llmAnalysisDays: null })
   },
 
   _showAppOptions(opts) {
@@ -979,6 +937,33 @@ Page({
     })
   },
 
+  onToggleEstimate() {
+    this.setData({ showEstimateDetails: !this.data.showEstimateDetails })
+  },
+
+  onEstimateHelp() {
+    const { projected, questions, hasScore } = this.data.a1.conversion
+    const lines = ['累计正确率包含重复作答。']
+    if (projected && questions > 0) {
+      lines.push(`408 预估分只看 ${questions} 道题的首次作答。近期作答的额外权重每 30 天减半。`)
+      lines.push('为减小波动，假设每科多答对、答错各一题，再按考纲分值折算求和。')
+    } else if (!projected) {
+      lines.push('408 预估分按各科累计正确率和考纲分值折算，包含重复作答。')
+    }
+    if (!hasScore) lines.push('四科都练过后显示预估总分。')
+    this.selectComponent('#appDialog').show({
+      title: '分数怎么算？',
+      message: lines.join('\n\n'),
+      scenario: 'info',
+      confirmText: '知道了',
+      showCancel: false,
+      hideIcon: true,
+      hideEyebrow: true,
+      hideAccent: true,
+      maskClose: true,
+    })
+  },
+
   onToggleBudget() {
     this.setData({ showBudgetPanel: !this.data.showBudgetPanel })
   },
@@ -991,13 +976,14 @@ Page({
 
   onWeakTap(e) {
     const ds = e.currentTarget.dataset
+    if (ds.inBook === false || ds.inBook === 'false') return
     const hasTopic = ds.hasTopic === true || ds.hasTopic === 'true'
     if (hasTopic && ds.topic) {
-      this.goTopicDetail({ currentTarget: { dataset: { topic: ds.topic, subjectId: ds.subjectId } } })
+      this.goTopicWrongBook(e)
       return
     }
     if (ds.subjectId != null && ds.subjectId !== '') {
-      this.goSubjectWrongBook({ currentTarget: { dataset: { subjectId: ds.subjectId } } })
+      this.goSubjectWrongBook(e)
       return
     }
     this.goWrongBook()
@@ -1017,6 +1003,11 @@ Page({
     this.goTo('/subpackages/study/practice/practice', { refreshOnReturn: true })
   },
 
+  goPendingDiagnoses() {
+    this._forceRefreshOnNextShow = true
+    this.goTo('/subpackages/study/wrong-book/wrong-book?pending_days=' + this.data.trendDays, { refreshOnReturn: true })
+  },
+
   goWrongBook() {
     if (this._guestMode) {
       wx.navigateTo({ url: '/subpackages/study/wrong-book/wrong-book?guest=1' })
@@ -1032,31 +1023,25 @@ Page({
   },
 
   goTopicWrongBook(e) {
-    const topic = e.currentTarget.dataset.topic
-    let url = '/subpackages/study/wrong-book/wrong-book'
-    if (topic) url += '?topic=' + encodeURIComponent(topic)
-    this.goTo(url)
+    const { topic, subjectId, knowledgePointId, unmasteredOnly } = e.currentTarget.dataset
+    if (!topic) return
+    const params = ['topic=' + encodeURIComponent(topic), 'from=report']
+    if (Number(knowledgePointId) > 0) {
+      params.push('knowledge_point_id=' + encodeURIComponent(knowledgePointId))
+    } else if (Number(subjectId) > 0) {
+      params.push('subject_id=' + encodeURIComponent(subjectId))
+    }
+    if (unmasteredOnly === true || unmasteredOnly === 'true') params.push('unmastered_only=1')
+    this._forceRefreshOnNextShow = true
+    this.goTo('/subpackages/study/wrong-book/wrong-book?' + params.join('&'), { refreshOnReturn: true })
   },
 
-  // LLM action navigation
-  goLlmAction(e) {
+  goAnalysisAction(e) {
     const type = e.currentTarget.dataset.type
     if (type === 'review') this.goReview()
-    else if (type === 'wrong' || type === 'subject') this.goWrongBook()
-    else if (type === 'practice') this.goPractice()
+    else if (type === 'subject') this.onWeakTap(e)
+    else if (type === 'wrong') this.goWrongBook()
     else this.goPractice()
-  },
-
-  // ── Topic Detail ──
-  goTopicDetail(e) {
-    const topic = e.currentTarget.dataset.topic
-    const subjectId = e.currentTarget.dataset.subjectId
-    let url = '/subpackages/study/wrong-book/wrong-book'
-    const params = []
-    if (topic) params.push('topic=' + encodeURIComponent(topic))
-    if (subjectId != null && subjectId !== '') params.push('subject_id=' + encodeURIComponent(subjectId))
-    if (params.length) url += '?' + params.join('&')
-    this.goTo(url)
   },
 
   onRetry() {

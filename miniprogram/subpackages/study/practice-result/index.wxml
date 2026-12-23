@@ -1,5 +1,5 @@
 <import src="../../../components/ai-teacher-content/content.wxml" />
-<root-back-guard />
+<root-back-guard id="resultBackGuard" delegate="{{isReviewResult}}" bind:back="handleBack" />
 <view class="page">
 <app-dialog id="appDialog" theme="mint"></app-dialog>
 <include src="./report-content.wxml" />

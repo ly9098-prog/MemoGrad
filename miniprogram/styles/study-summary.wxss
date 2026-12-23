@@ -1,0 +1,84 @@
+page {
+  background: #fdfefc;
+  color: #192f28;
+  font-family: "Report Inter", -apple-system, "PingFang SC", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.study-body {
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 32rpx 40rpx calc(48rpx + env(safe-area-inset-bottom));
+}
+
+.study-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.study-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.study-caption {
+  color: #617069;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.summary-title {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.summary-reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 16rpx;
+  margin: 12rpx 0;
+  color: #52665b;
+  font-size: 32rpx;
+}
+
+.summary-value {
+  font-size: 96rpx;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -3rpx;
+  color: #123f32;
+}
+
+.study-pressed { opacity: .64; }
+
+.study-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16rpx;
+  padding: 112rpx 24rpx;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.state-spinner {
+  width: 40rpx;
+  height: 40rpx;
+  border: 4rpx solid #dce8df;
+  border-top-color: #226b50;
+  border-radius: 50%;
+  animation: study-spin .8s linear infinite;
+}
+
+@keyframes study-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .state-spinner { animation: none; }
+}

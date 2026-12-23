@@ -266,7 +266,11 @@ async def list_wrong(
     due_only: bool = Query(
         False, description="仅返回到期复习的错题，并按 next_review_at 升序"
     ),
-    keyword: Annotated[str | None, Query(max_length=200)] = None,
+    *,
+    pending_days: Annotated[int | None, Query(ge=7, le=365)] = None,
+    knowledge_point_id: Annotated[int | None, Query(gt=0)] = None,
+    unmastered_only: bool = False,
+    keyword: Annotated[str | None, Query(max_length=100)] = None,
 ):
     return await _wrong_wrong_book_reading.list_wrong(
         subject_id,
@@ -280,6 +284,9 @@ async def list_wrong(
         db,
         current_user,
         due_only=due_only,
+        pending_days=pending_days,
+        knowledge_point_id=knowledge_point_id,
+        unmastered_only=unmastered_only,
         keyword=keyword,
         ports=_wrong_book_port,
     )
@@ -309,12 +316,18 @@ async def get_navigation_ids(
     date_to: date | None = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    keyword: Annotated[str | None, Query(max_length=200)] = None,
+    *,
+    pending_days: Annotated[int | None, Query(ge=7, le=365)] = None,
+    knowledge_point_id: Annotated[int | None, Query(gt=0)] = None,
+    unmastered_only: bool = False,
+    keyword: Annotated[str | None, Query(max_length=100)] = None,
 ):
     """完整的错题详情切题队列，与工作流预览和批量选择范围独立。"""
     return await _wrong_wrong_book_reading.get_navigation_ids(
         group, subject_id, error_type, topic, product_scope, date_from, date_to,
-        db, current_user, ports=_wrong_book_port, keyword=keyword,
+        db, current_user, ports=_wrong_book_port,
+        pending_days=pending_days, knowledge_point_id=knowledge_point_id,
+        unmastered_only=unmastered_only, keyword=keyword,
     )
 
 
@@ -333,7 +346,11 @@ async def get_task_flow(
     ),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    keyword: Annotated[str | None, Query(max_length=200)] = None,
+    *,
+    pending_days: Annotated[int | None, Query(ge=7, le=365)] = None,
+    knowledge_point_id: Annotated[int | None, Query(gt=0)] = None,
+    unmastered_only: bool = False,
+    keyword: Annotated[str | None, Query(max_length=100)] = None,
 ):
     """错题任务流分组：今日应复习 → 高频错题 → 最近新增 → 待巩固 → 已掌握."""
     return await _wrong_wrong_book_reading.get_task_flow(
@@ -347,7 +364,8 @@ async def get_task_flow(
         db,
         current_user,
         ports=_wrong_book_port,
-        keyword=keyword,
+        pending_days=pending_days, knowledge_point_id=knowledge_point_id,
+        unmastered_only=unmastered_only, keyword=keyword,
     )
 
 

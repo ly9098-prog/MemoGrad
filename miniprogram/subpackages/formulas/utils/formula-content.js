@@ -884,7 +884,9 @@ function isMathRun(value) {
   if (/^d[A-Za-z0-9_]*\s*\/\s*d[A-Za-z0-9_]*$/.test(source)) return true
   if (/^(?:[A-Za-z][A-Za-z0-9_-]+\/)+[A-Za-z][A-Za-z0-9_-]+$/.test(source)) return false
   if (/^[A-Z]{2,}\/$/.test(source)) return false
-  if (/(?:^|[^\\])[=+\-*/^_<>]\s*$/.test(source)) return false
+  // Signs and stars form complete superscripts in one-sided limits and adjoints.
+  var endsWithSymbolSuperscript = /[A-Za-z0-9)\]}]\s*\^\s*[+\-*]$/.test(source)
+  if (/(?:^|[^\\])[=+\-*/^_<>]\s*$/.test(source) && !endsWithSymbolSuperscript) return false
 
   // Any LaTeX control word is a strong math signal after URLs and filesystem
   // paths have already been protected above. A whitelist caused valid commands
@@ -1450,6 +1452,7 @@ function createRenderKey(card) {
 module.exports = {
   createRenderKey: createRenderKey,
   ensureDisplayStyle: ensureDisplayStyle,
+  serializeMathHtml: serializeMathHtml,
   normalizeLatexSource: normalizeLatexSource,
   normalizeMathRun: normalizeMathRun,
   normalizeMixedContent: normalizeMixedContent,

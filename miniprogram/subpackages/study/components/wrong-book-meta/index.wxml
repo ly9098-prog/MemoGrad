@@ -1,0 +1,23 @@
+<view class="meta {{expanded ? 'is-open' : ''}}">
+  <view class="summary">
+    <text class="subject">{{subject}}</text>
+    <text wx:if="{{wrongCount > 1}}" class="wrong-count">· 错 {{wrongCount}} 次</text>
+    <button class="status {{tone}}" catchtap="toggle" hover-class="pressed" hover-stop-propagation
+      aria-expanded="{{expanded}}" aria-label="{{status}}，{{expanded ? '收起' : '展开'}}复习记录">
+      <text wx:if="{{tone !== 'waiting' || status !== '待巩固'}}">{{status}}</text>
+      <image src="/assets/icons/wrong-detail/chevron-down.svg" aria-hidden="true" />
+    </button>
+  </view>
+  <view class="records" aria-hidden="{{!expanded}}">
+    <view class="records-clip">
+      <view class="records-row" wx:if="{{reason || (lastError && lastError !== '待记录')}}">
+        <text wx:if="{{reason}}">{{reason}}</text>
+        <text wx:if="{{lastError && lastError !== '待记录'}}">上次答错 · {{lastError}}</text>
+      </view>
+      <view class="records-row">
+        <text>{{wrongCount === 1 ? '错 1 次 · ' : ''}}复习 {{reviewCount}} 次</text>
+        <text>掌握度 {{mastery}}%</text>
+      </view>
+    </view>
+  </view>
+</view>

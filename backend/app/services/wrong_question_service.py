@@ -1,22 +1,12 @@
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
-from sqlalchemy import (
-    JSON,
-    Select,
-    and_,
-    case,
-    column,
-    delete,
-    func,
-    literal,
-    or_,
-    select,
-)
+from sqlalchemy import and_, case, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.sql_like import escape_like
 from app.core.time_utils import shanghai_today_boundaries, study_day_utc_range, utcnow
-from app.models.admin import Subject
+from app.models.admin import QuestionVersionKnowledgePoint, Subject
 from app.models.knowledge_point import KnowledgePoint
 from app.models.question import Question
 from app.models.question_knowledge_point import QuestionKnowledgePoint
@@ -27,6 +17,13 @@ from app.services.knowledge_point_service import (
     normalize_knowledge_name,
 )
 from app.services.subject_resolution import resolve_subject_ids
+from app.services.wrong_diagnosis_scope import pending_wrong_ids
+from app.services.wrong_topic_scope import (
+    frozen_topic_name,
+    matches_knowledge_point,
+    version_topics,
+    visible_wrong_conditions,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -184,16 +181,7 @@ async def update_wrong(
 
 def _wrong_book_conditions(user_id: int, allowed_subject_ids: set[int] | None) -> list:
     """错题本基础过滤：本人 + 生效中（+ 允许科目范围）。"""
-    conditions = [
-        WrongQuestion.user_id == user_id,
-        WrongQuestion.is_active,
-        WrongQuestion.question_id.in_(
-            select(Question.id).where(
-                Question.is_active.is_(True),
-                Question.review_status == "approved",
-            )
-        ),
-    ]
+    conditions = visible_wrong_conditions(user_id)
     if allowed_subject_ids is not None:
         conditions.append(
             WrongQuestion.question_id.in_(
@@ -409,12 +397,53 @@ def _wrong_mastery_pct_subquery():
     )
 
 
+async def count_pending_diagnoses(
+    db: AsyncSession,
+    user_id: int,
+    start: datetime,
+    allowed_subject_ids: set[int] | None,
+    revision_conditions: list,
+) -> int:
+    conditions = _wrong_book_conditions(user_id, allowed_subject_ids)
+    pending = pending_wrong_ids(user_id, start, revision_conditions)
+    statement = select(func.count(WrongQuestion.id)).where(
+        *conditions, WrongQuestion.id.in_(pending)
+    )
+    return await db.scalar(statement)
+
+
 def _wrong_list_optional_conditions(
-    error_type: str | None, date_from: date | None, date_to: date | None
+    error_type: str | None,
+    date_from: date | None,
+    date_to: date | None,
+    *,
+    user_id: int,
+    pending_days: int | None,
+    keyword: str | None = None,
 ) -> list:
     conditions: list = []
+    if pending_days is not None:
+        start = utcnow() - timedelta(days=pending_days)
+        conditions.append(WrongQuestion.id.in_(pending_wrong_ids(user_id, start)))
     if error_type:
         conditions.append(WrongQuestion.error_type == error_type)
+
+    # One scope for counts, pagination, task-flow groups and detail navigation.
+    for term in dict.fromkeys((keyword or "").strip().split()):
+        pattern = f"%{escape_like(term)}%"
+        stem = func.coalesce(
+            func.nullif(Question.content["text"].as_string(), ""),
+            func.nullif(Question.content["stem"].as_string(), ""),
+            func.nullif(Question.content["question"].as_string(), ""),
+            func.nullif(Question.content["title"].as_string(), ""),
+            Question.content[()].as_string(),
+        )
+        points = select(QuestionKnowledgePoint.question_id).join(
+            KnowledgePoint, KnowledgePoint.id == QuestionKnowledgePoint.knowledge_point_id
+        ).where(KnowledgePoint.name.ilike(pattern, escape="\\"))
+        conditions.append(or_(
+            stem.ilike(pattern, escape="\\"), Question.id.in_(points)
+        ))
 
     # Inclusive China calendar dates map to a half-open naive UTC range.
     if date_from is not None:
@@ -467,68 +496,41 @@ async def _apply_wrong_subject_scope(db: AsyncSession, base_query, subject_id: i
     return base_query.where(Question.subject_id.in_(subject_ids))
 
 
-def _apply_wrong_topic_scope(base_query, topic: str):
-    raw_topic = str(topic).strip()
-    normalized_topic = normalize_knowledge_name(raw_topic)
-    question_matches = (
+def _apply_wrong_topic_scope(
+    base_query, topic: str | None, knowledge_point_id: int | None, unmastered_only: bool
+):
+    if unmastered_only:
+        base_query = base_query.where(~WrongQuestion.mastered)
+        if not topic and not knowledge_point_id:
+            return base_query
+        # Match the exact (point, frozen name) group displayed in the report.
+        versions = version_topics(QuestionVersionKnowledgePoint.question_version_id)
+        if topic:
+            versions = versions.where(frozen_topic_name() == topic)
+        if knowledge_point_id:
+            versions = versions.where(KnowledgePoint.id == knowledge_point_id)
+        return base_query.where(WrongQuestion.question_version_id.in_(versions))
+    if knowledge_point_id:
+        return base_query.where(matches_knowledge_point(knowledge_point_id))
+
+    # Name-only links and ordinary book searches also support current mappings.
+    raw_topic = (topic or "").strip()
+    name_matches = or_(
+        KnowledgePoint.name.contains(raw_topic, autoescape=True),
+        KnowledgePoint.normalized_name.contains(normalize_knowledge_name(raw_topic), autoescape=True),
+    )
+    current = (
         select(QuestionKnowledgePoint.question_id)
-        .join(
-            KnowledgePoint,
-            KnowledgePoint.id == QuestionKnowledgePoint.knowledge_point_id,
-        )
-        .where(
-            (KnowledgePoint.name.contains(raw_topic))
-            | (KnowledgePoint.normalized_name.contains(normalized_topic))
-        )
+        .join(KnowledgePoint, KnowledgePoint.id == QuestionKnowledgePoint.knowledge_point_id)
+        .where(name_matches)
     )
-    return base_query.where(WrongQuestion.question_id.in_(question_matches))
-
-
-def apply_wrong_question_keyword_filter(
-    db: AsyncSession, query: Select, keyword: str | None
-) -> Select:
-    """Match legacy and segmented stems with literal, case-insensitive substrings."""
-    if not keyword or not keyword.strip():
-        return query
-    keyword = keyword.strip()
-    sqlite = db.get_bind().dialect.name == "sqlite"
-    segment_array = Question.content["segments"]
-    json_type = func.json_type(segment_array) if sqlite else func.json_typeof(segment_array)
-    safe_array = case((json_type == "array", segment_array), else_=literal([], JSON))
-    expand = func.json_each if sqlite else func.json_array_elements
-    segments = (
-        expand(safe_array)
-        .table_valued(column("value", JSON), "type")
-        .alias("stem_segment")
+    versions = version_topics(QuestionVersionKnowledgePoint.question_version_id).where(
+        or_(name_matches, frozen_topic_name().contains(raw_topic, autoescape=True))
     )
-    segment_content = segments.c.value
-    if sqlite:
-        segment_content = case(
-            (segments.c.type == "object", segment_content), else_=literal({}, JSON)
-        )
-    segment_match = (
-        select(1)
-        .select_from(segments)
-        .where(
-            func.coalesce(segment_content["option_key"].as_string(), "") == "",
-            or_(*[
-                segment_content[field].as_string().icontains(keyword, autoescape=True)
-                for field in ("text", "content", "code", "markdown", "alt")
-            ]),
-        )
-        .correlate(Question)
-        .exists()
-    )
-    stem_matches = [
-        Question.content[field].as_string().icontains(keyword, autoescape=True)
-        for field in ("stem", "text", "question", "title", "content_text")
-    ]
-    matching_ids = (
-        select(Question.id)
-        .where(Question.id == WrongQuestion.question_id, or_(*stem_matches, segment_match))
-        .correlate(WrongQuestion)
-    )
-    return query.where(WrongQuestion.question_id.in_(matching_ids))
+    return base_query.where(or_(
+        WrongQuestion.question_id.in_(current),
+        WrongQuestion.question_version_id.in_(versions),
+    ))
 
 
 def _wrong_mastery_percent(wq: WrongQuestion, mastery_pct) -> float:
@@ -597,12 +599,18 @@ async def list_wrong_enriched(
     date_from: date | None = None,
     date_to: date | None = None,
     due_only: bool = False,
+    *,
+    pending_days: int | None = None,
+    knowledge_point_id: int | None = None,
+    unmastered_only: bool = False,
     keyword: str | None = None,
 ) -> tuple[list[dict], int]:
     """Enhanced WQ list avoiding N+1 via correlated scalar subqueries."""
 
     conditions = _wrong_book_conditions(user_id, allowed_subject_ids)
-    conditions.extend(_wrong_list_optional_conditions(error_type, date_from, date_to))
+    conditions.extend(_wrong_list_optional_conditions(
+        error_type, date_from, date_to, user_id=user_id, pending_days=pending_days, keyword=keyword
+    ))
     # Shared schedule projection: the list column, the due filter and the due
     # ordering must all agree on which schedule counts as "next review".
     next_review = _wrong_next_review_subquery()
@@ -610,13 +618,12 @@ async def list_wrong_enriched(
         conditions.extend(_wrong_list_due_conditions(next_review))
 
     base_query = _wrong_list_base_query(conditions)
-    base_query = apply_wrong_question_keyword_filter(db, base_query, keyword)
 
     if subject_id:
         base_query = await _apply_wrong_subject_scope(db, base_query, subject_id)
 
-    if topic:
-        base_query = _apply_wrong_topic_scope(base_query, topic)
+    if topic or knowledge_point_id or unmastered_only:
+        base_query = _apply_wrong_topic_scope(base_query, topic, knowledge_point_id, unmastered_only)
 
     base_query = _wrong_list_ordering(base_query, next_review, due_only)
 
@@ -1139,19 +1146,24 @@ async def get_navigation_ids(
     allowed_subject_ids: set[int] | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    *,
+    pending_days: int | None = None,
+    knowledge_point_id: int | None = None,
+    unmastered_only: bool = False,
     keyword: str | None = None,
 ) -> dict:
     """Snapshot the full filtered queue without hydrating question content."""
     if group not in {"all", "high_frequency", "recent_added", "mastered", "rest"}:
         raise ValueError("Unknown wrong-book navigation group")
     conditions = _wrong_book_conditions(user_id, allowed_subject_ids)
-    conditions.extend(_wrong_list_optional_conditions(error_type, date_from, date_to))
+    conditions.extend(_wrong_list_optional_conditions(
+        error_type, date_from, date_to, user_id=user_id, pending_days=pending_days, keyword=keyword
+    ))
     scope = _task_flow_scope_query(conditions)
-    scope = apply_wrong_question_keyword_filter(db, scope, keyword)
     if subject_id:
         scope = await _apply_wrong_subject_scope(db, scope, subject_id)
-    if topic:
-        scope = _apply_wrong_topic_scope(scope, topic)
+    if topic or knowledge_point_id or unmastered_only:
+        scope = _apply_wrong_topic_scope(scope, topic, knowledge_point_id, unmastered_only)
     if group != "all":
         _, today_end = shanghai_today_boundaries()
         recent_since = utcnow() - timedelta(days=_TASK_FLOW_RECENT_DAYS)
@@ -1175,6 +1187,10 @@ async def get_task_flow(
     allowed_subject_ids: set[int] | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    *,
+    pending_days: int | None = None,
+    knowledge_point_id: int | None = None,
+    unmastered_only: bool = False,
     keyword: str | None = None,
 ) -> dict:
     """Group wrong questions into priority-deduplicated buckets."""
@@ -1183,13 +1199,14 @@ async def get_task_flow(
     fourteen_days_ago = utcnow() - timedelta(days=_TASK_FLOW_RECENT_DAYS)
 
     conditions = _wrong_book_conditions(user_id, allowed_subject_ids)
-    conditions.extend(_wrong_list_optional_conditions(error_type, date_from, date_to))
+    conditions.extend(_wrong_list_optional_conditions(
+        error_type, date_from, date_to, user_id=user_id, pending_days=pending_days, keyword=keyword
+    ))
     scope = _task_flow_scope_query(conditions)
-    scope = apply_wrong_question_keyword_filter(db, scope, keyword)
     if subject_id:
         scope = await _apply_wrong_subject_scope(db, scope, subject_id)
-    if topic:
-        scope = _apply_wrong_topic_scope(scope, topic)
+    if topic or knowledge_point_id or unmastered_only:
+        scope = _apply_wrong_topic_scope(scope, topic, knowledge_point_id, unmastered_only)
 
     aggregate = await _task_flow_aggregate(db, scope, today_end)
     counts = await _task_flow_group_counts(db, scope, today_end, fourteen_days_ago)

@@ -71,6 +71,12 @@
 
 ## 开发规范
 
+### 小程序图标
+
+- 小程序统一使用 [iconfont（阿里巴巴矢量图标库）](https://www.iconfont.cn/)。新增或替换图标前，先检查 `miniprogram/assets/icons/` 中可复用的资源。
+- 首页沿用 [Ant Design TwoTone 合集](https://www.iconfont.cn/collections/detail?cid=53219)，统一轮廓粗细、双色填充和视觉尺寸。学习操作和学科标识通过填充深浅区分层级。
+- 核对原图标授权，将选用的 SVG 或导出的 PNG 存入对应本地资源目录，在同目录保留来源、图标 ID、改动说明和许可证。可参考[首页学科图标清单](../../miniprogram/assets/icons/home-mastery/README.md)和[学习图标授权说明](../../miniprogram/assets/icons/home-study/LICENSE)。
+
 ### Python
 
 - Python 3.11+，类型注解全覆盖

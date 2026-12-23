@@ -1,3 +1,5 @@
+const { buildDistributionPatch } = require('./stats-view-patch')
+
 function buildDateViewState(options) {
   const {
     summary,
@@ -23,6 +25,7 @@ function buildDateViewState(options) {
 
   return {
     daySessions,
+    pendingHistory: effectiveHistory && effectiveHistory.pending,
     subjectBreakdown,
     selectedDurationSec,
     selectedSessionCount,
@@ -37,23 +40,24 @@ function buildDateDataPatch(options, ctx) {
     effectiveDate, todayDate, effectiveHistory, daySessions } = ctx
   return {
     todaySessions: selectedSessionCount,
-    subjects: showDayDistribution
-      ? options.buildSubjectItems(subjectBreakdown)
-      : options.currentSubjects,
-    distributionHasData: showDayDistribution
-      ? options.hasDistributionData(subjectBreakdown)
-      : options.currentDistributionHasData,
+    ...(showDayDistribution ? buildDistributionPatch(options, subjectBreakdown) : {
+      subjects: options.currentSubjects,
+      distributionHasData: options.currentDistributionHasData,
+    }),
     todayDurationText: options.formatMin(selectedDurationSec),
     selectedDurationLabel: options.formatSelectedDurationLabel(effectiveDate),
-    history: daySessions.slice(0, 20).map(options.formatSession),
-    historyTotal: (effectiveHistory && effectiveHistory.total) || 0,
-    historyReady: true,
+    ...(effectiveHistory && effectiveHistory.pending ? { historyReady: false } : {
+      history: daySessions.slice(0, 20).map(options.formatSession),
+      historyTotal: (effectiveHistory && effectiveHistory.total) || 0,
+      historyReady: true,
+      historyError: false,
+    }),
     pieDateLabel: options.formatPieDateLabel(effectiveDate),
     distributionRangeStart: showDayDistribution ? effectiveDate : options.currentRangeStart,
     distributionRangeEnd: showDayDistribution ? effectiveDate : options.currentRangeEnd,
     canGoNextDate: !!(effectiveDate && todayDate && effectiveDate < todayDate),
     _crossDayBleedIn: options.hasCrossDayBleedInSubjects(subjectBreakdown),
-    pieLoading: false,
+    pieLoading: !showDayDistribution,
     selectedSubjectDetail: null,
     _selectedSubject: null,
   }

@@ -38,7 +38,7 @@ function buildDurationSegments(text, reveal = false) {
         }
         if (reveal) {
           segment.direction = revealIndex % 2 === 0 ? 'top' : 'bottom'
-          segment.delay = revealIndex * 28
+          segment.delay = Math.min(revealIndex * 64, 192)
         }
         parts.push(segment)
         revealIndex += 1

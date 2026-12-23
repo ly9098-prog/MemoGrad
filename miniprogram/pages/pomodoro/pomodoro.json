@@ -1,12 +1,13 @@
 {
   "navigationBarTitleText": "番茄钟",
-  "navigationBarBackgroundColor": "#F4F4EE",
+  "navigationBarBackgroundColor": "#FAFBFC",
   "navigationBarTextStyle": "black",
-  "backgroundColor": "#F4F4EE",
+  "backgroundColor": "#FAFBFC",
   "usingComponents": {
+    "pomodoro-dial": "./components/pomodoro-dial/index",
     "animated-view": "./components/AnimatedView/AnimatedView",
     "root-back-guard": "/components/root-back-guard/index"
   },
-  "backgroundColorTop": "#F4F4EE",
-  "backgroundColorBottom": "#F4F4EE"
+  "backgroundColorTop": "#FAFBFC",
+  "backgroundColorBottom": "#FAFBFC"
 }

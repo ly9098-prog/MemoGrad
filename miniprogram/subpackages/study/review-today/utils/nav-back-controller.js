@@ -12,9 +12,9 @@ function exitPrompt(submittingGroup) {
 
 function createNavBackController(options) {
   return {
-    async onNavBack() {
+    async onNavBack(returnToOverview, returnHome) {
       if (options.getPhase() !== 'reviewing') {
-        navigateBack(options)
+        navigateBack(options, returnHome)
         return
       }
       if (options.isExitConfirmPending()) return
@@ -32,16 +32,25 @@ function createNavBackController(options) {
       options.clearMasterUndo()
       options.clearReviewActivity()
       options.clearReviewTimer()
+      if (returnToOverview) return returnToOverview()
       navigateBack(options)
     },
   }
 }
 
-function navigateBack(options) {
+function navigateBack(options, returnHome) {
   options.closeBackGuard(() => {
     const pages = options.getCurrentPages()
-    if (pages.length > 1) options.navigateBack()
-    else options.reLaunch({ url: '/pages/home/home' })
+    const home = () => options.reLaunch({
+      url: '/pages/home/home',
+      fail: () => options.restoreBackGuard && options.restoreBackGuard(),
+    })
+    let target = pages.length - 2
+    if (returnHome) {
+      while (target >= 0 && pages[target].route !== 'pages/home/home') target--
+    }
+    if (target < 0) return home()
+    options.navigateBack({ delta: pages.length - 1 - target, fail: home })
   })
 }
 

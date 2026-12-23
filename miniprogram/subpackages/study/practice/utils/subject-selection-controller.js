@@ -59,7 +59,7 @@ function chooseParent(options, event) {
 
 function toggleExpansion(options, event) {
   if (options.isSheetVisible && options.isSheetVisible()) {
-    return event && event.detail && event.detail.current != null
+    return dataset(event).index != null || (event && event.detail && event.detail.current != null)
       ? options.changeSheetDiscipline(event)
       : options.browseSheetSubject(dataset(event).subjectId)
   }

@@ -91,7 +91,9 @@ test('home hero uses the existing practice route and no duplicate guest card or 
     path.join(miniRoot, 'subpackages/study/practice/practice.wxml'), 'utf8')
   assert.doesNotMatch(practiceTemplate, /先体验，再决定|guest-intro"/)
   assert.match(practiceTemplate, /<count-ruler[^>]*items="\{\{setupCountOptions \|\| \[\]\}\}"/)
-  assert.match(practiceTemplate, /data-count="\{\{item.count\}\}"/)
+  assert.match(practiceTemplate, /<count-ruler[^>]*bindchange="setCount"/)
+  const ruler = fs.readFileSync(path.join(miniRoot, 'subpackages/study/practice/components/count-ruler/index.wxml'), 'utf8')
+  assert.match(ruler, /data-count="\{\{item.count\}\}"/)
   assert.match(practiceTemplate, /mode-card-locked/)
   assert.match(practiceTemplate, /assets\/icons\/lock\.svg/)
   assert.doesNotMatch(practiceTemplate, /每组最多 5 道/)
@@ -525,7 +527,6 @@ function loginPage(stackSize) {
     '../../utils/api': { normalizeExpiresAt: value => value, now: () => Date.now(), resetRedirecting() {} },
     '../../utils/storage': { KEYS: { TOKEN: 'token', TOKEN_EXPIRES_AT: 'expires', USER: 'user' }, get: () => '' },
     '../../utils/privacy': { hasAcceptedCurrentPrivacy: () => true, savePrivacyAcceptance() {} },
-    '../../config': {},
     '../../utils/navigation': { getNavigationMetrics: () => ({}) },
     '../../utils/launch-resume': { createLoginResume: () => ({ resolve: async () => '/pages/home/home', complete() {} }) },
     '../../utils/launch-session-store': { userId: () => '' },

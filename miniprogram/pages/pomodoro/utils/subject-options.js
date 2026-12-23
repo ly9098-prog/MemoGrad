@@ -1,9 +1,9 @@
 const SUBJECT_ICON = {
   exam408: '/assets/icons/pomodoro-subject/monitor.svg',
   data_structure: '/assets/icons/pomodoro-subject/list-tree.svg',
-  computer_organization: '/assets/icons/diagnosis-subject/computer-organization.svg',
-  operating_system: '/assets/icons/diagnosis-subject/operating-system.svg',
-  computer_network: '/assets/icons/diagnosis-subject/computer-network.svg',
+  computer_organization: '/assets/icons/pomodoro-subject/computer-organization.svg',
+  operating_system: '/assets/icons/pomodoro-subject/operating-system.svg',
+  computer_network: '/assets/icons/pomodoro-subject/computer-network.svg',
   'math2-calculus': '/assets/icons/pomodoro-subject/square-function.svg',
   advanced_math: '/assets/icons/pomodoro-subject/square-function.svg',
   'math2-linalg': '/assets/icons/pomodoro-subject/grid-2x2.svg',

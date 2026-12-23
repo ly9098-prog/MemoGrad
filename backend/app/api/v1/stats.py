@@ -5,6 +5,7 @@ from app.core.cache import cache
 from app.core.database import get_db
 from app.core.runtime_paths import API_V1_PREFIX
 from app.core.security import get_current_user
+from app.core.time_utils import shanghai_today
 from app.models.user import User
 from app.schemas.ai_diagnosis import AiDiagnosis, DiagnosisQuestion
 from app.schemas.dashboard_insights import DashboardInsightsResponse, WeakTopicRanking
@@ -17,6 +18,8 @@ from app.schemas.stats import (
     BehaviorStats,
     DashboardResponse,
     ForgettingTrend,
+    HomeDashboardResponse,
+    HomeGrowth,
     OverviewStats,
     SubjectStats,
     TrendPoint,
@@ -100,18 +103,30 @@ async def get_forgetting(
     return ForgettingTrend(**data)
 
 
-@router.get("/dashboard", response_model=DashboardResponse)
+@router.get("/dashboard", response_model=DashboardResponse | HomeDashboardResponse)
 async def get_dashboard(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     refresh: bool = Query(False),
+    compact: bool = False,
 ):
     cache_key = f"stats:dashboard:{current_user.id}"
+    if compact:
+        cache_key += f":home:{shanghai_today()}"
     cached_data = None if refresh else await cache.get(cache_key)
     if cached_data is not None:
         return cached_data
     overview = await svc.get_overview(db, current_user.id)
     subjects = await svc.get_subject_stats(db, current_user.id)
+    if compact:
+        growth = await svc.get_growth_profile(db, current_user.id, overview=overview)
+        home = HomeDashboardResponse(
+            overview=OverviewStats(**overview),
+            subject_stats=[SubjectStats(**s) for s in subjects],
+            growth=HomeGrowth(level_title=growth["level_title"], daily_boost=growth["daily_boost"]),
+        )
+        await cache.set(cache_key, home.model_dump(), ttl=120)
+        return home
     trends = await svc.get_trends(db, current_user.id, 7)
     behavior = await svc.get_behavior_stats(db, current_user.id)
     forgetting = await svc.get_forgetting_trends(db, current_user.id)

@@ -189,8 +189,7 @@ Page({
 
     // UI state
     navHeight: 88,
-    showChapterPicker: false,
-    showTagPicker: false,
+    allTagsVisible: false,
     showSubjectPicker: false,
     showMoreSheet: false,
     recitationMode: false,
@@ -340,8 +339,13 @@ Page({
         activeSubject,
         activeSubjectName: activeMeta ? activeMeta.name : '数学',
       }, () => {
+        if (!this._pageAlive || requestVersion !== this._catalogRequestVersion || !readerState.sameSession(session)) return
+        const previousChapterId = this.data.activeChapterId
         this.updateChapters()
-        if (subjectChanged) this.loadFormulas(true)
+        if (subjectChanged || previousChapterId !== this.data.activeChapterId) {
+          this.setData({ page: 1 })
+          this.loadFormulas(true)
+        }
       })
     } catch (e) {
       if (!this._pageAlive || !readerState.sameSession(session) || requestVersion !== this._catalogRequestVersion) return
@@ -468,27 +472,24 @@ Page({
     this.setData({
       showSubjectPicker: !this.data.showSubjectPicker,
       showMoreSheet: false,
-      showTagPicker: false,
     })
   },
 
   toggleMoreSheet() {
     this.setData({
       showMoreSheet: !this.data.showMoreSheet,
+      // Keep expanded options in place until the closing animation finishes.
+      allTagsVisible: this.data.showMoreSheet && this.data.allTagsVisible,
       showSubjectPicker: false,
-      showTagPicker: false,
     })
   },
 
   openTagPickerFromMore() {
-    this.setData({
-      showMoreSheet: false,
-      showTagPicker: true,
-      showSubjectPicker: false,
-    })
+    this.setData({ allTagsVisible: true })
   },
 
   resetFilters() {
+    const refreshCatalog = this.data.onlyFavorites || this.data.activeStudyCardType
     const hasActiveFilters = Boolean(
       this.data.searchValue ||
       this.data.activeChapterId ||
@@ -516,9 +517,9 @@ Page({
       total: 0,
       hasMore: true,
       showMoreSheet: false,
-      showTagPicker: false,
     })
     this._syncTagFlags()
+    if (refreshCatalog) this.loadCatalog()
     this.loadFormulas(true)
   },
 
@@ -551,8 +552,6 @@ Page({
         total: 0,
         hasMore: true,
         loadError: false,
-        showChapterPicker: false,
-        showTagPicker: false,
         showSubjectPicker: false,
         showMoreSheet: false,
       }, () => {
@@ -604,10 +603,6 @@ Page({
 
   // ── Chapter Filter ──
 
-  toggleChapterPicker() {
-    this.setData({ showChapterPicker: !this.data.showChapterPicker })
-  },
-
   onChapterSelect(e) {
     var rawId = e.currentTarget.dataset.id
     // Normalize to number; "全部章节" (0, '0', '') becomes null
@@ -620,13 +615,12 @@ Page({
     const nextChapterId = isCurrent ? null : chapterId
     const chapters = (this.data.chapters || []).map((chapter) => ({
       ...chapter,
-      active: nextChapterId != null && chapter.id === nextChapterId,
+      active: nextChapterId != null && String(chapter.id) === String(nextChapterId),
     }))
 
     this.setData({
       chapters,
       activeChapterId: nextChapterId,
-      showChapterPicker: false,
       page: 1,
       formulas: [],
       hasMore: true,
@@ -638,15 +632,6 @@ Page({
   },
 
   // ── Tag Filter ──
-
-  toggleTagPicker() {
-    this.setData({
-      showTagPicker: !this.data.showTagPicker,
-      showChapterPicker: false,
-      showSubjectPicker: false,
-      showMoreSheet: false,
-    })
-  },
 
   onTagSelect(e) {
     const tagId = e.currentTarget.dataset.id

@@ -359,7 +359,7 @@ class TestForgettingContract:
             assert result["stuck_questions"] == 1
             assert result["pseudo_mastered"][0]["question_id"] == 11
             assert result["pseudo_mastered"][0]["next_review_date"] == "2026-10-23"
-            assert result["top_forgotten_topics"] == [{"topic": "链表", "count": 1}]
+            assert result["top_forgotten_topics"] == [{"knowledge_point_id": 100, "topic": "链表", "count": 1}]
         finally:
             await engine.dispose()
 

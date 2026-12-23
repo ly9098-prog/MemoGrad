@@ -48,23 +48,28 @@ async function applyResultResponse(options, response) {
   const weakCount = metrics.filter(item => item.answeredCount !== 0 && item.source !== 'fallback' && Number(item.accuracyPct) < 70).length
   options.setWrongIds(options.collectWrongIds(response))
   options.resetDiagnosisIndex()
-  const resultQuestions = Array.isArray(response.questions) ? response.questions : []
-  const firstResultQuestion = resultQuestions[0] || null
-  options.setFirstQuestionId(Number(firstResultQuestion && firstResultQuestion.question_id) || 0)
-  indexDiagnoses(options, response)
+  const reviewQuestions = buildReviewQuestions(options, response.questions)
+  options.setFirstQuestionId(reviewQuestions.length ? reviewQuestions[0].questionId : 0)
   options.setData(buildResultPatch(options, response, {
-    score, scoreRatePct, accuracyPct, scoreRing, radar, topItems, weakCount,
+    score, scoreRatePct, accuracyPct, scoreRing, radar, topItems, weakCount, reviewQuestions,
   }))
 }
 
-function indexDiagnoses(options, response) {
-  ;(Array.isArray(response.questions) ? response.questions : []).forEach((question) => {
+function buildReviewQuestions(options, questions) {
+  const rows = []
+  if (!Array.isArray(questions)) return rows
+  questions.forEach((question, index) => {
     const wrongId = options.firstWrongIdByQuestion(question)
-    if (!wrongId) return
-    const diagnosis = question && question.error_diagnosis
-    const diagnosisId = Number(diagnosis && diagnosis.id || 0)
-    if (diagnosisId > 0) options.setDiagnosisId(wrongId, diagnosisId)
+    const diagnosisId = Number(question.error_diagnosis && question.error_diagnosis.id)
+    if (wrongId && diagnosisId > 0) options.setDiagnosisId(wrongId, diagnosisId)
+    const questionId = Number(question.question_id)
+    if (!(questionId > 0)) return
+    const position = Number(question.position) || index + 1
+    const status = question.status
+    const label = status === 'correct' ? '答对' : status === 'wrong' ? '答错' : '未作答'
+    rows.push({ questionId, wrongId, position, status, title: `第 ${position} 题 · ${label}` })
   })
+  return rows
 }
 
 function buildResultPatch(options, response, computed) {
@@ -72,6 +77,7 @@ function buildResultPatch(options, response, computed) {
   return {
     loading: false,
     result: {
+      paperTitle: response.paper_title || '本次成绩',
       scoreValue: options.compactScore(score),
       totalScoreValue: options.compactScore(response.total_choice_score),
       scoreRatePct,
@@ -93,11 +99,7 @@ function buildResultPatch(options, response, computed) {
     radarPolygonStyle: radar.radarPolygonStyle,
     topItems,
     reviewQuestionIndex: 0,
-    reviewQuestions: (response.questions || []).filter(question => Number(question.question_id) > 0)
-      .map((question, index) => ({
-        questionId: Number(question.question_id),
-        title: `第 ${index + 1} 题 · ${question.status === 'correct' ? '答对' : question.status === 'wrong' ? '答错' : '未作答'}`,
-      })),
+    reviewQuestions: computed.reviewQuestions,
     weakCount,
     wrongDetailCount: options.getWrongIdsLength(),
   }

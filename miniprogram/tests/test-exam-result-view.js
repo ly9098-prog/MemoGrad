@@ -126,6 +126,17 @@ test('missing dimensions stay empty instead of inventing mastery from overall ac
   assert.ok(metrics.slice(1).every(item => item.accuracyPct === 0 && item.questionCount === 0))
 })
 
+test('unanswered subject and overall summaries stay out of rankings', () => {
+  const summary = { question_count: 2, answered_count: 0, correct_count: 0, accuracy: 0 }
+  const metrics = buildKnowledgeMetrics({
+    ...summary,
+    subject_breakdown: [{ ...summary, subject_name: '操作系统' }],
+  })
+  const { radarItems } = buildRadar(metrics)
+  assert.deepEqual(radarItems.slice(0, 2).map(item => item.tagLabel), ['未作答', '未作答'])
+  assert.deepEqual(buildTopItems(metrics), [])
+})
+
 test('buildTopItems filters fallbacks, ranks at most three and adds display fields', () => {
   const items = buildTopItems([
     { name: 'a', accuracyPct: 10, questionCount: 1, source: 'knowledge' },

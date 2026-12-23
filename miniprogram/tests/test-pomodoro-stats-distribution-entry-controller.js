@@ -18,6 +18,7 @@ function createHarness(overrides = {}) {
     getSelectedDate: () => state.selectedDate,
     getTodayDate: () => state.todayDate,
     getDistributionPeriod: () => state.distributionPeriod,
+    hasDistributionError: () => false,
     getCustomRangePickerStartDate: () => state.customRangePickerStartDate,
     shiftDate: (date, delta) => `${date}+${delta}`,
     setData: (patch, callback) => {
@@ -73,4 +74,10 @@ test('ignores an empty custom range date', () => {
   assert.equal(h.controller.changeCustomStart({ detail: {} }), null)
   assert.deepEqual(h.state.patches, [])
   assert.deepEqual(h.state.loads, [])
+})
+
+test('allows a failed period to be retried without changing the selected period', () => {
+  const h = createHarness({ getDistributionPeriod: () => 'week', hasDistributionError: () => true })
+  h.controller.tapPeriod({ currentTarget: { dataset: { period: 'week' } } })
+  assert.deepEqual(h.state.loads, [{ period: 'week', animate: true }])
 })

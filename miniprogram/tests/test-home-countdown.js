@@ -68,7 +68,7 @@ function homeHarness() {
     '../../utils/auth': {}, '../../utils/user-avatar': {},
     '../../utils/exam-countdown': require('../utils/exam-countdown'),
     '../../utils/china-time': require('../utils/china-time'),
-    './utils/profile-sheet-controller': {}, './utils/home-canvas': {}, './utils/guest-login-guide': {},
+    './utils/profile-sheet-controller': {}, './utils/guest-login-guide': {},
     './utils/growth-page-controller': { clearGrowthLifecycleTimers() {} },
   }
   const clock = { Date: { now: () => now },
@@ -96,12 +96,14 @@ test('visible home refreshes silently at midnight and cancels its timer when hid
   const { page, timers, advance } = homeHarness()
   page._refreshExamCountdown()
   assert.equal(page.data.examCountdownDays, 20)
+  assert.equal(page.data.chinaDate, '2026-11-29')
   assert.equal(timers.size, 1)
   const timer = timers.get(page._examCountdownTimer)
   assert.equal(timer.delay, 1050)
   advance('2026-11-29T16:00:00Z')
   timer.callback()
   assert.equal(page.data.examCountdownDays, 19)
+  assert.equal(page.data.chinaDate, '2026-11-30')
   assert.equal(timers.size, 1)
   page.onHide()
   assert.equal(timers.size, 0)
@@ -130,7 +132,7 @@ if (process.argv[2]) {
       ['2026-12-21T00:00:00Z', '考研 · 预计362天'],
     ]) {
       for (const guestMode of [false, true]) {
-        const all = nodes(render({ ...at(date), guestMode, hubTasks: [], badgeList: [], subjectMastery: [] }))
+        const all = nodes(render({ ...at(date), guestMode, hubTasks: [], subjectMastery: [] }))
         const counter = all.find(n => has(n, 'editorial-countdown'))
         assert.equal(counter.tag, 'wx-view')
         assert.equal(counter.attr.bindtap, undefined)

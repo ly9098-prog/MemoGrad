@@ -34,10 +34,11 @@ Component({
       const dy = event.changedTouches[0].clientY - gesture.y
       if (!Number.isFinite(dx) || !Number.isFinite(dy) || Math.abs(dx) < 32 || Math.abs(dx) <= Math.abs(dy) * 1.35) return
       this._suppressTapUntil = Date.now() + 350
-      const index = this.data.items.findIndex(item => item.count === gesture.value)
-      if (index < 0) return
-      // Drag the ruler left to reveal the next (larger) count on its right.
-      const next = this.data.items[index + (dx < 0 ? 1 : -1)]
+      // Presets can start between stops. Swipe to the nearest stop in that direction.
+      const items = this.data.items
+      const next = dx < 0
+        ? items.find(item => item.count > gesture.value)
+        : items.slice().reverse().find(item => item.count < gesture.value)
       if (next) this.triggerEvent('change', { count: next.count })
     },
     onTouchCancel() { this._gesture = null },

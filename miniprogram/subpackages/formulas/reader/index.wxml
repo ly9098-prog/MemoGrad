@@ -1,12 +1,11 @@
 <app-dialog id="appDialog" theme="mint"></app-dialog>
 <shared-card-transition id="readerSharedTransition" transition-key="{{sharedCardKey}}" />
 <view class="fr-page">
-  <premium-nav title="速记" variant="mint" bind:back="goBack" />
+  <premium-nav title="速记卡" variant="mint" bind:back="goBack" />
 
   <view class="fr-loading" wx:if="{{loading}}">
     <image class="fr-loading-mark" src="/assets/icons/mobile-controls/book-open.svg" mode="aspectFit" aria-hidden="true" />
     <text class="fr-state-title">正在整理速记内容</text>
-    <text class="fr-state-desc">核心记忆、边界与易错点正在加载</text>
     <view class="fr-skeleton-card">
       <view class="fr-skeleton-title"></view>
       <view class="fr-skeleton-formula"></view>
@@ -49,8 +48,20 @@
       <view class="fr-transition-stage {{transitionClass}}">
         <view class="fr-reader-meta">
           <view class="fr-reading-context">
+            <image class="fr-meta-icon" src="/assets/icons/mobile-controls/{{recitationMode ? 'layers' : 'book-open'}}.svg" mode="aspectFit" aria-hidden="true" />
             <text class="fr-mode-label">{{recitationMode ? '背诵' : '浏览'}}</text>
-            <text class="fr-random-context" wx:if="{{isRandom}}">随机顺序</text>
+          </view>
+          <view class="fr-sequence" wx:if="{{canGoPrev || canGoNext}}">
+            <button class="fr-step" size="mini" disabled="{{!canGoPrev || loadingNext}}" hover-class="fr-control-pressed" bindtap="goPrev" aria-label="上一张">
+              <image class="fr-meta-icon" src="/assets/icons/mobile-controls/chevron-left.svg" mode="aspectFit" aria-hidden="true" />
+            </button>
+            <text class="fr-position" wx:if="{{loadingNext}}">加载中</text>
+            <text class="fr-position" wx:elif="{{isRandom}}">随机</text>
+            <text class="fr-position" wx:elif="{{sequenceHasPrev || sequenceHasNext}}">第 {{sequencePosition}} 张</text>
+            <text class="fr-position" wx:else>{{sequenceIndex + 1}} / {{sequenceIds.length}}</text>
+            <button class="fr-step" size="mini" disabled="{{!canGoNext || loadingNext}}" hover-class="fr-control-pressed" bindtap="goNext" aria-label="下一张">
+              <image class="fr-meta-icon" src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" />
+            </button>
           </view>
           <view class="fr-reader-actions">
             <view wx:if="{{!guestMode}}"

@@ -1,3 +1,5 @@
+const { buildDurationSegments } = require('./duration-formatter')
+
 /**
  * Builds the view patch for a cumulative-focus summary.  All inputs are
  * explicit so the module never touches Page state.
@@ -9,10 +11,12 @@ function buildCumulativeSummaryPatch(summary, requestedStart, todayDate, formatM
   const durationSec = Math.max(0, Number(data.duration_sec) || 0)
   const activeDays = Math.max(0, Number(data.active_days) || 0)
   const averageSec = activeDays > 0 ? Math.floor(durationSec / activeDays) : 0
+  const cumulativeDurationText = formatMin(durationSec)
   return {
     cumulativeStartDate: startDate,
     cumulativeSessions: sessions,
-    cumulativeDurationText: formatMin(durationSec),
+    cumulativeDurationText,
+    cumulativeDurationSegments: buildDurationSegments(cumulativeDurationText),
     cumulativeAverageText: formatMin(averageSec),
     cumulativeActiveDays: activeDays,
     cumulativeLoading: false,

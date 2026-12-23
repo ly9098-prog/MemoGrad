@@ -1,6 +1,6 @@
 <view class="report-nav" style="padding-top: {{reportStatusBarHeight}}px;">
   <view class="report-nav-row" style="height: {{reportNavigationHeight}}px; padding-right: {{reportCapsuleInset}}px;">
-    <button class="report-back" bindtap="handleBack" aria-label="返回" hover-class="report-pressed">
+    <button class="report-back" bindtap="handleBack" aria-label="{{isReviewResult ? (reviewRemainingCount > 0 ? '返回今日复习' : '返回首页') : '返回'}}" hover-class="report-pressed">
       <image class="report-icon" src="/assets/icons/result-report/arrow-left.svg" />
       <text>返回</text>
     </button>

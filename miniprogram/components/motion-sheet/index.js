@@ -97,6 +97,8 @@ Component({
             active: true, close: this.properties.closing, id: seq, panel,
             origin: start, dock, cornerRadius: Math.max(0, Math.min(48, Number(this.properties.cornerRadius) || 24)),
             fade: this.properties.contentMotion === 'fade', anchored, immediate,
+            // Remeasurements retain the WXS animation progress through a new command.
+            resume: Boolean(this.data.command && this.data.command.active && !this.data.command.close),
             dismissible: this.properties.dismissible,
           } })
           if (this.properties.closing) this.beginClose(false)

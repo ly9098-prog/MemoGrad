@@ -106,3 +106,10 @@ test('guards selection and feedback against a dead page', () => {
   assert.deepEqual(h.state.renders, [])
   assert.equal(h.state.timers.length, 0)
 })
+
+test('legend opens the same detail for even the smallest slice without a canvas query', () => {
+  const h = createHarness()
+  h.controller.handleTap({ currentTarget: { dataset: { index: 0 } } })
+  assert.equal(h.state.selectedSubjectDetail, h.state.subjects[0])
+  assert.equal(h.state.selector, undefined)
+})

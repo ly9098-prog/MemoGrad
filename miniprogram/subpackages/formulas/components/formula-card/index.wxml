@@ -14,7 +14,7 @@
     <view class="fc-formula-block fc-formula-block-{{blockIndex}}" wx:for="{{formulaBlocks}}" wx:for-item="block" wx:for-index="blockIndex" wx:key="_key">
       <view class="fc-block-head">
         <rich-text class="fc-block-label fc-block-label-rich" wx:if="{{block.labelNodes.length}}" nodes="{{block.labelNodes}}" user-select="{{true}}" />
-        <view class="fc-expand-button" data-index="{{blockIndex}}" catchtap="openFormulaReading" hover-class="fc-control-pressed" role="button" aria-label="放大查看公式"><text>放大查看</text></view>
+        <view class="fc-expand-button" data-index="{{blockIndex}}" catchtap="openFormulaReading" hover-class="fc-control-pressed" role="button" aria-label="放大查看公式"><image class="fc-expand-icon" src="/assets/icons/mobile-controls/expand.svg" mode="aspectFit" aria-hidden="true" /><text>放大查看</text></view>
       </view>
       <view class="fc-formula-list">
         <view class="fc-formula-row" wx:for="{{block.readingRows}}" wx:for-item="row" wx:key="_key">
@@ -85,22 +85,32 @@
       bindtouchstart="onCardTouchStart" bindtouchmove="onCardTouchMove" bindtouchend="onCardTouchEnd" bindtouchcancel="onCardTouchCancel">
       <recall-flip-card enabled="{{recitationMode}}" angle="{{flipAngle}}">
       <view wx:if="{{recitationMode}}" class="fc-flip-face fc-flip-front recall-face recall-front" aria-hidden="{{isFlipped}}">
+        <view class="fc-question-heading">
+          <text class="fc-face-label">题面</text>
+          <text class="fc-scroll-note" wx:if="{{card.isFunctionGraph || card.card_type === 'function_graph' || card.is_function_graph}}">回想图像与性质</text>
+          <text class="fc-scroll-note" wx:elif="{{card.study_card_type === 'formula'}}">回想公式与适用条件</text>
+        </view>
         <scroll-view class="fc-flip-front-scroll" scroll-y enhanced show-scrollbar="{{false}}" scroll-top="{{recitationScrollTop}}">
           <view class="fc-recall-question {{card.title.length > 48 ? 'is-long-question' : ''}}">
             <template is="card-heading" data="{{card: card, content: content}}" />
           </view>
         </scroll-view>
-        <text class="fc-recall-prompt">回想要点与适用条件</text>
-        <button class="fc-flip-action" bindtap="toggleCardFlip" hover-class="fc-control-pressed" aria-label="显示答案" aria-expanded="{{isFlipped}}" disabled="{{isFlipped}}">显示答案</button>
+        <button class="fc-flip-action" bindtap="toggleCardFlip" hover-class="fc-control-pressed" aria-label="显示答案" aria-expanded="{{isFlipped}}" disabled="{{isFlipped}}">
+          <image class="fc-flip-icon" src="/assets/icons/wrong-detail/repeat.svg" mode="aspectFit" aria-hidden="true" />
+          <text>显示答案</text>
+        </button>
       </view>
       <view class="fc-flip-face {{recitationMode ? 'fc-flip-back recall-face recall-back' : 'fc-browse-face'}}" aria-hidden="{{recitationMode && !isFlipped}}">
         <block wx:if="{{recitationMode}}">
-          <view class="fc-answer-heading"><text class="fc-face-label">答案</text><text class="fc-scroll-note">卡内上下滑动</text></view>
+          <view class="fc-answer-heading"><text class="fc-face-label">答案</text><text class="fc-scroll-note">上下滑动查看</text></view>
           <scroll-view class="fc-flip-back-scroll" scroll-y enhanced show-scrollbar="{{false}}" scroll-top="{{recitationScrollTop}}" catchtap="containFormulaReading">
             <template is="card-heading" data="{{card: card, content: content}}" />
             <template is="card-content" data="{{card: card, content: content, formulaBlocks: formulaBlocks, graphImageUrl: graphImageUrl, displayGraphUrl: displayGraphUrl, graphViewportRatio: graphViewportRatio, graphLoadError: graphLoadError}}" />
           </scroll-view>
-          <button class="fc-flip-action fc-flip-return" bindtap="toggleCardFlip" hover-class="fc-control-pressed" aria-label="返回题面" disabled="{{!isFlipped}}">返回题面</button>
+          <button class="fc-flip-action fc-flip-return" bindtap="toggleCardFlip" hover-class="fc-control-pressed" aria-label="返回题面" disabled="{{!isFlipped}}">
+            <image class="fc-flip-icon" src="/assets/icons/wrong-detail/repeat.svg" mode="aspectFit" aria-hidden="true" />
+            <text>返回题面</text>
+          </button>
         </block>
         <block wx:else>
           <template is="card-heading" data="{{card: card, content: content}}" />

@@ -69,12 +69,13 @@ test('page load preserves initialization identity, private writes then patch and
   assert.deepEqual(f.calls, [['setData', data], ['init', true]])
 })
 
-test('initial settings wait uses current subject metadata hook and catches only that async rejection', async () => {
+test('settings and metadata start in parallel and handle metadata rejection independently', async () => {
   const f = fixture()
   let done
   f.page._ensureSettings = () => new Promise(resolve => { done = resolve })
-  const result = f.page._init()
   f.page._ensureSubjectMeta = () => { f.calls.push(['meta']); return Promise.reject(Error('meta')) }
+  const result = f.page._init()
+  assert.equal(f.calls[0][0], 'meta')
   done()
   await result
   await Promise.resolve()
@@ -94,6 +95,19 @@ test('timer shorthand ports capture current timer once while wrapped lifecycle t
   f.context.wx = {}
   assert.equal(lifecycle.nextTick(() => {}), undefined)
   assert.equal(options.setTimeout, first)
+})
+
+test('folding the legend only changes its visibility and preserves the current range', () => {
+  const { page, calls } = fixture()
+  page.data.distributionDurationText = '3时20分'
+  assert.equal(page.data.legendCollapsed, false)
+  page.toggleSubjectLegend()
+  page.toggleSubjectLegend()
+  assert.deepEqual(plain(calls), [
+    ['setData', { legendCollapsed: true }],
+    ['setData', { legendCollapsed: false }],
+  ])
+  assert.equal(page.data.distributionDurationText, '3时20分')
 })
 
 test('distribution commit retains live render hooks, raw array identity and setData callback', () => {
@@ -174,7 +188,7 @@ test('daily duration uses alternating digit reveal animation', () => {
   const patch = f.page._getTodayDurationDisplayPatch('2时58分', { reveal: true })
   const digits = plain(patch._dispTodayDurationSegments).filter(item => item.type === 'num')
   assert.deepEqual(digits.map(item => item.direction), ['top', 'bottom', 'top'])
-  assert.deepEqual(digits.map(item => item.delay), [0, 28, 56])
+  assert.deepEqual(digits.map(item => item.delay), [0, 64, 128])
   assert.deepEqual(digits.map(item => item.text), ['2', '5', '8'])
   const wxml = fs.readFileSync(path.join(pageDir, 'index.wxml'), 'utf8')
   const wxss = fs.readFileSync(path.join(pageDir, 'index.wxss'), 'utf8')

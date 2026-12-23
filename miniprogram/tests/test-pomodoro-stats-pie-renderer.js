@@ -11,6 +11,7 @@ function createRecordingCtx() {
     clearRect(x, y, w, h) { calls.push({ name: 'clearRect', x, y, w, h }) },
     translate(x, y) { calls.push({ name: 'translate', x, y }) },
     scale(x, y) { calls.push({ name: 'scale', x, y }) },
+    createLinearGradient() { calls.push({ name: 'createLinearGradient' }); return gradient },
     createRadialGradient(...args) { calls.push({ name: 'createRadialGradient', args }); return gradient },
     beginPath() { calls.push({ name: 'beginPath' }) },
     arc(x, y, r, startA, endA) { calls.push({ name: 'arc', x, y, r, startA, endA }) },
@@ -98,11 +99,12 @@ test('renders shadow, separators, lighting and labels at full progress', () => {
   assert.ok(calls.some(c => c.name === 'strokeStyle' && c.value === PALETTE.separator))
 })
 
-test('skips completion effects before the reveal threshold', () => {
+test('paints full sectors and labels before the depth animation completes', () => {
   const { ctx, calls } = createRecordingCtx()
   renderPieChart(baseOptions(ctx, { progress: 0.4, includeLabels: true }))
   assert.equal(calls.some(c => c.name === 'createRadialGradient'), false)
-  assert.equal(calls.some(c => c.name === 'fillText'), false)
+  assert.equal(calls.filter(c => c.name === 'fillText').length, 2)
+  assert.ok(calls.some(c => c.name === 'arc' && c.endA === Math.PI))
 })
 
 test('sorts selected sector last and masks the unselected sectors', () => {

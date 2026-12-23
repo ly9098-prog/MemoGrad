@@ -40,6 +40,7 @@ from app.services.stats_dashboard_projection import (
     build_dashboard_subjects,
     build_dashboard_trends,
     build_dashboard_yearly_summary,
+    build_exam408_estimate,
     previous_trend_start,
 )
 from app.services.stats_diagnosis_evidence import (
@@ -51,6 +52,7 @@ from app.services.stats_diagnosis_projection import (
     build_local_diagnosis,
 )
 from app.services.stats_diagnosis_question import diagnosis_access_blocked
+from app.services.stats_exam408_queries import load_exam408_first_attempts
 from app.services.stats_growth_projection import build_growth_profile
 from app.services.stats_recommendation_projection import (
     build_adaptive_summary,
@@ -244,7 +246,8 @@ async def get_forgetting_trends(db: AsyncSession, user_id: int) -> dict:
         "stuck_questions": stuck_questions,
         "pseudo_mastered": _pseudo_mastered_items(pseudo_rows),
         "top_forgotten_topics": [
-            {"topic": str(name), "count": int(count or 0)} for name, count in topic_rows
+            {"knowledge_point_id": point_id, "topic": str(name), "count": int(count or 0)}
+            for point_id, name, count in topic_rows
         ],
     }
 
@@ -286,7 +289,7 @@ async def get_dashboard_v2(
     """dashboard-v2 聚合接口，整合学习总览、推荐、趋势、学科、遗忘、成长、自适应、年度摘要。"""
     from app.core.cache import cache
 
-    cache_key = f"stats:dashboard_v2:{user_id}:{trend_days}:{include_yearly_summary}:{include_growth}:{include_adaptive}"
+    cache_key = f"stats:dashboard_v2:{user_id}:{trend_days}:{include_yearly_summary}:{include_growth}:{include_adaptive}:{shanghai_today()}"
     cached = await cache.get(cache_key)
     if cached is not None:
         return cached
@@ -299,18 +302,20 @@ async def get_dashboard_v2(
         min(subject_items, key=lambda item: item["accuracy"]) if subject_items else None
     )
     recommendation = _build_recommendation(ov, forgetting_data, weak_subject)
-    trends = await _load_dashboard_trends(db, user_id, trend_days)
+    trends, annual = await _load_dashboard_trends(db, user_id, trend_days, include_yearly_summary)
     subjects = build_dashboard_subjects(subject_items)
+    evidence = await load_exam408_first_attempts(db, user_id) if subject_items else []
     review_risk = build_dashboard_review_risk(forgetting_data)
     growth_data = await _dashboard_growth(db, user_id, overview, include=include_growth)
     adaptive_data = await _dashboard_adaptive(db, user_id, include=include_adaptive)
-    yearly_data = await _dashboard_yearly(db, user_id, include=include_yearly_summary)
+    yearly_data = _dashboard_yearly(annual)
 
     result = {
         "overview": ov,
         "recommendation": recommendation,
         "trends": trends,
         "subjects": subjects,
+        "exam408_estimate": build_exam408_estimate(evidence, shanghai_today()),
         "review_risk": review_risk,
         "growth": growth_data,
         "adaptive": adaptive_data,
@@ -320,17 +325,22 @@ async def get_dashboard_v2(
     return result
 
 
-async def _load_dashboard_trends(db: AsyncSession, user_id: int, trend_days: int):
-    trend_points = await get_trends(db, user_id, trend_days)
-    previous_start = previous_trend_start(shanghai_today(), trend_days)
-    previous_points = await get_trends(
-        db, user_id, trend_days, start_date=previous_start
+async def _load_dashboard_trends(db, user_id, trend_days, include_yearly):
+    # Both adjacent windows (at most 90 days each) fit inside the calendar.
+    annual = None
+    if include_yearly:
+        try:
+            annual = await get_trends(db, user_id, 365)
+        except Exception:
+            pass  # The optional calendar must not prevent a shorter report.
+    history = annual or await get_trends(
+        db, user_id, 2 * trend_days, start_date=previous_trend_start(shanghai_today(), trend_days)
     )
     return build_dashboard_trends(
         trend_days=trend_days,
-        trend_points=trend_points,
-        previous_points=previous_points,
-    )
+        trend_points=history[-trend_days:],
+        previous_points=history[-2 * trend_days:-trend_days],
+    ), annual
 
 
 async def _dashboard_growth(
@@ -365,14 +375,14 @@ async def _dashboard_adaptive(db: AsyncSession, user_id: int, *, include: bool):
         return None
 
 
-async def _dashboard_yearly(db: AsyncSession, user_id: int, *, include: bool):
-    if not include:
+def _dashboard_yearly(annual):
+    if not annual:
         return None
-    try:
-        yearly_trends = await get_trends(db, user_id, 365)
-        return build_dashboard_yearly_summary(yearly_trends)
-    except Exception:
-        return None
+    return {
+        **build_dashboard_yearly_summary(annual),
+        "end_date": annual[-1]["date"],
+        "daily_questions": [point["questions"] for point in annual],
+    }
 
 
 async def get_ai_diagnosis(db: AsyncSession, user_id: int) -> dict:

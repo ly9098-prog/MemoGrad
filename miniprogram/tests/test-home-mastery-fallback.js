@@ -16,6 +16,7 @@ const HOME_UTILS = path.resolve(__dirname, '../pages/home/utils')
 const growthAnimation = require('../pages/home/utils/growth-animation')
 const growthClient = require('../pages/home/utils/growth-client')
 const { buildSubjectMastery } = require('../pages/home/utils/growth-mastery')
+const { buildGrowthSnapshot } = require('../pages/home/utils/growth-snapshot')
 
 const SUBJECT_STATS = [
   {
@@ -224,6 +225,38 @@ test('successful growth data keeps question statistics without using accuracy as
   })
 })
 
+test('compact home commits real counts while plan and profile are still pending', async () => {
+  await withHomePage(async ({ page }) => {
+    const profile = deferred()
+    const plan = deferred()
+    const calls = []
+    const storage = require('../utils/storage')
+    storage.set(storage.KEYS.USER, { id: 9 })
+    storage.set(storage.KEYS.TOKEN, 'fixture')
+    page._maybeResumeColdLaunch = () => {}
+    page._syncHomeUser = () => profile.promise
+    installRoutes(page, {
+      '/stats/dashboard': { overview: { consecutive_days: 17 }, growth: { level_title: 'Lv3 刷题达人' } },
+      '/study-hub/overview': HUB,
+      '/study-plan/overview': plan.promise,
+    }, calls)
+    const shown = page.onShow()
+    try {
+      await new Promise(resolve => setImmediate(resolve))
+      assert.equal(page.data._animGoalDone, 6)
+      assert.equal(page.data._animStreakDays, 17)
+      assert.equal(page.data.studyLevel, 'Lv3 刷题达人')
+      assert.ok(!calls.includes('/stats/growth'))
+    } finally {
+      profile.resolve()
+      plan.resolve(PLAN)
+      await shown
+      page.onUnload()
+    }
+    assert.equal(page.data.studyPlanConfigured, true)
+  })
+})
+
 test('growth snapshot builder forwards plan into the display projection', async () => {
   await withHomePage(async ({ page }) => {
     const snapshot = page.buildGrowthSnapshot({
@@ -426,7 +459,6 @@ test('home page stays within 800 lines and delegates growth infrastructure', () 
     'growth-mastery.js',
     'growth-snapshot.js',
     'growth-view.js',
-    'home-canvas.js',
   ]) {
     const moduleSource = fs.readFileSync(path.join(HOME_UTILS, filename), 'utf8')
     assert.doesNotMatch(moduleSource, /require\('.*utils\/(?:api|storage)'\)/)
@@ -451,6 +483,54 @@ test('home goal entry opens study plan and reads its saved daily target on refre
     assert.equal(page._growthTargets.levelProgress, 26)
     require('../utils/storage').set('home_today_goal_total', 999)
     assert.equal(page.getStoredTodayGoal(), 30)
+  })
+})
+
+test('primary and supporting tasks follow the displayed routes after strategy and hub changes', async () => {
+  await withHomePage(async ({ page }) => {
+    const routes = []
+    global.wx.navigateTo = ({ url }) => routes.push(url)
+    page._authed = true
+    page.data.guestMode = false
+    const review = { key: 'review', title: '今日复习', route: 'review_today', task_type: 'review' }
+    const chapter = {
+      key: 'chapter', title: '高速缓存', task_type: 'knowledge_chapter', route: 'practice',
+      route_params: { count: 8, chapter_id: 12, autostart: 1 },
+    }
+    function showTask(task, hub = { primary_task: review, tasks: [review, chapter] }) {
+      const { snapshot } = buildGrowthSnapshot({
+        todayGoalTotal: 30, hub, studyStrategy: { buildNextBestAction: () => task },
+      })
+      page.setData(snapshot)
+      page.startPrimaryTask()
+    }
+
+    showTask({
+      key: 'os', title: '启动操作系统强化', task_type: 'strategy_progress', estimated_minutes: 50,
+      route: 'pomodoro', route_params: { subject_id: 9, task_type: 'lecture' },
+    })
+    assert.match(page.data.primaryTaskKicker, /50 分钟/)
+    assert.equal(routes.pop(), '/pages/pomodoro/pomodoro?subject_id=9&task_type=lecture')
+
+    showTask(chapter)
+    assert.deepEqual(page.data.hubTasks.map(item => item.key), ['review'])
+    const practice = new URL(routes.pop(), 'https://example.test')
+    assert.equal(practice.pathname, '/subpackages/study/practice/practice')
+    assert.equal(practice.searchParams.get('chapter_id'), '12')
+    assert.equal(practice.searchParams.get('autostart'), '0')
+    page.openHubTask({ currentTarget: { dataset: { taskKey: 'review' } } })
+    assert.equal(routes.pop(), '/subpackages/study/review-today/review-today')
+
+    showTask(null)
+    assert.equal(routes.pop(), '/subpackages/study/review-today/review-today')
+    const chapterTap = { currentTarget: { dataset: { taskKey: 'chapter' } } }
+    page.openHubTask(chapterTap)
+    assert.equal(routes.pop(), practice.pathname + practice.search)
+
+    showTask(null, null)
+    assert.equal(routes.pop(), '/subpackages/study/practice/practice')
+    page.openHubTask(chapterTap)
+    assert.deepEqual(routes, [])
   })
 })
 
@@ -510,9 +590,9 @@ test('review completion immediately refetches a stale home hub snapshot', async 
     assert.equal(hubCalls, 2)
     assert.equal(page.data._animDueReviewCount, 0)
     assert.deepEqual(statCalls, [
-      ['/stats/dashboard', { refresh: true }],
+      ['/stats/dashboard', { compact: true, refresh: true }],
       ['/stats/growth', { refresh: true }],
-      ['/stats/dashboard', { refresh: true }],
+      ['/stats/dashboard', { compact: true, refresh: true }],
       ['/stats/growth', { refresh: true }],
     ])
   })
@@ -534,5 +614,23 @@ test('returning from review replaces the visible due digits when the fresh count
     assert.equal(page.data._animDueReviewSegments.map(segment => segment.text).join(''), '0')
     numberReveal.clear(page)
     growthAnimation.clear(page)
+  })
+})
+
+test('home template uses the redesigned layout and every literal event resolves to a page method', async () => {
+  await withHomePage(async ({ page: definition }) => {
+    const markup = fs.readFileSync(path.resolve(HOME_PAGE, '../home.wxml'), 'utf8')
+    const styles = fs.readFileSync(path.resolve(HOME_PAGE, '../home.wxss'), 'utf8')
+    for (const name of ['horizon', 'progress-summary', 'desk', 'primary-task']) {
+      assert.match(markup, new RegExp('class="[^"]*\\b' + name + '\\b'))
+      assert.match(styles, new RegExp('\\.' + name + '\\b'))
+    }
+    for (const match of markup.matchAll(/\b(?:bind|catch):?[\w-]+="([A-Za-z_$][\w$]*)"/g)) {
+      assert.equal(typeof definition[match[1]], 'function', 'missing home handler ' + match[1])
+    }
+    assert.ok(markup.includes('<daily-formula day="{{chinaDate}}" />'))
+    assert.ok(markup.includes("primaryTaskRoute !== 'review_today'"))
+    assert.ok(markup.includes("item.route !== 'review_today'"))
+    assert.ok(!markup.includes('startSecondaryTask'))
   })
 })
