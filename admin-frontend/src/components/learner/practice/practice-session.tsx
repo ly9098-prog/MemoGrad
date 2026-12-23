@@ -32,6 +32,7 @@ import {
   type PracticeSession,
 } from "@/lib/learner/practice";
 import type { PracticeQuestion } from "@/lib/api/learner-types";
+import { MiniProgram } from "./mini-program";
 import { PracticeQuestionInput } from "./practice-question-input";
 import {
   AnswerSheet,
@@ -388,6 +389,7 @@ export function PracticeSessionView({
             <Clock3 size={16} aria-hidden="true" />
             当前题 {formatDuration(seconds)}
           </span>
+          <MiniProgram compact />
         </div>
         <ProgressBar value={progress} ariaLabel="答题进度" className="h-1 rounded-none" />
         {error && (

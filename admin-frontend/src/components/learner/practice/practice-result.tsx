@@ -1,24 +1,29 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
+  Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   CircleSlash,
   RotateCcw,
+  X,
   XCircle,
 } from "lucide-react";
 import { QuestionContentRenderer } from "@/components/question-content-renderer";
 import { QuestionImageList } from "@/components/questions/question-image-list";
 import { QuestionAnalysis } from "@/components/questions/question-analysis";
 import Link from "next/link";
-import { MultiBlankQuestionOptions, QuestionOptions } from "@/components/question-options";
+import { MultiBlankQuestionOptions } from "@/components/question-options";
 import { QuestionAnswerDisplay } from "@/components/questions/question-answer-display";
 import { resolveQuestionBlankOptionGroups } from "@/lib/question-options";
-import { practiceOptions } from "./practice-question-input";
+import { choiceKeys, OptionContent, practiceOptions } from "./practice-question-input";
 import common from "./practice.module.css";
 import styles from "./practice-result.module.css";
+import { ProgressRing } from "@/components/ui/progress-ring";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { learnerGet } from "@/lib/learner/api";
@@ -36,104 +41,90 @@ import {
 import { getQuestionTypeShortLabel } from "@/lib/question-types";
 import { useResetPracticeScrollOnMount } from "./practice-scroll";
 
-type ResultFilter = "all" | "correct" | "wrong" | "skipped";
+type ResultFilter = "all" | PracticeResultRow["status"];
 
-const FILTERS: Array<{ value: ResultFilter; label: string }> = [
-  { value: "all", label: "全部" },
-  { value: "correct", label: "答对" },
-  { value: "wrong", label: "答错" },
-  { value: "skipped", label: "跳过" },
-];
+const STATUS = {
+  correct: { label: "答对", icon: CheckCircle2 },
+  wrong: { label: "答错", icon: XCircle },
+  skipped: { label: "跳过", icon: CircleSlash },
+};
+const FILTERS: ResultFilter[] = ["all", "correct", "wrong", "skipped"];
 
-function ReviewOptions({ question }: Pick<PracticeResultRow, "question">) {
+function ReviewOptions({ row }: { row: PracticeResultRow }) {
+  const { question, answer, result } = row;
   if (isMultiBlankQuestion(question)) {
     const groups = resolveQuestionBlankOptionGroups(question);
     if (groups.length) return <MultiBlankQuestionOptions groups={groups} className="mt-4" />;
   }
   const options = practiceOptions(question);
-  return options.length ? <QuestionOptions options={options} className="mt-4" /> : null;
+  if (!options.length) return null;
+  const selected = choiceKeys(answer);
+  const correct = choiceKeys(result?.correct_answer ?? "");
+  const hasAnswerKey = options.some((option) => correct.has(option.key.toUpperCase()));
+  return (
+    <ul className={styles.options}>
+      {options.map((option) => {
+        const key = option.key.toUpperCase();
+        const right = correct.has(key);
+        const wrong = hasAnswerKey && !right && selected.has(key) && row.status === "wrong";
+        return (
+          <li key={option.key} data-status={right ? "correct" : wrong ? "wrong" : undefined}>
+            <span className={styles.letter}>{option.key}</span>
+            <OptionContent option={option} />
+            {right && <Check size={18} aria-label="正确选项" />}
+            {wrong && <X size={18} aria-label="误选" />}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
-function ResultRow({ row }: { row: PracticeResultRow }) {
-  const [open, setOpen] = useState(false);
-  const statusMeta =
-    row.status === "correct"
-      ? { label: "答对", icon: CheckCircle2, color: "text-success" }
-      : row.status === "wrong"
-        ? { label: "答错", icon: XCircle, color: "text-destructive" }
-        : { label: "跳过", icon: CircleSlash, color: "text-muted-foreground" };
-  const Icon = statusMeta.icon;
-
+function ReviewQuestion({ row }: { row: PracticeResultRow }) {
+  const { question, result } = row;
+  const { icon: Icon, label } = STATUS[row.status];
   return (
-    <li className="transition-colors">
-      <button
-        type="button"
-        onClick={() => setOpen((current) => !current)}
-        aria-expanded={open}
-        className="flex w-full items-start gap-3 py-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${statusMeta.color}`} aria-hidden="true" />
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[13px] text-muted-foreground">
-            <span className="font-medium text-foreground">
-              {getQuestionTypeShortLabel(row.question.question_type)}
-            </span>
-            <span className="tabular-nums">第 {row.index + 1} 题</span>
-            <span className={statusMeta.color}>{statusMeta.label}</span>
-          </span>
-          {!open && <span className="mt-2 line-clamp-2 text-[15px] leading-6 text-foreground">
-            {questionStemText(row.question) || "（题干渲染见下方）"}
-          </span>}
-        </span>
-        <ArrowRight
-          className={`mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 ${open ? "rotate-90" : ""}`}
-          aria-hidden="true"
-        />
-      </button>
-
-      {open ? (
-        <div className="border-t border-border/60 py-4">
-          <div className="whitespace-pre-wrap text-sm leading-7 text-foreground">
-            <QuestionContentRenderer
-              content={row.question.content}
-              fallbackText={questionStemText(row.question)}
-              showTableMetadata
-              preserveCodeText
-            />
-          </div>
-          <QuestionImageList
-            images={row.question.image_url}
-            content={row.question.content}
-            className="mt-3"
+    <article>
+      <h3 className={styles.questionHeading} aria-live="polite" aria-atomic="true">
+        <strong>第 {row.index + 1} 题</strong>
+        {getQuestionTypeShortLabel(question.question_type)}
+        <span data-status={row.status}><Icon size={16} aria-hidden="true" />{label}</span>
+      </h3>
+      <div key={question.id}>
+        <div className={styles.stem}>
+          <QuestionContentRenderer
+            content={question.content}
+            fallbackText={questionStemText(question)}
+            showTableMetadata
+            preserveCodeText
           />
-          <ReviewOptions question={row.question} />
-          <dl className={styles.answers}>
-            <div>
-              <dt className="text-[13px] text-muted-foreground">我的答案</dt>
-              <dd className="mt-1 text-sm font-medium text-foreground">
-                {row.answer ? <QuestionAnswerDisplay questionType={row.question.question_type} answer={row.answer} /> : "未作答"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[13px] text-muted-foreground">正确答案</dt>
-              <dd className="mt-1 text-sm font-medium text-foreground">
-                {row.result?.correct_answer ? (
-                  <QuestionAnswerDisplay questionType={row.question.question_type} answer={row.result.correct_answer} />
-                ) : (
-                  "—"
-                )}
-              </dd>
-            </div>
-          </dl>
-          <div className="mt-3">
-            <p className="text-[13px] font-medium text-muted-foreground">解析</p>
-            <div className="mt-1 text-sm leading-7 text-foreground">
-              <QuestionAnalysis value={row.result?.analysis} />
-            </div>
-          </div>
         </div>
-      ) : null}
-    </li>
+        <QuestionImageList images={question.image_url} content={question.content} className="mt-3" />
+        <ReviewOptions row={row} />
+        {result ? (
+          <>
+            <dl className={styles.answers}>
+              <div>
+                <dt>我的答案</dt>
+                <dd data-status={row.status}>
+                  <QuestionAnswerDisplay questionType={question.question_type} answer={row.answer} />
+                </dd>
+              </div>
+              <div>
+                <dt>正确答案</dt>
+                <dd><QuestionAnswerDisplay questionType={question.question_type} answer={result.correct_answer} /></dd>
+              </div>
+            </dl>
+            <div className={styles.analysis}>
+              <h3>答案解析</h3>
+              <QuestionAnalysis value={result.analysis || "暂无解析"} />
+            </div>
+          </>
+        ) : (
+          <p className={styles.empty}>本题未作答，未计入正确率。</p>
+        )}
+      </div>
+    </article>
   );
 }
 
@@ -150,26 +141,53 @@ export function PracticeResultView({
 }) {
   useResetPracticeScrollOnMount("[data-practice-result]");
   const userId = useAuthStore((state) => state.learnerUser?.id);
-  const [filter, setFilter] = useState<ResultFilter>("all");
   const [pollCount, setPollCount] = useState(0);
   const rows = useMemo(() => buildResultRows(result), [result]);
+  const [filter, setFilter] = useState<ResultFilter>("all");
+  const [selectedIndex, setSelectedIndex] = useState(
+    () => rows.findIndex((row) => row.status === "wrong"),
+  );
   const counts = useMemo(
     () => ({
+      all: rows.length,
       correct: rows.filter((row) => row.status === "correct").length,
       wrong: rows.filter((row) => row.status === "wrong").length,
       skipped: rows.filter((row) => row.status === "skipped").length,
     }),
     [rows],
   );
-  const accuracy = computeAccuracy(
-    counts.correct,
-    counts.correct + counts.wrong,
-  );
+  const answered = counts.correct + counts.wrong;
+  const accuracy = computeAccuracy(counts.correct, answered);
   const wrongQuestionIds = rows
     .filter((row) => row.status === "wrong")
     .map((row) => row.question.id);
   const filteredRows =
     filter === "all" ? rows : rows.filter((row) => row.status === filter);
+
+  const position = Math.max(0, filteredRows.findIndex((row) => row.index === selectedIndex));
+  const current = filteredRows[position];
+
+  const activeNumber = useRef<HTMLButtonElement>(null);
+  const review = useRef<HTMLElement>(null);
+
+  // Keep the selected number visible without scrolling the surrounding report.
+  useLayoutEffect(() => {
+    const button = activeNumber.current;
+    const grid = button?.parentElement;
+    if (!button || !grid) return;
+    const bottom = button.offsetTop + button.offsetHeight;
+    if (button.offsetTop < grid.scrollTop) grid.scrollTop = button.offsetTop;
+    if (bottom > grid.scrollTop + grid.clientHeight) grid.scrollTop = bottom - grid.clientHeight;
+  }, [current, filter]);
+
+  function selectQuestion(row: PracticeResultRow) {
+    setSelectedIndex(row.index);
+    const panel = review.current;
+    if (!panel) return;
+    if (panel.getBoundingClientRect().top < 0 || window.matchMedia("(max-width: 1023px)").matches) {
+      panel.scrollIntoView({ block: "start" });
+    }
+  }
 
   const knowledge = useQuery({
     queryKey: [
@@ -199,7 +217,6 @@ export function PracticeResultView({
     return () => window.clearTimeout(timer);
   }, [knowledge.data?.status, refetchKnowledge, pollCount]);
 
-  const answered = counts.correct + counts.wrong;
   const report = knowledge.data;
   const chapter = report?.chapter;
 
@@ -217,19 +234,47 @@ export function PracticeResultView({
       </header>
       <div className={styles.report}>
         <aside className={styles.summary}>
-          <h2>作答正确率</h2>
           <div className={styles.score}>
-            <strong>{answered ? Math.round(accuracy) + "%" : "—"}</strong>
-            <span>{answered ? `已作答 ${answered} 题` : "本组未作答"}</span>
+            {answered > 0 && (
+              <ProgressRing value={accuracy} size={88} strokeWidth={7} trackClassName="text-border" ariaLabel="作答正确率">
+                <strong>{Math.round(accuracy)}%</strong>
+              </ProgressRing>
+            )}
+            <div>
+              <h2>作答正确率{answered === 0 && " —"}</h2>
+              <p>{answered ? `已作答 ${answered} 题，答对 ${counts.correct} 题` : "本组未作答"}</p>
+            </div>
           </div>
-          <div className={styles.breakdown} aria-hidden="true">
-            {rows.map((row) => <span key={row.question.id} data-status={row.status} />)}
+          <div className={styles.filters} role="group" aria-label="筛选解析">
+            {FILTERS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                aria-pressed={filter === item}
+                onClick={() => {
+                  setFilter(item);
+                  setSelectedIndex(current?.index ?? 0);
+                }}
+              >
+                {item === "all" ? "全部" : STATUS[item].label} {counts[item]}
+              </button>
+            ))}
           </div>
-          <dl className={styles.totals}>
-            <div><dt>答对</dt><dd>{counts.correct}</dd></div>
-            <div><dt>答错</dt><dd>{counts.wrong}</dd></div>
-            <div><dt>跳过</dt><dd>{counts.skipped}</dd></div>
-          </dl>
+          <nav className={styles.numbers} aria-label="题号导航">
+            {filteredRows.map((row) => (
+              <button
+                key={row.index}
+                ref={row === current ? activeNumber : null}
+                type="button"
+                data-status={row.status}
+                aria-label={`第 ${row.index + 1} 题，${STATUS[row.status].label}`}
+                aria-current={row === current ? "true" : undefined}
+                onClick={() => selectQuestion(row)}
+              >
+                {row.index + 1}
+              </button>
+            ))}
+          </nav>
           <div className={styles.links}>
             {wrongQuestionIds.length > 0 && (
               <Link href={buildPracticeHref({
@@ -240,7 +285,7 @@ export function PracticeResultView({
                 autostart: true,
                 returnTo: "/practice",
               })}>
-                错题重练（{wrongQuestionIds.length}）<ArrowRight size={16} aria-hidden="true" />
+                重练 {wrongQuestionIds.length} 道错题 <ArrowRight size={16} aria-hidden="true" />
               </Link>
             )}
             <Link href="/mistakes">查看错题本</Link>
@@ -278,23 +323,24 @@ export function PracticeResultView({
             </section>
           )}
         </aside>
-        <section className={styles.review}>
+        <section ref={review} id="practice-review" className={styles.review}>
           <div className={styles.reviewHeading}>
             <h2>逐题解析</h2>
-            <div className={styles.filters} role="group" aria-label="筛选解析">
-              {FILTERS.map((item) => (
-                <button key={item.value} type="button" aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}>
-                  {item.label} {item.value === "all" ? rows.length : counts[item.value]}
+            {current && (
+              <div className={styles.pager}>
+                <button type="button" disabled={position === 0} onClick={() => selectQuestion(filteredRows[position - 1])}>
+                  <ChevronLeft size={16} aria-hidden="true" />上一题
                 </button>
-              ))}
-            </div>
+                <button type="button" disabled={position === filteredRows.length - 1} onClick={() => selectQuestion(filteredRows[position + 1])}>
+                  下一题<ChevronRight size={16} aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </div>
-          {filteredRows.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">当前筛选下没有题目</p>
+          {current ? (
+            <ReviewQuestion row={current} />
           ) : (
-            <ul className="divide-y divide-border">
-              {filteredRows.map((row) => <ResultRow key={row.question.id} row={row} />)}
-            </ul>
+            <p className={styles.empty}>当前筛选下没有题目</p>
           )}
         </section>
       </div>

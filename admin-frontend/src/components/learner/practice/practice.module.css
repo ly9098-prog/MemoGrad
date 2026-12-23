@@ -5,15 +5,6 @@ main:has(> .workspace) {
 }
 
 .workspace {
-  --primary: #135c63;
-  --primary-hover: #0c434d;
-  --foreground: #18333b;
-  --muted-foreground: #556971;
-  --border: #dce5e6;
-  --accent: #e7f3f0;
-  --accent-foreground: #104e50;
-  --secondary: #e8eeee;
-  --ring: #217872;
   --title-face: "Noto Serif SC", "Songti SC", "SimSun", serif;
   color: var(--foreground);
   font-variant-numeric: tabular-nums;
@@ -27,3 +18,19 @@ main:has(> .workspace) {
 .workspace :is(button, a) { cursor: pointer; }
 .workspace button:disabled { cursor: not-allowed; }
 .workspace [data-slot="button"] { border-radius: 8px; box-shadow: none; font-weight: 500; }
+
+.miniProgram {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 40px;
+  min-height: 40px;
+  color: var(--primary);
+  font-size: 14px;
+}
+.miniProgram:hover { color: var(--primary-hover); }
+.miniProgram:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.miniProgram:not(:has(span)) { border-radius: 50%; }
+.miniProgram:not(:has(span)):hover { background: var(--accent); }

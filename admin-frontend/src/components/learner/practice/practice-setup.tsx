@@ -39,6 +39,7 @@ import {
 import common from "./practice.module.css";
 import styles from "./practice-setup.module.css";
 import { useResetPracticeScrollOnMount } from "./practice-scroll";
+import { MiniProgram } from "./mini-program";
 import { SubjectTreePicker } from "./subject-tree-picker";
 
 const MODES: Array<{
@@ -187,7 +188,10 @@ export function PracticeSetup({
       <div className={styles.settings}>
         <header className={styles.heading}>
           <h1>{lockedByRedo ? "错题重练" : "刷题练习"}</h1>
-          <Link href="/mistakes">错题本 <ArrowUpRight size={16} aria-hidden="true" /></Link>
+          <div className={styles.shortcuts}>
+            <MiniProgram />
+            <Link href="/mistakes">错题本 <ArrowUpRight size={16} aria-hidden="true" /></Link>
+          </div>
         </header>
 
         {draft && (
@@ -325,7 +329,7 @@ export function PracticeSetup({
       <aside className={styles.preview} aria-label="本组练习">
         <div className={styles.previewInner}>
           <div className={styles.book} aria-hidden="true">
-            <div className={styles.cover}>
+            <div className={styles.cover} data-subject={selected?.node.subject_code || displaySubjectName}>
               <span className={styles.imprint}>MemoGrad</span>
               <strong data-long={displaySubjectName.length > 7}>{displaySubjectName || "练习册"}</strong>
               <span>{modeLabel} · {countLabel}</span>

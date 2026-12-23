@@ -11,7 +11,7 @@
   padding: clamp(32px, 6vh, 72px) clamp(32px, 4.5vw, 88px);
   container-type: inline-size;
 }
-.heading, .line, .resume, .scope, .recent, .resumeActions, .heading a {
+.heading, .shortcuts, .line, .resume, .scope, .recent, .resumeActions, .heading a {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -19,6 +19,7 @@
 .heading, .line, .scope, .resume { justify-content: space-between; flex-wrap: wrap; }
 .heading { padding-bottom: 28px; border-bottom: 1px solid var(--border); }
 .heading h1 { font: 600 34px/1.35 var(--title-face); }
+.shortcuts { gap: 24px; }
 .heading a { gap: 4px; min-height: 40px; font-size: 14px; color: var(--primary); }
 .heading a:hover, .recent button:hover { text-decoration: underline; text-underline-offset: 4px; }
 .settings h2 { font-size: 17px; line-height: 28px; font-weight: 600; }
@@ -69,7 +70,7 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  border: 1px solid #a7b8bd;
+  border: 1px solid var(--input);
   cursor: inherit;
   flex-shrink: 0;
 }
@@ -90,7 +91,7 @@
 .stops button[aria-pressed="true"] { color: var(--primary); font-weight: 600; }
 .stops button:disabled { opacity: .6; }
 
-.preview { min-width: 0; background: #f1f5f3; }
+.preview { min-width: 0; background: var(--secondary); }
 .previewInner {
   position: sticky;
   top: 0;
@@ -110,14 +111,14 @@
   transform: rotate(4deg);
   container-type: inline-size;
   border-radius: 5px 3px 3px 5px;
-  background: #124f50;
-  box-shadow: 1px 3px 3px #192e2924, 5px 10px 12px #1c302b1c, 14px 24px 36px #1625211c;
+  background: var(--primary-hover);
+  box-shadow: 1px 3px 3px #1c416124, 5px 10px 12px #1d4a6d1c, 14px 24px 36px #1439571c;
 }
 .book::before {
   position: absolute;
   content: "";
   inset: 6px 2px 2px 6px;
-  background: repeating-linear-gradient(0deg, #eae7da, #fdfbf2 2px, #ccc9bd 3px);
+  background: repeating-linear-gradient(0deg, #e0e9ef, #fbfdff 2px, #becdda 3px);
   border-radius: 3px;
 }
 .cover {
@@ -125,17 +126,29 @@
   inset: 0 0 2.5% 0;
   padding: 12cqw 8cqw 0 15cqw;
   border-radius: inherit;
-  color: #154848;
-  background: #fcfaf1;
-  box-shadow: 0 2px 3px #17262142, inset -1px 0 2px #66572c1a;
+  color: var(--primary-hover);
+  background: #fcfdff;
+  box-shadow: 0 2px 3px #152d4442, inset -1px 0 2px #224b6b1a;
+}
+.cover:is([data-subject="data_structure"], [data-subject="数据结构"]) {
+  --art: url('/images/practice-data_structure.webp');
+}
+.cover:is([data-subject="computer_organization"], [data-subject="计算机组成原理"]) {
+  --art: url('/images/practice-computer_organization.webp');
+}
+.cover:is([data-subject="operating_system"], [data-subject="操作系统"]) {
+  --art: url('/images/practice-operating_system.webp');
+}
+.cover:is([data-subject="computer_network"], [data-subject="计算机网络"]) {
+  --art: url('/images/practice-computer_network.webp');
 }
 .cover::before {
   content: "";
   position: absolute;
   inset: auto 0 0;
   height: 55%;
-  background: url('/images/study-lake.webp') 48% 100% / cover no-repeat;
-  mask-image: linear-gradient(transparent, black 26%);
+  background: var(--art, url('/images/study-lake.webp')) 68% 100% / cover no-repeat;
+  mask-image: linear-gradient(transparent, black 16%);
   border-bottom-right-radius: inherit;
 }
 .cover::after {
@@ -143,9 +156,9 @@
   position: absolute;
   inset: 0 auto 0 0;
   width: 9%;
-  background: linear-gradient(90deg, #0b3835, #2b6b66 18%, #165553 65%, #103f3f 79%, #28615d 90%, #1d5655);
+  background: linear-gradient(90deg, #163e5a, #457ea6 18%, #235c83 65%, #164568 79%, #37749f 90%, #245b81);
   border-radius: 4px 0 0 4px;
-  box-shadow: 2px 0 3px #211c0f20;
+  box-shadow: 2px 0 3px #173a5820;
 }
 .imprint { font: 500 5cqw/1 var(--title-face); }
 .cover strong {
@@ -182,11 +195,12 @@
   .settings { padding: 20px clamp(20px, 5vw, 48px) 0; }
   .heading { flex-direction: column; align-items: flex-start; gap: 0; padding: 0 68px 16px 52px; }
   .heading h1 { font-size: 26px; }
-  .heading a { font-size: 13px; }
+  .shortcuts { gap: 12px; }
+  .shortcuts :is(a, button) { font-size: 13px; }
   .section { padding-block: 20px; }
   .section:last-child { padding-bottom: 20px; }
   .preview, .previewInner { display: contents; }
-  .book { position: absolute; right: 7%; top: 16px; width: 56px; min-width: auto; box-shadow: 2px 4px 8px #16252126; }
+  .book { position: absolute; right: 7%; top: 16px; width: 56px; min-width: auto; box-shadow: 2px 4px 8px #14395726; }
   .start {
     position: sticky;
     bottom: 0;
