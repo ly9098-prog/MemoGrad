@@ -192,7 +192,6 @@ return percent(Math.abs(number) <= 1 ? number * 100 : number)
 Page({
 data: {
 loading: true, error: '', refreshError: '', subject: null, syllabusText: '',
-loadingMetrics: [1, 2, 3],
 stats: { total: 0, reliable: 0, weak: 0, coverage: 0 },
 chapterGraduation: summarizeGroups([]).summary,
 filters: FILTERS.map(item => ({ id: item.id, label: item.label, count: 0 })),
