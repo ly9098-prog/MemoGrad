@@ -38,6 +38,13 @@ test('horizontal swipes choose one adjacent count and stop at the ruler ends', (
   swipe(component, 80)
   assert.equal(events.length, 2)
 })
+test('a custom preset can move to an adjacent manual stop in either direction', () => {
+  const { component, events } = harness(8)
+  swipe(component, -80)
+  swipe(component, 80)
+  assert.deepEqual(events.map(event => event.count), [10, 5])
+})
+
 test('scrolls, diagonals, short drags and a vertical gesture that later turns are ignored', () => {
   const { component, events } = harness()
   for (const [dx, dy] of [[4, 2], [20, 0], [50, 70], [40, 35]]) swipe(component, dx, dy)

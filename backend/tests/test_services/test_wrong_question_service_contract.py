@@ -1253,9 +1253,9 @@ async def test_task_flow_passes_filters_and_recent_window(monkeypatch):
     optional_calls = []
     real_optional = wqs._wrong_list_optional_conditions
 
-    def optional_spy(error_type, date_from, date_to):
+    def optional_spy(error_type, date_from, date_to, **scope):
         optional_calls.append((error_type, date_from, date_to))
-        return real_optional(error_type, date_from, date_to)
+        return real_optional(error_type, date_from, date_to, **scope)
 
     subject_calls = []
     topic_calls = []
@@ -1266,7 +1266,7 @@ async def test_task_flow_passes_filters_and_recent_window(monkeypatch):
 
     monkeypatch.setattr(wqs, "_wrong_list_optional_conditions", optional_spy)
     monkeypatch.setattr(wqs, "_apply_wrong_subject_scope", subject_scope)
-    monkeypatch.setattr(wqs, "_apply_wrong_topic_scope", lambda scope, topic: topic_calls.append(topic) or scope)
+    monkeypatch.setattr(wqs, "_apply_wrong_topic_scope", lambda scope, topic, point_id, unmastered: topic_calls.append((topic, point_id, unmastered)) or scope)
     calls = install_task_flow_seams(
         monkeypatch,
         {
@@ -1310,7 +1310,7 @@ async def test_task_flow_passes_filters_and_recent_window(monkeypatch):
     assert groups["recent_added"]["total"] == 1
     assert groups["to_consolidate"]["total"] == 1
     assert subject_calls == [2]
-    assert topic_calls == ["极限"]
+    assert topic_calls == [("极限", None, False)]
     assert optional_calls == [
         ("careless", date(2026, 10, 1), date(2026, 10, 20))
     ]

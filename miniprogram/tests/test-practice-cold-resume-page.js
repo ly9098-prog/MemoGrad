@@ -20,6 +20,7 @@ global.Page = value => { definition = value }
 require('../subpackages/study/practice/practice')
 const store = require('../utils/launch-session-store')
 const cold = require('../subpackages/study/practice/utils/cold-resume-controller')
+const { RECENT_SUBJECTS_STORAGE_KEY } = require('../subpackages/study/practice/utils/recent-subjects')
 const { resolveLaunchTarget } = require('../utils/launch-resume')
 const questions = [
   { id: 1, question_version_id: 101, question_type: 'single_choice',
@@ -164,6 +165,35 @@ test('real Page header preserves ordinary stack back and explicit launch-origin 
       ? ['/subpackages/knowledge/knowledge-detail/index?knowledge_point_id=9']
       : [{ delta: 1 }])
   }
+})
+
+test('exiting a resumed round removes unavailable selection and stale recent subjects', () => {
+  const subject = activePage()
+  Object.assign(subject.data, {
+    selectedSubjectId: 9,
+    selectedSubjectName: '已无题科目',
+    selectedSubjectHasChildren: false,
+    subjectTree: [{ subject_id: 10, display_name: '仍可练习', children: [] }],
+    subjectsLoaded: true,
+  })
+  memory.set(RECENT_SUBJECTS_STORAGE_KEY, [
+    { subject_id: 9, display_name: '已无题科目' },
+    { subject_id: 10, display_name: '旧名称' },
+  ])
+  subject._resetPracticeStateAfterExit()
+  assert.equal(subject.data.selectedSubjectId, 10)
+  assert.equal(subject.data.selectedSubjectName, '仍可练习')
+  assert.deepEqual(subject.data.recentSubjects.map(item => item.subject_id), [10])
+})
+
+test('exiting a resumed round with an empty catalog clears its selected subject', () => {
+  const subject = activePage()
+  Object.assign(subject.data, { subjectsLoaded: true, subjectTree: [],
+    recentSubjects: [{ subject_id: 9, display_name: '旧科目' }] })
+  subject._resetPracticeStateAfterExit()
+  assert.equal(subject.data.selectedSubjectId, null)
+  assert.equal(subject.data.selectedSubjectName, '')
+  assert.deepEqual(subject.data.recentSubjects, [])
 })
 
 test('scheduled real Page back is ignored after unload', async () => {

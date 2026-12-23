@@ -5,16 +5,17 @@ const path = require('node:path')
 const vm = require('node:vm')
 const { runtime } = require('./helpers/physical-motion-runtime')
 
-function sheetHarness(overrides = {}, anchorRect = { left: 30, top: 132, width: 300, height: 48 }) {
+function sheetHarness(overrides = {}, anchorRect = { left: 30, top: 132, width: 300, height: 48 }, nextTicks = []) {
   let definition, serial = 0
-  const timers = new Map(), events = []
-  const panel = { left: 0, top: 420, width: 390, height: 360 }
+  const timers = new Map(), events = [], measurements = []
+  let deferMeasurement = false
+  const panels = [{ left: 0, top: 420, width: 390, height: 360 }, { left: 0, top: 360, width: 390, height: 420 }]
   const source = fs.readFileSync(path.join(__dirname, '../components/motion-sheet/index.js'), 'utf8')
   vm.runInNewContext(source, {
     Component: value => { definition = value },
     setTimeout: callback => { timers.set(++serial, callback); return serial },
     clearTimeout: id => timers.delete(id),
-    wx: { createSelectorQuery: () => ({
+    wx: { nextTick: callback => nextTicks.push(callback), createSelectorQuery: () => ({
       select() { return this },
       boundingClientRect(callback) { this.callback = callback; return this },
       exec() { this.callback(anchorRect) },
@@ -25,12 +26,15 @@ function sheetHarness(overrides = {}, anchorRect = { left: 30, top: 132, width: 
     ...definition.methods, properties: { ...properties, ...overrides }, data: { ...definition.data },
     setData(patch, callback) { Object.assign(this.data, patch); if (callback) callback() },
     triggerEvent(name, detail) { if (name === 'close') events.push({ name, completed: detail.completed }) },
-    createSelectorQuery() { return { select() { return this }, boundingClientRect() { return this }, exec(callback) { callback([panel]) } } },
+    createSelectorQuery() { return { select() { return this }, boundingClientRect() { return this }, exec(callback) {
+          if (deferMeasurement) measurements.push(callback)
+          else callback([panels[0]])
+        } } },
   }
   definition.lifetimes.attached.call(sheet)
   const update = patch => { Object.assign(sheet.properties, patch); sheet.syncVisibility() }
   const flush = () => { for (const [id, callback] of [...timers]) { timers.delete(id); callback() } }
-  return { sheet, update, flush, definition, events, timers }
+  return { sheet, update, flush, definition, events, timers, measurements, panels, defer: () => { deferMeasurement = true } }
 }
 
 test('Dock morphs shrink to an 8px point at the subject entry centre, regardless of entry width', () => {
@@ -168,6 +172,50 @@ test('reopening while a fresh measurement is pending restarts measurement rather
   assert.equal(h.sheet.data.measuring, false)
   assert.equal(h.sheet.data.command.active, true)
   assert.equal(h.sheet.data.command.close, false)
+})
+
+test('layout-key remeasurement retains both initial and partial entrance progress', () => {
+  for (const frames of [0, 4]) {
+    const ticks = []
+    const h = sheetHarness({ show: true, anchor: '#entry', variant: 'dock' }, undefined, ticks)
+    const view = runtime('components/motion-sheet/sheet-motion.wxs')
+    const original = h.sheet.data.command
+    view.motion.sync(original, null, view.owner)
+    for (let i = 0; i < frames; i++) view.tick()
+    const progress = view.state.p
+    assert.ok(progress >= 0 && progress < 1)
+    h.sheet.properties.layoutKey = 'new-height'
+    h.definition.properties.layoutKey.observer.call(h.sheet)
+    h.defer()
+    ticks.shift()()
+    h.measurements.shift()([h.panels[1]])
+    const resized = h.sheet.data.command
+    assert.equal(resized.resume, true)
+    assert.equal(resized.panel.height, 420)
+    view.motion.sync(resized, original, view.owner)
+    assert.equal(view.state.p, progress)
+    view.flush()
+    assert.equal(view.state.p, 1)
+    h.update({ show: false })
+    view.motion.sync(h.sheet.data.command, resized, view.owner)
+    view.flush()
+    assert.equal(view.state.p, 0)
+    assert.equal(view.calls.at(-1).name, 'finishClose')
+  }
+})
+
+test('layout-key observer before mounting leaves the initial entrance measurement in charge', () => {
+  const ticks = []
+  const h = sheetHarness({}, undefined, ticks)
+  h.sheet.properties.show = true
+  h.definition.properties.layoutKey.observer.call(h.sheet)
+  ticks.shift()()
+  assert.equal(h.sheet.data.command, null)
+  h.sheet.syncVisibility()
+  assert.equal(h.sheet.data.command.immediate, false)
+  const view = runtime('components/motion-sheet/sheet-motion.wxs')
+  view.motion.sync(h.sheet.data.command, null, view.owner)
+  assert.equal(view.state.p, 0)
 })
 
 test('enabling a save lock withdraws a pending user dismissal and rejects its old completion', () => {

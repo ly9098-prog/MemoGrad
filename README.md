@@ -75,6 +75,7 @@
 #### 微信小程序
 
 - 微信一键登录；游客可浏览公开公式和科目，并试做 5/10/20/30 题，草稿和结果在本机保留 24 小时。
+- 首页「每日背诵」每天展示一条公开公式，按北京时间换题，点击「开始背诵」进入对应公式的背诵模式。
 - 刷题、错题本、今日复习、掌握状态、学习计划、学习报告和学习路径。
 - 408 选择题套卷、公式库与阅读器、函数图、知识图谱、番茄钟，以及受能力开关控制的 PDF/Word 导出。
 - AI 教师、错题诊断和学习建议；AI 不可用时，答题与复习仍可正常使用。
@@ -135,7 +136,7 @@ Web 与 Admin 共用 `admin-frontend/` 代码，但生产环境使用独立的 `
 | 后端框架 | FastAPI 0.165、SQLAlchemy 2.0 Async、Alembic 1.20、Pydantic Settings 2 |
 | Web / Admin | Next.js 16.4.6、React 19.3.1、TypeScript 5、Tailwind CSS 4、TanStack Query/Table、Zustand |
 | 前端运行时 | Node.js 20.9+（Next.js 16 最低要求），推荐 22 LTS；生产镜像使用 Node 22，CI 使用 Node 20 |
-| 小程序 | 原生微信小程序框架 |
+| 小程序 | 原生微信小程序框架、[iconfont 图标库](https://www.iconfont.cn/)（[使用规范](docs/project/PROJECT_RULES.md#小程序图标)） |
 | 数据库 | 开发 SQLite；生产 PostgreSQL 15 + pgvector |
 | 缓存与队列 | Redis 7 |
 | 部署 | Docker Compose、Nginx 1.25、GitHub Actions |

@@ -10,9 +10,10 @@ const examCountdownMethods = {
   _refreshExamCountdown() {
     this._clearExamCountdown()
     const now = Date.now()
-    this.setData(getExamCountdownSnapshot(now))
+    const chinaDate = getChinaDate(0, now)
+    this.setData({ ...getExamCountdownSnapshot(now), chinaDate })
     if (!this._alive || !this._visible) return
-    const nextDay = getChinaDayStartUtcMs(getChinaDate(0, now)) + DAY_MS
+    const nextDay = getChinaDayStartUtcMs(chinaDate) + DAY_MS
     this._examCountdownTimer = setTimeout(() => {
       if (this._alive && this._visible) this._refreshExamCountdown()
     }, nextDay - now + 50)

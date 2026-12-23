@@ -1,4 +1,6 @@
-function _beginFilterReload(pageContext, patch) {
+function _beginFilterReload(pageContext, patch, { searchFlow: search }) {
+search.cancelSearch(pageContext)
+if (pageContext.data.searchPending) patch = { keyword: search.normalizeSearch(pageContext.data.searchInput), searchPending: false, ...patch }
 pageContext._listRequestSeq++
 pageContext._taskFlowRequestSeq++
 pageContext.setData(Object.assign({
@@ -33,7 +35,9 @@ await pageContext._checkAiDiagnosis()
 async function loadStats(pageContext, { requestClient }) {
 const requestSeq = ++pageContext._statsRequestSeq
 try {
-const stats = await requestClient.get('/wrong-questions/stats', { product_scope: 'exam408' })
+const read = requestClient.get('/wrong-questions/stats', { product_scope: 'exam408' })
+pageContext._statsRead = read
+const stats = await read
 if (pageContext._destroyed || requestSeq !== pageContext._statsRequestSeq) return
 pageContext._aiStatsLoaded = true
 const masteredCount = typeof stats.unmastered === 'number'
@@ -48,6 +52,9 @@ highFrequencyCount: pageContext._positiveNumber(
 stats.high_frequency_count,
 pageContext.data.highFrequencyCount || 0
 ),
+}
+if (pageContext._subjectsProductScope === 'exam408' && pageContext.data.subjectsLoaded && !pageContext.data.subjectsLoading) {
+patch.subjectCounts = stats.by_subject || []
 }
 pageContext.setData(patch)
 const hasFilter = pageContext._hasFilters()
@@ -201,13 +208,26 @@ console.warn('加载错题任务流失败，保留当前列表分组兜底', e)
 async function loadSubjects(pageContext, { requestClient }) {
 if (pageContext.data.subjectsLoading) return
 const requestSeq = ++pageContext._subjectsRequestSeq
+const productScope = pageContext._filterParams().product_scope || ''
+const reuseStats = !pageContext.data.subjectsLoaded && !pageContext.data.subjectsError && productScope === 'exam408'
+pageContext._subjectsProductScope = productScope
 pageContext.setData({ subjectsLoading: true, subjectsError: false })
 try {
-const raw = await requestClient.get('/practice/subjects')
+const raw = pageContext.data.subjectTree.length ? pageContext.data.subjectTree : await requestClient.get('/practice/subjects')
 if (pageContext._destroyed || requestSeq !== pageContext._subjectsRequestSeq) return
+const stats = await (reuseStats && pageContext._statsRead
+? pageContext._statsRead
+: requestClient.get('/wrong-questions/stats', productScope ? { product_scope: productScope } : {}))
+if (pageContext._destroyed || requestSeq !== pageContext._subjectsRequestSeq) return
+if ((pageContext._filterParams().product_scope || '') !== productScope) {
+pageContext.setData({ subjectsLoading: false })
+return pageContext.loadSubjects()
+}
 const subjects = pageContext._flattenSubjectOptions(raw)
 pageContext.setData({
 subjects: [{ value: '', label: '全部' }].concat(subjects),
+subjectTree: Array.isArray(raw) ? raw : (raw && raw.items) || [],
+subjectCounts: stats.by_subject || [],
 subjectsLoading: false,
 subjectsError: false,
 subjectsLoaded: true,

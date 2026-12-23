@@ -39,6 +39,10 @@
         "value": "scripts"
       },
       {
+        "type": "file",
+        "value": "assets/images/login/disc-glass-clean.png"
+      },
+      {
         "type": "glob",
         "value": "scripts/test-*.js"
       },

@@ -106,7 +106,7 @@ function masteryStatus(hasData, hubItem, hasAttempts) {
   return { statusText: '掌握稳固' }
 }
 
-function buildSubjectMasteryItem(meta, index, hubByKey, statsByKey) {
+function buildSubjectMasteryItem(meta, hubByKey, statsByKey) {
   const hubItem = hubByKey[meta.key] || null
   const statsItem = statsByKey[meta.key] || null
   const hubAttempts = toNonNegativeInt(hubItem && hubItem.attempt_count)
@@ -133,16 +133,13 @@ function buildSubjectMasteryItem(meta, index, hubByKey, statsByKey) {
   const subjectName = String(sourceItem.subject_name || meta.name)
   const subjectCode = String(sourceItem.subject_code || meta.code)
   const subjectId = Number(sourceItem.subject_id) || 0
-  const iconClass = meta.key
   const { score, attemptCount, correctCount, hasData } = mastery
   return {
     subjectId,
     subjectCode,
     subjectName,
-    orderText: String(index + 1).padStart(2, '0'),
     mark: getMasteryMark(subjectName, subjectCode),
-    iconClass,
-    iconSrc: getMasteryIconSrc(iconClass),
+    iconSrc: getMasteryIconSrc(meta.key),
     hasData,
     score,
     scoreText: hasData ? `${score}%` : '--',
@@ -158,9 +155,7 @@ function buildSubjectMasteryItem(meta, index, hubByKey, statsByKey) {
 function buildSubjectMastery(options = {}) {
   const hubByKey = indexSubjectMastery(options.hubSubjectMastery)
   const statsByKey = indexSubjectMastery(options.dashboardSubjectStats)
-  return HOME_MASTERY_SUBJECTS.map((meta, index) => (
-    buildSubjectMasteryItem(meta, index, hubByKey, statsByKey)
-  ))
+  return HOME_MASTERY_SUBJECTS.map(meta => buildSubjectMasteryItem(meta, hubByKey, statsByKey))
 }
 
 module.exports = {

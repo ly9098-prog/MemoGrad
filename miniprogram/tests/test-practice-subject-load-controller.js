@@ -35,6 +35,7 @@ function createHarness(overrides = {}) {
     getSelectedSubjectId: () => overrides.selectedSubjectId || null,
     preserveSelectedSubject: tree => calls.push(['preserve', tree]),
     initDefaultSubject: tree => calls.push(['default', tree]),
+    subjectTreeCommitted: tree => calls.push(['committed', tree]),
     applyLaunchPreset: async tree => {
       calls.push(['preset', tree])
       return overrides.presetApplied !== false
@@ -59,6 +60,7 @@ test('loads, normalizes, initializes defaults and applies launch autostart', asy
     'setData',
     'default',
     'preset',
+    'committed',
     'start',
   ])
 })
@@ -76,6 +78,7 @@ test('preserve selection keeps the existing subject and skips autostart when req
     'normalize',
     'setData',
     'preserve',
+    'committed',
   ])
 })
 
@@ -91,6 +94,7 @@ test('does not autostart when the launch preset cannot be applied', async () => 
     'setData',
     'default',
     'preset',
+    'committed',
   ])
 })
 
@@ -211,5 +215,50 @@ test('only the newest catalog request can settle loading, failure or available s
     assert.equal(state.subjectsLoaded, true)
     assert.equal(state.subjectsLoadFailed, false)
     assert.equal(state.subjectsLoading, false)
+  }
+})
+
+test('commits the normalized tree before defaults and publishes final sheet state last', async () => {
+  const { calls, controller } = createHarness()
+  // The generic load controller must make the tree available before selection
+  // and only signal a completed projection after launch overrides settle.
+  await controller.load({ skipAutostart: true })
+  const labels = calls.map(call => call[0])
+  assert.ok(labels.indexOf('setData') < labels.indexOf('default'))
+  assert.ok(labels.indexOf('default') < labels.indexOf('committed'))
+  assert.equal(labels.at(-1), 'committed')
+})
+
+test('a pending launch preset cannot republish a closed or detached subject sheet', async () => {
+  for (const outcome of ['preset', 'closing', 'detached', 'superseded']) {
+    let completePreset
+    let presetStarted
+    const ready = new Promise(resolve => { presetStarted = resolve })
+    const page = {
+      _pageAlive: true, _subjectsRequestSeq: 0,
+      data: { subjectSheetVisible: true, selectedSubjectId: null },
+      setData(patch) { Object.assign(this.data, patch) },
+      initDefaultSubject() { this.data.selectedSubjectId = 1 },
+      _applyLaunchPreset: () => new Promise(resolve => { completePreset = resolve; presetStarted() }),
+    }
+    const controller = createPracticeSubjectLoadPageController(page, {
+      api: { get: async () => [{ subject_id: 1, children: [] }, { subject_id: 2, children: [] }] },
+      filterSubjectTree: value => value, normalizeSubjectTree: value => value,
+      wx: { showToast() {} },
+    })
+    const pending = controller.load({})
+    await ready
+    page.data.selectedSubjectId = 2
+    if (outcome === 'closing') page.data.subjectSheetClosing = true
+    if (outcome === 'detached') page._pageAlive = false
+    if (outcome === 'superseded') page._subjectsRequestSeq++
+    completePreset(false)
+    await pending
+    if (outcome === 'preset') {
+      assert.equal(page.data.subjectSheetDraft.subject_id, 2)
+      assert.equal(page.data.subjectSheetCurrent, 1)
+    } else {
+      assert.equal(page.data.subjectSheetPages, undefined)
+    }
   }
 })

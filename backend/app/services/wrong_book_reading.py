@@ -17,6 +17,10 @@ async def list_wrong(
     *,
     ports,
     due_only=False,
+    pending_days=None,
+    knowledge_point_id=None,
+    unmastered_only=False,
+    keyword=None,
 ):
     ports("_validate_wrong_book_dates")(date_from, date_to)
     allowed_subject_ids = await ports("_resolve_product_subject_ids")(db, product_scope)
@@ -32,6 +36,10 @@ async def list_wrong(
         date_from=date_from,
         date_to=date_to,
         due_only=due_only,
+        pending_days=pending_days,
+        knowledge_point_id=knowledge_point_id,
+        unmastered_only=unmastered_only,
+        keyword=keyword,
     )
     for item in items:
         item["content"] = ports("_sanitize_content")(item.get("content"))
@@ -44,6 +52,10 @@ async def list_wrong(
 async def get_navigation_ids(
     group, subject_id, error_type, topic, product_scope, date_from, date_to,
     db, current_user, *, ports,
+    pending_days=None,
+    knowledge_point_id=None,
+    unmastered_only=False,
+    keyword=None,
 ):
     ports("_validate_wrong_book_dates")(date_from, date_to)
     allowed = await ports("_resolve_product_subject_ids")(db, product_scope)
@@ -51,6 +63,10 @@ async def get_navigation_ids(
         db, current_user.id, group=group, subject_id=subject_id,
         error_type=error_type, topic=topic, allowed_subject_ids=allowed,
         date_from=date_from, date_to=date_to,
+        pending_days=pending_days,
+        knowledge_point_id=knowledge_point_id,
+        unmastered_only=unmastered_only,
+        keyword=keyword,
     )
 
 
@@ -66,6 +82,10 @@ async def get_task_flow(
     current_user,
     *,
     ports,
+    pending_days=None,
+    knowledge_point_id=None,
+    unmastered_only=False,
+    keyword=None,
 ):
     """错题任务流分组：今日应复习 → 高频错题 → 最近新增 → 待巩固 → 已掌握."""
     ports("_validate_wrong_book_dates")(date_from, date_to)
@@ -80,6 +100,10 @@ async def get_task_flow(
         allowed_subject_ids=allowed_subject_ids,
         date_from=date_from,
         date_to=date_to,
+        pending_days=pending_days,
+        knowledge_point_id=knowledge_point_id,
+        unmastered_only=unmastered_only,
+        keyword=keyword,
     )
     for group in result.get("groups", []):
         for item in group.get("items", []):

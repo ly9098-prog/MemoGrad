@@ -87,12 +87,13 @@ async def test_weak_topics_state_and_frozen_fallback(monkeypatch):
     monkeypatch.setattr(svc, "_compute_kp_due_review_counts", due)
     stamp = object()
     db = database(
-        result(rows=[(9, "topic", None, None, None, 12.34, 5, 3, None, stamp)])
+        result(rows=[(9, "topic", None, None, None, 12.34, 5, 3, None, stamp, True)])
     )
     actual = await svc.compute_weak_topic_ranking(db, 17)
     assert actual["items"] == [
         {
             "knowledge_point_id": 9,
+            "in_book": True,
             "name": "topic",
             "subject_id": None,
             "subject_code": "",
@@ -107,11 +108,11 @@ async def test_weak_topics_state_and_frozen_fallback(monkeypatch):
     ]
     serialize.assert_called_once_with(stamp)
     due.assert_awaited_once_with(db, 17)
-    db = database(result(), result(rows=[("frozen", 8)]))
+    db = database(result(), result(rows=[(5, "frozen", 8)]))
     actual = await svc.compute_weak_topic_ranking(db, 17)
     item = actual["items"][0]
     assert item["name"] == "frozen" and item["mastery_score"] == 0
-    assert item["knowledge_point_id"] == 0 and item["due_review_count"] == 0
+    assert item["knowledge_point_id"] == 5 and item["due_review_count"] == 0
     statement = db.execute.await_args.args[0]
     for dialect in (sqlite.dialect(), postgresql.dialect()):
         sql = str(statement.compile(dialect=dialect))
@@ -393,7 +394,7 @@ async def test_serializer_lookup_remains_live_between_rows(monkeypatch):
     monkeypatch.setattr(
         svc, "_compute_kp_due_review_counts", AsyncMock(return_value={})
     )
-    rows = [(i, "topic", 1, "x", "X", 20, 3, 1, 0, stamp) for i in (1, 2)]
+    rows = [(i, "topic", 1, "x", "X", 20, 3, 1, 0, stamp, True) for i in (1, 2)]
     actual = await svc.compute_weak_topic_ranking(database(result(rows=rows)), 17)
     assert [x["last_practiced_at"] for x in actual["items"]] == ["first", "second"]
 
