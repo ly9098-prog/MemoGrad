@@ -1,6 +1,5 @@
 // Page capability assembly for miniprogram/subpackages/study/practice-result/index.js.
 // Assemble live page ports here; the page keeps lazy controller memoisation.
-
 function buildBackNavigationPageCapabilities(page, deps) {
   return {
     getNavigationLocked: () => page._navigationLocked,
@@ -14,6 +13,7 @@ function buildBackNavigationPageCapabilities(page, deps) {
     redirectTo: options => wx.redirectTo(options),
     reLaunch: options => wx.reLaunch(options),
     showToast: options => wx.showToast(options),
+    restoreBackGuard: () => page._restoreResultBackGuard && page._restoreResultBackGuard(),
     setTimeout,
   }
 }

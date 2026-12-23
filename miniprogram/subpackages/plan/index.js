@@ -10,7 +10,7 @@ const DEFAULT_QUESTION_GOAL = 30
 const FAB_IDLE_DELAY = 3000
 const FAB_SIZE_RPX = 120
 const FAB_RIGHT_RPX = 32
-const FAB_BOTTOM_RPX = 160
+const FAB_BOTTOM_RPX = 16
 const FAB_POSITION_KEY = 'study-plan-fab-position'
 const PRIORITY_OPTIONS = [
 { value: 'balanced', label: '均衡推进' },
@@ -20,10 +20,10 @@ const PRIORITY_OPTIONS = [
 { value: 'exam', label: '真题检测优先' },
 ]
 const CATEGORY_META = {
-review: { label: '复习', code: 'R' },
-weakness: { label: '弱项', code: 'W' },
-new: { label: '新题', code: 'N' },
-exam: { label: '真题', code: 'E' },
+  review: { label: '到期复习', icon: 'home-actions/refresh-cw' },
+  weakness: { label: '弱项强化', icon: 'home-actions/target' },
+  new: { label: '新题练习', icon: 'home-actions/book-open-check' },
+  exam: { label: '真题检测', icon: 'wrong-detail/file-text' },
 }
 function clampIndex(index, values) {
 const i = Number(index)
@@ -33,7 +33,7 @@ return Math.floor(i)
 function formatTargetDate(value) {
 const text = String(value || '')
 const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
-if (!match) return '请选择目标日期'
+if (!match) return '选择日期'
 return `${match[1]}年${Number(match[2])}月${Number(match[3])}日`
 }
 Page({
@@ -42,9 +42,12 @@ guestMode: false,
 loading: true,
 saving: false,
 configured: false,
+showSettings: false,
+showDetails: false,
+strategyExpanded: false,
 errorText: '',
 targetDate: '',
-targetDateText: '请选择目标日期',
+targetDateText: formatTargetDate(''),
 minDate: '',
 dailyOptions: DAILY_OPTIONS,
 weeklyOptions: WEEKLY_OPTIONS,
@@ -56,9 +59,9 @@ questionGoalIndex: QUESTION_GOAL_OPTIONS.indexOf(DEFAULT_QUESTION_GOAL),
 priorityIndex: 0,
 daysRemaining: 0,
 phaseLabel: '',
-weeklyText: '',
-todayTargetText: '',
-todayProgressText: '',
+weeklyProgress: '',
+targetMinutes: 0,
+completedMinutes: 0,
 todayProgressPercent: 0,
 focusMinutes: 0,
 isRestDay: false,
@@ -165,7 +168,20 @@ this.setData({ fabIdle: true })
 }, FAB_IDLE_DELAY)
 },
 onPlanInteraction() {
-this._showFabAndScheduleHide()
+  if (this.data.configured && !this.data.showSettings) return
+  this._showFabAndScheduleHide()
+},
+selectPlanTab(e) {
+  if (this.data.saving) return
+  const showSettings = e.currentTarget.dataset.tab === 'settings'
+  this.setData({ showSettings })
+  if (showSettings) this._showFabAndScheduleHide()
+},
+toggleDetails() {
+  this.setData({ showDetails: !this.data.showDetails })
+},
+toggleStrategy() {
+  this.setData({ strategyExpanded: !this.data.strategyExpanded })
 },
 onFabTouchStart() {
 if (this._fabDragClearTimer) clearTimeout(this._fabDragClearTimer)
@@ -185,6 +201,7 @@ this._showFabAndScheduleHide()
 },
 onFabTouchEnd() {
 if (this._lastFabPosition) {
+this.setData({ fabX: this._lastFabPosition.x, fabY: this._lastFabPosition.y })
 try {
 wx.setStorageSync(FAB_POSITION_KEY, this._lastFabPosition)
 } catch (_) {}
@@ -263,31 +280,33 @@ if (!silent) this.setData({ loading: false })
     var dailyIndex = DAILY_OPTIONS.indexOf(Number(plan.daily_minutes))
     var weeklyIndex = WEEKLY_OPTIONS.indexOf(Number(plan.weekly_days))
     var priorityIndex = PRIORITY_OPTIONS.findIndex(function(item) { return item.value === String(plan.priority_mode); })
-    var allocations = this._buildAllocations(today.allocations)
+    const allocations = this._buildAllocations(today.allocations, today.primary_category)
     this._overview = data
     this.setData(this._buildOverviewPatch(plan, countdown, weekly, today, dailyIndex, weeklyIndex, priorityIndex, allocations))
   },
 
-  _buildAllocations(rawAllocations) {
-    return (Array.isArray(rawAllocations) ? rawAllocations : []).map(this._buildAllocationItem.bind(this))
+  _buildAllocations(rawAllocations, primaryCategory) {
+    if (!Array.isArray(rawAllocations)) return []
+    const rows = rawAllocations.map(item => this._buildAllocationItem(item))
+    const priority = row => row.canOpen ? (row.category === primaryCategory ? 0 : 1) : 2
+    return rows.sort((a, b) => priority(a) - priority(b))
   },
 
   _buildAllocationItem(item) {
-    var meta = CATEGORY_META[item.category] || { label: "任务", code: "T" }
+    const meta = CATEGORY_META[item.category] || { label: '学习任务', icon: 'home-actions/list-checks' }
     var adjusted = Math.max(0, Number(item.adjusted_minutes) || 0)
     var planned = Math.max(0, Number(item.planned_minutes) || 0)
     var completed = Math.max(0, Number(item.completed_minutes) || 0)
     var statusText = "等待安排"
-    if (item.status === "done") statusText = "本项已完成"
-    else if (item.status === "unavailable") statusText = "时间已转给其他任务"
-    else if (adjusted > 0) statusText = "接下来 " + adjusted + " 分钟"
+    if (item.status === 'done') statusText = '已完成'
+    else if (item.status === 'unavailable') statusText = '暂无任务'
+    else if (adjusted > 0) statusText = adjusted + ' 分钟'
     return {
-      category: item.category, label: meta.label, code: meta.code,
-      title: item.title || (meta.label + "任务"), reason: item.reason || "",
-      plannedMinutes: planned, completedMinutes: completed, adjustedMinutes: adjusted,
-      status: item.status || "available", statusText: statusText,
-      actionLabel: item.action_label || "开始", route: item.route || "",
-      routeParams: item.route_params || {}, canOpen: !!item.route && adjusted > 0,
+      category: item.category, label: meta.label, icon: meta.icon,
+      title: item.title || meta.label, reason: item.reason || '',
+      plannedMinutes: planned, completedMinutes: completed,
+      statusText,
+      canOpen: !!item.route && adjusted > 0,
     }
   },
 
@@ -301,9 +320,9 @@ if (!silent) this.setData({ loading: false })
       priorityIndex: priorityIndex >= 0 ? priorityIndex : 0,
       daysRemaining: Math.max(0, Number(countdown.days_remaining) || 0),
       phaseLabel: countdown.phase_label || "",
-      weeklyText: "本周 " + (Number(weekly.active_days) || 0) + "/" + (Number(weekly.target_days) || plan.weekly_days) + " 天",
-      todayTargetText: today.is_rest_day ? "今天建议休息 / 轻量复盘" : "今日 " + (Number(today.target_minutes) || 0) + " 分钟",
-      todayProgressText: (Number(today.completed_minutes) || 0) + " / " + (Number(today.target_minutes) || 0) + " 分钟",
+      weeklyProgress: (Number(weekly.active_days) || 0) + ' / ' + (Number(weekly.target_days) || plan.weekly_days),
+      targetMinutes: Number(today.target_minutes) || 0,
+      completedMinutes: Number(today.completed_minutes) || 0,
       todayProgressPercent: Math.max(0, Math.min(100, Number(today.completion_percent) || 0)),
       focusMinutes: Math.max(0, Number(today.focus_minutes) || 0),
       isRestDay: !!today.is_rest_day,
@@ -382,14 +401,23 @@ const value = String(e.detail.value || '')
 this.setData({ targetDate: value, targetDateText: formatTargetDate(value) })
 },
 onDailyChange(e) {
-this.setData({ dailyIndex: clampIndex(e.detail.value, DAILY_OPTIONS) })
+  if (this.data.saving) return
+  this.setData({ dailyIndex: clampIndex(e.detail.value, DAILY_OPTIONS) })
+},
+stepDaily(e) {
+  const step = Number(e.currentTarget.dataset.step)
+  const dailyIndex = this.data.dailyIndex + step
+  if (this.data.saving || !DAILY_OPTIONS[dailyIndex]) return
+  this.setData({ dailyIndex })
 },
 onQuestionGoalChange(e) {
-const questionGoalIndex = this._saveQuestionGoal(e.detail.value)
-this.setData({ questionGoalIndex })
+  if (this.data.saving) return
+  const questionGoalIndex = this._saveQuestionGoal(e.detail.value)
+  this.setData({ questionGoalIndex })
 },
 onWeeklyChange(e) {
-this.setData({ weeklyIndex: clampIndex(e.detail.value, WEEKLY_OPTIONS) })
+  if (this.data.saving) return
+  this.setData({ weeklyIndex: clampIndex(e.detail.value, WEEKLY_OPTIONS) })
 },
 onPriorityChange(e) {
 this.setData({ priorityIndex: clampIndex(e.detail.value, PRIORITY_OPTIONS) })
@@ -397,22 +425,8 @@ this.setData({ priorityIndex: clampIndex(e.detail.value, PRIORITY_OPTIONS) })
 goBack() {
 wx.navigateBack({ delta: 1 })
 },
-onPlanEnabledChange(e) {
-const checked = !!(e && e.detail && e.detail.value)
-if (checked) {
-if (!this.data.configured) {
-wx.showToast({ title: '请继续设置目标后保存', icon: 'none' })
-}
-return
-}
-if (this.data.configured && !this.data.saving) {
-this.deletePlan()
-return
-}
-this.setData({
-targetDate: '',
-targetDateText: '请选择目标日期',
-})
+clearTargetDate() {
+  this.setData({ targetDate: '', targetDateText: formatTargetDate('') })
 },
 _showAppDialog(opts) {
 const dialog = this.selectComponent('#appDialog')
@@ -460,6 +474,7 @@ if (this._guestMode) return
     try {
       await api.put("/study-plan", payload)
       wx.showToast({ title: this.data.configured ? "计划已更新" : "计划已创建", icon: "success" })
+      this.setData({ showSettings: false, showDetails: false })
       await this.loadOverview()
     } catch (error) {
       var today = this._syncMinDate()
@@ -484,7 +499,7 @@ this.setData({ saving: true })
 try {
 await api.del('/study-plan')
 wx.showToast({ title: '计划已暂停', icon: 'success' })
-this.setData({ targetDate: '', targetDateText: '请选择目标日期' })
+this.clearTargetDate()
 await this.loadOverview()
 } catch (error) {
 wx.showToast({ title: api.getErrorMessage(error), icon: 'none' })

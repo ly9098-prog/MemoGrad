@@ -30,6 +30,7 @@ function createHarness(overrides = {}) {
     },
     isAlive: () => state.alive,
     isVisible: () => state.visible,
+    getCurrentData: () => ({}),
     getRequestId: () => state.requestId,
     getDateRequestSeq: () => state.dateSeq,
     getSelectedDate: () => state.selectedDate,
@@ -46,13 +47,13 @@ function fireLatestTimer(state) {
   timer.callback()
 }
 
-test('queues a normalized history commit after 1300ms', () => {
+test('queues a normalized history commit on the next task', () => {
   const harness = createHarness()
 
   harness.controller.queue(7, 3, '2026-10-24', [{ id: 1 }, { id: 2 }], '12')
 
   const [, timer] = harness.state.timers[0]
-  assert.equal(timer.delay, 1300)
+  assert.equal(timer.delay, 0)
   assert.equal(harness.state.pending.total, 12)
   assert.deepEqual(harness.state.patches, [])
 
@@ -64,6 +65,7 @@ test('queues a normalized history commit after 1300ms', () => {
     ],
     historyTotal: 12,
     historyReady: true,
+    historyError: false,
   }])
   assert.equal(harness.state.pending, null)
 })
@@ -118,4 +120,17 @@ test('discards stale commits on request, date sequence, selected date, or lifecy
     assert.deepEqual(harness.state.patches, [])
     assert.equal(harness.state.pending, null)
   }
+})
+
+test('a late history response cannot replace a newer selection or consume its pending commit', async () => {
+  const h = createHarness()
+  let deliver
+  const slow = new Promise(resolve => { deliver = resolve })
+  h.controller.queue(7, 3, '2026-10-24', slow)
+  h.controller.queue(7, 3, '2026-10-24', Promise.resolve({ items: [{ id: 2 }], total: 1 }))
+  deliver({ items: [{ id: 1 }], total: 1 })
+  await slow
+  assert.equal(h.state.patches.length, 1)
+  assert.equal(h.state.patches[0].history[0].id, 2)
+  assert.equal(h.state.timers.length, 0)
 })

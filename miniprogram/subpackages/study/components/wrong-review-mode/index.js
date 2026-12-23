@@ -16,7 +16,9 @@ Component({
       return this.data.mode === 'blind' ? 'blind' : 'read'
     },
     changeMode(event) {
-      var mode = event.currentTarget.dataset.mode
+      this.saveMode(event.currentTarget.dataset.mode)
+    },
+    saveMode(mode) {
       if (mode !== 'read' && mode !== 'blind') return
       this._owner = storage.ownerFingerprint()
       this.setData({ mode })

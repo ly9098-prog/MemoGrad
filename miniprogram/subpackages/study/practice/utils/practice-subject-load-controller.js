@@ -14,7 +14,7 @@ async function loadSubjects(requestOptions, options) {
     const subjectTree = options.normalizeSubjectTree(options.filterSubjectTree(response || []))
     options.setData({ subjectTree, subjectsLoading: false, subjectsLoaded: true, subjectsLoadFailed: false })
     catalogLoaded = true
-    await commitSubjectTree(subjectTree, requestOptions, options)
+    await commitSubjectTree(subjectTree, requestOptions, options, requestSeq)
   } catch (error) {
     if (!options.isCurrent(requestSeq)) return
     if (!catalogLoaded) options.setData({ subjectsLoading: false, subjectsLoaded: false, subjectsLoadFailed: true })
@@ -23,14 +23,15 @@ async function loadSubjects(requestOptions, options) {
   }
 }
 
-async function commitSubjectTree(subjectTree, requestOptions, options) {
+async function commitSubjectTree(subjectTree, requestOptions, options, requestSeq) {
   if (requestOptions.preserveSelection && options.getSelectedSubjectId()) {
     options.preserveSelectedSubject(subjectTree)
   } else {
     options.initDefaultSubject(subjectTree)
   }
-  if (requestOptions.skipAutostart) return
-  const presetApplied = await options.applyLaunchPreset(subjectTree)
+  const presetApplied = requestOptions.skipAutostart ? false : await options.applyLaunchPreset(subjectTree)
+  if (!options.isCurrent(requestSeq)) return
+  if (options.subjectTreeCommitted) options.subjectTreeCommitted(subjectTree)
   if (presetApplied && options.shouldAutostart()) await options.startPractice()
 }
 

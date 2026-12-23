@@ -57,3 +57,14 @@ class DashboardResponse(BaseModel):
     recent_trend: list[TrendPoint]
     behavior: BehaviorStats
     forgetting: ForgettingTrend
+
+
+class HomeGrowth(BaseModel):
+    level_title: str
+    daily_boost: str
+
+
+class HomeDashboardResponse(BaseModel):
+    overview: OverviewStats
+    subject_stats: list[SubjectStats]
+    growth: HomeGrowth

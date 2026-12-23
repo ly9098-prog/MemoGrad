@@ -35,7 +35,9 @@ test('clears date loading and shows the failure toast', () => {
   const harness = createHarness()
   harness.controller.handle(harness.error, harness.context)
   assert.deepEqual(harness.state.logs, [['加载指定日期数据失败', harness.error]])
-  assert.deepEqual(harness.state.patches, [{ pieLoading: false, durationValueAnimating: false }])
+  assert.deepEqual(harness.state.patches, [{
+    pieLoading: false, durationValueAnimating: false, contentReady: false, errorText: '该日期数据加载失败',
+  }])
   assert.deepEqual(harness.state.toasts, ['该日期数据加载失败'])
 })
 

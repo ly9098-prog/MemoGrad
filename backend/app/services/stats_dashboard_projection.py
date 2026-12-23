@@ -5,6 +5,59 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
+from app.services.learning_time_projection import coerce_date
+
+EXAM408_POINTS = {
+    "data_structure": 45,
+    "computer_organization": 45,
+    "operating_system": 35,
+    "computer_network": 25,
+}
+RECENCY_HALF_LIFE_DAYS = 30
+
+
+def build_exam408_estimate(rows, today: date) -> dict[str, Any]:
+    """Estimate from first attempts. Each question keeps unit weight plus a
+    recency bonus that halves every 30 days. Normalize before Laplace smoothing
+    so a recent question still represents exactly one independent observation.
+    """
+    counts = {code: 0 for code in EXAM408_POINTS}
+    weights = dict.fromkeys(counts, 0.0)
+    hits = dict.fromkeys(counts, 0.0)
+    for code, day, questions, correct in rows:
+        study_day = coerce_date(day)
+        if code not in counts or not study_day or study_day > today:
+            continue
+        age = (today - study_day).days
+        weight = 1 + 2 ** (-age / RECENCY_HALF_LIFE_DAYS)
+        counts[code] += questions
+        weights[code] += questions * weight
+        hits[code] += correct * weight
+
+    items = []
+    for code, full in EXAM408_POINTS.items():
+        n = counts[code]
+        if not n:
+            continue
+        rate = (n * hits[code] / weights[code] + 1) / (n + 2)
+        items.append(
+            {
+                "subject_code": code,
+                "questions": n,
+                "estimated_rate": round(rate, 6),
+                "points": int(rate * full + 0.5),
+                "full_points": full,
+            }
+        )
+    # Whole points must add up to the exact sum displayed in the breakdown.
+    return {
+        "items": items,
+        "total": sum(item["points"] for item in items)
+        if len(items) == len(EXAM408_POINTS)
+        else None,
+        "questions": sum(counts.values()),
+    }
+
 
 def build_dashboard_overview(overview: dict[str, Any]) -> dict[str, Any]:
     """Project aggregate counters into the dashboard overview shape."""

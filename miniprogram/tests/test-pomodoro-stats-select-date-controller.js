@@ -46,6 +46,9 @@ test('selects a date, clears selection and loads date data', () => {
     customRangeStartDate: '2024-05-20+-365',
     selectedSubjectDetail: null,
     _selectedSubject: null,
+    historyReady: false,
+    pieLoading: true,
+    distributionError: false,
     durationValueAnimating: true,
   })
   assert.equal(h.state.loadedDate, null)

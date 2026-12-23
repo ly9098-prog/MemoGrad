@@ -8,6 +8,12 @@ function createPieTapController(options) {
 
 function handleTapImpl(options, event) {
   if (!options.hasDistributionData()) return
+  const index = event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.index
+  if (index != null) {
+    const subject = options.getSubjects()[index]
+    if (subject) selectSubject(options, subject)
+    return
+  }
   const touch = (event.changedTouches && event.changedTouches[0]) ||
     (event.touches && event.touches[0])
   const tapX = touch ? touch.clientX : event.detail && event.detail.x

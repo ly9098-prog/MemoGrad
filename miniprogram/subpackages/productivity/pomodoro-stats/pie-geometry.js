@@ -8,10 +8,8 @@
 function getPieGeometry(rect) {
   const w = rect.width
   const h = rect.height
-  // Reserve explicit side gutters for reference-style labels.  The old 25.5%
-  // radius left too little horizontal room, forcing leader lines into a
-  // vertical stack on one side of the pie.
-  const radius = Math.min(w * 0.215, h * 0.275)
+  // Reserve room for the callouts even on narrow screens.
+  const radius = Math.min(w * 0.24, h * 0.335)
   return {
     w,
     h,
@@ -19,7 +17,7 @@ function getPieGeometry(rect) {
     centerY: h * 0.49,
     radius,
     tilt: 0.74,
-    depth: radius * 0.08,
+    depth: radius * 0.19,
   }
 }
 

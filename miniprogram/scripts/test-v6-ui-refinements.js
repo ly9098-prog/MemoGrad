@@ -24,7 +24,7 @@ function assertBalancedBlocks(css, label) {
   assert.strictEqual(depth, 0, `${label}: unclosed block`)
 }
 
-// 1) Dashboard: A1 report (双环 + 开放矩阵) replaces the old card-deck hero.
+// 1) Dashboard: goal, score and trends precede the subject and error breakdowns.
 const dashboardWxml = source('pages/dashboard/dashboard.wxml')
 const dashboardWxss = source('pages/dashboard/dashboard.wxss')
 const premiumNavWxss = source('components/premium-nav/premium-nav.wxss')
@@ -33,9 +33,12 @@ const dashboardCharts = source('pages/dashboard/dashboard.charts.js')
 assertBalancedBlocks(dashboardWxss, 'dashboard.wxss')
 assertBalancedBlocks(premiumNavWxss, 'premium-nav.wxss')
 assert.ok(dashboardWxml.includes('class="a1-hero"'))
-assert.ok(dashboardWxml.includes('a1-rings'))
-assert.ok(dashboardWxml.includes('错因 × 科目分布'))
-assert.ok(dashboardWxml.includes('薄弱考点 Top 3'))
+assert.ok(dashboardWxml.includes('score-scale'))
+assert.ok(dashboardWxml.includes('goal-track'))
+assert.ok(dashboardWxml.includes('学习趋势'))
+assert.ok(dashboardWxml.indexOf('学习趋势') < dashboardWxml.indexOf('408 科目折算分'))
+assert.ok(dashboardWxml.includes('错因分布'))
+assert.ok(dashboardWxml.includes("'薄弱考点' : '待加强科目'"))
 assert.ok(dashboardWxml.includes('408 科目折算分'))
 assert.ok(dashboardWxml.includes('选择题失分预算'))
 assert.ok(dashboardWxss.includes('.a1-hero'))
@@ -78,23 +81,23 @@ assert.ok(homeGrowthController.includes("const TODAY_GOAL_KEY = 'home_today_goal
 assert.ok(planJs.includes('storage.set(QUESTION_GOAL_KEY, value)'))
 assert.ok(planJs.includes('this._syncQuestionGoalFromStorage()'))
 
-// 3-6) Pomodoro: divider-heading direction, centered task types, denser/larger subject circles,
-// and an explicit dark palette for the subject launcher module.
+// Pomodoro: prominent time preview, flat subject grid and visible selection in both themes.
 const pomodoroWxml = source('pages/pomodoro/pomodoro.wxml')
 const pomodoroWxss = source('pages/pomodoro/pomodoro.wxss')
 const headingCount = (pomodoroWxml.match(/class="control-section-title"/g) || []).length
-assert.strictEqual(headingCount, 3)
+assert.strictEqual(headingCount, 2)
 assert.ok(pomodoroWxml.includes('<text class="control-section-text">选择科目</text>'))
 assert.ok(pomodoroWxml.includes('<text class="control-section-text">任务类型</text>'))
-assert.ok(pomodoroWxml.includes('<text class="control-section-text">时长</text>'))
+assert.ok(pomodoroWxml.includes('class="clock-preview"'))
 assert.ok(!pomodoroWxml.includes('——任务类型——'))
 assert.ok(!pomodoroWxml.includes('——时长——'))
 assert.ok(!pomodoroWxml.includes('<scroll-view class="task-type-scroll"'), 'task types should not depend on horizontal scroll centering')
 assert.ok(/\.task-type-row\s*\{[\s\S]*justify-content:\s*center;/.test(pomodoroWxss))
-assert.ok(/\.subj-icon-wrap\s*\{[\s\S]*width:\s*104rpx;[\s\S]*height:\s*104rpx;/.test(pomodoroWxss))
-assert.ok(/\.subj-grid\s*\{[\s\S]*row-gap:\s*6rpx;/.test(pomodoroWxss))
-assert.ok(pomodoroWxss.includes('.theme-dark .subj-icon-wrap'))
-assert.ok(pomodoroWxss.includes('.theme-dark .subj-card.active .subj-icon-wrap'))
-assert.ok(pomodoroWxss.includes('.theme-dark .subj-card.active .subj-name'))
+assert.match(pomodoroWxss, /\.subj-grid\s*\{[^}]*repeat\(3, minmax\(0, 1fr\)\)/)
+assert.match(pomodoroWxss, /\.subj-option\s*\{[^}]*min-height:\s*136rpx/)
+assert.match(pomodoroWxss, /\.subj-option\.active\s*\{[^}]*background: var\(--mint\)/)
+assert.match(pomodoroWxml, /subj-check[^>]*selectedSubjectId === item.id/)
+assert.match(pomodoroWxml, /themeMode === 'dark' \? item\._iconDark : item\._icon/)
+assert.match(source('styles/pomodoro.wxss'), /\.page\.theme-dark\s*\{[^}]*--accent:/)
 
 console.log('v6 targeted UI regression checks passed')

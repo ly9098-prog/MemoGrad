@@ -1,21 +1,85 @@
-.count-control{margin-top:42rpx}
-.count-ruler{position:relative;height:62rpx}
-.ruler-ticks{position:absolute;left:12.5%;right:12.5%;bottom:0;display:flex;align-items:flex-end;justify-content:space-between;height:40rpx}
-.ruler-tick{width:2rpx;height:18rpx;flex-shrink:0;background:#D4E0D9}
-.ruler-tick.is-mid{height:26rpx;background:#B5C5BC}
-.ruler-tick.is-major{height:38rpx;background:#7B8E84}
-.ruler-hit-areas{position:absolute;inset:0;display:flex}
-.ruler-hit{flex:1;height:100%}
-.ruler-pin-track{position:absolute;top:8rpx;left:0;width:100%;pointer-events:none;transition:transform 280ms cubic-bezier(.22,1,.36,1)}
-.ruler-pin{position:absolute;left:0;display:flex;flex-direction:column;align-items:center;transform:translateX(-50%)}
-.ruler-pin-dot{width:20rpx;height:20rpx;border-radius:50%;background:#64C48E;border:3rpx solid #FFFFFF}
-.ruler-pin-stem{width:3rpx;height:32rpx;background:#2E5E49}
-.count-row{display:flex;margin-top:14rpx}
-.count-btn{display:flex;flex:1;min-width:0;min-height:110rpx;flex-direction:column;align-items:center;padding:8rpx 0;box-sizing:border-box}
-.count-main{display:block;padding:8rpx 24rpx;border-radius:999rpx;color:#1E2E26;font-size:26rpx;line-height:1.4;font-weight:600;font-variant-numeric:tabular-nums}
-.count-time{display:block;margin-top:10rpx;color:#637A6C;font-size:22rpx;line-height:1.4;font-variant-numeric:tabular-nums}
-.count-btn.active .count-main{background:#2E5E49;color:#FFFFFF}
-.count-btn.active .count-time{color:#2E5E49;font-weight:600}
-.count-row-disabled{opacity:.42}
-.option-pressed{opacity:.82}
-@media (prefers-reduced-motion:reduce){.ruler-pin-track{transition:none}}
+.count-control {
+  position: relative;
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Each button covers its ticks as well as the label below. */
+.count-ruler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 28px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ruler-ticks {
+  position: absolute;
+  left: 12.5%;
+  right: 12.5%;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.ruler-tick { width: 1px; height: 10px; background: #cbd9d3; }
+.ruler-tick.is-mid { height: 15px; background: #97ada4; }
+.ruler-tick.is-major { height: 22px; background: #68857a; }
+.ruler-pin-track {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  transition: transform 240ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.ruler-pin {
+  width: 4px;
+  height: 28px;
+  border-radius: 2px;
+  background: #16634f;
+  transform: translateX(-50%);
+}
+
+.count-row { display: flex; }
+.count-btn {
+  flex: 1;
+  min-width: 0;
+  padding-top: 36px;
+  text-align: center;
+}
+
+.count-main {
+  display: inline-block;
+  min-width: 56px;
+  line-height: 32px;
+  font-family: 'Report Inter', sans-serif;
+  border-radius: 10px;
+  color: #35564b;
+  font-size: 15px;
+  font-weight: 500;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.count-btn.active .count-main { background: #16634f; color: #fff; }
+.count-row-disabled { opacity: .5; }
+.option-pressed { opacity: .7; }
+
+@media (min-height: 930px) {
+  .count-control { margin-top: 20px; }
+  .count-btn { padding-top: 40px; }
+  .count-main { min-width: 64px; line-height: 36px; font-size: 16px; }
+}
+
+@media (max-height: 805px) {
+  .count-control { margin-top: 8px; }
+  .count-ruler, .ruler-pin { height: 22px; }
+  .ruler-tick.is-major { height: 18px; }
+  .count-btn { padding-top: 28px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ruler-pin-track, .count-main { transition: none; }
+}

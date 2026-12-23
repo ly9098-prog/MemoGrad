@@ -44,11 +44,14 @@ class FakeSubject:
 
 
 class FakeDB:
-    """Deterministic async execute() stand-in for the four statements get_stats runs."""
+    """Deterministic async stand-in for event aggregates and the pending question count."""
 
     def __init__(self, responses):
         self._responses = list(responses)
         self.calls = 0
+
+    async def scalar(self, _stmt):
+        return 0
 
     async def execute(self, _stmt):
         result = self._responses[self.calls]
@@ -83,6 +86,7 @@ async def test_by_subject_exposes_per_cause_type_counts(monkeypatch):
 
     assert result["total_errors"] == 6
     assert result["unknown_count"] == 1
+    assert result["pending_question_count"] == 0
     by_subject = {row["subject_id"]: row for row in result["by_subject"]}
     assert by_subject[1]["type_counts"] == {
         "knowledge_gap": 2,

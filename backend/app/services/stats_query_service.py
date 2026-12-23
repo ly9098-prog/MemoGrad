@@ -12,17 +12,16 @@ from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.subject_scope import selected_408_subject_ids
-from app.models.admin import QuestionVersion, QuestionVersionKnowledgePoint, Subject
+from app.models.admin import QuestionVersion, Subject
 from app.models.answer_behavior import AnswerBehavior
-from app.models.knowledge_point import KnowledgePoint
 from app.models.practice_record import PracticeRecord
 from app.models.review_scheduler import ReviewSchedule
-from app.models.syllabus import SyllabusKnowledgePoint
 from app.models.wrong_question import WrongQuestion
 from app.services.learning_time_projection import (
     china_date_expr,
     china_hour_expr,
 )
+from app.services.wrong_topic_scope import unmastered_topic_counts
 
 
 async def load_practice_totals(db: AsyncSession, user_id: int):
@@ -244,35 +243,5 @@ async def count_long_unmastered(db: AsyncSession, user_id: int, due_before: date
 
 
 async def load_top_forgotten_topic_rows(db: AsyncSession, user_id: int):
-    frozen_name = func.coalesce(
-        SyllabusKnowledgePoint.name_snapshot, KnowledgePoint.name
-    )
-    result = await db.execute(
-        select(frozen_name, func.count(func.distinct(WrongQuestion.id)))
-        .select_from(QuestionVersionKnowledgePoint)
-        .join(
-            KnowledgePoint,
-            KnowledgePoint.id == QuestionVersionKnowledgePoint.knowledge_point_id,
-        )
-        .outerjoin(
-            SyllabusKnowledgePoint,
-            SyllabusKnowledgePoint.id
-            == QuestionVersionKnowledgePoint.syllabus_knowledge_point_id,
-        )
-        .join(
-            WrongQuestion,
-            WrongQuestion.question_version_id
-            == QuestionVersionKnowledgePoint.question_version_id,
-        )
-        .where(
-            WrongQuestion.user_id == user_id,
-            WrongQuestion.is_active,
-            ~WrongQuestion.mastered,
-        )
-        .group_by(KnowledgePoint.id, frozen_name)
-        .order_by(
-            func.count(func.distinct(WrongQuestion.id)).desc(), KnowledgePoint.id.asc()
-        )
-        .limit(8)
-    )
+    result = await db.execute(unmastered_topic_counts(user_id, limit=8))
     return result.all()

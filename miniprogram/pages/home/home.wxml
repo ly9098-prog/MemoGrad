@@ -5,10 +5,7 @@
     <view class="home-nav-inner" style="height: {{navContentHeight}}px; padding-right: {{navRightPadding}}px;">
       <view class="brand-lockup">
         <image class="brand-mark brand-mark-image" src="/assets/icons/memograd-mark.svg" mode="aspectFit" aria-hidden="true" />
-        <view class="brand-copy">
-          <text class="brand-name">MEMOGRAD</text>
-          <text class="brand-caption">STUDY DESK</text>
-        </view>
+        <text class="brand-name">MemoGrad</text>
       </view>
       <view class="profile-entry {{guestMode && loginEntryAttention ? 'profile-entry-guide' : ''}}">
         <view id="home-profile-chip" class="profile-chip" bindtap="openProfileSheet" hover-class="profile-chip-pressed" aria-role="button" aria-label="{{guestMode ? '登录' : '编辑个人资料'}}" aria-expanded="{{guestMode && showLoginGuide}}" aria-controls="home-login-guide">
@@ -29,261 +26,147 @@
     </view>
   </view>
 
-  <!-- Editorial greeting -->
-  <view class="editorial-head route-enter-page">
-    <view class="editorial-copy">
-      <text class="editorial-date">{{dateStr}}</text>
-      <view class="editorial-title-row">
-        <text class="editorial-title" aria-label="{{greeting}}，{{displayName}}">{{greeting}}，{{displayName}}</text>
+  <view class="horizon route-enter-page">
+    <image class="focus-card-texture" src="/assets/images/home/hero-brush-texture.jpg" mode="scaleToFill" aria-hidden="true" />
+    <view class="dayline">
+      <text>{{dateStr}}</text>
+      <view class="editorial-countdown" aria-label="{{examCountdownLabel + '，' + examCountdownDate + (examCountdownOngoing ? '，考试中' : '，还有 ' + examCountdownDays + ' 天')}}">
+        <text>{{examCountdownLabel}}</text>
+        <text wx:if="{{examCountdownOngoing}}" class="countdown-value">考试中</text>
+        <block wx:else><text class="countdown-value">{{examCountdownDays}}</text><text>天</text></block>
       </view>
-      <text class="editorial-subtitle">错题优先，今天先把薄弱点补齐。</text>
     </view>
-    <view class="editorial-countdown" aria-label="{{examCountdownLabel + '，' + examCountdownDate + (examCountdownOngoing ? '，考试中' : '，还有 ' + examCountdownDays + ' 天')}}">
-      <text class="editorial-countdown-label">{{examCountdownLabel}}</text>
-      <text wx:if="{{examCountdownOngoing}}" class="editorial-countdown-ongoing">考试中</text>
-      <view wx:else class="editorial-countdown-value"><text class="editorial-countdown-number">{{examCountdownDays}}</text><text class="editorial-countdown-unit">天</text></view>
+    <text class="greeting" aria-label="{{greeting}}，{{displayName}}">{{greeting}}，{{displayName}}</text>
+
+    <view wx:if="{{!guestMode}}" class="progress-summary">
+      <view class="goal-entry" bindtap="goStudyPlan" hover-class="soft-pressed" aria-role="button" aria-label="今日刷题进度 {{_animGoalDone}} / {{todayGoalTotal}}，完成 {{_animLevelProgress}}%，打开学习计划">
+        <view class="goal-label">今日目标<view class="home-chevron" aria-hidden="true"></view></view>
+        <view class="goal-amount">
+          <text class="goal-count">{{_animGoalDone}}</text>
+          <text class="goal-total">/ {{todayGoalTotal}} 题</text>
+        </view>
+        <view class="goal-track"><view class="goal-fill" style="width: {{_animLevelProgress}}%;"></view></view>
+      </view>
+      <view class="daily-stats">
+        <view class="stat" aria-label="连续学习 {{_animStreakDays}} 天">
+          <text>连续</text>
+          <view class="stat-value _animStreakSegments {{_animStreakSegmentsPlaying ? 'number-reveal-playing' : ''}}">
+            <text wx:if="{{!_animStreakSegments.length}}">{{_animStreakDays}}</text>
+            <text wx:for="{{_animStreakSegments}}" wx:key="key" class="reveal-digit reveal-digit-{{item.direction}}" style="animation-delay: {{item.delay}}ms;">{{item.text}}</text>
+          </view>
+          <text>天</text>
+        </view>
+        <view wx:if="{{_animDueReviewCount > 0}}" class="stat review-entry" bindtap="goReview" hover-class="soft-pressed" aria-role="button" aria-label="到期复习 {{_animDueReviewCount}} 题">
+          <text>待复习</text>
+          <view class="stat-value _animDueReviewSegments {{_animDueReviewSegmentsPlaying ? 'number-reveal-playing' : ''}}">
+            <text wx:if="{{!_animDueReviewSegments.length}}">{{_animDueReviewCount}}</text>
+            <text wx:for="{{_animDueReviewSegments}}" wx:key="key" class="reveal-digit reveal-digit-{{item.direction}}" style="animation-delay: {{item.delay}}ms;">{{item.text}}</text>
+          </view>
+          <text>题</text><view class="home-chevron" aria-hidden="true"></view>
+        </view>
+      </view>
     </view>
-  </view>
-
-  <!-- Mint home: data-driven circular daily-goal hero -->
-  <view class="focus-card route-enter-page delay-one">
-    <image class="focus-card-texture" src="/assets/images/home/hero-brush-texture.jpg" mode="aspectFill" aria-hidden="true"></image>
-    <view class="focus-card-texture-shade" aria-hidden="true"></view>
-    <view class="focus-content {{guestMode ? 'focus-content-guest' : ''}}">
-      <view class="focus-topline">
-        <text class="focus-status">{{guestMode ? '体验练习' : '今日学习'}}</text>
-        <view wx:if="{{!guestMode}}" class="focus-goal-entry" bindtap="goStudyPlan" hover-class="soft-pressed" aria-role="button" aria-label="打开学习计划，当前每日目标 {{todayGoalTotal}} 题">
-          <text>目标 {{todayGoalTotal}} 题</text><view class="home-chevron" aria-hidden="true"></view>
-        </view>
-      </view>
-
-      <view class="focus-body">
-        <view class="focus-copy">
-          <view class="focus-title-line">
-            <text class="focus-title">{{primaryTaskTitle}}</text>
-          </view>
-          <text class="focus-desc">{{primaryTaskDesc}}</text>
-          <text wx:if="{{guestMode}}" class="focus-guest-hint">{{missionText}}</text>
-        </view>
-
-        <view wx:if="{{!guestMode}}" class="focus-ring-wrap" bindtap="goStudyPlan" hover-class="soft-pressed" aria-role="button" aria-label="今日刷题进度 {{_animGoalDone}} / {{todayGoalTotal}}，完成 {{_animLevelProgress}}%，查看学习目标">
-          <view class="focus-ring" style="background: conic-gradient(#7AD9B4 0deg, #4DBA8D {{_animLevelProgress * 3.6}}deg, #DCEDE6 {{_animLevelProgress * 3.6}}deg 360deg);">
-            <view class="focus-ring-inner">
-              <view class="focus-ring-value"><text>{{_animGoalDone}}</text><text class="focus-ring-goal">/ {{todayGoalTotal}}</text></view>
-              <text class="focus-ring-label">今日题量</text>
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <view class="focus-actions">
-        <view class="primary-action" bindtap="startPrimaryTask" hover-class="primary-action-pressed">
-          <text>{{primaryTaskAction}}</text>
-          <view class="primary-action-arrow" aria-hidden="true"><view class="home-arrow-icon"></view></view>
-        </view>
-        <view wx:if="{{!guestMode}}" class="secondary-action" bindtap="startSecondaryTask" hover-class="secondary-action-pressed">
-          <text>学习报告</text><view class="home-chevron" aria-hidden="true"></view>
-        </view>
-        <view wx:else class="secondary-action is-locked" aria-disabled="true">
-          <text>学习报告</text><image class="ui-lock" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
-        </view>
-      </view>
-
-      <view wx:if="{{!guestMode}}" class="focus-metrics">
-        <view class="metric-item">
-          <view class="metric-value reveal-metric _animDueReviewSegments {{_animDueReviewSegmentsPlaying ? 'number-reveal-playing' : ''}}" aria-label="到期复习 {{_animDueReviewCount}}">
-            <block wx:for="{{_animDueReviewSegments}}" wx:key="key">
-              <text class="reveal-digit reveal-digit-{{item.direction}}" style="animation-delay: {{item.delay}}ms;">{{item.text}}</text>
-            </block>
-          </view>
-          <text class="metric-label">到期复习</text>
-        </view>
-        <view class="metric-divider"></view>
-        <view class="metric-item">
-          <view class="metric-value reveal-metric _animStreakSegments {{_animStreakSegmentsPlaying ? 'number-reveal-playing' : ''}}" aria-label="连续天数 {{_animStreakDays}}">
-            <block wx:for="{{_animStreakSegments}}" wx:key="key">
-              <text class="reveal-digit reveal-digit-{{item.direction}}" style="animation-delay: {{item.delay}}ms;">{{item.text}}</text>
-            </block>
-          </view>
-          <text class="metric-label">连续天数</text>
-        </view>
-        <view class="metric-divider"></view>
-        <view class="metric-item metric-level">
-          <text class="metric-value level-value">{{studyLevel}}</text>
-          <text class="metric-label">当前阶段</text>
-        </view>
+    <view wx:else class="trial">
+      <text class="trial-title">{{primaryTaskTitle}}</text>
+      <text class="trial-desc">{{primaryTaskDesc}}</text>
+      <view class="primary-action" bindtap="startPrimaryTask" hover-class="primary-pressed" aria-role="button">
+        <text>{{primaryTaskAction}}</text><view wx:if="{{primaryTaskAction.length <= 4}}" class="action-arrow" aria-hidden="true"></view>
       </view>
     </view>
   </view>
 
+  <view class="desk route-enter-page">
+    <view class="shortcuts">
+      <view class="shortcut" bindtap="startRandom" hover-class="shortcut-pressed" aria-role="button">
+        <image class="shortcut-icon" src="/assets/icons/home-study/compass.png" mode="aspectFit" aria-hidden="true" />
+        <text>随机练习</text>
+      </view>
+      <view class="shortcut" bindtap="goWrongBook" hover-class="shortcut-pressed" aria-role="button">
+        <image class="shortcut-icon" src="/assets/icons/home-study/book.png" mode="aspectFit" aria-hidden="true" />
+        <text>错题本</text>
+      </view>
+      <view class="shortcut {{guestMode ? 'is-locked' : ''}}" bindtap="goExams" hover-class="shortcut-pressed" aria-role="button" aria-label="选择题真题与模拟套卷" aria-disabled="{{guestMode}}">
+        <image class="shortcut-icon" src="/assets/icons/home-study/file-text.png" mode="aspectFit" aria-hidden="true" />
+        <text>真题套卷</text>
+        <image wx:if="{{guestMode}}" class="exam-lock" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
+      </view>
+      <view class="shortcut" bindtap="goPomodoro" hover-class="shortcut-pressed" aria-role="button">
+        <image class="shortcut-icon" src="/assets/icons/home-study/hourglass.png" mode="aspectFit" aria-hidden="true" />
+        <text>专注计时</text>
+      </view>
+      <view class="shortcut" bindtap="goFormulas" hover-class="shortcut-pressed" aria-role="button">
+        <image class="shortcut-icon" src="/assets/icons/home-study/calculator.png" mode="aspectFit" aria-hidden="true" />
+        <text>公式速记</text>
+      </view>
+    </view>
 
-  <!-- Smart Study Hub tasks -->
-  <view class="content-section route-enter-page delay-two">
     <view class="section-heading">
-      <view>
-        <text class="section-title">今日学习</text>
-      </view>
-      <view class="section-quick-action" bindtap="startRandom" hover-class="section-quick-action-pressed" aria-role="button" aria-label="进入随机练习">
-        <image class="section-quick-icon" src="/assets/icons/home-actions/shuffle.svg" mode="aspectFit" />
-        <text>随机练习</text><view class="home-chevron" aria-hidden="true"></view>
+      <text class="desk-title">今日学习</text>
+      <view class="report-entry" bindtap="goDashboard" hover-class="soft-pressed" aria-role="button">
+        <text>学习报告</text><view class="home-chevron" aria-hidden="true"></view>
       </view>
     </view>
-
-    <view class="route-stack hub-task-stack" wx:if="{{studyHubAvailable}}">
-      <view
-        wx:for="{{hubTasks}}"
-        wx:key="key"
-        class="route-card hub-task-card hub-task-{{item.taskType}} {{item.completedToday ? 'hub-task-completed' : ''}}"
-        data-task-key="{{item.key}}"
-        bindtap="openHubTask"
-        hover-class="card-pressed"
-      >
-        <view class="route-index hub-task-index"><image class="route-icon-image" src="{{item.iconSrc}}" mode="aspectFit" /></view>
-        <view class="route-copy">
-          <text class="route-title">{{item.title}}</text>
-          <view class="hub-task-meta-row">
-            <text class="route-eyebrow">{{item.eyebrow}}</text>
-            <text class="hub-task-meta">{{item.metaText}}</text>
+    <view wx:if="{{!guestMode && (_animDueReviewCount > 0 || (primaryTaskType !== 'review' && primaryTaskRoute !== 'review_today'))}}" class="task primary-task" bindtap="startPrimaryTask" hover-class="task-pressed"
+      aria-role="button" aria-label="{{primaryTaskTitle}}，{{primaryTaskKicker}}，{{primaryTaskDesc}} {{primaryTaskAction}}">
+      <image class="task-icon" src="{{primaryTaskIcon}}" mode="aspectFit" aria-hidden="true" />
+      <view class="task-copy">
+        <text class="task-title">{{primaryTaskTitle}}</text>
+        <view class="task-meta">{{primaryTaskKicker}}</view>
+      </view>
+      <text class="start-task">{{primaryTaskAction}}</text>
+    </view>
+    <view wx:if="{{!guestMode && _animDueReviewCount > 0}}" class="task" bindtap="goReview" hover-class="soft-pressed" aria-role="button">
+      <image class="task-icon" src="/assets/icons/home-study/clock-circle.png" mode="aspectFit" aria-hidden="true" />
+      <view class="task-copy"><text class="task-title">今日复习</text><text class="task-meta">剩余 {{_animDueReviewCount}} 道</text></view>
+      <view class="home-chevron" aria-hidden="true"></view>
+    </view>
+    <block wx:if="{{studyHubAvailable}}">
+      <view wx:for="{{hubTasks}}" wx:key="key" wx:if="{{item.route !== 'review_today'}}" class="task" data-task-key="{{item.key}}" bindtap="openHubTask" hover-class="soft-pressed" aria-role="button">
+        <image class="task-icon" src="{{item.iconSrc}}" mode="aspectFit" aria-hidden="true" />
+        <view class="task-copy">
+          <text class="task-title">{{item.title}}</text>
+          <view class="task-meta">
+            <text class="task-type">{{item.eyebrow}}</text>
+            <text wx:if="{{item.metaText}}" class="task-estimate {{item.completedToday ? 'task-complete' : ''}}">{{item.metaText}}</text>
           </view>
         </view>
-        <view class="route-arrow" aria-hidden="true"><view class="home-arrow-icon"></view></view>
+        <view class="home-chevron" aria-hidden="true"></view>
       </view>
+    </block>
+    <daily-formula day="{{chinaDate}}" />
 
-      <!-- Wrong-book is a permanent Home tool, never hidden by recommendation availability. -->
-      <view class="route-card route-wrong wrongbook-tool-card" bindtap="goWrongBook" hover-class="card-pressed">
-        <view class="route-index"><image class="route-icon-image" src="/assets/icons/home-actions/wrong-book.svg" mode="aspectFit" /></view>
-        <view class="route-copy">
-          <text class="route-title">错题本</text>
+    <view wx:if="{{subjectMastery.length}}" class="mastery">
+      <view class="section-heading">
+        <text class="desk-title">四科掌握</text>
+        <text class="mastery-basis">基于已练知识点</text>
+      </view>
+      <view wx:for="{{subjectMastery}}" wx:key="subjectCode" class="subject {{item.subjectId ? '' : 'subject-static'}}"
+        data-subject-id="{{item.subjectId}}" bindtap="openMasterySubject" hover-class="{{item.subjectId ? 'soft-pressed' : 'none'}}"
+        aria-role="button" aria-disabled="{{!item.subjectId}}" aria-label="{{item.subjectName}}，{{item.scoreText}}，{{item.statusText}}，{{item.questionStatText}}">
+        <image class="subject-icon" wx:if="{{item.iconSrc}}" src="{{item.iconSrc}}" mode="aspectFit" aria-hidden="true" />
+        <text wx:else class="subject-icon">{{item.mark}}</text>
+        <view class="subject-copy">
+          <text class="subject-name">{{item.subjectName}}</text>
+          <text class="sample">{{item.sampleText}}</text>
         </view>
-        <view class="route-arrow" aria-hidden="true"><view class="home-arrow-icon"></view></view>
-      </view>
-
-      <!-- Exam paper is also a permanent Home tool and must remain visible with Smart Study Hub recommendations. -->
-      <view wx:if="{{!guestMode}}" class="route-card route-exam" bindtap="goExams" hover-class="card-pressed">
-        <view class="route-index"><image class="route-icon-image" src="/assets/icons/home-actions/list-checks.svg" mode="aspectFit" /></view>
-        <view class="route-copy">
-          <text class="route-title">选择题真题 / 模拟</text>
-        </view>
-        <view class="route-arrow" aria-hidden="true"><view class="home-arrow-icon"></view></view>
-      </view>
-      <view wx:else class="route-card route-exam is-locked" aria-disabled="true">
-        <view class="route-index"><image class="route-icon-image" src="/assets/icons/home-actions/list-checks.svg" mode="aspectFit" /></view>
-        <view class="route-copy"><text class="route-title">选择题真题 / 模拟</text></view>
-        <image class="ui-lock" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
-      </view>
-    </view>
-
-    <view class="route-stack" wx:else>
-      <view class="route-card route-review" bindtap="goReview" hover-class="card-pressed">
-        <view class="route-index"><image class="route-icon-image" src="/assets/icons/home-actions/refresh-cw.svg" mode="aspectFit" /></view>
-        <view class="route-copy">
-          <text class="route-title">今日复习</text>
-        </view>
-        <view class="route-arrow" aria-hidden="true"><view class="home-arrow-icon"></view></view>
-      </view>
-
-      <view class="route-card route-wrong" bindtap="goWrongBook" hover-class="card-pressed">
-        <view class="route-index"><image class="route-icon-image" src="/assets/icons/home-actions/wrong-book.svg" mode="aspectFit" /></view>
-        <view class="route-copy">
-          <text class="route-title">错题本</text>
-        </view>
-        <view class="route-arrow" aria-hidden="true"><view class="home-arrow-icon"></view></view>
-      </view>
-
-      <view wx:if="{{!guestMode}}" class="route-card route-exam" bindtap="goExams" hover-class="card-pressed">
-        <view class="route-index"><image class="route-icon-image" src="/assets/icons/home-actions/list-checks.svg" mode="aspectFit" /></view>
-        <view class="route-copy">
-          <text class="route-title">选择题真题 / 模拟</text>
-        </view>
-        <view class="route-arrow" aria-hidden="true"><view class="home-arrow-icon"></view></view>
-      </view>
-      <view wx:else class="route-card route-exam is-locked" aria-disabled="true">
-        <view class="route-index"><image class="route-icon-image" src="/assets/icons/home-actions/list-checks.svg" mode="aspectFit" /></view>
-        <view class="route-copy"><text class="route-title">选择题真题 / 模拟</text></view>
-        <image class="ui-lock" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
-      </view>
-    </view>
-
-  </view>
-
-  <!-- Four-subject mastery snapshot · reference card layout -->
-  <view class="content-section mastery-section route-enter-page delay-three" wx:if="{{subjectMastery.length > 0}}">
-    <view class="section-heading compact-heading mastery-heading">
-      <view class="mastery-heading-copy">
-        <text class="section-title">四科掌握概览</text>
-        <text class="mastery-basis">基于已练知识点的评估</text>
-      </view>
-    </view>
-
-    <view class="mastery-grid mastery-grid-tech">
-      <view wx:for="{{subjectMastery}}" wx:key="subjectCode" class="mastery-card mastery-card-tech {{item.hasData ? 'has-data' : 'no-data'}}" data-subject-id="{{item.subjectId}}" bindtap="openMasterySubject" hover-class="mastery-card-pressed" aria-role="button" aria-label="{{item.subjectName}}，{{item.scoreText}}，{{item.statusText}}，{{item.questionStatText}}">
-        <view class="mastery-card-head">
-          <view class="mastery-icon mastery-icon-{{item.iconClass}}">
-            <image wx:if="{{item.iconSrc}}" class="mastery-icon-image" src="{{item.iconSrc}}" mode="aspectFit" />
-            <text wx:else class="mastery-icon-fallback">{{item.mark}}</text>
+        <view class="subject-progress">
+          <view class="score-line">
+            <text class="status">{{item.statusText}}</text>
+            <text class="score">{{item.scoreText}}</text>
           </view>
-          <text class="mastery-subject">{{item.subjectName}}</text>
+          <view class="subject-track"><view wx:if="{{item.hasData && item.score > 0}}" class="subject-fill" style="width: {{item.barWidth}}%;"></view></view>
         </view>
-
-        <view class="mastery-title-row">
-          <text class="mastery-score {{item.hasData ? '' : 'is-empty'}}">{{item.scoreText}}</text>
-          <text class="mastery-status">{{item.statusText}}</text>
-        </view>
-
-        <view class="mastery-track mastery-track-tech">
-          <view class="mastery-mint-rail">
-            <view
-              wx:if="{{item.hasData && item.score > 0}}"
-              class="mastery-mint-fill"
-              style="width: {{item.barWidth}}%;"
-            >
-            </view>
-          </view>
-        </view>
-
-        <view class="mastery-foot mastery-foot-tech">
-          <text class="mastery-sample-copy">{{item.sampleText}}</text>
-        </view>
+        <view wx:if="{{item.subjectId}}" class="home-chevron" aria-hidden="true"></view>
       </view>
     </view>
+
+    <view class="growth-note">
+      <text class="growth-note-label">{{guestMode ? '游客提示' : '今日寄语'}}</text>
+      <text wx:if="{{guestMode}}" class="growth-note-text">{{missionText}}</text>
+      <text wx:else class="growth-note-text">{{dailyBoostText}}</text>
+    </view>
+    <view class="safe-bottom"></view>
   </view>
-
-  <!-- Compact tool dock -->
-  <view class="content-section tool-section route-enter-page delay-three">
-    <view class="section-heading compact-heading">
-      <view>
-        <text class="section-title">学习工作台</text>
-      </view>
-    </view>
-
-    <view class="tool-panel">
-      <view class="tool-item" bindtap="goDashboard" hover-class="tool-pressed">
-        <view class="tool-icon chart-icon">
-          <view class="bar bar-a"></view><view class="bar bar-b"></view><view class="bar bar-c"></view>
-        </view>
-        <text class="tool-title">学习报告</text>
-      </view>
-      <view class="tool-divider"></view>
-      <view class="tool-item" bindtap="goPomodoro" hover-class="tool-pressed">
-        <view class="tool-icon clock-icon"><view class="clock-hand"></view></view>
-        <text class="tool-title">专注计时</text>
-      </view>
-      <view class="tool-divider"></view>
-      <view class="tool-item" bindtap="goFormulas" hover-class="tool-pressed">
-        <view class="tool-icon formula-icon">∑</view>
-        <text class="tool-title">速记</text>
-      </view>
-    </view>
-  </view>
-
-  <view class="growth-note route-enter-page delay-three">
-    <view class="growth-note-copy">
-      <view class="growth-note-heading"><image class="growth-note-icon" src="/assets/icons/practice/notebook-tabs.svg" mode="aspectFit" aria-hidden="true" /><text class="growth-note-label">今日寄语</text></view>
-      <text class="growth-note-text">{{dailyBoostText}}</text>
-    </view>
-  </view>
-
-  <view class="safe-bottom"></view>
 
   <motion-sheet show="{{showProfileSheet}}" label="{{profileSessionExpired ? '登录已失效' : '编辑个人档案'}}" corner-radius="{{28}}" background="#F7FAF8" layer="{{999}}" safe-area="{{false}}" dismissible="{{!profileSaving}}" bind:close="closeProfileSheet">
     <view class="profile-editor motion-sheet-panel" catchtap="noop">

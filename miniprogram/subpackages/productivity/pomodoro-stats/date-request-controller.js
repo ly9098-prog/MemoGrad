@@ -37,8 +37,6 @@ async function loadImpl(options, isCurrent, fetchEffectiveHistory, date) {
 
   options.incrementDateRequestSeq()
   const seq = options.getDateRequestSeq()
-  const showDayDistribution = options.getDistributionPeriod() === 'day'
-  if (showDayDistribution) options.setData({ pieLoading: true })
   const viewingToday = requestDate === options.getTodayDate()
 
   try {
@@ -54,7 +52,7 @@ async function loadImpl(options, isCurrent, fetchEffectiveHistory, date) {
     const effectiveHistory = await fetchEffectiveHistory(requestDate, effectiveDate, viewingToday, reconciled, historyRes)
     if (!isCurrent(seq, false)) return
 
-    commitDateViewState(options, seq, showDayDistribution, summary, effectiveHistory, effectiveDate)
+    commitDateViewState(options, seq, options.getDistributionPeriod() === 'day', summary, effectiveHistory, effectiveDate)
   } catch (error) {
     options.handleDateFailure(error, { seq })
   }

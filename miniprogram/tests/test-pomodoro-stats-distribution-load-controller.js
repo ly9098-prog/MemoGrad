@@ -27,6 +27,8 @@ function createHarness(overrides = {}) {
     isAlive: () => state.alive,
     getSelectedDate: () => state.selectedDate,
     getDaySubjectsRaw: () => state.daySubjectsRaw,
+    getRawSubjects: () => state.rangeSummary.subjects,
+    hasDistributionError: () => false,
     getDistributionPeriod: () => state.distributionPeriod,
     getDistributionRangeStart: () => state.distributionRangeStart,
     getDistributionRangeEnd: () => state.distributionRangeEnd,
@@ -58,6 +60,7 @@ test('commits day subjects immediately without a network request', async () => {
 
   assert.deepEqual(h.state.dataPatches[0], {
     distributionPeriod: 'day',
+    distributionError: false,
     distributionRangeStart: '2024-06-01',
     distributionRangeEnd: '2024-06-01',
   })
@@ -129,4 +132,25 @@ test('skips an invalid range', async () => {
   await h.controller.load('week', true)
   assert.deepEqual(h.state.dataPatches, [])
   assert.deepEqual(h.state.commits, [])
+})
+
+test('a quiet refresh of an unchanged period skips loading, view commits and animation', async () => {
+  const h = createHarness()
+  await h.controller.load('week')
+  h.state.dataPatches.length = 0
+  h.state.commits.length = 0
+  await h.controller.load('week', false)
+  assert.deepEqual(h.state.dataPatches, [])
+  assert.deepEqual(h.state.commits, [])
+  h.options.getRangeSummary = async () => ({ subjects: [{ subject: 3, duration_sec: 60 }] })
+  await h.controller.load('week', false)
+  assert.deepEqual(h.state.commits, [{ subjects: [{ subject: 3, duration_sec: 60 }], animate: false }])
+})
+
+test('rejects a slow range response when the selected date has changed', async () => {
+  const h = createHarness()
+  const request = h.controller.load('month')
+  h.state.selectedDate = '2024-05-31'
+  await request
+  assert.equal(h.state.commits.length, 0)
 })

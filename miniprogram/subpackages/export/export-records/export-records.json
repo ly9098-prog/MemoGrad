@@ -3,6 +3,8 @@
   "usingComponents": {
     "premium-nav": "/components/premium-nav/premium-nav"
   },
+  "backgroundColor": "#edf8f4",
+  "backgroundColorBottom": "#ffffff",
   "navigationStyle": "custom",
   "navigationBarTitleText": "导出记录"
 }

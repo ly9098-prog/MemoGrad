@@ -72,11 +72,9 @@ function launch(memory = new Map(), options = {}) {
     './utils/exam-countdown-controller': { getExamCountdownSnapshot: () => ({}), examCountdownMethods: { _refreshExamCountdown() {}, _clearExamCountdown() {} } },
     '../../utils/auth': {
       isLoggedIn: () => authenticated,
-      isAdmin: () => false,
       getUser: () => ({}),
     },
     './utils/growth-page-controller': { TODAY_GOAL_TOTAL: 30, GOAL_OPTIONS: [], clearGrowthLifecycleTimers: () => {}, growthPageMethods },
-    './utils/home-canvas': { homeCanvasMethods: {} },
     './utils/guest-login-guide': exported.exports,
     './utils/profile-sheet-controller': { profileSheetMethods: {} },
   }

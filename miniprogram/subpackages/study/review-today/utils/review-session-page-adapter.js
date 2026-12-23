@@ -61,7 +61,7 @@ function buildNavBackPageCapabilities(page, deps) {
       clearReviewTimer: () => page._clearReviewTimer(),
       clearReviewActivity: createReviewActivityClearer(),
       getCurrentPages: () => getCurrentPages(),
-      navigateBack: () => wx.navigateBack(),
+      navigateBack: options => wx.navigateBack(options),
       reLaunch: options => wx.reLaunch(options),
       isExitConfirmPending: submitConfirm.isPending,
       setExitConfirmPending: submitConfirm.setPending,
@@ -70,6 +70,10 @@ function buildNavBackPageCapabilities(page, deps) {
         const guard = page.selectComponent('#rootBackGuard')
         if (guard && typeof guard.navigateOut === 'function') guard.navigateOut(callback)
         else callback()
+      },
+      restoreBackGuard: () => {
+        const guard = page.selectComponent('#rootBackGuard')
+        if (guard && typeof guard.restoreGuard === 'function') guard.restoreGuard()
       },
       logWarn: (...args) => console.warn(...args),
   }
@@ -87,9 +91,5 @@ function buildReviewSelfHealPageCapabilities(page, deps) {
   }
 }
 
-module.exports = {
-  buildReviewSessionPageCapabilities,
-  buildStartBatchPageCapabilities,
-  buildNavBackPageCapabilities,
-  buildReviewSelfHealPageCapabilities,
-}
+module.exports = { buildReviewSessionPageCapabilities, buildStartBatchPageCapabilities,
+  buildNavBackPageCapabilities, buildReviewSelfHealPageCapabilities }

@@ -10,7 +10,7 @@ function deferred() {
   return { promise, resolve }
 }
 
-function fixture() {
+function fixture({ useCatalog = false } = {}) {
   let definition, measurement
   const pending = [], patches = []
   const session = { token: 'fixture' }
@@ -31,9 +31,14 @@ function fixture() {
     },
   })
   const page = { ...definition, data: structuredClone(definition.data),
-    setData(patch, callback) { patches.push(structuredClone(patch)); Object.assign(this.data, patch); if (callback) callback() },
-    loadCatalog() {}, decorateFormulaItems: rows => rows,
+    setData(patch, callback) {
+      patches.push(structuredClone(patch))
+      Object.assign(this.data, patch)
+      if (callback) callback.call(this)
+    },
+    decorateFormulaItems: rows => rows,
   }
+  if (!useCatalog) page.loadCatalog = () => {}
   Object.assign(page.data, { initialLoading: false, contentReady: true, formulas: [{ id: 1 }], page: 2, total: 40 })
   page._scrollTop = 1000
   return { page, pending, patches, measure(rect = { top: -740, height: 2200 }) { if (measurement) measurement([rect]) } }
@@ -41,6 +46,47 @@ function fixture() {
 
 const change = (page, type) => page.onLibraryTypeChange({ currentTarget: { dataset: { type } } })
 const settle = () => new Promise(resolve => setImmediate(resolve))
+
+test('expanding and combining filters keeps the drawer open and resetting refreshes chapter counts', () => {
+  const { page, pending } = fixture()
+  let catalogRefreshes = 0
+  page.loadCatalog = () => { catalogRefreshes++ }
+  Object.assign(page.data, {
+    activeSubject: 'exam408', chapters: [{ id: '12', name: '数据结构' }],
+    tags: [{ id: 8, code: 'basic' }, { id: 9, code: 'high_frequency' }],
+  })
+  page.toggleMoreSheet()
+  page.openTagPickerFromMore()
+  page.onStudyCardTypeChange({ currentTarget: { dataset: { type: 'definition' } } })
+  page.onChapterSelect({ currentTarget: { dataset: { id: '12' } } })
+  for (const id of [8, 9]) page.onTagSelect({ currentTarget: { dataset: { id } } })
+  assert.equal(page.data.showMoreSheet, true)
+  assert.equal(page.data.allTagsVisible, true)
+  assert.equal(page.data.chapters[0].active, true)
+  assert.equal(pending.at(-1).args[2].tags, 'basic,high_frequency')
+  assert.equal(pending.at(-1).args[2].chapter_id, 12)
+  assert.equal(catalogRefreshes, 1)
+  page.resetFilters()
+  assert.equal(catalogRefreshes, 2)
+  assert.equal(page.data.activeChapterId, null)
+  assert.equal(page.data._shownActiveTags.length, 0)
+  assert.equal(page.data.activeStudyCardType, '')
+  assert.equal(page.data.showMoreSheet, false)
+})
+
+test('a catalog that removes the selected chapter reloads the result count from page one', async () => {
+  const { page, pending } = fixture({ useCatalog: true })
+  Object.assign(page.data, { activeChapterId: 12, page: 3, onlyFavorites: true })
+  const catalog = page.loadCatalog()
+  pending[0].resolve({ items: [{ code: 'math', children: [{ id: 15, name: '积分' }] }] })
+  await catalog
+  assert.equal(page.data.activeChapterId, null)
+  assert.equal(pending[1].args[2].page, 1)
+  assert.equal(pending[1].args[2].chapter_id, undefined)
+  pending[1].resolve({ items: [{ id: 123 }], filtered_total: 1 })
+  await settle()
+  assert.equal(page.data.total, 1)
+})
 
 test('a library switch reserves the visible list footprint before clearing its data', async () => {
   const h = fixture()

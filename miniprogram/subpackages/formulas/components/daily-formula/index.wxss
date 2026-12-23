@@ -1,0 +1,54 @@
+@import "../../utils/katex/katex.wxss";
+@import "../../utils/katex/katex-fonts-1.wxss";
+@import "../../utils/katex/katex-fonts-2.wxss";
+@import "../../utils/katex/katex-fonts-3.wxss";
+
+.daily-formula {
+  margin-top: 32rpx;
+  border-bottom: 1px solid #e8efeb;
+}
+
+.daily-excerpt {
+  padding: 18rpx 0 24rpx;
+  text-align: center;
+}
+
+.daily-title {
+  display: block;
+  color: #527166;
+  font-size: max(27rpx, 13px);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  overflow-x: auto;
+}
+
+.daily-scroll {
+  width: 100%;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.daily-line {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 100%;
+  padding: 20rpx 4rpx 24rpx;
+  text-align: center;
+  vertical-align: top;
+}
+
+.daily-math {
+  display: inline-block;
+  color: #174e3c;
+  font-size: max(32rpx, 16px);
+  line-height: 1.25;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.daily-hint {
+  display: block;
+  color: #5a766d;
+  font-size: max(22rpx, 12px);
+  line-height: 1.5;
+}

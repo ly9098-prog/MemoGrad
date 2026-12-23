@@ -1,16 +1,93 @@
 """Task-flow counts stay complete while question hydration stays bounded."""
 
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
 
+from app.api.v1 import wrong_questions as api
 from app.models.admin import QuestionVersion
+from app.models.error_diagnosis import WrongQuestionErrorDiagnosis
 from app.models.question import Question
 from app.models.review_scheduler import ReviewSchedule
 from app.models.wrong_question import WrongQuestion
+from app.services import error_diagnosis_service
 from app.services import wrong_question_service as service
-from tests.test_features.test_wrong_question_batch import _add_user, _close_db, _make_db
+from tests.test_features.test_wrong_question_batch import (
+    _add_user,
+    _add_wq,
+    _close_db,
+    _make_db,
+)
+
+
+@pytest.mark.asyncio
+async def test_pending_link_matches_paginated_book_and_full_detail_queue(monkeypatch):
+    engine, db, path = await _make_db()
+    now = datetime(2026, 12, 22, 6)
+    monkeypatch.setattr(service, "utcnow", lambda: now)
+    monkeypatch.setattr(error_diagnosis_service, "utcnow", lambda: now)
+    app = FastAPI()
+    app.include_router(api.router)
+    app.dependency_overrides[api.get_db] = lambda: db
+    app.dependency_overrides[api.get_current_user] = lambda: SimpleNamespace(id=1)
+    base = api.API_V1_PREFIX + "/wrong-questions"
+
+    def event(wrong, age=1, **values):
+        db.add(WrongQuestionErrorDiagnosis(
+            user_id=wrong.user_id, wrong_question_id=wrong.id,
+            question_id=wrong.question_id, question_version_id=wrong.question_version_id,
+            source_context="practice", occurred_at=now - timedelta(days=age), **values,
+        ))
+
+    try:
+        await _add_user(db, 1)
+        await _add_user(db, 2)
+        # A question added long ago can have an unclassified error today.
+        first = await _add_wq(db, 1, 1, created_at=now - timedelta(days=100), error_type="memory")
+        event(first, 4)
+        event(first)
+        second = await _add_wq(db, 1, 2)
+        event(second, 7, ai_status="suggested", ai_primary_type="unknown")
+        resolved = await _add_wq(db, 1, 3)
+        event(resolved)
+        event(resolved, user_confirmed_at=now, user_primary_type="careless")
+        event(await _add_wq(db, 1, 4), ai_status="suggested", ai_primary_type="knowledge_gap")
+        event(await _add_wq(db, 1, 5, is_active=False))
+        event(await _add_wq(db, 2, 6))
+        event(await _add_wq(db, 1, 7))
+        (await db.get(Question, 7)).review_status = "draft"
+        event(await _add_wq(db, 1, 8), 13)
+        await db.commit()
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            async def get(suffix, **params):
+                response = await client.get(base + suffix, params=params)
+                assert response.status_code == 200, response.text
+                return response.json()
+
+            report = await get("/diagnosis/stats", window_days=7)
+            assert report["unknown_count"] == 6
+            assert report["pending_question_count"] == 2
+            pages = [await get("", page=i, page_size=1, pending_days=7) for i in (1, 2)]
+            ids = [page["items"][0]["id"] for page in pages]
+            assert set(ids) == {first.id, second.id}
+            assert all(page["total"] == 2 for page in pages)
+            assert await get("/navigation", pending_days=7) == {"total": 2, "ids": ids}
+            assert (await get("/task-flow", pending_days=7))["summary"]["total_count"] == 2
+            assert (await get("/navigation", pending_days=30))["total"] == 3
+            assert (await get("/diagnosis/stats", window_days=30))["pending_question_count"] == 3
+            assert (await client.get(base, params={"pending_days": 0})).status_code == 422
+            latest = await error_diagnosis_service.get_latest_diagnosis(db, 1, first.id)
+            latest.user_confirmed_at = now
+            latest.user_primary_type = "memory_error"
+            await db.commit()
+            assert (await get("/diagnosis/stats", window_days=7))["pending_question_count"] == 1
+            assert (await get("/navigation", pending_days=7))["ids"] == [second.id]
+    finally:
+        await _close_db(engine, db, path)
 
 
 @pytest.mark.asyncio

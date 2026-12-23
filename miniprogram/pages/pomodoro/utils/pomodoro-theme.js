@@ -38,14 +38,14 @@ function getNativeTheme(value) {
     return {
       mode: theme,
       frontColor: '#ffffff',
-      backgroundColor: '#0B1121',
+      backgroundColor: '#15191C',
       backgroundTextStyle: 'light',
     }
   }
   return {
     mode: theme,
     frontColor: '#000000',
-    backgroundColor: '#F4F4EE',
+    backgroundColor: '#FAFBFC',
     backgroundTextStyle: 'dark',
   }
 }

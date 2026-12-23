@@ -52,6 +52,17 @@ for (const block of [fixture, grouped, ...preserved.slice(0, 4).map(prepare)]) {
 const numericInlineMath = content.normalizeMixedContent(
   String.raw`$\tau$ 为单程最大传播时延，$2\tau$ 为争用期（往返传播时延）。`,
 )
+for (const source of ['n\\in\\mathbb{N}^+', 'x\\to0^+', 'x→0^+', 'x→0^-', 'A^*', 'A ^ *']) {
+  const normalized = content.normalizeMixedContent(source)
+  const math = content.ensureDisplayStyle(content.normalizeMathRun(source))
+  assert.equal(normalized, '$' + math + '$',
+    'a complete sign or star superscript enters the math renderer: ' + source)
+  assert.doesNotThrow(() => katex.renderToString(math, { throwOnError: true }))
+}
+for (const source of ['x+', 'x-', 'x*', 'x/', 'x^', 'x_', 'x=', 'x+^+', 'A^^*']) {
+  assert.equal(content.normalizeMixedContent(source), source,
+    'an incomplete expression remains prose: ' + source)
+}
 assert.match(numericInlineMath, /\$\\displaystyle 2\\tau\$/,
   'an inline formula beginning with a digit must survive currency protection')
 assert.doesNotMatch(numericInlineMath, /\$2\$|\\displaystyle \\tau\$\$/,
@@ -563,6 +574,14 @@ if (process.argv[2]) {
     sequenceIds: [1, 2, 3], sequenceIndex: 0, canGoPrev: false, canGoNext: true })
   assert.equal(byClass(swipeReader, 'fr-nav-capsule').length, 0,
     'native reader template contains no floating switching capsule')
+  const [previous, next] = byClass(swipeReader, 'fr-step')
+  assert.equal(previous.attr.bindtap, 'goPrev')
+  assert.equal(previous.attr.disabled, true)
+  assert.equal(next.attr.bindtap, 'goNext')
+  assert.equal(next.attr.disabled, false)
+  const busyReader = renderReader({ ...readerDefinition.data, loading: false, currentCard: fixtureData.card,
+    isRandom: true, recitationMode: true, canGoPrev: true, canGoNext: true, loadingNext: true })
+  assert.deepEqual(byClass(busyReader, 'fr-step').map(step => step.attr.disabled), [true, true])
 
   for (const recitationMode of [false, true]) {
     const readerTree = renderReader({ ...readerDefinition.data, loading: false, currentCard: fixtureData.card, recitationMode, recitationHeight: 600 })
@@ -595,6 +614,16 @@ if (process.argv[2]) {
     activeTags: [1], _shownActiveTags: [{ id: 1, name: '高频' }], onlyFavorites: true })
   assert.equal(byClass(filteredLibrary, 'fl-active-tag').length, 4, 'applied chapter, content type, favorites and tag remain visible and removable')
   assert.equal(byClass(filteredLibrary, 'fl-filter-dot').length, 1)
+  const tagFilter = {
+    initialLoading: false, showMoreSheet: true, formulas: [], total: 17, hasMore: true,
+    activeTags: [8], _shownActiveTags: [{ id: 8, name: '高频' }],
+    tags: Array.from({ length: 8 }, (_, index) => ({ id: index + 1, name: '标签' + index, _active: index === 7 })),
+  }
+  const filterBody = byClass(renderLibrary(tagFilter), 'fl-filter-body')[0]
+  const visibleTags = byClass(filterBody, 'fl-tag-item')
+  assert.equal(visibleTags.length, 7, 'selected tags beyond the first six stay visible in the filter sheet')
+  assert.equal(visibleTags.at(-1).attr.ariaPressed, true)
+  assert.equal(byClass(renderLibrary({ ...tagFilter, allTagsVisible: true }), 'fl-tag-item').length, 8)
   const guestFilters = renderLibrary({ initialLoading: false, formulas: [], activeTags: [], _shownActiveTags: [], showMoreSheet: true, guestMode: true })
   assert.equal(byClass(guestFilters, 'fl-filter-option')[0].attr.disabled, true, 'guest filters cannot issue favorite requests')
   console.log('Native WXML mode, single-surface, complete-content and graph/empty branch checks passed')

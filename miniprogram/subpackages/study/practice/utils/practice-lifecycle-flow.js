@@ -196,6 +196,7 @@ function _resetPracticeStateAfterExit(page) {
     feedbackVisible: false,
     guestNotice: '',
   })
+  setupPreferences.reconcileSubjects(page)
 }
 
 function _getCurrentUserId(page, dependencies) {

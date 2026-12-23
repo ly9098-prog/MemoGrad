@@ -2,7 +2,6 @@ const auth = require('../../utils/auth')
 const api = require('../../utils/api')
 const storage = require('../../utils/storage')
 const privacy = require('../../utils/privacy')
-const config = require('../../config')
 const { getNavigationMetrics } = require('../../utils/navigation')
 const { createLoginResume } = require('../../utils/launch-resume')
 const { userId: resumeOwnerId } = require('../../utils/launch-session-store')
@@ -11,14 +10,11 @@ Page({
   data: {
     loading: false,
     error: '',
-    showDevLogin: false,
     agreed: false,
+    highlightAgreement: false,
     entryPending: true,
-    discMotionActive: false,
-    navHeight: 88,
-    statusBarHeight: 20,
-    navContentHeight: 44,
-    navRightPadding: 116,
+    sceneMotionActive: false,
+    navHeight: 64,
   },
 
   _pageDestroyed: false,
@@ -39,7 +35,7 @@ Page({
     // visible now so a direct-login redirect can be scheduled without relying
     // on lifecycle ordering details across base-library versions.
     this._pageVisible = true
-    this.setData(getNavigationMetrics())
+    this.setData({ navHeight: getNavigationMetrics().navHeight })
 
     // Automatic auth invalidation intentionally preserves the current privacy
     // acceptance. Restore that state into the checkbox so returning users are
@@ -57,7 +53,7 @@ Page({
 
   onShow() {
     this._pageVisible = true
-    this._safeSetData({ discMotionActive: true })
+    this._safeSetData({ sceneMotionActive: true })
     if (this._pendingHomeRedirect) {
       this._scheduleHomeRedirect(0)
     }
@@ -65,7 +61,7 @@ Page({
 
   onHide() {
     this._pageVisible = false
-    this._safeSetData({ discMotionActive: false })
+    this._safeSetData({ sceneMotionActive: false })
     this._clearHomeRedirectTimer()
   },
 
@@ -241,7 +237,7 @@ Page({
     }
   },
 
-  _loginErrorMessage(error, fallback) {
+  _loginErrorMessage(error) {
     if (error && typeof error.message === 'string' && error.message.trim()) {
       return error.message.trim()
     }
@@ -249,7 +245,7 @@ Page({
     if (errMsg.indexOf('login') >= 0 || errMsg.indexOf('network') >= 0) {
       return '微信登录失败，请检查网络后重试'
     }
-    return fallback || '登录失败，请稍后重试'
+    return '登录失败，请稍后重试'
   },
 
   onGuestBrowse() {
@@ -273,7 +269,7 @@ Page({
     if (this.data.loading) return
     const values = e && e.detail && Array.isArray(e.detail.value) ? e.detail.value : []
     const agreed = values.includes('agreed')
-    this.setData({ agreed })
+    this.setData({ agreed, highlightAgreement: false })
     // 不在此处保存协议记录，仅在登录成功后保存
   },
 
@@ -293,6 +289,7 @@ Page({
 
   ensureAgreementAccepted() {
     if (this.data.agreed) return true
+    this.setData({ highlightAgreement: true })
     wx.showToast({ title: '请先阅读并同意相关协议', icon: 'none' })
     return false
   },
@@ -315,40 +312,7 @@ Page({
       this._scheduleHomeRedirect(0)
     } catch (e) {
       if (!this._isCurrentAttempt(attemptSeq)) return
-      this._safeSetData({ entryPending: false, error: this._loginErrorMessage(e, '登录失败，请稍后重试') })
-    } finally {
-      if (this._isCurrentAttempt(attemptSeq) && this.data.loading) {
-        this._safeSetData({ loading: false })
-      }
-    }
-  },
-
-  async onDevLogin() {
-    if (this._pageDestroyed || this.data.loading) return
-    if (!this.ensureAgreementAccepted()) return
-    const attemptSeq = ++this._loginAttemptSeq
-    this._safeSetData({ loading: true, error: '' })
-    try {
-      const loginResult = await wx.login()
-      if (!this._isCurrentAttempt(attemptSeq)) return
-      const code = loginResult && loginResult.code
-      if (!code) throw new Error('微信登录失败，请重试')
-
-      const data = await api.post('/auth/login', {
-        code,
-        accepted_terms: true,
-        agreement_version: config.AGREEMENT_VERSION,
-        privacy_version: config.PRIVACY_POLICY_VERSION,
-      })
-      if (!this._isCurrentAttempt(attemptSeq)) return
-      auth.loginDirect(data.access_token, data.user, data.expires_at, data.refresh_token)
-      this._savePrivacyAfterLogin()
-      api.resetRedirecting()
-      this._safeSetData({ loading: false })
-      this._scheduleHomeRedirect(0)
-    } catch (e) {
-      if (!this._isCurrentAttempt(attemptSeq)) return
-      this._safeSetData({ entryPending: false, error: this._loginErrorMessage(e, '开发模式登录失败，请确保后端已启动') })
+      this._safeSetData({ entryPending: false, error: this._loginErrorMessage(e) })
     } finally {
       if (this._isCurrentAttempt(attemptSeq) && this.data.loading) {
         this._safeSetData({ loading: false })

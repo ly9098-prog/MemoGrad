@@ -77,7 +77,6 @@ const profileSheetMethods = {
       } else if (current()) await auth.syncCurrentUser()
       if (!current()) return
       this.setData({ user: auth.getUser() })
-      this._isAdmin = auth.isAdmin()
       this._applyHomeBasePatch()
       await this.loadProfileBinding()
       wx.showToast({ title: '已解除关联', icon: 'success' })
@@ -99,7 +98,6 @@ const profileSheetMethods = {
       profileSaving: false, profileSaveState: '', profileAvatarPath: '' })
     await this._validateHomeSession()
     if (!this._alive || sequence !== this._profileBindingSequence || this._authed) return
-    this._isAdmin = false
     this._applyHomeBasePatch()
     this._dismissLoginGuide()
   },

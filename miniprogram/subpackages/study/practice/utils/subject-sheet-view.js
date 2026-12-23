@@ -1,5 +1,3 @@
-const { subjectIconMeta } = require('./subject-tree')
-
 function findSubjectPath(subjectTree, subjectId) {
   for (const node of subjectTree || []) {
     if (node.is_active === false) continue
@@ -15,14 +13,14 @@ function preferredSubjectRoot(subjectTree) {
     (subjectTree || [])[0]
 }
 
-function subjectSheetOption(node, root) {
-  const icon = subjectIconMeta(node.display_name, node.subject_code)
+function subjectSheetOption(node) {
+  const hasVisibleChildren = (node.children || []).length > 0
   return {
     subject_id: Number(node.subject_id),
     display_name: node.display_name,
-    has_children: (node.children || []).length > 0,
-    icon_src: icon.src || root.icon_src || '',
-    icon_mark: icon.mark,
+    has_children: node.has_children || hasVisibleChildren,
+    has_visible_children: hasVisibleChildren,
+    question_count: node.question_count,
   }
 }
 
@@ -31,7 +29,7 @@ function buildSubjectSheetPage(root, subjectId) {
   const node = path[path.length - 1] || root
   const is408 = String(root.subject_code || '').toLowerCase() === 'exam408'
   const options = (node.children || []).filter(child => child.is_active !== false)
-    .map(child => subjectSheetOption(child, root))
+    .map(subjectSheetOption)
   return {
     root_id: root.subject_id,
     root_name: is408 && !/408/.test(root.display_name) ? `408 ${root.display_name}` : root.display_name,
@@ -39,25 +37,11 @@ function buildSubjectSheetPage(root, subjectId) {
     node_name: node.display_name,
     is_root: node === root,
     back_id: path.length > 1 ? path[path.length - 2].subject_id : null,
-    has_children: (node.children || []).length > 0,
-    icon_src: root.icon_src,
-    icon_mark: root.icon_mark,
+    has_children: node.has_children || (node.children || []).length > 0,
+    question_count: node.question_count,
     options,
-    grid_rows: Math.min(2, Math.ceil(options.length / 2)),
+    height: subjectSheetHeight([root]),
   }
-}
-
-function subjectSheetGridRows(subjectTree) {
-  let rows = 0
-  const visit = node => {
-    if (!node || node.is_active === false) return
-    const children = (node.children || []).filter(child => child.is_active !== false)
-    rows = Math.max(rows, Math.min(2, Math.ceil(children.length / 2)))
-    children.forEach(visit)
-  }
-  const roots = subjectTree || []
-  roots.forEach(visit)
-  return rows
 }
 
 function buildSubjectSheetView(subjectTree, selectedSubjectId) {
@@ -72,19 +56,31 @@ function buildSubjectSheetView(subjectTree, selectedSubjectId) {
   })
   return {
     subjectSheetPages: pages,
+    subjectSheetHeight: subjectSheetHeight(root ? [root] : []),
     subjectSheetCurrent: Math.max(0, pages.findIndex(page => root && page.root_id === root.subject_id)),
-    subjectSheetGridRows: subjectSheetGridRows(subjectTree),
     subjectSheetDraft: selected ? {
       subject_id: selected.subject_id,
-      display_name: (selected.children || []).length ? `${selected.display_name}（全部）` : selected.display_name,
+      display_name: (selected.has_children || (selected.children || []).length) ? `${selected.display_name}（全部）` : selected.display_name,
     } : null,
   }
+}
+
+function subjectSheetHeight(subjectTree) {
+  let height = 56
+  const visit = (node, nested) => {
+    const children = node.children || []
+    const rows = Math.min(2, Math.ceil(children.length / 2))
+    const gridHeight = rows ? rows * 88 + (rows - 1) * 8 + 12 : 0
+    height = Math.max(height, 56 + gridHeight + (nested ? 44 : 0))
+    children.forEach(child => visit(child, true))
+  }
+  ;(subjectTree || []).forEach(node => visit(node, false))
+  return height
 }
 
 module.exports = {
   findSubjectPath,
   preferredSubjectRoot,
   buildSubjectSheetPage,
-  subjectSheetGridRows,
   buildSubjectSheetView,
 }

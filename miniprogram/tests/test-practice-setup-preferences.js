@@ -100,3 +100,30 @@ test('invalid stored values use defaults and scope restoration does not replay l
   assert.equal(page._launchQuestionIds, '77,88')
   assert.match(fs.readFileSync(path.join(directory, 'practice-subject-load-controller.js'), 'utf8'), /options.initDefaultSubject\(subjectTree\)[\s\S]*options.applyLaunchPreset\(subjectTree\)/)
 })
+
+test('setup reconciliation preserves a valid selection and drops stale recent subjects', () => {
+  const f = fixture()
+  const page = f.createPage({
+    subjectsLoaded: true, subjectTree: tree, selectedSubjectId: 2,
+    selectedSubjectName: '旧名称', selectedMode: 'smart',
+    recentSubjects: [{ subject_id: 2 }, { subject_id: 999 }],
+  })
+  page._decorateRecentSubjects = values => values
+  f.preferences.reconcileSubjects(page)
+  assert.equal(page.data.selectedSubjectId, 2)
+  assert.equal(page.data.selectedSubjectName, '数据结构')
+  assert.equal(page.data.selectedMode, 'smart')
+  assert.deepEqual(Array.from(page.data.recentSubjects, item => item.subject_id), [2])
+  assert.equal(page.updated, true)
+})
+
+test('setup reconciliation uses known empty catalogs and leaves pending catalogs alone', () => {
+  const f = fixture()
+  for (const loaded of [true, false]) {
+    const page = f.createPage({ subjectsLoaded: loaded, subjectTree: [] })
+    let defaults = 0
+    page.initDefaultSubject = value => { defaults++; assert.equal(value.length, 0) }
+    f.preferences.reconcileSubjects(page)
+    assert.equal(defaults, loaded ? 1 : 0)
+  }
+})

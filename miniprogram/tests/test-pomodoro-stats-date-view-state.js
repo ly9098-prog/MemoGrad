@@ -48,11 +48,13 @@ test('builds the selected-date view and animation transition', () => {
     todaySessions: 3,
     subjects: [{ duration_sec: 480, sessions: 3, _color: '#fff' }],
     distributionHasData: true,
+    distributionDurationText: '8分钟',
     todayDurationText: '8分钟',
     selectedDurationLabel: '2026-10-01学习',
     history: [{ id: 1 }, { id: 2 }, { id: 3 }],
     historyTotal: 25,
     historyReady: true,
+    historyError: false,
     pieDateLabel: '10-01',
     distributionRangeStart: '2026-10-01',
     distributionRangeEnd: '2026-10-01',
@@ -83,6 +85,7 @@ test('preserves non-day distribution state', () => {
   })
 
   assert.deepEqual(state.dataPatch.subjects, [])
+  assert.equal(state.dataPatch.pieLoading, true)
   assert.equal(state.dataPatch.distributionHasData, true)
   assert.equal(state.dataPatch.distributionRangeStart, '2026-09-01')
   assert.equal(state.dataPatch.distributionRangeEnd, '2026-09-30')

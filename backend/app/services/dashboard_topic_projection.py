@@ -8,6 +8,7 @@ def weak_topic_items(items_data, due_counts, serialize):
         items.append(
             {
                 "knowledge_point_id": kp_id,
+                "in_book": bool(row[10]),
                 "name": row[1],
                 "subject_id": row[2],
                 "subject_code": row[3] or "",
@@ -24,12 +25,13 @@ def weak_topic_items(items_data, due_counts, serialize):
 
 
 def fallback_weak_topics(rows):
-    sorted_kps = [(str(name), int(count or 0)) for name, count in rows]
+    sorted_kps = [(point_id, str(name), int(count or 0)) for point_id, name, count in rows]
     if not sorted_kps:
         return None
     items = [
         {
-            "knowledge_point_id": 0,
+            "knowledge_point_id": point_id,
+            "unmastered_only": True,
             "name": name,
             "subject_id": None,
             "subject_code": "",
@@ -41,7 +43,7 @@ def fallback_weak_topics(rows):
             "due_review_count": 0,
             "last_practiced_at": None,
         }
-        for name, count in sorted_kps
+        for point_id, name, count in sorted_kps
     ]
     return {"data_available": True, "items": items}
 

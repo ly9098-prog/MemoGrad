@@ -34,19 +34,12 @@ function setTheme(value) {
 
 function getNativeTheme(value) {
   const theme = normalizeTheme(value)
-  if (theme === 'dark') {
-    return {
-      mode: theme,
-      frontColor: '#ffffff',
-      backgroundColor: '#0B1121',
-      backgroundTextStyle: 'light',
-    }
-  }
+  const dark = theme === 'dark'
   return {
     mode: theme,
-    frontColor: '#000000',
-    backgroundColor: '#F4F4EE',
-    backgroundTextStyle: 'dark',
+    frontColor: dark ? '#ffffff' : '#000000',
+    backgroundColor: dark ? '#15191C' : '#FAFBFC',
+    backgroundTextStyle: dark ? 'light' : 'dark',
   }
 }
 

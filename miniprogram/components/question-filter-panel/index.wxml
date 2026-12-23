@@ -1,67 +1,79 @@
-<view class="filter-panel">
-<view class="filter-head">
-<text class="filter-title">筛选错题</text>
-<text class="filter-reset" bindtap="reset">重置</text>
+<motion-sheet show="{{visible}}" label="筛选错题" background="#ffffff" layer="{{260}}" bind:close="cancel">
+<view class="filters motion-sheet-panel">
+  <view class="filter-head">
+    <text class="filter-title">筛选错题</text>
+    <button class="close" bindtap="cancel" hover-class="pressed" aria-label="放弃更改并关闭">
+      <image src="/assets/icons/mobile-controls/x.svg" aria-hidden="true" />
+    </button>
+  </view>
+  <fit-scroll id="filterReader" reader-class="filter-scroll" content="{{subjectRows.length + ':' + subjectLayoutKey + ':' + subjectsLoading + ':' + subjectsError + ':' + selectedDatePreset + ':' + dateFilterError + ':' + topic + ':' + pendingDays}}">
+    <view class="filter-body">
+      <view wx:if="{{topic}}" class="scope">
+        <text>{{topic}}</text><button bindtap="clearTopic" hover-class="pressed">清除考点</button>
+      </view>
+      <view class="group" aria-role="radiogroup" aria-label="学科">
+        <view class="label-row"><text class="label">学科</text><text class="hint">选择后包含下级</text></view>
+        <view wx:if="{{subjectsLoading && !subjectRows.length}}" class="hint" aria-live="polite">正在加载学科…</view>
+        <button wx:elif="{{subjectsError}}" class="retry" bindtap="retrySubjects" hover-class="pressed">学科加载失败，点击重试</button>
+        <view wx:else class="subject-tree">
+          <button data-value="" bindtap="selectSubject" class="subject-choice {{!subjectId ? 'chosen' : ''}}" hover-class="pressed"
+            aria-role="radio" aria-checked="{{!subjectId}}"><text>全部学科</text><text class="subject-count">{{subjectTotal}}</text><view class="radio-mark {{!subjectId ? 'checked' : ''}}"></view></button>
+          <view wx:for="{{subjectRows}}" wx:key="value" class="subject-row-shell {{item.visible ? 'is-visible' : ''}}" aria-hidden="{{!item.visible}}" bindtransitionend="onSubjectTransitionEnd">
+          <view class="subject-row-clip">
+          <view class="subject-branch {{item.depth ? 'is-child' : ''}} {{item.containsSelected ? 'contains-selection' : ''}}" style="padding-left: {{item.depth > 3 ? 54 : item.depth * 18}}px;">
+            <button class="subject-choice {{subjectId === item.value ? 'chosen' : ''}}" data-value="{{item.value}}" bindtap="selectSubject" hover-class="pressed" disabled="{{!item.visible}}"
+              aria-role="radio" aria-checked="{{subjectId === item.value}}" aria-label="{{item.label + (item.branch ? '，包含下级学科' : '')}}">
+              <text>{{item.label}}</text><text class="subject-count">{{item.count}}</text><view class="radio-mark {{subjectId === item.value ? 'checked' : ''}}"></view>
+            </button>
+            <button wx:if="{{item.branch}}" class="branch-toggle {{item.expanded ? 'is-expanded' : ''}}" data-value="{{item.value}}" bindtap="toggleSubject" hover-class="pressed" disabled="{{!item.visible}}"
+              aria-expanded="{{item.expanded}}" aria-label="{{(item.expanded ? '收起' : '展开') + item.label + '的下级学科'}}"><image src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" /></button>
+            <view wx:else class="branch-spacer"></view>
+          </view>
+          </view>
+          </view>
+          <text wx:if="{{!subjectRows.length && !subjectsLoading}}" class="hint subject-empty">暂无可筛选的错题学科</text>
+        </view>
+      </view>
+      <view class="group" aria-role="radiogroup" aria-label="错因">
+        <view class="label-row">
+          <text class="label">错因</text>
+          <text wx:if="{{pendingDays}}" class="hint">近 {{pendingDays}} 天待归因</text>
+        </view>
+        <view class="options causes">
+          <button wx:for="{{errorTypes}}" wx:key="value" data-value="{{item.value}}" bindtap="selectErrorType"
+            class="option {{!pendingDays && errorType === item.value ? 'chosen' : ''}}" hover-class="pressed"
+            aria-role="radio" aria-checked="{{!pendingDays && errorType === item.value}}">
+            <text>{{item.value ? item.label : '全部'}}</text>
+            <image wx:if="{{!pendingDays && errorType === item.value}}" src="/assets/icons/mobile-controls/check.svg" aria-hidden="true" />
+          </button>
+        </view>
+      </view>
+      <view class="group">
+        <view class="label-row"><text class="label">加入日期</text><text class="hint">北京时间</text></view>
+        <view class="options dates" aria-role="radiogroup" aria-label="加入错题本日期">
+          <button wx:for="{{datePresets}}" wx:key="value" data-value="{{item.value}}" bindtap="selectDatePreset"
+            class="option {{selectedDatePreset === item.value ? 'chosen' : ''}}" hover-class="pressed"
+            aria-role="radio" aria-checked="{{selectedDatePreset === item.value}}"><text>{{item.label}}</text></button>
+        </view>
+        <view wx:if="{{selectedDatePreset === 'custom'}}" class="range">
+          <picker mode="date" value="{{draftDateFrom}}" end="{{filterToday}}" bindchange="onDateFromChange">
+            <view class="date-input" hover-class="pressed" aria-label="开始日期 {{draftDateFrom}}">{{draftDateFrom || '开始日期'}}<image src="/assets/icons/mobile-controls/chevron-down.svg" /></view>
+          </picker>
+          <text class="hint">至</text>
+          <picker mode="date" value="{{draftDateTo}}" end="{{filterToday}}" bindchange="onDateToChange">
+            <view class="date-input" hover-class="pressed" aria-label="结束日期 {{draftDateTo}}">{{draftDateTo || '结束日期'}}<image src="/assets/icons/mobile-controls/chevron-down.svg" /></view>
+          </picker>
+        </view>
+        <text wx:elif="{{dateRangeText}}" class="hint">{{dateRangeText}}</text>
+      </view>
+    </view>
+  </fit-scroll>
+  <view class="filter-footer">
+    <text wx:if="{{dateFilterError}}" class="error" role="alert">{{dateFilterError}}</text>
+    <view class="filter-actions">
+      <button class="reset" bindtap="reset" hover-class="pressed">重置</button>
+      <button class="apply" bindtap="apply" hover-class="pressed">应用筛选</button>
+    </view>
+  </view>
 </view>
-<view class="filter-section">
-<text class="filter-label">学科</text>
-<scroll-view scroll-x class="filter-scroll" enhanced show-scrollbar="{{false}}">
-<view class="filter-row">
-<view class="filter-inline-state" wx:if="{{subjectsLoading}}">正在加载学科…</view>
-<view class="filter-inline-state error" wx:elif="{{subjectsError}}" bindtap="retrySubjects">加载失败，点击重试</view>
-<view
-            wx:for="{{subjects}}"
-            wx:key="value"
-            class="filter-chip {{(subjectId || '') === item.value ? 'active' : ''}}"
-            bindtap="selectSubject"
-            data-value="{{item.value}}"
-          >{{item.label}}</view>
-</view>
-</scroll-view>
-</view>
-<view class="filter-section">
-<text class="filter-label">错因</text>
-<scroll-view scroll-x class="filter-scroll" enhanced show-scrollbar="{{false}}">
-<view class="filter-row">
-<view
-            wx:for="{{errorTypes}}"
-            wx:key="value"
-            class="filter-chip {{errorType === item.value ? 'active' : ''}}"
-            bindtap="selectErrorType"
-            data-value="{{item.value}}"
-          >{{item.label}}</view>
-</view>
-</scroll-view>
-</view>
-<view class="filter-section">
-<text class="filter-label">加入错题本日期（北京时间）</text>
-<scroll-view scroll-x class="filter-scroll" enhanced show-scrollbar="{{false}}">
-<view class="filter-row">
-<view wx:for="{{datePresets}}" wx:key="value" class="filter-chip {{selectedDatePreset === item.value ? 'active' : ''}}" bindtap="selectDatePreset" data-value="{{item.value}}" hover-class="date-control-pressed">{{item.label}}</view>
-</view>
-</scroll-view>
-<view class="date-range-form" wx:if="{{selectedDatePreset === 'custom'}}">
-<view class="date-range-fields">
-<view class="date-range-field">
-<text class="date-range-label">开始日期</text>
-<picker mode="date" value="{{draftDateFrom}}" end="{{filterToday}}" bindchange="onDateFromChange">
-<view class="date-range-input" hover-class="date-control-pressed">{{draftDateFrom || '选择开始日期'}}</view>
-</picker>
-</view>
-<view class="date-range-field">
-<text class="date-range-label">结束日期</text>
-<picker mode="date" value="{{draftDateTo}}" end="{{filterToday}}" bindchange="onDateToChange">
-<view class="date-range-input" hover-class="date-control-pressed">{{draftDateTo || '选择结束日期'}}</view>
-</picker>
-</view>
-</view>
-<text class="date-range-error" wx:if="{{dateFilterError}}" role="alert">{{dateFilterError}}</text>
-<button class="date-range-apply" bindtap="applyDateRange" hover-class="date-control-pressed">应用日期</button>
-</view>
-<text class="date-range-summary" wx:if="{{dateRangeText}}">已筛选 {{dateRangeText}}</text>
-</view>
-<view class="topic-active" wx:if="{{topic}}">
-<text>知识点 · {{topic}}</text>
-<text class="topic-clear" bindtap="clearTopic">清除</text>
-</view>
-</view>
+</motion-sheet>

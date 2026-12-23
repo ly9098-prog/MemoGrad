@@ -1,0 +1,54 @@
+page {
+  min-height: 100vh;
+  background: #FAFBFC;
+}
+
+.page {
+  --desk: #fafbfc;
+  --paper: #ffffff;
+  --ink: #14212b;
+  --muted: #596975;
+  --line: #e9edf1;
+  --tint: #eef2f5;
+  --accent: #00775f;
+  --mint: #ddf6ee;
+  --button: #152932;
+  --on-button: #ffffff;
+  --rule: #e2e8ed;
+  --focus: #0cad8b;
+  --rest: #f18a52;
+  --digits: 'Report Inter', sans-serif;
+  min-height: 100vh;
+  background: var(--desk);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.page.theme-dark {
+  --desk: #15191c;
+  --paper: #202529;
+  --ink: #f1f3f2;
+  --muted: #acb7b9;
+  --line: #2c3337;
+  --tint: #293134;
+  --accent: #94d4bf;
+  --mint: #233e38;
+  --rule: #353e42;
+  --button: #9cdac6;
+  --on-button: #122e27;
+  --focus: #77c7ae;
+  --rest: #e8a579;
+}
+
+.page-inner {
+  padding: 0 40rpx calc(32rpx + env(safe-area-inset-bottom));
+}
+
+.control-pressed,
+.soft-control-pressed {
+  opacity: .68;
+}
+
+@media (max-width: 350px) {
+  .page-inner { padding-left: 32rpx; padding-right: 32rpx; }
+}

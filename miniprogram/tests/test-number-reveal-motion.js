@@ -190,3 +190,14 @@ test('number reveal finish commits final values when a page hides mid-animation'
   assert.deepEqual(page.data._animTotalCorrectSegments.map(item => item.text), ['1', '8'])
   assert.equal(page._numberRevealTimer, null)
 })
+
+test('stats duration digits settle over roughly one second with a gentle local cadence', () => {
+  const css = fs.readFileSync(path.join(miniRoot, 'subpackages/productivity/pomodoro-stats/index.wxss'), 'utf8')
+  const rule = css.match(/\.daily-duration-value-row\.duration-reveal-playing \.daily-duration-digit\s*\{([^}]+)\}/)[1]
+  const duration = Number(rule.match(/animation-duration:\s*(\d+)ms/)[1])
+  assert.equal(duration, 780)
+  assert.match(rule, /animation-timing-function:\s*cubic-bezier\(\.22, \.61, \.36, 1\)/)
+  const { buildDurationSegments } = require('../subpackages/productivity/pomodoro-stats/duration-formatter')
+  const digits = buildDurationSegments('23时59分', true).filter(item => item.type === 'num')
+  assert.equal(duration + digits.at(-1).delay, 972)
+})

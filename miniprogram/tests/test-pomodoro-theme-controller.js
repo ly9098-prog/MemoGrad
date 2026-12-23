@@ -48,14 +48,10 @@ test('viewModel normalizes the mode and maps light/dark tokens', () => {
 
   assert.deepEqual(harness.controller.viewModel('light'), {
     themeMode: 'light',
-    sliderBlockColor: '#153323',
-    sliderTrackColor: 'rgba(21,51,35,0.12)',
     celebrationTheme: 'light',
   })
   assert.deepEqual(harness.controller.viewModel('dark'), {
     themeMode: 'dark',
-    sliderBlockColor: '#ffffff',
-    sliderTrackColor: 'rgba(255,255,255,0.06)',
     celebrationTheme: 'dark',
   })
   assert.equal(harness.controller.viewModel('unknown').themeMode, 'light')
@@ -72,8 +68,6 @@ test('sync always reapplies the native theme but only patches a changed mode', (
   assert.deepEqual(changed.calls.native, ['dark', 'dark'])
   assert.deepEqual(changed.calls.setData, [{
     themeMode: 'dark',
-    sliderBlockColor: '#ffffff',
-    sliderTrackColor: 'rgba(255,255,255,0.06)',
     celebrationTheme: 'dark',
   }])
   assert.equal(changed.calls.persisted.length, 0)
@@ -88,8 +82,6 @@ test('apply persists, animates, and clears the switch flag after 520ms', () => {
   assert.deepEqual(harness.calls.native, ['dark'])
   assert.deepEqual(harness.calls.setData[0], {
     themeMode: 'dark',
-    sliderBlockColor: '#ffffff',
-    sliderTrackColor: 'rgba(255,255,255,0.06)',
     celebrationTheme: 'dark',
     themeSwitching: true,
   })
