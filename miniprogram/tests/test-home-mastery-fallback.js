@@ -616,3 +616,21 @@ test('returning from review replaces the visible due digits when the fresh count
     growthAnimation.clear(page)
   })
 })
+
+test('home template uses the redesigned layout and every literal event resolves to a page method', async () => {
+  await withHomePage(async ({ page: definition }) => {
+    const markup = fs.readFileSync(path.resolve(HOME_PAGE, '../home.wxml'), 'utf8')
+    const styles = fs.readFileSync(path.resolve(HOME_PAGE, '../home.wxss'), 'utf8')
+    for (const name of ['horizon', 'progress-summary', 'desk', 'primary-task']) {
+      assert.match(markup, new RegExp('class="[^"]*\\b' + name + '\\b'))
+      assert.match(styles, new RegExp('\\.' + name + '\\b'))
+    }
+    for (const match of markup.matchAll(/\b(?:bind|catch):?[\w-]+="([A-Za-z_$][\w$]*)"/g)) {
+      assert.equal(typeof definition[match[1]], 'function', 'missing home handler ' + match[1])
+    }
+    assert.ok(markup.includes('<daily-formula day="{{chinaDate}}" />'))
+    assert.ok(markup.includes("primaryTaskRoute !== 'review_today'"))
+    assert.ok(markup.includes("item.route !== 'review_today'"))
+    assert.ok(!markup.includes('startSecondaryTask'))
+  })
+})
