@@ -99,6 +99,46 @@ function harness(options = {}) {
 }
 
 async function run() {
+  const { page } = harness()
+  page.applyOverview({
+    configured: true,
+    plan: { daily_minutes: 90, weekly_days: 6, target_date: '2026-12-20' },
+    today: {
+      primary_category: 'exam', target_minutes: 90, completed_minutes: 36, completion_percent: 40,
+      allocations: [
+        { category: 'review', status: 'done', adjusted_minutes: 0 },
+        { category: 'new', route: 'practice', adjusted_minutes: 14 },
+        { category: 'exam', route: 'exam_list', adjusted_minutes: 40 },
+      ],
+    },
+  })
+  assert.strictEqual(page.data.allocations.map(item => item.category).join(','), 'exam,new,review')
+  assert.strictEqual(page.data.allocations[2].canOpen, false)
+  page.selectPlanTab({ currentTarget: { dataset: { tab: 'settings' } } })
+  assert.strictEqual(page.data.showSettings, true)
+  page.onDailyChange({ detail: { value: '4' } })
+  page.selectPlanTab({ currentTarget: { dataset: { tab: 'today' } } })
+  assert.strictEqual(page.data.showSettings, false)
+  assert.strictEqual(page.data.targetMinutes, 90, 'draft changes must not alter today’s saved target')
+  assert.strictEqual(page.data.dailyOptions[page.data.dailyIndex], 120)
+  page.toggleDetails()
+  assert.strictEqual(page.data.showDetails, true)
+  page.stepDaily({ currentTarget: { dataset: { step: '-1' } } })
+  assert.strictEqual(page.data.dailyOptions[page.data.dailyIndex], 90)
+  page.onDailyChange({ detail: { value: '7' } })
+  page.stepDaily({ currentTarget: { dataset: { step: '1' } } })
+  assert.strictEqual(page.data.dailyOptions[page.data.dailyIndex], 240)
+  page.onWeeklyChange({ detail: { value: '0' } })
+  assert.strictEqual(page.data.weeklyOptions[page.data.weeklyIndex], 3)
+  page.onQuestionGoalChange({ detail: { value: '3' } })
+  assert.strictEqual(page.data.questionGoalOptions[page.data.questionGoalIndex], 50)
+  page.toggleStrategy()
+  page.onStrategyWeightChange({ currentTarget: { dataset: { index: 0 } }, detail: { value: 55 } })
+  page.toggleStrategy()
+  assert.strictEqual(page.data.strategyExpanded, false)
+  assert.strictEqual(page.data.subjectStrategies[0].weight, 55)
+  assert.strictEqual(page.data.strategyWeightValid, false)
+
   // Editing an existing expired plan must not send the PUT that the API rejects.
   let h = harness({ targetDate: '2026-10-13' })
   await h.page.loadOverview()
