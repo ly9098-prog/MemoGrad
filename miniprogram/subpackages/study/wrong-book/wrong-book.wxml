@@ -1,88 +1,66 @@
-<wxs module="overview">
-function percent(mastered, total) {
-  if (!(total > 0) || !(mastered > 0)) return '0.0';
-  if (mastered >= total) return '100.0';
-  return (mastered * 100 / total).toFixed(1);
-}
-module.exports.percent = percent;
-</wxs>
-<page-meta page-style="{{!loading && list.length === 0 ? 'height: 100vh; overflow: hidden;' : ''}}" />
-<premium-nav title="错题本" variant="light" bind:back="goBack" />
+<page-meta page-style="{{showFilter ? 'overflow: hidden;' : !loading && list.length === 0 && !listError && !filterCount && !keyword && !searchInput ? 'height: 100vh; overflow: hidden;' : ''}}" />
+<premium-nav title="错题本" variant="forest" bind:back="goBack" />
 <submit-confirm id="actionConfirm" theme="mint" />
 <app-dialog id="appDialog" theme="mint"></app-dialog>
-<view class="page {{contentEntered ? 'route-enter-opacity' : ''}} {{batchMode ? 'page-batch-padding' : ''}} {{!loading && list.length === 0 && !showFilter && filterCount === 0 && !listError ? 'page-empty' : ''}}" bindtouchstart="onPageInteraction">
+<view class="page {{contentEntered ? 'route-enter-opacity' : ''}} {{batchMode ? 'page-batch-padding' : ''}} {{!loading && list.length === 0 && !showFilter && filterCount === 0 && !keyword && !searchInput && !listError ? 'page-empty' : ''}}" bindtouchstart="onPageInteraction">
 <view wx:if="{{guestMode}}" class="guest-empty-state">
 <wrong-book-empty title="登录后显示你的错题" description="游客体验不会写入错题本。" secondary-description="请从首页顶部进入登录。" />
 </view>
 <block wx:else>
-<view class="topbar {{batchMode ? 'topbar-editing' : ''}}">
-<block wx:if="{{!batchMode}}">
-<view class="view-tabs" role="tablist">
-<view
-          class="view-tab {{activeView === 'task' ? 'active' : ''}}"
-          bindtap="switchView"
-          data-view="task"
-        >任务流</view>
-<view
-          class="view-tab {{activeView === 'all' ? 'active' : ''}}"
-          bindtap="switchView"
-          data-view="all"
-        >全部错题</view>
-</view>
-<view class="topbar-actions">
-<view
-          class="top-action {{showFilter || filterCount > 0 ? 'active' : ''}}"
-          hover-class="top-action-pressed"
-          bindtap="toggleFilter" aria-role="button" aria-label="筛选错题" aria-expanded="{{showFilter}}"
-        >
-<view class="top-action-surface"><image class="top-action-icon" src="/assets/icons/wrong-book/sliders.svg" aria-hidden="true" /><text>筛选</text>
-<text class="action-count" wx:if="{{filterCount > 0}}">{{filterCount}}</text></view>
-</view>
-<view
-          class="top-action manage icon-only" aria-role="button" aria-label="批量选择错题"
-          hover-class="top-action-pressed"
-          bindtap="toggleBatchMode"
-        ><view class="top-action-surface"><image class="top-action-icon" src="/assets/icons/wrong-book/square-check.svg" aria-hidden="true" /></view></view>
-<view
-          class="top-action icon-only {{exportAvailable ? '' : 'export-unavailable'}}"
-          hover-class="{{exportAvailable ? 'top-action-pressed' : 'none'}}"
-          bindtap="onViewExportRecords" aria-role="button" aria-label="{{exportAvailable ? '查看导出记录' : '导出不可用'}}" aria-disabled="{{!exportAvailable}}"
-        ><view class="top-action-surface"><image class="top-action-icon" src="/assets/icons/wrong-book/download.svg" aria-hidden="true" /></view></view>
-</view>
-</block>
-<block wx:else>
-<view class="edit-heading">
-<text class="edit-heading-title">选择错题</text>
-</view>
-<view class="edit-complete" hover-class="edit-complete-pressed" bindtap="toggleBatchMode">完成</view>
-</block>
-</view>
-<question-filter-panel wx:if="{{showFilter}}" subjects="{{subjects}}" subjects-loading="{{subjectsLoading}}" subjects-error="{{subjectsError}}" subject-id="{{selectedSubjectId || 0}}" error-types="{{errorTypes}}" error-type="{{selectedErrorType}}" topic="{{selectedTopic}}" preset="{{selectedDatePreset}}" date-from="{{dateFrom}}" date-to="{{dateTo}}" bind:subjectchange="selectSubject" bind:errorchange="selectErrorType" bind:datechange="onDateFilterChange" bind:cleartopic="clearTopic" bind:reset="resetFilters" bind:retrysubjects="loadSubjects" />
 <view class="overview-card">
-<view class="overview-stats">
-<view class="overview-item"><text class="overview-label">累计错题</text><text class="overview-value">{{stats.total || 0}}</text></view>
-<view class="overview-item mastered"><view class="overview-label-row"><text class="overview-label">已掌握</text><text class="overview-rate" aria-label="已掌握占比 {{overview.percent(masteredCount, stats.total)}}%">{{overview.percent(masteredCount, stats.total)}}%</text></view><text class="overview-value">{{masteredCount}}</text></view>
-<view class="overview-item repeat"><text class="overview-label">高频错题</text><text class="overview-value">{{highFrequencyCount}}</text></view>
+<view class="pending-scope" wx:if="{{pendingDays || reportTopic}}">
+  <view wx:if="{{reportTopic}}" class="topic-scope">
+    <text class="section-title">{{selectedTopic}}</text>
+    <text class="section-subtitle">{{reportTopic.unmasteredOnly ? '未掌握错题' : '相关错题'}}{{!loading && !listError ? ' · ' + listTotal + ' 题' : ''}}</text>
+  </view>
+  <view wx:else>
+    <text class="section-title">近 {{pendingDays}} 天 · 待归因</text>
+    <text class="section-subtitle">打开错题，标记最近一次答错的原因</text>
+  </view>
+  <button wx:if="{{!batchMode}}" class="pending-reset" bindtap="resetFilters">重置筛选</button>
 </view>
-<view class="overview-mode" hidden="{{batchMode}}"><wrong-review-mode id="wrongBookMode" compact="{{true}}" hidden="{{batchMode}}" /></view>
+<view class="overview-stats" wx:elif="{{!batchMode && !filterCount}}">
+  <view class="overview-numbers">
+    <view class="overview-total"><text class="overview-value">{{stats.total || 0}}</text><text>道错题</text></view>
+    <view class="overview-item">已掌握<text class="overview-value">{{masteredCount}}</text></view>
+    <view class="overview-item">高频<text class="overview-value">{{highFrequencyCount}}</text></view>
+  </view>
+  </view>
+<view class="search-bar {{searchPending ? 'is-searching' : ''}}" hidden="{{batchMode}}">
+  <image class="search-icon" src="/assets/icons/mobile-controls/search.svg" aria-hidden="true" />
+  <input class="search-input" value="{{searchInput}}" placeholder="搜索题干、知识点" placeholder-class="search-placeholder"
+    maxlength="100" confirm-type="search" bindinput="onSearchInput" bindconfirm="onSearchConfirm"
+    aria-label="搜索错题题干或知识点" />
+  <button wx:if="{{searchInput}}" class="search-clear" bindtap="clearSearch" hover-class="top-action-pressed" aria-label="清空搜索">
+    <image src="/assets/icons/mobile-controls/x.svg" aria-hidden="true" />
+  </button>
+  <button class="search-filter {{filterCount ? 'is-filtered' : ''}}" bindtap="toggleFilter" hover-class="top-action-pressed"
+    aria-label="{{filterCount ? '筛选错题，已选' + filterCount + '个条件' : '筛选错题'}}" aria-expanded="{{showFilter}}">
+    <image src="/assets/icons/wrong-book/sliders.svg" aria-hidden="true" /><text>{{filterCount || '筛选'}}</text>
+  </button>
 </view>
-<view class="insight-card {{aiInsightExpanded ? 'expanded' : ''}} {{aiDiagnosisLoading && !aiDiagnosis ? 'insight-loading' : ''}} {{aiDiagnosisRefreshing ? 'insight-refreshing' : ''}}" wx:if="{{stats.total > 0}}">
-<view class="insight-main" bindtap="toggleAiInsight" hover-class="insight-main-pressed" aria-role="button" aria-expanded="{{aiInsightExpanded}}" aria-label="{{aiDiagnosis ? '查看 AI 洞察' : '生成 AI 洞察'}}">
-<view class="insight-icon"><image class="insight-icon-image" src="/assets/icons/wrong-book/spark.svg" aria-hidden="true" /></view>
-<view class="insight-content">
-<view class="insight-title-row"><text class="insight-title">AI 洞察</text><text class="insight-period">{{aiDiagnosis ? (aiDiagnosis.generated ? '模型分析' : '规则整理') : '错题复习建议'}}</text></view>
-<view class="insight-header-copy">
-<view class="insight-meta" aria-hidden="{{!aiInsightExpanded}}">
-<button class="ai-auto-control" catchtap="toggleAiAutoAnalysis" hover-class="ai-auto-control-pressed" aria-role="switch" aria-label="自动生成 AI 洞察" aria-checked="{{autoAiInsightEnabled}}" disabled="{{!aiInsightExpanded}}">{{autoAiInsightEnabled ? '自动更新' : '手动更新'}}</button>
-<text class="insight-state" wx:if="{{aiDiagnosisCacheTimeLabel}}">· {{aiDiagnosisCacheTimeLabel}}</text>
-</view>
-<text class="insight-summary" aria-hidden="{{aiInsightExpanded}}" aria-live="polite">{{aiDiagnosisLoading || aiDiagnosisRefreshing ? (aiDiagnosis ? '正在更新，保留当前洞察' : '正在分析错题与作答记录…') : (aiDiagnosisError ? '生成暂未完成，可点击重试' : (aiDiagnosis ? (aiDiagnosis.generated === false ? '已整理复习依据，可更新获取模型分析' : '查看具体错题依据、练法与自测标准') : (autoAiInsightEnabled ? '自动分析错题与复习记录' : '点击分析错题，制定下一步复习行动')))}}</text>
+<view class="overview-tools" hidden="{{batchMode}}">
+  <wrong-review-mode id="wrongBookMode" compact="{{true}}" hidden="{{batchMode}}" />
+  <button wx:if="{{!pendingDays && !reportTopic && stats.total > 0}}" class="insight-main {{aiInsightExpanded ? 'expanded' : ''}}"
+    bindtap="toggleAiInsight" hover-class="insight-main-pressed" aria-expanded="{{aiInsightExpanded}}"
+    aria-label="{{aiInsightExpanded ? '收起 AI 洞察' : (aiDiagnosis ? '查看 AI 洞察' : '生成 AI 洞察')}}">
+    <image class="insight-icon-image" src="/assets/icons/home-actions/sparkles.svg" aria-hidden="true" />
+    <text>{{aiDiagnosisLoading || aiDiagnosisRefreshing ? '分析中' : (aiDiagnosisError ? '重试洞察' : 'AI 洞察')}}</text>
+    <image class="fold-arrow" src="/assets/icons/dashboard/chevron-right-emerald.svg" aria-hidden="true" />
+  </button>
 </view>
 </view>
-<button class="insight-refresh" hover-class="insight-refresh-pressed" catchtap="refreshAiDiagnosis" disabled="{{aiDiagnosisRefreshing || aiDiagnosisLoading}}"><image class="insight-refresh-icon" src="/assets/icons/home-actions/refresh-cw.svg" aria-hidden="true" />{{aiDiagnosisRefreshing || aiDiagnosisLoading ? '分析中' : (aiDiagnosis ? '更新' : '生成')}}</button>
-</view>
+<view class="insight-card" wx:if="{{!batchMode && !pendingDays && !reportTopic && stats.total > 0}}">
 <insight-disclosure open="{{aiInsightExpanded}}" layout-key="{{aiDiagnosisCacheTimeLabel + ':' + aiDiagnosisLoading + ':' + aiDiagnosisRefreshing}}">
 <view class="insight-detail" catchtap="noop">
+  <view class="insight-meta">
+    <text class="insight-period">近 {{aiDiagnosis.period_days || 60}} 天</text>
+    <button class="insight-refresh" hover-class="insight-refresh-pressed" catchtap="refreshAiDiagnosis" disabled="{{aiDiagnosisRefreshing || aiDiagnosisLoading}}"><image class="insight-refresh-icon" src="/assets/icons/home-actions/refresh-cw.svg" aria-hidden="true" />{{aiDiagnosisRefreshing || aiDiagnosisLoading ? '分析中' : (aiDiagnosis ? '更新' : '生成')}}</button>
+  </view>
+  <view class="insight-meta" wx:if="{{aiInsightExpanded}}">
+    <text class="insight-state">{{aiDiagnosis ? (aiDiagnosis.generated ? '模型分析' : '规则整理') : '复习建议'}}{{aiDiagnosisCacheTimeLabel ? ' · ' + aiDiagnosisCacheTimeLabel : ''}}</text>
+    <button class="ai-auto-control" catchtap="toggleAiAutoAnalysis" aria-role="switch" aria-label="自动生成 AI 洞察" aria-checked="{{autoAiInsightEnabled}}">{{autoAiInsightEnabled ? '自动更新' : '手动更新'}}</button>
+  </view>
 <view class="insight-detail-summary" wx:if="{{aiDiagnosis && aiDiagnosis.total_wrong >= 0 && aiDiagnosis.sampled_questions >= 0}}">基于 <text class="insight-scope-count">{{aiDiagnosis.total_wrong}}</text> 道在册错题，抽取 <text class="insight-scope-count">{{aiDiagnosis.sampled_questions}}</text> 道代表题与近 {{aiDiagnosis.period_days || 60}} 天作答、复习记录整理。</view>
 <text class="insight-detail-summary" wx:elif="{{aiDiagnosis && aiInsightText}}">{{aiInsightText}}</text>
 <text class="insight-update-state" wx:if="{{aiDiagnosisLoading || aiDiagnosisRefreshing}}" aria-live="polite">{{aiDiagnosis ? '正在更新，保留当前洞察…' : '正在分析错题与作答记录…'}}</text>
@@ -141,80 +119,85 @@ module.exports.percent = percent;
 </view>
 </insight-disclosure>
 </view>
-<view wx:if="{{loading && list.length === 0}}" class="loading-wrap">
-<loading-lottie text="正在整理错题任务..." size="large" />
+<view class="collection">
+<view class="topbar {{batchMode ? 'topbar-editing' : ''}}">
+<block wx:if="{{!batchMode}}">
+<view class="view-tabs" aria-role="tablist">
+  <view class="view-tab {{activeView === 'all' ? 'active' : ''}}" bindtap="switchView"
+    data-view="all" aria-role="tab" aria-selected="{{activeView === 'all'}}">全部错题<text class="tab-total" wx:if="{{!loading && !listError}}">{{listTotal}}</text></view>
+  <view class="view-tab {{activeView === 'task' ? 'active' : ''}}" bindtap="switchView"
+    data-view="task" aria-role="tab" aria-selected="{{activeView === 'task'}}">任务流</view>
+</view>
+<view class="topbar-actions">
+<view
+          class="top-action" aria-role="button" aria-label="批量选择错题"
+          hover-class="top-action-pressed"
+          bindtap="toggleBatchMode"
+        ><view class="top-action-surface"><image class="top-action-icon" src="/assets/icons/wrong-book/square-check.svg" aria-hidden="true" /></view></view>
+<view
+          class="top-action {{exportAvailable ? '' : 'export-unavailable'}}"
+          hover-class="{{exportAvailable ? 'top-action-pressed' : 'none'}}"
+          bindtap="onViewExportRecords" aria-role="button" aria-label="{{exportAvailable ? '查看导出记录' : '导出不可用'}}" aria-disabled="{{!exportAvailable}}"
+        ><view class="top-action-surface"><image class="top-action-icon" src="/assets/icons/wrong-book/download.svg" aria-hidden="true" /></view></view>
+</view>
+</block>
+<block wx:else>
+<view class="edit-heading">
+<text class="edit-heading-title">已选 {{selectedCount}} 题</text>
+</view>
+<view class="edit-complete" hover-class="edit-complete-pressed" bindtap="toggleBatchMode">完成</view>
+</block>
+</view>
+<view wx:if="{{searchPending || (loading && list.length === 0)}}" class="loading-wrap">
+<view class="list-skeleton" aria-label="正在加载错题" aria-busy="true">
+  <view wx:for="{{[1, 2, 3]}}" wx:key="*this" class="skeleton-row"><view></view><view></view><view></view></view>
+</view>
 </view>
 <view class="filter-result-state" wx:if="{{!loading && listError}}">
 <text class="filter-result-title">错题加载失败</text>
 <text class="filter-result-desc">{{listError}}</text>
 <button class="filter-result-action" bindtap="retryList" hover-class="date-control-pressed">重新加载</button>
 </view>
-<view class="filter-result-state" wx:elif="{{!loading && list.length === 0 && filterCount > 0}}">
-<text class="filter-result-title">没有符合条件的错题</text>
-<text class="filter-result-desc">可以扩大日期范围，或重置筛选。</text>
-<button class="filter-result-action" bindtap="resetFilters" hover-class="date-control-pressed">重置筛选</button>
+<view class="filter-result-state" wx:elif="{{!loading && list.length === 0 && (filterCount > 0 || keyword)}}">
+<text class="filter-result-title">{{keyword ? '没有找到相关错题' : pendingDays && filterCount == 1 ? '这段时间暂无待归因错题' : '没有符合条件的错题'}}</text>
+<text class="filter-result-desc" wx:if="{{keyword}}">试试更短的题干片段或知识点名称。</text>
+<text class="filter-result-desc" wx:elif="{{reportTopic && filterCount == 1}}">{{reportTopic.unmasteredOnly ? '当前考点已没有待掌握的错题。' : '历史答错次数包含已移出错题本的记录。'}}</text>
+<text class="filter-result-desc" wx:elif="{{!pendingDays || filterCount > 1}}">可以扩大日期范围，或重置筛选。</text>
+<button class="filter-result-action" wx:if="{{keyword}}" bindtap="clearSearch" hover-class="date-control-pressed">清空搜索</button>
+<button class="filter-result-action" wx:elif="{{!pendingDays && !reportTopic}}" bindtap="resetFilters" hover-class="date-control-pressed">重置筛选</button>
 </view>
 <wrong-book-empty wx:elif="{{!loading && list.length === 0}}" />
-<mistake-workflow wx:if="{{list.length > 0 && activeView === 'task'}}" id="mistakeWorkflow"
+<mistake-workflow wx:if="{{list.length > 0 && !searchPending && activeView === 'task'}}" id="mistakeWorkflow"
   groups="{{taskGroups}}" batch-mode="{{batchMode}}" selected-id-map="{{selectedIdMap}}"
   all-visible-selected="{{allVisibleSelected}}" launching="{{workflowLaunching || detailOpening}}"
   bind:select="onQuestionTap" bind:questionlongpress="onQuestionLongPress" bind:selectcontrol="onSelectControlTap"
   bind:selectall="toggleSelectAll" bind:visiblechange="_syncSelectionState"
   bind:practice="onWorkflowPractice" bind:viewall="openAllQuestions" />
-<view class="all-view" wx:if="{{list.length > 0 && activeView === 'all'}}">
-<view class="section-title-row all-head">
-<view>
-<text class="section-title">全部错题</text>
-<text class="section-subtitle">当前已加载 {{list.length}} / {{listTotal || list.length}} 道</text>
-</view>
-<view class="select-all" wx:if="{{batchMode}}" bindtap="toggleSelectAll">
-<text class="select-all-box {{allVisibleSelected ? 'selected' : ''}}">{{allVisibleSelected ? '✓' : ''}}</text>
-<text>{{allVisibleSelected ? '取消全选' : '全选'}}</text>
-</view>
-</view>
-<view class="all-list-card">
-<view
-        wx:for="{{list}}"
-        wx:key="id"
-        wx:for-item="question"
-        class="question-row all-row {{selectedIdMap[question.id] ? 'selected' : ''}}"
-        hover-class="question-row-pressed"
-        bindtap="onQuestionTap"
-        bindlongpress="onQuestionLongPress"
-        data-id="{{question.id}}"
-      >
-<view
-          class="question-select {{batchMode ? 'batch-visible' : ''}} {{selectedIdMap[question.id] ? 'selected' : ''}}"
-          catchtap="onSelectControlTap"
-          data-id="{{question.id}}"
-        >
-<text wx:if="{{selectedIdMap[question.id]}}">✓</text>
-</view>
-<view class="question-main">
-<view class="question-tags">
-<text class="question-tag subject">{{question._subjectLabel}}</text>
-<text class="question-tag error">{{question._errorTypeLabel}}</text>
-<text class="question-tag due {{question._statusTone}}">{{question._taskStatusLabel}}</text>
-</view>
-<text class="question-title">{{question._cleanText || '题目内容待补充'}}</text>
-<view class="question-meta">
-<text>错 {{question._wrongCount}} 次</text>
-<text class="meta-dot">·</text>
-<text>复习 {{question._reviewCount}} 次</text>
-<text class="meta-dot">·</text>
-<text>{{question._lastErrorLabel}}</text>
-</view>
-</view>
-<view class="question-end" wx:if="{{!batchMode}}">
-<text class="question-end-value">{{question._masteryPercent}}%</text>
-<text class="question-end-label">{{question._isMastered ? '已掌握' : question._masteryPercent >= 40 ? '巩固中' : '待攻克'}}</text>
-<text class="question-chevron">›</text>
-</view>
-</view>
-</view>
-<view class="load-more" wx:if="{{hasMore}}" bindtap="loadMore">
-<text>{{loading ? '正在加载…' : '加载更多错题'}}</text>
-<text>⌄</text>
+<view class="all-view" wx:if="{{list.length > 0 && !searchPending && activeView === 'all'}}">
+  <view class="list-summary" wx:if="{{batchMode || (!reportTopic && !pendingDays && filterCount)}}">
+    <text wx:if="{{batchMode && hasMore}}">当前 {{list.length}} / {{listTotal}} 题</text>
+    <text wx:elif="{{!reportTopic}}">{{batchMode ? '共' : '筛选结果'}} {{listTotal || list.length}} 道题</text>
+    <button class="pending-reset" wx:if="{{!batchMode && filterCount}}" bindtap="resetFilters">清除筛选</button>
+    <button class="select-all" wx:if="{{batchMode}}" bindtap="toggleSelectAll">{{allVisibleSelected ? '取消全选' : '全选当前'}}</button>
+  </view>
+  <view wx:for="{{list}}" wx:key="id" wx:for-item="question" data-id="{{question.id}}"
+    class="question-row {{selectedIdMap[question.id] ? 'selected' : ''}}" hover-class="question-row-pressed"
+    bindtap="onQuestionTap" bindlongpress="onQuestionLongPress" aria-role="button"
+    aria-label="{{batchMode ? '选择' : '查看'}}{{question._cleanText}}，掌握度 {{question._masteryPercent}}%">
+    <view wx:if="{{batchMode}}" class="question-select" data-id="{{question.id}}" catchtap="onSelectControlTap" aria-role="checkbox"
+      aria-checked="{{!!selectedIdMap[question.id]}}" aria-label="选择这道错题">
+      <view class="check-box"><image wx:if="{{selectedIdMap[question.id]}}" src="/assets/icons/mobile-controls/check.svg" aria-hidden="true" /></view>
+    </view>
+    <view class="question-main">
+      <text class="question-title">{{question._cleanText || '题目内容待补充'}}</text>
+      <text wx:if="{{batchMode}}" class="batch-summary">{{question._subjectLabel}} · {{question._taskStatusLabel}}</text>
+      <wrong-book-meta wx:else subject="{{question._subjectLabel}}" wrong-count="{{question._wrongCount}}"
+        status="{{question._taskStatusLabel}}" tone="{{question._statusTone}}" mastery="{{question._masteryPercent}}"
+        review-count="{{question._reviewCount}}" last-error="{{question._lastErrorLabel}}"
+        reason="{{pendingDays ? '' : question._errorTypeLabel}}" />
+    </view>
+  </view>
+  <button class="load-more" wx:if="{{hasMore}}" bindtap="loadMore" disabled="{{loading}}">{{loading ? '正在加载…' : '加载更多错题'}}<text wx:if="{{!loading && listTotal}}" class="load-count">{{list.length}} / {{listTotal}}</text></button>
 </view>
 </view>
 <view
@@ -222,36 +205,35 @@ module.exports.percent = percent;
     wx:if="{{batchMode}}"
   >
 <view
-      class="capsule-count {{selectionPulse ? 'pulse' : ''}} {{allVisibleSelected ? 'all-selected' : ''}}"
+      aria-role="button" aria-label="{{allVisibleSelected ? '取消全选' : '全选当前'}}" class="capsule-count {{selectionPulse ? 'pulse' : ''}} {{allVisibleSelected ? 'all-selected' : ''}}"
       hover-class="capsule-item-pressed"
       bindtap="toggleSelectAll"
     >
 <text class="capsule-count-number">{{selectedCount}}</text>
-<text class="capsule-count-unit">项</text>
+<text class="capsule-count-unit">题</text>
 </view>
-<view class="capsule-divider"></view>
 <view
       class="capsule-action capsule-action-secondary {{selectedCount === 0 ? 'disabled' : ''}}"
       hover-class="{{selectedCount > 0 ? 'capsule-button-pressed' : 'none'}}"
       bindtap="onBatchAction"
       data-action="add_to_review"
-    >加入复习</view>
+    aria-role="button" aria-disabled="{{!selectedCount}}">加入复习</view>
 <view
       class="capsule-action capsule-action-primary {{selectedCount === 0 ? 'disabled' : ''}}"
       hover-class="{{selectedCount > 0 ? 'capsule-primary-pressed' : 'none'}}"
       bindtap="onBatchAction"
       data-action="mark_mastered"
-    >标记掌握</view>
+    aria-role="button" aria-disabled="{{!selectedCount}}">标记掌握</view>
 <view
       class="capsule-more {{selectedCount === 0 ? 'disabled' : ''}}"
       hover-class="{{selectedCount > 0 ? 'capsule-button-pressed' : 'none'}}"
       bindtap="openBatchMore"
-    >更多</view>
+    aria-role="button">更多</view>
 <view
       class="capsule-action capsule-action-export {{selectedCount === 0 || !exportAvailable ? 'disabled' : ''}}"
       hover-class="{{selectedCount > 0 && exportAvailable ? 'capsule-primary-pressed' : 'none'}}"
       bindtap="onExportSelected"
-    >{{exportAvailable ? '导出' : '导出不可用'}}</view>
+    aria-role="button" aria-disabled="{{!exportAvailable || !selectedCount}}">{{exportAvailable ? '导出' : '导出不可用'}}</view>
 </view>
 <view class="undo-toast {{batchMasterUndoVisible ? 'show' : ''}}">
 <text class="undo-toast-text">已标记 {{_batchMasterUndoCount || 0}} 项为已掌握</text>
@@ -260,3 +242,11 @@ module.exports.percent = percent;
 </view>
 </block>
 </view>
+<question-filter-panel wx:if="{{filterDraft}}" visible="{{showFilter}}"
+    subjects="{{subjects}}" subject-tree="{{subjectTree}}" subject-counts="{{subjectCounts}}" subjects-loading="{{subjectsLoading}}" subjects-error="{{subjectsError}}"
+    subject-id="{{filterDraft.selectedSubjectId || 0}}" error-types="{{errorTypes}}" error-type="{{filterDraft.selectedErrorType}}"
+    topic="{{filterDraft.selectedTopic}}" pending-days="{{filterDraft.pendingDays || 0}}" preset="{{filterDraft.selectedDatePreset}}"
+    date-from="{{filterDraft.dateFrom}}" date-to="{{filterDraft.dateTo}}"
+    bind:subjectchange="selectSubject" bind:errorchange="selectErrorType" bind:datechange="onDateFilterChange"
+    bind:cleartopic="clearTopic" bind:reset="resetFilters" bind:retrysubjects="loadSubjects"
+    bind:cancel="toggleFilter" bind:apply="applyFilters" />
