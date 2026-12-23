@@ -231,97 +231,85 @@
     <view class="knowledge-index" wx:if="{{indexCount || indexQuery || indexSearchDraft || indexSearchOpen}}">
       <view id="knowledge-index-panel" class="index-panel index-outline">
         <view class="index-toolbar">
-          <view class="index-title-row">
-            <text class="index-title">知识索引</text>
-            <text class="index-count-badge">{{indexCount}}</text>
-          </view>
-          <button class="index-search-trigger {{indexSearchOpen ? 'index-search-open' : ''}}" bindtap="toggleIndexSearch"
-            hover-class="index-search-pressed" hover-start-time="12" hover-stay-time="55"
-            aria-label="{{indexSearchOpen ? '收起知识索引搜索' : '在知识索引中搜索'}}">
-            <image wx:if="{{!indexSearchOpen}}" src="/assets/icons/knowledge-index/search.svg" mode="aspectFit" aria-hidden="true" />
-            <image wx:else class="index-search-close-symbol" src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" aria-hidden="true" />
-            <view class="index-search-query-dot" wx:if="{{indexSearchDraft && !indexSearchOpen}}" aria-hidden="true"></view>
+          <text class="index-title">知识索引</text>
+          <text class="index-count">{{indexQuery || query ? '匹配' : '共'}} {{indexCount}} 个</text>
+          <button class="index-search-trigger" bindtap="toggleIndexSearch" hover-class="atlas-pressed"
+            aria-expanded="{{indexSearchOpen}}" aria-label="{{indexSearchOpen ? '收起索引搜索' : '搜索知识索引'}}">
+            <image wx:if="{{!indexSearchOpen}}" src="/assets/icons/mobile-controls/search.svg" mode="aspectFit" aria-hidden="true" />
+            <text>{{indexSearchOpen ? '收起' : '搜索'}}</text>
           </button>
         </view>
-        <view class="index-inline-search {{indexSearchFocused ? 'index-inline-search-focused' : ''}}" wx:if="{{indexSearchOpen}}">
-          <view class="index-inline-search-leading" aria-hidden="true">
-            <image class="index-inline-search-icon" src="/assets/icons/knowledge-index/search.svg" mode="aspectFit" />
-          </view>
-          <input class="index-inline-search-input" placeholder="搜索索引或别名" placeholder-class="index-inline-search-placeholder"
+        <view wx:if="{{indexSearchOpen}}" class="index-inline-search {{indexSearchFocused ? 'index-focused' : ''}}">
+          <image src="/assets/icons/mobile-controls/search.svg" mode="aspectFit" aria-hidden="true" />
+          <input class="index-input" placeholder="搜索知识点或别名" placeholder-class="search-placeholder"
             value="{{indexSearchDraft}}" bindinput="indexSearchPoints" bindconfirm="submitIndexSearch"
             focus="{{indexSearchFocused}}" data-graph-action="focusIndexSearch" bindfocus="{{graphMotion.action}}"
-            bindblur="blurIndexSearch" maxlength="80" confirm-type="search" cursor-spacing="18" aria-label="搜索索引或别名" />
-          <button class="index-inline-clear" wx:if="{{indexSearchDraft}}" catchtap="clearIndexSearch"
-            hover-class="index-inline-control-pressed" aria-label="清空搜索">
-            <image class="index-inline-clear-symbol" src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" aria-hidden="true" />
+            bindblur="blurIndexSearch" maxlength="80" confirm-type="search" cursor-spacing="18" aria-label="搜索知识点或别名" />
+          <text wx:if="{{indexSearchPending}}" class="index-count">搜索中</text>
+          <button wx:if="{{indexSearchDraft}}" class="index-clear" catchtap="clearIndexSearch" hover-class="atlas-pressed" aria-label="清空索引搜索">
+            <image src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" aria-hidden="true" />
           </button>
-          <view class="index-inline-search-meta {{indexSearchPending ? 'index-inline-search-meta-pending' : ''}}" wx:if="{{indexSearchDraft}}">
-            <view class="search-pending-dot" wx:if="{{indexSearchPending}}" aria-hidden="true"></view>
-            <text wx:if="{{indexSearchPending}}">搜索中</text>
-            <text wx:elif="{{!indexSearchResultCount}}">暂无匹配</text>
-            <text wx:else>{{indexSearchResultCount}} 个结果</text>
-          </view>
         </view>
-        <view id="knowledge-index-results-shell"
-          class="index-results-shell {{indexResultsTransitioning ? 'index-results-transitioning' : ''}} {{indexSearchPending ? 'index-results-pending' : ''}} {{(indexQuery || query) && !indexCount ? 'index-results-empty-state' : ''}}"
-          style="{{indexResultsHeightStyle}}" aria-busy="{{indexSearchPending ? 'true' : 'false'}}">
-          <view id="knowledge-index-results-content"
-            class="index-results-content index-results-{{indexResultsPhase}} {{(indexQuery || query) && !indexCount ? 'index-results-content-empty' : ''}}">
+        <view wx:elif="{{indexSearchDraft}}" class="index-inline-search">
+          <button class="index-query" bindtap="openIndexSearch" hover-class="atlas-pressed" aria-label="编辑搜索词 {{indexSearchDraft}}">
+            <text>{{indexSearchDraft}}</text>
+          </button>
+          <button class="index-clear" catchtap="clearIndexSearch" hover-class="atlas-pressed" aria-label="清空索引搜索">
+            <image src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" aria-hidden="true" />
+          </button>
+        </view>
+        <view id="knowledge-index-results-shell" class="index-results-shell {{indexResultsTransitioning ? 'index-results-transitioning' : ''}}"
+          style="{{indexResultsHeightStyle}}" aria-busy="{{indexSearchPending}}">
+          <view id="knowledge-index-results-content" class="index-results-content index-results-{{indexResultsPhase}}">
             <view class="index-list" wx:if="{{indexNodes.length}}">
               <view wx:for="{{indexNodes}}" wx:key="knowledge_point_id" id="knowledge-index-node-{{item.knowledge_point_id}}"
-                class="index-row depth-{{item.depth}} {{item.hasChildren ? 'index-row-branch' : 'index-row-leaf'}} {{item.indexSelected ? 'index-row-selected' : ''}} {{item.contextOnly ? 'index-row-context' : ''}} {{item.indexSearchTarget ? 'index-row-search-target' : ''}} {{indexNavigatingId === item.knowledge_point_id ? 'index-row-navigating' : ''}} {{item.indexIsLastVisible ? 'index-row-last-visible' : ''}} {{item.indexEntering ? 'index-row-entering' : ''}}"
+                class="index-row depth-{{item.depth}} {{item.hasChildren ? 'index-branch' : ''}} {{item.indexSelected ? 'index-selected' : ''}}
+                  {{item.contextOnly ? 'index-context' : ''}} {{item.indexSearchTarget ? 'index-match' : ''}}
+                  {{item.indexIsLastVisible ? 'index-last' : ''}} {{item.indexEntering ? 'index-entering' : ''}}"
                 data-id="{{item.knowledge_point_id}}" data-graph-action="handleIndexRowTap" bindtap="{{graphMotion.action}}"
                 hover-class="index-pressed" hover-start-time="12" hover-stay-time="55" hover-stop-propagation="true"
                 aria-role="button" aria-expanded="{{item.indexExpandable && !item.indexForcedOpen ? item.indexExpanded : ''}}"
                 aria-disabled="{{!!indexNavigatingId || (!!indexQuery && !item.matched)}}"
                 aria-busy="{{indexNavigatingId === item.knowledge_point_id}}"
                 aria-label="{{indexNavigatingId === item.knowledge_point_id ? '正在定位' : item.indexAriaAction}} {{item.indexNumber}} {{item.name}}，{{item.indexMetaText}}">
-                <view class="index-tree-layer" aria-hidden="true">
-                  <view wx:for="{{item.indexAncestorGuides}}" wx:for-item="guide" wx:key="left" class="index-ancestor-guide"
-                    style="left: {{guide.left}}rpx;">
+                <view wx:if="{{item.depth > 1}}" class="index-guides" aria-hidden="true">
+                  <view wx:for="{{item.indexAncestorGuides}}" wx:for-item="guide" wx:key="left" class="index-guide" style="left: {{guide.left}}rpx;"></view>
+                  <view class="index-joint" style="left: {{item.indexJointLeft}}rpx;">
+                    <view class="index-dot tone-{{item.tone}}"></view>
+                    <view wx:if="{{item.indexHasNextSibling}}" class="index-tail"></view>
                   </view>
-                  <view wx:if="{{item.depth}}"
-                    class="index-joint {{item.indexHasNextSibling ? 'index-joint-continues' : 'index-joint-last'}}"
-                    style="left: {{item.indexJointLeft}}rpx;">
-                    <view class="index-outline-status tone-{{item.tone}}"></view>
-                    <view wx:if="{{item.indexHasNextSibling}}" class="index-joint-tail"></view>
-                  </view>
-                  <view wx:if="{{item.indexExpanded}}" class="index-child-stem" style="left: {{item.indexChildStemLeft}}rpx;"></view>
                 </view>
-                <view class="index-row-main" style="padding-left: {{item.indexIndent}}rpx;">
-                  <text wx:if="{{item.indexNumber}}" class="index-node-number"
-                    style="width: max({{item.depth === 0 ? 52 : item.indexNumberWidth}}rpx, {{item.depth === 0 ? 26 : item.indexNumberWidth / 2}}px);">{{item.indexNumber}}</text>
-                  <view class="index-row-copy">
-                    <text class="index-node-name">{{item.name}}</text>
-                    <text class="index-chapter-meta" wx:if="{{item.indexChapterMeta}}">{{item.indexChapterMeta}}</text>
-                    <view class="index-meta-row" wx:if="{{!item.hasChildren || item.matchedAlias}}">
-                      <text class="index-node-meta" wx:if="{{!item.hasChildren}}">{{item.indexMetaText}}</text>
-                      <text class="index-alias-match" wx:if="{{item.matchedAlias}}">别名：{{item.matchedAlias}}</text>
+                <view wx:if="{{item.depth === 1 && item.indexExpanded}}" class="index-stem" style="left: {{item.indexChildStemLeft}}rpx;" aria-hidden="true"></view>
+                <view class="index-main" style="padding-left: {{item.indexIndent}}rpx;">
+                  <text wx:if="{{item.indexNumber}}" class="index-number"
+                    style="min-width: {{item.indexNumberWidth / 2}}px;">{{item.indexNumber}}</text>
+                  <view class="index-copy">
+                    <text class="index-name">{{item.name}}</text>
+                    <text class="index-meta" wx:if="{{item.indexChapterMeta}}">{{item.indexChapterMeta}}</text>
+                    <view class="index-meta" wx:elif="{{!item.hasChildren}}">
+                      <view wx:if="{{item.depth <= 1}}" class="index-dot tone-{{item.tone}}" aria-hidden="true"></view>
+                      <text>{{item.indexMetaText}}</text>
                     </view>
+                    <text class="index-meta" wx:if="{{item.matchedAlias}}">别名：{{item.matchedAlias}}</text>
                   </view>
                 </view>
-                <button class="index-action {{item.indexExpanded && !item.indexForcedOpen ? 'index-action-open' : ''}} {{item.indexExpandable ? 'index-action-expand' : 'index-action-locate'}} {{item.indexSelected && !item.hasChildren ? 'index-action-selected' : ''}} {{indexQuery && !item.matched ? 'index-action-path' : ''}} {{indexNavigatingId === item.knowledge_point_id ? 'index-action-navigating' : ''}}"
-                  disabled="{{!!indexNavigatingId || (!!indexQuery && !item.matched)}}"
-                  aria-expanded="{{item.indexExpandable && !item.indexForcedOpen ? item.indexExpanded : ''}}"
-                  data-id="{{item.knowledge_point_id}}" data-graph-action="handleIndexActionTap"
-                  catchtap="{{graphMotion.action}}" hover-class="index-action-pressed" hover-start-time="12"
-                  hover-stay-time="55" hover-stop-propagation="true"
-                  aria-label="{{indexNavigatingId === item.knowledge_point_id ? '正在定位' : item.indexAriaAction}} {{item.indexNumber}} {{item.name}}，{{item.indexMetaText}}">
-                  <view wx:if="{{indexNavigatingId === item.knowledge_point_id}}" class="index-navigation-spinner" aria-hidden="true"></view>
-                  <image wx:else class="index-outline-control"
-                    src="/assets/icons/mobile-controls/{{item.depth === 0 && item.indexExpandable && !item.indexForcedOpen ? (item.indexExpanded ? 'minus' : 'plus') : 'chevron-right'}}.svg"
-                    mode="aspectFit" aria-hidden="true" />
-                </button>
+                <view wx:if="{{item.indexSectionProgress}}" class="index-progress" aria-hidden="true">
+                  <view class="index-track"><view style="width: {{item.indexSectionProgress.percent}}%;"></view></view>
+                  <text>{{item.indexSectionProgress.establishedCount}}/{{item.indexSectionProgress.subtreeTotal}}</text>
+                </view>
+                <view class="index-action" data-id="{{item.knowledge_point_id}}" data-graph-action="handleIndexActionTap"
+                  catchtap="{{graphMotion.action}}" aria-hidden="true">
+                  <view wx:if="{{indexNavigatingId === item.knowledge_point_id}}" class="index-navigation-spinner"></view>
+                  <image wx:elif="{{item.indexExpandable && !item.indexForcedOpen}}" class="{{item.indexExpanded ? 'index-open' : ''}}"
+                    src="/assets/icons/mobile-controls/chevron-down.svg" mode="aspectFit" />
+                  <image wx:elif="{{!indexQuery || item.matched}}" src="/assets/icons/mobile-controls/{{item.indexSelected ? 'locate-fixed' : 'chevron-right'}}.svg" mode="aspectFit" />
+                </view>
               </view>
             </view>
-            <view class="index-search-empty" wx:if="{{(indexQuery || query) && !indexCount}}">
-              <view class="index-search-empty-art" aria-hidden="true">
-                <image class="index-search-empty-planet" src="/assets/images/knowledge-index/search-empty-planet.png" mode="aspectFit" />
-              </view>
-              <text class="index-search-empty-title">没有找到匹配的知识点</text>
-              <text class="index-search-empty-note">试试其他关键词或清除搜索</text>
-              <button class="index-search-empty-action" wx:if="{{indexQuery}}" catchtap="clearIndexSearch" hover-class="atlas-pressed">清除搜索</button>
-              <button class="index-search-empty-action" wx:else bindtap="clearSearch" hover-class="atlas-pressed">清除搜索</button>
+            <view class="index-empty" wx:if="{{(indexQuery || query) && !indexCount}}">
+              <text>没有匹配的知识点</text>
+              <button wx:if="{{indexQuery}}" catchtap="clearIndexSearch" hover-class="atlas-pressed">清除搜索</button>
+              <button wx:else bindtap="clearSearch" hover-class="atlas-pressed">清除搜索</button>
             </view>
             <button wx:if="{{hasMore}}" class="index-more" bindtap="loadMore" hover-class="atlas-pressed">
               <text class="index-more-label">展开更多知识点</text>
