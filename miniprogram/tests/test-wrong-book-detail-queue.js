@@ -53,7 +53,7 @@ test('changed filters, tabs, category, lifecycle or selection discard pending na
   for (const mutate of [p => { p.filters = { topic: 'new' } }, p => { p.data.activeView = 'all' },
     p => { p.group = 'mastered' }, p => { p._listRequestSeq++ }, p => { p._alive = false },
     p => { p._destroyed = true }, p => { p.data.batchMode = true },
-    p => { lifecycle.onHide(p); p._alive = true }]) {
+    p => { lifecycle.onHide(p, { searchFlow: require('../subpackages/study/wrong-book/utils/wrong-book-filter-flow') }); p._alive = true }]) {
     const f = fixture(), pending = _navigateToDetail(f.page, 1, f.ports)
     mutate(f.page)
     f.resolve({ ids: [1, 2, 3] }); await pending

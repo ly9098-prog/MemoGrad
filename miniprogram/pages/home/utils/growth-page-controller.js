@@ -5,6 +5,7 @@ const growthAnimation = require('./growth-animation')
 const numberReveal = require('../../../utils/number-reveal')
 const growthClient = require('./growth-client')
 const growthSnapshot = require('./growth-snapshot')
+const { getStudyPlanDisplaySnapshot } = require('./growth-view')
 const auth = require('../../../utils/auth')
 const loginGate = require('../../../utils/login-gate')
 const { createLoginResume } = require('../../../utils/launch-resume')
@@ -36,7 +37,6 @@ const growthPageMethods = {
     this._clearAnimTimer()
     this._hasGrowthSnapshot = false
     this._lastDashboardSubjectStats = []
-    this._lastHub = null
     this._growthTargets = { streakDays: 0, todayGoalDone: 0, levelProgress: 0 }
   },
 
@@ -64,12 +64,10 @@ const growthPageMethods = {
       subjectMastery: [],
       displayName: '游客',
       userInitial: '游',
-      primaryTaskKicker: 'GUEST PREVIEW',
       primaryTaskTitle: '先体验随机练习',
-      primaryTaskDesc: '可完成整组练习并查看答案解析，体验结果仅保存在本机。',
+      primaryTaskDesc: '交卷后可看解析，练习结果仅保存在本机。',
       primaryTaskAction: '开始体验',
-      secondaryTaskAction: '学习报告',
-      missionText: '顺序、推荐与个人记录登录后解锁',
+      missionText: '登录后可解锁顺序练习、智能推荐和学习记录。',
     }
   },
 
@@ -116,16 +114,6 @@ const growthPageMethods = {
     return '晚上好'
   },
 
-  getMotto() {
-    const h = getChinaWallParts(Date.now()).hour
-    if (h < 6) return '休息也是学习的一部分，明天再战'
-    if (h < 9) return '清晨是记忆的黄金时间'
-    if (h < 12) return '开始今天的学习计划吧'
-    if (h < 14) return '午后小憩一下，学习更高效'
-    if (h < 18) return '保持专注，坚持就是胜利'
-    return '完成今日计划，收获满满成就感'
-  },
-
   goStudyPlan() {
     wx.navigateTo({ url: `/subpackages/plan/index${this.data.guestMode ? '?guest=1' : ''}` })
   },
@@ -138,25 +126,42 @@ const growthPageMethods = {
   async loadGrowthSnapshot(showSeq = this._showSeq, options = {}) {
     if (!this._alive || !this._visible) return
     const requestSeq = ++this._growthSeq
+    const session = storage.currentSessionGeneration()
+    const stale = () => this._isGrowthStale(requestSeq, showSeq) || session !== storage.currentSessionGeneration()
     this._clearAnimTimer()
     try {
-      let growthResponses = await this._fetchGrowthResponses(options.refreshAfterReview)
+      const showOverview = responses => {
+        if (!stale()) this._applyGrowthResponses(responses, requestSeq)
+      }
+      const showFirst = responses => {
+        if (options.refreshAfterReview && growthClient.needsReviewCompletionRetry(responses)) return
+        showOverview(responses)
+      }
+      let growthResponses = await this._fetchGrowthResponses(options.refreshAfterReview, showFirst)
+      if (stale()) return
       if (options.refreshAfterReview && growthClient.needsReviewCompletionRetry(growthResponses)) {
         await new Promise(resolve => setTimeout(resolve, 320))
-        if (this._isGrowthStale(requestSeq, showSeq)) return
-        growthResponses = await this._fetchGrowthResponses(options.refreshAfterReview)
+        if (stale()) return
+        growthResponses = await this._fetchGrowthResponses(true, showOverview)
+        if (stale()) return
       }
-      if (this._isGrowthStale(requestSeq, showSeq)) return
-      this._applyGrowthResponses(growthResponses, requestSeq)
+      const { dashboard, growth, plan } = growthResponses
+      const patch = getStudyPlanDisplaySnapshot(plan)
+      if (growth && !(dashboard && dashboard.growth)) {
+        patch.studyLevel = growth.level_title || 'Lv1 起步'
+        if (growth.daily_boost) patch.dailyBoostText = growth.daily_boost
+      }
+      if (Object.keys(patch).some(key => this.data[key] !== patch[key])) this.setData(patch)
     } catch (error) {
-      if (this._isGrowthStale(requestSeq, showSeq)) return
+      if (stale()) return
       console.error('加载成长数据失败', error)
     }
   },
 
-  _fetchGrowthResponses(refreshAfterReview = false) {
+  _fetchGrowthResponses(refreshAfterReview = false, onOverview) {
     return growthClient.fetchGrowthResponses(this._growthApi || api, {
       refresh: refreshAfterReview === true,
+      onOverview,
     })
   },
 
@@ -191,6 +196,12 @@ const growthPageMethods = {
       plan: responses.plan,
       dashboardSubjectStats,
     })
+    // Show the actual totals on first paint. Subsequent changes can count up.
+    if (!this._hasGrowthSnapshot) {
+      snapshot._animGoalDone = this._growthTargets.todayGoalDone
+      snapshot._animLevelProgress = this._growthTargets.levelProgress
+      snapshot._animStreakDays = this._growthTargets.streakDays
+    }
     this._hasGrowthSnapshot = true
     this.setData(snapshot, () => {
       if (this._alive && this._visible && requestSeq === this._growthSeq) {
@@ -214,10 +225,6 @@ const growthPageMethods = {
     })
   },
 
-  _animateNumbersTick(from, to, durations, startTime) {
-    growthAnimation.tick(this, { from, to, durations, startTime })
-  },
-
   _clearAnimTimer() {
     growthAnimation.clear(this)
   },
@@ -230,7 +237,6 @@ const growthPageMethods = {
 
   buildGrowthSnapshot(options = {}) {
     const opts = options || {}
-    this._lastHub = opts.hub || null
     if (Array.isArray(opts.dashboardSubjectStats)) {
       this._lastDashboardSubjectStats = opts.dashboardSubjectStats
     }

@@ -13,13 +13,22 @@ pageContext._detailChangedSinceLoad = false
 pageContext._batchMasterUndoInFlight = false
 pageContext.setData({ enableMathImage: settings.enableMathImage || false, loading: true, contentEntered: false })
 pageContext._syncDateFilter()
+const pendingDays = Number(options && options.pending_days)
+if ([7, 30, 90].includes(pendingDays)) {
+  pageContext.setData({ pendingDays, activeView: 'all' })
+}
 const subjectId = options && options.subject_id != null ? Number(options.subject_id) : null
 const topic = safeDecodeURIComponent(options && options.topic, '')
 if (subjectId && Number.isFinite(subjectId)) {
 pageContext.setData({ selectedSubjectId: subjectId })
 }
 if (topic) {
-pageContext.setData({ selectedTopic: topic })
+  const pointId = Number(options.knowledge_point_id)
+  const reportTopic = options.from === 'report' ? {
+    pointId: Number.isSafeInteger(pointId) && pointId > 0 ? pointId : null,
+    unmasteredOnly: String(options.unmastered_only) === '1',
+  } : null
+  pageContext.setData({ selectedTopic: topic, reportTopic, activeView: 'all' })
 }
 pageContext._updateFilterCount()
 pageContext._checkExportCapability()
@@ -54,7 +63,9 @@ if (pageContext._alive && !pageContext._destroyed) return pageContext._checkAiDi
 })
 }
 
-function onHide(pageContext) {
+function onHide(pageContext, { searchFlow: search }) {
+search.cancelSearch(pageContext)
+pageContext.setData({ keyword: search.normalizeSearch(pageContext.data.searchInput), searchPending: false })
 pageContext._alive = false
 pageContext._aiInsightToggleSeq++
 pageContext._aiInsightOpening = false
@@ -67,7 +78,8 @@ pageContext.setData({ aiDiagnosisLoading: false, aiDiagnosisRefreshing: false, d
 pageContext._clearBatchCapsuleIdleTimer()
 }
 
-function onUnload(pageContext) {
+function onUnload(pageContext, { searchFlow: search }) {
+search.cancelSearch(pageContext)
 pageContext._alive = false
 pageContext._aiInsightToggleSeq++
 pageContext._aiInsightOpening = false

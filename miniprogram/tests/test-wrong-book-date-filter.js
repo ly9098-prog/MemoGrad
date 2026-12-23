@@ -63,7 +63,8 @@ function page() {
     data: { ...JSON.parse(JSON.stringify(panelDefinition.data)), preset: '', dateFrom: '', dateTo: '' },
     setData(patch) { Object.assign(this.data, patch) },
     triggerEvent(name, detail) {
-      const handler = { datechange: 'onDateFilterChange', subjectchange: 'selectSubject', errorchange: 'selectErrorType', reset: 'resetFilters', cleartopic: 'clearTopic', retrysubjects: 'loadSubjects' }[name]
+      const handler = { datechange: 'onDateFilterChange', subjectchange: 'selectSubject', errorchange: 'selectErrorType',
+        apply: 'applyFilters', cancel: 'toggleFilter', reset: 'resetFilters', cleartopic: 'clearTopic', retrysubjects: 'loadSubjects' }[name]
       if (handler) p[handler]({ detail })
     },
   })
@@ -161,6 +162,37 @@ async function run() {
   await tick()
   assert.strictEqual(p.data.filterCount, 0)
 
+  // The sheet stages edits until one confirmation, even if a subject refresh resends the date props.
+  const sheet = page()
+  sheet.data.subjectsLoaded = true
+  const beforeSheet = requests.length
+  sheet.toggleFilter()
+  sheet.panel.selectDatePreset(event('custom'))
+  sheet.panel.onDateFromChange({ detail: { value: '2026-10-14' } })
+  sheet.panel.onDateToChange({ detail: { value: '2026-10-13' } })
+  sheet.panel.selectSubject(event(17))
+  sheet.syncPanel()
+  sheet.panel.apply()
+  assert.strictEqual(sheet.panel.data.dateFilterError, '开始日期不能晚于结束日期')
+  assert.strictEqual(sheet.data.showFilter, true)
+  assert.strictEqual(requests.length, beforeSheet)
+  sheet.panel.onDateToChange({ detail: { value: '2026-10-15' } })
+  sheet.panel.apply()
+  await tick()
+  assert.strictEqual(sheet.data.showFilter, false)
+  assert.strictEqual(requests.length, beforeSheet + 2)
+  for (const { params } of requests.slice(beforeSheet)) {
+    assert.strictEqual(params.subject_id, 17)
+    assert.strictEqual(params.date_from, '2026-10-14')
+    assert.strictEqual(params.date_to, '2026-10-15')
+  }
+  sheet.toggleFilter()
+  sheet.panel.reset()
+  sheet.panel.cancel()
+  assert.strictEqual(sheet.data.selectedSubjectId, 17)
+  assert.strictEqual(sheet.data.dateTo, '2026-10-15')
+  assert.strictEqual(requests.length, beforeSheet + 2)
+
   // A slower response to the previous date must not overwrite a newer filter.
   hold = true
   const q = page()
@@ -186,7 +218,7 @@ async function run() {
   await q.retryList()
   assert.strictEqual(q.data.listError, '')
   const wxml = fs.readFileSync(filename.replace(/\.js$/, '.wxml'), 'utf8')
-  assert(wxml.includes('!showFilter && filterCount === 0 && !listError'), 'empty-page overflow lock must not clip filters or error recovery')
+  assert(wxml.includes('!showFilter && filterCount === 0 && !keyword && !searchInput && !listError'), 'empty-page overflow lock must not clip filters or error recovery')
   console.log('PASS: wrong-book date presets, custom range, paging, reset, races and errors')
 }
 run().catch(error => { console.error(error); process.exitCode = 1 })

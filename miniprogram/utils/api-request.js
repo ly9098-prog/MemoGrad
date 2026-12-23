@@ -11,6 +11,7 @@ const { ensureValidToken, forceRefreshToken, buildHeader: _buildHeader,
   clearAuthAndRedirect: _clearAuthAndRedirect,
   hasStoredToken: _hasStoredToken } = require('./api-auth')
 const { debugLog, saveDebugSnapshot } = require('./debug')
+const readCache = require('./api-read-cache')
 
 const AUTH_REQUIRED = 'required'
 const AUTH_OPTIONAL = 'optional'
@@ -139,6 +140,7 @@ function _finishRequest(context) {
     })
   }
 
+  if (method !== 'GET') readCache.invalidate()
   return res.data
 }
 

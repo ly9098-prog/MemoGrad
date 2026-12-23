@@ -186,6 +186,8 @@
 
   </view>
 
+  <daily-formula day="{{chinaDate}}" />
+
   <!-- Four-subject mastery snapshot · reference card layout -->
   <view class="content-section mastery-section route-enter-page delay-three" wx:if="{{subjectMastery.length > 0}}">
     <view class="section-heading compact-heading mastery-heading">

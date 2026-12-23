@@ -1,28 +1,28 @@
-function fetchGrowthResponses(apiClient, options = {}) {
+const studyReads = require('../../../utils/api-read-cache')
+
+async function fetchGrowthResponses(apiClient, options = {}) {
   if (!apiClient || typeof apiClient.get !== 'function') {
-    return Promise.reject(new TypeError('growth API client must expose get()'))
+    throw new TypeError('growth API client must expose get()')
   }
-  const refresh = options && options.refresh === true
-  const getStats = url => refresh
-    ? apiClient.get(url, { refresh: true })
-    : apiClient.get(url)
-  return Promise.all([
-    getStats('/stats/dashboard'),
-    getStats('/stats/growth').catch(() => null),
-    apiClient.get('/study-hub/overview').catch((error) => {
-      console.warn('加载智能学习中心失败，回退基础首页', error)
-      return null
-    }),
-    apiClient.get('/study-plan/overview').catch((error) => {
-      console.warn('加载长期学习计划失败', error)
-      return null
-    }),
-  ]).then((responses) => ({
-    dashboard: responses[0],
-    growth: responses[1],
-    hub: responses[2],
-    plan: responses[3],
-  }))
+  const refresh = options.refresh === true
+  if (refresh) studyReads.invalidate()
+  const reads = studyReads.current()
+  const get = (url, params) => studyReads.get(apiClient, url, params, reads)
+  const dashboardRequest = get('/stats/dashboard', refresh ? { compact: true, refresh: true } : { compact: true })
+  const hubRequest = get('/study-hub/overview').catch(error => {
+    console.warn('加载智能学习中心失败，回退基础首页', error)
+    return null
+  })
+  const plan = get('/study-plan/overview').catch(error => {
+    console.warn('加载长期学习计划失败', error)
+    return null
+  })
+  const [dashboard, hub] = await Promise.all([dashboardRequest, hubRequest])
+  const embedded = dashboard && dashboard.growth
+  if (options.onOverview) options.onOverview({ dashboard, hub, growth: embedded })
+  // Older servers ignore compact and return growth through a separate route.
+  const growth = embedded || await get('/stats/growth', refresh ? { refresh: true } : undefined).catch(() => null)
+  return { dashboard, hub, growth, plan: await plan }
 }
 
 function isGrowthStale(options = {}) {

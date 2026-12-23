@@ -9,7 +9,7 @@ function fixture(options = {}) {
   const saves = [], toasts = [], logins = [], reads = [], unlinks = [], renewals = [], modals = [], navigations = []
   let loggedIn = options.loggedIn !== false
   const owner = { id: 7, nickname: '原昵称', avatar_url: 'https://example.test/avatar', is_admin: true }
-  const auth = { isAdmin: () => owner.is_admin, syncCurrentUser: async () => owner,
+  const auth = { syncCurrentUser: async () => owner,
     wechatLogin: async opts => { renewals.push(opts); assert.equal(opts.expectedUserId, owner.id); if (opts.shouldCommit()) return owner }, isLoggedIn: () => loggedIn, getUser: () => owner, updateProfile: async payload => { saves.push(payload); if (options.failSave) throw Error('保存失败'); return { ...owner, nickname: payload.nickname } } }
   const controller = { exports: {} }
   const wx = { showToast: value => toasts.push(value.title), hideKeyboard() {},
@@ -36,7 +36,7 @@ function fixture(options = {}) {
   })
   const mocks = { '../../utils/user-avatar': require('../utils/user-avatar'), '../../utils/auth': auth, './utils/profile-sheet-controller': controller.exports,
     './utils/exam-countdown-controller': { getExamCountdownSnapshot: () => ({}), examCountdownMethods: {} },
-    './utils/growth-page-controller': { TODAY_GOAL_TOTAL: 30 }, './utils/home-canvas': {}, './utils/guest-login-guide': {} }
+    './utils/growth-page-controller': { TODAY_GOAL_TOTAL: 30 }, './utils/guest-login-guide': {} }
   vm.runInNewContext(fs.readFileSync(path.join(root, 'home.js'), 'utf8'), { Page: page => { definition = page },
     require: name => mocks[name], wx, setTimeout, clearTimeout, console })
   const page = { ...definition, data: structuredClone(definition.data), _alive: true, _authed: true,

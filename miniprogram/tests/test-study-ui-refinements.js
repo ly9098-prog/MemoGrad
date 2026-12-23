@@ -308,7 +308,7 @@ async function main() {
   assert.ok(!recent.includes('recent-arrow') && recent.includes('recent-label') && recent.includes('chooseRecentSubject'))
   assert.ok(!recent.includes('recent-card-footer') && !recent.includes('recent-light'), 'single-row subjects omit duplicate copy and decorative pulse')
   assert.ok(read('subpackages/study/components/wrong-book-empty/index.wxss').includes('.empty-compact .empty-image{width:224rpx}'))
-  assert.ok(recent.indexOf('recent-scroll') < recent.indexOf('setup-gauge'), 'recent subjects stay next to the subject picker above the gauge')
+  assert.ok(recent.indexOf('recent-scroll') < recent.indexOf('session-summary'), 'recent subjects stay next to the subject picker above the session summary')
   const css = read(runnerDir + 'practice-theme.wxss')
   assert.ok(/prefers-reduced-motion:\s*reduce/.test(css))
   assert.ok(css.includes('question-fade-out') && css.includes('runnerQuestionInLeft'))

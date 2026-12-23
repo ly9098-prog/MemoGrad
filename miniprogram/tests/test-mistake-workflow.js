@@ -418,7 +418,9 @@ if (process.argv[2]) {
     assert.equal(mode.attr.compact, true)
     assert.equal(all.filter(n => n.tag === 'wx-wrong-review-mode').length, 1)
     assert.deepEqual(nodes(overview).filter(n => hasClass(n, 'overview-value')).map(text), ['291', '250', '5'])
-    assert.equal(text(all.find(n => hasClass(n, 'overview-rate'))), '85.9%')
+    const search = all.find(n => n.tag === 'wx-input' && hasClass(n, 'search-input'))
+    assert.equal(search.attr.bindinput, 'onSearchInput')
+    assert.equal(search.attr.bindconfirm, 'onSearchConfirm')
     const generate = all.find(n => hasClass(n, 'insight-refresh'))
     assert.equal(generate.attr.catchtap, 'refreshAiDiagnosis')
     assert.equal(text(generate), '生成')
@@ -429,7 +431,7 @@ if (process.argv[2]) {
     const busy = nodes(renderBook({ ...base, aiDiagnosisLoading: true }))
     assert.equal(busy.find(n => hasClass(n, 'insight-refresh')).attr.disabled, true)
     const empty = nodes(renderBook({ ...base, stats: { total: 0 }, masteredCount: 0, list: [] }))
-    assert.equal(text(empty.find(n => hasClass(n, 'overview-rate'))), '0.0%')
+    assert.deepEqual(nodes(empty.find(n => hasClass(n, 'overview-card'))).filter(n => hasClass(n, 'overview-value')).map(text), ['0', '0', '5'])
     assert.equal(empty.some(n => hasClass(n, 'insight-card')), false)
   })
   test('native card renders an inert outgoing face only during its transition', () => {
@@ -446,17 +448,18 @@ if (process.argv[2]) {
     animationEnd(c)
     assert.equal(nodes(render(c.data)).filter(n => hasClass(n, 'mw-deck-front')).length, 1)
   })
-  test('native queues render cached previews and a sliding pill without leaking hidden question ids', () => {
+  test('native queues render the current high question only in the deck and keep other previews scoped', () => {
     const { instance: c } = component([{ key: 'high', items: [item(1)] },
       { key: 'recent', items: [item(2), item(3), item(4), item(5)] },
       { key: 'mastered', items: [item(6)] }])
-    for (const [tab, ids, offset] of [['high', [1], 0], ['recent', [2, 3, 4], 100], ['mastered', [6], 200]]) {
+    for (const [tab, ids, offset] of [['high', [], 0], ['recent', [2, 3, 4], 100], ['mastered', [6], 200]]) {
       c.switchTab({ currentTarget: { dataset: { tab } } })
       const all = nodes(render(c.data))
       assert.deepEqual(all.filter(n => hasClass(n, 'mw-item')).map(n => n.attr['data-id']), ids)
       assert.equal(all.filter(n => hasClass(n, 'mw-tab') && hasClass(n, 'is-active')).length, 1)
       assert.match(all.find(n => hasClass(n, 'mw-tab-indicator')).attr.style, new RegExp(`translateX\\(${offset}%\\)`))
-      assert.equal(all.filter(n => hasClass(n, 'mw-empty')).length, ids.length ? 0 : 1)
+      assert.equal(all.filter(n => hasClass(n, 'mw-empty')).length, 0)
+      assert.deepEqual(all.filter(n => hasClass(n, 'mw-deck-question')).map(n => n.attr['data-id']), [1])
     }
   })
   test('native high tab renders its real count and preview, with no rest tab', () => {
@@ -469,6 +472,11 @@ if (process.argv[2]) {
     assert.deepEqual(tabs.map(n => n.attr['data-tab']), ['high', 'recent', 'mastered'])
     assert.equal(text(nodes(tabs[0]).find(n => hasClass(n, 'mw-tab-count'))), '40')
     assert.equal(loaded.some(n => hasClass(n, 'mw-empty')), false)
-    assert.deepEqual(loaded.filter(n => hasClass(n, 'mw-item')).map(n => n.attr['data-id']), [1, 2])
+    assert.deepEqual(loaded.filter(n => hasClass(n, 'mw-item')).map(n => n.attr['data-id']), [2])
+    step(c)
+    animationEnd(c)
+    const turned = nodes(render(c.data))
+    assert.deepEqual(turned.filter(n => hasClass(n, 'mw-item')).map(n => n.attr['data-id']), [1])
+    assert.deepEqual(clone(c.getVisibleIds()), ['2', '1'])
   })
 }

@@ -83,7 +83,7 @@ Page({
     hasActiveFilters: false,
     rangeTypes: [
       { value: 'all', label: '全部错题' },
-      { value: 'filtered', label: '当前筛选结果' },
+      { value: 'filtered', label: '筛选结果' },
       { value: 'selected', label: '已选错题' },
     ],
 
@@ -121,7 +121,7 @@ Page({
     spaceStyleLabel: '标准',
     spaceStyleIndex: 1,
     layoutPreset: 'paper',
-    layoutSummary: '按题型排序 · 按题型分区 · 答案解析集中在末尾 · 标准留白',
+    layoutSummary: LAYOUT_PRESETS[0].caption,
 
     // Preview count
     previewCount: 0,
@@ -136,13 +136,9 @@ Page({
     // Capability metadata
     _wsEnabled: false,
     capabilityLoading: true,
+    exportDenied: false,
     capabilityError: '',
     maxQuestionCount: 100,
-
-    // Floating primary action
-    floatingVisible: false,
-    titleInputFocused: false,
-    pickerOpen: false,
   },
 
   // Non-reactive fields
@@ -151,14 +147,10 @@ Page({
   _previewRequestSeq: 0,
   _submitRequestSeq: 0,
   _previewDebounceTimer: null,
-  _floatingIdleTimer: null,
-  _floatingEntranceTimer: null,
   _pageDestroyed: false,
-  _pageReady: false,
 
   onLoad(options) {
     this._pageDestroyed = false
-    this._pageReady = false
 
     // getOpenerEventChannel() may return a placeholder object when this page
     // is reached via redirectTo/direct entry. Only register listeners when the
@@ -182,33 +174,9 @@ Page({
     this._checkCapabilities()
   },
 
-  onReady() {
-    this._pageReady = true
-    // Delay one frame so the first appearance uses the same transition as all
-    // later reveals instead of rendering abruptly in its final position.
-    this._clearFloatingEntranceTimer()
-    this._floatingEntranceTimer = setTimeout(() => {
-      this._floatingEntranceTimer = null
-      this._showFloatingAction(true)
-    }, 40)
-  },
-
   onShow() {
+    // An in-flight create stays locked across background/foreground transitions.
     this._navigating = false
-    if (this.data.pickerOpen || this.data.titleInputFocused) {
-      this.setData({ pickerOpen: false, titleInputFocused: false })
-    }
-    // Do not reset `submitting` here. onShow also runs after returning from the
-    // background; unlocking an in-flight create request would allow a second
-    // tap to create a duplicate export task.
-    if (this._pageReady) {
-      this._showFloatingAction(true)
-    }
-  },
-
-  onHide() {
-    this._clearFloatingIdleTimer()
-    this._clearFloatingEntranceTimer()
   },
 
   onUnload() {
@@ -222,100 +190,6 @@ Page({
       clearTimeout(this._previewDebounceTimer)
       this._previewDebounceTimer = null
     }
-    this._clearFloatingIdleTimer()
-    this._clearFloatingEntranceTimer()
-  },
-
-  _clearFloatingIdleTimer() {
-    if (this._floatingIdleTimer) {
-      clearTimeout(this._floatingIdleTimer)
-      this._floatingIdleTimer = null
-    }
-  },
-
-  _clearFloatingEntranceTimer() {
-    if (this._floatingEntranceTimer) {
-      clearTimeout(this._floatingEntranceTimer)
-      this._floatingEntranceTimer = null
-    }
-  },
-
-  _isFloatingPinned() {
-    const data = this.data
-    return !!(
-      data.capabilityLoading ||
-      data.countLoading ||
-      data.submitting ||
-      data.capabilityError ||
-      data.countError ||
-      data.submitError ||
-      data.titleInputFocused ||
-      data.pickerOpen
-    )
-  },
-
-  _showFloatingAction(restartTimer = true) {
-    if (this._pageDestroyed) return
-    if (!this.data.floatingVisible) {
-      this.setData({ floatingVisible: true })
-    }
-    if (restartTimer) this._restartFloatingIdleTimer()
-  },
-
-  _restartFloatingIdleTimer() {
-    this._clearFloatingIdleTimer()
-    if (this._pageDestroyed || this._isFloatingPinned()) return
-
-    this._floatingIdleTimer = setTimeout(() => {
-      this._floatingIdleTimer = null
-      if (this._pageDestroyed) return
-      if (this._isFloatingPinned()) {
-        this._showFloatingAction(false)
-        return
-      }
-      this.setData({ floatingVisible: false })
-    }, 5000)
-  },
-
-  _syncFloatingAction() {
-    if (this._pageDestroyed) return
-    this._showFloatingAction(false)
-    if (this._isFloatingPinned()) {
-      this._clearFloatingIdleTimer()
-    } else {
-      this._restartFloatingIdleTimer()
-    }
-  },
-
-  _registerInteraction() {
-    this._showFloatingAction(true)
-  },
-
-  onConfigScroll() {
-    // Every scroll event forces the action back into view and refreshes the
-    // five-second inactivity window. The final event naturally starts the
-    // countdown after scrolling stops.
-    this._registerInteraction()
-  },
-
-  onPageInteraction() {
-    this._registerInteraction()
-  },
-
-  onTitleFocus() {
-    this.setData({ titleInputFocused: true }, () => this._syncFloatingAction())
-  },
-
-  onTitleBlur() {
-    this.setData({ titleInputFocused: false }, () => this._syncFloatingAction())
-  },
-
-  onPickerOpen() {
-    this.setData({ pickerOpen: true }, () => this._syncFloatingAction())
-  },
-
-  onPickerCancel() {
-    this.setData({ pickerOpen: false }, () => this._syncFloatingAction())
   },
 
   async _checkCapabilities() {
@@ -332,7 +206,7 @@ Page({
       capabilityLoading: true,
       capabilityError: '',
       submitError: '',
-    }, () => this._syncFloatingAction())
+    })
     try {
       const cap = await exportApi.getCapabilities()
       if (this._pageDestroyed || capabilityRequestSeq !== this._capabilityRequestSeq) return
@@ -358,9 +232,10 @@ Page({
       _wsEnabled: false,
       capabilityLoading: false,
       capabilityError,
+      exportDenied: true,
       countLoading: false,
       previewCountReady: false,
-    }, () => this._syncFloatingAction())
+    })
   },
 
   _applyCapabilitySuccess(cap) {
@@ -379,8 +254,9 @@ Page({
       _wsEnabled: cap.websocket_enabled === true,
       maxQuestionCount,
       capabilityLoading: false,
+      exportDenied: false,
       capabilityError: '',
-    }, () => this._syncFloatingAction())
+    })
     if (wordDisabled && this.data.format === 'docx') {
       this.setData({ format: 'pdf' })
     }
@@ -400,22 +276,20 @@ Page({
       format: 'pdf',
       capabilityLoading: false,
       capabilityError: msg,
+      exportDenied: false,
       countLoading: false,
       previewCount: knownCount !== null ? knownCount : this.data.previewCount,
       previewCountReady: knownCount !== null,
     }, () => {
-      this._syncFloatingAction()
       this._schedulePreviewCount(true)
     })
   },
 
   onRetryCapability() {
-    this._registerInteraction()
     this._checkCapabilities()
   },
 
   onRetryPreviewCount() {
-    this._registerInteraction()
     this._schedulePreviewCount(true)
   },
 
@@ -443,7 +317,7 @@ Page({
   // ── Range selection ──
   onRangeChange(e) {
     const value = e.detail && e.detail.value ? e.detail.value : e.currentTarget.dataset.value
-    if (!value) return
+    if (!value || value === this.data.rangeType || this.data.submitting || this.data.exportDenied) return
 
     if (value === 'filtered' && !this.data.hasActiveFilters) {
       wx.showToast({ title: '当前没有筛选条件', icon: 'none' })
@@ -465,25 +339,23 @@ Page({
       // A count calculated for another range is never valid for the new range.
       // Selected IDs are the only range whose count is known synchronously.
       previewCountReady: selectedCount !== null,
-    }, () => {
-      this._registerInteraction()
-      this._schedulePreviewCount()
     })
+    this._schedulePreviewCount()
   },
 
   // ── Format buttons use bindtap — read from dataset, not detail ──
   onFormatChange(e) {
     const value = e.currentTarget.dataset.value
     if (!value || (value === 'docx' && this.data.wordDisabled)) return
-    this.setData({ format: value, submitError: '' }, () => this._registerInteraction())
+    this.setData({ format: value, submitError: '' })
   },
 
   // ── Title ──
   onTitleInput(e) {
-    this.setData({ title: e.detail.value, submitError: '' }, () => this._registerInteraction())
+    this.setData({ title: e.detail.value, submitError: '' })
   },
 
-  // ── Sort: picker e.detail.value is an index into SORT_OPTIONS ──
+  // Picker values are indices into their corresponding option lists.
   onSortChange(e) {
     const idx = parseInt(e.detail.value, 10)
     const option = SORT_OPTIONS[idx]
@@ -494,10 +366,9 @@ Page({
       sortByIndex: idx,
       layoutPreset: 'custom',
       submitError: '',
-      pickerOpen: false,
     }
     next.layoutSummary = this._buildLayoutSummary({ ...this.data, ...next })
-    this.setData(next, () => this._registerInteraction())
+    this.setData(next)
   },
 
   // ── Group: picker e.detail.value is an index into GROUP_OPTIONS ──
@@ -511,10 +382,9 @@ Page({
       groupByIndex: idx,
       layoutPreset: 'custom',
       submitError: '',
-      pickerOpen: false,
     }
     next.layoutSummary = this._buildLayoutSummary({ ...this.data, ...next })
-    this.setData(next, () => this._registerInteraction())
+    this.setData(next)
   },
 
   // ── Answer position: picker e.detail.value is an index ──
@@ -528,10 +398,9 @@ Page({
       answerPositionIndex: idx,
       layoutPreset: 'custom',
       submitError: '',
-      pickerOpen: false,
     }
     next.layoutSummary = this._buildLayoutSummary({ ...this.data, ...next })
-    this.setData(next, () => this._registerInteraction())
+    this.setData(next)
   },
 
   // ── Analysis position: picker e.detail.value is an index ──
@@ -545,10 +414,9 @@ Page({
       analysisPositionIndex: idx,
       layoutPreset: 'custom',
       submitError: '',
-      pickerOpen: false,
     }
     next.layoutSummary = this._buildLayoutSummary({ ...this.data, ...next })
-    this.setData(next, () => this._registerInteraction())
+    this.setData(next)
   },
 
   // ── Space style: picker e.detail.value is an index ──
@@ -562,10 +430,9 @@ Page({
       spaceStyleIndex: idx,
       layoutPreset: 'custom',
       submitError: '',
-      pickerOpen: false,
     }
     next.layoutSummary = this._buildLayoutSummary({ ...this.data, ...next })
-    this.setData(next, () => this._registerInteraction())
+    this.setData(next)
   },
 
   onPresetChange(e) {
@@ -597,13 +464,13 @@ Page({
       spaceStyleIndex,
       submitError: '',
     }
-    next.layoutSummary = this._buildLayoutSummary(next)
-    this.setData(next, () => this._registerInteraction())
+    next.layoutSummary = preset.caption
+    this.setData(next)
   },
 
   // ── Preview count ──
   _schedulePreviewCount(immediate = false) {
-    if (this._pageDestroyed) return
+    if (this._pageDestroyed || this.data.capabilityLoading || this.data.exportDenied) return
     // Invalidate the current request immediately, not when the debounce fires.
     // Otherwise an old-range response can briefly become submit-ready during
     // the debounce window after the user changes the export range.
@@ -626,7 +493,7 @@ Page({
     if (this._pageDestroyed) return
     const requestSeq = ++this._previewRequestSeq
     const hadReadyCount = !!this.data.previewCountReady
-    this.setData({ countLoading: true, countError: '' }, () => this._syncFloatingAction())
+    this.setData({ countLoading: true, countError: '' })
     try {
       const params = this._buildRangeParams()
       const res = await exportApi.previewCount(params)
@@ -638,7 +505,7 @@ Page({
         previewCountReady: true,
         countLoading: false,
         countError: '',
-      }, () => this._syncFloatingAction())
+      })
     } catch (err) {
       if (requestSeq !== this._previewRequestSeq || this._pageDestroyed) return
       const knownCount = this._knownRangeCount()
@@ -648,7 +515,7 @@ Page({
         previewCountReady: countReady,
         countLoading: false,
         countError: (err && err.message) || '获取数量失败',
-      }, () => this._syncFloatingAction())
+      })
     }
   },
 
@@ -656,27 +523,26 @@ Page({
 
   async onSubmit() {
     if (this._pageDestroyed || this.data.submitting || this._navigating) return
-    if (this.data.capabilityLoading) return
-    this._registerInteraction()
+    if (this.data.exportDenied || this.data.capabilityLoading || this.data.countLoading) return
     if (!this.data.previewCountReady) {
       const msg = '请先完成题目数量计算'
-      this.setData({ submitError: msg }, () => this._syncFloatingAction())
+      this.setData({ submitError: msg })
       wx.showToast({ title: msg, icon: 'none' })
       return
     }
     const validationError = this._validateSubmitCount()
     if (validationError) {
-      this.setData({ submitError: validationError }, () => this._syncFloatingAction())
+      this.setData({ submitError: validationError })
       wx.showToast({ title: validationError, icon: 'none' })
       return
     }
     const submitRequestSeq = ++this._submitRequestSeq
-    this.setData({ submitting: true, submitError: '' }, () => this._syncFloatingAction())
+    this.setData({ submitting: true, submitError: '' })
     try {
       const task = await exportApi.createExport(this._buildSubmitParams())
       if (this._pageDestroyed || submitRequestSeq !== this._submitRequestSeq) return
       // Task created — reset submitting immediately, don't wait for file generation
-      this.setData({ submitting: false }, () => this._syncFloatingAction())
+      this.setData({ submitting: false })
       if (!task || !task.id) {
         throw new Error('导出任务创建成功，但未返回任务编号')
       }
@@ -684,12 +550,12 @@ Page({
     } catch (err) {
       if (this._pageDestroyed || submitRequestSeq !== this._submitRequestSeq) return
       const msg = (err && err.message) || '创建导出任务失败'
-      this.setData({ submitError: msg, submitting: false }, () => this._syncFloatingAction())
+      this.setData({ submitError: msg, submitting: false })
       wx.showToast({ title: msg, icon: 'none' })
     } finally {
       // Safety net: only the current request may unlock the current page.
       if (!this._pageDestroyed && submitRequestSeq === this._submitRequestSeq && this.data.submitting) {
-        this.setData({ submitting: false }, () => this._syncFloatingAction())
+        this.setData({ submitting: false })
       }
     }
   },
@@ -763,7 +629,6 @@ Page({
   // ── View records ──
   onViewRecords() {
     if (this._pageDestroyed || this._navigating) return
-    this._registerInteraction()
     this._navigating = true
     wx.navigateTo({
       url: '/subpackages/export/export-records/export-records',
@@ -842,10 +707,8 @@ Page({
       submitError: '',
       previewCount: knownCount !== null ? knownCount : this.data.previewCount,
       previewCountReady: knownCount !== null,
-    }, () => {
-      this._registerInteraction()
-      this._schedulePreviewCount()
     })
+    this._schedulePreviewCount()
   },
 
   _buildRangeParams() {
@@ -884,8 +747,7 @@ Page({
       ? '解析末尾'
       : (state.analysisPosition === 'after_question' ? '解析逐题' : '不含解析')
     return [
-      state.sortByLabel,
-      state.groupByLabel + '分区',
+      state.groupByLabel,
       answer,
       analysis,
       state.spaceStyleLabel + '留白',

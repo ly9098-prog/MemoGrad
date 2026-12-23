@@ -50,7 +50,7 @@ const niceScale = maxValue => {
   else if (fraction <= 2) niceFraction = 2
   else if (fraction <= 5) niceFraction = 5
   else niceFraction = 10
-  const step = niceFraction * power
+  const step = Math.max(1, niceFraction * power)
   return {
     step,
     max: Math.max(step * 3, Math.ceil(rawMax / step) * step),
@@ -72,17 +72,7 @@ const drawTopRoundedBar = (ctx, x, y, width, height, radius, fillStyle) => {
   ctx.fill()
 }
 
-const sampledLabel = (list, i) => {
-  if (list.length <= 7) return true
-  const every = Math.ceil(list.length / 6)
-  return i === 0 || i === list.length - 1 || i % every === 0
-}
-
-function _groupTrendQuestions(points, previousPoints) {
-  // Keep the reference chart's generous spacing on 30/90-day ranges by
-  // grouping daily data into at most seven visual columns.
-  const maxGroups = 7
-  const bucketSize = points.length > maxGroups ? Math.ceil(points.length / maxGroups) : 1
+function _groupTrendQuestions(points, previousPoints, bucketSize) {
   const grouped = []
   for (let startIndex = 0; startIndex < points.length; startIndex += bucketSize) {
     const currentSlice = points.slice(startIndex, startIndex + bucketSize)
@@ -105,20 +95,20 @@ function _drawQuestionsYAxis(ctx, w, h, scale) {
   const plotH = Math.max(1, h - pad.t - pad.b)
   const baselineY = pad.t + plotH
   const tickCount = 3
-  ctx.setFontSize(9)
+  ctx.setFontSize(11)
   ctx.setTextAlign('right')
   ctx.setTextBaseline('middle')
   for (let tick = 0; tick <= tickCount; tick++) {
     const value = scale.step * tick
     const ratio = value / scale.max
     const y = baselineY - ratio * plotH
-    ctx.setStrokeStyle(tick === 0 ? 'rgba(148,163,184,.24)' : 'rgba(148,163,184,.13)')
+    ctx.setStrokeStyle(tick === 0 ? '#cedfd7' : '#e6efeb')
     ctx.setLineWidth(1)
     ctx.beginPath()
     ctx.moveTo(pad.l, y)
     ctx.lineTo(w - pad.r, y)
     ctx.stroke()
-    ctx.setFillStyle('#94a3b8')
+    ctx.setFillStyle('#657e74')
     ctx.fillText(formatAxisValue(value), pad.l - 8, y)
   }
   return { pad, plotW, plotH, baselineY }
@@ -127,6 +117,7 @@ function _drawQuestionsYAxis(ctx, w, h, scale) {
 function _drawQuestionsBars(ctx, w, grouped, hasPrevious, scale, layout) {
   const { pad, plotW, plotH, baselineY } = layout
   const bandW = plotW / Math.max(grouped.length, 1)
+  const labelStep = Math.ceil(39 / bandW)
   const seriesCount = hasPrevious ? 3 : 2
   const gap = Math.max(2.5, Math.min(4.5, bandW * 0.075))
   const desiredGroupW = Math.min(bandW * 0.72, 48)
@@ -134,18 +125,12 @@ function _drawQuestionsBars(ctx, w, grouped, hasPrevious, scale, layout) {
   const groupW = barW * seriesCount + gap * (seriesCount - 1)
   grouped.forEach((item, i) => {
     const centerX = pad.l + bandW * (i + 0.5)
-    ctx.setStrokeStyle('rgba(148,163,184,.10)')
-    ctx.setLineWidth(1)
-    ctx.beginPath()
-    ctx.moveTo(centerX, pad.t)
-    ctx.lineTo(centerX, baselineY)
-    ctx.stroke()
     const series = [
-      { value: item.correct || 0, color: '#10b981' },
-      { value: item.questions || 0, color: '#94a3b8' },
+      { value: item.correct || 0, color: '#21846c' },
+      { value: item.questions || 0, color: '#89bfae' },
     ]
     if (hasPrevious) {
-      series.push({ value: item.hasPrevious ? (item.previousQuestions || 0) : 0, color: '#dbe2ea' })
+      series.push({ value: item.hasPrevious ? (item.previousQuestions || 0) : 0, color: '#d5dfda' })
     }
     const startX = centerX - groupW / 2
     series.forEach((entry, seriesIndex) => {
@@ -154,17 +139,18 @@ function _drawQuestionsBars(ctx, w, grouped, hasPrevious, scale, layout) {
       const y = baselineY - barHeight
       drawTopRoundedBar(ctx, x, y, barW, barHeight, Math.min(3, barW * 0.26), entry.color)
     })
-    ctx.setFillStyle('#94a3b8')
-    ctx.setFontSize(9)
+    if ((grouped.length - 1 - i) % labelStep !== 0) return
+    ctx.setFillStyle('#657e74')
+    ctx.setFontSize(11)
     ctx.setTextAlign('center')
     ctx.setTextBaseline('alphabetic')
     ctx.fillText(item.shortDate || '', centerX, baselineY + 23)
   })
 }
 
-function drawTrendQuestionsChart(ctx, w, h, points, previousPoints) {
-  const grouped = _groupTrendQuestions(points, previousPoints)
-  const hasPrevious = grouped.some(item => item.hasPrevious)
+function drawTrendQuestionsChart(ctx, w, h, points, previousPoints, groupDays) {
+  const grouped = _groupTrendQuestions(points, previousPoints, groupDays)
+  const hasPrevious = grouped.some(item => item.previousQuestions > 0)
   const values = []
   grouped.forEach(item => {
     values.push(item.correct || 0, item.questions || 0)
@@ -175,95 +161,85 @@ function drawTrendQuestionsChart(ctx, w, h, points, previousPoints) {
   _drawQuestionsBars(ctx, w, grouped, hasPrevious, scale, layout)
 }
 
-function drawTrendAccuracyChart(ctx, w, h, points, previousPoints) {
-  // A1 palette: slate current line, emerald area fill, dashed grey previous.
-  const pad = { l: 34, r: 14, t: 16, b: 30 }
-  const cw = w - pad.l - pad.r
-  const ch = h - pad.t - pad.b
-  const count = points.length
-  const step = count > 1 ? cw / (count - 1) : cw
-  const vmin = 0
-  const vmax = 1
-  const yFor = value => pad.t + ch - (Math.max(vmin, Math.min(vmax, value)) - vmin) / (vmax - vmin) * ch
+function drawAccuracyPoint(ctx, point, color, radius) {
+  ctx.beginPath()
+  ctx.arc(point.x, point.y, radius, 0, Math.PI * 2)
+  ctx.setFillStyle(color)
+  ctx.fill()
+  ctx.setStrokeStyle('#fff')
+  ctx.setLineWidth(1.5)
+  ctx.stroke()
+}
 
-  // Grid + percentage labels.
-  ctx.setStrokeStyle('rgba(148, 163, 184, 0.18)')
+// Keep gaps between study days. A day without attempts has no accuracy.
+function drawAccuracySeries(ctx, points, baseline, previous) {
+  const color = previous ? '#9bafa6' : '#16745c'
+  const gradient = ctx.createLinearGradient(0, 0, 0, baseline)
+  gradient.addColorStop(0, 'rgba(42, 170, 127, .23)')
+  gradient.addColorStop(1, 'rgba(42, 170, 127, .01)')
+  const isolated = []
+  if (previous && ctx.setLineDash) ctx.setLineDash([5, 4], 0)
+  for (let start = 0; start < points.length; start++) {
+    if (!points[start]) continue
+    let end = start
+    while (points[end + 1]) end++
+    if (start === end) {
+      isolated.push(points[start])
+      continue
+    }
+    ctx.beginPath()
+    ctx.moveTo(points[start].x, points[start].y)
+    for (let i = start + 1; i <= end; i++) ctx.lineTo(points[i].x, points[i].y)
+    ctx.setStrokeStyle(color)
+    ctx.setLineWidth(previous ? 1.5 : 2.5)
+    ctx.stroke()
+    if (!previous) {
+      ctx.lineTo(points[end].x, baseline)
+      ctx.lineTo(points[start].x, baseline)
+      ctx.closePath()
+      ctx.setFillStyle(gradient)
+      ctx.fill()
+    }
+    start = end
+  }
+  if (previous && ctx.setLineDash) ctx.setLineDash([], 0)
+  const active = points.filter(Boolean)
+  const markers = !previous && points.length <= 7 ? active : isolated
+  markers.forEach(point => drawAccuracyPoint(ctx, point, color, 3.5))
+  if (!previous && active.length) drawAccuracyPoint(ctx, active[active.length - 1], color, 4.5)
+}
+
+function drawTrendAccuracyChart(ctx, w, h, points, previousPoints) {
+  const left = 38
+  const right = w - 18
+  const baseline = h - 30
+  const yFor = value => baseline - Math.max(0, Math.min(1, value)) * (baseline - 16)
+  const xFor = i => points.length === 1 ? (right + left) / 2 : left + (right - left) * i / (points.length - 1)
+  ctx.setStrokeStyle('#e1ebe6')
   ctx.setLineWidth(1)
-  ctx.setFontSize(9)
+  ctx.setFontSize(11)
   ctx.setTextAlign('left')
   ctx.setTextBaseline('middle')
-  ;[1, 0.75, 0.5, 0.25].forEach((value) => {
-    const y = yFor(value)
+  ctx.setFillStyle('#657e74')
+  for (const pct of [100, 75, 50, 25, 0]) {
+    const y = yFor(pct / 100)
     ctx.beginPath()
-    ctx.moveTo(pad.l, y)
-    ctx.lineTo(w - pad.r, y)
+    ctx.moveTo(left, y)
+    ctx.lineTo(right, y)
     ctx.stroke()
-    ctx.setFillStyle('#94a3b8')
-    ctx.fillText(Math.round(value * 100) + '%', 2, y)
-  })
-
-  const toPoint = (p, i) => ({
-    x: count > 1 ? pad.l + step * i : pad.l + cw / 2,
-    y: yFor(p.accuracy || 0),
-  })
-  const current = points.map(toPoint)
-  const previous = previousPoints.slice(0, count).map(toPoint)
-
-  // Previous period: dashed grey line, no area fill.
-  if (previous.length) {
-    ctx.beginPath()
-    previous.forEach((pt, i) => { if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y) })
-    ctx.setStrokeStyle('#cbd5e1')
-    ctx.setLineWidth(1.5)
-    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([4, 4], 0)
-    ctx.stroke()
-    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([], 0)
+    ctx.fillText(pct + '%', 0, y)
   }
-
-  // Current period: emerald area fill + slate line.
-  if (current.length) {
-    ctx.beginPath()
-    ctx.moveTo(current[0].x, pad.t + ch)
-    current.forEach(pt => ctx.lineTo(pt.x, pt.y))
-    ctx.lineTo(current[current.length - 1].x, pad.t + ch)
-    ctx.closePath()
-    const gradient = ctx.createLinearGradient(0, pad.t, 0, pad.t + ch)
-    gradient.addColorStop(0, 'rgba(16, 185, 129, 0.18)')
-    gradient.addColorStop(1, 'rgba(16, 185, 129, 0.02)')
-    ctx.setFillStyle(gradient)
-    ctx.fill()
-    ctx.beginPath()
-    current.forEach((pt, i) => { if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y) })
-    ctx.setStrokeStyle('#0f172a')
-    ctx.setLineWidth(2)
-    ctx.stroke()
+  const intervals = Math.min(points.length - 1, 6, Math.floor((right - left) / 38))
+  ctx.setTextAlign('center')
+  for (let label = 0; label <= intervals; label++) {
+    const index = intervals ? Math.round(label * (points.length - 1) / intervals) : 0
+    ctx.fillText(points[index].shortDate || '', xFor(index), baseline + 20)
   }
-
-  // Highlight the latest active point with an emerald dot.
-  let activeIndex = -1
-  for (let i = points.length - 1; i >= 0; i--) {
-    if ((points[i].questions || 0) > 0 || (points[i].accuracy || 0) > 0) { activeIndex = i; break }
-  }
-  if (activeIndex >= 0 && current[activeIndex]) {
-    const pt = current[activeIndex]
-    ctx.beginPath()
-    ctx.setFillStyle('#10b981')
-    ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.setStrokeStyle('#ffffff')
-    ctx.setLineWidth(2)
-    ctx.stroke()
-  }
-
-  points.forEach((p, i) => {
-    if (!sampledLabel(points, i)) return
-    const x = count > 1 ? pad.l + step * i : pad.l + cw / 2
-    ctx.setFillStyle('#94a3b8')
-    ctx.setFontSize(9)
-    ctx.setTextAlign('center')
-    ctx.setTextBaseline('alphabetic')
-    ctx.fillText(p.shortDate || '', x, pad.t + ch + 20)
-  })
+  const toPoint = (point, index) => point.questions > 0
+    ? { x: xFor(index), y: yFor(point.accuracy || 0) }
+    : null
+  if (previousPoints.length) drawAccuracySeries(ctx, previousPoints.slice(0, points.length).map(toPoint), baseline, true)
+  drawAccuracySeries(ctx, points.map(toPoint), baseline, false)
 }
 
 function drawTrendChart(canvasId, pageThis, points, options) {
@@ -272,6 +248,7 @@ function drawTrendChart(canvasId, pageThis, points, options) {
   const metric = opts.metric === 'questions' ? 'questions' : 'accuracy'
   const previousPoints = Array.isArray(opts.previousPoints) ? opts.previousPoints : []
   getCanvasRect(canvasId, pageThis).then(rect => {
+    if (opts.isCurrent && !opts.isCurrent()) return
     if (!rect || !rect.width || !rect.height) return
     const ctx = getCtx(canvasId, pageThis)
     if (!ctx) return
@@ -279,11 +256,11 @@ function drawTrendChart(canvasId, pageThis, points, options) {
     const h = rect.height
     ctx.clearRect(0, 0, w, h)
     if (metric === 'questions') {
-      drawTrendQuestionsChart(ctx, w, h, points, previousPoints)
+      drawTrendQuestionsChart(ctx, w, h, points, previousPoints, opts.questionGroupDays || 1)
     } else {
       drawTrendAccuracyChart(ctx, w, h, points, previousPoints)
     }
-    ctx.draw()
+    ctx.draw(false, opts.onDrawn)
   })
 }
 
