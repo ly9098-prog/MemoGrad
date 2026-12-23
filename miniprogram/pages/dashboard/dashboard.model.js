@@ -33,7 +33,7 @@ function fmtDuration(sec) {
   const s = Math.max(0, sec || 0)
   if (s < 60) return s + '秒'
   const m = Math.floor(s / 60)
-  if (m < 60) return m + '分' + (s % 60 > 0 ? s % 60 + '秒' : '')
+  if (m < 60) return s % 60 ? m + '分' + s % 60 + '秒' : m + '分钟'
   const h = Math.floor(m / 60)
   return h + '时' + (m % 60 > 0 ? m % 60 + '分' : '')
 }
@@ -142,6 +142,17 @@ const buildTrendStatusTitle = (totalQuestions, avgPct, activeDays) => {
   return statusTitle
 }
 
+// Dashboard v2 already returns adjacent daily series. Keep the 180 days in
+// the logic layer and send only the selected window across the view bridge.
+function selectTrendWindow(history, days) {
+  if (!history || history.length < days) return null
+  return buildTrends({
+    days,
+    points: history.slice(-days),
+    previous_points: history.length >= 2 * days ? history.slice(-2 * days, -days) : [],
+  })
+}
+
 function buildTrends(tr) {
   if (!tr || !tr.points || !tr.points.length) return null
   const points = tr.points.map(normalizeTrendPoint)
@@ -167,15 +178,9 @@ function buildTrends(tr) {
   const { questionsCompareText, questionsCompareClass } = buildQuestionsComparison(totalQuestions, previousTotalQuestions, hasPrevious)
   const statusTitle = buildTrendStatusTitle(totalQuestions, avgPct, activeDays)
   const accuracyDelta = avgPct - previousAvgPct
-  const deltaShortText = !hasPrevious
-    ? ''
-    : accuracyDelta === 0
-      ? '持平'
-      : accuracyDelta > 0
-        ? `+${accuracyDelta}%`
-        : `${accuracyDelta}%`
   return {
     days: tr.days || 7,
+    questionGroupDays: Math.ceil(points.length / 7),
     points,
     previousPoints,
     totalQuestions,
@@ -188,7 +193,6 @@ function buildTrends(tr) {
     previousAvgAccuracyPct: previousAvgPct,
     hasPrevious,
     accuracyDelta,
-    deltaShortText,
     accuracyCompareText,
     accuracyCompareClass,
     questionsCompareText,
@@ -236,8 +240,6 @@ const buildSubjectItem = (s, i, enrichedMap) => {
     wrongCount,
     accuracy: acc,
     accuracyPct: accuracyPct(acc),
-    barWidthPct: Math.max(2, Math.min(80, accuracyPct(acc) * 0.8)),
-    valueLeftPct: Math.max(4, Math.min(84, accuracyPct(acc) * 0.8 + 2)),
     accuracyClass: accuracyClass(acc),
     accuracyColor: acc >= 0.7 ? '#22C55E' : acc >= 0.4 ? '#F59E0B' : '#EF4444',
     color: s.color || SUBJECT_COLORS[i % SUBJECT_COLORS.length],
@@ -262,7 +264,7 @@ const resolveSubjectLabel = (entry) => {
 function buildSubjects(sa, enrichedMap) {
   if (!sa || !sa.items || !sa.items.length) return null
   const items = sa.items.map((s, i) => buildSubjectItem(s, i, enrichedMap))
-  const itemsByWeak = items.slice().sort((a, b) => {
+  const itemsByWeak = items.filter(item => item.totalQuestions > 0).sort((a, b) => {
     if (a.accuracy !== b.accuracy) return a.accuracy - b.accuracy
     return b.wrongCount - a.wrongCount
   })
@@ -284,26 +286,30 @@ function buildSubjects(sa, enrichedMap) {
 function buildReviewRisk(rr) {
   if (!rr) return null
   const total = (rr.high_forget_count || 0) + (rr.stuck_questions || 0) + (rr.pseudo_mastered_count || 0)
-  if (total === 0) return { hasRisk: false, riskFree: true, highForgetCount: 0, stuckQuestions: 0, pseudoMasteredCount: 0, topTopics: [] }
   return {
-    hasRisk: true,
-    riskFree: false,
+    hasRisk: total > 0,
+    riskFree: total === 0,
     highForgetCount: rr.high_forget_count || 0,
     stuckQuestions: rr.stuck_questions || 0,
     pseudoMasteredCount: rr.pseudo_mastered_count || 0,
-    topTopics: (rr.top_topics || []).slice(0, 5),
+    topTopics: (rr.top_topics || []).slice(0, 5).map(item => ({
+      ...item,
+      key: (item.knowledge_point_id || 0) + ':' + item.topic,
+    })),
   }
 }
 
 /**
- * Build growth view-model (featured badges only).
+ * The growth API may already prefix the title with the level.
  */
 function buildGrowth(g) {
   if (!g) return null
+  const level = Math.min(5, Math.max(1, Number(g.level) || 1))
   return {
-    level: g.level || 1,
-    levelTitle: g.level_title || '',
-    levelProgressPct: g.level_progress_pct || 0,
+    level,
+    isMaxLevel: level === 5,
+    levelTitle: String(g.level_title || '').replace(/^\s*lv\.?\s*\d+\s*/i, '').trim(),
+    levelProgressPct: level === 5 ? 100 : Math.min(100, Math.max(0, Number(g.level_progress_pct) || 0)),
     streakTitle: g.streak_title || '',
     featuredBadges: (g.featured_badges || []).slice(0, 3),
   }
@@ -322,7 +328,7 @@ function buildYearly(ys) {
 }
 
 // ──────────────────────────────────────────────
-// A1 report (双环 + 开放矩阵) view models
+// Report view models
 // ──────────────────────────────────────────────
 
 // 408 全卷科目分值（总分 150）。这是考纲固定权重，用于把各科正确率折算成
@@ -333,25 +339,12 @@ const SUBJECT_FULL_SCORES = {
   operating_system: 35,
   computer_network: 25,
 }
-const SUBJECT_FULL_NAMES = {
-  data_structure: '数据结构',
-  computer_organization: '计组',
-  operating_system: '操作系统',
-  computer_network: '计网',
-}
-const SUBJECT_FULL_COLORS = {
-  data_structure: '#0f172a',
-  computer_organization: '#f97316',
-  operating_system: '#10b981',
-  computer_network: '#3b82f6',
-}
-
-// 错因聚合到三种可读类别，参考图固定三列：不会 / 遗忘 / 粗心。
+// 错因聚合到三种可读类别，固定三列：不会 / 遗忘 / 粗心。
 // 每个原始 error_type 只归属一个类别，避免同一错误被重复计数。
 const CAUSE_BUCKETS = [
-  { key: 'buhui', label: '不会', color: '#10b981', types: ['knowledge_gap', 'concept_confusion', 'reasoning_error'] },
-  { key: 'yiwang', label: '遗忘', color: '#3b82f6', types: ['memory_error'] },
-  { key: 'cuxin', label: '粗心', color: '#f97316', types: ['careless', 'calculation_error', 'misread', 'time_pressure'] },
+  { key: 'buhui', label: '不会', color: '#23836f', types: ['knowledge_gap', 'concept_confusion', 'reasoning_error'] },
+  { key: 'yiwang', label: '遗忘', color: '#6897c3', types: ['memory_error'] },
+  { key: 'cuxin', label: '粗心', color: '#ed9959', types: ['careless', 'calculation_error', 'misread', 'time_pressure'] },
 ]
 const CAUSE_TYPE_TO_BUCKET = CAUSE_BUCKETS.reduce((map, bucket) => {
   bucket.types.forEach(type => { map[type] = bucket.key })
@@ -373,125 +366,57 @@ function buildDailyGoal(hero, goalTotal) {
     remaining,
     donePct: goal > 0 ? Math.min(100, Math.round((done / goal) * 100)) : 0,
     achieved: remaining === 0,
-    ctaLabel: remaining > 0 ? `再刷 ${remaining} 题达标` : '今日已达标 · 再来一组',
+    ctaLabel: done === 0 ? '开始练习' : remaining > 0 ? '继续练习' : '再练一组',
   }
 }
 
-/**
- * 408 科目折算分：按考纲分值把各科正确率折算成预估分。
- */
-function buildSubjectConversion(subjects) {
-  const order = ['data_structure', 'computer_organization', 'operating_system', 'computer_network']
-  const byCode = {}
-  ;((subjects && subjects.items) || []).forEach((item) => {
-    const code = String(item.subjectCode || item.subject || '').toLowerCase()
-    if (SUBJECT_FULL_SCORES[code] && !byCode[code]) byCode[code] = item
-  })
-  // 考纲固定四科：始终渲染四列，未练习科目按 0 分显示，覆盖率据此统计。
-  const items = order.map((code) => {
-    const item = byCode[code]
-    const full = SUBJECT_FULL_SCORES[code]
-    const hasData = Boolean(item) && (item.totalQuestions || 0) > 0
-    const accuracy = hasData ? Math.max(0, Math.min(1, Number(item.accuracy) || 0)) : 0
-    const est = hasData ? Math.round(full * accuracy) : 0
+function subjectIcon(code) {
+  const key = normalizeSubjectCode(code)
+  return SUBJECT_FULL_SCORES[key] ? '/assets/icons/home-mastery/' + key.replace(/_/g, '-') + '.svg' : ''
+}
+
+// A server estimate, including an explicit empty one, takes precedence over
+// cumulative accuracy. Old API responses can still show their raw conversion.
+function buildSubjectConversion(subjects, estimate) {
+  const projected = !!estimate && Array.isArray(estimate.items)
+  const subjectsByCode = new Map(((subjects && subjects.items) || []).map(row => [row.subjectCode, row]))
+  const items = Object.keys(SUBJECT_FULL_SCORES).map(code => {
+    const subject = subjectsByCode.get(code)
+    const hasAccuracy = Boolean(subject && subject.totalQuestions > 0)
+    const accuracy = hasAccuracy ? Math.max(0, Math.min(1, Number(subject.accuracy) || 0)) : 0
+    const projection = projected && estimate.items.find(item => item.subject_code === code)
+    const hasData = projected ? Boolean(projection && projection.questions > 0) : hasAccuracy
+    const full = projection ? projection.full_points : SUBJECT_FULL_SCORES[code]
     return {
       code,
-      name: SUBJECT_FULL_NAMES[code],
+      name: getSubjectName(code),
+      icon: subjectIcon(code),
       full,
-      est,
+      est: projection ? projection.points : Math.round(full * accuracy),
+      hasAccuracy,
       accuracyPct: accuracyPct(accuracy),
       hasData,
-      color: SUBJECT_FULL_COLORS[code],
-      barPct: Math.round((est / 150) * 1000) / 10,
     }
   })
-  const coveredItems = items.filter(item => item.hasData)
-  const estTotal = coveredItems.reduce((sum, item) => sum + item.est, 0)
-  const weakest = coveredItems.slice().sort((a, b) => a.accuracyPct - b.accuracyPct)[0] || null
-  items.forEach(item => { item.isWeakest = weakest ? item.code === weakest.code : false })
+  const covered = items.filter(item => item.hasData)
+  const complete = covered.length === items.length
+  const total = projected ? estimate.total : covered.reduce((sum, item) => sum + item.est, 0)
+  const hasScore = complete && Number.isFinite(total)
+  const attempted = items.filter(item => item.hasAccuracy)
+  const weakest = attempted.length > 1
+    ? attempted.sort((a, b) => a.accuracyPct - b.accuracyPct)[0]
+    : null
+  items.forEach(item => { item.isWeakest = item === weakest })
   return {
     items,
-    estTotal,
-    totalFull: 150,
-    coveredCount: coveredItems.length,
-    totalCount: order.length,
-    hasData: coveredItems.length > 0,
-    weakestCode: weakest ? weakest.code : '',
-  }
-}
-
-const RING_SIZE_RPX = 104
-const RING_THICKNESS_RPX = 12
-const RING_CENTER_RPX = RING_SIZE_RPX / 2
-const RING_RADIUS_RPX = RING_CENTER_RPX - RING_THICKNESS_RPX / 2
-
-function buildRingCaps(pct, color) {
-  const normalized = Math.max(0, Math.min(100, Number(pct) || 0))
-  if (normalized <= 0) {
-    return { show: false, color, startLeft: 0, startTop: 0, endLeft: 0, endTop: 0 }
-  }
-  const radians = normalized * 3.6 * Math.PI / 180
-  const halfCap = RING_THICKNESS_RPX / 2
-  const endCenterX = RING_CENTER_RPX + RING_RADIUS_RPX * Math.sin(radians)
-  const endCenterY = RING_CENTER_RPX - RING_RADIUS_RPX * Math.cos(radians)
-  return {
-    show: true,
-    color,
-    startLeft: RING_CENTER_RPX - halfCap,
-    startTop: 0,
-    endLeft: Math.round((endCenterX - halfCap) * 10) / 10,
-    endTop: Math.round((endCenterY - halfCap) * 10) / 10,
-  }
-}
-
-/**
- * 双环：今日刷题完成度 + 408 预估分。
- */
-function buildRings(hero, conversion, dailyGoal) {
-  const goal = dailyGoal || { goal: 30, done: 0, donePct: 0, remaining: 30 }
-  const todayPct = Math.max(0, Math.min(100, Math.round(goal.donePct || 0)))
-  const hasScore = Boolean(conversion && conversion.hasData)
-  const estScore = hasScore ? conversion.estTotal : 0
-  const estPct = hasScore ? Math.round((estScore / 150) * 100) : 0
-  return {
-    todayPct,
-    todayDeg: Math.round(todayPct * 3.6 * 10) / 10,
-    todayRemaining: goal.remaining,
-    todayDone: goal.done,
-    todayGoal: goal.goal,
-    todayAchieved: goal.achieved,
-    estScore,
-    estPct,
-    estDeg: Math.round(estPct * 3.6 * 10) / 10,
+    projected,
+    questions: projected ? estimate.questions : 0,
+    estTotal: hasScore ? total : 0,
     hasScore,
-    coverageText: conversion ? `${conversion.coveredCount}/${conversion.totalCount} 科` : '0/4 科',
-    todayCaps: buildRingCaps(todayPct, '#0f172a'),
-    estCaps: buildRingCaps(estPct, '#10b981'),
-  }
-}
-
-/**
- * Hero 三栏开放指标带。
- */
-function buildHeroBand(trend, hero, todayDurationText) {
-  const accuracyPctValue = trend ? trend.avgAccuracyPct : (hero ? hero.totalAccuracyPct : 0)
-  // Compact study duration for the band: "85分" / "2时5分" rather than "85分12秒".
-  let durationText = todayDurationText || '0分'
-  if (hero && hero.todayDurationSec != null) {
-    const sec = Math.max(0, Number(hero.todayDurationSec) || 0)
-    durationText = sec <= 0
-      ? '0分'
-      : sec < 60
-        ? `${sec}秒`
-        : sec < 3600
-          ? `${Math.floor(sec / 60)}分`
-          : `${Math.floor(sec / 3600)}时${Math.floor((sec % 3600) / 60)}分`
-  }
-  return {
-    accuracyPct: accuracyPctValue,
-    accuracyLabel: trend ? `近${trend.days}天正确率` : '累计正确率',
-    durationText,
-    streakDays: hero ? hero.consecutiveDays || 0 : 0,
+    scorePct: hasScore ? Math.round(total * 1000 / 150) / 10 : 0,
+    scoreCaption: hasScore ? '/ 150' : '已练 ' + covered.length + '/' + items.length + ' 科',
+    coveredCount: covered.length,
+    totalCount: items.length,
   }
 }
 
@@ -500,12 +425,12 @@ const pctOf = (value, total) => (total > 0 ? Math.round((value / total) * 1000) 
 /**
  * 错因 × 科目分布矩阵。
  * 数据来自 /wrong-questions/diagnosis/stats：by_type（全局错因）、
- * by_subject[].type_counts（每科每错因）、unknown_count（待归因）。
+ * by_subject[].type_counts（每科每错因）、unknown_count（未分类次数）。
  */
 function buildCauseMatrix(stats) {
   if (!stats) {
     return {
-      hasData: false, chips: [], rows: [], barSegments: [], unknownCount: 0, totalErrors: 0,
+      hasData: false, chips: [], rows: [], barSegments: [], unknownCount: 0, pendingCount: 0, totalErrors: 0,
       bucketTotals: { buhui: 0, yiwang: 0, cuxin: 0 },
     }
   }
@@ -577,7 +502,7 @@ function buildCauseMatrix(stats) {
     const count = bucketTotals[bucket.key]
     if (count > 0) barSegments.push({ key: bucket.key, color: bucket.color, pct: pctOf(count, totalErrors) })
   })
-  if (unknownCount > 0) barSegments.push({ key: 'unknown', color: '#cbd5e1', pct: pctOf(unknownCount, totalErrors) })
+  if (unknownCount > 0) barSegments.push({ key: 'unknown', color: '#dce6e1', pct: pctOf(unknownCount, totalErrors) })
 
   const classifiedTotal = bucketTotals.buhui + bucketTotals.yiwang + bucketTotals.cuxin
   return {
@@ -586,6 +511,9 @@ function buildCauseMatrix(stats) {
     rows,
     barSegments,
     unknownCount,
+    // Historical errors are occurrences. Only the server knows which
+    // distinct questions still have an editable, unclassified diagnosis.
+    pendingCount: Number(stats.pending_question_count || 0),
     totalErrors,
     classifiedTotal,
     bucketTotals,
@@ -603,8 +531,11 @@ function buildWeakTop3(insights, subjects) {
       rankText: `0${index + 1}`,
       name: formatKnowledgePointName(topic.name),
       rawName: topic.rawName || topic.name,
+      knowledgePointId: topic.knowledgePointId,
+      inBook: topic.inBook,
+      unmasteredOnly: topic.unmasteredOnly,
       subjectLabel: subjectShortLabel(topic.subjectCode) || topic.subjectLabel || '知识点',
-      metricPct: Math.round(topic.masteryScore || 0),
+      metricPct: Math.min(100, Math.max(0, Math.round(topic.masteryScore || 0))),
       detailText: `累计错 ${topic.wrongCount || 0} · 近期错 ${topic.recentWrongCount || 0}`,
       subjectId: topic.subjectId != null ? topic.subjectId : '',
       hasTopic: true,
@@ -627,6 +558,7 @@ function buildWeakTop3(insights, subjects) {
 module.exports = {
   buildHero,
   buildTrends,
+  selectTrendWindow,
   buildSubjects,
   buildReviewRisk,
   buildGrowth,
@@ -634,8 +566,6 @@ module.exports = {
   buildInsights,
   buildDailyGoal,
   buildSubjectConversion,
-  buildRings,
-  buildHeroBand,
   buildCauseMatrix,
   buildWeakTop3,
 }
@@ -677,7 +607,9 @@ function buildWeeklyConsistency(wc) {
 function buildWeakTopics(wt) {
   if (!wt || !wt.data_available || !wt.items || !wt.items.length) return null
   const items = wt.items.map((t, i) => ({
-    knowledgePointId: t.knowledge_point_id,
+    knowledgePointId: t.knowledge_point_id || null,
+    inBook: t.in_book !== false,
+    unmasteredOnly: !!t.unmastered_only,
     name: formatKnowledgePointName(t.name),
     rawName: t.name,
     subjectCode: t.subject_code || t.subjectCode || t.subject || '',

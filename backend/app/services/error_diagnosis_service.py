@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 from datetime import timedelta
 from typing import Iterable
 
-from sqlalchemy import case, func, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,6 +26,8 @@ from app.services.ai_learning_service import (
     settle_token_reservation,
 )
 from app.services.question_revision_service import load_revision_kp_names
+from app.services.wrong_diagnosis_scope import LEGACY_TYPE_MAP, effective_type_sql
+from app.services.wrong_question_service import count_pending_diagnoses
 
 logger = logging.getLogger(__name__)
 
@@ -64,26 +66,6 @@ ERROR_DESCRIPTIONS = {
     "time_pressure": "受限于考试或练习时间，未能完成充分判断。",
     "careless": "非知识性失误，例如误点、抄错、看错选项或操作疏忽。",
     "unknown": "当前证据不足，暂不做确定分类。",
-}
-
-LEGACY_TYPE_MAP = {
-    "knowledge_gap": "knowledge_gap",
-    "concept_confusion": "concept_confusion",
-    "memory_error": "memory_error",
-    "calculation_error": "calculation_error",
-    "misread": "misread",
-    "reasoning_error": "reasoning_error",
-    "time_pressure": "time_pressure",
-    "careless": "careless",
-    "unknown": "unknown",
-    "concept_mistake": "concept_confusion",
-    "concept": "concept_confusion",
-    "calculation": "calculation_error",
-    "memory": "memory_error",
-    "method": "reasoning_error",
-    "logic": "reasoning_error",
-    "other": "unknown",
-    "": "unknown",
 }
 
 
@@ -676,30 +658,16 @@ async def generate_ai_suggestion(
         return {"processed": True, "suggested": False, "reason": "ai_failed"}
 
 
-def _effective_type_sql():
-    return case(
-        (
-            WrongQuestionErrorDiagnosis.user_confirmed_at.is_not(None),
-            WrongQuestionErrorDiagnosis.user_primary_type,
-        ),
-        (
-            WrongQuestionErrorDiagnosis.ai_status == "suggested",
-            WrongQuestionErrorDiagnosis.ai_primary_type,
-        ),
-        else_="unknown",
-    )
-
-
 def _effective_type_count_stmt(conditions):
     """Build a PostgreSQL-safe grouped effective-type count query.
 
-    Repeating ``_effective_type_sql()`` independently in SELECT and GROUP BY
+    Repeating ``effective_type_sql()`` independently in SELECT and GROUP BY
     creates distinct bind parameters for the CASE literals. PostgreSQL then no
     longer considers the two CASE expressions identical and raises GroupingError
     for ``user_confirmed_at``. Grouping a labeled subquery column avoids that
     dialect-specific ambiguity and remains valid on SQLite.
     """
-    effective_type = _effective_type_sql().label("effective_type")
+    effective_type = effective_type_sql().label("effective_type")
     source = (
         select(effective_type)
         .join(
@@ -726,19 +694,16 @@ async def get_stats(
     now = utcnow()
     start = now - timedelta(days=window_days)
     previous_start = start - timedelta(days=window_days)
-    effective_type = _effective_type_sql().label("effective_type")
+    effective_type = effective_type_sql().label("effective_type")
 
-    base_conditions = [
-        WrongQuestionErrorDiagnosis.user_id == user_id,
-        WrongQuestionErrorDiagnosis.occurred_at >= start,
-    ]
+    revision_conditions = []
     if allowed_subject_ids is not None:
-        base_conditions.append(QuestionVersion.subject_id.in_(allowed_subject_ids))
+        revision_conditions.append(QuestionVersion.subject_id.in_(allowed_subject_ids))
     if subject_id is not None:
-        base_conditions.append(QuestionVersion.subject_id == subject_id)
+        revision_conditions.append(QuestionVersion.subject_id == subject_id)
     if knowledge_point_id is not None:
-        base_conditions.append(
-            WrongQuestionErrorDiagnosis.question_version_id.in_(
+        revision_conditions.append(
+            QuestionVersion.id.in_(
                 select(QuestionVersionKnowledgePoint.question_version_id).where(
                     QuestionVersionKnowledgePoint.knowledge_point_id
                     == knowledge_point_id
@@ -746,6 +711,11 @@ async def get_stats(
             )
         )
 
+    base_conditions = [
+        WrongQuestionErrorDiagnosis.user_id == user_id,
+        WrongQuestionErrorDiagnosis.occurred_at >= start,
+        *revision_conditions,
+    ]
     rows = (
         await db.execute(
             select(
@@ -878,20 +848,8 @@ async def get_stats(
         WrongQuestionErrorDiagnosis.user_id == user_id,
         WrongQuestionErrorDiagnosis.occurred_at >= previous_start,
         WrongQuestionErrorDiagnosis.occurred_at < start,
+        *revision_conditions,
     ]
-    if allowed_subject_ids is not None:
-        previous_conditions.append(QuestionVersion.subject_id.in_(allowed_subject_ids))
-    if subject_id is not None:
-        previous_conditions.append(QuestionVersion.subject_id == subject_id)
-    if knowledge_point_id is not None:
-        previous_conditions.append(
-            WrongQuestionErrorDiagnosis.question_version_id.in_(
-                select(QuestionVersionKnowledgePoint.question_version_id).where(
-                    QuestionVersionKnowledgePoint.knowledge_point_id
-                    == knowledge_point_id
-                )
-            )
-        )
     previous_rows = (
         await db.execute(_effective_type_count_stmt(previous_conditions))
     ).all()
@@ -934,6 +892,13 @@ async def get_stats(
 
     confirmed_count = sum(type_confirmed.values())
     unknown_count = int(type_counts["unknown"])
+    # The chart counts events. Its actionable link counts visible wrong-book
+    # entries whose latest diagnosis is still unclassified, just like detail.
+    pending_count = 0
+    if unknown_count:
+        pending_count = await count_pending_diagnoses(
+            db, user_id, start, allowed_subject_ids, revision_conditions
+        )
     return {
         "taxonomy_version": TAXONOMY_VERSION,
         "window_days": window_days,
@@ -941,6 +906,7 @@ async def get_stats(
         "classified_count": max(0, total - unknown_count),
         "confirmed_count": int(confirmed_count),
         "unknown_count": unknown_count,
+        "pending_question_count": pending_count,
         "by_type": by_type,
         "by_subject": subject_rows,
         "by_knowledge_point": kp_rows,
