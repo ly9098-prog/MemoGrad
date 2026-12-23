@@ -262,47 +262,54 @@
           style="{{indexResultsHeightStyle}}" aria-busy="{{indexSearchPending}}">
           <view id="knowledge-index-results-content" class="index-results-content index-results-{{indexResultsPhase}}">
             <view class="index-list" wx:if="{{indexNodes.length}}">
-              <view wx:for="{{indexNodes}}" wx:key="knowledge_point_id" id="knowledge-index-node-{{item.knowledge_point_id}}"
-                class="index-row depth-{{item.depth}} {{item.hasChildren ? 'index-branch' : ''}} {{item.indexSelected ? 'index-selected' : ''}}
-                  {{item.contextOnly ? 'index-context' : ''}} {{item.indexSearchTarget ? 'index-match' : ''}}
-                  {{item.indexIsLastVisible ? 'index-last' : ''}} {{item.indexEntering ? 'index-entering' : ''}}"
-                data-id="{{item.knowledge_point_id}}" data-graph-action="handleIndexRowTap" bindtap="{{graphMotion.action}}"
-                hover-class="index-pressed" hover-start-time="12" hover-stay-time="55" hover-stop-propagation="true"
-                aria-role="button" aria-expanded="{{item.indexExpandable && !item.indexForcedOpen ? item.indexExpanded : ''}}"
-                aria-disabled="{{!!indexNavigatingId || (!!indexQuery && !item.matched)}}"
-                aria-busy="{{indexNavigatingId === item.knowledge_point_id}}"
-                aria-label="{{indexNavigatingId === item.knowledge_point_id ? '正在定位' : item.indexAriaAction}} {{item.indexNumber}} {{item.name}}，{{item.indexMetaText}}">
-                <view wx:if="{{item.depth > 1}}" class="index-guides" aria-hidden="true">
-                  <view wx:for="{{item.indexAncestorGuides}}" wx:for-item="guide" wx:key="left" class="index-guide" style="left: {{guide.left}}rpx;"></view>
-                  <view class="index-joint" style="left: {{item.indexJointLeft}}rpx;">
-                    <view class="index-dot tone-{{item.tone}}"></view>
-                    <view wx:if="{{item.indexHasNextSibling}}" class="index-tail"></view>
-                  </view>
-                </view>
-                <view wx:if="{{item.depth === 1 && item.indexExpanded}}" class="index-stem" style="left: {{item.indexChildStemLeft}}rpx;" aria-hidden="true"></view>
-                <view class="index-main" style="padding-left: {{item.indexIndent}}rpx;">
-                  <text wx:if="{{item.indexNumber}}" class="index-number"
-                    style="min-width: {{item.indexNumberWidth / 2}}px;">{{item.indexNumber}}</text>
-                  <view class="index-copy">
-                    <text class="index-name">{{item.name}}</text>
-                    <text class="index-meta" wx:if="{{item.indexChapterMeta}}">{{item.indexChapterMeta}}</text>
-                    <view class="index-meta" wx:elif="{{!item.hasChildren}}">
-                      <view wx:if="{{item.depth <= 1}}" class="index-dot tone-{{item.tone}}" aria-hidden="true"></view>
-                      <text>{{item.indexMetaText}}</text>
+              <view wx:for="{{indexRenderNodes || indexNodes}}" wx:key="knowledge_point_id"
+                id="knowledge-index-slot-{{item.knowledge_point_id}}"
+                class="index-row-slot index-fold-slot index-level-{{item.depth}} {{item.indexFoldLeaving ? 'index-row-leaving' : ''}}"
+                style="{{item.indexFoldStyle}}" aria-hidden="{{!!item.indexFoldLeaving}}">
+                <view id="knowledge-index-body-{{item.knowledge_point_id}}" class="index-row-body index-fold-body">
+                  <view id="knowledge-index-node-{{item.knowledge_point_id}}"
+                    class="index-row depth-{{item.depth}} {{item.hasChildren ? 'index-branch' : ''}} {{item.indexSelected ? 'index-selected' : ''}}
+                      {{item.contextOnly ? 'index-context' : ''}} {{item.indexSearchTarget ? 'index-match' : ''}}
+                      {{item.indexIsLastVisible ? 'index-last' : ''}} {{item.indexEntering ? 'index-entering' : ''}}"
+                    data-id="{{item.knowledge_point_id}}" data-graph-action="handleIndexRowTap" bindtap="{{graphMotion.action}}"
+                    hover-class="index-pressed" hover-start-time="12" hover-stay-time="55" hover-stop-propagation="true"
+                    aria-role="button" aria-expanded="{{item.indexExpandable && !item.indexForcedOpen ? item.indexExpanded : ''}}"
+                    aria-disabled="{{!!indexNavigatingId || (!!indexQuery && !item.matched)}}"
+                    aria-busy="{{indexNavigatingId === item.knowledge_point_id}}"
+                    aria-label="{{indexNavigatingId === item.knowledge_point_id ? '正在定位' : item.indexAriaAction}} {{item.indexNumber}} {{item.name}}，{{item.indexMetaText}}">
+                    <view wx:if="{{item.depth > 1}}" class="index-guides" aria-hidden="true">
+                      <view wx:for="{{item.indexAncestorGuides}}" wx:for-item="guide" wx:key="left" class="index-guide" style="left: {{guide.left}}rpx;"></view>
+                      <view class="index-joint" style="left: {{item.indexJointLeft}}rpx;">
+                        <view class="index-dot tone-{{item.tone}}"></view>
+                        <view wx:if="{{item.indexHasNextSibling}}" class="index-tail"></view>
+                      </view>
                     </view>
-                    <text class="index-meta" wx:if="{{item.matchedAlias}}">别名：{{item.matchedAlias}}</text>
+                    <view wx:if="{{item.depth === 1 && item.indexExpanded}}" class="index-stem" style="left: {{item.indexChildStemLeft}}rpx;" aria-hidden="true"></view>
+                    <view class="index-main" style="padding-left: {{item.indexIndent}}rpx;">
+                      <text wx:if="{{item.indexNumber}}" class="index-number"
+                        style="min-width: {{item.indexNumberWidth / 2}}px;">{{item.indexNumber}}</text>
+                      <view class="index-copy">
+                        <text class="index-name">{{item.name}}</text>
+                        <text class="index-meta" wx:if="{{item.indexChapterMeta}}">{{item.indexChapterMeta}}</text>
+                        <view class="index-meta" wx:elif="{{!item.hasChildren}}">
+                          <view wx:if="{{item.depth <= 1}}" class="index-dot tone-{{item.tone}}" aria-hidden="true"></view>
+                          <text>{{item.indexMetaText}}</text>
+                        </view>
+                        <text class="index-meta" wx:if="{{item.matchedAlias}}">别名：{{item.matchedAlias}}</text>
+                      </view>
+                    </view>
+                    <view wx:if="{{item.indexSectionProgress}}" class="index-progress" aria-hidden="true">
+                      <view class="index-track"><view style="width: {{item.indexSectionProgress.percent}}%;"></view></view>
+                      <text>{{item.indexSectionProgress.establishedCount}}/{{item.indexSectionProgress.subtreeTotal}}</text>
+                    </view>
+                    <view class="index-action" data-id="{{item.knowledge_point_id}}" data-graph-action="handleIndexActionTap"
+                      catchtap="{{graphMotion.action}}" aria-hidden="true">
+                      <view wx:if="{{indexNavigatingId === item.knowledge_point_id}}" class="index-navigation-spinner"></view>
+                      <image wx:elif="{{item.indexExpandable && !item.indexForcedOpen}}" class="{{item.indexExpanded ? 'index-open' : ''}}"
+                        src="/assets/icons/mobile-controls/chevron-down.svg" mode="aspectFit" />
+                      <image wx:elif="{{!indexQuery || item.matched}}" src="/assets/icons/mobile-controls/{{item.indexSelected ? 'locate-fixed' : 'chevron-right'}}.svg" mode="aspectFit" />
+                    </view>
                   </view>
-                </view>
-                <view wx:if="{{item.indexSectionProgress}}" class="index-progress" aria-hidden="true">
-                  <view class="index-track"><view style="width: {{item.indexSectionProgress.percent}}%;"></view></view>
-                  <text>{{item.indexSectionProgress.establishedCount}}/{{item.indexSectionProgress.subtreeTotal}}</text>
-                </view>
-                <view class="index-action" data-id="{{item.knowledge_point_id}}" data-graph-action="handleIndexActionTap"
-                  catchtap="{{graphMotion.action}}" aria-hidden="true">
-                  <view wx:if="{{indexNavigatingId === item.knowledge_point_id}}" class="index-navigation-spinner"></view>
-                  <image wx:elif="{{item.indexExpandable && !item.indexForcedOpen}}" class="{{item.indexExpanded ? 'index-open' : ''}}"
-                    src="/assets/icons/mobile-controls/chevron-down.svg" mode="aspectFit" />
-                  <image wx:elif="{{!indexQuery || item.matched}}" src="/assets/icons/mobile-controls/{{item.indexSelected ? 'locate-fixed' : 'chevron-right'}}.svg" mode="aspectFit" />
                 </view>
               </view>
             </view>
@@ -311,10 +318,15 @@
               <button wx:if="{{indexQuery}}" catchtap="clearIndexSearch" hover-class="atlas-pressed">清除搜索</button>
               <button wx:else bindtap="clearSearch" hover-class="atlas-pressed">清除搜索</button>
             </view>
-            <button wx:if="{{hasMore}}" class="index-more" bindtap="loadMore" hover-class="atlas-pressed">
-              <text class="index-more-label">展开更多知识点</text>
-              <text class="index-more-count">{{indexNodes.length}} / {{indexDisplayCount}}</text>
-            </button>
+            <view wx:if="{{indexMoreVisible || hasMore}}" id="knowledge-index-slot-0"
+              class="index-more-slot index-fold-slot {{!hasMore ? 'index-row-leaving' : ''}}" style="{{indexMoreStyle}}" aria-hidden="{{!hasMore}}">
+              <view id="knowledge-index-body-0" class="index-row-body index-fold-body">
+                <button class="index-more" bindtap="loadMore" hover-class="atlas-pressed" disabled="{{!hasMore}}">
+                  <text class="index-more-label">展开更多知识点</text>
+                  <text class="index-more-count">{{indexNodes.length}} / {{indexDisplayCount}}</text>
+                </button>
+              </view>
+            </view>
           </view>
         </view>
       </view>
