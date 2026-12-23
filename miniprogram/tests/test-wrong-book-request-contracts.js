@@ -292,6 +292,52 @@ test('subjects failure resets fallback, but stale/destroyed requests keep their 
   }
 })
 
+test('subject loading shares the initial stats read and keeps counts from the full book', async () => {
+  const f = fixture(), stats = deferred(), subjects = [{ id: 1, name: '408' }]
+  const counts = [{ subject_id: 3, count: 47 }]
+  f.api.get = (url, params) => {
+    f.calls.push(['get', url, params])
+    return url === '/practice/subjects' ? Promise.resolve(subjects) : stats.promise
+  }
+  const loadSubjects = f.page.loadSubjects()
+  const loadStats = f.page.loadStats()
+  stats.resolve({ total: 47, by_subject: counts })
+  await Promise.all([loadSubjects, loadStats])
+  assert.equal(f.calls.filter(call => call[0] === 'get' && call[1] === '/wrong-questions/stats').length, 1)
+  assert.deepEqual(plain(f.page.data.subjectCounts), counts)
+  assert.deepEqual(plain(f.page.data.subjectTree), subjects)
+  assert.equal(f.page.data.subjectsLoaded, true)
+})
+
+test('reopening subjects uses the cached hierarchy and refreshes authoritative counts', async () => {
+  const f = fixture()
+  Object.assign(f.page.data, { subjectsLoaded: true, subjectTree: [{ id: 1, name: '408' }],
+    subjectCounts: [{ subject_id: 2, count: 8 }] })
+  f.api.get = async (url, params) => {
+    assert.equal(url, '/wrong-questions/stats')
+    assert.deepEqual(plain(params), { product_scope: 'exam408' })
+    return { by_subject: [{ subject_id: 3, count: 2 }] }
+  }
+  await f.page.loadSubjects()
+  assert.deepEqual(plain(f.page.data.subjectCounts), [{ subject_id: 3, count: 2 }])
+})
+
+test('report subject counts use the report scope and stale requests cannot update the tree', async () => {
+  const f = fixture(), pending = deferred()
+  f.page._filterParams = () => ({ pending_days: 7 })
+  f.page.data.subjectTree = [{ id: 1, name: '408' }]
+  f.api.get = (url, params) => {
+    assert.equal(url, '/wrong-questions/stats')
+    assert.deepEqual(plain(params), {})
+    return pending.promise
+  }
+  const request = f.page.loadSubjects()
+  f.page._subjectsRequestSeq++
+  pending.resolve({ by_subject: [{ subject_id: 1, count: 2 }] })
+  await request
+  assert.deepEqual(plain(f.page.data.subjectCounts), [])
+})
+
 test('hidden reset success or failure is retried on show and only committed results mark filters loaded', async () => {
   for (const reject of [false, true]) {
     const f = fixture(), pending = deferred(), page = f.page

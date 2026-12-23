@@ -1,253 +1,209 @@
-<page-meta page-style="{{phase === 'overview' || phase === 'empty' || phase === 'reviewing' ? 'height: 100vh; overflow: hidden;' : ''}}" />
-<root-back-guard
-  id="rootBackGuard"
-  delegate="{{phase === 'reviewing'}}"
-  bind:back="onNavBack"
-/>
-<premium-nav
-  title="今日复习"
-  variant="mint"
-  bind:back="onNavBack"
-/>
-<view wx:if="{{phase === 'loading'}}" class="page state-page loading-page">
-<view class="page-ambient ambient-one"></view>
-<view class="page-ambient ambient-two"></view>
-<view class="loading-shell">
-<view class="loading-mark">
-<view class="memory-line line-1"></view>
-<view class="memory-line line-2"></view>
-<view class="memory-line line-3"></view>
-<view class="memory-dot d-1"></view>
-<view class="memory-dot d-2"></view>
-<view class="memory-dot d-3"></view>
-<view class="memory-dot d-4"></view>
-</view>
-<text class="loading-title">正在整理今天的记忆任务</text>
-<text class="loading-desc">从最需要巩固的内容开始</text>
-<view class="loading-bars">
-<view class="loading-bar long"></view>
-<view class="loading-bar medium"></view>
-<view class="loading-bar short"></view>
-</view>
-</view>
-</view>
-<view wx:elif="{{phase === 'overview'}}" class="page overview-page">
-<view class="overview-ambient" aria-hidden="true">
-<view class="overview-memory-trail">
-<view class="trail-arc ta-1"></view>
-<view class="trail-arc ta-2"></view>
-<view class="trail-arc ta-3"></view>
-<view class="trail-node tn-1"></view>
-<view class="trail-node tn-2"></view>
-<view class="trail-node tn-3"></view>
-<view class="trail-focus-ring ring-outer"></view>
-<view class="trail-focus-ring ring-inner"></view>
-<view class="trail-node tn-4 active"></view>
-<view class="trail-node tn-5"></view>
-<view class="trail-node tn-6"></view>
-</view>
-</view>
-<view class="overview-shell motion-page-enter">
-<view class="overview-heading">
-<text class="page-kicker">{{_dateStr}}</text>
-<text class="page-title">把快要变淡的记忆，重新变清晰。</text>
-<text class="page-intro">已按记忆曲线排好顺序，从最需要巩固的内容开始。</text>
-</view>
-<view class="mission-panel">
-<view class="mission-top">
-<view>
-<text class="mission-eyebrow">MEMORY CURVE</text>
-<text class="mission-label">今日还需复习</text>
-</view>
-<view class="mission-batch-link" bindtap="showBatchSizeSelector" hover-class="mission-batch-link-pressed">
-          每组 {{reviewBatchSize}} 道 ›
+<wxs module="batch">
+function count(remaining, size) {
+  return Math.ceil(remaining / size);
+}
+function preview(remaining, size, minutes) {
+  var questions = Math.min(remaining, size);
+  var duration = questions === remaining ? minutes : Math.ceil(questions / 2);
+  return '本组 ' + questions + ' 道 · 约 ' + duration + ' 分钟';
+}
+module.exports.count = count;
+module.exports.preview = preview;
+</wxs>
+<page-meta page-style="height: 100vh; overflow: hidden;" />
+<root-back-guard wx:if="{{isRootPage || phase === 'reviewing'}}" id="rootBackGuard" delegate="{{phase === 'reviewing'}}" bind:back="onNavBack" />
+<premium-nav title="今日复习" variant="{{phase === 'reviewing' ? 'mint' : 'mist'}}" bind:back="onNavBack" />
+
+<view class="review-viewport" style="height: calc(100vh - {{reviewNavigationHeight}}px);">
+  <block wx:if="{{phase === 'overview' || phase === 'empty'}}">
+    <view class="horizon {{phase === 'empty' ? 'horizon-empty' : ''}}" aria-hidden="true">
+      <view class="horizon-sun"></view>
+      <view class="slope slope-left"></view>
+      <view class="slope slope-right"></view>
+    </view>
+    <scroll-view class="plan-scroll" scroll-y enhanced show-scrollbar="{{false}}" bounces="{{false}}">
+      <view class="landscape {{phase === 'empty' ? 'landscape-empty' : ''}}">
+        <view class="hills" aria-hidden="true">
+          <view class="ridge far"></view>
+          <view class="ridge middle"></view>
+          <view class="ridge near"></view>
         </view>
-</view>
-<view class="mission-main">
-<view class="mission-number-wrap">
-<text class="mission-number">{{todayRemainingCount}}</text>
-<text class="mission-unit">道</text>
-</view>
-<view class="curve-stage" aria-hidden="true">
-<view class="curve-axis"></view>
-<view class="curve-segment cs-1"></view>
-<view class="curve-segment cs-2"></view>
-<view class="curve-segment cs-3"></view>
-<view class="curve-segment cs-4"></view>
-<view class="curve-node cn-1"></view>
-<view class="curve-node cn-2"></view>
-<view class="curve-node cn-3"></view>
-<view class="curve-node cn-4 active"></view>
-</view>
-</view>
-<view class="mission-meta-line">
-<text>预计 {{estimatedMinutes}} 分钟</text>
-<view class="mission-meta-dot"></view>
-<text class="{{todayOverdueCount > 0 ? 'mission-meta-alert' : ''}}">逾期 {{todayOverdueCount}} 道</text>
-</view>
-</view>
-<view class="overview-note">
-<text class="overview-note-label">记忆提示</text>
-<text class="overview-note-text">{{todayAdviceText}}</text>
-</view>
-</view>
-<view class="overview-action-dock">
-<button
-      class="primary-action overview-primary-action"
-      hover-class="{{todayRemainingCount <= 0 || isStarting || isContinuing ? 'none' : 'primary-action-pressed'}}"
-      hover-start-time="20"
-      hover-stay-time="80"
-      loading="{{isStarting || isContinuing}}"
-      disabled="{{todayRemainingCount <= 0 || isStarting || isContinuing}}"
-      bindtap="startTodayReview"
-    >
-<text>{{todayCompletedCount > 0 ? '继续今日复习' : '开始今日复习'}}</text>
-<text class="primary-action-arrow">↗</text>
-</button>
-</view>
-</view>
-<view wx:elif="{{phase === 'reviewing'}}" class="page reviewing-page" style="height: calc(100vh - {{reviewNavigationHeight}}px);">
-<view class="review-context-bar">
-<text class="review-context-group">第 {{currentBatchNo}} / {{totalBatchCount}} 组</text>
-<text class="review-context-progress">今日已完成 {{todayCompletedCount}} / {{todayDueCount}}</text>
-</view>
-<view wx:if="{{batchLoading}}" class="batch-loading-shell">
-<view class="batch-loading-head"></view>
-<view class="batch-loading-card">
-<view class="batch-loading-tag"></view>
-<view class="batch-loading-line long"></view>
-<view class="batch-loading-line medium"></view>
-<view class="batch-loading-option" wx:for="{{skeletonOptions}}" wx:key="*this"></view>
-</view>
-</view>
-<view class="review-practice-content route-enter-task" wx:else>
-<quiz-runner class="review-runner"
-      theme="default"
-      mode="review"
-      title="今日复习"
-      subtitle="{{runnerSubtitle}}"
-      subjectName="{{runnerSubjectName}}"
-      elapsedText="{{elapsedText}}"
-      questions="{{groupQuestions}}"
-      currentQuestion="{{currentQuestion}}"
-      currentIndex="{{currentIndex}}"
-      totalCount="{{groupQuestions.length}}"
-      answeredCount="{{_answeredCount}}"
-      progressPercent="{{runnerProgressPercent}}"
-      readonly="{{false}}"
-      submitting="{{submittingGroup}}"
-      showFeedback="{{false}}"
-      submitText="提交本组复盘"
-      showMasterButton="{{true}}"
-      swipeThroughOptions="{{true}}"
-      flowLayout="{{false}}"
-      compactBottom="{{false}}"
-      bind:selectoption="selectOption"
-      bind:selectblankoption="selectBlankOption"
-      bind:prev="goPrev"
-      bind:next="goNext"
-      bind:jump="goQuestion"
-      bind:submit="submitGroup"
-      bind:master="tapMaster"
-    />
-</view>
-</view>
-<view wx:elif="{{phase === 'group-result'}}" class="page state-page">
-<submit-loading
-  visible="{{!resultContinueError && !resultOpenError}}"
-  title="{{resultContinuing ? '正在加载下一组' : '正在打开练习结果'}}"
-  desc="{{resultContinuing ? '本组作答已保存，正在准备下一组题目' : '答题已提交，正在生成成绩与复盘建议'}}"
-  label="{{resultContinuing ? '正在加载下一组，请稍候' : '正在打开练习结果，请稍候'}}"
-/>
-<view wx:if="{{resultContinueError || resultOpenError}}" class="state-shell" aria-live="polite">
-<text class="state-title">{{resultContinuing ? '下一组暂未加载' : '练习结果暂未打开'}}</text>
-<text class="state-desc">{{resultContinuing ? '本组作答已保存，重试不会重复提交答案。' : '答题已提交，重试打开不会重复提交答案。'}}</text>
-<button wx:if="{{resultContinueError}}" class="primary-action" bindtap="nextGroup">重试加载下一组</button>
-<button wx:elif="{{resultOpenError}}" class="primary-action" bindtap="retrySharedResult">重新打开结果</button>
-</view>
-</view>
-<view wx:elif="{{phase === 'empty'}}" class="page state-page empty-page">
-<view class="empty-page-orb empty-page-orb-bottom" aria-hidden="true"></view>
-<view class="state-shell empty-state-shell motion-page-enter">
-<view class="empty-visual">
-<view class="empty-visual-halo"></view>
-<image
-        class="empty-image"
-        src="/assets/images/review-today-empty.png"
-        mode="widthFix"
-        aria-label="今日复习已清空"
+        <image class="book-art" src="/assets/images/review-today-empty.png" mode="aspectFit" aria-hidden="true" />
+        <view wx:if="{{phase === 'overview'}}" class="plan-heading route-enter-opacity">
+          <text class="plan-date">{{_dateStr}}</text>
+          <view class="remaining-line">
+            <text class="remaining-value digits {{todayRemainingCount >= 1000 ? 'many-digits' : (todayRemainingCount >= 100 ? 'three-digits' : '')}}">{{todayRemainingCount}}</text>
+            <text>道待复习</text>
+          </view>
+          <view class="duration">
+            <image src="/assets/icons/practice/clock.svg" aria-hidden="true" />
+            <text>预计 {{estimatedMinutes}} 分钟</text>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{phase === 'overview'}}" class="plan-body route-enter-page">
+        <view class="plan-panel">
+          <view class="progress-heading">
+            <text class="section-title">今日进度</text>
+            <view class="progress-count">
+              <text class="digits completed">{{todayCompletedCount}}</text>
+              <text class="digits total"> / {{todayDueCount}}</text>
+            </view>
+          </view>
+          <view class="progress-track" aria-label="已完成 {{todayCompletedCount}} 道，共 {{todayDueCount}} 道">
+            <view class="progress-fill" style="width: {{todayDueCount > 0 ? todayCompletedCount * 100 / todayDueCount : 0}}%;"></view>
+          </view>
+          <view class="review-stats">
+            <view class="stat">
+              <view class="stat-dot"></view>今日到期<text class="digits stat-value">{{todayNewDueCount}}</text>
+            </view>
+            <view class="stat {{todayOverdueCount > 0 ? 'overdue' : ''}}">
+              <view class="stat-dot"></view>已逾期<text class="digits stat-value">{{todayOverdueCount}}</text>
+            </view>
+          </view>
+          <button class="batch-trigger" hover-class="pressed" bindtap="showBatchSizeSelector"
+            aria-label="每组 {{reviewBatchSize}} 道，点击调整">
+            <image class="layers-icon" src="/assets/icons/mobile-controls/layers.svg" aria-hidden="true" />
+            <text>每组题数</text>
+            <view class="batch-choice">
+              <text>{{reviewBatchSize}} 道</text>
+              <image class="chevron" src="/assets/icons/mobile-controls/chevron-down.svg" aria-hidden="true" />
+            </view>
+          </button>
+        </view>
+      </view>
+
+      <view wx:else class="empty-copy plan-panel route-enter-page">
+        <view wx:if="{{!guestMode}}" class="completion-mark" aria-hidden="true">
+          <image src="/assets/icons/mobile-controls/check.svg" />
+        </view>
+        <text wx:if="{{!guestMode}}" class="plan-date">{{_dateStr}}</text>
+        <text class="state-title">{{guestMode ? '登录后查看今日复习' : (todayCompletedCount > 0 ? '今日复习已完成' : '暂无待复习题目')}}</text>
+        <text class="state-description" wx:if="{{guestMode}}">请从首页顶部登录</text>
+        <view wx:elif="{{todayCompletedCount > 0}}" class="completion-total" aria-label="已完成 {{todayCompletedCount}} 道">
+          <view class="sprig" aria-hidden="true"></view>
+          <view class="completion-count"><text class="digits">{{todayCompletedCount}}</text> 道</view>
+          <view class="sprig sprig-right" aria-hidden="true"></view>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="action-dock plan-dock">
+      <view wx:if="{{phase === 'overview'}}" class="batch-preview">
+        <text>{{batch.preview(todayRemainingCount, reviewBatchSize, estimatedMinutes)}}</text>
+      </view>
+      <button wx:if="{{phase === 'overview'}}" class="primary-action" hover-class="pressed"
+        loading="{{isStarting || isContinuing}}" disabled="{{todayRemainingCount <= 0 || isStarting || isContinuing}}"
+        bindtap="startTodayReview">
+        <text>{{todayCompletedCount > 0 ? '继续今日复习' : '开始今日复习'}}</text>
+        <view class="forward-arrow" aria-hidden="true"></view>
+      </button>
+      <block wx:else>
+        <button class="primary-action" bindtap="goPractice" hover-class="pressed">去练习新题<view class="forward-arrow" aria-hidden="true"></view></button>
+        <button class="secondary-action" bindtap="goWrongBook" hover-class="pressed">查看错题本</button>
+      </block>
+    </view>
+  </block>
+
+  <view wx:elif="{{phase === 'reviewing'}}" class="reviewing-stage">
+    <view class="review-context-bar">
+      <text>第 {{currentBatchNo}}<text wx:if="{{totalBatchCount > 0}}"> / {{totalBatchCount}}</text> 组</text>
+      <text>今日已完成 {{todayCompletedCount}} / {{todayDueCount}} 道</text>
+    </view>
+    <view wx:if="{{batchLoading}}" class="batch-loading" aria-label="正在准备题目">
+      <view class="skeleton-stem"></view>
+      <view class="skeleton-option" wx:for="{{skeletonOptions}}" wx:key="*this"></view>
+    </view>
+    <view wx:else class="review-practice-content route-enter-task">
+      <quiz-runner class="review-runner"
+        theme="default"
+        mode="review"
+        title="今日复习"
+        subtitle="{{runnerSubtitle}}"
+        subjectName="{{runnerSubjectName}}"
+        elapsedText="{{elapsedText}}"
+        questions="{{groupQuestions}}"
+        currentQuestion="{{currentQuestion}}"
+        currentIndex="{{currentIndex}}"
+        totalCount="{{groupQuestions.length}}"
+        answeredCount="{{_answeredCount}}"
+        progressPercent="{{runnerProgressPercent}}"
+        readonly="{{false}}"
+        submitting="{{submittingGroup}}"
+        showFeedback="{{false}}"
+        submitText="提交本组复盘"
+        showMasterButton="{{true}}"
+        swipeThroughOptions="{{true}}"
+        flowLayout="{{false}}"
+        compactBottom="{{false}}"
+        bind:selectoption="selectOption"
+        bind:selectblankoption="selectBlankOption"
+        bind:prev="goPrev"
+        bind:next="goNext"
+        bind:jump="goQuestion"
+        bind:submit="submitGroup"
+        bind:master="tapMaster"
       />
+    </view>
+  </view>
+
+  <view wx:elif="{{phase === 'loading'}}" class="status-pane" aria-live="polite">
+    <image class="loading-book" src="/assets/images/review-today-empty.png" mode="aspectFit" aria-hidden="true" />
+    <text>{{isStarting ? '正在准备题目…' : '正在整理复习计划…'}}</text>
+  </view>
+
+  <submit-loading wx:elif="{{phase === 'group-result' && !resultContinueError && !resultOpenError}}"
+    visible="{{true}}"
+    title="{{resultContinuing ? '正在加载下一组' : '正在打开练习结果'}}"
+    desc="{{resultContinuing ? '本组作答已保存，正在准备下一组题目' : '答题已提交，正在生成成绩与复盘建议'}}"
+    label="{{resultContinuing ? '正在加载下一组，请稍候' : '正在打开练习结果，请稍候'}}"
+  />
+  <view wx:elif="{{phase === 'error' || phase === 'group-result'}}" class="status-pane" aria-live="polite">
+    <image class="status-icon" src="/assets/icons/mobile-controls/circle-exclamation-point.svg" aria-hidden="true" />
+    <block wx:if="{{phase === 'error'}}">
+      <text class="state-title">暂时无法查看复习计划</text>
+      <text class="state-description">{{errorText}}</text>
+      <button class="primary-action" bindtap="retryLoad" hover-class="pressed">重新加载</button>
+    </block>
+    <block wx:else>
+      <text class="state-title">{{resultContinueError ? '下一组暂未加载' : '练习结果暂未打开'}}</text>
+      <text class="state-description">本组作答已保存，重试不会重复提交。</text>
+      <button wx:if="{{resultContinueError}}" class="primary-action" bindtap="nextGroup" hover-class="pressed">重试加载下一组</button>
+      <button wx:else class="primary-action" bindtap="retrySharedResult" hover-class="pressed">重新打开结果</button>
+    </block>
+  </view>
 </view>
-<text class="state-kicker empty-kicker">MEMORY CLEAR</text>
-<text class="state-title empty-title">{{guestMode ? '登录后查看今日复习' : '今天没有待复习的题目。'}}</text>
-<text class="state-desc empty-desc">{{guestMode ? '游客练习不会建立复习计划。请从首页顶部进入登录。' : '记忆计划暂时清空，可以放松一下，也可以继续练几道新题。'}}</text>
-<view class="empty-status-row">
-<view class="empty-status-item"><text class="empty-status-label">今日复习</text><text class="empty-status-value">{{guestMode ? '未登录' : '已清空'}}</text></view>
-<view class="empty-status-divider"></view>
-<view class="empty-status-item"><text class="empty-status-label">下一步</text><text class="empty-status-value">自由练习</text></view>
-</view>
-<button class="primary-action empty-primary-action" bindtap="goPractice" hover-class="primary-action-pressed"><text>去练习新题</text><text class="primary-action-arrow empty-primary-arrow">↗</text></button>
-<button class="secondary-action empty-secondary-action" bindtap="goWrongBook" hover-class="secondary-action-pressed">查看错题本</button>
-</view>
-</view>
-<view wx:elif="{{phase === 'error'}}" class="page state-page error-page">
-<view class="state-shell motion-page-enter">
-<view class="error-mark">!</view>
-<text class="state-kicker danger">LOAD INTERRUPTED</text>
-<text class="state-title">暂时没有读到复习计划。</text>
-<text class="state-desc">{{errorText}}</text>
-<button class="primary-action" bindtap="retryLoad" hover-class="primary-action-pressed"><text>重新加载</text><text class="primary-action-arrow">↗</text></button>
-</view>
-</view>
+
 <submit-confirm id="submitConfirm" theme="mint" />
-<motion-sheet show="{{!!masterConfirmId}}" label="确认掌握" background="#FAFCF8" safe-area="{{false}}" bind:close="cancelMaster">
-<view class="decision-sheet motion-sheet-panel" catchtap="noop">
-<text class="decision-kicker">MASTERED</text>
-<text class="decision-title">确认已经掌握？</text>
-<text class="decision-desc">标记后，这道题会退出当前复习计划并保留在历史错题记录中；以后再次答错时会自动重新加入复习。</text>
-<view class="decision-actions">
-<button class="decision-secondary" bindtap="cancelMaster">继续看看</button>
-<button class="decision-primary" bindtap="confirmMaster">确认掌握</button>
-</view>
-</view>
+<motion-sheet show="{{!!masterConfirmId}}" dismissible="{{!masterSubmitting}}" label="确认掌握" bind:close="cancelMaster">
+  <view class="review-sheet mastery-sheet motion-sheet-panel" catchtap="noop">
+    <view class="mastery-mark" aria-hidden="true">
+      <image src="/assets/icons/mobile-controls/bookmark-check.svg" />
+    </view>
+    <text class="sheet-title">标记为已掌握？</text>
+    <text class="sheet-description">保留错题记录，再次答错时重新加入复习。</text>
+    <view class="decision-actions">
+      <button class="secondary-action" disabled="{{masterSubmitting}}" bindtap="cancelMaster" hover-class="pressed">取消</button>
+      <button class="primary-action" disabled="{{masterSubmitting}}" loading="{{masterSubmitting}}" bindtap="confirmMaster" hover-class="pressed">确认掌握</button>
+    </view>
+  </view>
 </motion-sheet>
-<view class="undo-toast {{masterUndoVisible ? 'show' : ''}}">
-<text class="undo-toast-text">{{masterUndoText}}</text>
-<view class="undo-divider"></view>
-<text class="undo-action" bindtap="undoMaster">撤销</text>
+<view wx:if="{{masterUndoVisible}}" class="undo-toast" aria-live="polite">
+  <text>{{masterUndoText}}</text>
+  <button class="undo-action" bindtap="undoMaster" hover-class="pressed">撤销</button>
 </view>
-<motion-sheet show="{{showBatchSizeSheet}}" label="每组题数" background="#FBFFFD" safe-area="{{false}}" bind:close="closeBatchSizeSheet">
-<view
-    class="batch-sheet motion-sheet-panel"
-    catchtap="stopBatchSheetPropagation"
-  >
-<view class="batch-sheet-head">
-<text class="batch-sheet-title">每组题数</text>
-<text class="batch-sheet-desc">选择每轮复习包含的题目数量</text>
-</view>
-<view class="batch-size-grid">
-<view
-        wx:for="{{batchSizeOptions}}"
-        wx:key="*this"
-        class="batch-size-option {{item === reviewBatchSize ? 'is-selected' : ''}}"
-        data-value="{{item}}"
-        catchtap="selectPendingBatchSize"
-        aria-role="button"
-        aria-label="每组 {{item}} 道"
-      >
-<view class="batch-size-option-top">
-<text class="batch-size-num">{{item}}</text>
-<text class="batch-size-unit">道</text>
-<view wx:if="{{item === reviewBatchSize}}" class="batch-size-check">✓</view>
-</view>
-<text class="batch-size-label">
-<block wx:if="{{item === 5}}">快速复习</block>
-<block wx:elif="{{item === 10}}">推荐</block>
-<block wx:elif="{{item === 20}}">集中巩固</block>
-<block wx:elif="{{item === 30}}">深度复习</block>
-</text>
-<view wx:if="{{item === 10}}" class="batch-size-badge">推荐</view>
-</view>
-</view>
-</view>
+<motion-sheet show="{{showBatchSizeSheet}}" label="每组题数" bind:close="closeBatchSizeSheet">
+  <view class="review-sheet motion-sheet-panel" catchtap="stopBatchSheetPropagation">
+    <text class="sheet-title">每组题数</text>
+    <view class="batch-grid">
+      <button wx:for="{{batchSizeOptions}}" wx:key="*this" data-value="{{item}}"
+        class="batch-option {{item === reviewBatchSize ? 'selected' : ''}}" hover-class="pressed"
+        aria-label="每组 {{item}} 道，预计 {{batch.count(todayRemainingCount, item)}} 组" aria-pressed="{{item === reviewBatchSize}}" catchtap="selectPendingBatchSize">
+        <view><text class="batch-number digits">{{item}}</text> 道</view>
+        <text>预计 {{batch.count(todayRemainingCount, item)}} 组</text>
+        <image wx:if="{{item === reviewBatchSize}}" src="/assets/icons/mobile-controls/check.svg" aria-hidden="true" />
+      </button>
+    </view>
+  </view>
 </motion-sheet>

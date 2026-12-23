@@ -118,6 +118,7 @@ for (const statusCode of [401, 409, 503]) {
       './api-auth': { ensureValidToken: async () => true, buildHeader: () => ({}), skipProactiveRefresh: () => false,
         forceRefreshToken: async () => { refreshes++; return 'new-token' }, clearAuthAndRedirect: () => { clears++ } },
       './debug': { debugLog() {}, saveDebugSnapshot() {} },
+      './api-read-cache': { invalidate() {} },
     }
     const target = { exports: {} }
     vm.runInNewContext(requestSource, { require: name => modules[name], module: target, Date,
@@ -328,6 +329,7 @@ test('safe lookup retries once with the refreshed token after an access-token 40
     './api-auth': { ensureValidToken: async () => true, buildHeader: () => ({ Authorization: 'Bearer old' }), skipProactiveRefresh: () => false,
       forceRefreshToken: async () => { refreshes++; return 'fresh' }, clearAuthAndRedirect: () => { clears++ } },
     './debug': { debugLog() {}, saveDebugSnapshot() {} },
+      './api-read-cache': { invalidate() {} },
   }
   const target = { exports: {} }
   vm.runInNewContext(requestSource, { require: name => modules[name], module: target, Date, wx: { showToast() {} } })

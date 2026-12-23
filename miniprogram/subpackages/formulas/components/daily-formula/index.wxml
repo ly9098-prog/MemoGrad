@@ -1,0 +1,20 @@
+<view class="daily-formula">
+  <view class="section-heading">
+    <text class="desk-title">每日背诵</text>
+    <view wx:if="{{preview}}" class="report-entry" bindtap="startRecitation" hover-class="soft-pressed"
+      aria-role="button" aria-label="开始背诵，{{preview.title}}">
+      <text>开始背诵</text><view class="home-chevron" aria-hidden="true"></view>
+    </view>
+    <view wx:elif="{{failed}}" class="report-entry" bindtap="loadDailyFormula" hover-class="soft-pressed" aria-role="button">重新加载</view>
+    <text wx:else class="mastery-basis" role="status">正在加载公式</text>
+  </view>
+  <view wx:if="{{preview}}" class="daily-excerpt" bindtap="startRecitation" hover-class="soft-pressed">
+    <rich-text class="daily-title" nodes="{{preview.titleNodes}}" />
+    <scroll-view class="daily-scroll" scroll-x="{{true}}" show-scrollbar="{{false}}">
+      <view class="daily-line">
+        <rich-text class="daily-math" nodes="{{preview.mathNodes}}" />
+      </view>
+    </scroll-view>
+    <text wx:if="{{wide}}" class="daily-hint">左右滑动查看完整公式</text>
+  </view>
+</view>

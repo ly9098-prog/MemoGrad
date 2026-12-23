@@ -147,12 +147,11 @@ test('sheet defaults to the exam408 code, never a hard-coded subject id, and sho
   assert.equal(view.subjectSheetCurrent, 1)
   assert.match(view.subjectSheetPages[1].root_name, /408/)
   assert.deepEqual(view.subjectSheetPages[1].options.map(item => item.subject_id), [72, 74, 75, 76])
-  assert.equal(view.subjectSheetPages[1].grid_rows, 2)
+  assert.equal(view.subjectSheetHeight, 252)
   const nested = buildSubjectSheetPage(tree[1], 72)
   assert.equal(nested.node_id, 72)
   assert.equal(nested.back_id, 71)
   assert.deepEqual(nested.options.map(item => item.subject_id), [73])
-  assert.equal(nested.grid_rows, 1)
   assert.equal(nested.has_children, true)
   const restored = buildSubjectSheetView(tree, 73)
   assert.equal(restored.subjectSheetCurrent, 1)
@@ -165,10 +164,49 @@ test('sheet height follows enabled child rows and keeps larger catalogs scrollab
     { subject_id: 71, display_name: '可用科目' },
     { subject_id: 72, display_name: '已停用', is_active: false },
   ] }])
-  assert.equal(buildSubjectSheetPage(root, 70).grid_rows, 1)
-  assert.equal(buildSubjectSheetPage(root, 71).grid_rows, 0)
+  assert.equal(buildSubjectSheetView([root]).subjectSheetHeight, 156)
+  assert.equal(buildSubjectSheetPage(root, 71).options.length, 0)
   root.children = Array.from({ length: 9 }, (_, i) => ({ subject_id: 80 + i, display_name: `科目${i}` }))
   const long = buildSubjectSheetPage(root, 70)
-  assert.equal(long.grid_rows, 2, 'the sheet height stops at two rows')
+  assert.equal(buildSubjectSheetView([root]).subjectSheetHeight, 252, 'the grid viewport stops at two rows')
   assert.equal(long.options.length, 9, 'remaining subjects stay reachable in the native scroll-view')
+})
+
+test('available counts survive normalization and pruned parent subjects remain aggregate scopes', () => {
+  const tree = normalizeSubjectTree([{ subject_id: 1, display_name: '计算机综合', question_count: 5, has_children: true, children: [] }])
+  assert.equal(tree[0].question_count, 5)
+  assert.equal(subjectHasChildren(1, tree), true)
+  assert.equal(flattenSelectableSubjects(tree)[0].has_children, true)
+  assert.equal(flattenSelectableSubjects(tree)[0].display_name, '计算机综合（全部）')
+  const guest = normalizeSubjectTree([{ subject_id: 1, trial_question_count: 1, children: [
+    { subject_id: 2, trial_question_count: 3 },
+  ] }])
+  assert.equal(guest[0].question_count, 4)
+  assert.equal(guest[0].children[0].question_count, 3)
+  const page = buildSubjectSheetView(guest).subjectSheetPages[0]
+  assert.equal(page.question_count, 4)
+  assert.equal(page.options[0].question_count, 3)
+})
+
+test('a parent with only directly assigned questions remains an aggregate option with no empty branch', () => {
+  const tree = normalizeSubjectTree([{ subject_id: 1, display_name: '计算机综合', question_count: 3,
+    has_children: true, children: [] }])
+  const page = buildSubjectSheetView(tree).subjectSheetPages[0]
+  assert.equal(page.has_children, true)
+  assert.equal(page.options.length, 0)
+  const { createSubjectSheetController } = require('../subpackages/study/practice/utils/subject-sheet-controller')
+  const selected = []
+  const state = { tree, data: {} }
+  const controller = createSubjectSheetController({
+    getSubjectTree: () => state.tree, getSelectedSubjectId: () => null,
+    getSheetPages: () => state.data.subjectSheetPages, getCurrentIndex: () => 0,
+    getCloseTimer: () => null, setCloseTimer() {}, clearTimeout() {},
+    setData: patch => Object.assign(state.data, patch),
+    isVisible: () => state.data.subjectSheetVisible, isClosing: () => state.data.subjectSheetClosing,
+    isPageAlive: () => true, setTimeout: () => 1,
+    selectSubject: (...args) => selected.push(args),
+  })
+  controller.open()
+  controller.stage(1)
+  assert.deepEqual(selected, [[1, '计算机综合（全部）', 1, true]])
 })

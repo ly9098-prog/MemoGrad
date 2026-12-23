@@ -101,6 +101,22 @@ class YearlySummaryV2(BaseModel):
     active_days: int = 0
     total_questions: int = 0
     best_day_text: str = ""
+    end_date: str | None = None
+    daily_questions: list[int] | None = None
+
+
+class Exam408SubjectEstimate(BaseModel):
+    subject_code: str
+    questions: int
+    estimated_rate: float
+    points: int
+    full_points: int
+
+
+class Exam408Estimate(BaseModel):
+    items: list[Exam408SubjectEstimate]
+    total: int | None
+    questions: int
 
 
 class DashboardV2Response(BaseModel):
@@ -108,6 +124,7 @@ class DashboardV2Response(BaseModel):
     recommendation: RecommendationV2
     trends: TrendsV2
     subjects: SubjectAnalysisV2
+    exam408_estimate: Exam408Estimate | None = None
     review_risk: ReviewRiskV2
     growth: GrowthV2 | None = None
     adaptive: AdaptiveV2 | None = None

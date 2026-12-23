@@ -67,6 +67,61 @@ def _make_record(user_id: int, answered_at: datetime, is_correct: bool, **kw):
     )
 
 
+@pytest.mark.asyncio
+async def test_dashboard_estimate_counts_only_the_learners_first_attempt_per_question():
+    from app.core.subject_scope import EXAM408_CORE_CODES
+    from app.models.admin import Subject
+    from app.schemas.stats_v2 import DashboardV2Response
+
+    engine, session, db_path = await _make_db()
+    day = date(2026, 7, 12)
+    now = datetime(2026, 7, 12, 4)
+    try:
+        session.add(Subject(id=10, code="exam408", name="408", path="/10"))
+        for i, code in enumerate(EXAM408_CORE_CODES, 1):
+            session.add(Subject(id=i, code=code, name=code, parent_id=10, path=f"/10/{i}"))
+        records = [
+            _make_record(2, now - timedelta(days=70), True),
+            _make_record(1, now - timedelta(days=60), False),
+            _make_record(1, now, True, question_version_id=2),
+            _make_record(1, now, True, question_id=2),
+            _make_record(1, now, False, question_id=2),
+        ]
+        for i in (2, 3, 4):
+            record = _make_record(1, now, True, question_id=i + 1)
+            record.subject_id = i
+            records.append(record)
+        await _add_records(session, records)
+        with _freeze_shanghai_today(day):
+            raw = await get_dashboard_v2(session, 1)
+        response = DashboardV2Response(**raw)
+        estimate = response.exam408_estimate
+        assert response.overview.total_questions == 7
+        assert estimate.questions == 5
+        assert [item.questions for item in estimate.items] == [2, 1, 1, 1]
+        assert estimate.items[0].estimated_rate == pytest.approx((2 * 2 / 3.25 + 1) / 4)
+        assert estimate.items[1].estimated_rate == pytest.approx(2 / 3)
+        assert estimate.total == sum(item.points for item in estimate.items) == 95
+    finally:
+        await _close_db(engine, session, db_path)
+
+
+def test_exam408_partial_coverage_and_recency_do_not_create_missing_scores():
+    from app.services.stats_dashboard_projection import build_exam408_estimate
+
+    day = date(2026, 7, 12)
+    assert build_exam408_estimate([], day) == {"questions": 0, "items": [], "total": None}
+    result = build_exam408_estimate([
+        ("other", day, 100, 100),
+        ("operating_system", day + timedelta(days=1), 5, 5),
+        ("computer_network", day.isoformat(), 100, 0),
+        ("data_structure", day, 100, 100),
+    ], day)
+    assert result["questions"] == 200
+    assert result["total"] is None
+    assert [item["points"] for item in result["items"]] == [45, 0]
+
+
 # ── Tests ──
 
 
@@ -134,7 +189,13 @@ class TestDashboardV2PreviousPeriod:
             )
             today_patcher.start()
             try:
-                result = await get_dashboard_v2(session, user_id, trend_days=trend_days)
+                with patch("app.services.stats_service.get_trends", wraps=get_trends) as load:
+                    result = await get_dashboard_v2(session, user_id, trend_days=trend_days)
+                load.assert_awaited_once_with(session, user_id, 365)
+                calendar = result["yearly_summary"]
+                assert calendar["end_date"] == frozen_today.isoformat()
+                assert len(calendar["daily_questions"]) == 365
+                assert sum(calendar["daily_questions"][-trend_days:]) == result["trends"]["total_questions"]
             finally:
                 today_patcher.stop()
                 patcher.stop()

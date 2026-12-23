@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 import app.models  # noqa: F401 - register relationships before create_all
+from app.api.v1 import wrong_questions as api
 from app.core.database import Base
 from app.models.admin import (
     QuestionVersion,
@@ -14,10 +19,13 @@ from app.models.admin import (
 )
 from app.models.knowledge_point import KnowledgePoint
 from app.models.question import Question
+from app.models.question_knowledge_point import QuestionKnowledgePoint
 from app.models.syllabus import SyllabusKnowledgePoint, SyllabusVersion
 from app.models.user import User
+from app.models.user_knowledge_state import UserKnowledgeState
 from app.models.wrong_question import WrongQuestion
 from app.services import dashboard_insights_service as svc
+from app.services import stats_service
 
 
 async def _make_database(tmp_path):
@@ -156,7 +164,8 @@ async def test_weak_topic_fallback_runs_and_uses_frozen_names(tmp_path):
         ("冻结名", 1),
         ("C名", 1),
     ]
-    assert all(i["knowledge_point_id"] == 0 for i in result["items"])
+    assert [i["knowledge_point_id"] for i in result["items"]] == [2, 1, 3]
+    assert all(i["unmastered_only"] for i in result["items"])
 
 
 @pytest.mark.asyncio
@@ -174,3 +183,62 @@ async def test_repeat_wrong_top_topics_runs_and_filters(tmp_path):
         {"name": "冻结名", "count": 1},
         {"name": "C名", "count": 1},
     ]
+
+
+@pytest.mark.asyncio
+async def test_report_topics_open_matching_book_pages_and_navigation(tmp_path):
+    engine, sessions = await _make_database(tmp_path)
+    try:
+        await _seed(sessions)
+        async with sessions() as db:
+            # The live question moved to a different point after the attempt.
+            db.add(QuestionKnowledgePoint(question_id=10, knowledge_point_id=2))
+            (await db.get(Question, 16)).review_status = "draft"
+            db.add_all([
+                UserKnowledgeState(user_id=1, subject_id=2, knowledge_point_id=kp,
+                                   attempt_count=4, wrong_count=3, mastery_score=10)
+                for kp in (1, 2, 3)
+            ])
+            await db.commit()
+            memory = (await stats_service.get_forgetting_trends(db, 1))["top_forgotten_topics"]
+            weak = (await svc.compute_weak_topic_ranking(db, 1))["items"]
+            assert [(row["topic"], row["count"]) for row in memory] == [("B名", 2), ("冻结名", 1)]
+            assert {row["knowledge_point_id"]: row["in_book"] for row in weak} == {1: True, 2: True, 3: False}
+            app = FastAPI()
+            app.include_router(api.router)
+            app.dependency_overrides[api.get_db] = lambda: db
+            app.dependency_overrides[api.get_current_user] = lambda: SimpleNamespace(id=1)
+            base = api.API_V1_PREFIX + "/wrong-questions"
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+                async def verify(params, expected):
+                    async def get(path, **extra):
+                        response = await client.get(base + path, params={**params, **extra})
+                        assert response.status_code == 200, response.text
+                        return response.json()
+
+                    pages = [await get("", page=i + 1, page_size=1) for i in range(len(expected))]
+                    assert all(page["total"] == len(expected) for page in pages)
+                    assert {page["items"][0]["question_id"] for page in pages} == expected
+                    ids = [page["items"][0]["id"] for page in pages]
+                    assert (await get("/navigation"))["ids"] == ids
+                    assert (await get("/task-flow"))["summary"]["total_count"] == len(expected)
+
+                for row, expected in zip(memory, [{11, 12}, {10}], strict=True):
+                    await verify({"topic": row["topic"], "knowledge_point_id": row["knowledge_point_id"],
+                                  "unmastered_only": True}, expected)
+                await verify({"topic": "当前名", "knowledge_point_id": 1, "subject_id": 2}, {10})
+                await verify({"topic": "B名", "knowledge_point_id": 2}, {11, 12, 13})
+                await verify({"topic": "冻结名"}, {10})
+                # A legacy version has no mapping. Its current point shares a
+                # name with another point and should be matched by ID only.
+                db.add_all(_question(17))
+                db.add(KnowledgePoint(id=4, subject_id=2, name="B名", normalized_name="legacy"))
+                await db.flush()
+                db.add(QuestionKnowledgePoint(question_id=17, knowledge_point_id=4))
+                db.add(_wrong(1, 17))
+                await db.commit()
+                await verify({"topic": "B名", "knowledge_point_id": 4}, {17})
+                await verify({"topic": "B名", "knowledge_point_id": 2, "unmastered_only": True}, {11, 12})
+                assert (await client.get(base, params={"knowledge_point_id": 0})).status_code == 422
+    finally:
+        await engine.dispose()

@@ -2,6 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
 const { deferred } = require('./wrong-book-request-fixture')
+const routeParams = require('../../subpackages/study/utils/route-params')
 const root = path.resolve(__dirname, '../../subpackages/study/wrong-book')
 
 function fixture() {
@@ -11,7 +12,10 @@ function fixture() {
     '../components/mistake-workflow/practice': {},
     '../../../utils/api': {}, '../../../config': config, '../../../utils/storage': {},
     '../utils/route-params': {
-      safeDecodeURIComponent(value, fallback) { calls.push(['decode', value, fallback]); return value || fallback },
+      safeDecodeURIComponent(value, fallback) {
+        calls.push(['decode', value, fallback])
+        return routeParams.safeDecodeURIComponent(value, fallback)
+      },
     },
     '../utils/stem-render': {}, '../utils/ai-diagnosis-cache': {}, '../utils/error-diagnosis': {},
     '../utils/subject-meta': require('../../subpackages/study/utils/subject-meta'),

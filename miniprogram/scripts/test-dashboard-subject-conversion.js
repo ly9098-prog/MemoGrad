@@ -66,32 +66,33 @@ assert.deepStrictEqual(secondConversion.items.map(item => item.code), [
 assert.ok(second.items.every(item => item.subjectCode && item.subjectName))
 assert.strictEqual(second.weakest, '计算机组成原理')
 
-const rings = model.buildRings(hero, secondConversion, model.buildDailyGoal(hero, 30))
-assert.strictEqual(rings.estScore, 107)
-assert.strictEqual(rings.hasScore, true)
-assert.strictEqual(rings.coverageText, '4/4 科')
-assert.strictEqual(rings.todayCaps.show, true)
-assert.strictEqual(rings.todayCaps.startLeft, 46)
-assert.strictEqual(rings.todayCaps.startTop, 0)
-assert.strictEqual(rings.estCaps.show, true)
-assert.ok(rings.estCaps.endLeft >= 0 && rings.estCaps.endLeft < 10)
-assert.ok(rings.estCaps.endTop > 50 && rings.estCaps.endTop < 65)
+assert.strictEqual(secondConversion.scorePct, 71.3)
+assert.strictEqual(secondConversion.scoreCaption, '/ 150')
+for (const item of secondConversion.items) {
+  assert.ok(fs.existsSync(path.join(root, item.icon)), 'missing subject icon ' + item.icon)
+}
+const perfect = model.buildSubjects({ items: rawSubjects.items.map(item => ({ ...item, accuracy: 1 })) })
+assert.strictEqual(model.buildSubjectConversion(perfect).scorePct, 100)
+assert.strictEqual(model.buildDailyGoal(hero, 30).donePct, 100)
+assert.strictEqual(model.buildDailyGoal({ ...hero, todayQuestions: 0 }, 30).donePct, 0)
+
+const partial = model.buildSubjects({ items: [
+  rawSubjects.items[0],
+  { ...rawSubjects.items[1], total_questions: 0, accuracy: 0 },
+] })
+assert.strictEqual(model.buildSubjectConversion(partial).scoreCaption, '已练 1/4 科')
+assert.strictEqual(model.buildSubjectConversion(partial).hasScore, false)
+assert.strictEqual(partial.itemsByWeak.length, 1)
+assert.strictEqual(partial.focusItem.subjectCode, 'data_structure')
+assert.strictEqual(model.buildWeakTop3(null, partial).items.length, 1)
 
 // No data must stay an honest empty state, not a fabricated score.
 const emptyConversion = model.buildSubjectConversion(model.buildSubjects({ items: [] }))
 assert.strictEqual(emptyConversion.estTotal, 0)
 assert.strictEqual(emptyConversion.coveredCount, 0)
-assert.strictEqual(emptyConversion.hasData, false)
-const emptyRings = model.buildRings(hero, emptyConversion, model.buildDailyGoal(hero, 30))
-assert.strictEqual(emptyRings.estScore, 0)
-assert.strictEqual(emptyRings.hasScore, false)
-assert.strictEqual(emptyRings.estCaps.show, false)
-const idleRings = model.buildRings(
-  model.buildHero({ ...hero, todayQuestions: 0, todayDurationSec: 0 }),
-  emptyConversion,
-  model.buildDailyGoal({ ...hero, todayQuestions: 0 }, 30),
-)
-assert.strictEqual(idleRings.todayCaps.show, false)
+assert.strictEqual(emptyConversion.hasScore, false)
+assert.strictEqual(emptyConversion.scorePct, 0)
+assert.strictEqual(emptyConversion.scoreCaption, '已练 0/4 科')
 
 const insights = model.buildInsights({
   weak_topic_ranking: {
@@ -173,14 +174,14 @@ for (const icon of [
   assert.ok(fs.existsSync(path.join(root, `assets/icons/dashboard/${icon}`)), `missing ${icon}`)
 }
 assert.ok(!/line-icon icon-chevron/.test(wxml), 'dashboard arrows must use the Lucide SVG assets')
-assert.ok(wxml.includes('class="a1-ring-cap"'), 'hero rings must render rounded arc caps')
+assert.ok(wxml.includes('class="score-scale"'))
+assert.ok(wxml.includes('class="score-marker"'))
+assert.ok(wxml.includes('{{a1.conversion.scoreCaption}}'))
 assert.ok(wxml.includes('class="a1-chip-trend"'), 'cause chips must render trend icons instead of text arrows')
 assert.ok(!wxml.includes('deltaText'))
 assert.ok(/\.deep-analysis-chevron\s*\{[^}]*transform:\s*rotate\(90deg\)/.test(wxss))
 assert.ok(wxss.includes('.a1-cause-chip.is-active .a1-chip-trend'))
-assert.ok(wxml.includes('data-topic="{{a1.weak.items[0].rawName}}"'), 'weak-topic navigation must keep the raw name')
 assert.ok(wxml.includes('data-topic="{{item.rawName}}"'), 'weak-topic rows must keep the raw name')
-assert.ok(wxml.includes("'已覆盖 ' + a1.rings.coverageText"))
-assert.ok(wxml.includes('已覆盖 {{a1.conversion.coveredCount}}/{{a1.conversion.totalCount}} 科 · 按考纲分值折算'))
+assert.ok(wxml.includes('已覆盖 {{a1.conversion.coveredCount}}/{{a1.conversion.totalCount}} 科'))
 
 console.log('dashboard 408 subject projection regression checks passed')

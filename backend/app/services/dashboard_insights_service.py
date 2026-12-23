@@ -29,6 +29,11 @@ from app.services import dashboard_balance_projection as balance
 from app.services import dashboard_quality_projection as quality
 from app.services import dashboard_speed_projection as speed
 from app.services import dashboard_topic_projection as topics
+from app.services.wrong_topic_scope import (
+    matches_knowledge_point,
+    unmastered_topic_counts,
+    visible_wrong_conditions,
+)
 
 
 async def _china_date_expr(db: AsyncSession, column):
@@ -101,7 +106,11 @@ async def compute_weak_topic_ranking(
 
     优先从 UserKnowledgeState 获取，数据不足时从 WrongQuestion 推导。
     """
-    # Try UserKnowledgeState first
+    # Practice history can outlive a removed wrong-book entry.
+    in_book = select(WrongQuestion.id).where(
+        *visible_wrong_conditions(user_id),
+        matches_knowledge_point(UserKnowledgeState.knowledge_point_id),
+    ).exists()
     rows = await db.execute(
         select(
             UserKnowledgeState.knowledge_point_id,
@@ -114,6 +123,7 @@ async def compute_weak_topic_ranking(
             UserKnowledgeState.wrong_count,
             UserKnowledgeState.recent_wrong_count,
             UserKnowledgeState.last_practiced_at,
+            in_book.label("in_book"),
         )
         .join(
             KnowledgePoint, UserKnowledgeState.knowledge_point_id == KnowledgePoint.id
@@ -137,43 +147,7 @@ async def compute_weak_topic_ranking(
             items_data, due_counts, lambda value: serialize_utc_datetime(value)
         )
 
-    # Fallback: derive from the immutable revision attached to each wrong row.
-    # Historical weak-topic attribution must not move when the mutable Question
-    # is later edited or remapped to different knowledge points.
-    kp_rows = await db.execute(
-        select(
-            func.coalesce(
-                SyllabusKnowledgePoint.name_snapshot, KnowledgePoint.name
-            ).label("frozen_name"),
-            func.count(WrongQuestion.id).label("wrong_count"),
-        )
-        .select_from(KnowledgePoint)
-        .join(
-            QuestionVersionKnowledgePoint,
-            QuestionVersionKnowledgePoint.knowledge_point_id == KnowledgePoint.id,
-        )
-        .outerjoin(
-            SyllabusKnowledgePoint,
-            SyllabusKnowledgePoint.id
-            == QuestionVersionKnowledgePoint.syllabus_knowledge_point_id,
-        )
-        .join(
-            WrongQuestion,
-            WrongQuestion.question_version_id
-            == QuestionVersionKnowledgePoint.question_version_id,
-        )
-        .where(
-            WrongQuestion.user_id == user_id,
-            WrongQuestion.is_active,
-            ~WrongQuestion.mastered,
-        )
-        .group_by(
-            KnowledgePoint.id,
-            func.coalesce(SyllabusKnowledgePoint.name_snapshot, KnowledgePoint.name),
-        )
-        .order_by(func.count(WrongQuestion.id).desc(), KnowledgePoint.id.asc())
-        .limit(limit)
-    )
+    kp_rows = await db.execute(unmastered_topic_counts(user_id, limit))
     return topics.fallback_weak_topics(kp_rows.all())
 
 

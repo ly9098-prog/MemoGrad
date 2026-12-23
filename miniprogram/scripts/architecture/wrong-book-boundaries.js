@@ -6,7 +6,7 @@ const ROOT = path.resolve(__dirname, '../../..')
 const ts = createRequire(path.join(ROOT, 'admin-frontend/package.json'))('typescript')
 const PAGE = 'miniprogram/subpackages/study/wrong-book/wrong-book.js'
 const DIRECTORY = 'miniprogram/subpackages/study/wrong-book/utils'
-const PAGE_CEILING = 491
+const PAGE_CEILING = 501
 const MODULES = ['wrong-book-value-view.js', 'wrong-book-item-view.js',
   'wrong-book-analysis-view.js', 'wrong-book-view-page-adapter.js', 'wrong-book-request-flow.js',
   'wrong-book-selection-flow.js', 'wrong-book-batch-flow.js', 'wrong-book-batch-undo.js',
@@ -14,7 +14,7 @@ const MODULES = ['wrong-book-value-view.js', 'wrong-book-item-view.js',
   'wrong-book-workflow-practice.js', 'wrong-book-ai-state.js', 'wrong-book-ai-persistence.js',
   'wrong-book-ai-request-flow.js', 'wrong-book-ai-interaction.js', 'wrong-book-filter-flow.js']
 const REQUEST_DELEGATES = {
-  "_beginFilterReload": "_beginFilterReload(patch) {\nreturn requestFlow._beginFilterReload(this, patch)\n}",
+  "_beginFilterReload": "_beginFilterReload(patch) {\nreturn requestFlow._beginFilterReload(this, patch, { searchFlow: filterFlow })\n}",
   "_loadPage": "async _loadPage() {\nreturn requestFlow._loadPage(this)\n}",
   "loadStats": "async loadStats() {\nreturn requestFlow.loadStats(this, { requestClient: api })\n}",
   "loadList": "async loadList(reset = false) {\nreturn requestFlow.loadList(this, reset, { requestClient: api })\n}",
@@ -61,8 +61,8 @@ const LIFECYCLE_DELEGATES = {
   "onLoad": "onLoad(options) {\nreturn lifecycle.onLoad(this, options, { settings: config, safeDecodeURIComponent })\n}",
   "onReady": "onReady() {\nreturn lifecycle.onReady(this)\n}",
   "onShow": "onShow() {\nreturn lifecycle.onShow(this)\n}",
-  "onHide": "onHide() {\nreturn lifecycle.onHide(this)\n}",
-  "onUnload": "onUnload() {\nreturn lifecycle.onUnload(this)\n}",
+  "onHide": "onHide() {\nreturn lifecycle.onHide(this, { searchFlow: filterFlow })\n}",
+  "onUnload": "onUnload() {\nreturn lifecycle.onUnload(this, { searchFlow: filterFlow })\n}",
   "_checkExportCapability": "async _checkExportCapability() {\nreturn navigationFlow._checkExportCapability(this, { settings: config, exportClient: exportApi })\n}",
   "goBack": "goBack() {\nreturn navigationFlow.goBack({ getPlatform: () => wx })\n}",
   "_navigateToDetail": "_navigateToDetail(id) {\nreturn navigationFlow._navigateToDetail(this, id, { getPlatform: () => wx, requestClient: api })\n}",
@@ -104,11 +104,16 @@ const AI_REQUEST_DELEGATES = {
   "onAiFeedback": "async onAiFeedback(e) {\nreturn aiInteraction.onAiFeedback(this, { requestClient: api, getPlatform: () => wx }, e)\n}"
 }
 const FILTER_DELEGATES = {
+  "onSearchInput": "onSearchInput(e) {\nreturn filterFlow.onSearchInput(this, e)\n}",
+  "onSearchConfirm": "onSearchConfirm(e) {\nreturn filterFlow.onSearchConfirm(this, e)\n}",
+  "clearSearch": "clearSearch() {\nreturn filterFlow.clearSearch(this)\n}",
+
   "_updateFilterCount": "_updateFilterCount() {\nreturn filterFlow._updateFilterCount(this)\n}",
   "_hasFilters": "_hasFilters() {\nreturn filterFlow._hasFilters(this)\n}",
   "_syncDateFilter": "_syncDateFilter() {\nreturn filterFlow._syncDateFilter(this, { requestClient: api, rangeHelper: dateFilter })\n}",
   "_filterParams": "_filterParams() {\nreturn filterFlow._filterParams(this)\n}",
   "toggleFilter": "toggleFilter() {\nreturn filterFlow.toggleFilter(this)\n}",
+  "applyFilters": "applyFilters() {\nreturn filterFlow.applyFilters(this)\n}",
   "selectSubject": "selectSubject(e) {\nreturn filterFlow.selectSubject(this, e)\n}",
   "selectErrorType": "selectErrorType(e) {\nreturn filterFlow.selectErrorType(this, e)\n}",
   "onDateFilterChange": "onDateFilterChange(e) {\nreturn filterFlow.onDateFilterChange(this, e)\n}",

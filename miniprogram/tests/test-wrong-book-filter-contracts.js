@@ -82,8 +82,38 @@ test('filter toggle synchronizes before readiness checks and does not await subj
     f.page._syncDateFilter = () => {}
     f.page.data.subjectsLoaded = loaded; f.page.data.subjectsLoading = loading
     f.page.toggleFilter()
-    assert.equal(f.calls.some(c => c[0] === 'subjects'), false)
+    assert.equal(f.calls.some(c => c[0] === 'subjects'), !loading)
   }
+})
+
+test('filter drafts cancel without changing the report scope and apply once for a combination', () => {
+  const { page } = fixture()
+  const reloads = []
+  page._syncDateFilter = () => {}
+  page._beginFilterReload = patch => { reloads.push(patch); Object.assign(page.data, patch) }
+  Object.assign(page.data, { selectedSubjectId: 4, selectedTopic: '分页', reportTopic: { pointId: 27 } })
+  page.toggleFilter()
+  page.resetFilters()
+  assert.equal(page.data.filterDraft.selectedTopic, '')
+  page.toggleFilter()
+  assert.equal(page.data.selectedTopic, '分页')
+  page.toggleFilter()
+  assert.equal(page.data.filterDraft.reportTopic.pointId, 27)
+  page.clearTopic()
+  page.selectSubject(event(12))
+  page.selectErrorType(event('careless'))
+  page.onDateFilterChange({ detail: { preset: 'custom', dateFrom: '2026-12-01', dateTo: '2026-12-07' } })
+  assert.equal(page.data.selectedSubjectId, 4)
+  assert.equal(reloads.length, 0)
+  page.applyFilters()
+  page.applyFilters()
+  assert.equal(reloads.length, 1)
+  assert.equal(page.data.showFilter, false)
+  assert.deepEqual(plain(page._filterParams()), { product_scope: 'exam408', subject_id: 12,
+    error_type: 'careless', date_from: '2026-12-01', date_to: '2026-12-07' })
+  page.toggleFilter()
+  page.applyFilters()
+  assert.equal(reloads.length, 1)
 })
 
 test('subject selection keeps nullish/empty handling and unvalidated Number conversion with current reload receiver', () => {
@@ -133,11 +163,11 @@ test('topic clear and reset preserve exact patches and reload error propagation'
   const f = fixture(), patches = []
   f.page._beginFilterReload = function (patch) { assert.equal(this, f.page); patches.push(patch); return 99 }
   assert.equal(f.page.clearTopic(), undefined)
-  assert.deepEqual(plain(patches[0]), { selectedTopic: '' })
+  assert.deepEqual(plain(patches[0]), { selectedTopic: '', reportTopic: null })
   assert.equal(f.page.resetFilters(), undefined)
   assert.deepEqual(plain(patches[1]), {
-    selectedSubjectId: null, selectedErrorType: '', selectedTopic: '', selectedDatePreset: '',
-    dateFrom: '', dateTo: '', filterCount: 0,
+    selectedSubjectId: null, selectedErrorType: '', selectedTopic: '', reportTopic: null, selectedDatePreset: '',
+    pendingDays: null, dateFrom: '', dateTo: '', filterCount: 0,
   })
   const error = Error('reload')
   f.page._beginFilterReload = () => { throw error }
