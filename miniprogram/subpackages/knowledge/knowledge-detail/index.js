@@ -1,6 +1,8 @@
 const api = require('../../../utils/api')
 const { knowledgePracticeSync } = require('../../../utils/storage')
 const STATUS_TEXT = require('../status-text')
+const RELATION_PREFETCH_LIMIT = 8
+const DETAIL_CACHE_LIMIT = 32
 const RELATION_META = {
 prerequisite: {
 label: '前置知识',
@@ -30,7 +32,6 @@ confidenceText: '--',
 accuracyText: '--',
 practiceDisabled: true,
 practiceLaunching: false,
-contentPhase: 'settled',
 relationSwitching: false,
 relationSwitchingId: 0,
 },
@@ -38,8 +39,8 @@ onLoad(options) {
 this._detailCache = Object.create(null)
 this._detailRequests = Object.create(null)
 this._switchToken = 0
-this._phaseTimer = null
-this._settleTimer = null
+this._prefetchToken = 0
+this._pageHidden = false
 this._returnRefreshTimer = null
 this._practiceLaunchFeedbackTimer = null
 this._practiceNavigationPending = false
@@ -51,6 +52,7 @@ return
 this.loadDetail()
 },
 onShow() {
+this._pageHidden = false
 this._practiceNavigationPending = false
 if (this._practiceLaunchFeedbackTimer) {
 clearTimeout(this._practiceLaunchFeedbackTimer)
@@ -58,39 +60,81 @@ this._practiceLaunchFeedbackTimer = null
 }
 if (this.data.practiceLaunching) this.setData({ practiceLaunching: false })
 if (!this._loadedOnce) return
+this._prefetchToken += 1
+this._loadToken = (this._loadToken || 0) + 1
+this._detailCache = Object.create(null)
+this._detailRequests = Object.create(null)
 clearTimeout(this._returnRefreshTimer)
 this._returnRefreshTimer = setTimeout(() => {
 this._returnRefreshTimer = null
 if (!this._unloaded) this.loadDetail(false, true)
 }, 240)
 },
+onHide() {
+this._pageHidden = true
+this._prefetchToken += 1
+this._switchToken += 1
+if (this.data.relationSwitching) this.setData({ relationSwitching: false, relationSwitchingId: 0 })
+},
 onUnload() {
 this._unloaded = true
 this._switchToken += 1
-if (this._phaseTimer) clearTimeout(this._phaseTimer)
-if (this._settleTimer) clearTimeout(this._settleTimer)
+this._prefetchToken += 1
 if (this._returnRefreshTimer) clearTimeout(this._returnRefreshTimer)
 if (this._practiceLaunchFeedbackTimer) clearTimeout(this._practiceLaunchFeedbackTimer)
 this._practiceLaunchFeedbackTimer = null
 this._practiceNavigationPending = false
 },
-_fetchDetail(id, force = false) {
+_fetchDetail(id, force = false, background = false) {
 const key = String(id)
-if (!force && this._detailCache[key]) return Promise.resolve(this._detailCache[key])
-if (!force && this._detailRequests[key]) return this._detailRequests[key]
-const request = api.get(`/knowledge-map/points/${id}`).then(
+const cache = this._detailCache
+const requests = this._detailRequests
+if (!force && cache[key]) return Promise.resolve(cache[key])
+if (!force && requests[key]) return requests[key]
+const request = api.get(`/knowledge-map/points/${id}`, undefined, { suppressNetworkToast: background }).then(
 detail => {
-this._detailCache[key] = detail
-delete this._detailRequests[key]
+// A forced refresh takes ownership from any older prefetch.
+if (requests[key] === request) {
+cache[key] = detail
+const keys = Object.keys(cache)
+if (keys.length > DETAIL_CACHE_LIMIT) {
+const evictionKey = keys.find(item => item !== key && Number(item) !== this.knowledgePointId)
+delete cache[evictionKey]
+}
+delete requests[key]
+}
 return detail
 },
 error => {
-delete this._detailRequests[key]
+if (requests[key] === request) delete requests[key]
 throw error
 }
 )
-this._detailRequests[key] = request
+requests[key] = request
 return request
+},
+_prefetchRelations(detail) {
+const token = this._prefetchToken = (this._prefetchToken || 0) + 1
+const candidates = detail.direct_children.concat(
+  detail.prerequisites, detail.next_nodes, detail.related_nodes, detail.ancestors.slice(-1),
+)
+const ids = [...new Set(candidates.map(item => Number(item.knowledge_point_id)))]
+  .filter(id => Number.isInteger(id) && id > 0 && id !== this.knowledgePointId && !this._detailCache[id])
+  .slice(0, RELATION_PREFETCH_LIMIT)
+this._prefetchQueue = ids
+this._prefetchQueueToken = token
+this._drainRelationPrefetch()
+},
+_drainRelationPrefetch() {
+if (this._unloaded || this._pageHidden || this._prefetchQueueToken !== this._prefetchToken) return
+while (this._prefetchQueue.length && (this._prefetchActive || 0) < 2) {
+const id = this._prefetchQueue.shift()
+this._prefetchActive = (this._prefetchActive || 0) + 1
+this._fetchDetail(id, false, true).catch(() => {}).finally(() => {
+this._prefetchActive -= 1
+this._drainRelationPrefetch()
+})
+}
 },
   _normalizeDetail(rawDetail) {
     var source = rawDetail || {}
@@ -194,11 +238,14 @@ loading: false,
 error: '',
 ...viewData,
 ...(extraData || {}),
+}, () => {
+if (!this._unloaded && Number(viewData.detail.knowledge_point_id) === this.knowledgePointId) this._prefetchRelations(viewData.detail)
 })
 },
 async loadDetail(showLoading = true, force = false) {
 const requestedId = this.knowledgePointId
-const isStale = () => this._unloaded || this.knowledgePointId !== requestedId
+const loadToken = this._loadToken = (this._loadToken || 0) + 1
+const isStale = () => this._unloaded || this.knowledgePointId !== requestedId || loadToken !== this._loadToken
 if (showLoading) this.setData({ loading: true, error: '' })
 try {
 const detail = await this._fetchDetail(requestedId, force)
@@ -254,51 +301,32 @@ wx.showToast({ title: '练习页打开失败，请重试', icon: 'none' })
 },
 prefetchRelation(event) {
 const id = Number(event.currentTarget.dataset.id)
-if (!id || id === this.knowledgePointId) return
-this._fetchDetail(id).catch(() => {})
+if (!id || id === this.knowledgePointId || this._unloaded || this._pageHidden) return
+this._fetchDetail(id, false, true).catch(() => {})
 },
 openRelation(event) {
 const id = Number(event.currentTarget.dataset.id)
-if (!id || id === this.knowledgePointId || this.data.relationSwitching) return
+if (!Number.isInteger(id) || id <= 0 || id === this.knowledgePointId || this.data.relationSwitching || this._unloaded || this._pageHidden) return
 const token = ++this._switchToken
-const startedAt = Date.now()
-if (this._phaseTimer) clearTimeout(this._phaseTimer)
-if (this._settleTimer) clearTimeout(this._settleTimer)
-this.setData({
-relationSwitching: true,
-relationSwitchingId: id,
-contentPhase: 'leaving',
-})
-wx.pageScrollTo({ scrollTop: 0, duration: 220 })
-this._fetchDetail(id).then(detail => {
-if (token !== this._switchToken) return
-const remaining = Math.max(0, 110 - (Date.now() - startedAt))
-this._phaseTimer = setTimeout(() => {
-if (token !== this._switchToken) return
+this._prefetchToken = (this._prefetchToken || 0) + 1
+const publish = detail => {
+if (this._unloaded || token !== this._switchToken) return
 this.knowledgePointId = id
 this._applyDetail(detail, {
-contentPhase: 'entering',
-relationSwitching: true,
-relationSwitchingId: id,
-})
-wx.nextTick(() => {
-this._settleTimer = setTimeout(() => {
-if (token !== this._switchToken) return
-this.setData({
-contentPhase: 'settled',
 relationSwitching: false,
 relationSwitchingId: 0,
 })
-}, 24)
-})
-}, remaining)
-}).catch(error => {
-if (token !== this._switchToken) return
-this.setData({
-contentPhase: 'settled',
-relationSwitching: false,
-relationSwitchingId: 0,
-})
+wx.pageScrollTo({ scrollTop: 0, duration: 0 })
+}
+const cached = this._detailCache[String(id)]
+if (cached) {
+publish(cached)
+return
+}
+this.setData({ relationSwitching: true, relationSwitchingId: id })
+this._fetchDetail(id).then(publish).catch(error => {
+if (this._unloaded || token !== this._switchToken) return
+this.setData({ relationSwitching: false, relationSwitchingId: 0 })
 wx.showToast({ title: api.getErrorMessage(error) || '知识点加载失败', icon: 'none' })
 })
 },
