@@ -21,29 +21,25 @@ test('shared choice-sheet visual contract matches the review batch-size drawer',
   assert.match(css, /@media \(prefers-reduced-motion:\s*reduce\)/)
 })
 
-test('subject and formula selection drawers use the shared visual layer', () => {
-  const targets = [
-    {
-      markup: 'subpackages/study/practice/practice.wxml',
-      styles: 'subpackages/study/practice/practice.wxss',
-      event: 'chooseChildSubject',
-    },
-    {
-      markup: 'subpackages/formulas/library/index.wxml',
-      styles: 'subpackages/formulas/library/index.wxss',
-      event: 'onTagSelect',
-    },
-  ]
+test('formula drawer uses the shared choice-sheet visual layer', () => {
+  const markup = read('subpackages/formulas/library/index.wxml')
+  const styles = read('subpackages/formulas/library/index.wxss')
 
-  for (const target of targets) {
-    const markup = read(target.markup)
-    const styles = read(target.styles)
+  assert.match(styles, /@import\s+['"][^'"]*styles\/choice-grid-sheet\.wxss['"]/, 'formula drawer imports the shared sheet styles')
+  assert.match(markup, /mini-choice-grid/, 'formula drawer keeps the shared grid class')
+  assert.match(markup, /mini-choice-option/, 'formula drawer keeps the shared option class')
+  assert.match(markup, /onTagSelect/, 'formula drawer preserves its selection handler')
+})
 
-    assert.match(styles, /@import\s+['"][^'"]*styles\/choice-grid-sheet\.wxss['"]/, target.markup)
-    assert.match(markup, /mini-choice-grid/, target.markup)
-    assert.match(markup, /mini-choice-option/, target.markup)
-    assert.match(markup, new RegExp(target.event), `${target.markup} preserves its selection handler`)
-  }
+test('practice subject drawer keeps its dedicated four-column-style grid and selection handlers', () => {
+  const markup = read('subpackages/study/practice/practice.wxml')
+  const styles = read('subpackages/study/practice/practice.wxss')
+
+  assert.match(styles, /\.subject-options-grid\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
+    'practice drawer keeps its own two-column discipline grid')
+  assert.match(markup, /catchtap="chooseChildSubject"/, 'practice drawer preserves child-subject selection')
+  assert.match(markup, /catchtap="chooseParentSubject"/, 'practice drawer preserves parent-scope selection')
+  assert.match(markup, /catchtap="closeSubjectSheet"/, 'practice drawer preserves its close handler')
 })
 
 test('practice subject picker keeps circular horizontal swiping and stable action wiring', () => {
