@@ -77,7 +77,8 @@
       </view>
 
       <view class="focus-actions">
-        <view class="primary-action" bindtap="startPrimaryTask" hover-class="primary-action-pressed">
+        <view wx:if="{{guestMode || _animDueReviewCount > 0 || (primaryTaskType !== 'review' && hubPrimaryTask.route !== 'review_today')}}"
+          class="primary-action" bindtap="startPrimaryTask" hover-class="primary-action-pressed">
           <text>{{primaryTaskAction}}</text>
           <view class="primary-action-arrow" aria-hidden="true"><view class="home-arrow-icon"></view></view>
         </view>
@@ -90,7 +91,7 @@
       </view>
 
       <view wx:if="{{!guestMode}}" class="focus-metrics">
-        <view class="metric-item">
+        <view wx:if="{{_animDueReviewCount > 0}}" class="metric-item" bindtap="goReview" aria-role="button" hover-class="card-pressed">
           <view class="metric-value reveal-metric _animDueReviewSegments {{_animDueReviewSegmentsPlaying ? 'number-reveal-playing' : ''}}" aria-label="到期复习 {{_animDueReviewCount}}">
             <block wx:for="{{_animDueReviewSegments}}" wx:key="key">
               <text class="reveal-digit reveal-digit-{{item.direction}}" style="animation-delay: {{item.delay}}ms;">{{item.text}}</text>
@@ -98,7 +99,7 @@
           </view>
           <text class="metric-label">到期复习</text>
         </view>
-        <view class="metric-divider"></view>
+        <view wx:if="{{_animDueReviewCount > 0}}" class="metric-divider"></view>
         <view class="metric-item">
           <view class="metric-value reveal-metric _animStreakSegments {{_animStreakSegmentsPlaying ? 'number-reveal-playing' : ''}}" aria-label="连续天数 {{_animStreakDays}}">
             <block wx:for="{{_animStreakSegments}}" wx:key="key">
@@ -129,10 +130,20 @@
       </view>
     </view>
 
-    <view class="route-stack hub-task-stack" wx:if="{{studyHubAvailable}}">
+    <view class="route-stack hub-task-stack">
+      <view wx:if="{{!guestMode && _animDueReviewCount > 0}}" class="route-card route-review" bindtap="goReview" hover-class="card-pressed" aria-role="button">
+        <view class="route-index"><image class="route-icon-image" src="/assets/icons/home-actions/refresh-cw.svg" mode="aspectFit" /></view>
+        <view class="route-copy">
+          <text class="route-title">今日复习</text>
+          <text class="route-desc">剩余 {{_animDueReviewCount}} 道</text>
+        </view>
+        <view class="route-arrow" aria-hidden="true"><view class="home-arrow-icon"></view></view>
+      </view>
+
       <view
         wx:for="{{hubTasks}}"
         wx:key="key"
+        wx:if="{{studyHubAvailable && item.route !== 'review_today'}}"
         class="route-card hub-task-card hub-task-{{item.taskType}} {{item.completedToday ? 'hub-task-completed' : ''}}"
         data-task-key="{{item.key}}"
         bindtap="openHubTask"
@@ -159,37 +170,6 @@
       </view>
 
       <!-- Exam paper is also a permanent Home tool and must remain visible with Smart Study Hub recommendations. -->
-      <view wx:if="{{!guestMode}}" class="route-card route-exam" bindtap="goExams" hover-class="card-pressed">
-        <view class="route-index"><image class="route-icon-image" src="/assets/icons/home-actions/list-checks.svg" mode="aspectFit" /></view>
-        <view class="route-copy">
-          <text class="route-title">选择题真题 / 模拟</text>
-        </view>
-        <view class="route-arrow" aria-hidden="true"><view class="home-arrow-icon"></view></view>
-      </view>
-      <view wx:else class="route-card route-exam is-locked" aria-disabled="true">
-        <view class="route-index"><image class="route-icon-image" src="/assets/icons/home-actions/list-checks.svg" mode="aspectFit" /></view>
-        <view class="route-copy"><text class="route-title">选择题真题 / 模拟</text></view>
-        <image class="ui-lock" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
-      </view>
-    </view>
-
-    <view class="route-stack" wx:else>
-      <view class="route-card route-review" bindtap="goReview" hover-class="card-pressed">
-        <view class="route-index"><image class="route-icon-image" src="/assets/icons/home-actions/refresh-cw.svg" mode="aspectFit" /></view>
-        <view class="route-copy">
-          <text class="route-title">今日复习</text>
-        </view>
-        <view class="route-arrow" aria-hidden="true"><view class="home-arrow-icon"></view></view>
-      </view>
-
-      <view class="route-card route-wrong" bindtap="goWrongBook" hover-class="card-pressed">
-        <view class="route-index"><image class="route-icon-image" src="/assets/icons/home-actions/wrong-book.svg" mode="aspectFit" /></view>
-        <view class="route-copy">
-          <text class="route-title">错题本</text>
-        </view>
-        <view class="route-arrow" aria-hidden="true"><view class="home-arrow-icon"></view></view>
-      </view>
-
       <view wx:if="{{!guestMode}}" class="route-card route-exam" bindtap="goExams" hover-class="card-pressed">
         <view class="route-index"><image class="route-icon-image" src="/assets/icons/home-actions/list-checks.svg" mode="aspectFit" /></view>
         <view class="route-copy">

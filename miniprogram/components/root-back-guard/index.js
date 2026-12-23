@@ -31,6 +31,7 @@ Component({
     show() {
       this._active = true
       this._handling = false
+      this._navigationPending = false
       this._syncGuard()
     },
     hide() {
@@ -41,7 +42,7 @@ Component({
 
   methods: {
     _syncGuard() {
-      if (this._outbound) return
+      if (this._outbound || this._navigationPending) return
       const pages = getCurrentPages()
       // Delegated guards hand the back gesture to the page, so they must also
       // protect pushed pages; the root-only default keeps _returnHome safe.
@@ -57,12 +58,24 @@ Component({
     navigateOut(callback) {
       if (typeof callback !== 'function' || this._outbound) return
       if (!this._alive || !this.data.visible) {
+        if (this._alive && this._handling) {
+          this._navigationPending = true
+          this._backRearmSeq = (this._backRearmSeq || 0) + 1
+        }
         callback()
         return
       }
       this._outbound = callback
       this._handling = true
+      this._navigationPending = true
       this.setData({ visible: false })
+    },
+
+    restoreGuard() {
+      if (!this._alive) return
+      this._navigationPending = false
+      this._handling = false
+      this._syncGuard()
     },
 
     onAfterLeave() {
@@ -76,11 +89,14 @@ Component({
       if (!this._alive || !this._active || !this.properties.enabled ||
         !this.data.visible || this._handling) return
       this._handling = true
+      const rearmSeq = (this._backRearmSeq = (this._backRearmSeq || 0) + 1)
       this.setData({ visible: false }, () => {
         if (!this._alive || !this._active) return
         if (this.properties.delegate) {
           this.triggerEvent('back')
           wx.nextTick(() => {
+            if (!this._alive || rearmSeq !== this._backRearmSeq ||
+              this._navigationPending) return
             this._handling = false
             this._syncGuard()
           })

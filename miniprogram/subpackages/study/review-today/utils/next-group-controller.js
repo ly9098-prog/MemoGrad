@@ -16,6 +16,7 @@ function createNextGroupController(options) {
         return { status: 'sync-failed' }
       }
 
+      if (!options.isPageAlive() || !options.isFlowCurrent(flowSeq)) return { status: 'dead' }
       const nextGroupIdx = options.getCurrentGroupIdx() + 1
       if (retryGroupController.enter(nextGroupIdx)) return { status: 'retry-group' }
 

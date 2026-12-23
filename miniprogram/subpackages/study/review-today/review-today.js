@@ -294,7 +294,10 @@ let menu = null
 try { menu = wx.getMenuButtonBoundingClientRect && wx.getMenuButtonBoundingClientRect() } catch (_) {}
 const menuTop = menu && menu.top ? Number(menu.top) : statusBar + 6
 const menuHeight = menu && menu.height ? Number(menu.height) : 32
-this.setData({ reviewNavigationHeight: statusBar + menuHeight + Math.max(4, menuTop - statusBar) * 2 })
+this.setData({
+  reviewNavigationHeight: statusBar + menuHeight + Math.max(4, menuTop - statusBar) * 2,
+  isRootPage: getCurrentPages().length === 1,
+})
 
 this._alive = true; this._guestMode = Boolean(options && String(options.guest) === '1')
 this._overviewRequestSeq = 0
@@ -317,10 +320,12 @@ onShow() {
 this._setDateStr()
 const phase = this.data.phase
 if (phase === 'group-result' && this._reviewResultPending) {
-this._reviewResultPending = false
-this._reviewSession.reportOpening = false
-this.nextGroup()
-return
+  this._reviewResultPending = false
+  this._reviewSession.reportOpening = false
+  const continueReview = this._continueFromReport
+  this._continueFromReport = false
+  if (continueReview) return this.nextGroup()
+  return this._returnToOverview()
 }
 if (phase === 'overview' || phase === 'empty') {
 this.loadTodayReviewOverview()
@@ -464,7 +469,13 @@ _getReviewRequestId(question) {
 return this._reviewSessionController().getRequestId(question)
 },
 async submitGroup() {
-await this._groupSubmitFlowController().submit()
+  if (this._submission) return
+  this._submission = this._groupSubmitFlowController().submit()
+  try {
+    await this._submission
+  } finally {
+    this._submission = null
+  }
 },
 
   _groupSubmitFlowController() {
@@ -523,7 +534,34 @@ buildNextRemoteBatchPageCapabilities(this, { api })
 goWrongBook() { wx.navigateTo({ url: `/subpackages/study/wrong-book/wrong-book${this._guestMode ? '?guest=1' : ''}` }) },
 goPractice() { wx.navigateTo({ url: `/subpackages/study/practice/practice${this._guestMode ? '?guest=1' : ''}` }) },
 onNavBack() {
-this._navBackController().onNavBack()
+  if (this.data.masterSubmitting || this._masterUndoInFlight) return
+  const hasPending = this.data.todayRemainingCount > 0
+  if (hasPending && this.data.phase === 'group-result') {
+    return this._returnToOverview()
+  }
+  const returnHome = this.data.todayCompletedCount > 0 && this.data.phase !== 'reviewing'
+  return this._navBackController().onNavBack(hasPending ? () => this._returnToOverview() : null, returnHome)
+},
+async _returnToOverview() {
+  if (!this._alive) return
+  if (this.data.phase === 'reviewing') this._persistReviewDraft()
+  this._autoStartPending = false
+  this._flowRequestSeq++
+  this.setData({ phase: 'loading', masterConfirmId: null, resultTransitioning: false })
+  if (this._submission) {
+    try {
+      await this._submission
+    } catch (error) {
+      console.warn('退出时复习提交未完成', error)
+    }
+    if (!this._alive) return
+  }
+  this._resetReviewTimer()
+  this._reviewSession.pendingReviewReport = null
+  this._reviewSession.todayTaskTotalCount = 0
+  this._reviewSession.completedBeforeSession = 0
+  this.setData({ groups: [], groupQuestions: [], currentQuestion: null, submittingGroup: false })
+  return this.loadTodayReviewOverview()
 },
 retryLoad() {
 this.loadTodayReviewOverview()

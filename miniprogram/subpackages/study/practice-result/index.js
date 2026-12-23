@@ -683,7 +683,29 @@ wx.showToast({ title: '暂时无法打开题目详情', icon: 'none' });
 });
 },
   handleBack() {
+    if (this.data.isReviewResult) return this._leaveReviewReport(false)
     return this._backNavigationController().back()
+  },
+  continueReview() {
+    return this._leaveReviewReport(true)
+  },
+  _restoreResultBackGuard() {
+    const guard = this.selectComponent && this.selectComponent('#resultBackGuard')
+    if (guard && typeof guard.restoreGuard === 'function') guard.restoreGuard()
+  },
+  _leaveReviewReport(startNextGroup) {
+    if (this._navigationLocked) return
+    const navigate = () => {
+      const navigation = this._backNavigationController()
+      if (!(this.data.reviewRemainingCount > 0)) return navigation.back('/pages/home/home')
+      const channel = this.getOpenerEventChannel && this.getOpenerEventChannel()
+      if (channel && typeof channel.emit === 'function') channel.emit('reviewReturn', startNextGroup)
+      const overview = '/subpackages/study/review-today/review-today'
+      navigation.back(startNextGroup ? overview + '?autostart=1' : overview)
+    }
+    const guard = this.selectComponent && this.selectComponent('#resultBackGuard')
+    if (guard) return guard.navigateOut(navigate)
+    navigate()
   },
   repeatGuestPractice() {
     return this._backNavigationController().repeatGuest()

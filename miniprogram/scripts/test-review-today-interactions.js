@@ -513,11 +513,13 @@ if (!capturedPageConfig) {
     assert.ok(remoteSrc.indexOf('batch_size: options.getBatchSize()') >= 0)
   })
 
-  t('returning from the shared group report continues exactly once', function () {
+  t('explicit continuation from the shared group report advances exactly once', function () {
     var advances = 0
     var page = {
       data: { phase: 'group-result', todayRemainingCount: 3 },
       _reviewResultPending: true,
+      _continueFromReport: true,
+      _reviewSession: { reportOpening: true },
       _setDateStr: function () {},
       nextGroup: function () { advances++ },
     }
@@ -525,6 +527,8 @@ if (!capturedPageConfig) {
     capturedPageConfig.onShow.call(page)
     assert.strictEqual(advances, 1)
     assert.strictEqual(page._reviewResultPending, false)
+    assert.strictEqual(page._continueFromReport, false)
+    assert.strictEqual(page._reviewSession.reportOpening, false)
     page._reviewResultPending = false
     capturedPageConfig.onShow.call(page)
     assert.strictEqual(advances, 1, 'failed result navigation must preserve the manual continuation')
