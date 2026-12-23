@@ -225,6 +225,38 @@ test('successful growth data keeps question statistics without using accuracy as
   })
 })
 
+test('compact home commits real counts while plan and profile are still pending', async () => {
+  await withHomePage(async ({ page }) => {
+    const profile = deferred()
+    const plan = deferred()
+    const calls = []
+    const storage = require('../utils/storage')
+    storage.set(storage.KEYS.USER, { id: 9 })
+    storage.set(storage.KEYS.TOKEN, 'fixture')
+    page._maybeResumeColdLaunch = () => {}
+    page._syncHomeUser = () => profile.promise
+    installRoutes(page, {
+      '/stats/dashboard': { overview: { consecutive_days: 17 }, growth: { level_title: 'Lv3 刷题达人' } },
+      '/study-hub/overview': HUB,
+      '/study-plan/overview': plan.promise,
+    }, calls)
+    const shown = page.onShow()
+    try {
+      await new Promise(resolve => setImmediate(resolve))
+      assert.equal(page.data._animGoalDone, 6)
+      assert.equal(page.data._animStreakDays, 17)
+      assert.equal(page.data.studyLevel, 'Lv3 刷题达人')
+      assert.ok(!calls.includes('/stats/growth'))
+    } finally {
+      profile.resolve()
+      plan.resolve(PLAN)
+      await shown
+      page.onUnload()
+    }
+    assert.equal(page.data.studyPlanConfigured, true)
+  })
+})
+
 test('growth snapshot builder forwards plan into the display projection', async () => {
   await withHomePage(async ({ page }) => {
     const snapshot = page.buildGrowthSnapshot({
@@ -558,9 +590,9 @@ test('review completion immediately refetches a stale home hub snapshot', async 
     assert.equal(hubCalls, 2)
     assert.equal(page.data._animDueReviewCount, 0)
     assert.deepEqual(statCalls, [
-      ['/stats/dashboard', { refresh: true }],
+      ['/stats/dashboard', { compact: true, refresh: true }],
       ['/stats/growth', { refresh: true }],
-      ['/stats/dashboard', { refresh: true }],
+      ['/stats/dashboard', { compact: true, refresh: true }],
       ['/stats/growth', { refresh: true }],
     ])
   })

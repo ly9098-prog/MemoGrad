@@ -4,7 +4,6 @@ const growthView = require('./growth-view')
 function buildGrowthSnapshot(options = {}) {
   const overview = options.overview || {}
   const hub = options.hub || null
-  const plan = options.plan || null
   const effectiveSubjectStats = Array.isArray(options.dashboardSubjectStats)
     ? options.dashboardSubjectStats
     : (Array.isArray(options.lastDashboardSubjectStats) ? options.lastDashboardSubjectStats : [])
@@ -24,7 +23,8 @@ function buildGrowthSnapshot(options = {}) {
     hub,
     dashboardSubjectStats: effectiveSubjectStats,
   })
-  const planDisplay = growthView.getStudyPlanDisplaySnapshot(plan)
+  // An omitted plan is still in flight. An explicit null resets its fields.
+  const planDisplay = options.plan === undefined ? {} : growthView.getStudyPlanDisplaySnapshot(options.plan)
   const strategySnapshot = growthView.getStrategyPrimaryTaskSnapshot({
     studyStrategy: options.studyStrategy,
     hub,
@@ -60,7 +60,7 @@ function buildGrowthSnapshot(options = {}) {
 }
 
 function getGrowthFallback(options = {}) {
-  const { snapshot } = buildGrowthSnapshot({ todayGoalTotal: options.todayGoalTotal })
+  const { snapshot } = buildGrowthSnapshot({ todayGoalTotal: options.todayGoalTotal, plan: null })
   return { ...snapshot, _animStreakSegments: [], _animDueReviewSegments: [] }
 }
 

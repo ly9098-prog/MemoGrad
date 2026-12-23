@@ -5,6 +5,7 @@ const growthAnimation = require('./growth-animation')
 const numberReveal = require('../../../utils/number-reveal')
 const growthClient = require('./growth-client')
 const growthSnapshot = require('./growth-snapshot')
+const { getStudyPlanDisplaySnapshot } = require('./growth-view')
 const auth = require('../../../utils/auth')
 const loginGate = require('../../../utils/login-gate')
 const { createLoginResume } = require('../../../utils/launch-resume')
@@ -125,25 +126,42 @@ const growthPageMethods = {
   async loadGrowthSnapshot(showSeq = this._showSeq, options = {}) {
     if (!this._alive || !this._visible) return
     const requestSeq = ++this._growthSeq
+    const session = storage.currentSessionGeneration()
+    const stale = () => this._isGrowthStale(requestSeq, showSeq) || session !== storage.currentSessionGeneration()
     this._clearAnimTimer()
     try {
-      let growthResponses = await this._fetchGrowthResponses(options.refreshAfterReview)
+      const showOverview = responses => {
+        if (!stale()) this._applyGrowthResponses(responses, requestSeq)
+      }
+      const showFirst = responses => {
+        if (options.refreshAfterReview && growthClient.needsReviewCompletionRetry(responses)) return
+        showOverview(responses)
+      }
+      let growthResponses = await this._fetchGrowthResponses(options.refreshAfterReview, showFirst)
+      if (stale()) return
       if (options.refreshAfterReview && growthClient.needsReviewCompletionRetry(growthResponses)) {
         await new Promise(resolve => setTimeout(resolve, 320))
-        if (this._isGrowthStale(requestSeq, showSeq)) return
-        growthResponses = await this._fetchGrowthResponses(options.refreshAfterReview)
+        if (stale()) return
+        growthResponses = await this._fetchGrowthResponses(true, showOverview)
+        if (stale()) return
       }
-      if (this._isGrowthStale(requestSeq, showSeq)) return
-      this._applyGrowthResponses(growthResponses, requestSeq)
+      const { dashboard, growth, plan } = growthResponses
+      const patch = getStudyPlanDisplaySnapshot(plan)
+      if (growth && !(dashboard && dashboard.growth)) {
+        patch.studyLevel = growth.level_title || 'Lv1 起步'
+        if (growth.daily_boost) patch.dailyBoostText = growth.daily_boost
+      }
+      if (Object.keys(patch).some(key => this.data[key] !== patch[key])) this.setData(patch)
     } catch (error) {
-      if (this._isGrowthStale(requestSeq, showSeq)) return
+      if (stale()) return
       console.error('加载成长数据失败', error)
     }
   },
 
-  _fetchGrowthResponses(refreshAfterReview = false) {
+  _fetchGrowthResponses(refreshAfterReview = false, onOverview) {
     return growthClient.fetchGrowthResponses(this._growthApi || api, {
       refresh: refreshAfterReview === true,
+      onOverview,
     })
   },
 
@@ -178,6 +196,12 @@ const growthPageMethods = {
       plan: responses.plan,
       dashboardSubjectStats,
     })
+    // Show the actual totals on first paint. Subsequent changes can count up.
+    if (!this._hasGrowthSnapshot) {
+      snapshot._animGoalDone = this._growthTargets.todayGoalDone
+      snapshot._animLevelProgress = this._growthTargets.levelProgress
+      snapshot._animStreakDays = this._growthTargets.streakDays
+    }
     this._hasGrowthSnapshot = true
     this.setData(snapshot, () => {
       if (this._alive && this._visible && requestSeq === this._growthSeq) {

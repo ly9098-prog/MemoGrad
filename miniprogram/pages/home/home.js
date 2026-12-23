@@ -105,11 +105,11 @@ Page({
     this._applyHomeBasePatch()
     if (this._authed) this._maybeResumeColdLaunch()
     if (!this._authed) return
-    const canContinue = await this._syncHomeUser(showSeq)
-    if (!canContinue) return
     const refreshAfterReview = this._takeReviewGrowthRefresh()
-    // 个人资料仅在用户主动点击首页头像入口时打开，不在首页自动弹出。
-    await this.loadGrowthSnapshot(showSeq, { refreshAfterReview })
+    await Promise.all([
+      this._syncHomeUser(showSeq),
+      this.loadGrowthSnapshot(showSeq, { refreshAfterReview }),
+    ])
   },
 
   _applyHomeBasePatch() {
@@ -139,23 +139,25 @@ Page({
   async _syncHomeUser(showSeq) {
     try {
       const syncedUser = await auth.syncCurrentUser()
-      if (!this._alive || !this._visible || showSeq !== this._showSeq) return false
-      if (syncedUser) {
+      if (!this._alive || !this._visible || showSeq !== this._showSeq) return
+      if (syncedUser && JSON.stringify(syncedUser) !== JSON.stringify(this.data.user)) {
         this.setData({
           user: syncedUser,
+          profileAvatarUrl: userAvatar(syncedUser),
           displayName: this.getDisplayName(syncedUser),
           userInitial: this.getUserInitial(syncedUser),
         })
       }
-      return true
     } catch (e) {
       // Profile/permission sync is helpful but must not block the home dashboard.
       // A transient /users/me failure should still allow growth data to load.
       console.error('同步用户权限失败', e)
-      if (!this._alive || !this._visible || showSeq !== this._showSeq) return false
+      if (!this._alive || !this._visible || showSeq !== this._showSeq) return
       this._authed = auth.isLoggedIn()
-      if (!this._authed) this._applyHomeBasePatch()
-      return this._authed
+      if (!this._authed) {
+        this._growthSeq++
+        this._applyHomeBasePatch()
+      }
     }
   },
 
