@@ -10,8 +10,6 @@ Page({
     loading: true,
     errorText: '',
     attemptId: 0,
-    statusBarHeightPx: 20,
-    navBarHeightPx: 44,
     navTotalHeightPx: 64,
     result: null,
     radarItems: [],
@@ -20,7 +18,6 @@ Page({
     topItems: [],
     weakCount: 0,
     wrongDetailCount: 0,
-    teacherActions: aiTeacher408.ACTIONS,
     teacherPrimaryActions: aiTeacher408.PRIMARY_ACTIONS,
     teacherMoreActions: aiTeacher408.MORE_ACTIONS,
     teacherActionsExpanded: false,
@@ -31,10 +28,6 @@ Page({
     teacherResult: null,
     teacherErrorText: '',
     teacherSheetVisible: false,
-    icons: {
-      sprout: '/subpackages/exam/result/assets/sprout.png',
-      radarGrid: '/subpackages/exam/result/assets/radar-grid.svg',
-    },
   },
 
   onLoad(options) {
@@ -88,14 +81,8 @@ Page({
       }
     } catch (_) {}
     return {
-      statusBarHeightPx: Math.round(statusBarHeight),
-      navBarHeightPx: Math.round(navBarHeight),
       navTotalHeightPx: Math.round(statusBarHeight + navBarHeight),
     }
-  },
-
-  measureNavigation() {
-    this.setData(this.getNavigationMetrics())
   },
 
   deferInitialLoad() {
@@ -183,7 +170,6 @@ Page({
     })
   },
 
-
   prefetchWrongDiagnosis(wqId) {
     const id = Number(wqId || 0)
     if (!id || Number(this._diagnosisIdByWrongId[id] || 0) > 0) return
@@ -237,8 +223,21 @@ Page({
     else wx.showToast({ title: '本次暂无可复盘题目', icon: 'none' })
   },
 
+  openQuestion(e) {
+    const index = Number(e.currentTarget.dataset.index)
+    const question = this.data.reviewQuestions[index]
+    if (!question) return
+    if (question.wrongId) return this.openWrongDetailById(question.wrongId)
+    if (this.data.teacherLoading) return wx.showToast({ title: '请等待当前讲解完成', icon: 'none' })
+    if (index !== this.data.reviewQuestionIndex) this._selectQuestion(index)
+    this.open408Teacher()
+  },
+
   selectTeacherQuestion(e) {
-    const index = Number(e.detail.value)
+    this._selectQuestion(Number(e.detail.value))
+  },
+
+  _selectQuestion(index) {
     const question = this.data.reviewQuestions[index]
     if (!question || this.data.teacherLoading) return
     this._firstQuestionId = question.questionId

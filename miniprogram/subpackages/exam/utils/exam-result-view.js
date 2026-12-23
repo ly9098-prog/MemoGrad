@@ -115,6 +115,12 @@ function sortAndSliceMetrics(stats) {
   return metrics.slice(0, RADAR_SIZE)
 }
 
+function answerCounts(summary) {
+  if (summary.answered_count == null) return {}
+  const answeredCount = clamp(summary.answered_count, 0, Number(summary.question_count || 0))
+  return { answeredCount, unansweredCount: Number(summary.question_count || 0) - answeredCount }
+}
+
 function fillSubjectBreakdown(metrics, usedNames, result, questions) {
   var subjectBreakdown = Array.isArray(result && result.subject_breakdown) ? result.subject_breakdown : []
   for (var index = 0; index < subjectBreakdown.length && metrics.length < RADAR_SIZE; index += 1) {
@@ -124,7 +130,15 @@ function fillSubjectBreakdown(metrics, usedNames, result, questions) {
     var matchingWrong = questions.find(function(question) {
       return normalizeName(question && question.subject_name, "") === name && question && question.status !== "correct" && firstWrongIdByQuestion(question)
     })
-    metrics.push({ name: name, questionCount: Number(subject.question_count || 0), correctCount: Number(subject.correct_count || 0), accuracyPct: percentNumber(subject.accuracy), wrongQuestionId: firstWrongIdByQuestion(matchingWrong), source: "subject" })
+    metrics.push({
+      name,
+      questionCount: Number(subject.question_count || 0),
+      correctCount: Number(subject.correct_count || 0),
+      ...answerCounts(subject),
+      accuracyPct: percentNumber(subject.accuracy),
+      wrongQuestionId: firstWrongIdByQuestion(matchingWrong),
+      source: 'subject',
+    })
     usedNames.add(name)
   }
 }
@@ -133,7 +147,16 @@ function fillOverallAndFallback(metrics, result) {
   var overallAccuracy = percentNumber(result && result.accuracy)
   if (metrics.length < RADAR_SIZE) {
     var questions = Array.isArray(result && result.questions) ? result.questions : []
-    metrics.push({ name: "综合表现", questionCount: Number(result && result.question_count || 0), correctCount: Number(result && result.correct_count || 0), accuracyPct: overallAccuracy, wrongQuestionId: firstWrongIdByQuestion(questions.find(function(q) { return q && q.status === "wrong" && firstWrongIdByQuestion(q) })), source: "overall" })
+    const firstWrong = questions.find(q => q && q.status === 'wrong' && firstWrongIdByQuestion(q))
+    metrics.push({
+      name: '综合表现',
+      questionCount: Number(result && result.question_count || 0),
+      correctCount: Number(result && result.correct_count || 0),
+      ...answerCounts(result || {}),
+      accuracyPct: overallAccuracy,
+      wrongQuestionId: firstWrongIdByQuestion(firstWrong),
+      source: 'overall',
+    })
   }
   while (metrics.length < RADAR_SIZE) {
     var index = metrics.length + 1
