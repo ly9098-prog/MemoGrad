@@ -52,4 +52,25 @@ function save(page) {
   storage.set(KEY + encodeURIComponent(page._setupPreferenceOwner), preferences)
 }
 
-module.exports = { initialize, restoreSubject, save }
+function reconcileSubjects(page) {
+  if (!page.data.subjectsLoaded) return
+  const tree = page.data.subjectTree || []
+  const available = page._flattenSelectableSubjects(tree)
+  const selected = available.find(item => Number(item.subject_id) === Number(page.data.selectedSubjectId))
+  if (!selected) {
+    page.initDefaultSubject(tree)
+    return
+  }
+  const recent = (page.data.recentSubjects || []).map(item =>
+    available.find(subject => Number(subject.subject_id) === Number(item.subject_id)),
+  ).filter(Boolean)
+  page.setData({
+    selectedSubjectName: selected.display_name,
+    selectedSubjectHasChildren: Boolean(selected.has_children),
+    expandedSubjectId: selected.parent_subject_id || selected.subject_id,
+    selectedMode: selected.has_children && page.data.selectedMode === 'sequential' ? 'random' : page.data.selectedMode,
+    recentSubjects: page._decorateRecentSubjects(recent),
+  }, () => page._updateComputedFields())
+}
+
+module.exports = { initialize, restoreSubject, save, reconcileSubjects }
