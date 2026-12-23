@@ -612,18 +612,29 @@ _walkIndexGroup(group, indexRows, forceOpenTree, dedicatedQuery) {
   })
   const root = group.nodes.find(node => Number(node.knowledge_point_id) === Number(group.rootId))
   if (!root) return
-  this._walkIndexNode(root, 0, 1, [], byParent, fullNodes, numbering, indexRows, forceOpenTree, dedicatedQuery)
+  // Count the complete paths once. Filtering changes the visible rows only.
+  const progressById = new Map()
+  for (const point of fullNodes) {
+    const established = isEstablishedNode(point)
+    const path = Array.isArray(point.pathIds) && point.pathIds.length ? point.pathIds : [point.knowledge_point_id]
+    for (const pathId of path) {
+      const id = Number(pathId)
+      const progress = progressById.get(id) || { total: 0, established: 0 }
+      progress.total += 1
+      if (established) progress.established += 1
+      progressById.set(id, progress)
+    }
+  }
+  this._walkIndexNode(root, 0, 1, [], byParent, progressById, numbering, indexRows, forceOpenTree, dedicatedQuery)
 },
 
-_walkIndexNode(node, siblingIndex, siblingCount, ancestorHasNext, byParent, fullNodes, numbering, indexRows, forceOpenTree, dedicatedQuery) {
+_walkIndexNode(node, siblingIndex, siblingCount, ancestorHasNext, byParent, progressById, numbering, indexRows, forceOpenTree, dedicatedQuery) {
   const id = Number(node.knowledge_point_id)
   const children = byParent.get(id) || []
   const indexExpandable = children.length > 0
   const indexForcedOpen = indexExpandable && forceOpenTree
   const indexExpanded = indexExpandable && (indexForcedOpen || this._expandedNodeIds.has(id))
-  const subtreeNodes = fullNodes.filter(candidate => Array.isArray(candidate.pathIds) && candidate.pathIds.some(pathId => Number(pathId) === id))
-  const subtreeTotal = Math.max(1, subtreeNodes.length || Number(node.descendantCount || 0) + 1)
-  const establishedCount = subtreeNodes.reduce((count, candidate) => count + (isEstablishedNode(candidate) ? 1 : 0), 0)
+  const { total: subtreeTotal, established: establishedCount } = progressById.get(id)
   const indexMetaText = this._buildIndexMetaText(node, children, establishedCount, subtreeTotal)
   const indexSelected = Number(this._selectedId) === id
   const indexActionText = this._buildIndexActionText(node, indexExpandable, indexForcedOpen, indexExpanded, indexSelected)
@@ -631,9 +642,9 @@ _walkIndexNode(node, siblingIndex, siblingCount, ancestorHasNext, byParent, full
   const visualDepth = Math.min(depth, 4)
   const indexHasNextSibling = siblingIndex + 1 < siblingCount
   const indexAncestorGuides = ancestorHasNext
-    .slice(1, visualDepth)
+    .slice(2, visualDepth)
     .reduce((guides, hasNext, ancestorIndex) => {
-      if (hasNext) guides.push({ left: INDEX_TREE_BASE_X + ancestorIndex * INDEX_TREE_STEP_X })
+      if (hasNext) guides.push({ left: INDEX_TREE_BASE_X + (ancestorIndex + 1) * INDEX_TREE_STEP_X })
       return guides
     }, [])
   indexRows.push({
@@ -645,6 +656,9 @@ _walkIndexNode(node, siblingIndex, siblingCount, ancestorHasNext, byParent, full
     indexSelected,
     indexHasNextSibling,
     indexMetaText,
+    indexSectionProgress: depth === 1 && node.hasChildren && !node.contextOnly
+      ? { establishedCount, subtreeTotal, percent: Math.round(100 * establishedCount / subtreeTotal) }
+      : null,
     indexChapterMeta: depth === 0 && node.hasChildren ? `${node.childCount} 节 · 已建立 ${establishedCount}/${subtreeTotal}` : '',
     indexActionText,
     indexNumber: numbering.has(id) ? numbering.get(id).text : '',
@@ -658,7 +672,7 @@ _walkIndexNode(node, siblingIndex, siblingCount, ancestorHasNext, byParent, full
   })
   if (indexExpanded) {
     const descendantAncestorFlags = ancestorHasNext.concat(indexHasNextSibling)
-    children.forEach((child, childIndex) => this._walkIndexNode(child, childIndex, children.length, descendantAncestorFlags, byParent, fullNodes, numbering, indexRows, forceOpenTree, dedicatedQuery))
+    children.forEach((child, childIndex) => this._walkIndexNode(child, childIndex, children.length, descendantAncestorFlags, byParent, progressById, numbering, indexRows, forceOpenTree, dedicatedQuery))
   }
 },
 

@@ -122,6 +122,26 @@ test('outline numbering survives search, status filtering and chapter scoping', 
   })
 })
 
+test('section progress counts the full subtree and hides on search paths and leaves', async () => {
+  await withPage('subject', async ({ page }) => {
+    prepareOutline(page)
+    const nodes = page._groups[0].nodes
+    nodes.find(node => node.knowledge_point_id === 14).status = 'insufficient'
+    nodes.find(node => node.knowledge_point_id === 17).status = 'no_data'
+    const row = (payload, id) => payload.indexNodes.find(item => item.knowledge_point_id === id)
+    const full = page._buildIndexPayload()
+    const expected = { establishedCount: 4, subtreeTotal: 6, percent: 67 }
+    assert.equal(row(full, 10).indexChapterMeta, '2 节 · 已建立 6/8')
+    assert.deepEqual(row(full, 12).indexSectionProgress, expected)
+    assert.equal(row(full, 11).indexSectionProgress, null)
+    const section = page._buildIndexPayload({ query: '应用', dedicatedQuery: '应用' })
+    assert.deepEqual(row(section, 12).indexSectionProgress, expected)
+    const leaf = page._buildIndexPayload({ query: '空表达式', dedicatedQuery: '空表达式' })
+    assert.equal(row(leaf, 12).indexSectionProgress, null)
+    assert.equal(row(leaf, 10).indexChapterMeta, row(full, 10).indexChapterMeta)
+  })
+})
+
 test('outline folding hides descendants and preserves the other chapter and deep paths', async () => {
   await withPage('subject', async ({ page }) => {
     prepareOutline(page)
