@@ -138,6 +138,7 @@ class ErrorDiagnosisStatsResponse(BaseModel):
     classified_count: int = 0
     confirmed_count: int = 0
     unknown_count: int = 0
+    pending_question_count: int = 0
     by_type: list[ErrorDiagnosisTypeStats] = []
     by_subject: list[ErrorDiagnosisSubjectStats] = []
     by_knowledge_point: list[ErrorDiagnosisKnowledgeStats] = []

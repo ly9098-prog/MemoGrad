@@ -24,7 +24,7 @@ function assertBalancedBlocks(css, label) {
   assert.strictEqual(depth, 0, `${label}: unclosed block`)
 }
 
-// 1) Dashboard: A1 report (双环 + 开放矩阵) replaces the old card-deck hero.
+// 1) Dashboard: goal, score and trends precede the subject and error breakdowns.
 const dashboardWxml = source('pages/dashboard/dashboard.wxml')
 const dashboardWxss = source('pages/dashboard/dashboard.wxss')
 const premiumNavWxss = source('components/premium-nav/premium-nav.wxss')
@@ -33,9 +33,12 @@ const dashboardCharts = source('pages/dashboard/dashboard.charts.js')
 assertBalancedBlocks(dashboardWxss, 'dashboard.wxss')
 assertBalancedBlocks(premiumNavWxss, 'premium-nav.wxss')
 assert.ok(dashboardWxml.includes('class="a1-hero"'))
-assert.ok(dashboardWxml.includes('a1-rings'))
-assert.ok(dashboardWxml.includes('错因 × 科目分布'))
-assert.ok(dashboardWxml.includes('薄弱考点 Top 3'))
+assert.ok(dashboardWxml.includes('score-scale'))
+assert.ok(dashboardWxml.includes('goal-track'))
+assert.ok(dashboardWxml.includes('学习趋势'))
+assert.ok(dashboardWxml.indexOf('学习趋势') < dashboardWxml.indexOf('408 科目折算分'))
+assert.ok(dashboardWxml.includes('错因分布'))
+assert.ok(dashboardWxml.includes("'薄弱考点' : '待加强科目'"))
 assert.ok(dashboardWxml.includes('408 科目折算分'))
 assert.ok(dashboardWxml.includes('选择题失分预算'))
 assert.ok(dashboardWxss.includes('.a1-hero'))
