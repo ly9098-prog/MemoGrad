@@ -1,5 +1,20 @@
 <wxs module="graphMotion" src="./graph-motion.wxs"></wxs>
 <page-meta page-style="{{themeSheetOpen ? 'overflow: hidden;' : ''}}" />
+<template name="theme-choice">
+  <button class="theme-choice {{selected ? 'theme-selected' : ''}}" data-key="{{groupKey}}"
+    bindtap="chooseThemeFromSheet" hover-class="theme-pressed" disabled="{{!!groupKey && !count}}"
+    aria-pressed="{{selected}}" aria-label="{{name}}，{{count}} 个知识点">
+    <view class="theme-number" aria-hidden="true">
+      <text wx:if="{{groupKey}}">{{number}}</text>
+      <image wx:else src="/assets/icons/mobile-controls/layers.svg" mode="aspectFit" />
+    </view>
+    <text class="theme-name">{{name}}</text>
+    <text class="theme-count">{{count}} 个知识点</text>
+    <view class="theme-mark" aria-hidden="true">
+      <image wx:if="{{selected}}" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" />
+    </view>
+  </button>
+</template>
 <view class="atlas-page {{pageEntered ? 'page-entered' : ''}}">
   <view class="atlas-loading" wx:if="{{loading}}">
     <view class="skeleton-line loading-search"></view>
@@ -321,68 +336,31 @@
       safe-area="{{false}}" bind:close="closeThemeSheet">
       <view class="theme-sheet motion-sheet-panel" catchtap="stopThemeSheetTap">
         <view class="theme-sheet-head">
-          <view class="theme-sheet-title-row">
-            <view class="theme-sheet-brand-icon" aria-hidden="true">
-              <image class="theme-icon-image theme-brand-image" src="/assets/icons/mobile-controls/layers.svg" mode="aspectFit" />
-            </view>
-            <text class="theme-sheet-title">选择主题</text>
-            <text class="theme-sheet-caption">{{themeGroupCount}} 个主题</text>
-          </view>
+          <text class="theme-sheet-title">选择主题</text>
+          <text class="theme-sheet-caption">共 {{themeGroupCount}} 个</text>
           <view class="theme-sheet-close" bindtap="closeThemeSheet" hover-class="atlas-pressed" aria-role="button" aria-label="关闭主题选择">
             <image class="clear-symbol" src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" />
           </view>
         </view>
         <view class="theme-sheet-search">
           <image class="search-symbol" src="/assets/icons/mobile-controls/search.svg" mode="aspectFit" aria-hidden="true" />
-          <input value="{{themeQuery}}" placeholder="搜索主题名称" placeholder-class="search-placeholder" bindinput="searchThemes"
-            confirm-type="search" cursor-spacing="18" aria-label="搜索主题名称" />
+          <input value="{{themeQuery}}" placeholder="搜索主题名称或编号" placeholder-class="search-placeholder" bindinput="searchThemes"
+            confirm-type="search" cursor-spacing="18" aria-label="搜索主题名称或编号" />
           <view class="theme-search-clear" wx:if="{{themeQuery}}" bindtap="clearThemeSearch" hover-class="atlas-pressed"
             aria-role="button" aria-label="清空主题搜索">
             <image class="clear-symbol" src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" />
           </view>
         </view>
         <scroll-view class="theme-sheet-scroll" scroll-y enhanced show-scrollbar="{{false}}">
-          <view class="theme-sheet-list">
-            <button class="theme-sheet-featured {{themeSheetPendingKey === '' || (themeSheetPendingKey === '__idle__' && !activeGroupKey) ? 'theme-sheet-active' : ''}}"
-              data-key="" bindtap="chooseThemeFromSheet" hover-class="atlas-pressed"
-              aria-pressed="{{themeSheetPendingKey === '' || (themeSheetPendingKey === '__idle__' && !activeGroupKey)}}">
-              <view class="theme-sheet-featured-icon" aria-hidden="true">
-                <image class="theme-icon-image" src="/assets/icons/mobile-controls/layers.svg" mode="aspectFit" />
-              </view>
-              <view class="theme-sheet-featured-copy">
-                <text class="theme-sheet-featured-name">全部主题</text>
-                <text class="theme-sheet-featured-note">查看当前筛选下全部知识点</text>
-              </view>
-              <text class="theme-sheet-chip-count">{{searchResultCount}}</text>
-              <image class="theme-sheet-item-arrow"
-                src="/assets/icons/mobile-controls/{{themeSheetPendingKey === '' || (themeSheetPendingKey === '__idle__' && !activeGroupKey) ? 'check' : 'chevron-right'}}.svg"
-                mode="aspectFit" aria-hidden="true" />
-            </button>
-            <view class="theme-sheet-rows" wx:if="{{themeSheetGroups.length}}">
-              <block wx:for="{{themeSheetGroups}}" wx:key="key">
-                <button class="theme-sheet-item {{themeSheetPendingKey === item.key || (themeSheetPendingKey === '__idle__' && activeGroupKey === item.key) ? 'theme-sheet-active' : ''}} {{!item.count ? 'theme-sheet-disabled' : ''}}"
-                  disabled="{{!item.count}}" data-key="{{item.key}}" bindtap="chooseThemeFromSheet"
-                  hover-class="atlas-pressed"
-                  aria-pressed="{{themeSheetPendingKey === item.key || (themeSheetPendingKey === '__idle__' && activeGroupKey === item.key)}}">
-                  <view class="theme-sheet-item-icon" aria-hidden="true">
-                    <image class="theme-icon-image" src="{{item.iconSrc}}" mode="aspectFit" />
-                  </view>
-                  <view class="theme-sheet-item-copy">
-                    <text class="theme-sheet-item-name">{{item.name}}</text>
-                    <text class="theme-sheet-item-note">主题 {{item.orderText}}</text>
-                  </view>
-                  <text class="theme-sheet-chip-count">{{item.count}}</text>
-                  <image class="theme-sheet-item-arrow"
-                    src="/assets/icons/mobile-controls/{{themeSheetPendingKey === item.key || (themeSheetPendingKey === '__idle__' && activeGroupKey === item.key) ? 'check' : 'chevron-right'}}.svg"
-                    mode="aspectFit" aria-hidden="true" />
-                </button>
-              </block>
-            </view>
-            <view class="theme-sheet-empty" wx:if="{{themeQuery && !themeSheetGroups.length}}">
-              <image class="theme-empty-icon" src="/assets/icons/mobile-controls/search.svg" mode="aspectFit" aria-hidden="true" />
-              <text>没有匹配的主题</text>
-              <text>换个关键词试试</text>
-            </view>
+          <template is="theme-choice" data="{{groupKey: '', name: '全部主题', count: searchResultCount,
+            selected: themeSheetPendingKey === '__idle__' ? !activeGroupKey : themeSheetPendingKey === ''}}" />
+          <block wx:for="{{themeSheetGroups}}" wx:key="key">
+            <template is="theme-choice" data="{{groupKey: item.key, number: item.orderText, name: item.name, count: item.count,
+              selected: themeSheetPendingKey === '__idle__' ? activeGroupKey === item.key : themeSheetPendingKey === item.key}}" />
+          </block>
+          <view class="theme-sheet-empty" wx:if="{{themeQuery && !themeSheetGroups.length}}">
+            <text>没有匹配的主题</text>
+            <button class="theme-reset" bindtap="clearThemeSearch" hover-class="atlas-pressed">清空搜索</button>
           </view>
         </scroll-view>
       </view>
