@@ -29,7 +29,7 @@
     <button class="state-action" bindtap="retry" hover-class="atlas-pressed">重新加载</button>
   </view>
   <block wx:elif="{{detail}}">
-    <view class="detail-content detail-content-{{contentPhase}} route-enter-opacity">
+    <view class="detail-content route-enter-opacity">
       <view class="detail-intro">
         <text class="knowledge-name" user-select>{{detail.name}}</text>
         <view class="subject-line" wx:if="{{detail.subject_name || parentPoint || syllabusVersion.effective_year}}">

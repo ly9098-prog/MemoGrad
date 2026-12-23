@@ -10,8 +10,6 @@
 .loading-path { width: 42%; height: 16px; margin-top: 12px; }
 .loading-summary { height: 120px; margin-top: 24px; }
 .loading-row { height: 36px; margin-top: 16px; }
-.detail-content { transition: opacity .16s ease-out; }
-.detail-content-leaving, .detail-content-entering { opacity: .72; pointer-events: none; }
 .detail-intro, .detail-section { padding: 0 2px; }
 .subject-line, .section-head, .mastery-facts, .chapter-facts, .record-stats,
 .fact, .answer, .practice-inner, .practice-count {
@@ -156,8 +154,4 @@
   .practice-count image { display: none; }
   .recent-answers { gap: 4px; }
   .answer { height: 26px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .detail-content { transition: none; }
-  .detail-content-entering, .detail-content-leaving { opacity: 1; }
 }
