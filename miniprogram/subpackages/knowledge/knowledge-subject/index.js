@@ -2,7 +2,8 @@ const api = require('../../../utils/api')
 const { knowledgePracticeSync } = require('../../../utils/storage')
 const { buildKnowledgeGroups, summarizeGroups } = require('./tree-groups')
 const { POINTS_PER_PAGE, GROUPS_PER_PAGE, buildScene, highlightScene, dotStyle, edgeStyle, fitCamera, cameraLimits, clampCamera, zoomCamera, cameraStyle, labelDisplay } = require('./graph-layout')
-const STATUS_TEXT = { no_data: '未开始', insufficient: '数据不足', weak: '薄弱', developing: '提升中', good: '良好', mastered: '已掌握' }
+const STATUS_TEXT = require('../status-text')
+const { IndexFoldMotion } = require('./index-fold-motion')
 const FILTERS = [
 { id: 'all', label: '全部' }, { id: 'weak', label: '需强化', statuses: ['weak', 'developing'] },
 { id: 'unseen', label: '待建立', statuses: ['no_data', 'insufficient'] },
@@ -25,8 +26,8 @@ const INDEX_SEARCH_RETENTION_EPSILON = 1
 const THEME_SHEET_SELECT_DELAY_MS = 96
 const THEME_SHEET_CLOSE_MS = 236
 const THEME_TRANSITION_MS = 180
-const SELECTION_SWITCH_OUT_MS = 82
-const SELECTION_SWITCH_IN_MS = 220
+const SELECTION_SWITCH_OUT_MS = 48
+const SELECTION_SWITCH_IN_MS = 160
 const RETURN_REFRESH_DELAY_MS = 260
 const VIEW_STATE_VERSION = 2
 const VIEW_STATE_MAX_AGE_MS = 30 * 60 * 1000
@@ -53,32 +54,8 @@ const aliases = Array.isArray(node && node.aliases) ? node.aliases : []
 const alias = aliases.find(value => textSearchMatch(value, rawQuery, compactQuery, tokens)) || ''
 return { matched: Boolean(alias), alias: String(alias || '') }
 }
-const THEME_ICON_ASSETS = {
-overview: '/assets/icons/mobile-controls/layers.svg',
-tree: '/assets/icons/knowledge-subject/tree.png',
-nodes: '/assets/icons/knowledge-subject/nodes.png',
-relation: '/assets/icons/knowledge-subject/relation.png',
-move: '/assets/icons/mobile-controls/expand.svg',
-chip: '/assets/icons/mobile-controls/cpu.svg',
-queue: '/assets/icons/mobile-controls/list-ordered.svg',
-layers: '/assets/icons/mobile-controls/layers.svg',
-code: '/assets/icons/mobile-controls/code-xml.svg',
-}
-const themeIconSrc = kind => THEME_ICON_ASSETS[kind] || THEME_ICON_ASSETS.nodes
 const branchStatusText = node => node && node.tone === 'weak' ? '需强化' : (node && node.tone === 'stable' ? '较稳定' : '待建立')
 const isEstablishedNode = node => Boolean(node && node.status && node.status !== 'no_data' && node.status !== 'insufficient')
-const themeIconKind = (group, index = 0) => {
-const text = `${group && group.name ? group.name : ''} ${group && group.key ? group.key : ''}`.toLowerCase()
-if (/b树|b-tree|btree|二叉|tree|树|avl/.test(text)) return 'tree'
-if (/catalan|图|graph|网络|拓扑|huffman/.test(text)) return 'nodes'
-if (/关系|共享|关联|relation|path|关键路径/.test(text)) return 'relation'
-if (/元素移动|移动|move|transfer|swap/.test(text)) return 'move'
-if (/内存|分配|memory|alloc|页|cache/.test(text)) return 'chip'
-if (/队列|queue|循环队列|广度/.test(text)) return 'queue'
-if (/入栈|出栈|栈|stack|序列|操作/.test(text)) return 'layers'
-if (/c语言|字符|标识符|code|string|kmp|search|查找|binary/.test(text)) return 'code'
-return ['nodes', 'tree', 'move', 'layers', 'code', 'relation', 'chip', 'queue'][index % 8]
-}
 const collectMatchedNodes = (group, config, query) => {
   const matchedIds = new Set()
   const matchedAliases = new Map()
@@ -110,16 +87,13 @@ const expandVisibleAncestors = (matchedIds, fullById) => {
 }
 
 const buildFilteredNodes = (group, visibleIds, matchedIds, matchedAliases) => {
-  let filteredNodes = group.nodes.reduce((result, node, nodeIndex) => {
+  let filteredNodes = group.nodes.reduce((result, node) => {
     const id = Number(node.knowledge_point_id)
     if (!visibleIds.has(id)) return result
-    const nodeIconKind = themeIconKind({ name: node.name, key: node.knowledge_point_id }, nodeIndex)
     result.push({
       ...node,
       groupKey: String(group.key),
       groupName: group.name,
-      iconKind: nodeIconKind,
-      iconSrc: themeIconSrc(nodeIconKind),
       matched: matchedIds.has(id),
       contextOnly: !matchedIds.has(id),
       matchedAlias: matchedAliases.get(id) || '',
@@ -136,9 +110,7 @@ const buildFilteredNodes = (group, visibleIds, matchedIds, matchedAliases) => {
   return filteredNodes
 }
 
-const buildFilteredKnowledgeGroup = (group, groupIndex, config, query) => {
-  const groupIconKind = themeIconKind(group, groupIndex)
-  const groupIconSrc = themeIconSrc(groupIconKind)
+const buildFilteredKnowledgeGroup = (group, config, query) => {
   const fullById = new Map(group.nodes.map(node => [Number(node.knowledge_point_id), node]))
   const { matchedIds, matchedAliases } = collectMatchedNodes(group, config, query)
   const forceOpenTree = Boolean(query) || config.id !== 'all'
@@ -146,8 +118,6 @@ const buildFilteredKnowledgeGroup = (group, groupIndex, config, query) => {
   const filteredNodes = buildFilteredNodes(group, visibleIds, matchedIds, matchedAliases)
   return {
     ...group,
-    iconKind: groupIconKind,
-    iconSrc: groupIconSrc,
     matchCount: matchedIds.size,
     nodes: filteredNodes,
     rootNode: filteredNodes.find(node => Number(node.knowledge_point_id) === Number(group.rootId)) || null,
@@ -156,7 +126,7 @@ const buildFilteredKnowledgeGroup = (group, groupIndex, config, query) => {
 
 const buildFilteredKnowledgeGroups = (groups, config, queryValue) => {
   const query = normalizeSearchText(queryValue)
-  return (Array.isArray(groups) ? groups : []).map((group, groupIndex) => buildFilteredKnowledgeGroup(group, groupIndex, config, query))
+  return (Array.isArray(groups) ? groups : []).map(group => buildFilteredKnowledgeGroup(group, config, query))
 }
 const formatThemeOrder = (group, index = 0) => {
 const value = group && group.number != null ? String(group.number) : String(index + 1)
@@ -167,7 +137,7 @@ const themeSearchMatch = (group, query) => {
 const rawQuery = normalizeSearchText(query)
 if (!rawQuery) return true
 const compactQuery = compactSearchText(rawQuery)
-const candidates = [group && group.name, group && group.number]
+const candidates = [group && group.name, group && group.number, group && group.orderText]
 return candidates.some((value) => {
 const raw = normalizeSearchText(value)
 if (!raw) return false
@@ -192,7 +162,6 @@ return percent(Math.abs(number) <= 1 ? number * 100 : number)
 Page({
 data: {
 loading: true, error: '', refreshError: '', subject: null, syllabusText: '',
-loadingMetrics: [1, 2, 3],
 stats: { total: 0, reliable: 0, weak: 0, coverage: 0 },
 chapterGraduation: summarizeGroups([]).summary,
 filters: FILTERS.map(item => ({ id: item.id, label: item.label, count: 0 })),
@@ -203,6 +172,8 @@ pageEntered: false, themeSwitching: false, themeSwitchPhase: '', selectionSwitch
 stageStyle: '', zoomText: '100%', zoomInDisabled: false, zoomOutDisabled: true, selectedPoint: null,
 graphLabelMode: 'overview', graphLabelSize: 32, graphLabelVisibility: {}, graphLabelLayouts: {},
 indexDetailRevealPhase: '', indexDetailRevealStyle: '',
+indexRenderNodes: null,
+indexMoreVisible: false, indexMoreStyle: '',
 indexNodes: [], indexCount: 0, indexDisplayCount: 0, hasMore: false, indexSearchOpen: false, indexSearchFocused: false,
 indexQuery: '', indexSearchDraft: '', indexSearchPending: false, indexSearchResultCount: 0, indexNavigatingId: 0,
 indexResultsTransitioning: false, indexResultsPhase: '', indexResultsHeightStyle: '', indexScrollRetentionStyle: '',
@@ -300,6 +271,8 @@ if (!this._unloaded && this._pageVisible !== false) this._refreshMapAfterPractic
 onPageScroll(event) { this._scrollTop = Number(event.scrollTop) || 0 },
 onHide() {
 this._pageVisible = false
+if (this.data.indexNavigatingId) this.setData({ indexNavigatingId: 0 })
+if (this._indexFoldMotion) this._indexFoldMotion.cancel(true)
 this._cancelGraphSettlements()
 if (this.data.themeSheetOpen || this.data.themeSheetClosing || this.data.themeSwitching) {
 this.setData({ themeSheetOpen: false, themeSheetClosing: false, themeSheetPendingKey: '__idle__', themeQuery: '', themeSwitching: false, themeSwitchPhase: '' })
@@ -327,9 +300,13 @@ clearTimeout(this._practiceLaunchFeedbackTimer)
 this._indexNavigateTimer = null
 this._practiceLaunchFeedbackTimer = null
 },
-onResize() { this.measureViewport(true) },
+onResize() {
+if (this._indexFoldMotion) this._indexFoldMotion.cancel(true)
+this.measureViewport(true)
+},
 onUnload() {
 this._pageVisible = false
+if (this._indexFoldMotion) this._indexFoldMotion.cancel()
 this._cancelGraphSettlements()
 this._cancelSelectionTransition(false)
 this._layoutCache = null
@@ -370,9 +347,6 @@ this._returnSyncRetryTimer = setTimeout(() => {
 this._returnSyncRetryTimer = null
 this._refreshMapAfterPractice(restoreState, attempt + 1)
 }, delays[attempt] || 1800)
-},
-onPullDownRefresh() {
-Promise.resolve(this.loadMap(false, { preserveViewState: this._captureViewState() })).then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh())
 },
 _captureViewState() {
 if (!Number.isInteger(this.subjectId) || this.subjectId <= 0) return null
@@ -447,10 +421,6 @@ this._camera = clampCamera(candidate, this._frame)
 }
 if (publish) this.setData({ ...this._viewStateDataPatch(state), ...this.cameraPayload(true) })
 },
-_restoreScrollPosition() {
-// Let the native page stack preserve scroll position. Manual pageScrollTo during
-// route creation/return can race the WebView lifecycle in DevTools.
-},
 async loadMap(showLoading = true, options = {}) {
   if (!Number.isInteger(this.subjectId) || this.subjectId <= 0) return
   const requestId = (this._requestId || 0) + 1
@@ -487,7 +457,6 @@ async loadMap(showLoading = true, options = {}) {
         ...(firstLoad && preserveViewState ? this._viewStateDataPatch(preserveViewState) : {}),
       }, () => this.applyView(firstLoad && !preserveViewState, () => {
         if (firstLoad) this.enterPage()
-        if (preserveViewState) this._restoreScrollPosition(preserveViewState)
         this._pendingInitialViewState = null
       }))
     })
@@ -644,18 +613,29 @@ _walkIndexGroup(group, indexRows, forceOpenTree, dedicatedQuery) {
   })
   const root = group.nodes.find(node => Number(node.knowledge_point_id) === Number(group.rootId))
   if (!root) return
-  this._walkIndexNode(root, 0, 1, [], byParent, fullNodes, numbering, indexRows, forceOpenTree, dedicatedQuery)
+  // Count the complete paths once. Filtering changes the visible rows only.
+  const progressById = new Map()
+  for (const point of fullNodes) {
+    const established = isEstablishedNode(point)
+    const path = Array.isArray(point.pathIds) && point.pathIds.length ? point.pathIds : [point.knowledge_point_id]
+    for (const pathId of path) {
+      const id = Number(pathId)
+      const progress = progressById.get(id) || { total: 0, established: 0 }
+      progress.total += 1
+      if (established) progress.established += 1
+      progressById.set(id, progress)
+    }
+  }
+  this._walkIndexNode(root, 0, 1, [], byParent, progressById, numbering, indexRows, forceOpenTree, dedicatedQuery)
 },
 
-_walkIndexNode(node, siblingIndex, siblingCount, ancestorHasNext, byParent, fullNodes, numbering, indexRows, forceOpenTree, dedicatedQuery) {
+_walkIndexNode(node, siblingIndex, siblingCount, ancestorHasNext, byParent, progressById, numbering, indexRows, forceOpenTree, dedicatedQuery) {
   const id = Number(node.knowledge_point_id)
   const children = byParent.get(id) || []
   const indexExpandable = children.length > 0
   const indexForcedOpen = indexExpandable && forceOpenTree
   const indexExpanded = indexExpandable && (indexForcedOpen || this._expandedNodeIds.has(id))
-  const subtreeNodes = fullNodes.filter(candidate => Array.isArray(candidate.pathIds) && candidate.pathIds.some(pathId => Number(pathId) === id))
-  const subtreeTotal = Math.max(1, subtreeNodes.length || Number(node.descendantCount || 0) + 1)
-  const establishedCount = subtreeNodes.reduce((count, candidate) => count + (isEstablishedNode(candidate) ? 1 : 0), 0)
+  const { total: subtreeTotal, established: establishedCount } = progressById.get(id)
   const indexMetaText = this._buildIndexMetaText(node, children, establishedCount, subtreeTotal)
   const indexSelected = Number(this._selectedId) === id
   const indexActionText = this._buildIndexActionText(node, indexExpandable, indexForcedOpen, indexExpanded, indexSelected)
@@ -663,9 +643,9 @@ _walkIndexNode(node, siblingIndex, siblingCount, ancestorHasNext, byParent, full
   const visualDepth = Math.min(depth, 4)
   const indexHasNextSibling = siblingIndex + 1 < siblingCount
   const indexAncestorGuides = ancestorHasNext
-    .slice(1, visualDepth)
+    .slice(2, visualDepth)
     .reduce((guides, hasNext, ancestorIndex) => {
-      if (hasNext) guides.push({ left: INDEX_TREE_BASE_X + ancestorIndex * INDEX_TREE_STEP_X })
+      if (hasNext) guides.push({ left: INDEX_TREE_BASE_X + (ancestorIndex + 1) * INDEX_TREE_STEP_X })
       return guides
     }, [])
   indexRows.push({
@@ -677,6 +657,9 @@ _walkIndexNode(node, siblingIndex, siblingCount, ancestorHasNext, byParent, full
     indexSelected,
     indexHasNextSibling,
     indexMetaText,
+    indexSectionProgress: depth === 1 && node.hasChildren && !node.contextOnly
+      ? { establishedCount, subtreeTotal, percent: Math.round(100 * establishedCount / subtreeTotal) }
+      : null,
     indexChapterMeta: depth === 0 && node.hasChildren ? `${node.childCount} 节 · 已建立 ${establishedCount}/${subtreeTotal}` : '',
     indexActionText,
     indexNumber: numbering.has(id) ? numbering.get(id).text : '',
@@ -690,7 +673,7 @@ _walkIndexNode(node, siblingIndex, siblingCount, ancestorHasNext, byParent, full
   })
   if (indexExpanded) {
     const descendantAncestorFlags = ancestorHasNext.concat(indexHasNextSibling)
-    children.forEach((child, childIndex) => this._walkIndexNode(child, childIndex, children.length, descendantAncestorFlags, byParent, fullNodes, numbering, indexRows, forceOpenTree, dedicatedQuery))
+    children.forEach((child, childIndex) => this._walkIndexNode(child, childIndex, children.length, descendantAncestorFlags, byParent, progressById, numbering, indexRows, forceOpenTree, dedicatedQuery))
   }
 },
 
@@ -732,7 +715,7 @@ _buildIndexResult(indexRows, limit, scopedGroups, availableGroups) {
     indexSearchResultCount: availableGroups.reduce((count, group) => count + Number(group.matchCount || 0), 0),
   }
 },
-_applyIndexViewOnly(callback, revealNewRows = false) {
+_applyIndexViewOnly(callback, revealNewRows = false, animateFold = false) {
 if (!this.data.subject) { if (typeof callback === 'function') callback(); return }
 const dedicatedQuery = normalizeSearchText(this.data.indexQuery)
 const effectiveQuery = dedicatedQuery || normalizeSearchText(this.data.query)
@@ -741,7 +724,13 @@ if (revealNewRows) {
 const previousIds = new Set((this.data.indexNodes || []).map(node => Number(node.knowledge_point_id)))
 payload.indexNodes.forEach(row => { row.indexEntering = previousIds.size > 0 && !previousIds.has(Number(row.knowledge_point_id)) })
 }
-this.setData(payload, () => { if (typeof callback === 'function') callback() })
+if (animateFold && typeof wx.createSelectorQuery === 'function') {
+if (!this._indexFoldMotion) this._indexFoldMotion = new IndexFoldMotion(this)
+this._indexFoldMotion.update(payload, callback)
+return
+}
+if (this._indexFoldMotion) this._indexFoldMotion.cancel()
+this.setData({ ...payload, indexRenderNodes: null, indexMoreVisible: false, indexMoreStyle: '' }, () => { if (typeof callback === 'function') callback() })
 },
 applyView(resetCamera = false, callback, dataChanges = {}) {
   if (!this.data.subject) return
@@ -825,15 +814,12 @@ _buildGroupChips() {
   const filteredByKey = new Map((this._filteredGroups || []).map(group => [String(group.key), group]))
   return (this._groups || []).map((group, index) => {
     const filteredGroup = filteredByKey.get(String(group.key))
-    const iconKind = themeIconKind(group, index)
     return {
       key: String(group.key),
       name: group.name,
       count: filteredGroup ? filteredGroup.matchCount : 0,
       number: group.number,
       orderText: formatThemeOrder(group, index),
-      iconKind,
-      iconSrc: themeIconSrc(iconKind),
       nodeCount: Number(group.nodeCount || group.nodes.length || 0),
       descendantCount: Number(group.descendantCount || 0),
       directChildCount: Number(group.directChildCount || 0),
@@ -874,8 +860,9 @@ _buildViewPayload(activeGroupKey, indexScopeGroupKey, groupChips, availableGroup
 },
 
 _commitView(payload, callback) {
+  if (this._indexFoldMotion) this._indexFoldMotion.cancel()
   this._cancelSelectionTransition(false)
-  this.setData({ ...payload, selectionSwitching: false, selectionSwitchPhase: '' }, () => {
+  this.setData({ ...payload, indexRenderNodes: null, indexMoreVisible: false, indexMoreStyle: '', selectionSwitching: false, selectionSwitchPhase: '' }, () => {
     const next = () => { if (!this._unloaded && this._pageVisible !== false) this.measureViewport(false) }
     if (wx.nextTick) wx.nextTick(next)
     else next()
@@ -1619,6 +1606,7 @@ const pointId = Number(id)
 if (!pointId || Number(this.data.indexNavigatingId)) return
 const dedicatedQuery = normalizeSearchText(this.data.indexQuery)
 const row = (Array.isArray(this.data.indexNodes) ? this.data.indexNodes : []).find(item => Number(item.knowledge_point_id) === pointId)
+if (this.data.indexRenderNodes && !row) return
 if (!dedicatedQuery && row && row.indexExpandable && !row.indexForcedOpen) {
 this.activateIndexNode(pointId)
 return
@@ -1748,7 +1736,7 @@ if (expanding) {
 const rowIndex = (this.data.indexNodes || []).findIndex(row => Number(row.knowledge_point_id) === Number(id))
 if (rowIndex >= 0) this._indexLimit = Math.max(this._indexLimit, rowIndex + 1 + Math.min(visibleChildren.length, INITIAL_INDEX_LIMIT))
 }
-this._applyIndexViewOnly(done, expanding)
+this._applyIndexViewOnly(done, expanding, true)
 return
 }
 if (node.hasChildren) {
@@ -1790,7 +1778,7 @@ if (options.syncIndexScope) nextData.indexScopeGroupKey = ''
 this.setData(nextData, () => this.applyView(true, finish))
 }
 },
-loadMore() { this._indexLimit = (this._indexLimit || INITIAL_INDEX_LIMIT) + INITIAL_INDEX_LIMIT; this._applyIndexViewOnly(null, true) },
+loadMore() { this._indexLimit = (this._indexLimit || INITIAL_INDEX_LIMIT) + INITIAL_INDEX_LIMIT; this._applyIndexViewOnly(null, true, true) },
 openPoint(event) {
 const id = Number(event.currentTarget.dataset.id)
 if (!id || this._detailNavigationPending || this._practiceNavigationPending) return
@@ -1854,7 +1842,6 @@ wx.showToast({ title: '练习页打开失败，请重试', icon: 'none' })
 })
 },
 retry() { return this.loadMap() },
-preventBackgroundScroll() {},
 onGraphBackgroundTap() {
 if (Date.now() < (this._suppressTapUntil || 0)) return
 const now = Date.now()

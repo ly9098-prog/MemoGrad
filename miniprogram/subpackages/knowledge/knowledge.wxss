@@ -1,0 +1,105 @@
+page {
+  min-height: 100%;
+  --paper: #FCFDFC;
+  --ink: #1A302C;
+  --secondary: #405651;
+  --muted: #556A64;
+  --rule: #DFE8E4;
+  --accent: #126953;
+  --mint: #E2F3EC;
+  --stable: #218465;
+  --weak: #C27630;
+  --unseen: #7C95A2;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.atlas-page, .detail-page {
+  box-sizing: border-box;
+  max-width: 680px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 12px 24rpx calc(32px + env(safe-area-inset-bottom));
+}
+
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: 1.4;
+}
+
+/* Match the native v2 selector so intrinsic controls can size to their labels. */
+button:not([size=mini]) {
+  width: auto;
+  margin: 0;
+}
+
+button:focus-visible, .atlas-node:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.atlas-pressed { opacity: .72; }
+
+input { caret-color: var(--accent); }
+
+.page-state {
+  display: flex;
+  min-height: 70vh;
+  padding: 40rpx;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 24rpx;
+  text-align: center;
+}
+.atlas-state-icon { display: block; width: 44px; height: 44px; }
+.state-title { font-size: 18px; font-weight: 600; }
+.state-note { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.page-state .state-action, .point-actions .point-practice, .practice-bar .practice-entry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #FFF;
+  font-size: 15px;
+  font-weight: 600;
+}
+.point-actions button[disabled], .practice-bar .practice-entry[disabled] {
+  background: #EDF2F0;
+  color: var(--muted);
+}
+
+.skeleton-line {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #EDF2EF;
+}
+.point-practice-spinner, .index-navigation-spinner, .chip-spinner, .practice-launch-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: loading-spin .8s linear infinite;
+}
+@keyframes loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .point-practice-spinner, .index-navigation-spinner, .chip-spinner, .practice-launch-spinner { animation: none; }
+}

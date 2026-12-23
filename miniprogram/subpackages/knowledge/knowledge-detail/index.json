@@ -1,7 +1,7 @@
 {
   "navigationBarTitleText": "知识点详情",
-  "navigationBarBackgroundColor": "#FBFDF9",
+  "navigationBarBackgroundColor": "#FCFDFC",
   "navigationBarTextStyle": "black",
-  "backgroundColor": "#F6FAF3",
+  "backgroundColor": "#FCFDFC",
   "backgroundTextStyle": "dark"
 }

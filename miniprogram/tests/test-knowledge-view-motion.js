@@ -21,12 +21,171 @@ test('120 pan frames update only the view transform and commit once on release',
   assert.equal(h.classes.has('graph-interacting'), false)
 })
 
+test('a node captures its own start and dispatches exactly one tap on release', () => {
+  const h = motionFixture(), node = h.model.nodes[1]
+  const event = h.event([h.touch(100, 100)], 'touchstart', node.id)
+  assert.equal(h.motion.start(event, h.owner), false)
+  assert.equal(h.state.gesture.nodeIndex, 1)
+  assert.equal(h.state.gesture.first.x, 100)
+  h.motion.end(h.event([], 'touchend'), h.owner)
+  h.motion.tap(event, h.owner)
+  assert.deepEqual(h.calls.map(call => call.name), ['onGraphNodeTap'])
+})
+
+test('node taps dispatch on release after finger jitter and consume the following native tap', () => {
+  for (const [dx, dy] of [[0, 0], [2, 1], [3, 2]]) {
+    const h = motionFixture()
+    const start = h.event([h.touch(100, 100)], 'touchstart', 'point:2')
+    h.motion.start(start, h.owner)
+    h.motion.move(h.event([h.touch(100 + dx, 100 + dy)]), h.owner)
+    assert.equal(h.calls.length, 0)
+    h.motion.end(h.event([], 'touchend'), h.owner)
+    assert.deepEqual(h.calls.map(call => call.name), ['onGraphNodeTap'])
+    assert.equal(h.calls[0].args.currentTarget.dataset.id, 2)
+    h.motion.tap(start, h.owner)
+    assert.equal(h.calls.length, 1)
+  }
+})
+
+test('a node drag stays a drag when the finger returns to its start position', () => {
+  const h = motionFixture()
+  const start = h.event([h.touch(100, 100)], 'touchstart', 'point:2')
+  h.motion.start(start, h.owner)
+  h.motion.move(h.event([h.touch(104, 102)]), h.owner)
+  h.motion.move(h.event([h.touch(100, 100)]), h.owner)
+  h.motion.end(h.event([], 'touchend'), h.owner)
+  h.motion.tap(start, h.owner)
+  assert.deepEqual(h.calls.map(call => call.name), ['commitGraphMotion'])
+})
+
+test('release coordinates reject a moved finger even if no touchmove was delivered', () => {
+  const h = motionFixture()
+  const start = h.event([h.touch(100, 100)], 'touchstart', 'point:2')
+  h.motion.start(start, h.owner)
+  h.motion.end({ ...h.event([], 'touchend'), changedTouches: [h.touch(112, 110)] }, h.owner)
+  h.motion.tap(start, h.owner)
+  assert.equal(h.calls.length, 0)
+})
+
+test('cancelling a stationary node gesture never dispatches a click or restarts remaining touches', () => {
+  const h = motionFixture()
+  const start = h.event([h.touch(100, 100)], 'touchstart', 'point:2')
+  h.motion.start(start, h.owner)
+  h.motion.end(h.event([h.touch(100, 100)], 'touchcancel'), h.owner)
+  h.motion.tap(start, h.owner)
+  assert.equal(h.calls.length, 0)
+  assert.equal(h.state.gesture, null)
+  assert.equal(h.classes.has('graph-interacting'), false)
+})
+
+test('adding and releasing a second finger cannot turn a pinch into a node click', () => {
+  const h = motionFixture()
+  const start = h.event([h.touch(100, 100)], 'touchstart', 'point:2')
+  h.motion.start(start, h.owner)
+  h.motion.start(h.event([h.touch(100, 100), h.touch(200, 100)], 'touchstart'), h.owner)
+  h.motion.end(h.event([h.touch(100, 100)], 'touchend'), h.owner)
+  h.motion.end(h.event([], 'touchend'), h.owner)
+  h.motion.tap(start, h.owner)
+  assert.equal(h.calls.some(call => call.name === 'onGraphNodeTap'), false)
+  assert.equal(h.state.gesture, null)
+})
+
+test('rapid consecutive node taps each dispatch once within the native tap suppression window', () => {
+  const h = motionFixture()
+  h.sync({ nodes: [...h.model.nodes, { id: 'point:3', cx: 450, cy: 300, r: 24 }] })
+  for (const id of [2, 3, 2]) {
+    const start = h.event([h.touch(100, 100)], 'touchstart', 'point:' + id)
+    start.currentTarget.dataset.id = id
+    h.motion.start(start, h.owner)
+    h.motion.end(h.event([], 'touchend'), h.owner)
+    h.motion.tap(start, h.owner)
+    h.advance(40)
+  }
+  assert.deepEqual(h.calls.map(call => call.args.currentTarget.dataset.id), [2, 3, 2])
+})
+
+test('a scene reset discards its pending node tap before the next background gesture', () => {
+  const h = motionFixture()
+  const start = h.event([h.touch(100, 100)], 'touchstart', 'point:2')
+  h.motion.start(start, h.owner)
+  h.sync({ revision: 2 })
+  h.motion.start(h.event([h.touch(100, 100)], 'touchstart'), h.owner)
+  h.motion.end(h.event([], 'touchend'), h.owner)
+  assert.equal(h.calls.some(call => call.name === 'onGraphNodeTap'), false)
+  assert.equal(h.state.gesture, null)
+})
+
+test('a preserving scene acknowledgement retains the current stationary node tap', () => {
+  const h = motionFixture()
+  const start = h.event([h.touch(100, 100)], 'touchstart', 'point:2')
+  h.motion.start(start, h.owner)
+  h.sync({ revision: 2, preserveMotion: true, gestureEpoch: 0 })
+  h.motion.end(h.event([], 'touchend'), h.owner)
+  assert.deepEqual(h.calls.map(call => call.name), ['onGraphNodeTap'])
+})
+
+test('removing a pressed node in a preserving scene update clears its click candidate', () => {
+  const h = motionFixture()
+  const start = h.event([h.touch(100, 100)], 'touchstart', 'point:2')
+  h.motion.start(start, h.owner)
+  h.sync({ revision: 2, preserveMotion: true, gestureEpoch: 0, nodes: [h.model.nodes[0]], edges: [] })
+  h.motion.start(h.event([h.touch(100, 100)], 'touchstart'), h.owner)
+  h.motion.end(h.event([], 'touchend'), h.owner)
+  assert.equal(h.state.gesture, null)
+  assert.equal(h.calls.some(call => call.name === 'onGraphNodeTap'), false)
+})
+
+test('release uses the final finger position and the next pan sends no stale node', () => {
+  const h = motionFixture()
+  const start = h.event([h.touch(100, 100)], 'touchstart', 'point:2')
+  assert.equal(h.motion.start(start, h.owner), false)
+  assert.equal(h.motion.move(h.event([h.touch(108, 120)]), h.owner), false)
+  h.motion.end({ ...h.event([], 'touchend'), changedTouches: [h.touch(112, 132)] }, h.owner)
+  assert.deepEqual(h.calls[0].args.node, { id: 'point:2', cx: 315, cy: 340 })
+  assert.equal(h.motion.start(h.event([h.touch(100, 100)], 'touchstart'), h.owner), false)
+  h.motion.move(h.event([h.touch(140, 100)]), h.owner)
+  h.motion.end(h.event([], 'touchcancel'), h.owner)
+  assert.equal(h.calls[1].args.node, null)
+})
+
+test('dragging past any edge keeps the node reachable at the current zoom', () => {
+  for (const scale of [0.4, 0.8, 1.6]) {
+    const h = motionFixture({ camera: { x: 160 - 300 * scale, y: 160 - 300 * scale, scale } })
+    const inset = Math.max(22, (24 + 7) * scale)
+    h.motion.start(h.event([h.touch(160, 160)], 'touchstart', 'point:2'), h.owner)
+    for (const [x, y] of [[-100, -100], [500, 600]]) {
+      h.motion.move(h.event([h.touch(x, y)]), h.owner)
+      const node = h.state.nodes[1]
+      const screenX = node.cx * scale + h.state.camera.x
+      const screenY = node.cy * scale + h.state.camera.y
+      assert.ok(screenX >= inset - 0.01 && screenX <= h.rect.width - inset + 0.01)
+      assert.ok(screenY >= inset - 0.01 && screenY <= h.rect.height - inset + 0.01)
+    }
+    h.motion.end(h.event([], 'touchend'), h.owner)
+    assert.deepEqual(h.calls.map(call => call.name), ['commitGraphMotion'])
+  }
+})
+
+test('a tap on the background after dragging is handled once even when touchstart cancels native tap', () => {
+  const h = motionFixture()
+  const start = h.event([h.touch(100, 100)], 'touchstart')
+  h.motion.start(start, h.owner)
+  h.motion.move(h.event([h.touch(150, 150)]), h.owner)
+  h.motion.end(h.event([], 'touchcancel'), h.owner)
+  for (let i = 0; i < 2; i++) {
+    h.motion.start(start, h.owner)
+    h.motion.end(h.event([], 'touchend'), h.owner)
+    h.motion.tap(start, h.owner)
+    h.advance(60)
+  }
+  assert.deepEqual(h.calls.map(call => call.name), ['commitGraphMotion', 'onGraphBackgroundTap', 'onGraphBackgroundTap'])
+})
+
 test('burst touch events share a view frame and the final node position retains finger offset', () => {
   const h = motionFixture(), initial = h.model.nodes[1], camera = h.model.camera
   const x = camera.x + initial.cx * camera.scale + 8
   const y = camera.y + initial.cy * camera.scale - 6
-  h.motion.nodeStart(h.event([h.touch(x, y)], 'touchstart', initial.id), h.owner)
-  h.motion.start(h.event([h.touch(x, y)], 'touchstart'), h.owner)
+  h.motion.start(h.event([h.touch(x, y)], 'touchstart', initial.id), h.owner)
   const prior = h.styles.length
   for (let index = 1; index <= 40; index++) h.motion.move(h.event([h.touch(x + index, y + index / 2)]), h.owner)
   assert.equal(h.frames.length, 1)
@@ -55,8 +214,7 @@ test('pinch matches authoritative zoom geometry and keeps screen labels and hit 
 
 test('changing finger count rebases the gesture without carrying node drag into pinch or pan', () => {
   const h = motionFixture()
-  h.motion.nodeStart(h.event([h.touch(100, 100)], 'touchstart', 'point:2'), h.owner)
-  h.motion.start(h.event([h.touch(100, 100)], 'touchstart'), h.owner)
+  h.motion.start(h.event([h.touch(100, 100)], 'touchstart', 'point:2'), h.owner)
   h.motion.move(h.event([h.touch(100, 100), h.touch(200, 100)]), h.owner)
   assert.equal(h.state.gesture.nodeIndex, -1)
   h.motion.move(h.event([h.touch(50, 100), h.touch(250, 100)]), h.owner)
@@ -71,7 +229,6 @@ test('changing finger count rebases the gesture without carrying node drag into 
 test('a tap stays clickable while movement suppresses the synthetic tap after release', () => {
   const h = motionFixture()
   const event = h.event([h.touch(100, 100)], 'touchstart', 'point:2')
-  h.motion.nodeStart(event, h.owner)
   h.motion.start(event, h.owner)
   h.motion.move(h.event([h.touch(101, 100)]), h.owner)
   h.motion.end(h.event([], 'touchend'), h.owner)
@@ -91,8 +248,7 @@ test('a tap stays clickable while movement suppresses the synthetic tap after re
 test('the core cannot be dragged and viewport measurement follows a scrolled page', () => {
   const h = motionFixture()
   h.rect.top = -240
-  h.motion.nodeStart(h.event([h.touch(130, 120)], 'touchstart', 'core'), h.owner)
-  h.motion.start(h.event([h.touch(130, 120)], 'touchstart'), h.owner)
+  h.motion.start(h.event([h.touch(130, 120)], 'touchstart', 'core'), h.owner)
   assert.equal(h.state.gesture.nodeIndex, -1)
   assert.equal(h.state.gesture.first.y, 120)
   h.motion.move(h.event([h.touch(160, 150)]), h.owner)
@@ -261,7 +417,6 @@ test('scene changes remap a newer node drag by id and stop it if its node disapp
     const x = h.state.camera.x + initial.cx * h.state.camera.scale
     const y = h.state.camera.y + initial.cy * h.state.camera.scale
     const start = h.event([h.touch(x, y)], 'touchstart', initial.id)
-    h.motion.nodeStart(start, h.owner)
     h.motion.start(start, h.owner)
     h.motion.move(h.event([h.touch(x + 20, y + 10)]), h.owner)
     const moved = JSON.parse(JSON.stringify(h.state.changedNode))
@@ -290,7 +445,6 @@ test('hiding or an acknowledged scene reset cancels old frames and releases the 
     for (let index = 0; h.frames.length && index < 20; index++) h.tick()
     assert.equal(h.calls.length, 0)
     assert.equal(h.state.gesture, null)
-    assert.equal(h.state.nodeIndex, -1)
     assert.equal(h.classes.has('graph-interacting'), false)
     if (!hidden) assert.match(h.stage.style.transform, /translate3d\(1px,2px,0\)/)
   }
@@ -298,8 +452,7 @@ test('hiding or an acknowledged scene reset cancels old frames and releases the 
 
 test('resetting a node drag clears higher-priority view styles using the new model geometry', () => {
   const h = motionFixture()
-  h.motion.nodeStart(h.event([h.touch(100, 100)], 'touchstart', 'point:2'), h.owner)
-  h.motion.start(h.event([h.touch(100, 100)], 'touchstart'), h.owner)
+  h.motion.start(h.event([h.touch(100, 100)], 'touchstart', 'point:2'), h.owner)
   h.motion.move(h.event([h.touch(130, 130)]), h.owner)
   h.tick()
   h.sync({ revision: 2, nodes: [{ id: 'core', cx: 400, cy: 460, r: 40 }, { id: 'point:3', cx: 250, cy: 230, r: 24 }] })
