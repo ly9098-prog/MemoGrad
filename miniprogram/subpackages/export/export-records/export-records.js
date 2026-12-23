@@ -191,6 +191,7 @@ Page({
     totalRecords: 0,
     hasMore: false,
     loading: false,
+    listError: false,
     highlightId: null,
     expandedActionId: null,
     previewingTaskId: null,
@@ -636,7 +637,7 @@ Page({
       this._loadPromiseReset = false
     }
     if (this.data.loading && !reset) return null
-    this.setData({ loading: true })
+    this.setData({ loading: true, listError: false })
     const requestId = ++this._listRequestId
     const page = reset ? 1 : this.data.page + 1
     const loadPromise = this._runListLoad(page, requestId, reset)
@@ -674,10 +675,8 @@ Page({
       if (err && err.code === 'AUTH_REQUIRED') {
         this._clearPrivateState()
       } else {
-        this.setData({ loading: false })
-      }
-      if (this._pageAlive) {
-        wx.showToast({ title: '加载失败', icon: 'none' })
+        this.setData({ loading: false, listError: true })
+        this._retryListReset = reset
       }
       return null
     }
@@ -700,6 +699,7 @@ Page({
       page: 1,
       hasMore: false,
       loading: false,
+      listError: false,
       previewingTaskId: null,
       expandedActionId: null,
     })
@@ -809,9 +809,13 @@ Page({
     return null
   },
 
+  onRetryList() {
+    return this._loadList(this._retryListReset)
+  },
+
   onLoadMore() {
     if (!this.data.exportAvailable) return
-    if (!this.data.hasMore || this.data.loading) return
+    if (!this.data.hasMore || this.data.loading || this.data.listError) return
     this._loadList(false)
   },
 
