@@ -1,0 +1,117 @@
+page {
+  min-height: 100%;
+  background: #F2F7F5;
+  color: #173D36;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.atlas-page, .detail-page {
+  box-sizing: border-box;
+  max-width: 680px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 16rpx 24rpx calc(48rpx + env(safe-area-inset-bottom));
+}
+
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: 1.4;
+}
+
+button:focus-visible, .atlas-node:focus-visible {
+  outline: 2px solid #39C59E;
+  outline-offset: -3px;
+}
+.atlas-pressed { opacity: .72; }
+
+.surface-card, .knowledge-index, .point-card {
+  margin-top: 24rpx;
+  background: white;
+  border-radius: 36rpx;
+  box-shadow: 0 6rpx 24rpx rgba(22, 68, 57, .045);
+}
+
+.graph-card, .detail-hero {
+  overflow: hidden;
+  border-radius: 40rpx;
+  color: #F4FFFB;
+  background: radial-gradient(ellipse at 28% 0, #16554E, transparent 70%), #092F30;
+  box-shadow: 0 12rpx 28rpx rgba(14, 62, 53, .14);
+}
+
+.page-state {
+  display: flex;
+  min-height: 70vh;
+  padding: 40rpx;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 24rpx;
+  text-align: center;
+}
+.atlas-state-icon { display: block; width: 44px; height: 44px; }
+.state-title { font-size: 18px; font-weight: 600; }
+.state-note { color: #526F68; font-size: 14px; overflow-wrap: anywhere; }
+.page-state .state-action, .point-actions .point-practice, .practice-bar .practice-entry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 14px;
+  background: #116856;
+  color: #FFF;
+  font-size: 15px;
+  font-weight: 600;
+}
+.point-actions button[disabled], .practice-bar .practice-entry[disabled] {
+  background: #EDF2F0;
+  color: #58726B;
+}
+
+.skeleton-line {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28rpx;
+  background: #E0ECE7;
+}
+.skeleton-line::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.6), transparent 80%);
+  animation: sweep 1.4s linear infinite;
+}
+@keyframes sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+.point-practice-spinner, .index-navigation-spinner, .chip-spinner, .practice-launch-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: loading-spin .8s linear infinite;
+}
+@keyframes loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .point-practice-spinner, .index-navigation-spinner, .chip-spinner, .practice-launch-spinner,
+  .skeleton-line::after { animation: none; }
+}

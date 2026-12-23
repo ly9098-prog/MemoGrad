@@ -1,42 +1,199 @@
-/* Compact atlas chrome; graph geometry and gestures stay in their existing owners. */
-.graph-card{border:0;border-radius:44rpx;background:#FFFFFF;box-shadow:0 12rpx 40rpx rgba(35,72,60,.06);}
-.graph-card .graph-card-head{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:66px;padding:8px 14px;box-sizing:border-box;}
-.graph-card .graph-brand,.graph-card .graph-back{display:flex;align-items:center;justify-content:center;width:34px;height:34px;min-width:34px;min-height:34px;margin:0!important;padding:0;border:0;border-radius:11px;background:#EAF4EE;}
-.graph-brand image{display:block;width:19px;height:19px;}
-.graph-card .graph-card-copy{min-width:0;min-height:0;gap:4px;}
-.graph-card .graph-card-title{height:auto;max-height:2.6em;color:#23483C;font-size:16px;font-weight:600;line-height:1.3;letter-spacing:0;}
-.graph-metrics{display:flex;flex-wrap:wrap;align-items:center;gap:4px;}
-.graph-metric{padding:1px 5px;border-radius:4px;background:#F2F7F4;color:#507568;font-size:11px;line-height:1.5;white-space:nowrap;font-variant-numeric:tabular-nums;}
-.graph-metric-points{background:#E8F3ED;color:#315D49;}
-.graph-card .graph-page-navigation{display:flex;align-items:center;gap:0;min-height:40px;padding:0;position:relative;border:0;border-radius:999px;background:transparent;}
-.graph-card .graph-page-navigation::before{position:absolute;inset:6px 0;border:1px solid #E0EBE5;border-radius:999px;background:#F4F8F5;content:"";pointer-events:none}
-.graph-card .graph-page-turn{position:relative;display:flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;min-width:36px;height:44px;min-height:44px;margin:0!important;padding:0;border:0;border-radius:999px;background:transparent;}
-.graph-page-turn image{display:block;width:16px;height:16px;}
-.graph-card .graph-page-turn[disabled]{opacity:.28;}
-.graph-card .graph-page-status{position:relative;min-width:34px;padding:0 2px;color:#315D49;font-size:12px;font-weight:500;line-height:1.5;letter-spacing:1px;}
-.graph-card .atlas-viewport.graph-canvas{height:560rpx;min-height:240px;border-top:1px solid #EDF3EF;}
-.graph-card .force-core .force-dot{background:#315D49;}
-.graph-card .force-group .force-dot{background:#759B83;}
-.graph-card .force-core .force-ring{display:none;}
-.graph-card .force-core .force-label{font-weight:600;}
-.graph-card .atlas-edge.force-edge{border-top-color:#CFDFD5;opacity:.8;}
-.graph-card .atlas-edge.force-edge.edge-active{border-top-color:#4C8265;opacity:1;}
-.graph-card .atlas-edge.force-edge.edge-dimmed{opacity:.22;}
-.graph-card .graph-toolbar{gap:10px;min-height:64px;padding:10px 16px;border-top:1px solid #EDF3EF;background:#FAFDFB;box-sizing:border-box;}
-.graph-card .graph-toolbar-copy{flex-direction:row;align-items:center;flex-wrap:wrap;column-gap:7px;row-gap:2px;}
-.graph-card .graph-toolbar .graph-zoom-text{color:#315D49;font-size:12px;font-weight:500;line-height:1.5;}
-.graph-toolbar-dot,.graph-card .graph-scope-hint{color:#507568;font-size:12px;line-height:1.5;white-space:nowrap;}
-.graph-card .graph-toolbar .graph-controls{gap:0;padding:0 2px;border:1px solid #DBE8DF;border-radius:999px;background:#FFFFFF;box-shadow:0 2px 4px rgba(35,72,60,.04);}
-.graph-card .graph-toolbar .graph-control{position:relative;width:36px;min-width:36px;height:40px;min-height:40px;border-radius:999px;}
-.graph-card .graph-control-icon{width:18px;height:18px;}
-.graph-card .graph-control-reset::before{position:absolute;top:12px;bottom:12px;left:0;width:1px;background:#E0EBE5;content:'';}
-.graph-card .graph-chrome-pressed{background:#E4F0E8!important;}
-.graph-card button:focus-visible{outline:2px solid #3A6F5B;outline-offset:-3px;}
-@media(max-width:360px){
-  .graph-card .graph-card-head{grid-template-columns:32px minmax(0,1fr) auto;gap:7px;padding-left:12px;padding-right:12px;}
-  .graph-card .graph-brand,.graph-card .graph-back{width:32px;height:34px;min-width:32px;}
-  .graph-card .graph-card-title{font-size:16px;}
-  .graph-card .graph-page-turn{width:32px;min-width:32px;flex-basis:32px;}
-  .graph-card .graph-page-status{min-width:30px;letter-spacing:0;}
-  .graph-card .graph-toolbar{gap:6px;padding-left:12px;padding-right:12px;}
+/* Only the stage moves. Header and zoom controls stay outside the touch surface. */
+.graph-card-head, .graph-toolbar, .graph-coverage, .graph-toolbar-copy,
+.graph-controls, .graph-page-navigation {
+  display: flex;
+  align-items: center;
+}
+.graph-card-head, .graph-toolbar {
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 16px;
+}
+.graph-card-head { min-height: 70px; padding-top: 6px; }
+.graph-card-copy { flex: 1; min-width: 0; }
+.graph-card .chapter-link {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  gap: 5px;
+}
+.chapter-copy { min-width: 0; }
+.chapter-link image { flex-shrink: 0; }
+.graph-card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-all;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+.graph-coverage { gap: 9px; font-size: 14px; }
+.coverage-value { color: #89F4CE; font-size: 21px; font-weight: 650; }
+.graph-metrics { display: block; color: #BFDBD2; font-size: 12px; }
+.graph-controls, .graph-page-navigation, .graph-card .graph-back {
+  border-radius: 999px;
+  background: rgba(228,255,247,.09);
+  box-shadow: inset 0 0 0 1px rgba(212,255,239,.12);
+}
+.graph-card .graph-page-turn, .graph-card .graph-control, .graph-card .graph-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.graph-page-status { min-width: 30px; text-align: center; font-size: 12px; }
+.graph-card image { width: 18px; height: 18px; filter: brightness(0) invert(1); }
+.graph-card button[disabled] { opacity: .34; background: transparent; }
+.graph-card .graph-chrome-pressed { background: rgba(204,255,228,.2); }
+
+.atlas-viewport {
+  position: relative;
+  overflow: hidden;
+  height: 560rpx;
+  min-height: 240px;
+  max-height: 480px;
+  touch-action: none;
+  background: radial-gradient(circle at center, rgba(36,153,126,.25), transparent 68%);
+}
+.atlas-viewport::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, rgba(189,252,228,.16) .8px, transparent 1px);
+  background-size: 18px 18px;
+  background-position: center;
+  pointer-events: none;
+}
+.atlas-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 800px;
+  height: 920px;
+  transform-origin: 0 0;
+  transition: transform .28s cubic-bezier(.2,.82,.24,1);
+}
+.atlas-edge {
+  position: absolute;
+  height: 3px;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #72DABB, rgba(177,241,218,.48));
+  pointer-events: none;
+}
+.edge-active { background: #95FFCF; box-shadow: 0 0 9px #47DDA7; }
+.edge-dimmed { opacity: .42; }
+.atlas-node {
+  position: absolute;
+  user-select: none;
+  border-radius: 50%;
+  transition: opacity .16s ease;
+}
+.force-hit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%,var(--graph-hit-size,44px));
+  height: max(100%,var(--graph-hit-size,44px));
+  transform: translate(-50%,-50%);
+  border-radius: 50%;
+}
+.force-dot {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 23%, #F6FFFF, #A8C9D6 58%, #688D9E);
+  box-shadow: 0 0 0 7px rgba(206,242,255,.12);
+}
+.tone-weak .force-dot {
+  background: radial-gradient(circle at 32% 23%, #FFF6DE, #FFBE7C 56%, #DE864D);
+  box-shadow: 0 0 0 7px rgba(255,192,126,.14);
+}
+.tone-stable .force-dot, .force-core .force-dot {
+  background: radial-gradient(circle at 32% 23%, #EAFFF7, #69EEBB 55%, #1EAF90);
+  box-shadow: 0 0 0 7px rgba(93,238,191,.14);
+}
+.force-group .force-dot::after {
+  content: '';
+  position: absolute;
+  inset: 31%;
+  border-radius: 50%;
+  background: #174B45;
+}
+.force-core .force-dot { box-shadow: 0 0 54px rgba(100,255,204,.75); }
+.core-orbit {
+  position: absolute;
+  inset: 29% -29%;
+  border-radius: 50%;
+  border: 4px solid #D6FFF1;
+  border-top-color: transparent;
+  transform: rotate(-26deg);
+}
+.force-ring {
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  border: 3px solid #F3FFF9;
+  pointer-events: none;
+}
+.force-core .force-ring { inset: -18px; border: 2px solid rgba(164,255,222,.3); }
+.node-dimmed .force-dot { opacity: .66; }
+.graph-node-pressed .force-dot { transform: scale(.88); }
+.force-label {
+  position: absolute;
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: inherit;
+  line-height: 1.4;
+  text-align: center;
+  text-shadow: 0 0 8px #092F30, 0 0 4px #092F30, 0 0 2px #092F30;
+  opacity: 0;
+  transition: opacity .16s ease;
+}
+.node-label-visible .force-label { opacity: 1; }
+.force-core .force-label, .node-selected .force-label { color: #ACFFDD; font-weight: 600; }
+.graph-interacting .atlas-stage, .graph-interacting .atlas-node, .graph-interacting .force-label { transition: none; }
+
+.graph-toolbar { min-height: 68px; padding-bottom: 4px; }
+.graph-toolbar-copy { flex-wrap: wrap; gap: 6px; font-size: 12px; color: #BFDBD2; }
+.graph-zoom-text { color: white; font-weight: 600; }
+.graph-control-reset { position: relative; }
+.graph-control-reset::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: 0;
+  width: 1px;
+  background: rgba(225,255,243,.2);
+}
+.atlas-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.atlas-empty .atlas-state-icon { width: 30px; height: 30px; }
+.atlas-empty-title { font-size: 16px; font-weight: 600; }
+.atlas-empty-note { font-size: 13px; color: #BFDBD2; }
+.atlas-empty .empty-reset {
+  margin-top: 8px;
+  padding: 0 18px;
+  height: 44px;
+  border-radius: 14px;
+  background: #AFF4D9;
+  color: #123E37;
+  font-size: 14px;
+}
+@media (max-width: 360px) {
+  .graph-card-head, .graph-toolbar { padding-left: 12px; padding-right: 12px; }
+  .graph-card .graph-page-turn { width: 36px; }
+  .graph-toolbar-copy { gap: 4px; }
 }

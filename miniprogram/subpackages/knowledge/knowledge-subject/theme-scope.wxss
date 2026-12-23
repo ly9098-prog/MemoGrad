@@ -1,30 +1,97 @@
-/* Theme choices share one list surface, with a stable syllabus order. */
-.theme-section.theme-scope{margin-top:24rpx;padding:8px 14px 14px;border:1px solid #DCE9E1;border-radius:24px;background:#F5FAF7;}
-.theme-scope .theme-section-head{min-height:44px;gap:12px;margin-bottom:4px;}
-.theme-scope .theme-section-title{gap:9px;color:#23483C;font-size:16px;font-weight:600;line-height:1.4;}
-.theme-scope .theme-rail{width:4px;height:19px;flex:0 0 4px;background:#3C9671;box-shadow:none;}
-.theme-scope .theme-more{min-width:84px!important;gap:1px;padding:0;border-radius:8px;color:#507568;font-size:12px;line-height:1.4;}
-.theme-scope .theme-more-arrow{width:14px;height:14px;flex-basis:14px;}
-.theme-options{overflow:hidden;border:1px solid #E1ECE5;border-radius:16px;background:#FFFFFF;}
-.theme-scope .theme-option{display:flex;align-items:center;gap:10px;width:100%!important;min-width:0;min-height:44px;box-sizing:border-box;margin:0!important;padding:11px 12px;border:0;border-radius:0;background:#FFFFFF;color:#23483C;font-family:inherit;font-size:14px;font-weight:400;line-height:1.5;text-align:left;transition:background-color 140ms ease-out;}
-.theme-option + .theme-option{border-top:1px solid #EAF1EC;}
-.theme-option::after{display:none;}
-.theme-option-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#C5D9CD;}
-.theme-option-name{min-width:0;flex:1;overflow-wrap:anywhere;}
-.theme-option-count{flex:0 0 auto;color:#507568;font-size:12px;line-height:1.5;white-space:nowrap;font-variant-numeric:tabular-nums;}
-.theme-option-radio{display:flex;width:18px;height:18px;flex:0 0 18px;align-items:center;justify-content:center;box-sizing:border-box;border:1px solid #CCE0D3;border-radius:50%;background:transparent;}
-.theme-option-radio image{display:block;width:12px;height:12px;filter:brightness(0) invert(1);}
-.theme-scope .theme-option-selected{background:#EBF5EF;}
-.theme-option-selected .theme-option-name{font-weight:600;}
-.theme-option-selected .theme-option-dot,.theme-option-selected .theme-option-radio{border-color:#315D49;background:#315D49;}
-.theme-scope .theme-option-pressed{background:#E3F0E8;}
-.theme-scope .theme-option[disabled]{background:#F8FBF9;color:#61796C;opacity:1;}
-.theme-option[disabled] .theme-option-count{color:#61796C;}
-.theme-option[disabled] .theme-option-dot{background:#D7E2DA;}
-.theme-option:focus-visible,.theme-scope .theme-more:focus-visible{position:relative;outline:2px solid #3A6F5B;outline-offset:-3px;}
-@media(max-width:360px){
-  .theme-section.theme-scope{padding-left:12px;padding-right:12px;}
-  .theme-scope .theme-option{gap:8px;padding-left:10px;padding-right:10px;}
-  .theme-option-count{font-size:11px;}
+.tool-row, .atlas-search, .atlas-tools .theme-more, .filter-grid, .filter-label,
+.theme-options, .theme-sheet-head, .theme-sheet-title-row, .theme-sheet-search {
+  display: flex;
+  align-items: center;
 }
-@media(prefers-reduced-motion:reduce){.theme-scope .theme-option{transition:none;}}
+.tool-row { gap: 10px; }
+.atlas-search, .atlas-tools .theme-more {
+  height: 46px;
+  border-radius: 15px;
+  border: 1px solid #DCE8E3;
+  background: white;
+  font-size: 14px;
+}
+.atlas-search { min-width: 0; flex: 1; padding-left: 14px; gap: 9px; }
+.search-focused { border-color: #38A68B; box-shadow: 0 0 0 3px #D7F0E7; }
+.atlas-tools .theme-more { gap: 6px; padding: 0 12px; font-weight: 500; }
+.theme-more image, .search-symbol { width: 18px; height: 18px; flex-shrink: 0; }
+.theme-more .theme-more-arrow { width: 14px; height: 14px; }
+.search-input, .theme-sheet-search input { min-width: 0; flex: 1; height: 44px; }
+.search-placeholder { color: #607970; }
+.search-clear, .theme-sheet-close, .theme-search-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+}
+.clear-symbol { width: 18px; height: 18px; }
+
+.filter-grid {
+  margin: 12px 0 6px;
+  padding: 4px;
+  background: white;
+  border-radius: 18px;
+  box-shadow: 0 2px 12px rgba(24,77,61,.04);
+}
+.filter-grid .atlas-filter {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 62px;
+  gap: 2px;
+  border-radius: 14px;
+  transition: background-color .15s, color .15s;
+}
+.filter-count { font-size: 21px; line-height: 1.2; font-weight: 650; }
+.filter-label { gap: 5px; color: #516E65; font-size: 12px; }
+.filter-dot, .status-key-dot { width: 7px; height: 7px; border-radius: 50%; }
+.filter-dot-unseen, .status-key-dot.tone-unseen { background: #8DA9B6; }
+.filter-dot-weak, .status-key-dot.tone-weak { background: #EE9A57; }
+.filter-dot-mastered, .status-key-dot.tone-stable { background: #32BF90; }
+.filter-grid .filter-active { color: white; background: #116856; }
+.filter-active .filter-label { color: inherit; }
+.filter-active .filter-dot-mastered { background: #89F4CE; }
+
+.theme-scope { width: 100%; margin-bottom: 6px; white-space: nowrap; }
+.theme-options { display: inline-flex; vertical-align: top; gap: 6px; }
+.theme-options .theme-option {
+  display: flex;
+  align-items: center;
+  position: relative;
+  flex: none;
+  height: 48px;
+  padding: 0 12px;
+  color: #49665D;
+  font-size: 13px;
+}
+.theme-option text { overflow: hidden; max-width: 11em; text-overflow: ellipsis; }
+.theme-options .theme-selected { color: #0A644F; font-weight: 600; }
+.theme-option::before {
+  content: '';
+  position: absolute;
+  inset: 7px 0;
+  border: 1px solid #DCE8E3;
+  border-radius: 999px;
+}
+.theme-selected::before { background: rgba(58,201,150,.1); border-color: #89C7B0; }
+.theme-options .theme-option[disabled] { opacity: .5; background: transparent; }
+
+.theme-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.theme-sheet-head { justify-content: space-between; }
+.theme-sheet-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.theme-empty-icon { width: 26px; height: 26px; margin-bottom: 8px; }
+@media (max-width: 350px) {
+  .atlas-tools .theme-more { padding: 0 9px; gap: 4px; }
+  .atlas-search { padding-left: 10px; gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .filter-grid .atlas-filter { transition: none; }
+}
