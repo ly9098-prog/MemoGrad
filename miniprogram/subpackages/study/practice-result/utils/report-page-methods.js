@@ -31,7 +31,7 @@ const methods = {
   },
   continueFromReport(page, { wx }) {
     if (page._guestMode) return page.repeatGuestPractice()
-    if (page.data.isReviewResult) return page.handleBack()
+    if (page.data.isReviewResult) return page.continueReview()
     if (page._navigationLocked) return
     page._navigationLocked = true
     const source = page._sessionPayload || {}

@@ -3,6 +3,10 @@ const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
 const { test } = require('node:test')
+const {
+  buildGroupSubmitFlowPageCapabilities,
+  buildGroupSubmitResultPageCapabilities,
+} = require('../subpackages/study/review-today/utils/review-submit-page-adapter')
 
 const root = path.resolve(__dirname, '..')
 const pagePath = path.join(root, 'subpackages/study/review-today/review-today.js')
@@ -97,11 +101,112 @@ test('next-group controller delegates sub-controllers to dedicated accessors', (
 })
 
 
-test('returning from the shared result exposes a retry after network failure and continues without grading again', async () => {
+function openGroupReport(page) {
+  const previous = global.wx.navigateTo
+  let events
+  global.wx.navigateTo = options => { events = options.events }
+  try {
+    buildGroupSubmitResultPageCapabilities(page, {}).openResultUrl('/report', true, assert.fail)
+    return events
+  } finally {
+    global.wx.navigateTo = previous
+  }
+}
+
+test('back from a group report refreshes the overview without starting another batch', async () => {
+  const page = createPage()
+  Object.assign(page.data, { phase: 'group-result', todayRemainingCount: 14, reviewBatchSize: 5 })
+  page._reviewSession.reportOpening = true
+  page._setDateStr = () => {}
+  page.loadTodayReviewOverview = () => page.calls.push('overview')
+  page.nextGroup = () => page.calls.push('next')
+  openGroupReport(page).reviewReturn(false)
+  await page.onShow()
+  assert.deepEqual(page.calls, ['overview'])
+  assert.equal(page.data.reviewBatchSize, 5)
+  assert.equal(page._reviewSession.reportOpening, false)
+  assert.equal(page._reviewResultPending, false)
+})
+
+test('back after a report reaches home even with duplicate review routes or a failed pop', async t => {
+  const previous = global.getCurrentPages
+  t.after(() => {
+    global.getCurrentPages = previous
+    delete global.wx.navigateBack
+    delete global.wx.reLaunch
+  })
+  for (const remaining of [0, 14]) {
+    const page = createPage()
+    page.route = 'subpackages/study/review-today/review-today'
+    Object.assign(page.data, { phase: 'group-result', todayCompletedCount: 5, todayRemainingCount: remaining })
+    const stack = [{ route: 'pages/home/home' }, page]
+    if (!remaining) stack.splice(1, 0, { route: page.route })
+    global.getCurrentPages = () => stack
+    global.wx.navigateBack = ({ delta, fail }) => {
+      page.calls.push(delta)
+      if (!remaining) fail()
+    }
+    global.wx.reLaunch = ({ url }) => page.calls.push(url)
+    page.selectComponent = () => null
+    page._setDateStr = () => {}
+    page.loadTodayReviewOverview = () => page.setData({ phase: remaining ? 'overview' : 'empty' })
+    openGroupReport(page).reviewReturn(false)
+    await page.onShow()
+    await page.onNavBack()
+    assert.deepEqual(page.calls, remaining ? [1] : [2, '/pages/home/home'])
+  }
+})
+
+test('back while the next group is loading cancels the transition to the quiz', async () => {
+  const page = createPage()
+  Object.assign(page.data, { phase: 'group-result', todayRemainingCount: 14 })
+  page.loadTodayReviewOverview = () => page.calls.push('overview')
+  const transition = page.nextGroup()
+  await page.onNavBack()
+  assert.equal((await transition).status, 'dead')
+  assert.equal(page.data.resultTransitioning, false)
+  assert.deepEqual(page.calls, ['clear-undo', 'sync-day', 'overview'])
+})
+
+test('confirmed back with pending work saves the draft before refreshing the same page', async () => {
+  const page = createPage()
+  Object.assign(page.data, { phase: 'reviewing', todayRemainingCount: 14, groupQuestions: [{}] })
+  page.selectComponent = () => ({ show: async () => true })
+  page._persistReviewDraft = () => page.calls.push(['save', page.data.phase])
+  page.loadTodayReviewOverview = () => page.calls.push('overview')
+  await page.onNavBack()
+  assert.deepEqual(page.calls, ['clear-undo', ['save', 'reviewing'], 'overview'])
+  assert.equal(page.data.groupQuestions.length, 0)
+  assert.equal(page._autoStartPending, false)
+})
+
+test('exiting during grading refreshes only after the server confirms the draft', async () => {
+  const page = createPage()
+  Object.assign(page.data, { phase: 'reviewing', todayRemainingCount: 14, submittingGroup: true })
+  page.selectComponent = () => ({ show: async () => true })
+  page._persistReviewDraft = () => page.calls.push('saved')
+  page._clearSubmittedReviewDraft = () => page.calls.push('confirmed')
+  page.loadTodayReviewOverview = () => page.calls.push('overview')
+  const flow = buildGroupSubmitFlowPageCapabilities(page, {})
+  let finish
+  page._groupSubmitFlowController = () => ({
+    submit: () => new Promise(resolve => { finish = resolve }).then(() => flow.applyResult({})),
+  })
+  const submitted = page.submitGroup()
+  const back = page.onNavBack()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(page.data.phase, 'loading')
+  finish()
+  await Promise.all([submitted, back])
+  assert.deepEqual(page.calls, ['clear-undo', 'saved', 'confirmed', 'overview'])
+  assert.equal(page._groupSubmitResult, undefined)
+})
+
+test('continuing from the shared result exposes a retry after network failure and continues without grading again', async () => {
   const page = createPage()
   page.data.phase = 'group-result'
   page.data.todayRemainingCount = 1
-  page._reviewResultPending = true
+  openGroupReport(page).reviewReturn(true)
   page._reviewSession.reportOpening = true
   page._setDateStr = () => {}
   let requests = 0
