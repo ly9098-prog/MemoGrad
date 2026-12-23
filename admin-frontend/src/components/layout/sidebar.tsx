@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { DASHBOARD_PATH } from "@/lib/home-route";
 import { ChevronRight, LogOut, Search } from "lucide-react";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { hasPermission } from "@/lib/permissions/permissions";
@@ -270,6 +271,9 @@ export function Sidebar({
                 <Link
                   key={route.href}
                   href={route.href}
+                  prefetch={pathname === DASHBOARD_PATH ? false : null}
+                  onMouseEnter={() => { if (pathname === DASHBOARD_PATH) router.prefetch(route.href); }}
+                  onFocus={() => { if (pathname === DASHBOARD_PATH) router.prefetch(route.href); }}
                   onClick={navigate}
                   aria-current={active ? "page" : undefined}
                   aria-label={route.label}
@@ -338,6 +342,9 @@ export function Sidebar({
                         <Link
                           key={route.href}
                           href={route.href}
+                          prefetch={pathname === DASHBOARD_PATH ? false : null}
+                          onMouseEnter={() => { if (pathname === DASHBOARD_PATH) router.prefetch(route.href); }}
+                          onFocus={() => { if (pathname === DASHBOARD_PATH) router.prefetch(route.href); }}
                           onClick={navigate}
                           aria-current={active ? "page" : undefined}
                           tabIndex={expanded ? undefined : -1}

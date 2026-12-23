@@ -33,52 +33,50 @@ def _normalize_daily_range(
 
 async def compute_dashboard_overview(db: AsyncSession) -> dict:
     today_start, tomorrow_start = _day_bounds(shanghai_today())
+    users = (
+        await db.execute(
+            select(
+                func.count(),
+                func.count().filter(
+                    (User.created_at >= today_start)
+                    & (User.created_at < tomorrow_start)
+                ),
+            ).select_from(User)
+        )
+    ).one()
+    questions = (
+        await db.execute(
+            select(
+                func.count(),
+                func.count().filter(Question.review_status == "pending"),
+            ).select_from(Question)
+        )
+    ).one()
+    imports = (
+        await db.execute(
+            select(
+                func.count(),
+                func.count().filter(QuestionImport.status == "pending"),
+            ).select_from(QuestionImport)
+        )
+    ).one()
+    critical = await db.scalar(
+        select(func.count())
+        .select_from(AuditLog)
+        .where(
+            AuditLog.severity == "critical",
+            AuditLog.created_at >= today_start,
+            AuditLog.created_at < tomorrow_start,
+        )
+    )
     return {
-        "users_total": int(
-            await db.scalar(select(func.count()).select_from(User)) or 0
-        ),
-        "users_new_today": int(
-            await db.scalar(
-                select(func.count())
-                .select_from(User)
-                .where(User.created_at >= today_start, User.created_at < tomorrow_start)
-            )
-            or 0
-        ),
-        "questions_total": int(
-            await db.scalar(select(func.count()).select_from(Question)) or 0
-        ),
-        "questions_pending_review": int(
-            await db.scalar(
-                select(func.count())
-                .select_from(Question)
-                .where(Question.review_status == "pending")
-            )
-            or 0
-        ),
-        "imports_total": int(
-            await db.scalar(select(func.count()).select_from(QuestionImport)) or 0
-        ),
-        "imports_pending": int(
-            await db.scalar(
-                select(func.count())
-                .select_from(QuestionImport)
-                .where(QuestionImport.status == "pending")
-            )
-            or 0
-        ),
-        "audit_critical_today": int(
-            await db.scalar(
-                select(func.count())
-                .select_from(AuditLog)
-                .where(
-                    AuditLog.severity == "critical",
-                    AuditLog.created_at >= today_start,
-                    AuditLog.created_at < tomorrow_start,
-                )
-            )
-            or 0
-        ),
+        "users_total": int(users[0]),
+        "users_new_today": int(users[1]),
+        "questions_total": int(questions[0]),
+        "questions_pending_review": int(questions[1]),
+        "imports_total": int(imports[0]),
+        "imports_pending": int(imports[1]),
+        "audit_critical_today": int(critical or 0),
         "cache": cache.get_stats(),
     }
 
@@ -203,6 +201,16 @@ async def _compute_dashboard_daily(
 
 
 async def get_dashboard_question_stats(db: AsyncSession) -> dict:
+    key = "admin:dashboard:question-stats:v1"
+    cached = await cache.get(key)
+    if cached is not None:
+        return cached
+    result = await _compute_dashboard_question_stats(db)
+    await cache.set(key, result, ttl=120)
+    return result
+
+
+async def _compute_dashboard_question_stats(db: AsyncSession) -> dict:
     async def grouped(column):
         result = await db.execute(
             select(column, func.count())

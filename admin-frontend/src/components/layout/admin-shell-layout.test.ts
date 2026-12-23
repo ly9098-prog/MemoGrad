@@ -4,7 +4,7 @@ import { ManagementPage } from "../admin/management-ui";
 
 const stylesheet = readFileSync(new URL("./navigation.module.css", import.meta.url), "utf8");
 const shell = readFileSync(new URL("./admin-shell.tsx", import.meta.url), "utf8");
-const dashboard = readFileSync(new URL("../../app/(admin)/dashboard/page.tsx", import.meta.url), "utf8");
+const dashboard = readFileSync(new URL("../../app/(admin)/dashboard/components/admin-dashboard.tsx", import.meta.url), "utf8");
 const workspace = stylesheet.match(/\.workspace\s*\{([^}]+)\}/)?.[1] ?? "";
 
 describe("admin workspace layout contract", () => {

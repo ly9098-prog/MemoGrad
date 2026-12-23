@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildHeatmapWeeks,
+  buildDashboardTrends,
   formatDurationLabel,
   formatPercent,
   greetingForHour,
@@ -69,4 +70,23 @@ describe("learner dashboard helpers", () => {
     const indices = labels.map((item) => item.index);
     expect(new Set(indices).size).toBe(indices.length);
   });
+});
+it("compares adjacent calendar periods with weighted accuracy and excludes future days", () => {
+  const points = [
+    { date: "2026-12-09", questions: 100, correct: 90, accuracy: .9 },
+    { date: "2026-12-10", questions: 4, correct: 2, accuracy: .5 },
+    { date: "2026-12-16", questions: 1, correct: 1, accuracy: 1 },
+    { date: "2026-12-17", questions: 10, correct: 4, accuracy: .4 },
+    { date: "2026-12-23", questions: 2, correct: 2, accuracy: 1 },
+    { date: "2026-12-24", questions: 100, correct: 100, accuracy: 1 },
+  ];
+  const result = buildDashboardTrends(points, 7, "2026-12-23");
+  expect(result.total_questions).toBe(12);
+  expect(result.avg_accuracy).toBe(.5);
+  expect(result.previous_total_questions).toBe(5);
+  expect(result.previous_avg_accuracy).toBe(.6);
+  expect(result.active_days).toBe(2);
+  const empty = buildDashboardTrends([], 30, "2026-12-23");
+  expect(empty.total_questions).toBe(0);
+  expect(empty.avg_accuracy).toBe(0);
 });

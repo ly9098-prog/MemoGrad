@@ -19,7 +19,7 @@ main:has(> .dashboard) {
   font-variant-numeric: tabular-nums;
 }
 
-.date, .welcome, .journal, .onboarding {
+.date, .welcome, .journal, .onboarding, .topline {
   --inset: max(4.5cqw, (100cqw - 1480px) / 2);
   padding-inline: var(--inset);
 }
@@ -304,4 +304,23 @@ main:has(> .dashboard) {
 
 @keyframes settle {
   from { opacity: 0; transform: translateY(6px); }
+}
+
+.topline {
+  position: absolute;
+  inset: clamp(24px, 2.5cqw, 48px) 0 auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.topline .date { position: static; height: auto; padding: 0; background: transparent; }
+@media (width < 1024px) {
+  .topline { position: sticky; top: 0; height: 64px; padding-left: 74px; background: #f3f9fa; }
+}
+@media (max-width: 360px) {
+  .topline { gap: 8px; }
+  .topline .date { font-size: 12px; letter-spacing: 0; gap: 8px; }
+  .topline .date svg, .topline .date span { display: none; }
 }

@@ -32,7 +32,7 @@ import {
   type PracticeSession,
 } from "@/lib/learner/practice";
 import type { PracticeQuestion } from "@/lib/api/learner-types";
-import { MiniProgram } from "./mini-program";
+import { MiniProgram } from "../ui/mini-program";
 import { PracticeQuestionInput } from "./practice-question-input";
 import {
   AnswerSheet,

@@ -1,4 +1,4 @@
-import type { TrendPoint } from "@/lib/api/learner-types";
+import type { DashboardTrendsV2, TrendPoint } from "@/lib/api/learner-types";
 
 export function greetingForHour(hour: number): string {
   if (hour >= 5 && hour < 11) return "早上好";
@@ -155,4 +155,22 @@ export function heatmapMonthLabels(weeks: HeatmapWeek[]): Array<{
     }
   });
   return labels;
+}
+/** Compare adjacent periods using the already-loaded annual series. */
+export function buildDashboardTrends(points: TrendPoint[], days: 7 | 30, today: string): DashboardTrendsV2 {
+  const end = Date.parse(today + "T00:00:00Z");
+  const key = (offset: number) => new Date(end - offset * 86_400_000).toISOString().slice(0, 10);
+  const currentStart = key(days - 1);
+  const previousStart = key(days * 2 - 1);
+  const current = points.filter((point) => point.date >= currentStart && point.date <= today);
+  const previous = points.filter((point) => point.date >= previousStart && point.date < currentStart);
+  const total = (rows: TrendPoint[]) => rows.reduce((sum, point) => sum + point.questions, 0);
+  const average = (rows: TrendPoint[]) => total(rows) ? rows.reduce((sum, point) => sum + point.correct, 0) / total(rows) : 0;
+  return {
+    days, points: current, previous_points: previous,
+    total_questions: total(current), previous_total_questions: total(previous),
+    active_days: current.filter((point) => point.questions > 0).length,
+    previous_active_days: previous.filter((point) => point.questions > 0).length,
+    avg_accuracy: average(current), previous_avg_accuracy: average(previous), summary: "",
+  };
 }

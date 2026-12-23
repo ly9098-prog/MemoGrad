@@ -7,7 +7,7 @@ from app.core.runtime_paths import API_V1_PREFIX
 from app.core.security import get_current_user
 from app.models.user import User
 from app.schemas.ai_diagnosis import AiDiagnosis, DiagnosisQuestion
-from app.schemas.dashboard_insights import DashboardInsightsResponse
+from app.schemas.dashboard_insights import DashboardInsightsResponse, WeakTopicRanking
 from app.schemas.dashboard_llm import (
     DashboardLlmAnalysisRequest,
     DashboardLlmAnalysisResponse,
@@ -264,3 +264,21 @@ async def get_dashboard_insights(
         include_topics=include_topics,
     )
     return DashboardInsightsResponse(**data)
+
+
+@router.get("/weak-topics", response_model=WeakTopicRanking)
+async def get_weak_topics(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Only load the weak-topic ranking consumed by the Web workbench."""
+    from app.services.dashboard_insights_service import compute_weak_topic_ranking
+
+    key = f"stats:insights:{current_user.id}:weak-topics"
+    cached = await cache.get(key)
+    if cached is not None:
+        return cached
+    data = await compute_weak_topic_ranking(db, current_user.id)
+    result = WeakTopicRanking.model_validate(data or {"data_available": False})
+    await cache.set(key, result.model_dump(), ttl=120)
+    return result

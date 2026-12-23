@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from app.schemas.admin_dashboard import AdminDashboardDailyPoint
 from app.services.admin_dashboard_service import (
     _compute_dashboard_daily,
+    compute_dashboard_overview,
     get_dashboard_question_stats,
 )
 
@@ -73,3 +74,83 @@ async def test_question_stats_returns_subject_names():
         {"name": "2", "count": 6},
         {"name": "1", "count": 4},
     ]
+
+@pytest.mark.asyncio
+async def test_overview_combines_each_table_count_and_preserves_day_boundaries():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    from sqlalchemy import event
+
+    from app.core.time_utils import shanghai_date_utc_range, shanghai_today
+
+    start, end = shanghai_date_utc_range(shanghai_today())
+    try:
+        async with AsyncSession(engine) as db:
+            for sql in (
+                "CREATE TABLE users (created_at DATETIME)",
+                "CREATE TABLE questions (review_status TEXT)",
+                "CREATE TABLE question_imports (status TEXT)",
+                "CREATE TABLE audit_logs (severity TEXT, created_at DATETIME)",
+            ):
+                await db.execute(text(sql))
+            await db.execute(
+                text("INSERT INTO users VALUES (:start), (:end)"),
+                {"start": start, "end": end},
+            )
+            await db.execute(
+                text("INSERT INTO questions VALUES ('pending'), ('published'), (NULL)")
+            )
+            await db.execute(
+                text("INSERT INTO question_imports VALUES ('pending'), ('approved')")
+            )
+            await db.execute(
+                text(
+                    "INSERT INTO audit_logs VALUES ('critical', :start), ('critical', :end), ('normal', :start)"
+                ),
+                {"start": start, "end": end},
+            )
+            statements = []
+            event.listen(
+                engine.sync_engine,
+                "before_cursor_execute",
+                lambda conn, cursor, statement, params, context, many: (
+                    statements.append(statement)
+                ),
+            )
+            result = await compute_dashboard_overview(db)
+            assert len(statements) == 4
+            assert {key: value for key, value in result.items() if key != "cache"} == {
+                "users_total": 2,
+                "users_new_today": 1,
+                "questions_total": 3,
+                "questions_pending_review": 1,
+                "imports_total": 2,
+                "imports_pending": 1,
+                "audit_critical_today": 1,
+            }
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_question_stats_cache_avoids_repeating_grouped_scans(monkeypatch):
+    import app.services.admin_dashboard_service as service
+
+    store = {}
+
+    async def get(key):
+        return store.get(key)
+
+    async def set_value(key, value, ttl):
+        assert ttl == 120
+        store[key] = value
+
+    monkeypatch.setattr(service.cache, "get", get)
+    monkeypatch.setattr(service.cache, "set", set_value)
+    compute = AsyncMock(
+        return_value={"by_subject": [], "by_review_status": [], "by_difficulty": []}
+    )
+    monkeypatch.setattr(service, "_compute_dashboard_question_stats", compute)
+    assert await service.get_dashboard_question_stats(
+        MagicMock()
+    ) == await service.get_dashboard_question_stats(MagicMock())
+    compute.assert_awaited_once()

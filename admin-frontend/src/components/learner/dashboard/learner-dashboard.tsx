@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BookOpen, CalendarDays, RotateCcw } from "lucide-react";
 import { useAuthStore } from "@/lib/auth/auth-store";
@@ -12,8 +12,10 @@ import type {
   PracticeRecordItem,
   TrendPoint,
   WrongQuestionListResponse,
+  DashboardTrendsV2,
 } from "@/lib/api/learner-types";
 import {
+  buildDashboardTrends,
   formatCount,
   formatDurationLabel,
   formatPercent,
@@ -31,18 +33,20 @@ import {
   SubjectPanel,
   WeakTopicPanel,
 } from "./dashboard-panels";
+import { MiniProgram } from "../ui/mini-program";
 import styles from "./dashboard.module.css";
 
-function useDashboard(userId: number | null, days: 7 | 30, enabled = true) {
+function useDashboard(userId: number | null, days: 7 | 30) {
   return useQuery({
     queryKey: ["learner", userId, "dashboard-v2", days],
     queryFn: () =>
       learnerGet<DashboardV2Response>("/stats/dashboard-v2", {
         trend_days: days,
         include_growth: true,
-        include_adaptive: true,
+        include_adaptive: false,
+        include_yearly_summary: false,
       }),
-    enabled: userId != null && enabled,
+    enabled: userId != null,
     staleTime: 30_000,
   });
 }
@@ -52,8 +56,6 @@ export function LearnerDashboard() {
   const userId = learnerUser?.id ?? null;
   const [trendDays, setTrendDays] = useState<7 | 30>(7);
   const dashboard = useDashboard(userId, 7);
-  const monthly = useDashboard(userId, 30, trendDays === 30);
-  const trend = trendDays === 30 ? monthly : dashboard;
 
   const yearly = useQuery({
     queryKey: ["learner", userId, "trends", 365],
@@ -63,16 +65,17 @@ export function LearnerDashboard() {
   });
 
   const insights = useQuery({
-    queryKey: ["learner", userId, "dashboard-insights", 30],
+    queryKey: ["learner", userId, "dashboard-weak-topics"],
     queryFn: () =>
-      learnerGet<DashboardInsightsResponse>("/stats/dashboard-insights", {
-        days: 30,
-        include_subjects: false,
-        include_topics: true,
-      }),
+      learnerGet<DashboardInsightsResponse["weak_topic_ranking"]>("/stats/weak-topics"),
     enabled: userId != null,
     staleTime: 60_000,
   });
+
+  const trends: DashboardTrendsV2 | undefined = useMemo(() => {
+    if (yearly.data) return buildDashboardTrends(yearly.data, trendDays, chinaDateString());
+    return trendDays === 7 ? dashboard.data?.trends : undefined;
+  }, [yearly.data, dashboard.data?.trends, trendDays]);
 
   const records = useQuery({
     queryKey: ["learner", userId, "practice-records", 5],
@@ -107,18 +110,21 @@ export function LearnerDashboard() {
   const today = chinaDateString();
   const calendarDate = new Date(today);
   const greeting = greetingForHour(Number(formatChinaClock().slice(0, 2)));
-  const failed = [dashboard, yearly, insights, records, mistakes, ...(trendDays === 30 ? [monthly] : [])]
+  const failed = [dashboard, yearly, insights, records, mistakes]
     .filter((query) => query.isError);
 
   return (
     <div className={styles.dashboard}>
-      <time dateTime={today} className={styles.date}>
-        <CalendarDays size={15} aria-hidden />
-        {calendarDate.toLocaleDateString("zh-CN", {
-          timeZone: "Asia/Shanghai", year: "numeric", month: "long", day: "numeric",
-        })}
-        <span>{calendarDate.toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", weekday: "long" })}</span>
-      </time>
+      <div className={styles.topline}>
+        <time dateTime={today} className={styles.date}>
+          <CalendarDays size={15} aria-hidden />
+          {calendarDate.toLocaleDateString("zh-CN", {
+            timeZone: "Asia/Shanghai", year: "numeric", month: "long", day: "numeric",
+          })}
+          <span>{calendarDate.toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", weekday: "long" })}</span>
+        </time>
+        <MiniProgram />
+      </div>
       <header className={styles.welcome}>
         <div className={styles.intro}>
           <h1 className="truncate" title={displayName}>
@@ -128,15 +134,15 @@ export function LearnerDashboard() {
             {suggestion || (dashboard.isLoading ? "正在汇总学习数据…" : "从一组练习开始今天的学习。")}
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-4">
-            <LearnerLinkButton href="/practice" className="h-11 gap-4 rounded-full px-6">
+            <LearnerLinkButton prefetch={false} href="/practice" className="h-11 gap-4 rounded-full px-6">
               开始刷题 <ArrowRight size={17} aria-hidden />
             </LearnerLinkButton>
             {isNewLearner ? (
-              <LearnerLinkButton href="/questions" variant="ghost" className="h-11 rounded-full px-3 text-primary">
+              <LearnerLinkButton prefetch={false} href="/questions" variant="ghost" className="h-11 rounded-full px-3 text-primary">
                 <BookOpen size={17} aria-hidden />浏览题库
               </LearnerLinkButton>
             ) : (
-              <LearnerLinkButton href="/mistakes" variant="ghost" className="h-11 rounded-full px-3 text-primary">
+              <LearnerLinkButton prefetch={false} href="/mistakes" variant="ghost" className="h-11 rounded-full px-3 text-primary">
                 <RotateCcw size={17} aria-hidden />
                 {reviewMistakes ? "查看错题" : "复习错题"}
               </LearnerLinkButton>
@@ -159,10 +165,10 @@ export function LearnerDashboard() {
 
       <div className={styles.journal}>
         <DashboardTrend
-          trends={trend.data?.trends}
+          trends={trends}
           days={trendDays}
-          loading={trend.isLoading}
-          error={trend.isError}
+          loading={!trends && (dashboard.isLoading || yearly.isLoading)}
+          error={!trends && yearly.isError}
           onDaysChange={setTrendDays}
         />
         <DashboardHeatmap points={yearly.data ?? []} loading={yearly.isLoading} error={yearly.isError} />
@@ -170,7 +176,7 @@ export function LearnerDashboard() {
           <>
             <SubjectPanel subjects={data?.subjects} loading={dashboard.isLoading} />
             <WeakTopicPanel
-              topics={insights.data?.weak_topic_ranking?.items ?? []}
+              topics={insights.data?.items ?? []}
               loading={insights.isLoading}
               error={insights.isError}
             />

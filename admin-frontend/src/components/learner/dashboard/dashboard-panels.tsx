@@ -29,6 +29,7 @@ import styles from "./dashboard.module.css";
 function PanelLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
     <Link
+      prefetch={false}
       href={href}
       className="inline-flex min-h-9 items-center gap-1 rounded text-xs font-medium text-primary transition-colors hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
@@ -75,7 +76,7 @@ export function SubjectPanel({
               return (
                 <tr key={item.subject_id}>
                   <th scope="row">
-                    <Link href={buildPracticeHref({ subjectId: item.subject_id })}>
+                    <Link prefetch={false} href={buildPracticeHref({ subjectId: item.subject_id })}>
                       {item.subject_name || item.label || "未命名科目"}
                       <ArrowUpRight size={14} aria-hidden />
                     </Link>
@@ -158,6 +159,7 @@ export function WeakTopicPanel({
               <li key={`${topic.knowledge_point_id}-${topic.name}-${index}`}>
                 {linkable ? (
                   <Link
+      prefetch={false}
                     href={buildPracticeHref({
                       subjectId: topic.subject_id ?? undefined,
                       mode: "random",
@@ -282,7 +284,7 @@ function RecentActivityPanel({ records, loading }: { records?: PracticeRecordIte
         icon={<BookOpen className="h-4 w-4" aria-hidden="true" />}
         title="还没有练习记录"
         action={
-          <LearnerLinkButton href="/practice" variant="secondary" size="sm">
+          <LearnerLinkButton prefetch={false} href="/practice" variant="secondary" size="sm">
             开始第一次练习
           </LearnerLinkButton>
         }
@@ -371,6 +373,7 @@ export function NewLearnerOnboarding() {
       <div className="mt-4 divide-y divide-border border-y border-border">
         {modes.map(({ title, icon: Icon, mode, description }) => (
           <Link
+      prefetch={false}
             key={mode}
             href={buildPracticeHref({ mode })}
             className="group flex items-center gap-4 py-5 transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
