@@ -449,6 +449,22 @@ test('detail rejection removes the single-flight entry for retry', async () => {
   })
 })
 
+test('detail distinguishes zero mastery from missing scores and resets the parent link on navigation', async () => {
+  await withPage('detail', async ({ page }) => {
+    const chapter = { knowledge_point_id: 10, name: '树与二叉树' }
+    const section = { knowledge_point_id: 11, name: '二叉树的遍历' }
+    page._applyDetail({ ancestors: [chapter, section], status: 'weak', mastery_score: 0 })
+    assert.equal(page.data.parentPoint, section)
+    assert.equal(page.data.scorePercent, 0)
+    assert.equal(page.data.scoreText, '0%')
+    assert.equal(page.data.statusText, '薄弱')
+    page._applyDetail({ ...chapter, direct_children: [section], subtree_status: 'no_data', mastery_score: 80 })
+    assert.equal(page.data.parentPoint, null)
+    assert.equal(page.data.scorePercent, null)
+    assert.equal(page.data.statusText, '未开始')
+  })
+})
+
 test('detail keeps parent subtree display and relation priority without merging scopes', async () => {
   await withPage('detail', async ({ page }) => {
     const raw = {

@@ -1,5 +1,6 @@
 const api = require('../../../utils/api')
 const { knowledgePracticeSync } = require('../../../utils/storage')
+const STATUS_TEXT = require('../status-text')
 const RELATION_META = {
 prerequisite: {
 label: '前置知识',
@@ -20,10 +21,11 @@ loading: true,
 error: '',
 detail: null,
 syllabusVersion: null,
-recent: [],
 relationItems: [],
 relationCount: 0,
 scoreText: '--',
+scorePercent: null,
+masteryTicks: Array.from({ length: 41 }, (_, index) => index * 2.5),
 confidenceText: '--',
 accuracyText: '--',
 practiceDisabled: true,
@@ -96,15 +98,12 @@ return request
     var descendantCount = Math.max(0, Number(source.descendant_count) || 0)
     var isParentNode = directChildren.length > 0 || descendantCount > 0
     var detail = this._buildDetailObject(source, directChildren, descendantCount, isParentNode)
-    var recent = detail.recent_answers.map(function(item) {
-      return Object.assign({}, item, { mark: item.is_correct ? "✓" : "×", cls: item.is_correct ? "correct" : "wrong" })
-    })
     var relationItems = this._buildRelationItems(detail)
     var relationCount = detail.prerequisites.length + detail.next_nodes.length + detail.related_nodes.length
     var displayInfo = this._resolveDisplayInfo(detail, source, isParentNode)
     detail.display_status = displayInfo.displayStatus || "no_data"
     var practiceDisabled = this._resolvePracticeDisabled(detail, isParentNode)
-    return this._buildDetailResult(detail, recent, relationItems, relationCount, displayInfo, practiceDisabled)
+    return this._buildDetailResult(detail, relationItems, relationCount, displayInfo, practiceDisabled)
   },
 
   _buildDetailObject(source, directChildren, descendantCount, isParentNode) {
@@ -145,11 +144,19 @@ return request
     return !detail.practice_route_params.subject_id || !detail.practice_route_params.knowledge_point_id || practiceTrainable <= 0
   },
 
-  _buildDetailResult(detail, recent, relationItems, relationCount, displayInfo, practiceDisabled) {
+  _buildDetailResult(detail, relationItems, relationCount, displayInfo, practiceDisabled) {
+    const score = displayInfo.displayMastery == null
+      ? null
+      : Math.max(0, Math.min(100, Math.round(Number(displayInfo.displayMastery) || 0)))
     return {
-      detail: detail, syllabusVersion: detail.syllabus_version || null,
-      recent: recent, relationItems: relationItems, relationCount: relationCount,
-      scoreText: displayInfo.displayMastery == null ? "--" : Math.round(Number(displayInfo.displayMastery) || 0) + "%",
+      detail,
+      syllabusVersion: detail.syllabus_version || null,
+      parentPoint: detail.ancestors[detail.ancestors.length - 1] || null,
+      relationItems,
+      relationCount,
+      statusText: STATUS_TEXT[detail.display_status] || '',
+      scorePercent: score,
+      scoreText: score == null ? '--' : score + '%',
       confidenceText: Math.round((Number(displayInfo.displayConfidence) || 0) * 100) + "%",
       accuracyText: displayInfo.coverageText, practiceDisabled: practiceDisabled,
     }
@@ -181,7 +188,6 @@ return items
 },
 _applyDetail(rawDetail, extraData) {
 const viewData = this._normalizeDetail(rawDetail)
-wx.setNavigationBarTitle({ title: viewData.detail.name || '知识点详情' })
 this._loadedOnce = true
 this.setData({
 loading: false,
