@@ -194,7 +194,7 @@ _timer: null,
 enableMathImage: false,
 },
 onLoad(options) {
-return lifecycleFlow.onLoad(this, options, { resetRenderGuard, setRenderGuardPage })
+return lifecycleFlow.onLoad(this, options, { fastLaunchPresetView, resetRenderGuard, setRenderGuardPage })
 },
 onUnload() {
 return lifecycleFlow.onUnload(this, { getClearTimeout: () => clearTimeout, resetRenderGuard })

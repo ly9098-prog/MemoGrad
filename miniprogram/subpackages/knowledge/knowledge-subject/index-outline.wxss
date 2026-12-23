@@ -44,7 +44,7 @@
 .index-fold-slot {
   overflow: hidden;
   overflow-anchor: none;
-  transition: height var(--index-fold-duration, 240ms) cubic-bezier(.22, 1, .36, 1), opacity 140ms ease-out;
+  transition: height var(--index-fold-duration, 280ms) cubic-bezier(.25, .8, .25, 1), opacity 160ms ease-out;
 }
 .index-row-body { display: flex; flex-direction: column; min-width: 0; }
 .index-row-leaving { pointer-events: none; }
@@ -69,7 +69,7 @@
 }
 .index-branch .index-name { font-weight: 500; }
 .index-meta { gap: 6px; margin-top: 4px; color: var(--muted); font-size: 13px; }
-.index-action { flex: 0 0 44px; min-height: 44px; justify-content: center; }
+.index-action { flex: 0 0 auto; min-width: 44px; min-height: 44px; justify-content: center; color: var(--accent); font-size: 12px; font-weight: 600; }
 .index-action image { transition: transform 220ms cubic-bezier(.22, 1, .36, 1); }
 .index-open { transform: rotate(180deg); }
 

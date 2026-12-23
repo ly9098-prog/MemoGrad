@@ -15,17 +15,23 @@
   gap: 8px;
   padding: 0 16px;
 }
-.graph-card-head { min-height: 68px; padding-top: 8px; }
+.graph-card-head { min-height: 76px; padding-top: 4px; }
 .graph-card-copy { flex: 1; min-width: 0; }
-.graph-card .chapter-link {
-  justify-content: flex-start;
+.graph-card .graph-back, .graph-card .chapter-link {
+  flex: none;
   gap: 4px;
-  width: 100%;
+  width: auto;
   min-height: 44px;
-  text-align: left;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
 }
-.chapter-copy { min-width: 0; }
-.chapter-link image { flex-shrink: 0; }
+.graph-card .graph-back { margin-left: -8px; }
+.graph-card .chapter-link { background: #E2EFE9; }
+.graph-card .graph-back image, .graph-card .chapter-link image { width: 16px; height: 16px; flex: none; }
+.graph-toolbar .graph-page-navigation { flex: 0 0 100%; justify-content: center; }
 .graph-card-title {
   display: -webkit-box;
   overflow: hidden;
@@ -39,7 +45,7 @@
 .graph-coverage { gap: 8px; font-size: 14px; }
 .coverage-value { color: var(--accent); font-size: 18px; font-weight: 600; }
 .graph-metrics { display: block; font-size: 12px; color: var(--muted); }
-.graph-card .graph-page-turn, .graph-card .graph-control, .graph-card .graph-back {
+.graph-card .graph-page-turn, .graph-card .graph-control {
   width: 44px;
   height: 44px;
   border-radius: 8px;
@@ -133,8 +139,9 @@
 .node-label-visible .force-label { opacity: 1; }
 .force-core .force-label, .node-selected .force-label { color: var(--accent); font-weight: 600; }
 .graph-interacting .atlas-stage, .graph-interacting .force-label { transition: none; }
-.graph-toolbar { min-height: 56px; padding-bottom: 4px; }
-.graph-toolbar-copy { flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--muted); }
+.graph-toolbar { min-height: 56px; padding-bottom: 4px; flex-wrap: wrap; }
+.graph-toolbar-copy { flex: 1; min-width: 0; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--muted); }
+.graph-controls { flex: none; }
 .graph-zoom-text { color: var(--secondary); font-weight: 500; }
 .graph-control-reset { position: relative; }
 .graph-control-reset::before {

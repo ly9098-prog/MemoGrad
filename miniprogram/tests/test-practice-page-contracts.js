@@ -95,6 +95,7 @@ test('ready waits for recovery and calls current late helpers in fast-launch ord
   f.page._pageAlive = true
   f.page._fastLaunchEligible = true
   f.page._offerPendingSubmissionRecovery = () => new Promise(done => { resolve = done })
+  f.page._readPendingSubmission = () => null
   const result = f.page.onReady()
   f.page._applyFastLaunchPreset = async () => { f.calls.push(['fast']); return true }
   f.page.startPractice = async () => f.calls.push(['start'])

@@ -25,6 +25,7 @@ detail: null,
 syllabusVersion: null,
 relationItems: [],
 relationCount: 0,
+syllabusPath: [],
 scoreText: '--',
 scorePercent: null,
 masteryTicks: Array.from({ length: 41 }, (_, index) => index * 2.5),
@@ -189,11 +190,17 @@ this._drainRelationPrefetch()
   },
 
   _buildDetailResult(detail, relationItems, relationCount, displayInfo, practiceDisabled) {
+    const description = String(detail.description || '').trim()
+    const syllabusMatch = description.match(/^408考纲节点[：:]\s*([^\r\n]+)$/)
+    const syllabusPath = syllabusMatch
+      ? syllabusMatch[1].replace(/。$/, '').split(/\s*>\s*/).map(label => label.trim()).filter(Boolean)
+      : []
     const score = displayInfo.displayMastery == null
       ? null
       : Math.max(0, Math.min(100, Math.round(Number(displayInfo.displayMastery) || 0)))
     return {
       detail,
+      syllabusPath,
       syllabusVersion: detail.syllabus_version || null,
       parentPoint: detail.ancestors[detail.ancestors.length - 1] || null,
       relationItems,

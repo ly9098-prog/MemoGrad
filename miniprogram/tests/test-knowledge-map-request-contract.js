@@ -466,6 +466,20 @@ test('detail distinguishes zero mastery from missing scores and resets the paren
   })
 })
 
+test('detail formats numbered syllabus paths and clears them when switching to ordinary descriptions', async () => {
+  await withPage('detail', async ({ page }) => {
+    const description = '408考纲节点：数据结构 > 第6章 图 > 6.1 图的基本概念 > 6.1.1 图的定义。'
+    page._applyDetail({ knowledge_point_id: 1, description })
+    assert.deepEqual(page.data.syllabusPath, ['数据结构', '第6章 图', '6.1 图的基本概念', '6.1.1 图的定义'])
+    assert.equal(page.data.detail.description, description)
+    page._applyDetail({ knowledge_point_id: 2, description: '当 x > 0 时，讨论图的性质。' })
+    assert.deepEqual(page.data.syllabusPath, [])
+    assert.equal(page.data.detail.description, '当 x > 0 时，讨论图的性质。')
+    page._applyDetail({ knowledge_point_id: 3 })
+    assert.deepEqual(page.data.syllabusPath, [])
+  })
+})
+
 test('detail keeps parent subtree display and relation priority without merging scopes', async () => {
   await withPage('detail', async ({ page }) => {
     const raw = {

@@ -10,7 +10,8 @@
   transition: opacity .22s ease, transform .3s cubic-bezier(.16,1,.3,1);
 }
 .atlas-shell.page-reveal { transform: none; transition-delay: 60ms; }
-.theme-switch-entering .graph-card-copy { animation: point-selection-in 180ms ease-out; }
+.theme-switch-entering .graph-card-copy, .theme-switch-entering .atlas-stage { animation: point-selection-in 180ms ease-out; }
+.graph-interacting .atlas-stage { animation: none; }
 .atlas-loading { display: flex; flex-direction: column; gap: 12px; }
 .loading-search { height: 46px; }
 .loading-metrics { display: flex; gap: 8px; }
@@ -89,13 +90,13 @@ to{transform:translate3d(0,0,0);opacity:1;}
 .point-card-reveal-expanding>.point-card,.point-card-reveal-settling>.point-card{animation:none;}
 }
 .point-card.selection-switching{will-change:opacity;}
-.point-card.selection-leaving{transform:none;opacity:.76;transition:opacity 82ms ease-out;}
-.point-card.selection-entering{animation:point-selection-in 220ms cubic-bezier(.2,.82,.28,1) both;}
+.point-card.selection-leaving{transform:none;opacity:.76;transition:opacity 48ms ease-out;}
+.point-card.selection-entering{animation:point-selection-in 160ms cubic-bezier(.2,.82,.28,1) both;}
 @keyframes point-selection-in{from{opacity:.76;}to{opacity:1;}}
 
 @media (prefers-reduced-motion: reduce){.page-reveal,.page-entered .page-reveal{opacity: 1;transform: none;transition: none;}
   .atlas-stage,.atlas-node,.force-label,.point-card.selection-leaving { transition: none; }
-  .point-card.selection-entering,.theme-switch-entering .graph-card-copy { animation: none; }
+  .point-card.selection-entering,.theme-switch-entering .graph-card-copy,.theme-switch-entering .atlas-stage { animation: none; }
 }
 
 /* The motion sheet owns the top corners, handle and backdrop. */

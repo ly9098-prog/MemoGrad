@@ -42,7 +42,16 @@
           </button>
           <text class="syllabus" wx:if="{{syllabusVersion.effective_year}}">{{syllabusVersion.effective_year}} 考纲</text>
         </view>
-        <text class="knowledge-desc" wx:if="{{detail.description}}" user-select>{{detail.description}}</text>
+        <view class="syllabus-location" wx:if="{{syllabusPath.length}}" aria-label="{{detail.description}}">
+          <text class="syllabus-location-label">408 考纲</text>
+          <view class="syllabus-trail">
+            <view wx:for="{{syllabusPath}}" wx:key="index" class="syllabus-step {{index === syllabusPath.length - 1 ? 'syllabus-current' : ''}}">
+              <view wx:if="{{index > 0}}" class="syllabus-separator" aria-hidden="true"></view>
+              <text class="syllabus-step-name" user-select>{{item}}</text>
+            </view>
+          </view>
+        </view>
+        <text class="knowledge-desc" wx:elif="{{detail.description}}" user-select>{{detail.description}}</text>
       </view>
 
       <view class="mastery-card status-{{detail.display_status}}">

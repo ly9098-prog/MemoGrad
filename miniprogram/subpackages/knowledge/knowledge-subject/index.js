@@ -26,8 +26,8 @@ const INDEX_SEARCH_RETENTION_EPSILON = 1
 const THEME_SHEET_SELECT_DELAY_MS = 96
 const THEME_SHEET_CLOSE_MS = 236
 const THEME_TRANSITION_MS = 180
-const SELECTION_SWITCH_OUT_MS = 82
-const SELECTION_SWITCH_IN_MS = 220
+const SELECTION_SWITCH_OUT_MS = 48
+const SELECTION_SWITCH_IN_MS = 160
 const RETURN_REFRESH_DELAY_MS = 260
 const VIEW_STATE_VERSION = 2
 const VIEW_STATE_MAX_AGE_MS = 30 * 60 * 1000
@@ -271,6 +271,7 @@ if (!this._unloaded && this._pageVisible !== false) this._refreshMapAfterPractic
 onPageScroll(event) { this._scrollTop = Number(event.scrollTop) || 0 },
 onHide() {
 this._pageVisible = false
+if (this.data.indexNavigatingId) this.setData({ indexNavigatingId: 0 })
 if (this._indexFoldMotion) this._indexFoldMotion.cancel(true)
 this._cancelGraphSettlements()
 if (this.data.themeSheetOpen || this.data.themeSheetClosing || this.data.themeSwitching) {
@@ -347,9 +348,6 @@ this._returnSyncRetryTimer = null
 this._refreshMapAfterPractice(restoreState, attempt + 1)
 }, delays[attempt] || 1800)
 },
-onPullDownRefresh() {
-Promise.resolve(this.loadMap(false, { preserveViewState: this._captureViewState() })).then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh())
-},
 _captureViewState() {
 if (!Number.isInteger(this.subjectId) || this.subjectId <= 0) return null
 const camera = this._camera && Number.isFinite(Number(this._camera.scale))
@@ -423,10 +421,6 @@ this._camera = clampCamera(candidate, this._frame)
 }
 if (publish) this.setData({ ...this._viewStateDataPatch(state), ...this.cameraPayload(true) })
 },
-_restoreScrollPosition() {
-// Let the native page stack preserve scroll position. Manual pageScrollTo during
-// route creation/return can race the WebView lifecycle in DevTools.
-},
 async loadMap(showLoading = true, options = {}) {
   if (!Number.isInteger(this.subjectId) || this.subjectId <= 0) return
   const requestId = (this._requestId || 0) + 1
@@ -463,7 +457,6 @@ async loadMap(showLoading = true, options = {}) {
         ...(firstLoad && preserveViewState ? this._viewStateDataPatch(preserveViewState) : {}),
       }, () => this.applyView(firstLoad && !preserveViewState, () => {
         if (firstLoad) this.enterPage()
-        if (preserveViewState) this._restoreScrollPosition(preserveViewState)
         this._pendingInitialViewState = null
       }))
     })
@@ -1849,7 +1842,6 @@ wx.showToast({ title: '练习页打开失败，请重试', icon: 'none' })
 })
 },
 retry() { return this.loadMap() },
-preventBackgroundScroll() {},
 onGraphBackgroundTap() {
 if (Date.now() < (this._suppressTapUntil || 0)) return
 const now = Date.now()

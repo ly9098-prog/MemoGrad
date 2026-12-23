@@ -1,5 +1,6 @@
 // Keep touch frames in the view layer. Only the settled gesture crosses to JS.
 var math = Math;
+var DRAG_THRESHOLD = 5;
 function clamp(value, low, high) {
   return math.max(low, math.min(high, value));
 }
@@ -90,15 +91,18 @@ function queuePaint(owner, state) {
 function publish(owner, state) {
   if (!state.dirty || !state.model.active) return;
   state.dirty = false;
+  // Keep coordinates available for a late scene ACK, but send each drag once.
+  var movedNode = state.nodePending ? state.changedNode : null;
+  state.nodePending = false;
   owner.callMethod('commitGraphMotion', {
     revision: state.revision,
     sequence: state.sequence = (state.sequence || 0) + 1,
     gestureEpoch: state.gestureEpoch || 0,
     camera: copyCamera(state.camera),
-    node: state.changedNode ? {
-      id: state.changedNode.id,
-      cx: state.changedNode.cx,
-      cy: state.changedNode.cy
+    node: movedNode ? {
+      id: movedNode.id,
+      cx: movedNode.cx,
+      cy: movedNode.cy
     } : null
   });
 }
@@ -123,9 +127,12 @@ function sync(value, oldValue, owner) {
   state.model = value;
   if (!keepMotion) state.camera = copyCamera(value.camera);
   state.gesture = gesture;
-  state.nodeIndex = -1;
+  if (dragged) gesture.nodeIndex = -1;
   state.changedNode = null;
-  if (!keepMotion) state.dirty = false;
+  if (!keepMotion) {
+    state.dirty = false;
+    state.nodePending = false;
+  }
   state.paintPending = false;
   state.geometryDirty = true;
   state.refreshComponents = true;
@@ -141,11 +148,10 @@ function sync(value, oldValue, owner) {
     state.nodes.push(nextNode);
     if (changedNode && changedNode.id === node.id) state.changedNode = nextNode;
     if (dragged && dragged.id === node.id) {
-      state.nodeIndex = i;
       gesture.nodeIndex = i;
     }
   }
-  if (dragged && state.nodeIndex < 0) {
+  if (dragged && gesture.nodeIndex < 0) {
     // Filtering may remove the dragged node; keep the camera, stop that drag.
     state.gesture = null;
     state.run = (state.run || 0) + 1;
@@ -161,19 +167,7 @@ function sync(value, oldValue, owner) {
   }
   if (value.active) queuePaint(owner, state);
 }
-function nodeStart(event, owner) {
-  var state = owner.getState();
-  var id = event.currentTarget.dataset.nodeId;
-  state.nodeIndex = -1;
-  if (id === 'core' || event.touches.length !== 1) return;
-  for (var i = 0; i < state.nodes.length; i++) {
-    if (state.nodes[i].id === id) {
-      state.nodeIndex = i;
-      return;
-    }
-  }
-}
-function begin(event, owner, state) {
+function begin(event, owner, state, target) {
   if (!event.touches.length || !state.model || !state.model.active) return;
   components(owner, state);
   if (!state.viewport || !state.stage) return;
@@ -181,9 +175,18 @@ function begin(event, owner, state) {
   if (!rect) return;
   var first = point(event.touches[0], rect);
   var second = event.touches.length > 1 ? point(event.touches[1], rect) : null;
-  if (second) state.nodeIndex = -1;
+  var nodeIndex = -1;
+  if (!second && target && target.nodeId && target.nodeId !== 'core') {
+    for (var i = 0; i < state.nodes.length; i++) {
+      if (state.nodes[i].id === target.nodeId) {
+        nodeIndex = i;
+        break;
+      }
+    }
+    if (nodeIndex < 0) return;
+  }
   var camera = copyCamera(state.camera);
-  var node = state.nodeIndex >= 0 ? state.nodes[state.nodeIndex] : null;
+  var node = nodeIndex >= 0 ? state.nodes[nodeIndex] : null;
   state.run = (state.run || 0) + 1;
   state.gestureEpoch = (state.gestureEpoch || 0) + 1;
   state.gesture = {
@@ -196,34 +199,52 @@ function begin(event, owner, state) {
     time: now(),
     vx: 0,
     vy: 0,
-    nodeIndex: state.nodeIndex,
+    nodeIndex: nodeIndex,
+    tapData: second ? null : target,
     offsetX: node ? node.cx - (first.x - camera.x) / camera.scale : 0,
     offsetY: node ? node.cy - (first.y - camera.y) / camera.scale : 0
   };
   state.viewport.addClass('graph-interacting');
 }
 function start(event, owner) {
-  begin(event, owner, owner.getState());
+  // Cancel the native scroll gesture in the view layer before its first move.
+  // The node catches its start; the viewport starts background gestures only.
+  var state = owner.getState();
+  var data = event.currentTarget && event.currentTarget.dataset;
+  begin(event, owner, state, data || {});
+  if (state.gesture) return false;
+}
+function dragNode(state, gesture, position) {
+  var node = state.nodes[gesture.nodeIndex];
+  var camera = state.camera;
+  // The world extends beyond the clipped canvas. Keep the hit target and
+  // selection ring inside the viewport even when the finger leaves it.
+  var inset = math.max(22, (node.r + 7) * camera.scale);
+  var x = clamp(position.x + gesture.offsetX * camera.scale, inset, gesture.rect.width - inset);
+  var y = clamp(position.y + gesture.offsetY * camera.scale, inset, gesture.rect.height - inset);
+  node.cx = clamp((x - camera.x) / camera.scale, 24, 776);
+  node.cy = clamp((y - camera.y) / camera.scale, 24, 896);
+  state.changedNode = node;
+  state.nodePending = true;
+  state.geometryDirty = true;
 }
 function move(event, owner) {
   var state = owner.getState();
   var gesture = state.gesture;
   if (!gesture || !event.touches.length) return false;
-  if (event.touches.length > 1 !== !!gesture.second) {
-    begin(event, owner, state);
+  if ((event.touches.length > 1) !== !!gesture.second) {
+    begin(event, owner, state, null);
     return false;
   }
   var first = point(event.touches[0], gesture.rect);
   var dx = first.x - gesture.first.x;
   var dy = first.y - gesture.first.y;
-  if (math.abs(dx) + math.abs(dy) > 5) gesture.moved = true;
+  if (math.abs(dx) + math.abs(dy) > DRAG_THRESHOLD) {
+    gesture.moved = true;
+  }
   if (!gesture.moved) return false;
   if (gesture.nodeIndex >= 0) {
-    var node = state.nodes[gesture.nodeIndex];
-    node.cx = clamp((first.x - state.camera.x) / state.camera.scale + gesture.offsetX, 24, 776);
-    node.cy = clamp((first.y - state.camera.y) / state.camera.scale + gesture.offsetY, 24, 896);
-    state.changedNode = node;
-    state.geometryDirty = true;
+    dragNode(state, gesture, first);
   } else if (gesture.second) {
     var second = point(event.touches[1], gesture.rect);
     var initialDistance = distance(gesture.first, gesture.second);
@@ -291,25 +312,39 @@ function end(event, owner) {
   var gesture = state.gesture;
   if (!gesture) return;
   state.gesture = null;
-  state.nodeIndex = -1;
-  if (event.touches.length) {
-    begin(event, owner, state);
+  var cancelled = event.type === 'touchcancel';
+  if (!cancelled && event.touches.length) {
+    begin(event, owner, state, null);
     return;
   }
-  if (gesture.moved) state.suppressUntil = now() + 280;
+  var released = event.changedTouches && event.changedTouches[0];
+  var hasPosition = released && typeof released.clientX === 'number' && typeof released.clientY === 'number';
+  var last = hasPosition ? point(released, gesture.rect) : gesture.last;
+  var tapMoved = math.abs(last.x - gesture.first.x) + math.abs(last.y - gesture.first.y) > DRAG_THRESHOLD;
+  var tapped = !cancelled && !gesture.moved && !tapMoved && gesture.tapData;
+  state.suppressUntil = now() + 280;
+  // The final move may have been coalesced into touchend.
+  if (!cancelled && gesture.moved && gesture.nodeIndex >= 0 && hasPosition) {
+    dragNode(state, gesture, last);
+  }
   paint(state);
-  if (event.type !== 'touchcancel' && gesture.moved && gesture.nodeIndex < 0 && !gesture.second) inertia(owner, state, gesture);else settle(owner, state);
+  if (!cancelled && gesture.moved && gesture.nodeIndex < 0 && !gesture.second) {
+    inertia(owner, state, gesture);
+  } else {
+    settle(owner, state);
+  }
+  if (tapped) dispatchTap(owner, gesture.tapData);
 }
+function dispatchTap(owner, data) {
+  if (data.nodeId) owner.callMethod('onGraphNodeTap', { currentTarget: { dataset: data } });
+  else owner.callMethod('onGraphBackgroundTap', {});
+}
+// Keep activation without a touch sequence (e.g. accessibility) available.
 function tap(event, owner) {
   var state = owner.getState();
-  if (!state.model || !state.model.active || now() < (state.suppressUntil || 0)) return false;
+  if (!state.model || !state.model.active || state.gesture || now() < (state.suppressUntil || 0)) return false;
   publish(owner, state);
-  var data = event.currentTarget.dataset;
-  if (data.nodeId) owner.callMethod('onGraphNodeTap', {
-    currentTarget: {
-      dataset: data
-    }
-  });else owner.callMethod('onGraphBackgroundTap', {});
+  dispatchTap(owner, event.currentTarget.dataset);
   return false;
 }
 function control(event, owner) {
@@ -317,7 +352,6 @@ function control(event, owner) {
   if (!state.model || !state.model.active) return;
   state.run = (state.run || 0) + 1;
   state.gesture = null;
-  state.nodeIndex = -1;
   paint(state);
   settle(owner, state);
   var data = event.currentTarget.dataset;
@@ -339,7 +373,6 @@ function action(event, owner) {
   if (state.model && state.model.active) {
     state.run = (state.run || 0) + 1;
     state.gesture = null;
-    state.nodeIndex = -1;
     paint(state);
     settle(owner, state);
   }
@@ -351,7 +384,6 @@ function flush(token, oldToken, owner) {
   if (state.model && state.model.active) {
     state.run = (state.run || 0) + 1;
     state.gesture = null;
-    state.nodeIndex = -1;
     paint(state);
     settle(owner, state);
   }
@@ -359,7 +391,6 @@ function flush(token, oldToken, owner) {
 }
 module.exports = {
   sync: sync,
-  nodeStart: nodeStart,
   start: start,
   move: move,
   end: end,
