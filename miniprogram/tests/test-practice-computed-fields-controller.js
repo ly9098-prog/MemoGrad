@@ -70,75 +70,61 @@ test('update merges extras', () => {
   assert.equal(state.patches[0].selectedModeLabel, '随机挑战')
 })
 
-test('count changes keep the gauge pointer, selectable stops and ruler aligned', () => {
+test('each manual count aligns the ruler, duration and tick marks', () => {
   const { controller, state } = createHarness()
-  let previousX = -Infinity
   const view = {}
   for (const [index, count] of [5, 10, 20, 30].entries()) {
     state.data.count = count
     controller.update()
-    const patch = state.patches.at(-1)
-    Object.assign(view, patch)
-    const svg = decodeURIComponent(view.setupGaugeImage.split(',')[1])
-    assert.equal(patch.setupGaugeActive, true)
-    const angle = (patch.setupGaugeAngle - 180) * Math.PI / 180
-    const [x, y] = [150 + 100 * Math.cos(angle), 150 + 100 * Math.sin(angle)]
-    assert.ok(Math.abs(Math.hypot(x - 150, y - 150) - 100) < 0.02, 'pointer stays on the arc')
-    assert.ok(x > previousX, 'larger counts advance the pointer from left to right')
-    previousX = x
-    assert.equal(patch.setupRulerLeft, 12.5 + 25 * index)
+    Object.assign(view, state.patches.at(-1))
+    assert.equal(view.setupRulerLeft, 12.5 + 25 * index)
     assert.equal(view.setupCountOptions[index].count, count)
-    assert.equal(view.setupCountOptions[index].minutes, patch.estimatedMinutes)
+    assert.equal(view.setupCountOptions[index].minutes, view.estimatedMinutes)
     assert.equal(view.setupRulerTicks.length, 37)
-    assert.equal((svg.match(/<line /g) || []).length, 49)
+    assert.equal(view.setupRulerTicks[index * 12].major, true)
   }
 })
 
-test('answer progress updates do not resend setup diagrams over the native data bridge', () => {
+test('answer progress updates do not resend setup data over the native bridge', () => {
   const { controller, state } = createHarness()
   controller.update()
   state.data.answeredCount = 4
   controller.update()
   const patch = state.patches.at(-1)
   assert.equal(patch.progressPercent, 40)
-  for (const key of ['setupGaugeImage', 'setupGaugeArcImage', 'setupGaugeAngle', 'setupGaugeActive', 'setupCountOptions', 'setupRulerTicks', 'setupRulerLeft']) {
-    assert.equal(Object.hasOwn(patch, key), false)
+  assert.deepEqual(Object.keys(patch).filter(key => key.startsWith('setup')), [])
+})
+
+test('sequential mode retains the manual stop for the next manual mode', () => {
+  const { controller, state } = createHarness()
+  state.data.count = 30
+  const page = {}
+  for (const mode of ['random', 'sequential', 'smart']) {
+    state.data.selectedMode = mode
+    controller.update()
+    Object.assign(page, state.patches.at(-1))
+    assert.equal(page.setupRulerLeft, 87.5)
+    assert.equal(page.estimatedMinutes, 60)
   }
 })
 
-test('sequential gauge hides the manual pointer and restores it after mode changes', () => {
-  const { controller, state } = createHarness()
-  state.data.count = 30
-  controller.update()
-  const manualAngle = state.patches.at(-1).setupGaugeAngle
-  state.data.selectedMode = 'sequential'
-  controller.update()
-  assert.equal(state.patches.at(-1).setupGaugeActive, false, 'automatic mode hides the saved manual pointer')
-  assert.equal(Object.hasOwn(state.patches.at(-1), 'setupGaugeImage'), false)
-  assert.equal(state.data.count, 30)
-  state.data.selectedMode = 'smart'
-  controller.update()
-  assert.equal(state.patches.at(-1).setupGaugeAngle, manualAngle)
-  assert.equal(state.patches.at(-1).setupGaugeActive, true)
-  assert.equal(state.patches.at(-1).setupRulerLeft, 87.5)
-})
-
-test('rapid forward and backward count changes only send the new rotation target', () => {
+test('rapid changes send only the new ruler position among setup fields', () => {
   const { controller, state } = createHarness()
   controller.update()
   for (const count of [30, 10, 20, 5, 30]) {
     state.data.count = count
     controller.update()
     const patch = state.patches.at(-1)
-    assert.ok(patch.setupGaugeAngle > 0 && patch.setupGaugeAngle <= 180)
-    assert.equal(Object.hasOwn(patch, 'setupGaugeImage'), false)
-    assert.equal(Object.hasOwn(patch, 'setupGaugeArcImage'), false)
+    assert.deepEqual(Object.keys(patch).filter(key => key.startsWith('setup')), ['setupRulerLeft'])
+    assert.equal(patch.setupRulerLeft, 12.5 + [5, 10, 20, 30].indexOf(count) * 25)
   }
 })
 
-test('the maximum count fills the entire semicircle without a trailing track', () => {
+test('an exact preset count between stops clears the manual pointer', () => {
   const { controller, state } = createHarness()
-  state.data.count = 30
   controller.update()
-  assert.equal(state.patches.at(-1).setupGaugeAngle, 180)
+  state.data.count = 8
+  controller.update()
+  assert.equal(state.patches.at(-1).setupRulerLeft, 0)
+  assert.equal(state.patches.at(-1).estimatedMinutes, 16)
 })
