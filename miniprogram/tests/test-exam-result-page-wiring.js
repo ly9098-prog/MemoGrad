@@ -141,7 +141,7 @@ test('exam 408 teacher cached field name is stable', () => {
   assert.ok(source.includes('return this._exam408Teacher'))
 })
 
-function loadPage() {
+function loadPage(resultOverrides = {}) {
   let page
   let teacherLoads = 0
   const requests = []
@@ -153,6 +153,7 @@ function loadPage() {
         accuracy: 0.5, choice_score: 2, total_choice_score: 4,
         correct_count: 1, wrong_count: 1, unanswered_count: 0, duration_sec: 60,
         questions: [{ question_id: 101, status: 'correct' }],
+        ...resultOverrides,
       }
     },
     getErrorMessage: error => error.message,
@@ -189,6 +190,33 @@ test('cold result page loads the score without loading AI request code', async (
   assert.deepEqual(h.requests, ['/exams/attempts/42/result'])
   assert.equal(h.page.data.loading, false)
   assert.equal(h.page.data.result.correctCount, 1)
+  assert.equal(h.getTeacherLoads(), 0)
+})
+
+test('answer grid keeps paper positions and opens the corresponding wrong detail or teacher picker', async () => {
+  const h = loadPage({
+    paper_title: '408 选择题',
+    questions: [
+      { question_id: 0, status: 'unanswered' },
+      { question_id: 103, position: 3, status: 'wrong', wrong_question_id: 207, error_diagnosis: { id: 501 } },
+      { question_id: 104, position: 4, status: 'unanswered' },
+    ],
+  })
+  h.page.onLoad({ attempt_id: '42' })
+  await h.page._loadPromise
+  assert.equal(h.page.data.result.paperTitle, '408 选择题')
+  assert.equal(h.page.data.reviewQuestions[0].title, '第 3 题 · 答错')
+  assert.equal(h.page._firstQuestionId, 103)
+  let openedWrongId
+  h.page.openWrongDetailById = id => { openedWrongId = id }
+  h.page.openQuestion({ currentTarget: { dataset: { index: 0 } } })
+  assert.equal(openedWrongId, 207)
+  assert.equal(h.page._diagnosisIdByWrongId[openedWrongId], 501)
+  assert.equal(h.page.data.teacherSheetVisible, false)
+  h.page.openQuestion({ currentTarget: { dataset: { index: 1 } } })
+  assert.equal(h.page.data.teacherSheetVisible, true)
+  assert.equal(h.page.data.reviewQuestionIndex, 1)
+  assert.equal(h.page._firstQuestionId, 104)
   assert.equal(h.getTeacherLoads(), 0)
 })
 
