@@ -61,7 +61,8 @@ async def test_navigation_uses_owned_product_scope_and_validates_dates(monkeypat
     scope.assert_awaited_once_with(db, "exam408")
     queue.assert_awaited_once_with(
         db, 7, group="rest", subject_id=1, error_type="careless", topic="Cache",
-        allowed_subject_ids={1, 2}, date_from=date(2026, 11, 1), date_to=date(2026, 11, 30),
+        allowed_subject_ids={1, 2}, date_from=date(2026, 11, 1), date_to=date(2026, 11, 30), pending_days=None,
+        knowledge_point_id=None, unmastered_only=False, keyword=None,
     )
     queue.reset_mock()
     with pytest.raises(HTTPException) as exc:
