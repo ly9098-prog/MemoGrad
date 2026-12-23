@@ -114,6 +114,24 @@ describe("learner mistakes helpers", () => {
     ).toMatchObject({ due_only: 1, page: 1, page_size: 100 });
   });
 
+  it("trims search keywords and combines them with the current filters", () => {
+    expect(
+      buildWrongQuestionQuery(
+        { keyword: "  二叉树  ", subject_id: 2, error_type: "careless" },
+        1,
+        50,
+      ),
+    ).toMatchObject({
+      keyword: "二叉树",
+      subject_id: 2,
+      error_type: "careless",
+      page: 1,
+      page_size: 50,
+    });
+    expect(countActiveFilters({ keyword: "二叉树", subject_id: 2 })).toBe(2);
+    expect(buildWrongQuestionQuery({ keyword: "   " }, 1, 50).keyword).toBeUndefined();
+  });
+
   it("builds same-subject redo links and refuses cross-subject redo", () => {
     const items = [
       wrong({ id: 1, question_id: 101, subject_id: 2 }),

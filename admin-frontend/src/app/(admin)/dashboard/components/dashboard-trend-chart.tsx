@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChartNoAxesCombined } from "lucide-react";
 import type { DashboardDailyPoint } from "@/lib/api/types";
 import { springPressHandlers } from "@/components/motion/spring-press";
 import { ChartLine } from "@/components/charts/chart-line";
@@ -36,12 +37,13 @@ export function DashboardTrendChart({
     ...row,
     accuracy: row.practice_answers > 0 ? row.practice_correct / row.practice_answers * 100 : null,
   }));
-  const ready = rows.length > 0 && rows.every((row) =>
-    Number.isFinite(row.practice_users) && Number.isFinite(row.practice_answers) && Number.isFinite(row.practice_correct),
-  );
+  const ready = rows.length > 0 && rows.every((row) => users
+    ? Number.isFinite(row.practice_users) && Number.isFinite(row.users_new)
+    : Number.isFinite(row.practice_answers) && Number.isFinite(row.practice_correct));
   const total = (key: "practice_users" | "practice_answers" | "practice_correct" | "users_new") =>
     rows.reduce((sum, row) => sum + row[key], 0);
   const answers = total("practice_answers");
+  const hasActivity = users ? total("practice_users") > 0 || total("users_new") > 0 : answers > 0;
   const peakKey = users ? "practice_users" : "practice_answers";
   const peak = rows.reduce<DashboardDailyPoint | undefined>((highest, row) =>
     !highest || row[peakKey] > highest[peakKey] ? row : highest, undefined);
@@ -71,10 +73,13 @@ export function DashboardTrendChart({
         </div>
       </header>
       {loading ? (
-        <div className={styles.chartLoading} role="status">正在加载学习趋势…</div>
-      ) : !ready ? (
+        <div className={styles.chartState} role="status">正在加载学习趋势…</div>
+      ) : !ready || !hasActivity ? (
         <div className={styles.chartState} role={error ? "alert" : "status"}>
-          {error ? "趋势加载失败，请刷新重试" : "当前周期暂无刷题统计"}
+          <ChartNoAxesCombined size={24} aria-hidden />
+          {error ? "趋势加载失败，请刷新重试" : !ready ? "当前周期暂无可用统计" : (
+            <span>近 {period === "7d" ? 7 : 30} 天{users ? "无人刷题，也没有新增用户" : "没有答题记录"}</span>
+          )}
         </div>
       ) : (
         <>

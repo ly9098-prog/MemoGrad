@@ -1,0 +1,9 @@
+.workspace { overflow-anchor: none; }
+.headerActions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.headerActions > button:first-child { padding-inline: 12px; margin-right: 4px; }
+.results { overflow: clip; transition: height 240ms cubic-bezier(.22, 1, .36, 1); }
+.resultsContent { display: flow-root; transition: opacity 160ms ease-out; }
+.results[aria-busy="true"] .resultsContent { opacity: .6; }
+@media (prefers-reduced-motion: reduce) {
+  .results, .resultsContent { transition: none; }
+}

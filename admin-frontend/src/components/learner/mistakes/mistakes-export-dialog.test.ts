@@ -185,4 +185,30 @@ describe("MistakesExportDialog", () => {
     expect(markup).toContain("重新下载");
     expect(markup).toMatch(/role="status"/);
   });
+
+  it("defaults to selected questions and exposes mini-program layout controls", () => {
+    resetHarness();
+    const markup = render({ selectedIds: [1, 2], filters: { keyword: "树" } });
+    const buttons = markup.match(/<button\b[\s\S]*?<\/button>/g) ?? [];
+    expect(buttons.find((button) => button.includes("已选 2 题"))).toContain('aria-pressed="true"');
+    expect(buttons.find((button) => button.includes("当前筛选结果"))).toContain('aria-pressed="false"');
+    for (const label of ["全部错题", "真题试卷", "逐题复盘", "空白练习", "排序方式", "分组方式", "答案", "解析", "答题空间"]) {
+      expect(markup).toContain(label);
+    }
+  });
+
+  it("blocks export while a new preview is loading or has failed", () => {
+    resetHarness();
+    harness.capabilities = {
+      export_enabled: true, pdf_enabled: true, docx_enabled: true,
+      max_question_count: 100, retention_days: 7,
+    };
+    harness.previewCount = 12;
+    for (const state of ["loading", "error"]) {
+      harness.previewLoading = state === "loading";
+      harness.previewError = state === "error" ? "预估失败" : null;
+      const buttons = render().match(/<button\b[\s\S]*?<\/button>/g) ?? [];
+      expect(buttons.at(-1)).toContain('disabled=""');
+    }
+  });
 });

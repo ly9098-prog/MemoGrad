@@ -2,7 +2,7 @@
 export function isLearnerPath(pathname: string): boolean {
   if (["/dashboard", "/practice", "/mistakes", "/formulas"].includes(pathname))
     return true;
-  return ["/questions", "/knowledge-graph", "/account"].some(
+  return ["/questions", "/knowledge-graph", "/account", "/notifications"].some(
     (root) => pathname === root || pathname.startsWith(`${root}/`),
   );
 }

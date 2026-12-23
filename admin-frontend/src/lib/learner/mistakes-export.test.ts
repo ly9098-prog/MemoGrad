@@ -38,6 +38,7 @@ describe("learner mistakes export", () => {
     expect(
       buildMistakesExportFilters(
         {
+          keyword: "  二叉树  ",
           subject_id: 11,
           error_type: "careless",
           topic: " 树 ",
@@ -47,6 +48,7 @@ describe("learner mistakes export", () => {
         subjects,
       ),
     ).toEqual({
+      keyword: "二叉树",
       subject: "ds",
       error_type: "careless",
       topic: "树",
@@ -59,6 +61,7 @@ describe("learner mistakes export", () => {
     expect(
       buildMistakesExportFilters(
         {
+          keyword: "   ",
           subject_id: 42,
           error_type: "",
           topic: "   ",
@@ -96,7 +99,7 @@ describe("learner mistakes export", () => {
   it("builds the filtered export payload and task format", () => {
     expect(
       buildMistakesExportTaskRequest({
-        filters: { subject_id: 2, error_type: "careless" },
+        filters: { keyword: "  进程  ", subject_id: 2, error_type: "careless" },
         subjects: [subject(2, "math")],
         fileFormat: "docx",
         title: "",
@@ -105,23 +108,65 @@ describe("learner mistakes export", () => {
       }),
     ).toEqual({
       range_type: "filtered",
-      filters: { subject: "math", error_type: "careless" },
-      title: "错题本-2026-11-30",
-      show_date: true,
+      filters: { keyword: "进程", subject: "math", error_type: "careless" },
+      title: "错题巩固练习",
+      show_date: false,
       export_date: "2026-11-30",
-      sort_by: "newest",
-      group_by: "none",
-      answer_position: "none",
-      analysis_position: "none",
+      sort_by: "question_type",
+      group_by: "question_type",
+      answer_position: "at_end",
+      analysis_position: "at_end",
       space_style: "standard",
       file_format: "docx",
     });
   });
 
-  it("uses the Shanghai calendar day for the default title", () => {
+  it("uses the mini-program title and supports the Shanghai export date", () => {
+    expect(buildDefaultExportTitle()).toBe("错题巩固练习");
     expect(
-      buildDefaultExportTitle(new Date("2026-11-30T16:30:00Z").getTime()),
-    ).toBe("错题本-2026-12-01");
+      buildMistakesExportConfig({
+        filters: {},
+        showDate: true,
+        nowMs: new Date("2026-11-30T16:30:00Z").getTime(),
+      }).export_date,
+    ).toBe("2026-12-01");
+  });
+
+  it("exports all questions without applying the current filters or selection", () => {
+    const config = buildMistakesExportConfig({
+      filters: { keyword: "二叉树", subject_id: 2 },
+      selectedIds: [1, 2],
+      rangeType: "all",
+    });
+    expect(config.range_type).toBe("all");
+    expect(config).not.toHaveProperty("filters");
+    expect(config).not.toHaveProperty("selected_ids");
+    expect(buildMistakesExportConfig({ filters: {} }).range_type).toBe("all");
+    expect(config.export_date).toBe("");
+  });
+
+  it("passes every custom layout option to preview and task creation", () => {
+    const config = {
+      filters: { keyword: "二叉树" },
+      layout: {
+        sortBy: "oldest",
+        groupBy: "chapter",
+        answerPosition: "after_question",
+        analysisPosition: "none",
+        spaceStyle: "spacious",
+      } as const,
+    };
+    expect(buildMistakesExportConfig(config)).toMatchObject({
+      sort_by: "oldest",
+      group_by: "chapter",
+      answer_position: "after_question",
+      analysis_position: "none",
+      space_style: "spacious",
+    });
+    expect(buildMistakesExportTaskRequest({ ...config, fileFormat: "docx" })).toEqual({
+      ...buildMistakesExportConfig(config),
+      file_format: "docx",
+    });
   });
 
   it("maps statuses, terminal states and result copy", () => {

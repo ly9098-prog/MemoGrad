@@ -48,6 +48,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "app_user.unban": "解封用户",
   "app_user.bind_admin": "绑定管理员",
   "app_user.unbind_admin": "解绑管理员",
+  "notification.send": "发送站内通知",
   "ai_model_config.create": "新增AI模型",
   "ai_model_config.update": "编辑AI模型",
   "ai_model_config.delete": "删除AI模型",
@@ -120,6 +121,7 @@ export const RESOURCE_TYPE_LABELS: Record<string, string> = {
   user_ai_policy_defaults: "普通用户 AI 默认额度",
   vector_config: "向量配置",
   import: "导入",
+  notification: "站内通知",
 };
 
 export const DATA_SOURCE_LABELS: Record<string, string> = {

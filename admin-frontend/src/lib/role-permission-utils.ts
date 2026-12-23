@@ -18,6 +18,7 @@ export const CATEGORY_META: Record<string, { label: string; description: string 
   recommendation: { label: "推荐系统", description: "策略、实验、指标与报表" },
   ai_setting: { label: "AI 设置", description: "AI 解析与模型配置" },
   audit: { label: "审计日志", description: "后台关键操作审计记录" },
+  notification: { label: "通知管理", description: "站内通知发送与历史查看" },
   sync: { label: "数据同步", description: "本地与云端数据同步" },
   rbac: { label: "角色权限", description: "角色、权限与 RBAC 配置" },
 };
@@ -34,6 +35,7 @@ export const CATEGORY_ORDER = [
   "recommendation",
   "ai_setting",
   "audit",
+  "notification",
   "sync",
   "rbac",
 ];
@@ -47,6 +49,7 @@ export const ACTION_LABELS: Record<string, string> = {
   review: "审核",
   batch_review: "批审",
   publish: "发布",
+  send: "发送",
   import: "导入",
   "ai-generate": "AI 生成",
   ban: "封禁",
@@ -63,6 +66,7 @@ export const ACTION_ORDER = [
   "review",
   "batch_review",
   "publish",
+  "send",
   "import",
   "ai-generate",
   "ban",
@@ -86,6 +90,7 @@ export const RESOURCE_LABELS: Record<string, string> = {
   sync: "数据同步",
   role: "角色",
   permission: "权限",
+  notification: "通知",
 };
 
 export const HIGH_RISK_PERMISSION_NAMES = new Set([

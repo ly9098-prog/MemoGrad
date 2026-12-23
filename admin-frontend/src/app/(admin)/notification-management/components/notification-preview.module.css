@@ -1,0 +1,59 @@
+.preview {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  margin: 1rem 1rem 0;
+  border-radius: 12px;
+  background: linear-gradient(160deg, #eff6ff, #e3f1ff 55%, #d6eaff);
+}
+
+.content {
+  padding: 0 1rem clamp(10rem, 60cqw, 18rem);
+}
+
+.content::before {
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: min(53%, 65.2cqw);
+  background: url("./flight.webp") center bottom / 100% 100% no-repeat;
+  mask-image: linear-gradient(transparent, black 12%);
+  content: "";
+}
+
+@media (width < 920px) {
+  .content::before {
+    height: min(65.2cqw, 19rem);
+  }
+
+  .preview[data-expanded="false"] .content {
+    display: none;
+  }
+}
+
+@media (min-width: 920px) {
+  .preview {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    margin: 0;
+    border-left: 1px solid var(--border);
+    border-radius: 0 19px 19px 0;
+  }
+
+  .content {
+    padding: clamp(1.5rem, 2.5vw, 2.25rem) clamp(1.5rem, 2.5vw, 2.25rem) 12rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .preview article {
+    animation: preview-enter 240ms var(--ease-out-ui);
+  }
+}
+
+@keyframes preview-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}

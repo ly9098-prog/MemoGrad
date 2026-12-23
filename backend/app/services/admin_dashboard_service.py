@@ -200,9 +200,9 @@ async def _compute_dashboard_daily(
     return items
 
 
-async def get_dashboard_question_stats(db: AsyncSession) -> dict:
+async def get_dashboard_question_stats(db: AsyncSession, *, refresh: bool = False) -> dict:
     key = "admin:dashboard:question-stats:v1"
-    cached = await cache.get(key)
+    cached = None if refresh else await cache.get(key)
     if cached is not None:
         return cached
     result = await _compute_dashboard_question_stats(db)

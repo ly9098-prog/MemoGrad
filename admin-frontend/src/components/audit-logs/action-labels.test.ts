@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-
-import { operatorLabel } from "./action-labels";
+import {
+  ACTION_LABELS,
+  RESOURCE_TYPE_LABELS,
+  actionLabel,
+  operatorLabel,
+} from "./action-labels";
 
 describe("operatorLabel", () => {
   it("prefers the operator name over the numeric id", () => {
@@ -17,5 +21,13 @@ describe("operatorLabel", () => {
 
   it("uses system when neither name nor id exists", () => {
     expect(operatorLabel(null, null)).toBe("system");
+  });
+});
+
+describe("audit labels for notification sends", () => {
+  it("maps backend notification.send action and notification resource", () => {
+    expect(ACTION_LABELS["notification.send"]).toBe("发送站内通知");
+    expect(RESOURCE_TYPE_LABELS.notification).toBe("站内通知");
+    expect(actionLabel("notification.send")).toBe("发送站内通知");
   });
 });

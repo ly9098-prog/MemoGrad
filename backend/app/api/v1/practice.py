@@ -38,6 +38,7 @@ from app.services.practice.question_issuance import (
 from app.services.practice.request_assembly import PracticeQuestionsRequest
 from app.services.practice.request_filters import PracticeRequestFilterError
 from app.services.practice.request_scope import PracticeScopeNotFoundError
+from app.services.practice.subject_availability import load_available_subject_tree
 from app.utils.trace.debug import debug_log, save_debug_snapshot  # noqa: F401
 
 logger = logging.getLogger(__name__)
@@ -57,8 +58,11 @@ router = APIRouter(prefix=f"{API_V1_PREFIX}/practice")
 async def get_practice_subjects(
     db: AsyncSession = Depends(get_db),
     current_user: User | None = Depends(get_optional_current_user),
+    available_only: bool = False,
 ):
-    """返回公共学习科目目录，不按游客可出题范围裁剪。"""
+    """返回公共学习科目目录，可按当前可练习题量裁剪。"""
+    if available_only:
+        return await load_available_subject_tree(db)
     return await svc.get_practice_subject_tree(db)
 
 

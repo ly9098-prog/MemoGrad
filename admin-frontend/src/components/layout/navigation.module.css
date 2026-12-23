@@ -38,6 +38,7 @@
   flex-shrink: 0;
   align-items: center;
   padding-inline: 20px;
+  transition: padding-inline 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .brandLink {
@@ -68,11 +69,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: opacity 200ms var(--ease-out-ui), transform 220ms var(--ease-out-ui);
+  transition: visibility 0s, opacity 200ms var(--ease-out-ui), transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sidebar:not([data-collapsed="true"]) .copy {
-  transition-duration: 260ms, 280ms;
+  transition-duration: 0s, 260ms, 280ms;
   transition-delay: 80ms;
 }
 
@@ -120,6 +121,11 @@
   outline-offset: -2px;
 }
 
+.row {
+  width: 100%;
+  transition: width 360ms cubic-bezier(0.22, 1, 0.36, 1), gap 260ms cubic-bezier(0.22, 1, 0.36, 1), padding 260ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms var(--ease-out-ui), color 140ms var(--ease-out-ui);
+}
+
 .navigation {
   min-height: 0;
   flex: 1;
@@ -144,7 +150,7 @@
   width: 14px;
   height: 14px;
   flex-shrink: 0;
-  transition: transform 220ms var(--ease-out-ui), opacity 140ms var(--ease-out-ui);
+  transition: visibility 0s, transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms var(--ease-out-ui);
 }
 
 .groupPanel {
@@ -186,6 +192,7 @@
   margin-inline: 16px;
   border-top: 1px solid var(--sidebar-border);
   padding-block: 14px;
+  transition: margin-inline 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .account {
@@ -316,6 +323,7 @@
   visibility: hidden;
   opacity: 0;
   transform: translateX(-6px);
+  transition-delay: 180ms, 0ms, 0ms;
 }
 
 .sidebar[data-collapsed="true"] .row {
@@ -324,15 +332,30 @@
   padding-inline: 13px;
 }
 
+.sidebar:not([data-collapsed="true"]) .copy,
+.sidebar:not([data-collapsed="true"]) .chevron {
+  transition-delay: 0ms, 70ms, 70ms;
+}
+
 .sidebar[data-collapsed="true"] .account {
   width: 48px;
   gap: 0;
   justify-content: center;
   padding-inline: 0;
+  transition: width 360ms cubic-bezier(0.22, 1, 0.36, 1), gap 260ms cubic-bezier(0.22, 1, 0.36, 1), padding 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sidebar:not([data-collapsed="true"]) .account {
+  width: 100%;
+  transition: width 360ms cubic-bezier(0.22, 1, 0.36, 1), gap 260ms cubic-bezier(0.22, 1, 0.36, 1), padding 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sidebar[data-collapsed="true"] .logoutButton {
   display: none;
+}
+
+.sidebar[data-collapsed="true"] .footer {
+  margin-inline: 12px;
 }
 
 .workspace {
@@ -346,6 +369,43 @@
   border: 0;
   border-radius: 0;
   background: linear-gradient(180deg, #eff5fb, var(--admin-canvas, #f3f7fb) 24rem);
+}
+
+.workspace > .homeReturnBar {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  align-items: center;
+  margin: 8px 0 32px;
+}
+
+.homeReturnLink {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 13px 0 10px;
+  background: var(--surface);
+  color: var(--primary-hover);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 160ms var(--ease-out-ui), border-color 160ms var(--ease-out-ui), color 160ms var(--ease-out-ui);
+}
+
+.homeReturnLink:hover {
+  border-color: var(--primary);
+  background: var(--accent);
+  color: var(--primary);
+}
+
+.homeReturnLink:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .shell {
@@ -411,7 +471,7 @@
     display: grid;
     grid-template-columns: 72px minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
-    transition: grid-template-columns 360ms cubic-bezier(0.32, 0.72, 0, 1);
+    transition: grid-template-columns 420ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .shell[data-navigation-expanded="true"] {
@@ -421,7 +481,23 @@
   }
 
   .workspace {
-    border-radius: 28px 28px 0 0;
+    border-radius: 28px 0 0 0;
+  }
+
+  .dashboardShell > .workspace {
+    border: 1px solid #d5e0eb;
+    border-bottom: 0;
+    border-radius: 28px 0 0 0;
+  }
+
+  .workspace[data-home-return-layout="practice"] > .homeReturnBar {
+    margin: 0;
+    padding: 24px clamp(32px, 5vw, 80px) 16px;
+  }
+
+  .workspace[data-home-return-layout="editor"] > .homeReturnBar {
+    margin: 0;
+    padding: 24px 32px 16px;
   }
 
   .mobileNavigationButton {
@@ -435,11 +511,40 @@
   }
 }
 
+@media (max-width: 1023px) {
+  .workspace > .homeReturnBar {
+    width: 100%;
+    max-width: none;
+    margin: 8px 0 32px;
+  }
+
+  .workspace[data-home-return-layout="practice"] > .homeReturnBar {
+    margin: 0;
+    padding: 12px 16px 12px 68px;
+  }
+
+  .workspace[data-home-return-layout="editor"] > .homeReturnBar {
+    margin: 0;
+    padding: 12px 16px;
+  }
+
+  .homeReturnLink {
+    min-height: 32px;
+    padding-inline: 9px 11px;
+    font-size: 12.5px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .shell,
   .groupPanel,
   .chevron,
   .copy,
+  .brand,
+  .row,
+  .account,
+  .footer,
+  .homeReturnLink,
   .labelText {
     transition: none;
   }

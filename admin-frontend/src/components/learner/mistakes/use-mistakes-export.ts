@@ -17,6 +17,7 @@ import {
   type MistakesExportRangeType,
   type MistakesExportTaskResponse,
 } from "@/lib/learner/mistakes-export";
+import type { MistakesExportLayout } from "@/lib/learner/mistakes-export-options";
 
 const POLL_INTERVAL_MS = 1_500;
 const MAX_POLLS = 90;
@@ -94,10 +95,12 @@ export function useMistakesExport({
   filters,
   subjects,
   selectedIds,
+  layout,
 }: {
   filters: WrongQuestionFilters;
   subjects: readonly LearnerSubjectNode[];
   selectedIds: readonly number[];
+  layout: MistakesExportLayout;
 }) {
   const [capabilities, setCapabilities] =
     useState<MistakesExportCapabilities | null>(null);
@@ -202,6 +205,7 @@ export function useMistakesExport({
       const controller = new AbortController();
       previewAbortRef.current = controller;
       setPreviewLoading(true);
+      setPreviewCount(null);
       setPreviewError(null);
       try {
         const response = await learnerPost<MistakesExportPreviewResponse>(
@@ -211,6 +215,7 @@ export function useMistakesExport({
             subjects,
             selectedIds: requestSelectedIds,
             rangeType,
+            layout,
           }),
           { signal: controller.signal },
         );
@@ -229,7 +234,7 @@ export function useMistakesExport({
         }
       }
     },
-    [filters, subjects],
+    [filters, subjects, layout],
   );
 
   const refreshPreview = useCallback(
@@ -345,6 +350,7 @@ export function useMistakesExport({
         rangeType,
         title,
         fileFormat,
+        layout,
       });
       try {
         const created = await learnerPost<MistakesExportTaskResponse>(
@@ -385,6 +391,7 @@ export function useMistakesExport({
       selectedIds,
       stopPolling,
       subjects,
+      layout,
     ],
   );
 

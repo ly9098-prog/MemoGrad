@@ -154,3 +154,6 @@ async def test_question_stats_cache_avoids_repeating_grouped_scans(monkeypatch):
         MagicMock()
     ) == await service.get_dashboard_question_stats(MagicMock())
     compute.assert_awaited_once()
+
+    await service.get_dashboard_question_stats(MagicMock(), refresh=True)
+    assert compute.await_count == 2

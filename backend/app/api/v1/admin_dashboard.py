@@ -50,10 +50,11 @@ async def daily(
 
 @router.get("/questions-stats", response_model=AdminDashboardQuestionStats)
 async def questions_stats(
+    refresh: bool = Query(default=False),
     _=Depends(require_permissions("dashboard:read")),
     db: AsyncSession = Depends(get_db),
 ):
-    return await get_dashboard_question_stats(db)
+    return await get_dashboard_question_stats(db, refresh=refresh)
 
 
 @router.get("/ai-stats", response_model=AdminAIStatsResponse)

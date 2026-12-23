@@ -20,7 +20,7 @@ import Link from "next/link";
 import { MultiBlankQuestionOptions } from "@/components/question-options";
 import { QuestionAnswerDisplay } from "@/components/questions/question-answer-display";
 import { resolveQuestionBlankOptionGroups } from "@/lib/question-options";
-import { choiceKeys, OptionContent, practiceOptions } from "./practice-question-input";
+import { OptionContent, practiceOptions } from "./practice-question-input";
 import common from "./practice.module.css";
 import styles from "./practice-result.module.css";
 import { MiniProgram } from "../ui/mini-program";
@@ -34,6 +34,7 @@ import {
   computeAccuracy,
   formatDuration,
   isMultiBlankQuestion,
+  practiceChoiceKeys,
   questionStemText,
   type PracticeResultRow,
   type PracticeResultState,
@@ -58,8 +59,8 @@ function ReviewOptions({ row }: { row: PracticeResultRow }) {
   }
   const options = practiceOptions(question);
   if (!options.length) return null;
-  const selected = choiceKeys(answer);
-  const correct = choiceKeys(result?.correct_answer ?? "");
+  const selected = practiceChoiceKeys(answer, question.question_type);
+  const correct = practiceChoiceKeys(result?.correct_answer ?? "", question.question_type);
   const hasAnswerKey = options.some((option) => correct.has(option.key.toUpperCase()));
   return (
     <ul className={styles.options}>
