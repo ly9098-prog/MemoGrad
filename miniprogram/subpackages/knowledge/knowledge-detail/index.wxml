@@ -1,17 +1,16 @@
 <template name="relations">
   <view class="relation-group" wx:if="{{items.length}}">
-    <view class="relation-label" wx:if="{{label}}">
-      <image src="/assets/icons/knowledge-subject/{{icon}}.png" mode="aspectFit" aria-hidden="true" />
-      <text>{{label}}</text>
+    <text class="relation-label" wx:if="{{label}}">{{label}}</text>
+    <view class="relation-list">
+      <button wx:for="{{items}}" wx:key="knowledge_point_id" class="relation-link"
+        data-id="{{item.knowledge_point_id}}" bindtouchstart="prefetchRelation" bindtap="openRelation"
+        hover-class="relation-pressed" aria-label="打开{{label || '下级知识点'}}{{item.name}}"
+        aria-busy="{{switchingId == item.knowledge_point_id}}">
+        <text class="relation-name">{{item.name}}</text>
+        <view wx:if="{{switchingId == item.knowledge_point_id}}" class="chip-spinner" aria-hidden="true"></view>
+        <image wx:else src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" />
+      </button>
     </view>
-    <button wx:for="{{items}}" wx:key="knowledge_point_id" class="relation-link"
-      data-id="{{item.knowledge_point_id}}" bindtouchstart="prefetchRelation" bindtap="openRelation"
-      hover-class="relation-pressed" aria-label="打开{{label || '下级知识点'}}{{item.name}}"
-      aria-busy="{{switchingId == item.knowledge_point_id}}">
-      <text class="relation-name">{{item.name}}</text>
-      <view wx:if="{{switchingId == item.knowledge_point_id}}" class="chip-spinner" aria-hidden="true"></view>
-      <image wx:else src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" />
-    </button>
   </view>
 </template>
 
@@ -29,23 +28,20 @@
   </view>
   <block wx:elif="{{detail}}">
     <view class="detail-content detail-content-{{contentPhase}} route-enter-opacity">
-      <view class="detail-hero">
-        <view class="hero-main">
-          <view class="hero-copy">
-            <view class="subject-line">
-              <text>{{detail.subject_name}}</text>
-              <text wx:if="{{syllabusVersion.effective_year}}">{{syllabusVersion.effective_year}} 考纲</text>
-            </view>
-            <text class="knowledge-name" user-select>{{detail.name}}</text>
-          </view>
-          <view class="mastery-ring" style="--score: {{scoreText === '--' ? '0%' : scoreText}};">
-            <view class="mastery-center">
-              <text class="mastery-value">{{scoreText}}</text>
-              <text class="mastery-label">{{detail.is_parent_node ? '章节掌握度' : '掌握度'}}</text>
-            </view>
-          </view>
+      <view class="detail-intro">
+        <text class="knowledge-name" user-select>{{detail.name}}</text>
+        <view class="subject-line">
+          <text>{{detail.subject_name}}</text>
+          <text wx:if="{{syllabusVersion.effective_year}}">{{syllabusVersion.effective_year}} 考纲</text>
         </view>
         <text class="knowledge-desc" wx:if="{{detail.description}}" user-select>{{detail.description}}</text>
+        <view class="mastery-line">
+          <text>{{detail.is_parent_node ? '章节掌握度' : '掌握度'}}</text>
+          <text class="mastery-value">{{scoreText}}</text>
+        </view>
+        <view wx:if="{{scoreText !== '--'}}" class="mastery-track" aria-hidden="true">
+          <view style="width: {{scoreText}};"></view>
+        </view>
         <view class="metric-strip">
           <view class="metric-item">
             <text>{{detail.is_parent_node ? '知识覆盖率' : '正确率'}}</text>
@@ -58,7 +54,7 @@
         </view>
       </view>
 
-      <view class="surface-card">
+      <view class="record-card">
         <view class="section-head">
           <text class="section-title">{{detail.is_parent_node ? '章节概况' : '练习记录'}}</text>
           <text class="section-note">{{detail.is_parent_node ? (detail.descendant_count + ' 个下级知识点') : ('共 ' + detail.attempt_count + ' 次')}}</text>
@@ -72,7 +68,7 @@
         <view class="evidence-grid" wx:else>
           <view><text class="evidence-value positive">{{detail.correct_count}}</text>答对</view>
           <view><text class="evidence-value caution">{{detail.wrong_count}}</text>答错</view>
-          <view><text class="evidence-value">{{detail.recent_wrong_count}}</text>近期连续错</view>
+          <view><text class="evidence-value">{{detail.recent_wrong_count}}</text>近期连错</view>
           <view><text class="evidence-value">{{detail.trainable_question_count}}</text>可练题量</view>
         </view>
         <view class="recent-performance" wx:if="{{!detail.is_parent_node && recent.length}}">
@@ -86,26 +82,26 @@
         </view>
         <view class="confidence-hint" wx:if="{{detail.display_status === 'insufficient'}}">
           <image src="/assets/icons/mobile-controls/info.svg" mode="aspectFit" aria-hidden="true" />
-          <text>练习次数较少，掌握度还可能有较大变化。</text>
+          <text>练习次数较少，掌握度还可能有较大变化</text>
         </view>
       </view>
 
-      <view class="surface-card" wx:if="{{detail.direct_children.length}}">
+      <view class="relation-section" wx:if="{{detail.direct_children.length}}">
         <view class="section-head">
           <text class="section-title">下级知识点</text>
           <text class="section-note">{{detail.direct_children.length}} 个</text>
         </view>
         <template is="relations" data="{{items: detail.direct_children, switchingId: relationSwitchingId}}" />
       </view>
-      <view class="surface-card">
+      <view class="relation-section">
         <view class="section-head">
           <text class="section-title">知识关联</text>
           <text class="section-note" wx:if="{{relationCount}}">共 {{relationCount}} 个</text>
         </view>
         <block wx:if="{{relationCount}}">
-          <template is="relations" data="{{items: detail.prerequisites, label: '前置知识', icon: 'tree', switchingId: relationSwitchingId}}" />
-          <template is="relations" data="{{items: detail.next_nodes, label: '后续知识', icon: 'nodes', switchingId: relationSwitchingId}}" />
-          <template is="relations" data="{{items: detail.related_nodes, label: '相关知识', icon: 'relation', switchingId: relationSwitchingId}}" />
+          <template is="relations" data="{{items: detail.prerequisites, label: '前置知识', switchingId: relationSwitchingId}}" />
+          <template is="relations" data="{{items: detail.next_nodes, label: '后续知识', switchingId: relationSwitchingId}}" />
+          <template is="relations" data="{{items: detail.related_nodes, label: '相关知识', switchingId: relationSwitchingId}}" />
         </block>
         <text class="relation-empty" wx:else>暂无直接关联的知识点</text>
       </view>
@@ -119,7 +115,6 @@
         <text wx:elif="{{practiceDisabled}}">{{detail.is_parent_node ? '当前章节暂无可练题目' : '当前知识点暂无可练题目'}}</text>
         <block wx:else>
           <text>{{detail.is_parent_node ? '开始章节练习' : '开始专项练习'}}</text>
-          <image src="/assets/icons/knowledge-detail/practice-arrow.svg" mode="aspectFit" aria-hidden="true" />
         </block>
       </button>
     </view>

@@ -111,6 +111,18 @@ test('camera helpers keep scale, translation and style finite at viewport limits
   assert.ok(WORLD.width > 0 && WORLD.height > 0)
 })
 
+test('overview keeps syllabus numbers after filtering and paging', () => {
+  const groups = Array.from({ length: 8 }, (_, index) => ({
+    ...makeGroup(String(index), '章节', 1, index * 10 + 1),
+    number: String(index + 1).padStart(2, '0'),
+  }))
+  const filtered = groups.slice(1)
+  const first = buildScene(filtered, {}, { page: 0 })
+  const last = buildScene(filtered, {}, { page: 1 })
+  assert.equal(first.nodes[1].chapterNumber, '02')
+  assert.equal(last.nodes[1].chapterNumber, '08')
+})
+
 test('knowledge graph presentation keeps motion fallbacks and accessible controls', () => {
   const pageRoot = path.join(root, 'subpackages', 'knowledge', 'knowledge-subject')
   const markup = fs.readFileSync(path.join(pageRoot, 'index.wxml'), 'utf8')
@@ -145,9 +157,9 @@ test('knowledge graph presentation keeps motion fallbacks and accessible control
   assert.match(styles,
     /\.theme-search-clear\{[^}]*width:44px;height:44px/,
     'the visible theme-search clear control keeps a 44px touch target')
-  assert.match(styles,
-    /\.theme-sheet\{[\s\S]*?background:radial-gradient\(circle at 92% 0,rgba\(85,200,155,\.16\),transparent 190px\),#F4FAF7/,
-    'the theme sheet uses the graph mint instead of the older green surface')
+  assert.match(styles, /\.theme-sheet\s*\{[^}]*background:\s*var\(--paper\)/,
+    'the theme sheet uses the same paper background as the page')
+  assert.doesNotMatch(styles, /radial-gradient/, 'the sheet leaves color emphasis to selected rows')
   assert.match(styles,
     /\.theme-sheet-item\{[\s\S]*?min-height:58px;[\s\S]*?border-radius:0;[\s\S]*?background:transparent;/,
     'theme rows use the compact single-list treatment')
