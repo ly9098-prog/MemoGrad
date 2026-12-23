@@ -3,6 +3,7 @@ const { knowledgePracticeSync } = require('../../../utils/storage')
 const { buildKnowledgeGroups, summarizeGroups } = require('./tree-groups')
 const { POINTS_PER_PAGE, GROUPS_PER_PAGE, buildScene, highlightScene, dotStyle, edgeStyle, fitCamera, cameraLimits, clampCamera, zoomCamera, cameraStyle, labelDisplay } = require('./graph-layout')
 const STATUS_TEXT = require('../status-text')
+const { IndexFoldMotion } = require('./index-fold-motion')
 const FILTERS = [
 { id: 'all', label: '全部' }, { id: 'weak', label: '需强化', statuses: ['weak', 'developing'] },
 { id: 'unseen', label: '待建立', statuses: ['no_data', 'insufficient'] },
@@ -171,6 +172,8 @@ pageEntered: false, themeSwitching: false, themeSwitchPhase: '', selectionSwitch
 stageStyle: '', zoomText: '100%', zoomInDisabled: false, zoomOutDisabled: true, selectedPoint: null,
 graphLabelMode: 'overview', graphLabelSize: 32, graphLabelVisibility: {}, graphLabelLayouts: {},
 indexDetailRevealPhase: '', indexDetailRevealStyle: '',
+indexRenderNodes: null,
+indexMoreVisible: false, indexMoreStyle: '',
 indexNodes: [], indexCount: 0, indexDisplayCount: 0, hasMore: false, indexSearchOpen: false, indexSearchFocused: false,
 indexQuery: '', indexSearchDraft: '', indexSearchPending: false, indexSearchResultCount: 0, indexNavigatingId: 0,
 indexResultsTransitioning: false, indexResultsPhase: '', indexResultsHeightStyle: '', indexScrollRetentionStyle: '',
@@ -268,6 +271,7 @@ if (!this._unloaded && this._pageVisible !== false) this._refreshMapAfterPractic
 onPageScroll(event) { this._scrollTop = Number(event.scrollTop) || 0 },
 onHide() {
 this._pageVisible = false
+if (this._indexFoldMotion) this._indexFoldMotion.cancel(true)
 this._cancelGraphSettlements()
 if (this.data.themeSheetOpen || this.data.themeSheetClosing || this.data.themeSwitching) {
 this.setData({ themeSheetOpen: false, themeSheetClosing: false, themeSheetPendingKey: '__idle__', themeQuery: '', themeSwitching: false, themeSwitchPhase: '' })
@@ -295,9 +299,13 @@ clearTimeout(this._practiceLaunchFeedbackTimer)
 this._indexNavigateTimer = null
 this._practiceLaunchFeedbackTimer = null
 },
-onResize() { this.measureViewport(true) },
+onResize() {
+if (this._indexFoldMotion) this._indexFoldMotion.cancel(true)
+this.measureViewport(true)
+},
 onUnload() {
 this._pageVisible = false
+if (this._indexFoldMotion) this._indexFoldMotion.cancel()
 this._cancelGraphSettlements()
 this._cancelSelectionTransition(false)
 this._layoutCache = null
@@ -714,7 +722,7 @@ _buildIndexResult(indexRows, limit, scopedGroups, availableGroups) {
     indexSearchResultCount: availableGroups.reduce((count, group) => count + Number(group.matchCount || 0), 0),
   }
 },
-_applyIndexViewOnly(callback, revealNewRows = false) {
+_applyIndexViewOnly(callback, revealNewRows = false, animateFold = false) {
 if (!this.data.subject) { if (typeof callback === 'function') callback(); return }
 const dedicatedQuery = normalizeSearchText(this.data.indexQuery)
 const effectiveQuery = dedicatedQuery || normalizeSearchText(this.data.query)
@@ -723,7 +731,13 @@ if (revealNewRows) {
 const previousIds = new Set((this.data.indexNodes || []).map(node => Number(node.knowledge_point_id)))
 payload.indexNodes.forEach(row => { row.indexEntering = previousIds.size > 0 && !previousIds.has(Number(row.knowledge_point_id)) })
 }
-this.setData(payload, () => { if (typeof callback === 'function') callback() })
+if (animateFold && typeof wx.createSelectorQuery === 'function') {
+if (!this._indexFoldMotion) this._indexFoldMotion = new IndexFoldMotion(this)
+this._indexFoldMotion.update(payload, callback)
+return
+}
+if (this._indexFoldMotion) this._indexFoldMotion.cancel()
+this.setData({ ...payload, indexRenderNodes: null, indexMoreVisible: false, indexMoreStyle: '' }, () => { if (typeof callback === 'function') callback() })
 },
 applyView(resetCamera = false, callback, dataChanges = {}) {
   if (!this.data.subject) return
@@ -853,8 +867,9 @@ _buildViewPayload(activeGroupKey, indexScopeGroupKey, groupChips, availableGroup
 },
 
 _commitView(payload, callback) {
+  if (this._indexFoldMotion) this._indexFoldMotion.cancel()
   this._cancelSelectionTransition(false)
-  this.setData({ ...payload, selectionSwitching: false, selectionSwitchPhase: '' }, () => {
+  this.setData({ ...payload, indexRenderNodes: null, indexMoreVisible: false, indexMoreStyle: '', selectionSwitching: false, selectionSwitchPhase: '' }, () => {
     const next = () => { if (!this._unloaded && this._pageVisible !== false) this.measureViewport(false) }
     if (wx.nextTick) wx.nextTick(next)
     else next()
@@ -1598,6 +1613,7 @@ const pointId = Number(id)
 if (!pointId || Number(this.data.indexNavigatingId)) return
 const dedicatedQuery = normalizeSearchText(this.data.indexQuery)
 const row = (Array.isArray(this.data.indexNodes) ? this.data.indexNodes : []).find(item => Number(item.knowledge_point_id) === pointId)
+if (this.data.indexRenderNodes && !row) return
 if (!dedicatedQuery && row && row.indexExpandable && !row.indexForcedOpen) {
 this.activateIndexNode(pointId)
 return
@@ -1727,7 +1743,7 @@ if (expanding) {
 const rowIndex = (this.data.indexNodes || []).findIndex(row => Number(row.knowledge_point_id) === Number(id))
 if (rowIndex >= 0) this._indexLimit = Math.max(this._indexLimit, rowIndex + 1 + Math.min(visibleChildren.length, INITIAL_INDEX_LIMIT))
 }
-this._applyIndexViewOnly(done, expanding)
+this._applyIndexViewOnly(done, expanding, true)
 return
 }
 if (node.hasChildren) {
@@ -1769,7 +1785,7 @@ if (options.syncIndexScope) nextData.indexScopeGroupKey = ''
 this.setData(nextData, () => this.applyView(true, finish))
 }
 },
-loadMore() { this._indexLimit = (this._indexLimit || INITIAL_INDEX_LIMIT) + INITIAL_INDEX_LIMIT; this._applyIndexViewOnly(null, true) },
+loadMore() { this._indexLimit = (this._indexLimit || INITIAL_INDEX_LIMIT) + INITIAL_INDEX_LIMIT; this._applyIndexViewOnly(null, true, true) },
 openPoint(event) {
 const id = Number(event.currentTarget.dataset.id)
 if (!id || this._detailNavigationPending || this._practiceNavigationPending) return

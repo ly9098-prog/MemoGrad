@@ -41,6 +41,13 @@
 .index-query text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .index-inline-search .index-clear { flex: 0 0 44px; width: 44px; height: 44px; margin: 0; }
 
+.index-fold-slot {
+  overflow: hidden;
+  overflow-anchor: none;
+  transition: height var(--index-fold-duration, 240ms) cubic-bezier(.22, 1, .36, 1), opacity 140ms ease-out;
+}
+.index-row-body { display: flex; flex-direction: column; min-width: 0; }
+.index-row-leaving { pointer-events: none; }
 .index-row {
   position: relative;
   width: 100%;
@@ -63,7 +70,7 @@
 .index-branch .index-name { font-weight: 500; }
 .index-meta { gap: 6px; margin-top: 4px; color: var(--muted); font-size: 13px; }
 .index-action { flex: 0 0 44px; min-height: 44px; justify-content: center; }
-.index-action image { transition: transform 160ms ease-out; }
+.index-action image { transition: transform 220ms cubic-bezier(.22, 1, .36, 1); }
 .index-open { transform: rotate(180deg); }
 
 .depth-0 { min-height: 68px; }
@@ -78,7 +85,7 @@
   font-weight: 600;
 }
 .depth-0 .index-name { font-size: 16px; font-weight: 600; }
-.depth-0::before, .depth-1 + .depth-1::before {
+.depth-0::before, .index-level-1 + .index-level-1 .depth-1::before {
   content: '';
   position: absolute;
   top: 0;
@@ -87,8 +94,8 @@
   height: 1px;
   background: var(--rule);
 }
-.index-row + .depth-0 { margin-top: 12px; }
-.depth-1 + .depth-1::before { left: 76rpx; background: #EAF0ED; }
+.index-row-slot + .index-row-slot .depth-0 { margin-top: 12px; }
+.index-level-1 + .index-level-1 .depth-1::before { left: 76rpx; background: #EAF0ED; }
 .index-progress { gap: 8px; margin-left: 12px; color: var(--muted); font-size: 13px; }
 .index-progress text { min-width: 32px; text-align: right; }
 .index-track { width: 52px; height: 4px; overflow: hidden; background: #E2ECE7; border-radius: 2px; }
@@ -159,6 +166,7 @@
   .index-track { width: 32px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .index-fold-slot { transition: none; }
   .index-entering, .index-results-entering { animation: none; }
   .index-results-leaving, .index-action image { transition: none; }
 }
