@@ -137,39 +137,24 @@ test('knowledge graph presentation keeps motion fallbacks and accessible control
   assert.match(homeMarkup, /brand-mark-image[^>]*aria-hidden="true"/)
   assert.doesNotMatch(homeStyles, /#76968B/)
   assert.doesNotMatch(styles, /#76968B/)
-  assert.doesNotMatch(markup, /class="theme-sheet-(?:row|order)(?:\s|")/,
-    'theme choices use one grouped list instead of a nested timeline')
-  assert.doesNotMatch(styles, /\.theme-sheet-(?:row|order)(?!s)/,
-    'the removed timeline leaves no dead styles behind')
-  assert.doesNotMatch(markup, /选择后返回图谱/, 'the theme sheet omits redundant return instructions')
-  assert.match(markup,
-    /theme-sheet-featured[\s\S]*?aria-pressed="\{\{themeSheetPendingKey === ''[\s\S]*?theme-sheet-item[\s\S]*?aria-pressed="\{\{themeSheetPendingKey === item\.key/,
-    'all-themes and grouped theme rows expose their selected state')
-  assert.match(markup,
-    /class="theme-more" bindtap="openThemeSheet"/,
-    'more themes uses a direct page handler instead of a dynamic WXS binding')
-  assert.match(markup,
-    /\? 'check' : 'chevron-right'[\s\S]*?theme-sheet-item-arrow[\s\S]*?\? 'check' : 'chevron-right'/,
-    'selected rows use a check and unselected rows use a disclosure arrow')
-  assert.match(styles,
-    /\.theme-sheet-close\{[^}]*width:44px;height:44px/,
-    'the sheet close control keeps a 44px touch target')
-  assert.match(styles,
-    /\.theme-search-clear\{[^}]*width:44px;height:44px/,
-    'the visible theme-search clear control keeps a 44px touch target')
-  assert.match(styles, /\.theme-sheet\s*\{[^}]*background:\s*var\(--paper\)/,
-    'the theme sheet uses the same paper background as the page')
-  assert.doesNotMatch(styles, /radial-gradient/, 'the sheet leaves color emphasis to selected rows')
-  assert.match(styles,
-    /\.theme-sheet-item\{[\s\S]*?min-height:58px;[\s\S]*?border-radius:0;[\s\S]*?background:transparent;/,
-    'theme rows use the compact single-list treatment')
-  assert.match(styles,
-    /\.theme-sheet-item\.theme-sheet-active,[^{]*\{[^}]*background:#E7F6EF/,
-    'the selected row inherits the graph mint surface')
-  assert.match(styles,
-    /\.theme-sheet-active \.theme-sheet-featured-icon,[^{]*\{[^}]*background:#55C89B/,
-    'the selected icon uses the graph primary mint')
-  assert.match(styles,
-    /\.theme-sheet-rows\{[^}]*overflow:hidden;border:1px solid #D8EEE6;border-radius:14px;background:#FFFFFF/,
-    'grouped rows share one quiet surface')
+  assert.match(markup, /class="theme-more" bindtap="openThemeSheet"/)
+  assert.match(styles, /\.theme-sheet\s*\{[^}]*background:\s*var\(--paper\)/)
+  assert.doesNotMatch(styles, /radial-gradient/)
+  assert.match(styles, /\.theme-sheet-close, \.theme-search-clear\s*\{[^}]*width: 44px;\s*height: 44px;/)
+})
+
+test('theme choices override the native v2 button width and allow long names to wrap', () => {
+  const pageRoot = path.join(root, 'subpackages', 'knowledge', 'knowledge-subject')
+  const markup = fs.readFileSync(path.join(pageRoot, 'index.wxml'), 'utf8')
+  const styles = fs.readFileSync(path.join(pageRoot, 'index.wxss'), 'utf8')
+  const choice = styles.match(/\.theme-sheet \.theme-choice\s*\{([^}]+)\}/)?.[1]
+  assert.ok(choice, 'use a selector stronger than button:not([size=mini])')
+  assert.match(choice, /width:\s*100%/)
+  assert.match(choice, /margin:\s*0;/)
+  assert.match(choice, /white-space:\s*normal/)
+  assert.match(styles, /\.theme-name\s*\{[^}]*overflow-wrap:\s*anywhere/)
+  assert.equal(markup.match(/<template is="theme-choice"/g).length, 2, 'all and numbered choices share a layout')
+  assert.match(markup, /bindtap="chooseThemeFromSheet"[^>]*aria-pressed="\{\{selected\}\}"/)
+  assert.match(markup, /wx:if="\{\{selected\}\}"[^>]*check\.svg/)
+  assert.match(styles, /\.theme-choice\.theme-selected\s*\{[^}]*background:\s*var\(--mint\)/)
 })

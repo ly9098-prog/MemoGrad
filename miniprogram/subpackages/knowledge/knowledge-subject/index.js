@@ -53,32 +53,8 @@ const aliases = Array.isArray(node && node.aliases) ? node.aliases : []
 const alias = aliases.find(value => textSearchMatch(value, rawQuery, compactQuery, tokens)) || ''
 return { matched: Boolean(alias), alias: String(alias || '') }
 }
-const THEME_ICON_ASSETS = {
-overview: '/assets/icons/mobile-controls/layers.svg',
-tree: '/assets/icons/knowledge-subject/tree.png',
-nodes: '/assets/icons/knowledge-subject/nodes.png',
-relation: '/assets/icons/knowledge-subject/relation.png',
-move: '/assets/icons/mobile-controls/expand.svg',
-chip: '/assets/icons/mobile-controls/cpu.svg',
-queue: '/assets/icons/mobile-controls/list-ordered.svg',
-layers: '/assets/icons/mobile-controls/layers.svg',
-code: '/assets/icons/mobile-controls/code-xml.svg',
-}
-const themeIconSrc = kind => THEME_ICON_ASSETS[kind] || THEME_ICON_ASSETS.nodes
 const branchStatusText = node => node && node.tone === 'weak' ? '需强化' : (node && node.tone === 'stable' ? '较稳定' : '待建立')
 const isEstablishedNode = node => Boolean(node && node.status && node.status !== 'no_data' && node.status !== 'insufficient')
-const themeIconKind = (group, index = 0) => {
-const text = `${group && group.name ? group.name : ''} ${group && group.key ? group.key : ''}`.toLowerCase()
-if (/b树|b-tree|btree|二叉|tree|树|avl/.test(text)) return 'tree'
-if (/catalan|图|graph|网络|拓扑|huffman/.test(text)) return 'nodes'
-if (/关系|共享|关联|relation|path|关键路径/.test(text)) return 'relation'
-if (/元素移动|移动|move|transfer|swap/.test(text)) return 'move'
-if (/内存|分配|memory|alloc|页|cache/.test(text)) return 'chip'
-if (/队列|queue|循环队列|广度/.test(text)) return 'queue'
-if (/入栈|出栈|栈|stack|序列|操作/.test(text)) return 'layers'
-if (/c语言|字符|标识符|code|string|kmp|search|查找|binary/.test(text)) return 'code'
-return ['nodes', 'tree', 'move', 'layers', 'code', 'relation', 'chip', 'queue'][index % 8]
-}
 const collectMatchedNodes = (group, config, query) => {
   const matchedIds = new Set()
   const matchedAliases = new Map()
@@ -110,16 +86,13 @@ const expandVisibleAncestors = (matchedIds, fullById) => {
 }
 
 const buildFilteredNodes = (group, visibleIds, matchedIds, matchedAliases) => {
-  let filteredNodes = group.nodes.reduce((result, node, nodeIndex) => {
+  let filteredNodes = group.nodes.reduce((result, node) => {
     const id = Number(node.knowledge_point_id)
     if (!visibleIds.has(id)) return result
-    const nodeIconKind = themeIconKind({ name: node.name, key: node.knowledge_point_id }, nodeIndex)
     result.push({
       ...node,
       groupKey: String(group.key),
       groupName: group.name,
-      iconKind: nodeIconKind,
-      iconSrc: themeIconSrc(nodeIconKind),
       matched: matchedIds.has(id),
       contextOnly: !matchedIds.has(id),
       matchedAlias: matchedAliases.get(id) || '',
@@ -136,9 +109,7 @@ const buildFilteredNodes = (group, visibleIds, matchedIds, matchedAliases) => {
   return filteredNodes
 }
 
-const buildFilteredKnowledgeGroup = (group, groupIndex, config, query) => {
-  const groupIconKind = themeIconKind(group, groupIndex)
-  const groupIconSrc = themeIconSrc(groupIconKind)
+const buildFilteredKnowledgeGroup = (group, config, query) => {
   const fullById = new Map(group.nodes.map(node => [Number(node.knowledge_point_id), node]))
   const { matchedIds, matchedAliases } = collectMatchedNodes(group, config, query)
   const forceOpenTree = Boolean(query) || config.id !== 'all'
@@ -146,8 +117,6 @@ const buildFilteredKnowledgeGroup = (group, groupIndex, config, query) => {
   const filteredNodes = buildFilteredNodes(group, visibleIds, matchedIds, matchedAliases)
   return {
     ...group,
-    iconKind: groupIconKind,
-    iconSrc: groupIconSrc,
     matchCount: matchedIds.size,
     nodes: filteredNodes,
     rootNode: filteredNodes.find(node => Number(node.knowledge_point_id) === Number(group.rootId)) || null,
@@ -156,7 +125,7 @@ const buildFilteredKnowledgeGroup = (group, groupIndex, config, query) => {
 
 const buildFilteredKnowledgeGroups = (groups, config, queryValue) => {
   const query = normalizeSearchText(queryValue)
-  return (Array.isArray(groups) ? groups : []).map((group, groupIndex) => buildFilteredKnowledgeGroup(group, groupIndex, config, query))
+  return (Array.isArray(groups) ? groups : []).map(group => buildFilteredKnowledgeGroup(group, config, query))
 }
 const formatThemeOrder = (group, index = 0) => {
 const value = group && group.number != null ? String(group.number) : String(index + 1)
@@ -167,7 +136,7 @@ const themeSearchMatch = (group, query) => {
 const rawQuery = normalizeSearchText(query)
 if (!rawQuery) return true
 const compactQuery = compactSearchText(rawQuery)
-const candidates = [group && group.name, group && group.number]
+const candidates = [group && group.name, group && group.number, group && group.orderText]
 return candidates.some((value) => {
 const raw = normalizeSearchText(value)
 if (!raw) return false
@@ -824,15 +793,12 @@ _buildGroupChips() {
   const filteredByKey = new Map((this._filteredGroups || []).map(group => [String(group.key), group]))
   return (this._groups || []).map((group, index) => {
     const filteredGroup = filteredByKey.get(String(group.key))
-    const iconKind = themeIconKind(group, index)
     return {
       key: String(group.key),
       name: group.name,
       count: filteredGroup ? filteredGroup.matchCount : 0,
       number: group.number,
       orderText: formatThemeOrder(group, index),
-      iconKind,
-      iconSrc: themeIconSrc(iconKind),
       nodeCount: Number(group.nodeCount || group.nodes.length || 0),
       descendantCount: Number(group.descendantCount || 0),
       directChildCount: Number(group.directChildCount || 0),
