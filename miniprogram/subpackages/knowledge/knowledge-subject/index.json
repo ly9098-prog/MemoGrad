@@ -1,10 +1,10 @@
 {
   "navigationBarTitleText": "知识图谱",
-  "navigationBarBackgroundColor": "#F2F7F5",
+  "navigationBarBackgroundColor": "#FCFDFC",
   "navigationBarTextStyle": "black",
-  "backgroundColor": "#F2F7F5",
-  "backgroundColorTop": "#F2F7F5",
-  "backgroundColorBottom": "#F2F7F5",
+  "backgroundColor": "#FCFDFC",
+  "backgroundColorTop": "#FCFDFC",
+  "backgroundColorBottom": "#FCFDFC",
   "backgroundTextStyle": "dark",
   "enablePullDownRefresh": true
 }

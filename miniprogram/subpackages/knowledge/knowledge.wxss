@@ -1,7 +1,17 @@
 page {
   min-height: 100%;
-  background: #F2F7F5;
-  color: #173D36;
+  --paper: #FCFDFC;
+  --ink: #1A302C;
+  --secondary: #405651;
+  --muted: #556A64;
+  --rule: #DFE8E4;
+  --accent: #126953;
+  --mint: #E2F3EC;
+  --stable: #218465;
+  --weak: #C27630;
+  --unseen: #7C95A2;
+  background: var(--paper);
+  color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -11,7 +21,7 @@ page {
   max-width: 680px;
   min-height: 100vh;
   margin: 0 auto;
-  padding: 16rpx 24rpx calc(48rpx + env(safe-area-inset-bottom));
+  padding: 12px 24rpx calc(32px + env(safe-area-inset-bottom));
 }
 
 button {
@@ -33,25 +43,12 @@ button {
 }
 
 button:focus-visible, .atlas-node:focus-visible {
-  outline: 2px solid #39C59E;
+  outline: 2px solid var(--accent);
   outline-offset: -3px;
 }
 .atlas-pressed { opacity: .72; }
 
-.surface-card, .knowledge-index, .point-card {
-  margin-top: 24rpx;
-  background: white;
-  border-radius: 36rpx;
-  box-shadow: 0 6rpx 24rpx rgba(22, 68, 57, .045);
-}
-
-.graph-card, .detail-hero {
-  overflow: hidden;
-  border-radius: 40rpx;
-  color: #F4FFFB;
-  background: radial-gradient(ellipse at 28% 0, #16554E, transparent 70%), #092F30;
-  box-shadow: 0 12rpx 28rpx rgba(14, 62, 53, .14);
-}
+input { caret-color: var(--accent); }
 
 .page-state {
   display: flex;
@@ -65,43 +62,31 @@ button:focus-visible, .atlas-node:focus-visible {
 }
 .atlas-state-icon { display: block; width: 44px; height: 44px; }
 .state-title { font-size: 18px; font-weight: 600; }
-.state-note { color: #526F68; font-size: 14px; overflow-wrap: anywhere; }
+.state-note { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
 .page-state .state-action, .point-actions .point-practice, .practice-bar .practice-entry {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 46px;
+  min-height: 48px;
   padding: 0 20px;
-  border-radius: 14px;
-  background: #116856;
+  border-radius: 10px;
+  background: var(--accent);
   color: #FFF;
   font-size: 15px;
   font-weight: 600;
 }
 .point-actions button[disabled], .practice-bar .practice-entry[disabled] {
   background: #EDF2F0;
-  color: #58726B;
+  color: var(--muted);
 }
 
 .skeleton-line {
   position: relative;
   overflow: hidden;
-  border-radius: 28rpx;
-  background: #E0ECE7;
+  border-radius: 12px;
+  background: #EDF2EF;
 }
-.skeleton-line::after {
-  position: absolute;
-  inset: 0;
-  content: '';
-  background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.6), transparent 80%);
-  animation: sweep 1.4s linear infinite;
-}
-@keyframes sweep {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(100%); }
-}
-
 .point-practice-spinner, .index-navigation-spinner, .chip-spinner, .practice-launch-spinner {
   width: 18px;
   height: 18px;
@@ -112,6 +97,5 @@ button:focus-visible, .atlas-node:focus-visible {
 }
 @keyframes loading-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .point-practice-spinner, .index-navigation-spinner, .chip-spinner, .practice-launch-spinner,
-  .skeleton-line::after { animation: none; }
+  .point-practice-spinner, .index-navigation-spinner, .chip-spinner, .practice-launch-spinner { animation: none; }
 }

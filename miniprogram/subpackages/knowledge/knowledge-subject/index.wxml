@@ -35,20 +35,19 @@
         </view>
         <button wx:if="{{groupChips.length}}" class="theme-more" bindtap="openThemeSheet" hover-class="atlas-pressed"
           aria-label="查看全部{{themeGroupCount}}个主题">
-          <image src="/assets/icons/mobile-controls/layers.svg" mode="aspectFit" aria-hidden="true" />
-          <text>主题</text>
+          <text>选主题</text>
           <image class="theme-more-arrow" src="/assets/icons/mobile-controls/chevron-down.svg" mode="aspectFit" aria-hidden="true" />
         </button>
       </view>
-      <view class="filter-grid">
+      <view class="filter-grid {{filters[0].count >= 1000 ? 'filter-grid-large' : ''}}">
         <button wx:for="{{filters}}" wx:key="id" class="atlas-filter {{filter === item.id ? 'filter-active' : ''}}"
           data-filter="{{item.id}}" data-graph-action="setFilter" bindtap="{{graphMotion.action}}" hover-class="atlas-pressed"
           aria-pressed="{{filter === item.id}}" aria-label="{{item.label}}，{{item.count}}个知识点">
-          <text class="filter-count">{{item.count}}</text>
           <view class="filter-label">
             <view wx:if="{{item.id !== 'all'}}" class="filter-dot filter-dot-{{item.id}}" aria-hidden="true"></view>
             <text>{{item.label}}</text>
           </view>
+          <text class="filter-count">{{item.count}}</text>
         </button>
       </view>
       <scroll-view wx:if="{{groupChips.length}}" class="theme-scope" scroll-x enhanced show-scrollbar="{{false}}"
@@ -120,17 +119,18 @@
             style="{{item.style}}" aria-hidden="true">
           </view>
           <view wx:for="{{scene.nodes}}" wx:key="id"
-            class="atlas-node force-node force-{{item.kind}} tone-{{item.tone}} {{item.pathActive ? 'node-path' : ''}} {{item.selected ? 'node-selected' : ''}} {{item.neighbor ? 'node-neighbor' : ''}} {{graphLabelVisibility[item.id] ? 'node-label-visible' : ''}} {{item.dimmed ? 'node-dimmed' : ''}}"
+            class="atlas-node force-node force-{{item.kind}} tone-{{item.tone}} {{item.chapterNumber ? 'chapter-root' : ''}} {{item.pathActive ? 'node-path' : ''}} {{item.selected ? 'node-selected' : ''}} {{item.neighbor ? 'node-neighbor' : ''}} {{graphLabelVisibility[item.id] ? 'node-label-visible' : ''}} {{item.dimmed ? 'node-dimmed' : ''}}"
             style="{{item.style}}" data-kind="{{item.kind}}" data-key="{{item.groupKey}}" data-id="{{item.pointId}}"
             data-node-id="{{item.id}}" bindtouchstart="{{graphMotion.nodeStart}}" catchtap="{{graphMotion.tap}}"
             hover-class="graph-node-pressed" hover-start-time="18" hover-stay-time="72" hover-stop-propagation="true"
             aria-role="button"
-            aria-label="{{item.label}}{{item.kind === 'group' ? '，展开主题' : (item.kind === 'core' ? (scene.focused ? '，返回上一级' : '') : '，查看知识点')}}">
+            aria-label="{{item.chapterNumber || ''}} {{item.label}}{{item.kind === 'group' ? '，展开主题' : (item.kind === 'core' ? (scene.focused ? '，返回上一级' : '') : '，查看知识点')}}">
             <view class="force-hit" aria-hidden="true"></view>
             <view class="force-dot" aria-hidden="true">
-              <view wx:if="{{item.kind === 'core'}}" class="core-orbit"></view>
+              <image wx:if="{{item.kind === 'core'}}" class="core-book" src="/assets/icons/mobile-controls/book-open.svg" mode="aspectFit" />
+              <text wx:elif="{{item.chapterNumber}}" class="chapter-number">{{item.chapterNumber}}</text>
             </view>
-            <view class="force-ring" wx:if="{{item.selected || item.kind === 'core'}}" aria-hidden="true"></view>
+            <view class="force-ring" wx:if="{{item.selected}}" aria-hidden="true"></view>
             <text class="force-label" style="{{graphLabelLayouts[item.id].style}}">{{graphLabelLayouts[item.id].text || item.label}}</text>
           </view>
         </view>
@@ -168,10 +168,7 @@
       <view id="knowledge-point-detail-card"
         class="point-card point-card-index-target {{themeSwitching ? 'theme-content-switching' : ''}} theme-switch-{{themeSwitchPhase}} {{selectionSwitching ? 'selection-switching' : ''}} selection-{{selectionSwitchPhase}}">
         <view class="point-card-top">
-          <view class="point-card-kicker">
-            <view class="selected-beacon"></view>
-            <text>当前知识点</text>
-          </view>
+          <text class="point-card-kicker">当前知识点</text>
           <text class="point-status tone-{{selectedPoint.tone}}">{{selectedPoint.statusText}}</text>
         </view>
         <view class="point-card-heading">
@@ -230,20 +227,6 @@
             <image wx:else class="index-search-close-symbol" src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" aria-hidden="true" />
             <view class="index-search-query-dot" wx:if="{{indexSearchDraft && !indexSearchOpen}}" aria-hidden="true"></view>
           </button>
-        </view>
-        <view class="status-key" aria-label="掌握状态图例">
-          <view class="status-key-item">
-            <view class="status-key-dot tone-unseen"></view>
-            <text>待建立</text>
-          </view>
-          <view class="status-key-item">
-            <view class="status-key-dot tone-weak"></view>
-            <text>需强化</text>
-          </view>
-          <view class="status-key-item">
-            <view class="status-key-dot tone-stable"></view>
-            <text>较稳定</text>
-          </view>
         </view>
         <view class="index-inline-search {{indexSearchFocused ? 'index-inline-search-focused' : ''}}" wx:if="{{indexSearchOpen}}">
           <view class="index-inline-search-leading" aria-hidden="true">
@@ -334,7 +317,7 @@
       </view>
       <view class="index-scroll-retainer" style="{{indexScrollRetentionStyle}}" aria-hidden="true"></view>
     </view>
-    <motion-sheet show="{{themeSheetOpen}}" closing="{{themeSheetClosing}}" label="选择主题" background="#F4FAF7" layer="{{80}}"
+    <motion-sheet show="{{themeSheetOpen}}" closing="{{themeSheetClosing}}" label="选择主题" background="#FCFDFC" layer="{{80}}"
       safe-area="{{false}}" bind:close="closeThemeSheet">
       <view class="theme-sheet motion-sheet-panel" catchtap="stopThemeSheetTap">
         <view class="theme-sheet-head">
