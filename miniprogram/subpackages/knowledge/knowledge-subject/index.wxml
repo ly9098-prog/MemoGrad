@@ -86,20 +86,17 @@
       <view class="graph-card-head">
         <button wx:if="{{scene.focused}}" class="graph-back" data-kind="core" data-key="{{scene.groupKey}}"
           data-id="{{scene.focusNodeId}}" data-graph-action="onGraphNodeTap" catchtap="{{graphMotion.action}}"
-          hover-class="graph-chrome-pressed" aria-label="返回上一级">
+          hover-class="graph-chrome-pressed" aria-label="切换到上一级图谱">
           <image class="graph-back-chevron" src="/assets/icons/mobile-controls/chevron-left.svg" mode="aspectFit" aria-hidden="true" />
+          <text>上一级</text>
         </button>
         <view class="graph-card-copy">
-          <button wx:if="{{scene.focused}}" class="chapter-link" data-id="{{scene.focusNodeId}}" bindtap="openPoint"
-            hover-class="atlas-pressed" aria-label="打开{{scene.title}}章节详情">
-            <view class="chapter-copy">
-              <text class="graph-card-title">{{scene.title}}</text>
-              <text class="graph-metrics" wx:if="{{searchPending}}">正在筛选…</text>
-              <text class="graph-metrics" wx:elif="{{searchDraft}}">全科匹配 {{searchResultCount}} 个知识点 · 章节详情</text>
-              <text class="graph-metrics" wx:else>{{scene.countText}} · 章节详情</text>
-            </view>
-            <image src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" />
-          </button>
+          <block wx:if="{{scene.focused}}">
+            <text class="graph-card-title">{{scene.title}}</text>
+            <text class="graph-metrics" wx:if="{{searchPending}}">正在筛选…</text>
+            <text class="graph-metrics" wx:elif="{{searchDraft}}">全科匹配 {{searchResultCount}} 个知识点</text>
+            <text class="graph-metrics" wx:else>{{scene.countText}}</text>
+          </block>
           <block wx:else>
             <view class="graph-coverage">
               <text>全科覆盖率</text>
@@ -110,24 +107,18 @@
             <text class="graph-metrics" wx:else>{{scene.countText}}</text>
           </block>
         </view>
-        <view class="graph-page-navigation" wx:if="{{scene.pageCount > 1}}">
-          <button class="graph-page-turn" disabled="{{scene.page === 0}}" data-step="-1" data-graph-action="changeGraphPage"
-            bindtap="{{graphMotion.action}}" hover-class="graph-chrome-pressed" aria-label="上一页知识节点">
-            <image src="/assets/icons/mobile-controls/chevron-left.svg" mode="aspectFit" aria-hidden="true" />
-          </button>
-          <text class="graph-page-status"
-            aria-label="第 {{scene.page + 1}} 页，共 {{scene.pageCount}} 页">{{scene.page + 1}} / {{scene.pageCount}}</text>
-          <button class="graph-page-turn" disabled="{{scene.page + 1 >= scene.pageCount}}" data-step="1"
-            data-graph-action="changeGraphPage" bindtap="{{graphMotion.action}}" hover-class="graph-chrome-pressed"
-            aria-label="下一页知识节点">
-            <image src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" />
-          </button>
-        </view>
+        <button wx:if="{{scene.focused}}" class="chapter-link" data-id="{{scene.focusNodeId}}" bindtap="openPoint"
+          hover-class="graph-chrome-pressed" aria-label="打开{{scene.title}}章节详情">
+          <image src="/assets/icons/mobile-controls/book-open.svg" mode="aspectFit" aria-hidden="true" />
+          <text>详情</text>
+        </button>
+
       </view>
       <view id="atlas-viewport" class="atlas-viewport graph-canvas graph-label-{{graphLabelMode || 'overview'}}"
         motion="{{graphMotionState}}" change:motion="{{graphMotion.sync}}" settlement="{{graphSettlementToken}}"
-        change:settlement="{{graphMotion.flush}}" bindtouchstart="{{graphMotion.start}}" catchtouchmove="{{graphMotion.move}}"
-        bindtouchend="{{graphMotion.end}}" bindtouchcancel="{{graphMotion.end}}" bindtap="{{graphMotion.tap}}">
+        change:settlement="{{graphMotion.flush}}" bindtouchstart="{{graphMotion.start}}"
+        catchtouchmove="{{graphMotion.move}}" bindtouchend="{{graphMotion.end}}"
+        bindtouchcancel="{{graphMotion.end}}" bindtap="{{graphMotion.tap}}">
         <view class="atlas-stage" style="{{stageStyle}}font-size:{{graphLabelSize || 32}}px;" wx:if="{{scene.nodes.length}}">
           <view wx:for="{{scene.edges}}" wx:key="id"
             class="atlas-edge force-edge edge-{{item.kind}} {{item.active ? 'edge-active' : ''}} {{item.dimmed ? 'edge-dimmed' : ''}}"
@@ -136,7 +127,7 @@
           <view wx:for="{{scene.nodes}}" wx:key="id"
             class="atlas-node force-node force-{{item.kind}} tone-{{item.tone}} {{item.chapterNumber ? 'chapter-root' : ''}} {{item.pathActive ? 'node-path' : ''}} {{item.selected ? 'node-selected' : ''}} {{item.neighbor ? 'node-neighbor' : ''}} {{graphLabelVisibility[item.id] ? 'node-label-visible' : ''}} {{item.dimmed ? 'node-dimmed' : ''}}"
             style="{{item.style}}" data-kind="{{item.kind}}" data-key="{{item.groupKey}}" data-id="{{item.pointId}}"
-            data-node-id="{{item.id}}" bindtouchstart="{{graphMotion.nodeStart}}" catchtap="{{graphMotion.tap}}"
+            data-node-id="{{item.id}}" catchtouchstart="{{graphMotion.start}}" catchtap="{{graphMotion.tap}}"
             hover-class="graph-node-pressed" hover-start-time="18" hover-stay-time="72" hover-stop-propagation="true"
             aria-role="button"
             aria-label="{{item.chapterNumber || ''}} {{item.label}}{{item.kind === 'group' ? '，展开主题' : (item.kind === 'core' ? (scene.focused ? '，返回上一级' : '') : '，查看知识点')}}">
@@ -158,6 +149,19 @@
         </view>
       </view>
       <view class="graph-toolbar" wx:if="{{scene.nodes.length}}">
+        <view class="graph-page-navigation" wx:if="{{scene.pageCount > 1}}">
+          <button class="graph-page-turn" disabled="{{scene.page === 0}}" data-step="-1" data-graph-action="changeGraphPage"
+            bindtap="{{graphMotion.action}}" hover-class="graph-chrome-pressed" aria-label="上一页知识节点">
+            <image src="/assets/icons/mobile-controls/chevron-left.svg" mode="aspectFit" aria-hidden="true" />
+          </button>
+          <text class="graph-page-status"
+            aria-label="第 {{scene.page + 1}} 页，共 {{scene.pageCount}} 页">{{scene.page + 1}} / {{scene.pageCount}}</text>
+          <button class="graph-page-turn" disabled="{{scene.page + 1 >= scene.pageCount}}" data-step="1"
+            data-graph-action="changeGraphPage" bindtap="{{graphMotion.action}}" hover-class="graph-chrome-pressed"
+            aria-label="下一页知识节点">
+            <image src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" />
+          </button>
+        </view>
         <view class="graph-toolbar-copy">
           <text class="graph-zoom-text">{{zoomText}}</text>
           <text class="graph-toolbar-dot" aria-hidden="true">·</text>
@@ -305,9 +309,7 @@
                     <view class="index-action" data-id="{{item.knowledge_point_id}}" data-graph-action="handleIndexActionTap"
                       catchtap="{{graphMotion.action}}" aria-hidden="true">
                       <view wx:if="{{indexNavigatingId === item.knowledge_point_id}}" class="index-navigation-spinner"></view>
-                      <image wx:elif="{{item.indexExpandable && !item.indexForcedOpen}}" class="{{item.indexExpanded ? 'index-open' : ''}}"
-                        src="/assets/icons/mobile-controls/chevron-down.svg" mode="aspectFit" />
-                      <image wx:elif="{{!indexQuery || item.matched}}" src="/assets/icons/mobile-controls/{{item.indexSelected ? 'locate-fixed' : 'chevron-right'}}.svg" mode="aspectFit" />
+                      <text wx:elif="{{!indexQuery || item.matched}}">{{item.indexActionText}}</text>
                     </view>
                   </view>
                 </view>

@@ -6,5 +6,6 @@
   "backgroundColorTop": "#FCFDFC",
   "backgroundColorBottom": "#FCFDFC",
   "backgroundTextStyle": "dark",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": false,
+  "enablePassiveEvent": false
 }

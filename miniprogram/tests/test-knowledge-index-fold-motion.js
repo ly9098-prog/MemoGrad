@@ -63,7 +63,7 @@ test('expansion measures actual row heights, then restores automatic layout with
     measure(rects([10, 20]))
     assert.match(page.data.indexRenderNodes[1].indexFoldStyle, /height:0px;opacity:0/)
     measure(rects([10, 11, 12, 20], [68, 52, 91, 80]))
-    assert.equal([...timers.values()][0].delay, 32)
+    assert.equal([...timers.values()][0].delay, 16)
     tick()
     assert.match(page.data.indexRenderNodes[2].indexFoldStyle, /height:91px;opacity:1/)
     tick()
@@ -87,16 +87,18 @@ test('collapse retains descendants for the exit and removes them after their hei
   })
 })
 
-test('rapid reversal continues from the measured in-flight height and cancels old cleanup', () => {
+test('rapid reversal preserves the running transition until its new target is ready', () => {
   withMotion([10, 11, 20], ({ page, motion, measure, tick, timers }) => {
     motion.update({ indexNodes: rows([10, 20]) })
     measure(rects([10, 11, 20]))
     measure(rects([10, 11, 20]))
     tick()
+    const runningStyle = page.data.indexRenderNodes[1].indexFoldStyle
     const oldCleanup = [...timers.values()][0].callback
     motion.update({ indexNodes: rows([10, 11, 20]) })
     measure(rects([10, 11, 20], [68, 23, 68]))
-    assert.match(page.data.indexRenderNodes[1].indexFoldStyle, /height:23px/)
+    assert.equal(page.data.indexRenderNodes[1].indexFoldStyle, runningStyle,
+      'a stale bridge measurement must not freeze or rewind the rendered row')
     assert.equal(page.data.indexRenderNodes[1].indexFoldLeaving, undefined)
     oldCleanup()
     assert.ok(page.data.indexRenderNodes)
@@ -105,6 +107,35 @@ test('rapid reversal continues from the measured in-flight height and cancels ol
     assert.match(page.data.indexRenderNodes[1].indexFoldStyle, /height:78px;opacity:1/)
     tick()
     assert.equal(page.data.indexNodes.length, 3)
+  })
+})
+
+test('native nextTick starts the measured transition without a fixed frame delay', () => {
+  withMotion([10, 20], ({ page, motion, measure, timers }) => {
+    let nextFrame
+    global.wx.nextTick = callback => { nextFrame = callback }
+    motion.update({ indexNodes: rows([10, 11, 20]) })
+    measure(rects([10, 20]))
+    measure(rects([10, 11, 20], [68, 74, 68]))
+    assert.equal(timers.size, 0)
+    assert.match(page.data.indexRenderNodes[1].indexFoldStyle, /height:0px/)
+    nextFrame()
+    assert.match(page.data.indexRenderNodes[1].indexFoldStyle, /height:74px;opacity:1/)
+    assert.equal(timers.size, 1)
+  })
+})
+
+test('a queued native frame is discarded after the fold is cancelled', () => {
+  withMotion([10, 20], ({ page, motion, measure, timers }) => {
+    let nextFrame
+    global.wx.nextTick = callback => { nextFrame = callback }
+    motion.update({ indexNodes: rows([10, 11, 20]) })
+    measure(rects([10, 20]))
+    measure(rects([10, 11, 20]))
+    motion.cancel(true)
+    nextFrame()
+    assert.equal(page.data.indexRenderNodes, null)
+    assert.equal(timers.size, 0)
   })
 })
 
@@ -162,5 +193,25 @@ test('the load-more footer collapses with the final page instead of disappearing
     assert.equal(page.data.indexMoreVisible, false)
     assert.equal(page.data.indexMoreStyle, '')
     assert.equal(page.data.hasMore, false)
+  })
+})
+
+test('a returning load-more footer retargets its running exit without freezing an old measurement', () => {
+  withMotion([10], ({ page, motion, measure, tick }) => {
+    page.data.hasMore = true
+    motion.update({ indexNodes: rows([10, 11]), hasMore: false })
+    measure(rects([10, 0], [68, 60]))
+    measure(rects([10, 11, 0], [68, 52, 60]))
+    tick()
+    const runningStyle = page.data.indexMoreStyle
+    motion.update({ indexNodes: rows([10]), hasMore: true })
+    measure(rects([10, 11, 0], [68, 52, 23]))
+    assert.equal(page.data.indexMoreStyle, runningStyle)
+    measure(rects([10, 11, 0], [68, 52, 60]))
+    tick()
+    assert.match(page.data.indexMoreStyle, /height:60px;opacity:1/)
+    tick()
+    assert.equal(page.data.hasMore, true)
+    assert.equal(page.data.indexMoreStyle, '')
   })
 })

@@ -6,14 +6,12 @@ const preset = page._launchPreset
 if (!preset || !preset.subjectId || !preset.autostart || preset.mode === 'sequential') return false
 const subjectName = preset.subjectName || page.data.selectedSubjectName || '专项练习'
 applyLaunchOverrides(page, launchPresetOverrides(preset))
-await new Promise(resolve => {
 const view = fastLaunchPresetView(preset, page.data.selectedMode, page.data.count)
 view.selectedSubjectName = subjectName
-page.setData(view, () => {
+// setData updates page.data synchronously. The question request can start while
+// the view layer mounts the runner instead of waiting for its render callback.
+page.setData(view)
 page._updateComputedFields()
-resolve()
-})
-})
 page._queueRememberSubject(Number(preset.subjectId), subjectName)
 return true
 }
