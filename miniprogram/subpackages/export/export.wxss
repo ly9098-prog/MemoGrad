@@ -1,0 +1,26 @@
+page { background: #fff; }
+.export-page {
+  --edge: clamp(16px, 5vw, 32px);
+  --green: #0c6048;
+  --ink: #15382e;
+  --muted: #526c64;
+  --line: #dceae4;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: #fff;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.export-scroll { flex: 1; height: 0; width: 100%; min-height: 0; background: linear-gradient(#edf8f4, #fff 180px); }
+.export-page button { display: flex; align-items: center; justify-content: center; line-height: 1.45; width: auto; min-width: 0; padding: 0; margin: 0; font-size: 14px; font-weight: 500; color: var(--green); background: transparent; border-radius: 0; }
+.export-page button::after { border: 0; }
+.export-page button[disabled] { opacity: .48; }
+.export-page button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.heading-row, .export-page button.text-action, .export-page button.primary { display: flex; align-items: center; }
+.heading-row { min-height: 50px; justify-content: space-between; gap: 8px; }
+.heading { font-size: 17px; font-weight: 650; line-height: 1.4; }
+.export-page button.text-action { gap: 5px; min-height: 44px; font-size: 14px; }
+.inline-icon { width: 17px; height: 17px; }
+.export-page button.primary { justify-content: center; min-height: 46px; border-radius: 24px; padding: 0 24px; background: var(--green); color: #fff; font-weight: 600; font-size: 16px; }
+.pressed, .button-pressed { opacity: .68; }
