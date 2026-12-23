@@ -3,16 +3,15 @@
 import { useEffect, useState } from "react";
 import { RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import type { WrongQuestionFilters } from "@/lib/api/learner-types";
-import type { FlatLearnerSubject } from "@/lib/learner/subjects";
-import { learnerSubjectLabel } from "@/lib/learner/subjects";
 import {
   WRONG_QUESTION_ERROR_TYPES,
   countActiveFilters,
 } from "@/lib/learner/mistakes";
 import { Button } from "@/components/ui/button";
-import { CustomSelect } from "@/components/ui/custom-select";
+import { CustomSelect, type SelectOption } from "@/components/ui/custom-select";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Input } from "@/components/ui/input";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 export function MistakesFilters({
   filters,
@@ -22,13 +21,32 @@ export function MistakesFilters({
   onReset,
 }: {
   filters: WrongQuestionFilters;
-  subjects: FlatLearnerSubject[];
+  subjects: SelectOption[];
   disabled?: boolean;
   onChange: (next: WrongQuestionFilters) => void;
   onReset: () => void;
 }) {
   const activeCount = countActiveFilters(filters);
   const [topicDraft, setTopicDraft] = useState(filters.topic ?? "");
+  const keyword = filters.keyword ?? "";
+  const [searchDraft, setSearchDraft] = useState({ value: keyword, committed: keyword });
+  const [composing, setComposing] = useState(false);
+
+  if (searchDraft.committed !== keyword) {
+    setSearchDraft({ value: keyword, committed: keyword });
+  }
+
+  const commitSearch = (value: string) => {
+    const nextKeyword = value.trim();
+    if (disabled || composing || nextKeyword === keyword) return;
+    onChange({ ...filters, keyword: nextKeyword || undefined });
+  };
+
+  useDebouncedValue(
+    disabled || composing ? keyword : searchDraft.value,
+    300,
+    commitSearch,
+  );
 
   useEffect(() => {
     setTopicDraft(filters.topic ?? "");
@@ -48,19 +66,28 @@ export function MistakesFilters({
         disabled ? "opacity-65" : ""
       }`}
     >
-      <div className="flex min-h-8 flex-wrap items-start justify-between gap-3">
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-baseline gap-2 text-[13px] font-semibold text-foreground">
             筛选
             {activeCount > 0 ? (
               <span className="text-[11px] font-normal tabular-nums text-primary">{activeCount} 项生效</span>
             ) : (
-              <span className="text-[11px] font-normal text-muted-foreground">按科目、错因、知识点与日期缩小范围</span>
+              <span className="text-[11px] font-normal text-muted-foreground">搜索题干，或按科目、错因与知识点筛选</span>
             )}
           </h2>
         </div>
         {activeCount > 0 ? (
-          <Button type="button" variant="ghost" size="sm" className="whitespace-nowrap" onClick={onReset}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="whitespace-nowrap"
+            onClick={() => {
+              setSearchDraft({ value: "", committed: keyword });
+              onReset();
+            }}
+          >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
             重置
           </Button>
@@ -68,11 +95,52 @@ export function MistakesFilters({
           <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground/70" aria-hidden="true" />
         )}
       </div>
+      <div className="relative mt-3">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input
+          aria-label="搜索错题题干"
+          value={searchDraft.value}
+          onChange={(event) => setSearchDraft({ value: event.target.value, committed: keyword })}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={(event) => {
+            setSearchDraft({ value: event.currentTarget.value, committed: keyword });
+            setComposing(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              commitSearch(searchDraft.value);
+            }
+          }}
+          placeholder="搜索错题题干关键词"
+          maxLength={200}
+          autoComplete="off"
+          enterKeyHint="search"
+          className="h-10 pl-10 pr-10"
+        />
+        {searchDraft.value && (
+          <button
+            type="button"
+            aria-label="清空错题搜索"
+            onClick={() => {
+              setSearchDraft({ value: "", committed: keyword });
+              onChange({ ...filters, keyword: undefined });
+            }}
+            className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+      </div>
       <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-[1.1fr_1fr_1.2fr]">
         <label className="block text-[11px] text-muted-foreground">
           科目
           <CustomSelect
             className="mt-1.5 h-10"
+            searchable
+            clearable={false}
+            searchPlaceholder="搜索有错题的科目"
+            menuClassName="max-h-[min(360px,60dvh)]"
             value={filters.subject_id != null ? String(filters.subject_id) : ""}
             onChange={(value) => {
               const next = Number(value);
@@ -85,15 +153,7 @@ export function MistakesFilters({
             aria-label="筛选科目"
             options={[
               { value: "", label: "全部科目" },
-              ...subjects.map(({ node, depth }) => ({
-                value: String(node.subject_id),
-                label: learnerSubjectLabel(node),
-                level: depth,
-                suffix:
-                  node.children.length > 0
-                    ? `${node.children.length} 个方向`
-                    : undefined,
-              })),
+              ...subjects,
             ]}
           />
         </label>

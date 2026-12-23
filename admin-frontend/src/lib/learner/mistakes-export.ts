@@ -4,10 +4,14 @@ import type {
 } from "@/lib/api/learner-types";
 import { chinaDateString } from "@/lib/time";
 import { findSubjectNode } from "./subjects";
+import {
+  MISTAKES_EXPORT_DEFAULT_LAYOUT,
+  type MistakesExportLayout,
+} from "./mistakes-export-options";
 
 export const MISTAKES_EXPORT_MAX_SELECTED = 100;
 
-export type MistakesExportRangeType = "filtered" | "selected";
+export type MistakesExportRangeType = "all" | "filtered" | "selected";
 export type MistakesExportFileFormat = "pdf" | "docx";
 export type MistakesExportFilterValue = string | number;
 export type MistakesExportStatus =
@@ -35,11 +39,11 @@ export type MistakesExportConfigRequest = {
   title: string;
   show_date: boolean;
   export_date: string;
-  sort_by: "newest";
-  group_by: "none";
-  answer_position: "none";
-  analysis_position: "none";
-  space_style: "standard";
+  sort_by: MistakesExportLayout["sortBy"];
+  group_by: MistakesExportLayout["groupBy"];
+  answer_position: MistakesExportLayout["answerPosition"];
+  analysis_position: MistakesExportLayout["analysisPosition"];
+  space_style: MistakesExportLayout["spaceStyle"];
 };
 
 export type MistakesExportTaskRequest = MistakesExportConfigRequest & {
@@ -77,8 +81,8 @@ type SubjectSource =
       depth?: number;
     };
 
-export function buildDefaultExportTitle(nowMs: number = Date.now()): string {
-  return `错题本-${chinaDateString(0, nowMs)}`;
+export function buildDefaultExportTitle(): string {
+  return "错题巩固练习";
 }
 
 export function resolveExportSubjectCode(
@@ -102,6 +106,8 @@ export function buildMistakesExportFilters(
   subjects: readonly SubjectSource[] = [],
 ): Record<string, MistakesExportFilterValue> {
   const payload: Record<string, MistakesExportFilterValue> = {};
+  const keyword = filters.keyword?.trim();
+  if (keyword) payload.keyword = keyword;
   const subject = resolveExportSubjectCode(filters.subject_id, subjects);
   if (subject) payload.subject = subject;
 
@@ -139,6 +145,8 @@ export function buildMistakesExportConfig({
   rangeType,
   title,
   exportDate,
+  showDate = false,
+  layout = MISTAKES_EXPORT_DEFAULT_LAYOUT,
   nowMs = Date.now(),
 }: {
   filters: WrongQuestionFilters;
@@ -147,26 +155,36 @@ export function buildMistakesExportConfig({
   rangeType?: MistakesExportRangeType;
   title?: string;
   exportDate?: string;
+  showDate?: boolean;
+  layout?: MistakesExportLayout;
   nowMs?: number;
 }): MistakesExportConfigRequest {
   const ids = normalizeSelectedIds(selectedIds);
+  const exportFilters = buildMistakesExportFilters(filters, subjects);
   const resolvedRange =
-    rangeType ?? (ids.length > 0 ? "selected" : "filtered");
-  const resolvedTitle = title?.trim() || buildDefaultExportTitle(nowMs);
+    rangeType ??
+    (ids.length > 0
+      ? "selected"
+      : Object.keys(exportFilters).length > 0
+        ? "filtered"
+        : "all");
+  const resolvedTitle = title?.trim() || buildDefaultExportTitle();
 
   return {
     range_type: resolvedRange,
     ...(resolvedRange === "filtered"
-      ? { filters: buildMistakesExportFilters(filters, subjects) }
-      : { selected_ids: ids }),
+      ? { filters: exportFilters }
+      : resolvedRange === "selected"
+        ? { selected_ids: ids }
+        : {}),
     title: resolvedTitle,
-    show_date: true,
-    export_date: exportDate?.trim() || chinaDateString(0, nowMs),
-    sort_by: "newest",
-    group_by: "none",
-    answer_position: "none",
-    analysis_position: "none",
-    space_style: "standard",
+    show_date: showDate,
+    export_date: exportDate?.trim() || (showDate ? chinaDateString(0, nowMs) : ""),
+    sort_by: layout.sortBy,
+    group_by: layout.groupBy,
+    answer_position: layout.answerPosition,
+    analysis_position: layout.analysisPosition,
+    space_style: layout.spaceStyle,
   };
 }
 

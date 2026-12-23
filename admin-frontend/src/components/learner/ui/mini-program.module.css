@@ -15,3 +15,20 @@
 .trigger:hover { color: var(--primary); }
 .trigger:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 .trigger:not(:has(span)):hover { background: var(--accent); }
+.trigger[data-prominent="true"] {
+  min-height: 44px;
+  padding-inline: 16px;
+  border: 1px solid #b6d2da;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 3px 12px #1647611a;
+  color: #104c57;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.trigger[data-prominent="true"] svg:first-child { width: 22px; height: 22px; color: #07875d; }
+.trigger[data-prominent="true"]:hover { border-color: var(--primary); background: #f0fafb; }
+@media (max-width: 480px) {
+  .trigger[data-prominent="true"] { gap: 6px; padding-inline: 10px; font-size: 13px; }
+  .trigger[data-prominent="true"] svg:last-child { display: none; }
+}

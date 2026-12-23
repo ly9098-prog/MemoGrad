@@ -28,6 +28,7 @@ import {
   countAnswered,
   formatDuration,
   isQuestionAnswered,
+  practiceDurationSeconds,
   questionStemText,
   type PracticeSession,
 } from "@/lib/learner/practice";
@@ -183,7 +184,6 @@ function PracticeSidebar({
       <Button type="button" onClick={onRequestSubmit} disabled={submitting}>
         {submitting ? "正在交卷…" : "交卷"}
       </Button>
-      <p>退出后可在本机继续练习</p>
     </aside>
   );
 }
@@ -285,12 +285,11 @@ export function PracticeSessionView({
   onBackground: (ms: number) => void;
   onNavigate: (index: number) => void;
   onSubmit: (current?: { questionId: number; seconds: number }) => void;
-  onExit: (current?: { questionId: number; seconds: number }) => void;
+  onExit: (current: { questionId: number; seconds: number }) => void;
   onDismissError: () => void;
 }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [exitOpen, setExitOpen] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
   const backToTopTimerRef = useRef<number | null>(null);
   const backToTopHoldRef = useRef(false);
@@ -307,7 +306,7 @@ export function PracticeSessionView({
   const unanswered = Math.max(0, total - answered);
   const markedCount = Object.values(session.marked).filter(Boolean).length;
   const progress = total > 0 ? Math.round((answered / total) * 100) : 0;
-  const { elapsed } = useQuestionTimer({
+  const { nowMs, visitSeconds } = useQuestionTimer({
     questionId: activeQuestion?.id ?? 0,
     onSettle: onSetUsedTime,
     onBackground,
@@ -374,20 +373,20 @@ export function PracticeSessionView({
     );
   }
 
-  const seconds = (session.usedTime[String(activeQuestion.id)] ?? 0) + elapsed;
+  const duration = formatDuration(practiceDurationSeconds(session, nowMs));
 
   return (
     <div data-practice-session className={`${common.workspace} ${styles.paper}`}>
       <header className={styles.toolbar}>
         <div className={styles.toolbarContent}>
-          <Button type="button" variant="ghost" onClick={() => setExitOpen(true)} disabled={submitting}>
+          <Button type="button" variant="ghost" onClick={() => onExit({ questionId: activeQuestion.id, seconds: visitSeconds() })} disabled={submitting}>
             <ArrowLeft size={16} aria-hidden="true" />退出
           </Button>
           <h1>{session.subjectName || "练习"}</h1>
           <span className={styles.mode}>{modeLabel}</span>
-          <span className={styles.timer} aria-label={`当前题已用时 ${formatDuration(seconds)}`}>
+          <span className={styles.timer}>
             <Clock3 size={16} aria-hidden="true" />
-            当前题 {formatDuration(seconds)}
+            已用时 {duration}
           </span>
           <MiniProgram compact />
         </div>
@@ -435,7 +434,7 @@ export function PracticeSessionView({
       <div className={styles.mobileBar}>
         <div>
           <p>已答 {answered} / {total}</p>
-          <span>当前题 {formatDuration(seconds)}</span>
+          <span>已用时 {duration}</span>
         </div>
         <Button variant="secondary" onClick={() => setSheetOpen(true)} disabled={submitting}>
           <LayoutGrid size={16} aria-hidden="true" />答题卡
@@ -497,29 +496,12 @@ export function PracticeSessionView({
           setConfirmOpen(false);
           onSubmit({
             questionId: activeQuestion.id,
-            seconds,
+            seconds: (session.usedTime[String(activeQuestion.id)] ?? 0) + visitSeconds(),
           });
         }}
         onCancel={() => setConfirmOpen(false)}
       />
 
-      <ConfirmDialog
-        open={exitOpen}
-        title="退出本次练习？"
-        description="当前进度会保存在本机草稿中，下次进入可在开始页选择继续；退出不会交卷。"
-        confirmText="退出"
-        cancelText="继续练习"
-        danger
-        onConfirm={() => {
-          if (submitting) return;
-          setExitOpen(false);
-          onExit({
-            questionId: activeQuestion.id,
-            seconds,
-          });
-        }}
-        onCancel={() => setExitOpen(false)}
-      />
     </div>
   );
 }

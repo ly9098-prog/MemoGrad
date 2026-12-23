@@ -135,6 +135,7 @@ function shanghaiCalendarDayDiff(fromMs: number, toMs: number): number {
 
 export function countActiveFilters(filters: WrongQuestionFilters): number {
   return [
+    filters.keyword?.trim(),
     filters.subject_id,
     filters.error_type,
     filters.topic,
@@ -150,6 +151,7 @@ export function buildWrongQuestionQuery(
   options: { dueOnly?: boolean } = {},
 ): LearnerQuery {
   return {
+    keyword: filters.keyword?.trim() || undefined,
     subject_id: filters.subject_id,
     error_type: filters.error_type,
     topic: filters.topic,

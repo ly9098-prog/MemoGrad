@@ -10,6 +10,7 @@ import type {
   PracticeAnswerResult,
   SequentialPracticeProgress,
 } from "@/lib/api/learner-types";
+import { canonicalizeQuestionType } from "@/lib/question-types";
 
 export { questionStemText } from "./question-text";
 
@@ -123,7 +124,6 @@ export type PracticeAction =
   | { type: "NAVIGATE"; index: number }
   | { type: "TOGGLE_MARK"; questionId: number }
   | { type: "ADD_USED_TIME"; questionId: number; seconds: number }
-  | { type: "SET_USED_TIME"; questionId: number; seconds: number }
   | { type: "ADD_BACKGROUND_MS"; ms: number }
   | { type: "SUBMIT_START"; submission: PracticeSubmissionSnapshot }
   | {
@@ -218,10 +218,35 @@ export function toggleMultipleChoice(answer: string, key: string): string {
   );
 }
 
+/** Normalize choice answers using the formats accepted by the practice grader. */
+export function practiceChoiceKeys(answer: string, questionType: string): Set<string> {
+  const type = canonicalizeQuestionType(questionType);
+  const normalized = answer.trim().toLowerCase();
+  if (type === "true_false") {
+    if (["a", "true", "对", "是", "正确", "t", "yes", "1"].includes(normalized)) {
+      return new Set(["A"]);
+    }
+    if (["b", "false", "错", "否", "错误", "f", "no", "0"].includes(normalized)) {
+      return new Set(["B"]);
+    }
+  }
+  const values = type === "multiple_choice"
+    ? normalized.split(/[;,；，、/\s]+/).filter(Boolean)
+    : [normalized];
+  const keys = values.length === 1 && type === "multiple_choice"
+    ? [...values[0]]
+    : values;
+  return new Set(keys.map((value) => value.toUpperCase()).filter(Boolean));
+}
+
 export function countAnswered(session: PracticeSession): number {
   return session.questions.filter((question) =>
     isQuestionAnswered(question, session.answers[String(question.id)]),
   ).length;
+}
+
+export function practiceDurationSeconds(session: PracticeSession, nowMs: number): number {
+  return Math.max(0, Math.round((nowMs - session.startedAtMs - session.backgroundMs) / 1000));
 }
 
 export function buildSubmitPayload(
@@ -256,12 +281,7 @@ export function buildSubmitPayload(
     0,
     Math.floor((finishedAtMs - session.startedAtMs) / 1000),
   );
-  const activeSec = Math.max(
-    0,
-    Math.round(
-      (finishedAtMs - session.startedAtMs - session.backgroundMs) / 1000,
-    ),
-  );
+  const activeSec = practiceDurationSeconds(session, finishedAtMs);
 
   // 后端契约：逐题用时合计 ≤ duration_sec + 5s，且 duration_sec 最多
   // 比 started_at/finished_at 墙钟时长多 2s。逐题计时与墙钟的舍入漂移
@@ -314,12 +334,7 @@ export function buildResultState(
     questions: session.questions,
     answers: session.answers,
     finishedAtMs,
-    durationSec: Math.max(
-      0,
-      Math.round(
-        (finishedAtMs - session.startedAtMs - session.backgroundMs) / 1000,
-      ),
-    ),
+    durationSec: practiceDurationSeconds(session, finishedAtMs),
     subjectId: session.subjectId,
     subjectName: session.subjectName,
     requestId: session.requestId,
@@ -410,18 +425,6 @@ export function practiceReducer(
             ...state.session.usedTime,
             [key]: (state.session.usedTime[key] ?? 0) + seconds,
           },
-        },
-      };
-    }
-    case "SET_USED_TIME": {
-      if (!state.session) return state;
-      const key = String(action.questionId);
-      const seconds = Math.max(0, Math.round(action.seconds));
-      return {
-        ...state,
-        session: {
-          ...state.session,
-          usedTime: { ...state.session.usedTime, [key]: seconds },
         },
       };
     }

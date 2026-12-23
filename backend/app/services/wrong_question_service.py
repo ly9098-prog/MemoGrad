@@ -1,7 +1,18 @@
 import logging
 from datetime import date, timedelta
 
-from sqlalchemy import and_, case, delete, func, or_, select
+from sqlalchemy import (
+    JSON,
+    Select,
+    and_,
+    case,
+    column,
+    delete,
+    func,
+    literal,
+    or_,
+    select,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.time_utils import shanghai_today_boundaries, study_day_utc_range, utcnow
@@ -473,6 +484,53 @@ def _apply_wrong_topic_scope(base_query, topic: str):
     return base_query.where(WrongQuestion.question_id.in_(question_matches))
 
 
+def apply_wrong_question_keyword_filter(
+    db: AsyncSession, query: Select, keyword: str | None
+) -> Select:
+    """Match legacy and segmented stems with literal, case-insensitive substrings."""
+    if not keyword or not keyword.strip():
+        return query
+    keyword = keyword.strip()
+    sqlite = db.get_bind().dialect.name == "sqlite"
+    segment_array = Question.content["segments"]
+    json_type = func.json_type(segment_array) if sqlite else func.json_typeof(segment_array)
+    safe_array = case((json_type == "array", segment_array), else_=literal([], JSON))
+    expand = func.json_each if sqlite else func.json_array_elements
+    segments = (
+        expand(safe_array)
+        .table_valued(column("value", JSON), "type")
+        .alias("stem_segment")
+    )
+    segment_content = segments.c.value
+    if sqlite:
+        segment_content = case(
+            (segments.c.type == "object", segment_content), else_=literal({}, JSON)
+        )
+    segment_match = (
+        select(1)
+        .select_from(segments)
+        .where(
+            func.coalesce(segment_content["option_key"].as_string(), "") == "",
+            or_(*[
+                segment_content[field].as_string().icontains(keyword, autoescape=True)
+                for field in ("text", "content", "code", "markdown", "alt")
+            ]),
+        )
+        .correlate(Question)
+        .exists()
+    )
+    stem_matches = [
+        Question.content[field].as_string().icontains(keyword, autoescape=True)
+        for field in ("stem", "text", "question", "title", "content_text")
+    ]
+    matching_ids = (
+        select(Question.id)
+        .where(Question.id == WrongQuestion.question_id, or_(*stem_matches, segment_match))
+        .correlate(WrongQuestion)
+    )
+    return query.where(WrongQuestion.question_id.in_(matching_ids))
+
+
 def _wrong_mastery_percent(wq: WrongQuestion, mastery_pct) -> float:
     # WrongQuestion.mastered is the canonical wrong-book state.  Keep
     # the API contract consistent even when a legacy/incomplete row has
@@ -539,6 +597,7 @@ async def list_wrong_enriched(
     date_from: date | None = None,
     date_to: date | None = None,
     due_only: bool = False,
+    keyword: str | None = None,
 ) -> tuple[list[dict], int]:
     """Enhanced WQ list avoiding N+1 via correlated scalar subqueries."""
 
@@ -551,6 +610,7 @@ async def list_wrong_enriched(
         conditions.extend(_wrong_list_due_conditions(next_review))
 
     base_query = _wrong_list_base_query(conditions)
+    base_query = apply_wrong_question_keyword_filter(db, base_query, keyword)
 
     if subject_id:
         base_query = await _apply_wrong_subject_scope(db, base_query, subject_id)
@@ -1079,6 +1139,7 @@ async def get_navigation_ids(
     allowed_subject_ids: set[int] | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    keyword: str | None = None,
 ) -> dict:
     """Snapshot the full filtered queue without hydrating question content."""
     if group not in {"all", "high_frequency", "recent_added", "mastered", "rest"}:
@@ -1086,6 +1147,7 @@ async def get_navigation_ids(
     conditions = _wrong_book_conditions(user_id, allowed_subject_ids)
     conditions.extend(_wrong_list_optional_conditions(error_type, date_from, date_to))
     scope = _task_flow_scope_query(conditions)
+    scope = apply_wrong_question_keyword_filter(db, scope, keyword)
     if subject_id:
         scope = await _apply_wrong_subject_scope(db, scope, subject_id)
     if topic:
@@ -1113,6 +1175,7 @@ async def get_task_flow(
     allowed_subject_ids: set[int] | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    keyword: str | None = None,
 ) -> dict:
     """Group wrong questions into priority-deduplicated buckets."""
 
@@ -1122,6 +1185,7 @@ async def get_task_flow(
     conditions = _wrong_book_conditions(user_id, allowed_subject_ids)
     conditions.extend(_wrong_list_optional_conditions(error_type, date_from, date_to))
     scope = _task_flow_scope_query(conditions)
+    scope = apply_wrong_question_keyword_filter(db, scope, keyword)
     if subject_id:
         scope = await _apply_wrong_subject_scope(db, scope, subject_id)
     if topic:

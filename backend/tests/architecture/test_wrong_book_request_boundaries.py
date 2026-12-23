@@ -8,7 +8,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from tests.ast_contract import digest
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -66,7 +65,7 @@ FUNCTIONS = {
     ],
 }
 METADATA = {
-    "get_navigation_ids": "b5a40c18cbf1773418430d4808b5ff0d287e9ea7a1637aae73b10ac92e102a26",
+    "get_navigation_ids": "8c7f58c74e799be375185bbca162c2f3426b4c7cdc6774e022d87a7e525bdd33",
     "find_wrong_question": "d3f579a5dd19159156761f0dee070c160acaa04ec37da009ae1a2b098928bf7e",
     "_contains_code": "5928609535e258f783ce7a34ee69f0babdfd25254c5124d2032155f5237dad79",
     "_resolve_product_subject_ids": "7b70f8295b27a3714a332805bf3157d411d88176b2be1c42205343ae982cb35a",
@@ -80,9 +79,9 @@ METADATA = {
     "_load_wrong_detail_view": "c03c916b600748fafa68170c6652ad4998289e46708db851868f97d8f3f7b190",
     "_enrich_single_wq_extra": "e58509ceead2b8f7058316c396dd0f3926569a46e778559a4affcc5b7d2b25fe",
     "_validate_wrong_book_dates": "da878b031608493f8819d47a94a4412dd363b5688a34a9fde0902e0a3c5459aa",
-    "list_wrong": "3beb5e29b14ccc296c599cf4b068d7561c06d55ff3b9ce1ea60b4b926f8d5632",
+    "list_wrong": "2a3d55bc430ac5dae46ca2ea774a53dd945dc2cf75fefa0525a29ae27e24eda1",
     "get_stats": "51d2a8ac479a6f50f56e7ed22a1112068949f3ad2e79fd46263ae824c48d89df",
-    "get_task_flow": "9eab847cfa8a2a72ec414666b2fcd3aa9641ea063d2b8e9cbb40a8884a18d571",
+    "get_task_flow": "35b3a27a7f14790dba1b75ad52848182b6c7621c23a61a2ae99ca842f6783319",
     "get_error_diagnosis_taxonomy": "edf14f3b6913620670a60652032b4f05250818f92196f68c1fc85decea96b15f",
     "get_error_diagnosis_stats": "3b361228d23032986b472a8ee8197b5d143e4ca2beb853006364ae8a1dbadf0b",
     "get_wrong": "5515e259a91fc4923ef0cb0cc4d21b95b7e2979d4556407829527dccffa3ea70",
@@ -179,10 +178,12 @@ def validate_routes(source):
             if name == "enrich_wq":
                 expected_args.insert(0, "_wrong_book_port")
             keyword_only = []
+            if name in {"list_wrong", "get_task_flow", "get_navigation_ids"}:
+                keyword_only.append("keyword")
             if name == "list_wrong":
                 # ``due_only`` is forwarded by name so the call stays readable.
-                keyword_only = ["due_only"]
-                expected_args = [arg for arg in expected_args if arg not in keyword_only]
+                keyword_only.append("due_only")
+            expected_args = [arg for arg in expected_args if arg not in keyword_only]
             assert [ast.unparse(arg) for arg in value.args] == expected_args
             expected_kwargs = {arg.arg: arg.arg for arg in node.args.kwonlyargs}
             expected_kwargs.update({arg: arg for arg in keyword_only})

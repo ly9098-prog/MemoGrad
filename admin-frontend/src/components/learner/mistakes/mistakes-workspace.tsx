@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   keepPreviousData,
@@ -38,10 +38,11 @@ import {
   groupWrongItemsForReview,
   WRONG_REVIEW_MAX_QUESTIONS,
 } from "@/lib/learner/mistakes";
-import { flattenSubjectTree } from "@/lib/learner/subjects";
+import { flattenSubjectTree, learnerSubjectLabel } from "@/lib/learner/subjects";
 import { MessageToast } from "@/components/ui/message-toast";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { CustomCheckbox } from "@/components/ui/custom-checkbox";
 import {
   LearnerEmpty,
   LearnerPageHeader,
@@ -54,11 +55,33 @@ import { GroupedMistakeList, TaskFlowGroup } from "./mistakes-list";
 import { MistakeDetailDrawer } from "./mistake-detail-drawer";
 import { MistakesOverview } from "./mistakes-overview";
 import { MistakesExportDialog } from "./mistakes-export-dialog";
+import styles from "./mistakes.module.css";
 
 type MistakesView = "task" | "all";
 type ToastState = { message: string; tone: "success" | "danger" } | null;
 
 const PAGE_SIZE = 50;
+
+function MistakesResults({ children, updating }: { children: ReactNode; updating: boolean }) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number>();
+
+  useLayoutEffect(() => {
+    const element = contentRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setHeight(element.offsetHeight));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div className={styles.results} style={{ height }} aria-busy={updating}>
+      <div ref={contentRef} inert={updating} className={styles.resultsContent}>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export function MistakesWorkspace() {
   const router = useRouter();
@@ -134,9 +157,18 @@ export function MistakesWorkspace() {
     staleTime: 20_000,
   });
 
-  const flatSubjects = useMemo(
-    () => flattenSubjectTree(subjects.data ?? []),
-    [subjects.data],
+  const subjectOptions = useMemo(
+    () => {
+      const counts = new Map((stats.data?.by_subject ?? []).map((item) => [item.subject_id, item.count ?? 0]));
+      return flattenSubjectTree(subjects.data ?? [])
+        .filter(({ node }) => (counts.get(node.subject_id) ?? 0) > 0)
+        .map(({ node }) => ({
+          value: String(node.subject_id),
+          label: learnerSubjectLabel(node),
+          suffix: `${counts.get(node.subject_id)} 道错题`,
+        }));
+    },
+    [subjects.data, stats.data?.by_subject],
   );
 
   const exportSubjects = useMemo(() => subjects.data ?? [], [subjects.data]);
@@ -155,6 +187,9 @@ export function MistakesWorkspace() {
     () => visibleItems.filter((item) => selectedIds.has(item.id)),
     [selectedIds, visibleItems],
   );
+
+  const selectionActive = batchMode || selectedIds.size > 0;
+  const updating = view === "task" ? taskFlow.isFetching : list.isFetching;
 
   const invalidateMistakes = async () => {
     await Promise.all([
@@ -344,25 +379,23 @@ export function MistakesWorkspace() {
   }, []);
 
   return (
-    <div className="mx-auto w-full max-w-[1480px] space-y-5">
+    <div className={`${styles.workspace} mx-auto w-full max-w-[1480px] space-y-5`}>
       <LearnerPageHeader
         eyebrow="错题本"
         title="把错题变成得分点"
         description="按到期、错因和掌握度整理复习队列。先处理今天到期的题，再回看高频错题。"
         actions={
-          <>
+          <div className={styles.headerActions}>
             <MiniProgram />
-            {view === "task" ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => openExport()}
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                导出
-              </Button>
-            ) : null}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => openExport(Array.from(selectedIds))}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              {selectedIds.size > 0 ? `导出所选 ${selectedIds.size} 题` : "导出"}
+            </Button>
             <LearnerSegmented
               ariaLabel="错题视图"
               value={view}
@@ -376,7 +409,7 @@ export function MistakesWorkspace() {
                 { value: "all", label: "全部错题" },
               ]}
             />
-          </>
+          </div>
         }
       />
 
@@ -402,16 +435,17 @@ export function MistakesWorkspace() {
           <LearnerSurface>
             <MistakesFilters
               filters={filters}
-              subjects={flatSubjects}
+              subjects={subjectOptions}
               disabled={reviewLoading}
               onChange={updateFilters}
               onReset={() => updateFilters({})}
             />
 
+            <MistakesResults updating={updating}>
             {view === "task" ? (
               taskFlow.isLoading ? (
                 <MistakesLoading />
-              ) : taskFlow.isError ? (
+              ) : taskFlow.isError && !taskFlow.data ? (
                 <div className="px-5 py-10">
                   <LearnerEmpty
                     icon={<CircleAlert className="h-4 w-4" aria-hidden="true" />}
@@ -420,11 +454,22 @@ export function MistakesWorkspace() {
                   />
                 </div>
               ) : taskFlowGroups.length === 0 ? (
-                <EmptyMistakes onStart={() => router.push("/practice")} />
+                <EmptyMistakes
+                  onStart={() => router.push("/practice")}
+                  filtered={Object.values(filters).some(Boolean)}
+                />
               ) : (
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-secondary/20 px-5 py-3 text-[11px] leading-5 text-muted-foreground sm:px-6">
-                    <span className="font-medium text-foreground">复习队列</span>
+                    <label className="flex items-center gap-3 text-xs text-foreground">
+                      <CustomCheckbox
+                        checked={visibleItems.length > 0 && visibleItems.every((item) => selectedIds.has(item.id))}
+                        indeterminate={selectedIds.size > 0 && !visibleItems.every((item) => selectedIds.has(item.id))}
+                        onCheckedChange={toggleSelectAll}
+                        aria-label="选择当前复习队列"
+                      />
+                      {selectedIds.size > 0 ? `已选 ${selectedIds.size} 道错题` : "复习队列"}
+                    </label>
                     <span>
                       共 {taskFlow.data?.summary.total_count ?? 0} 条 · 今日到期{" "}
                       {taskFlow.data?.summary.today_due_count ?? 0} 条 · 已掌握{" "}
@@ -441,6 +486,8 @@ export function MistakesWorkspace() {
                       onOpen={setDetailId}
                       onRedo={handleRedo}
                       onViewAll={() => changeView("all")}
+                      selectedIds={selectedIds}
+                      onToggleSelect={toggleSelect}
                     />
                   ))}
                 </div>
@@ -462,41 +509,22 @@ export function MistakesWorkspace() {
                       <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
                       {batchMode ? "退出批量" : "批量管理"}
                     </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() =>
-                        openExport(
-                          batchMode && selectedIds.size > 0
-                            ? Array.from(selectedIds)
-                            : [],
-                        )
-                      }
-                    >
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      导出
-                    </Button>
-                    {batchMode ? (
-                      <>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={toggleSelectAll}
-                        >
-                          {selectedIds.size === visibleItems.length &&
-                          visibleItems.length > 0
-                            ? "取消全选"
-                            : "全选本页"}
-                        </Button>
-                        <span className="text-[11px] tabular-nums text-muted-foreground">
-                          已选 {selectedIds.size} / {visibleItems.length}
-                        </span>
-                      </>
+                    <label className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
+                      <CustomCheckbox
+                        checked={visibleItems.length > 0 && visibleItems.every((item) => selectedIds.has(item.id))}
+                        indeterminate={selectedIds.size > 0 && !visibleItems.every((item) => selectedIds.has(item.id))}
+                        onCheckedChange={toggleSelectAll}
+                        aria-label="选择本页全部错题"
+                      />
+                      全选本页
+                    </label>
+                    {selectionActive ? (
+                      <span className="text-[11px] tabular-nums text-muted-foreground">
+                        已选 {selectedIds.size} / {visibleItems.length}
+                      </span>
                     ) : (
                       <span className="text-[11px] text-muted-foreground">
-                        选择题目后可批量标记掌握或重练
+                        勾选题目可导出、标记掌握或重练
                       </span>
                     )}
                   </div>
@@ -505,7 +533,7 @@ export function MistakesWorkspace() {
                   </span>
                 </div>
 
-                {batchMode && selectedIds.size > 0 ? (
+                {selectedIds.size > 0 ? (
                   <div className="flex flex-wrap items-center gap-2 border-b border-primary/20 bg-accent/25 px-5 py-2.5 sm:px-6">
                     <Button
                       type="button"
@@ -571,7 +599,7 @@ export function MistakesWorkspace() {
 
                 {list.isLoading ? (
                   <MistakesLoading />
-                ) : list.isError ? (
+                ) : list.isError && !list.data ? (
                   <div className="px-5 py-10">
                     <LearnerEmpty
                       icon={<CircleAlert className="h-4 w-4" aria-hidden="true" />}
@@ -633,6 +661,7 @@ export function MistakesWorkspace() {
                 )}
               </div>
             )}
+            </MistakesResults>
           </LearnerSurface>
         </div>
       </div>

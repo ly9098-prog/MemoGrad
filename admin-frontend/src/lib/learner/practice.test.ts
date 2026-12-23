@@ -21,6 +21,7 @@ import {
   parsePracticeLaunchParams,
   PRACTICE_DRAFT_MAX_AGE_MS,
   practiceModeLabel,
+  practiceChoiceKeys,
   practiceReducer,
   resolvePracticeSetup,
   safeReturnTo,
@@ -72,6 +73,13 @@ const CONFIG = {
 };
 
 describe("practice helpers", () => {
+  it("normalizes review choice keys with the practice grader's accepted formats", () => {
+    expect([...practiceChoiceKeys("AC", "multiple_choice")]).toEqual(["A", "C"]);
+    expect([...practiceChoiceKeys("A；C", "multiple_choice")]).toEqual(["A", "C"]);
+    expect([...practiceChoiceKeys("错误", "true_false")]).toEqual(["B"]);
+    expect([...practiceChoiceKeys("true", "true_false")]).toEqual(["A"]);
+  });
+
   it("serializes multiple choice answers in stable order", () => {
     expect(serializeMultipleChoice(["b", "A", "B", "a"])).toBe("A,B");
     expect(toggleMultipleChoice("A,B", "B")).toBe("A");
@@ -242,11 +250,10 @@ describe("practice helpers", () => {
     });
     expect(state.session?.usedTime["1"]).toBe(13);
     state = practiceReducer(state, {
-      type: "SET_USED_TIME",
-      questionId: 1,
-      seconds: 21,
+      type: "ADD_BACKGROUND_MS",
+      ms: 5_000,
     });
-    expect(state.session?.usedTime["1"]).toBe(21);
+    expect(buildSubmitPayload(state.session!, 30_000).session.duration_sec).toBe(24);
     expect(state.session?.answers["1"]).toBe("A");
 
     const submit: PracticeBatchSubmitResponse = {
@@ -275,7 +282,7 @@ describe("practice helpers", () => {
       finishedAtMs: 30_000,
     });
     expect(state.phase).toBe("result");
-    expect(state.result?.durationSec).toBe(29);
+    expect(state.result?.durationSec).toBe(24);
 
     const rows = buildResultRows(state.result!);
     expect(rows.map((row) => row.status)).toEqual(["correct", "skipped"]);

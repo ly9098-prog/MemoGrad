@@ -2,7 +2,8 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Menu } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, Menu } from "lucide-react";
 import { Sidebar } from "./sidebar";
 import { OcrImportSessionProvider } from "./ocr-import-session-provider";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -93,6 +94,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const isFocusedFormulaEditor = pathname === "/formulas/new" || pathname.startsWith("/formulas/new/") || isFormulaEditRoute;
   const isMobileNavigationOpen = mobileNavigationPath === pathname;
   const isDesktopNavigationExpanded = isNavigationHovered || isNavigationFocused;
+  const showHomeReturn = pathname !== DASHBOARD_PATH;
+  const homeReturnLayout = pathname === "/practice"
+    ? "practice"
+    : isFocusedFormulaEditor
+      ? "editor"
+      : undefined;
+  const shellClass = pathname === DASHBOARD_PATH ? `${styles.shell} ${styles.dashboardShell}` : styles.shell;
   const isLearnerRoute = isLearnerPath(pathname);
   const isLearnerAllowed = accessMode !== "user" || isLearnerRoute;
   const activeAdminRoute = getActiveAdminRoute(pathname, adminRoutes);
@@ -149,7 +157,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   // Bootstrapping: render skeleton layout matching real structure
   if (isBootstrapping) {
     return (
-      <div className={styles.shell}>
+      <div className={shellClass}>
         <SidebarSkeleton />
         <main className={`${styles.workspace} admin-content-theme`}>
           <MainContentSkeleton />
@@ -163,7 +171,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   if (!isAdminRouteAllowed) return null;
 
   return (
-    <div className={styles.shell} data-navigation-expanded={isDesktopNavigationExpanded ? "true" : undefined}>
+    <div className={shellClass} data-navigation-expanded={isDesktopNavigationExpanded ? "true" : undefined}>
       <Sidebar
         collapsed={!isDesktopNavigationExpanded}
         onHoverChange={setNavigationHovered}
@@ -189,8 +197,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             : "px-4 pb-6 pt-16 lg:px-8 lg:py-8 [&>*]:min-w-0 [&>*]:w-full"
         }`}
         data-focused-editor={isFocusedFormulaEditor ? "true" : undefined}
+        data-home-return-layout={homeReturnLayout}
       >
         <OcrImportSessionProvider key={`${sessionUserId}:${accessMode ?? "anonymous"}`}>
+          {showHomeReturn ? (
+            <div className={styles.homeReturnBar}>
+              <Link
+                href={DASHBOARD_PATH}
+                prefetch={false}
+                className={styles.homeReturnLink}
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                返回首页
+              </Link>
+            </div>
+          ) : null}
           {children}
         </OcrImportSessionProvider>
       </main>

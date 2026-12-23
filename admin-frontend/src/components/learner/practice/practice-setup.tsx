@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, X } from "lucide-react";
@@ -41,6 +41,17 @@ import styles from "./practice-setup.module.css";
 import { useResetPracticeScrollOnMount } from "./practice-scroll";
 import { MiniProgram } from "../ui/mini-program";
 import { SubjectTreePicker } from "./subject-tree-picker";
+
+const SUBJECT_COVERS: Readonly<Partial<Record<string, string>>> = {
+  data_structure: "/images/practice-data_structure.webp",
+  数据结构: "/images/practice-data_structure.webp",
+  computer_organization: "/images/practice-computer_organization.webp",
+  计算机组成原理: "/images/practice-computer_organization.webp",
+  operating_system: "/images/practice-operating_system.webp",
+  操作系统: "/images/practice-operating_system.webp",
+  computer_network: "/images/practice-computer_network.webp",
+  计算机网络: "/images/practice-computer_network.webp",
+};
 
 const MODES: Array<{
   value: PracticeMode;
@@ -98,8 +109,8 @@ export function PracticeSetup({
   const [scopeDismissed, setScopeDismissed] = useState(false);
 
   const subjects = useQuery({
-    queryKey: ["learner", userId, "practice-subjects"],
-    queryFn: () => learnerGet<LearnerSubjectNode[]>("/practice/subjects"),
+    queryKey: ["learner", userId, "practice-subjects", "available"],
+    queryFn: () => learnerGet<LearnerSubjectNode[]>("/practice/subjects", { available_only: true }),
     enabled: userId != null,
     staleTime: 10 * 60_000,
   });
@@ -127,8 +138,11 @@ export function PracticeSetup({
   );
   const displaySubjectName =
     selected?.node.display_name || selected?.node.subject_name || "";
+  const coverImage =
+    SUBJECT_COVERS[selected?.node.subject_code ?? ""] ??
+    SUBJECT_COVERS[displaySubjectName];
 
-  const selectedSubjectHasChildren = (selected?.node.children?.length ?? 0) > 0;
+  const selectedSubjectHasChildren = selected?.node.has_children ?? (selected?.node.children?.length ?? 0) > 0;
   const sequentialBlocked = !lockedByRedo && mode === "sequential" && selectedSubjectHasChildren;
   const canStart =
     effectiveSubjectId != null &&
@@ -329,7 +343,10 @@ export function PracticeSetup({
       <aside className={styles.preview} aria-label="本组练习">
         <div className={styles.previewInner}>
           <div className={styles.book} aria-hidden="true">
-            <div className={styles.cover} data-subject={selected?.node.subject_code || displaySubjectName}>
+            <div
+              className={styles.cover}
+              style={coverImage ? { "--art": `url("${coverImage}")` } as CSSProperties : undefined}
+            >
               <span className={styles.imprint}>MemoGrad</span>
               <strong data-long={displaySubjectName.length > 7}>{displaySubjectName || "练习册"}</strong>
               <span>{modeLabel} · {countLabel}</span>
@@ -337,7 +354,7 @@ export function PracticeSetup({
           </div>
           <div className={styles.start}>
             <div className={styles.summary} aria-live="polite">
-              <strong>{displaySubjectName || "练习"} · {countLabel}</strong>
+              <strong>{displaySubjectName || "练习"} · {modeLabel} · {countLabel}</strong>
               <span>{sequentialBlocked ? "顺序推进需选择子科目" : duration}</span>
             </div>
             <Button type="button" onClick={handleStart} disabled={!canStart}>

@@ -24,6 +24,7 @@ import {
 } from "@/lib/learner/dashboard";
 import { chinaDateString, formatChinaClock } from "@/lib/time";
 import { LearnerLinkButton } from "../ui/learner-ui";
+import { NotificationEntry } from "../notifications/notification-entry";
 import { DashboardTrend } from "./dashboard-trend";
 import { DashboardHeatmap } from "./dashboard-heatmap";
 import {
@@ -66,23 +67,30 @@ export function LearnerDashboard() {
 
   const insights = useQuery({
     queryKey: ["learner", userId, "dashboard-weak-topics"],
-    queryFn: () =>
-      learnerGet<DashboardInsightsResponse["weak_topic_ranking"]>("/stats/weak-topics"),
+    queryFn: async () => {
+      const data = await learnerGet<DashboardInsightsResponse>("/stats/dashboard-insights", {
+        include_subjects: false,
+        include_topics: true,
+      });
+      return data.weak_topic_ranking ?? null;
+    },
     enabled: userId != null,
     staleTime: 60_000,
   });
 
+  const hasAnnualPractice = yearly.data?.some((point) => point.questions > 0);
+  const recentTrends = dashboard.data?.trends;
   const trends: DashboardTrendsV2 | undefined = useMemo(() => {
-    if (yearly.data) return buildDashboardTrends(yearly.data, trendDays, chinaDateString());
-    return trendDays === 7 ? dashboard.data?.trends : undefined;
-  }, [yearly.data, dashboard.data?.trends, trendDays]);
+    if (yearly.data && hasAnnualPractice) return buildDashboardTrends(yearly.data, trendDays, chinaDateString());
+    return trendDays === 7 ? recentTrends : undefined;
+  }, [yearly.data, hasAnnualPractice, recentTrends, trendDays]);
 
   const records = useQuery({
-    queryKey: ["learner", userId, "practice-records", 5],
+    queryKey: ["learner", userId, "practice-records", 30],
     queryFn: () =>
       learnerGet<PaginatedResponse<PracticeRecordItem>>("/practice/records", {
         page: 1,
-        page_size: 5,
+        page_size: 30,
       }),
     enabled: userId != null,
     staleTime: 30_000,
@@ -101,7 +109,12 @@ export function LearnerDashboard() {
 
   const data = dashboard.data;
   const recommendation = data?.recommendation;
-  const isNewLearner = data?.overview.total_questions === 0 && mistakes.data?.total === 0;
+  const hasPractice = hasAnnualPractice || Boolean(recentTrends?.total_questions);
+  const isNewLearner = data?.overview.total_questions === 0
+    && (mistakes.data?.total ?? data.overview.wrong_question_count) === 0
+    && !records.data?.items.length
+    && !hasPractice;
+  const showInactiveYear = yearly.isSuccess && !hasPractice;
   const suggestion = isNewLearner
     ? "选一门科目，开始你的第一次练习。"
     : recommendation?.desc || recommendation?.title;
@@ -123,7 +136,7 @@ export function LearnerDashboard() {
           })}
           <span>{calendarDate.toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", weekday: "long" })}</span>
         </time>
-        <MiniProgram />
+        <MiniProgram prominent />
       </div>
       <header className={styles.welcome}>
         <div className={styles.intro}>
@@ -134,6 +147,7 @@ export function LearnerDashboard() {
             {suggestion || (dashboard.isLoading ? "正在汇总学习数据…" : "从一组练习开始今天的学习。")}
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-4">
+            <NotificationEntry />
             <LearnerLinkButton prefetch={false} href="/practice" className="h-11 gap-4 rounded-full px-6">
               开始刷题 <ArrowRight size={17} aria-hidden />
             </LearnerLinkButton>
@@ -161,19 +175,31 @@ export function LearnerDashboard() {
         </div>
       )}
 
-      {isNewLearner && <NewLearnerOnboarding />}
-
-      <div className={styles.journal}>
-        <DashboardTrend
-          trends={trends}
-          days={trendDays}
-          loading={!trends && (dashboard.isLoading || yearly.isLoading)}
-          error={!trends && yearly.isError}
-          onDaysChange={setTrendDays}
-        />
-        <DashboardHeatmap points={yearly.data ?? []} loading={yearly.isLoading} error={yearly.isError} />
-        {!isNewLearner && (
-          <>
+      {isNewLearner ? <NewLearnerOnboarding /> : (
+        <>
+          {showInactiveYear ? (
+            <section className={styles.inactiveYear}>
+              <h2>学习趋势</h2>
+              <p className={styles.panelNote}>近一年没有练习记录。完成一组练习后，可查看每日题量和正确率。</p>
+            </section>
+          ) : (
+            <div className={`${styles.journal} ${styles.charts}`}>
+              <DashboardTrend
+                trends={trends}
+                days={trendDays}
+                loading={!trends && (dashboard.isLoading || yearly.isLoading)}
+                error={!trends && yearly.isError}
+                onDaysChange={setTrendDays}
+              />
+              <DashboardHeatmap
+                points={yearly.data ?? []}
+                loading={yearly.isLoading}
+                error={yearly.isError}
+                hasRecentPractice={Boolean(recentTrends?.total_questions)}
+              />
+            </div>
+          )}
+          <div className={styles.journal}>
             <SubjectPanel subjects={data?.subjects} loading={dashboard.isLoading} />
             <WeakTopicPanel
               topics={insights.data?.items ?? []}
@@ -187,9 +213,9 @@ export function LearnerDashboard() {
               recordsLoading={records.isLoading}
             />
             <ReviewRiskPanel risk={data?.review_risk} loading={dashboard.isLoading} />
-          </>
-        )}
-      </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

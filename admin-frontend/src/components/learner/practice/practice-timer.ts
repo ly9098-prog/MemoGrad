@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * Per-question visit timer.
@@ -18,67 +18,44 @@ export function useQuestionTimer({
   onSettle: (questionId: number, seconds: number) => void;
   onBackground: (ms: number) => void;
 }) {
-  const [tick, setTick] = useState({ questionId, seconds: 0 });
-  const elapsed = tick.questionId === questionId ? tick.seconds : 0;
+  const [nowMs, setNowMs] = useState(Date.now);
   const startRef = useRef(0);
   const hiddenAtRef = useRef<number | null>(null);
-  const settledRef = useRef(false);
-  const settleRef = useRef(onSettle);
-  const backgroundRef = useRef(onBackground);
+
+  function visitSeconds() {
+    const end = hiddenAtRef.current ?? performance.now();
+    return Math.max(0, (end - startRef.current) / 1000);
+  }
 
   useEffect(() => {
-    settleRef.current = onSettle;
-  }, [onSettle]);
+    startRef.current = hiddenAtRef.current ?? performance.now();
+    return () => onSettle(questionId, visitSeconds());
+  }, [questionId, onSettle]);
 
   useEffect(() => {
-    backgroundRef.current = onBackground;
-  }, [onBackground]);
-
-  const settle = useCallback(() => {
-    if (settledRef.current) return;
-    settledRef.current = true;
-    settleRef.current(
-      questionId,
-      Math.max(0, Math.round((performance.now() - startRef.current) / 1000)),
-    );
-  }, [questionId]);
-
-  useEffect(() => {
-    settledRef.current = false;
-    startRef.current = performance.now();
-    setTick({ questionId, seconds: 0 });
     const timer = window.setInterval(() => {
-      setTick({
-        questionId,
-        seconds: Math.max(
-          0,
-          Math.floor((performance.now() - startRef.current) / 1000),
-        ),
-      });
+      if (!document.hidden) setNowMs(Date.now());
     }, 1_000);
-    return () => {
-      window.clearInterval(timer);
-      settle();
-    };
-  }, [questionId, settle]);
-
-  useEffect(() => {
     const onVisibilityChange = () => {
       if (document.hidden) {
-        hiddenAtRef.current = performance.now();
+        hiddenAtRef.current ??= performance.now();
         return;
       }
       if (hiddenAtRef.current != null) {
         const delta = performance.now() - hiddenAtRef.current;
         hiddenAtRef.current = null;
         startRef.current += delta;
-        backgroundRef.current(delta);
+        onBackground(delta);
+        setNowMs(Date.now());
       }
     };
+    onVisibilityChange();
     document.addEventListener("visibilitychange", onVisibilityChange);
-    return () =>
+    return () => {
+      window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
-  }, []);
+    };
+  }, [onBackground]);
 
-  return { elapsed };
+  return { nowMs, visitSeconds };
 }

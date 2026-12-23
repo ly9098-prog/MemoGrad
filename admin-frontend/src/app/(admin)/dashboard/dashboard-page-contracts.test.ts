@@ -282,7 +282,7 @@ describe("dashboard page request ownership", () => {
     h.refetches[2].mockRejectedValue(new Error("synthetic offline"));
     const button = find(root, (element) => element.type === "button")!;
     (button.props.onClick as () => void)();
-    expect(h.refetches.map((refetch) => refetch.mock.calls.length)).toEqual([1, 0, 1, 1, 1, 1, 1, 0]);
+    expect(h.refetches.map((refetch) => refetch.mock.calls.length)).toEqual([1, 0, 0, 1, 1, 1, 1, 0]);
     await Promise.resolve();
     expect(h.setters[1].mock.calls).toEqual([[true]]);
     release();
@@ -299,10 +299,13 @@ describe("dashboard page request ownership", () => {
     const button = find(root, (element) => element.type === "button")!;
     (button.props.onClick as () => void)();
     await Promise.resolve();
-    expect(h.fetchQuery).toHaveBeenCalledTimes(1);
+    expect(h.fetchQuery).toHaveBeenCalledTimes(2);
     expect(h.fetchQuery.mock.calls.map(([query]) => query.queryKey)).toEqual([
+      ["dashboard", "questions-stats"],
       ["dashboard", "activity", { from: "2025-10-31", to: "2026-10-30" }],
     ]);
+    expect(h.request).toHaveBeenCalledWith("/dashboard/questions-stats?refresh=true");
+    expect(h.refetches[2]).not.toHaveBeenCalled();
     expect(h.refetches[1]).not.toHaveBeenCalled();
     expect(h.refetches[6]).not.toHaveBeenCalled();
     expect(h.setters[2]).toHaveBeenCalledWith(Date.now());

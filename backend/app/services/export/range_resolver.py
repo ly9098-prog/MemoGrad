@@ -54,12 +54,19 @@ async def _apply_filters(
 ) -> select:
     """Apply the same filter logic as the wrong-question list endpoint.
 
-    Supported filter keys: ``subject``, ``error_type``, ``topic``.
+    Supported filter keys include subject, error_type, topic, keyword and dates.
     Subject codes/names are resolved through ``resolve_subject_ids()``
     to be consistent with the wrong-question listing endpoint.
     """
     if not filters:
         return query
+
+    if keyword := str(filters.get("keyword") or "").strip():
+        from app.services.wrong_question_service import (
+            apply_wrong_question_keyword_filter,
+        )
+
+        query = apply_wrong_question_keyword_filter(db, query, keyword)
 
     if subject := filters.get("subject"):
         from app.services.subject_resolution import resolve_subject_ids

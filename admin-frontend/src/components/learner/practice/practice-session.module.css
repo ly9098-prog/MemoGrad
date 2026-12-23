@@ -93,7 +93,7 @@
 .numbers { padding: 4px; overflow-y: auto; min-height: 64px; scrollbar-width: thin; }
 .numbers button { scroll-margin: 4px; }
 .sidebar > button { margin: 4px; height: 44px; }
-.sidebar p:last-child { text-align: center; }
+.timer, .mobileBar { font-variant-numeric: tabular-nums; }
 .mobileBar { display: none; }
 .backToTop {
   position: fixed;

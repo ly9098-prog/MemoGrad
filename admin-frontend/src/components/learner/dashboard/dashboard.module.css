@@ -2,7 +2,6 @@
 main:has(> .dashboard) {
   padding: 0;
   background: #fff;
-  border-radius: 0;
 }
 
 .dashboard {
@@ -19,15 +18,15 @@ main:has(> .dashboard) {
   font-variant-numeric: tabular-nums;
 }
 
-.date, .welcome, .journal, .onboarding, .topline {
-  --inset: max(4.5cqw, (100cqw - 1480px) / 2);
+.welcome, .journal, .onboarding, .topline, .inactiveYear {
+  --inset: max(24px, (100cqw - 1480px) / 2);
   padding-inline: var(--inset);
 }
 
 .welcome {
   position: relative;
   isolation: isolate;
-  padding-block: calc(clamp(36px, 3.25cqw, 60px) + 38px) 36px;
+  padding-block: calc(clamp(24px, 2.5cqw, 48px) + 56px) 36px;
   background: linear-gradient(120deg, #f8fbfa, #eaf5fa 64%);
 }
 
@@ -43,6 +42,16 @@ main:has(> .dashboard) {
   mask-composite: intersect;
 }
 
+.welcome::after {
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: 64px;
+  background: linear-gradient(transparent, #f1f6fa);
+  pointer-events: none;
+  content: "";
+}
+
 .welcome:not(:has(.stats))::before {
   width: min(60%, 690px);
   mask-image: linear-gradient(90deg, transparent, black 44%);
@@ -54,9 +63,6 @@ main:has(> .dashboard) {
 }
 
 .date {
-  position: absolute;
-  z-index: 1;
-  top: clamp(36px, 3.25cqw, 60px);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -110,12 +116,9 @@ main:has(> .dashboard) {
 }
 
 .journal {
-  --gutter: clamp(24px, 3.3cqw, 60px);
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  column-gap: calc(var(--gutter) * 2);
-  /* Center the background change in the gutter between the 3:2 columns. */
-  background: linear-gradient(to right, #fff calc(60% - (var(--inset) + var(--gutter)) / 5), #f5f9fa 0);
+  column-gap: clamp(32px, 5cqw, 80px);
 }
 
 .journal > section {
@@ -124,6 +127,18 @@ main:has(> .dashboard) {
 
 .journal > section:nth-child(n + 3) {
   border-top: 1px solid var(--border);
+}
+
+.charts, .inactiveYear {
+  padding-block: clamp(20px, 2cqw, 32px);
+  background: linear-gradient(#f1f6fa, #f7fafc 72%, #fff);
+}
+.charts { gap: clamp(16px, 1.6cqw, 28px); }
+.charts > section {
+  padding: clamp(16px, 2cqw, 30px);
+  background: #fff;
+  border: 1px solid #e7eef3;
+  border-radius: 16px;
 }
 
 .dashboard h2 {
@@ -199,11 +214,33 @@ main:has(> .dashboard) {
 .meter { width: min(10cqw, 165px); background: var(--secondary); }
 .meter, .meter span { display: block; height: 6px; border-radius: 1px; }
 
-.onboarding { padding-block: 32px 0; }
+.onboarding { padding-block: 32px; }
+.panelNote {
+  padding-block: 8px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 24px;
+}
+
+.reviewScope { margin-top: 4px; color: var(--muted-foreground); font-size: 13px; }
+.reviewSummary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-block: 16px 20px;
+}
+.reviewSummary dt { color: var(--muted-foreground); font-size: 13px; }
+.reviewSummary dd { margin-top: 4px; color: var(--foreground); font-size: 26px; line-height: 36px; }
+.reviewSummary dd span { margin-left: 6px; color: var(--muted-foreground); font-size: 12px; }
+.reviewSubjects { border-top: 1px solid var(--border); }
+.reviewSubjects > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-block: 16px; }
+.reviewSubjects > li + li { border-top: 1px solid var(--border); }
+.reviewSubjectCopy { min-width: 0; overflow-wrap: anywhere; }
+.reviewSubjectCopy strong { font-size: 15px; font-weight: 500; }
+.reviewSubjectCopy p { margin-top: 4px; color: var(--muted-foreground); font-size: 13px; line-height: 20px; }
 
 @container (max-width: 1200px) {
   .stats { width: 69%; }
-  .journal { --gutter: 24px; }
   .meter { width: 7cqw; }
   .levelBar { width: 22px; }
 }
@@ -223,19 +260,12 @@ main:has(> .dashboard) {
 }
 
 @container (max-width: 860px) {
-  .journal { grid-template-columns: minmax(0, 1fr); background: white; }
-  .journal > section + section { border-top: 1px solid var(--border); }
+  .journal { grid-template-columns: minmax(0, 1fr); }
+  .journal:not(.charts) > section + section { border-top: 1px solid var(--border); }
   .meter { width: 16cqw; }
 }
 
 @media (width < 1024px) {
-  .date {
-    position: sticky;
-    top: 0;
-    height: 64px;
-    padding-left: 74px;
-    background: #f3f9fa;
-  }
   .welcome { padding-top: 12px; }
   .welcome::before {
     height: 216px;
@@ -245,7 +275,7 @@ main:has(> .dashboard) {
 }
 
 @container (max-width: 740px) {
-  .welcome, .journal, .onboarding { --inset: 5.5cqw; }
+  .welcome, .journal, .onboarding, .inactiveYear { --inset: 5.5cqw; }
   .welcome { padding-bottom: 0; }
   .intro {
     --art-height: clamp(188px, 39cqw, 285px);
@@ -274,7 +304,7 @@ main:has(> .dashboard) {
   .stats > div:nth-child(odd) { border: none; padding: 0; }
   .statHint { font-size: 11px; }
   .statValue { font-size: 28px; }
-  .journal > section { padding-block: 24px; }
+  .journal:not(.charts) > section { padding-block: 24px; }
   .dashboard h2 { font-size: 19px; }
   .subjects { font-size: 13px; }
   .duration { display: none; }
@@ -315,11 +345,10 @@ main:has(> .dashboard) {
   justify-content: space-between;
   gap: 16px;
 }
-.topline .date { position: static; height: auto; padding: 0; background: transparent; }
 @media (width < 1024px) {
   .topline { position: sticky; top: 0; height: 64px; padding-left: 74px; background: #f3f9fa; }
 }
-@media (max-width: 360px) {
+@media (max-width: 480px) {
   .topline { gap: 8px; }
   .topline .date { font-size: 12px; letter-spacing: 0; gap: 8px; }
   .topline .date svg, .topline .date span { display: none; }

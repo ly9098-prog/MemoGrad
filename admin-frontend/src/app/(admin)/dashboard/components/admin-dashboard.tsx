@@ -122,7 +122,11 @@ export default function AdminDashboard() {
     try {
       const refreshes: Array<Promise<unknown>> = [
         overview.refetch(),
-        stats.refetch(),
+        queryClient.fetchQuery({
+          queryKey: ["dashboard", "questions-stats"],
+          queryFn: () => apiRequest<DashboardQuestionStats>("/dashboard/questions-stats?refresh=true"),
+          staleTime: 0,
+        }),
         readyHealth.refetch(),
         dateChanged
           ? queryClient.fetchQuery({

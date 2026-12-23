@@ -21,10 +21,12 @@ export function DashboardHeatmap({
   points,
   loading,
   error,
+  hasRecentPractice,
 }: {
   points: TrendPoint[];
   loading: boolean;
   error: boolean;
+  hasRecentPractice: boolean;
 }) {
   const [view, setView] = useState<SkylineView>("3d");
   const [activeDate, setActiveDate] = useState<string | null>(null);
@@ -120,7 +122,7 @@ export function DashboardHeatmap({
         <LearnerEmpty
           className="flex-1"
           icon={<Box size={20} aria-hidden />}
-          title={error ? "练习地形加载失败" : "近一年还没有练习记录"}
+          title={error ? "练习地形加载失败" : hasRecentPractice ? "年度统计暂未更新" : "近一年还没有练习记录"}
           description={error ? undefined : "每一格代表一天，练习的题目越多，地形越高。"}
         />
       )}

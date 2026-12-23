@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { QrCode } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -10,10 +11,10 @@ import {
 } from "@/components/ui/dialog";
 import styles from "./mini-program.module.css";
 
-export function MiniProgram({ compact = false }: { compact?: boolean }) {
+export function MiniProgram({ compact = false, prominent = false }: { compact?: boolean; prominent?: boolean }) {
   return (
     <Dialog>
-      <DialogTrigger className={styles.trigger} aria-label="查看微信小程序码" title="微信小程序">
+      <DialogTrigger className={styles.trigger} data-prominent={prominent} aria-label="查看微信小程序码" title="微信小程序">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none">
           <circle cx="12" cy="12" r="12" fill="currentColor" />
           <path
@@ -23,7 +24,8 @@ export function MiniProgram({ compact = false }: { compact?: boolean }) {
             strokeLinecap="round"
           />
         </svg>
-        {!compact && <span>小程序</span>}
+        {!compact && <span>{prominent ? "微信小程序" : "小程序"}</span>}
+        {prominent && <QrCode aria-hidden="true" />}
       </DialogTrigger>
       <DialogContent className="admin-content-theme max-w-[340px] rounded-2xl text-center">
         <DialogTitle className="px-6 font-sans text-lg font-semibold">MemoGrad 小程序</DialogTitle>

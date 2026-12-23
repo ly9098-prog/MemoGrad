@@ -90,25 +90,28 @@ export function ActivitySkyline({
     <section className={styles.activityPanel} aria-labelledby="dashboard-activity-title">
       <header className={styles.panelHeader}>
         <div><h2 id="dashboard-activity-title">年度刷题活动</h2><p className={styles.panelSubtitle}>近 365 天</p></div>
-        <div className={styles.segmented} role="group" aria-label="活动图视角">
+        {model.activeDays > 0 && <div className={styles.segmented} role="group" aria-label="活动图视角">
           <button type="button" aria-pressed={view === "2d"} onClick={() => setView("2d")} aria-label="切换为 2D 热力图"><Grid2X2 size={16} />2D</button>
           <button type="button" aria-pressed={view === "3d"} onClick={() => setView("3d")} aria-label="切换为 3D 活动图"><Box size={16} />3D</button>
-        </div>
+        </div>}
       </header>
-      <div className={styles.activityTopline}>
+      {Boolean(data?.length) && <div className={styles.activityTopline}>
         <div className={styles.activityTotal}>
           <span>{answers ? "累计答题" : "日均刷题"}</span>
           <strong aria-label={formatted}>
-            {hasData ? <AnimatedDigits value={formatted} metricKey={`activity:${metric}`} /> : "--"}
+            <AnimatedDigits value={formatted} metricKey={`activity:${metric}`} />
           </strong><span>{unit}</span>
         </div>
         <div className={styles.textSwitch} role="group" aria-label="活动统计内容">
           <button type="button" aria-pressed={metric === "practice_answers"} onClick={() => setMetric("practice_answers")}>答题量</button>
           <button type="button" aria-pressed={metric === "practice_users"} onClick={() => setMetric("practice_users")}>刷题人数</button>
         </div>
-      </div>
-      {loading && !hasData ? <div className={styles.activityState} role="status">正在读取年度活动记录</div> : !hasData ? (
-        <div className={styles.activityState} role={error ? "alert" : "status"}>{error ? "活动记录加载失败，请刷新重试" : "暂无刷题记录"}</div>
+      </div>}
+      {loading && !hasData ? <div className={styles.chartState} role="status">正在读取年度活动记录</div> : !model.activeDays ? (
+        <div className={styles.chartState} role={error ? "alert" : "status"}>
+          <Grid2X2 size={24} aria-hidden />
+          {error ? "活动记录加载失败，请刷新重试" : hasData ? `已统计的 ${model.coveredDays} 天内没有刷题记录` : "暂无年度统计数据"}
+        </div>
       ) : (
         <>
           <div className={styles.activityRange}><span>{from} — {to}</span><span>{answers ? "按提交次数统计" : "同一用户每天只计一次"}</span></div>

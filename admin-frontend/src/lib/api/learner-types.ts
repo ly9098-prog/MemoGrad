@@ -27,6 +27,7 @@ export type LearnerSubjectNode = {
   level: number;
   path?: string | null;
   sort_order: number;
+  has_children?: boolean;
   children: LearnerSubjectNode[];
 };
 
@@ -431,6 +432,7 @@ export type WrongQuestionBatchResponse = {
 };
 
 export type WrongQuestionFilters = {
+  keyword?: string;
   subject_id?: number;
   error_type?: string;
   topic?: string;

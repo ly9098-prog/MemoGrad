@@ -18,14 +18,13 @@ import { Button } from "@/components/ui/button";
 import { CustomCheckbox } from "@/components/ui/custom-checkbox";
 import { MathFormula } from "@/components/ui/math-formula";
 import { ProgressRing } from "@/components/ui/progress-ring";
+import { useStaggeredEntrance } from "@/components/motion/staggered-entrance";
 
 const STATUS_TONE = {
   mastered: { text: "text-success", bar: "bg-success" },
   reviewing: { text: "text-warning-foreground", bar: "bg-warning" },
   unmastered: { text: "text-destructive", bar: "bg-destructive" },
 } as const;
-
-const EMPTY_SELECTION = new Set<number>();
 
 function MistakeCard({
   item,
@@ -69,20 +68,13 @@ function MistakeCard({
         className="absolute inset-0 z-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       />
       <div className="pointer-events-none relative z-10 flex items-start gap-3.5 px-5 py-4.5 sm:gap-4 sm:px-6 sm:py-5">
-        {batchMode ? (
-          <span className="pointer-events-auto mt-0.5">
-            <CustomCheckbox
-              checked={selected}
-              onCheckedChange={() => onToggleSelect(item.id)}
-              aria-label={`选择错题：${wrongQuestionExcerpt(item.content, 30)}`}
-            />
-          </span>
-        ) : (
-          <span
-            className={`mt-2 h-2 w-2 shrink-0 rounded-full ${tone.bar}`}
-            aria-hidden="true"
+        <span className="pointer-events-auto mt-0.5">
+          <CustomCheckbox
+            checked={selected}
+            onCheckedChange={() => onToggleSelect(item.id)}
+            aria-label={`选择错题：${wrongQuestionExcerpt(item.content, 30)}`}
           />
-        )}
+        </span>
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-4 text-muted-foreground">
@@ -187,6 +179,10 @@ function MistakeList({
   onOpen: (id: number) => void;
   onRedo: (item: WrongQuestionItem) => void;
 }) {
+  const entranceRef = useStaggeredEntrance<HTMLUListElement>({
+    itemCount: items.length,
+    animationKey: items.map((item) => item.id).join(","),
+  });
   if (items.length === 0) {
     return (
       <p className="px-5 py-8 text-center text-xs leading-5 text-muted-foreground">
@@ -195,7 +191,7 @@ function MistakeList({
     );
   }
   return (
-    <ul>
+    <ul ref={entranceRef}>
       {items.map((item) => (
         <MistakeCard
           key={item.id}
@@ -279,6 +275,8 @@ export function TaskFlowGroup({
   onOpen,
   onRedo,
   onViewAll,
+  selectedIds,
+  onToggleSelect,
 }: {
   groupKey: string;
   title: string;
@@ -287,6 +285,8 @@ export function TaskFlowGroup({
   onOpen: (id: number) => void;
   onRedo: (item: WrongQuestionItem) => void;
   onViewAll: () => void;
+  selectedIds: Set<number>;
+  onToggleSelect: (id: number) => void;
 }) {
   const meta = WRONG_QUESTION_GROUP_META[groupKey] ?? {
     dot: "bg-border",
@@ -330,9 +330,9 @@ export function TaskFlowGroup({
       </header>
       <MistakeList
         items={items}
-        selectedIds={EMPTY_SELECTION}
+        selectedIds={selectedIds}
         batchMode={false}
-        onToggleSelect={() => undefined}
+        onToggleSelect={onToggleSelect}
         onOpen={onOpen}
         onRedo={onRedo}
       />

@@ -42,6 +42,7 @@ HELPERS = (
     "_wrong_list_base_query",
     "_apply_wrong_subject_scope",
     "_apply_wrong_topic_scope",
+    "apply_wrong_question_keyword_filter",
     "_wrong_mastery_percent",
     "_wrong_ai_analysis_status",
     "_wrong_list_item",
@@ -77,14 +78,14 @@ SIGNATURES = {
     "get_stats": ("(db, user_id, allowed_subject_ids)", "(None)"),
     "list_wrong_enriched": (
         "(db, user_id, subject_id, error_type, topic, page, page_size, "
-        "allowed_subject_ids, date_from, date_to, due_only)",
-        "(None, None, None, 1, 20, None, None, None, False)",
+        "allowed_subject_ids, date_from, date_to, due_only, keyword)",
+        "(None, None, None, 1, 20, None, None, None, False, None)",
     ),
     "batch_operate": ("(db, user_id, action, ids)", "()"),
     "get_task_flow": (
         "(db, user_id, subject_id, error_type, topic, preview_size, "
-        "allowed_subject_ids, date_from, date_to)",
-        "(None, None, None, 3, None, None, None)",
+        "allowed_subject_ids, date_from, date_to, keyword)",
+        "(None, None, None, 3, None, None, None, None)",
     ),
 }
 

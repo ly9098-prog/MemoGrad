@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight, ArrowUpRight, BookOpen, BookOpenCheck, CircleAlert,
+  ArrowRight, ArrowUpRight, BookOpenCheck, CircleAlert,
   Clock3, ListOrdered, RotateCcw, Shuffle,
 } from "lucide-react";
 import type {
@@ -21,9 +21,8 @@ import {
   wrongQuestionExcerpt,
 } from "@/lib/learner/mistakes";
 import { buildPracticeHref } from "@/lib/learner/practice";
-import { formatChinaDateTime } from "@/lib/time";
 import { StatusBadge } from "@/components/status-badge";
-import { LearnerEmpty, LearnerLinkButton, LearnerSection } from "../ui/learner-ui";
+import { LearnerSection } from "../ui/learner-ui";
 import styles from "./dashboard.module.css";
 
 function PanelLink({ href, children }: { href: string; children: React.ReactNode }) {
@@ -55,9 +54,9 @@ export function SubjectPanel({
       {loading ? (
         <div className="h-32 animate-pulse rounded-lg bg-secondary/60 motion-reduce:animate-none" />
       ) : !subjects ? (
-        <LearnerEmpty title="学科表现加载失败" />
+        <p className={styles.panelNote}>学科表现加载失败</p>
       ) : items.length === 0 ? (
-        <LearnerEmpty title="还没有分科数据" description="完成练习后自动汇总。" />
+        <p className={styles.panelNote}>完成练习后，可在这里对比各科题量和正确率。</p>
       ) : (
         <table className={styles.subjects}>
           <thead>
@@ -125,9 +124,9 @@ export function WeakTopicPanel({
       {loading ? (
         <div className="h-40 animate-pulse rounded-lg bg-secondary/60 motion-reduce:animate-none" />
       ) : error ? (
-        <LearnerEmpty title="薄弱点加载失败" description="稍后重试。" />
+        <p className={styles.panelNote}>薄弱点加载失败</p>
       ) : topics.length === 0 ? (
-        <LearnerEmpty title="暂无薄弱知识点" description="积累更多练习后，这里会列出优先补强的知识点。" />
+        <p className={styles.panelNote}>近 30 天暂无薄弱点记录。继续练习后，系统会根据答题情况更新。</p>
       ) : (
         <ul className="divide-y divide-border/60">
           {topics.slice(0, 5).map((topic, index) => {
@@ -205,7 +204,9 @@ export function ReviewRiskPanel({
       {loading ? (
         <div className="h-28 animate-pulse rounded-lg bg-secondary/60 motion-reduce:animate-none" />
       ) : !risk ? (
-        <LearnerEmpty title="复习风险加载失败" />
+        <p className={styles.panelNote}>复习风险加载失败</p>
+      ) : items.every((item) => item.value === 0) && !risk.top_topics?.length ? (
+        <p className={styles.panelNote}>目前没有需要重点回顾的错题。</p>
       ) : (
         <>
           <dl className="grid grid-cols-3 divide-x divide-border/60">
@@ -249,16 +250,17 @@ export function PracticeHistory({
   mistakes?: WrongQuestionItem[];
   mistakesLoading: boolean;
 }) {
-  const [showMistakes, setShowMistakes] = useState(true);
+  const [selectedTab, setSelectedTab] = useState<"mistakes" | "records" | null>(null);
+  const showMistakes = selectedTab ? selectedTab === "mistakes" : mistakes?.length !== 0 || !records?.length;
   return (
     <LearnerSection
       title={
         <span role="group" aria-label="学习记录" className={styles.historyTabs}>
-          <button type="button" aria-pressed={showMistakes} onClick={() => setShowMistakes(true)}>
+          <button type="button" aria-pressed={showMistakes} onClick={() => setSelectedTab("mistakes")}>
             最近错题
           </button>
-          <button type="button" aria-pressed={!showMistakes} onClick={() => setShowMistakes(false)}>
-            最近练习
+          <button type="button" aria-pressed={!showMistakes} onClick={() => setSelectedTab("records")}>
+            练习回顾
           </button>
         </span>
       }
@@ -277,46 +279,74 @@ function RecentActivityPanel({ records, loading }: { records?: PracticeRecordIte
   if (loading) {
     return <div className="h-28 animate-pulse bg-secondary/60 motion-reduce:animate-none" />;
   }
-  if (!records) return <LearnerEmpty title="练习记录加载失败" />;
-  if (records.length === 0) {
-    return (
-      <LearnerEmpty
-        icon={<BookOpen className="h-4 w-4" aria-hidden="true" />}
-        title="还没有练习记录"
-        action={
-          <LearnerLinkButton prefetch={false} href="/practice" variant="secondary" size="sm">
-            开始第一次练习
-          </LearnerLinkButton>
-        }
-      />
-    );
+  if (!records) return <p className={styles.panelNote}>练习记录加载失败</p>;
+  if (!records.length) return <p className={styles.panelNote}>提交练习后，这里会显示最近的答题记录。</p>;
+  const recent = records.slice(0, 30);
+  const subjects = new Map<number, {
+    name: string;
+    count: number;
+    correct: number;
+    duration: number;
+    timedCount: number;
+    wrongIds: Set<number>;
+  }>();
+  for (const record of recent) {
+    const subject = subjects.get(record.subject_id) ?? {
+      name: record.subject_name || "未分类科目",
+      count: 0,
+      correct: 0,
+      duration: 0,
+      timedCount: 0,
+      wrongIds: new Set<number>(),
+    };
+    subject.count += 1;
+    subject.correct += Number(record.is_correct);
+    if (record.used_time != null && Number.isFinite(record.used_time) && record.used_time >= 0) {
+      subject.duration += record.used_time;
+      subject.timedCount += 1;
+    }
+    if (!record.is_correct && record.question_id > 0) subject.wrongIds.add(record.question_id);
+    subjects.set(record.subject_id, subject);
   }
+  const correct = recent.filter((record) => record.is_correct).length;
+
   return (
-    <ul className="divide-y divide-border/60">
-      {records.slice(0, 5).map((record) => (
-        <li key={record.id} className="flex min-h-14 items-center justify-between gap-3 py-2 text-[13px]">
-          <span className="flex min-w-0 items-center gap-2">
-            <span
-              className={`h-1.5 w-1.5 shrink-0 rounded-full ${record.is_correct ? "bg-success" : "bg-destructive"}`}
-              aria-hidden="true"
-            />
-            <span className="truncate text-foreground">
-              {record.subject_name || "题目"}
-              <span className="text-muted-foreground"> · {record.is_correct ? "答对" : "答错"}</span>
-            </span>
-          </span>
-          <time className="shrink-0 tabular-nums text-xs text-muted-foreground" dateTime={record.answered_at}>
-            {formatChinaDateTime(record.answered_at, {
-              year: undefined,
-              month: "2-digit",
-              day: "2-digit",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </time>
-        </li>
-      ))}
-    </ul>
+    <div>
+      <p className={styles.reviewScope}>最近 {recent.length} 次答题</p>
+      <dl className={styles.reviewSummary}>
+        <div><dt>正确率</dt><dd>{formatPercent(correct / recent.length * 100)}</dd></div>
+        <div><dt>答对</dt><dd>{correct}<span>次</span></dd></div>
+        <div><dt>答错</dt><dd>{recent.length - correct}<span>次</span></dd></div>
+      </dl>
+      <ul className={styles.reviewSubjects}>
+        {Array.from(subjects, ([subjectId, subject]) => (
+          <li key={subjectId}>
+            <div className={styles.reviewSubjectCopy}>
+              <strong>{subject.name}</strong>
+              <p>{subject.count} 次答题 · 正确率 {formatPercent(subject.correct / subject.count * 100)}</p>
+              <p>
+                {subject.timedCount > 0 ? <>
+                  已记录用时 {formatDurationLabel(subject.duration)}
+                  {subject.timedCount < subject.count && <span>（{subject.timedCount} 次有记录）</span>}
+                </> : "暂无用时记录"}
+              </p>
+            </div>
+            {subject.wrongIds.size > 0 ? (
+              <PanelLink href={buildPracticeHref({
+                subjectId,
+                mode: "random",
+                questionIds: Array.from(subject.wrongIds),
+                count: subject.wrongIds.size,
+                autostart: true,
+                returnTo: "/dashboard",
+              })}>重练 {subject.wrongIds.size} 道错题</PanelLink>
+            ) : (
+              <PanelLink href={buildPracticeHref({ subjectId })}>继续练习</PanelLink>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -330,9 +360,9 @@ function RecentMistakesPanel({
   if (loading) {
     return <div className="h-28 animate-pulse bg-secondary/60 motion-reduce:animate-none" />;
   }
-  if (!mistakes) return <LearnerEmpty title="错题加载失败" />;
+  if (!mistakes) return <p className={styles.panelNote}>错题加载失败</p>;
   if (mistakes.length === 0) {
-    return <LearnerEmpty title="还没有错题" />;
+    return <p className={styles.panelNote}>还没有错题。答错的题目会自动收录到错题本。</p>;
   }
   return (
     <ul className="divide-y divide-border/60">
@@ -370,10 +400,11 @@ export function NewLearnerOnboarding() {
   return (
     <section className={styles.onboarding}>
       <h2 className="font-semibold">选择练习方式</h2>
+      <p className={styles.panelNote}>完成第一组练习后，工作台会显示做题量、正确率和学习趋势。</p>
       <div className="mt-4 divide-y divide-border border-y border-border">
         {modes.map(({ title, icon: Icon, mode, description }) => (
           <Link
-      prefetch={false}
+            prefetch={false}
             key={mode}
             href={buildPracticeHref({ mode })}
             className="group flex items-center gap-4 py-5 transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"

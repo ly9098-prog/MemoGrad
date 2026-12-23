@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { ApiError, getErrorMessage } from "@/lib/api/errors";
 import { learnerPost } from "@/lib/learner/api";
@@ -40,6 +41,7 @@ export function PracticeSkeleton() {
 
 export function PracticeWorkspace() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const learnerUser = useAuthStore((state) => state.learnerUser);
   const userId = learnerUser?.id ?? null;
@@ -189,6 +191,12 @@ export function PracticeWorkspace() {
         );
         if (!mountedRef.current) return;
         if (userId != null) clearPracticeDraft(userId);
+        if (userId != null) {
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ["learner", userId, "trends", 365] }),
+            queryClient.invalidateQueries({ queryKey: ["learner", userId, "dashboard-v2"] }),
+          ]);
+        }
         dispatch({
           type: "SUBMIT_SUCCESS",
           response,
@@ -205,17 +213,17 @@ export function PracticeWorkspace() {
         submittingRef.current = false;
       }
     },
-    [state.session, state.submission, userId],
+    [queryClient, state.session, state.submission, userId],
   );
 
-  const resetPractice = useCallback(() => {
+  const resetPractice = (destination = "/practice") => {
     if (userId != null) clearPracticeDraft(userId);
     abortRef.current?.abort();
     setResumeDraft(null);
     dispatch({ type: "RESET" });
-    setReady(true);
-    router.replace("/practice");
-  }, [router, userId]);
+    if (destination === "/practice") router.replace(destination);
+    else router.push(destination);
+  };
 
   const resumeSavedDraft = useCallback(() => {
     if (userId == null) return;
@@ -271,29 +279,15 @@ export function PracticeWorkspace() {
       : exitPath === "/practice"
         ? "返回练习"
         : "返回工作台";
-  const exitPractice = (current?: { questionId: number; seconds: number }) => {
-    const finalState = current
-      ? practiceReducer(state, {
-          type: "SET_USED_TIME",
-          questionId: current.questionId,
-          seconds: current.seconds,
-        })
-      : state;
-    if (userId != null) savePracticeDraft(userId, finalState);
-    if (exitPath !== "/practice") {
-      abortRef.current?.abort();
-      router.push(exitPath);
-      return;
-    }
-    abortRef.current?.abort();
+  const exitPractice = () => resetPractice(exitPath);
+  const saveAndExit = (current: { questionId: number; seconds: number }) => {
+    if (state.phase !== "answering" || userId == null) return;
+    const draft = practiceReducer(state, { type: "ADD_USED_TIME", ...current });
+    savePracticeDraft(userId, draft);
+    setResumeDraft(draft);
     dispatch({ type: "RESET" });
-    setReady(true);
-    setResumeDraft(
-      finalState.session && shouldOfferPracticeResume(launch, finalState)
-        ? finalState
-        : null,
-    );
-    router.replace("/practice");
+    if (exitPath === "/practice") router.replace(exitPath);
+    else router.push(exitPath);
   };
 
   if (state.phase === "result" && state.result) {
@@ -301,7 +295,7 @@ export function PracticeWorkspace() {
       <PracticeResultView
         result={state.result}
         exitLabel={exitLabel}
-        onNewPractice={resetPractice}
+        onNewPractice={() => resetPractice()}
         onExit={exitPractice}
       />
     );
@@ -323,7 +317,7 @@ export function PracticeWorkspace() {
         onBackground={addBackgroundTime}
         onNavigate={navigateToQuestion}
         onSubmit={submit}
-        onExit={exitPractice}
+        onExit={saveAndExit}
         onDismissError={dismissError}
       />
     );
