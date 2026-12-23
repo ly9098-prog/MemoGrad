@@ -46,8 +46,8 @@ Component({
     onReaderResize() {
       wx.nextTick(() => {
         if (!this._attached || !this.data.rendered || !this.properties.show ||
-            this.properties.closing || this._closeTimer || this.data.measuring ||
-            !this.data.command || !this.data.command.active || this.data.command.close) return
+            this.properties.closing || this._closeTimer ||
+            (this.data.command && this.data.command.close)) return
         this.measure(true)
       })
     },
