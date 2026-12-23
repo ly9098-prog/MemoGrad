@@ -2,7 +2,7 @@ const api = require('../../../utils/api')
 const { knowledgePracticeSync } = require('../../../utils/storage')
 const { buildKnowledgeGroups, summarizeGroups } = require('./tree-groups')
 const { POINTS_PER_PAGE, GROUPS_PER_PAGE, buildScene, highlightScene, dotStyle, edgeStyle, fitCamera, cameraLimits, clampCamera, zoomCamera, cameraStyle, labelDisplay } = require('./graph-layout')
-const STATUS_TEXT = { no_data: '未开始', insufficient: '数据不足', weak: '薄弱', developing: '提升中', good: '良好', mastered: '已掌握' }
+const STATUS_TEXT = require('../status-text')
 const FILTERS = [
 { id: 'all', label: '全部' }, { id: 'weak', label: '需强化', statuses: ['weak', 'developing'] },
 { id: 'unseen', label: '待建立', statuses: ['no_data', 'insufficient'] },
