@@ -47,7 +47,7 @@ function OptionImage({ imageUrl, optionKey }: { imageUrl: string; optionKey: str
   );
 }
 
-function OptionContent({ option }: { option: NormalizedQuestionOption }) {
+export function OptionContent({ option }: { option: NormalizedQuestionOption }) {
   if (option.text) {
     return (
       <span className="min-w-0 overflow-x-auto whitespace-pre-wrap text-[15px] leading-7">
@@ -67,6 +67,15 @@ export function practiceOptions(question: PracticeQuestion): NormalizedQuestionO
     return [{ key: "A", text: "正确" }, { key: "B", text: "错误" }];
   }
   return normalized;
+}
+
+export function choiceKeys(answer: string) {
+  return new Set(
+    answer
+      .split(",")
+      .map((item) => item.trim().toUpperCase())
+      .filter(Boolean),
+  );
 }
 
 export function PracticeQuestionInput({
@@ -119,12 +128,7 @@ export function PracticeQuestionInput({
         <div className="space-y-4">
           {groups.map((group) => {
             const current = parsed.get(group.id) ?? "";
-            const selected = new Set(
-              current
-                .split(",")
-                .map((item) => item.trim().toUpperCase())
-                .filter(Boolean),
-            );
+            const selected = choiceKeys(current);
             return (
               <fieldset key={group.id}>
                 <legend className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
@@ -180,12 +184,7 @@ export function PracticeQuestionInput({
   }
 
   const isMultiple = questionType === "multiple_choice";
-  const selectedKeys = new Set(
-    answer
-      .split(",")
-      .map((item) => item.trim().toUpperCase())
-      .filter(Boolean),
-  );
+  const selectedKeys = choiceKeys(answer);
   const selectedIndex = options.findIndex((option) =>
     selectedKeys.has(option.key.toUpperCase()),
   );
