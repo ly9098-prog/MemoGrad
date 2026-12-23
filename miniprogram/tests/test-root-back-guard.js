@@ -118,6 +118,31 @@ test('navigateOut closes the guard before releasing navigation', () => {
   assert.deepEqual(order, ['navigate', 'hidden'])
 })
 
+test('delegated back stays closed while navigation is pending and restores after failure', () => {
+  const harness = fixture({ pages: [{}, {}], delegate: true })
+  let rearm
+  harness.platform.nextTick = callback => { rearm = callback }
+  const order = []
+  let backs = 0
+  harness.component.triggerEvent = () => {
+    backs++
+    harness.component.navigateOut(() => order.push('navigate'))
+  }
+
+  harness.component.onAfterLeave()
+  assert.equal(backs, 1)
+  assert.deepEqual(order, ['navigate'])
+  assert.equal(harness.component.data.visible, false)
+
+  rearm()
+  assert.equal(harness.component.data.visible, false)
+
+  harness.component.restoreGuard()
+  assert.equal(harness.component.data.visible, true)
+  harness.component.onAfterLeave()
+  assert.equal(backs, 2)
+})
+
 test('delegated root back uses the shared exit prompt for repeated, cancelled and confirmed exits', async () => {
   const { createNavBackController } = require('../subpackages/study/review-today/utils/nav-back-controller')
   const harness = fixture({ delegate: true })

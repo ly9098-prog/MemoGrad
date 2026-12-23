@@ -20,6 +20,13 @@ if (process.argv[2]) test('native review reports distinguish group continuation 
   const title = nodes => nodes.find(node => (node.attr || {}).class === 'hero-title').children.join('')
   const actions = nodes => nodes.filter(node => ((node.attr || {}).class || '').split(' ').includes('review-result-continue'))
   const group = all(render(withReport({ ...base, reviewRemainingCount: 8 })))
+  const guard = group.find(node => node.tag === 'wx-root-back-guard')
+  assert.equal(guard.attr.delegate, true)
+  assert.equal(guard.attr['bind:back'], 'handleBack')
+  const exit = group.find(node => node.attr && node.attr.class === 'report-back')
+  assert.equal(exit.attr.bindtap, 'handleBack')
+  assert.equal(exit.attr.ariaLabel, '返回今日复习')
+  assert.ok(exit.children.some(node => node.children && node.children.join('') === '返回'))
   assert.equal(title(group), '本组复习完成 · 还有 8 题待复习')
   assert.equal(actions(group).length, 1)
   assert.equal(actions(group)[0].attr.bindtap, 'continueFromReport')
@@ -671,10 +678,95 @@ test('continue report deduplicates next-batch navigation and allows a failed tra
   assert.equal(calls.filter(call => call[0] === 'redirect').length, 2)
 })
 
+test('review returns to the overview while pending and signals the next batch only on continue', () => {
+  for (const [action, remaining, delta] of [['handleBack', 8, 1], ['continueFromReport', 8, 1], ['handleBack', 0, 3], ['continueFromReport', 0, 3]]) {
+    const { page, calls, context } = fixture()
+    const events = []
+    page.getOpenerEventChannel = () => ({ emit: (...args) => events.push(args) })
+    page._launchSource = 'review_today'
+    Object.assign(page.data, { isReviewResult: true, reviewRemainingCount: remaining })
+    context.getCurrentPages = () => [
+      { route: 'pages/home/home' }, { route: 'pages/dashboard/dashboard' },
+      { route: 'subpackages/study/review-today/review-today' },
+      { route: 'subpackages/study/practice-result/index' },
+    ]
+    let release
+    page.selectComponent = id => {
+      assert.equal(id, '#resultBackGuard')
+      return { navigateOut(callback) { release = callback } }
+    }
+    page[action]()
+    assert.equal(calls.length, 0, 'dismiss the page container first')
+    release()
+    page[action]()
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0][0], 'back')
+    assert.equal(calls[0][1].delta, delta)
+    assert.deepEqual(events, remaining ? [['reviewReturn', action === 'continueFromReport']] : [])
+  }
+})
+
+test('a failed review exit restores the result back guard for another attempt', () => {
+  const { page, calls, context } = fixture()
+  page._launchSource = 'review_today'
+  Object.assign(page.data, { isReviewResult: true, reviewRemainingCount: 0 })
+  context.getCurrentPages = () => [
+    { route: 'subpackages/study/review-today/review-today' },
+    { route: 'subpackages/study/practice-result/index' },
+  ]
+  let restored = 0
+  page.selectComponent = id => {
+    assert.equal(id, '#resultBackGuard')
+    return {
+      navigateOut(callback) {
+        callback()
+      },
+      restoreGuard() {
+        restored++
+      },
+    }
+  }
+  page.handleBack()
+  assert.equal(calls[0][0], 'reLaunch')
+  calls[0][1].fail()
+  assert.equal(page._navigationLocked, false)
+  assert.equal(restored, 1)
+})
+
+test('a detached review result opens the overview without autostart on back', () => {
+  for (const action of ['handleBack', 'continueFromReport']) {
+    const { page, calls } = fixture()
+    Object.assign(page.data, { isReviewResult: true, reviewRemainingCount: 4 })
+    page[action]()
+    assert.equal(calls[0][0], 'redirect')
+    assert.equal(calls[0][1].url, '/subpackages/study/review-today/review-today' +
+      (action === 'continueFromReport' ? '?autostart=1' : ''))
+  }
+})
+
+test('cold review exit clears the stack when home is absent', () => {
+  const { page, calls, context } = fixture()
+  page.data.isReviewResult = true
+  page._launchSource = 'review_today'
+  context.getCurrentPages = () => [
+    { route: 'subpackages/study/review-today/review-today' },
+    { route: 'subpackages/study/practice-result/index' },
+  ]
+  page.handleBack()
+  page.handleBack()
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0][0], 'reLaunch')
+  assert.equal(calls[0][1].url, '/pages/home/home')
+  calls[0][1].fail()
+  assert.equal(page._navigationLocked, false)
+  page.handleBack()
+  assert.equal(calls.at(-1)[0], 'reLaunch')
+})
+
 test('report continue delegates review and guest to their existing isolated flows', () => {
   const { page } = fixture()
   let reviews = 0, guests = 0
-  page.handleBack = () => { reviews++ }
+  page.continueReview = () => { reviews++ }
   page.repeatGuestPractice = () => { guests++ }
   page.data.isReviewResult = true
   page.continueFromReport()
