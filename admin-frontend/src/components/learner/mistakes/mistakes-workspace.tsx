@@ -48,6 +48,7 @@ import {
   LearnerSegmented,
   LearnerSurface,
 } from "../ui/learner-ui";
+import { MiniProgram } from "../ui/mini-program";
 import { MistakesFilters } from "./mistakes-filters";
 import { GroupedMistakeList, TaskFlowGroup } from "./mistakes-list";
 import { MistakeDetailDrawer } from "./mistake-detail-drawer";
@@ -350,6 +351,7 @@ export function MistakesWorkspace() {
         description="按到期、错因和掌握度整理复习队列。先处理今天到期的题，再回看高频错题。"
         actions={
           <>
+            <MiniProgram />
             {view === "task" ? (
               <Button
                 type="button"

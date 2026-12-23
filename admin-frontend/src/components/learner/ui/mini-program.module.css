@@ -1,0 +1,17 @@
+.trigger {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  cursor: pointer;
+}
+.trigger svg { width: 18px; height: 18px; }
+.trigger:hover { color: var(--primary); }
+.trigger:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.trigger:not(:has(span)):hover { background: var(--accent); }

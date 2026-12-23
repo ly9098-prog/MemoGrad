@@ -23,7 +23,7 @@ import { resolveQuestionBlankOptionGroups } from "@/lib/question-options";
 import { choiceKeys, OptionContent, practiceOptions } from "./practice-question-input";
 import common from "./practice.module.css";
 import styles from "./practice-result.module.css";
-import { ProgressRing } from "@/components/ui/progress-ring";
+import { MiniProgram } from "../ui/mini-program";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { learnerGet } from "@/lib/learner/api";
@@ -225,7 +225,7 @@ export function PracticeResultView({
       <header className={styles.heading}>
         <div>
           <h1>练习结果</h1>
-          <p>{result.subjectName || "练习"} · 共 {rows.length} 题 · 用时 {formatDuration(result.durationSec)}</p>
+          <p>{result.subjectName || "练习"} · 共 {rows.length} 题 · 用时 {formatDuration(result.durationSec)}<MiniProgram compact /></p>
         </div>
         <div className={styles.actions}>
           <Button variant="ghost" onClick={onExit}>{exitLabel}</Button>
@@ -235,13 +235,9 @@ export function PracticeResultView({
       <div className={styles.report}>
         <aside className={styles.summary}>
           <div className={styles.score}>
-            {answered > 0 && (
-              <ProgressRing value={accuracy} size={88} strokeWidth={7} trackClassName="text-border" ariaLabel="作答正确率">
-                <strong>{Math.round(accuracy)}%</strong>
-              </ProgressRing>
-            )}
+            <strong className={styles.scoreValue} aria-label="作答正确率">{answered ? Math.round(accuracy) + "%" : "—"}</strong>
             <div>
-              <h2>作答正确率{answered === 0 && " —"}</h2>
+              <h2>作答正确率</h2>
               <p>{answered ? `已作答 ${answered} 题，答对 ${counts.correct} 题` : "本组未作答"}</p>
             </div>
           </div>

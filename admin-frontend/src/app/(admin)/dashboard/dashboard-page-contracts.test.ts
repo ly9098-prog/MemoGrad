@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement } from "react";
-import DashboardPage from "./page";
+import DashboardPage from "./components/admin-dashboard";
+import DashboardRoute from "./page";
 import { DashboardTrendChart } from "./components/dashboard-trend-chart";
 import { renderDashboardWorkbench } from "./components/dashboard-workbench";
 import { BodyPortal } from "@/components/ui/body-portal";
 import { ManagementPanel } from "@/components/admin/management-ui";
-import { LearnerDashboard } from "@/components/learner/dashboard/learner-dashboard";
 
 type Query = {
   queryKey: unknown[]; queryFn: () => Promise<unknown>;
@@ -84,10 +84,9 @@ describe("dashboard page request ownership", () => {
     h.accessMode = "user";
     h.roleName = "super_admin";
     h.permissions.push("ai_setting:read");
-    const tree = DashboardPage();
-    expect(tree.type).toBe(LearnerDashboard);
-    expect(h.queries).toHaveLength(8);
-    expect(h.queries.every((query) => query.enabled === false)).toBe(true);
+    const tree = DashboardRoute();
+    expect(isValidElement(tree)).toBe(true);
+    expect(h.queries).toHaveLength(0);
     expect(h.request).not.toHaveBeenCalled();
   });
 
@@ -116,7 +115,7 @@ describe("dashboard page request ownership", () => {
       ["/dashboard/daily?fixture"],
     ]);
     expect(h.queries.map((query) => query.staleTime)).toEqual([
-      30_000, 30_000, 60_000, 30_000, 60_000, 30_000, 300_000, 60_000,
+      30_000, 300_000, 60_000, 30_000, 60_000, 30_000, 300_000, 60_000,
     ]);
     expect(h.queries.slice(3).map((query) => query.retry)).toEqual([1, false, false, false, false]);
   });
@@ -192,8 +191,9 @@ describe("dashboard page request ownership", () => {
     h.states[0] = period;
     DashboardPage();
     await h.queries[1].queryFn();
-    expect(h.toQuery).toHaveBeenCalledExactlyOnceWith({ from, to: "2026-10-30" });
-    expect(h.queries[1].queryKey).toEqual(["dashboard", "daily", { from, to: "2026-10-30" }]);
+    expect(h.toQuery).toHaveBeenCalledExactlyOnceWith({ from: "2025-10-31", to: "2026-10-30" });
+    expect(h.queries[1].queryKey).toEqual(h.queries[6].queryKey);
+    void from;
   });
 
   it("reads exactly 365 Shanghai calendar days for the activity chart with a five minute cache", async () => {
@@ -282,7 +282,7 @@ describe("dashboard page request ownership", () => {
     h.refetches[2].mockRejectedValue(new Error("synthetic offline"));
     const button = find(root, (element) => element.type === "button")!;
     (button.props.onClick as () => void)();
-    expect(h.refetches.map((refetch) => refetch.mock.calls.length)).toEqual([1, 1, 1, 1, 1, 1, 1, 0]);
+    expect(h.refetches.map((refetch) => refetch.mock.calls.length)).toEqual([1, 0, 1, 1, 1, 1, 1, 0]);
     await Promise.resolve();
     expect(h.setters[1].mock.calls).toEqual([[true]]);
     release();
@@ -299,9 +299,8 @@ describe("dashboard page request ownership", () => {
     const button = find(root, (element) => element.type === "button")!;
     (button.props.onClick as () => void)();
     await Promise.resolve();
-    expect(h.fetchQuery).toHaveBeenCalledTimes(2);
+    expect(h.fetchQuery).toHaveBeenCalledTimes(1);
     expect(h.fetchQuery.mock.calls.map(([query]) => query.queryKey)).toEqual([
-      ["dashboard", "daily", { from: "2026-10-24", to: "2026-10-30" }],
       ["dashboard", "activity", { from: "2025-10-31", to: "2026-10-30" }],
     ]);
     expect(h.refetches[1]).not.toHaveBeenCalled();

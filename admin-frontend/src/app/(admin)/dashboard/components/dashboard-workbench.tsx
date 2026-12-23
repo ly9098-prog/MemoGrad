@@ -133,7 +133,7 @@ function TodoRow({
   );
 
   return href ? (
-    <Link href={href} className={styles.todoRow} data-tone={tone}>{content}</Link>
+    <Link prefetch={false} href={href} className={styles.todoRow} data-tone={tone}>{content}</Link>
   ) : (
     <div className={styles.todoRow} data-tone={tone}>{content}</div>
   );
@@ -343,7 +343,7 @@ export function renderDashboardWorkbench({
               <h2 id="dashboard-ai-title">AI 解析总览</h2>
               <p>调用、质量与本月用量</p>
             </div>
-            <Link href="/ai-settings?tab=models" className={styles.sectionLink}>
+            <Link prefetch={false} href="/ai-settings?tab=models" className={styles.sectionLink}>
               管理模型<ChevronRight size={16} aria-hidden="true" />
             </Link>
           </header>
@@ -358,7 +358,7 @@ export function renderDashboardWorkbench({
             <p>{canReadAiSettings ? "异步任务与核心服务" : "AI 用量、异步任务与核心服务"}</p>
           </div>
           {canReadSystem ? (
-            <Link href="/system/tasks" className={styles.sectionLink}>
+            <Link prefetch={false} href="/system/tasks" className={styles.sectionLink}>
               任务中心
               <ChevronRight size={16} />
             </Link>

@@ -39,7 +39,7 @@ import {
 import common from "./practice.module.css";
 import styles from "./practice-setup.module.css";
 import { useResetPracticeScrollOnMount } from "./practice-scroll";
-import { MiniProgram } from "./mini-program";
+import { MiniProgram } from "../ui/mini-program";
 import { SubjectTreePicker } from "./subject-tree-picker";
 
 const MODES: Array<{

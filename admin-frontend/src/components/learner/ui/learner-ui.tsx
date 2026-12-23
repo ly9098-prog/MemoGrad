@@ -257,8 +257,10 @@ export function LearnerLinkButton({
   size = "md",
   className,
   children,
+  prefetch,
 }: {
   href: string;
+  prefetch?: boolean;
   variant?: "primary" | "secondary" | "ghost" | "success";
   size?: "sm" | "md";
   className?: string;
@@ -267,6 +269,7 @@ export function LearnerLinkButton({
   return (
     <Link
       href={href}
+      prefetch={prefetch}
       className={cn(buttonVariants({ variant, size }), "no-underline", className)}
     >
       {children}
