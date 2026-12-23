@@ -40,7 +40,7 @@ def test_today_missing_and_in_range_time(avg, expected):
 
 
 def test_fallback_duplicates_and_source_order_are_not_normalized():
-    actual = topics.fallback_weak_topics([("same", 2), ("same", None)])
+    actual = topics.fallback_weak_topics([(1, "same", 2), (2, "same", None)])
     assert [x["name"] for x in actual["items"]] == ["same", "same"]
     assert [x["mastery_score"] for x in actual["items"]] == [70, 100]
 

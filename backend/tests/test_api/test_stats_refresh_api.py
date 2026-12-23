@@ -93,6 +93,21 @@ def test_dashboard_refresh_bypasses_and_replaces_cache(api):
     assert cache_set.await_args.kwargs == {"ttl": 120}
 
 
+def test_compact_home_skips_report_queries_and_uses_its_own_cache(api):
+    client, db, cache_get, cache_set, services = api
+    response = client.get("/api/v1/stats/dashboard?compact=true&refresh=true")
+    assert response.status_code == 200
+    assert response.json()["overview"]["due_review_count"] == 0
+    assert response.json()["subject_stats"] == []
+    assert response.json()["growth"]["level_title"] == "新快照"
+    assert "recent_trend" not in response.json()
+    services["get_growth_profile"].assert_awaited_once_with(db, 17, overview={"due_review_count": 0})
+    cache_get.assert_not_awaited()
+    assert cache_set.await_args.args[0].startswith("stats:dashboard:17:home:")
+    for name in ("get_trends", "get_behavior_stats", "get_forgetting_trends"):
+        services[name].assert_not_awaited()
+
+
 def test_growth_refresh_bypasses_and_replaces_cache(api):
     client, db, cache_get, cache_set, services = api
 

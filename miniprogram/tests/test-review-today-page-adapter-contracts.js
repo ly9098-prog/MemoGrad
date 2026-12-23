@@ -59,7 +59,7 @@ const EXPECTED_PORTS = {
   ReviewTimer: ['clearInterval', 'createRequestId', 'formatElapsed', 'getSession', 'getTimerId', 'isPageAlive', 'monotonicNow', 'serverNow', 'setData', 'setInterval', 'setTimerId'],
   ReviewSession: ['getSession', 'setData'],
   StartBatch: ['buildOptionList', 'checkRenderInvariant', 'checkSetDataSize', 'computeAnsweredCount', 'enrichBlankOptionGroups', 'enrichQuestion', 'getBatchSize', 'getBlankOptionGroups', 'getCurrentFlowSeq', 'getData', 'getSession', 'getTodayRemainingCount', 'getTotalBatchCount', 'isContinuing', 'isFlowCurrent', 'isPageAlive', 'isStarting', 'loadOverview', 'logError', 'nextFlowSeq', 'normalizeQuestion', 'postNextBatch', 'recordRenderTrace', 'restoreDraft', 'setData', 'showToast', 'startReviewTimer', 'syncAnsweredFlags', 'updateRunnerFields'],
-  NavBack: ['clearMasterUndo', 'clearReviewActivity', 'clearReviewTimer', 'closeBackGuard', 'getCurrentPages', 'getPhase', 'isExitConfirmPending', 'isSubmittingGroup', 'logWarn', 'navigateBack', 'reLaunch', 'setExitConfirmPending', 'showConfirm'],
+  NavBack: ['clearMasterUndo', 'clearReviewActivity', 'clearReviewTimer', 'closeBackGuard', 'getCurrentPages', 'getPhase', 'isExitConfirmPending', 'isSubmittingGroup', 'logWarn', 'navigateBack', 'reLaunch', 'restoreBackGuard', 'setExitConfirmPending', 'showConfirm'],
   ReviewSelfHeal: ['enrichQuestion', 'getCurrentIndex', 'getCurrentQuestion', 'getGroupQuestions', 'setData', 'setSafeModeActive', 'showQuestion'],
   GroupSubmitFlow: ['applyResult', 'begin', 'buildTimingSession', 'confirm', 'enrichForResult', 'failureNeedsRefresh', 'getGroupQuestions', 'getRequestId', 'isPageAlive', 'isQuestionAnswered', 'logError', 'request', 'setSubmitting', 'showResultFailureToast'],
   GroupSubmitEntry: ['clearMasterUndo', 'computeAnsweredCount', 'confirmController', 'getData', 'getSession', 'isConfirmPending', 'isMasterUndoInFlight', 'isPageAlive', 'setSubmitting', 'showToast', 'syncReviewSessionDay'],
@@ -298,4 +298,68 @@ test('review-today registers the confirm component the exit prompt selects', () 
     config.usingComponents['submit-confirm'],
     '/components/submit-confirm/submit-confirm'
   )
+})
+
+test('batch estimates stay inside the picker, including long and partial batches', () => {
+  const template = fs.readFileSync(
+    path.join(root, 'subpackages/study/review-today/review-today.wxml'), 'utf8')
+  const script = template.match(/<wxs module="batch">([\s\S]*?)<\/wxs>/)
+  assert.ok(script)
+  const module = { exports: {} }
+  require('node:vm').runInNewContext(script[1], { module, Math })
+  assert.equal(module.exports.count(0, 10), 0)
+  assert.equal(module.exports.count(18, 10), 2)
+  assert.equal(module.exports.count(20, 5), 4)
+  assert.equal(module.exports.count(8, 10), 1)
+  assert.equal(module.exports.count(10000, 10), 1000)
+  assert.equal(module.exports.preview(14, 10, 7), '本组 10 道 · 约 5 分钟')
+  assert.equal(module.exports.preview(14, 5, 7), '本组 5 道 · 约 3 分钟')
+  assert.equal(module.exports.preview(4, 10, 2), '本组 4 道 · 约 2 分钟')
+  const [overview, picker] = template.split('label="每组题数"')
+  assert.ok(!overview.includes('batch.count('))
+  assert.ok(picker.includes('batch.count(todayRemainingCount, item)'))
+})
+
+function compiledTemplate(route) {
+  const context = { window: { __webview_engine_version__: 0.02 }, console }
+  require('node:vm').runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), context)
+  return context.$gwx(route)
+}
+
+function nodes(node) {
+  return [node, ...(node.children || []).flatMap(child =>
+    child && typeof child === 'object' ? nodes(child) : [])]
+}
+
+if (process.argv[2]) test('only the quiz and root page intercept native back after a report', () => {
+  const render = compiledTemplate('subpackages/study/review-today/review-today.wxml')
+  for (const phase of ['reviewing', 'group-result', 'overview', 'empty']) {
+    for (const isRootPage of [true, false]) {
+      const all = nodes(render({ phase, isRootPage, todayCompletedCount: 19, groupQuestions: [] }))
+      const guards = all.filter(node => node.tag === 'wx-root-back-guard')
+      assert.equal(guards.length, isRootPage || phase === 'reviewing' ? 1 : 0)
+      assert.equal(all.find(node => node.tag === 'wx-premium-nav').attr['bind:back'], 'onNavBack')
+    }
+  }
+})
+
+if (process.argv[2]) test('home only offers daily review while questions remain, even when recommendations rotate', () => {
+  const render = compiledTemplate('pages/home/home.wxml')
+  for (const primaryTaskType of ['review', 'practice']) {
+    for (const pending of [0, 7]) {
+      for (const hubTasks of [[], [{ key: 'due', route: 'review_today', title: '今日复习' }]]) {
+        const all = nodes(render({
+          primaryTaskType, studyHubAvailable: true, hubTasks, _animDueReviewCount: pending,
+          guestMode: false, badgeList: [], subjectMastery: [],
+        }))
+        const tasks = all.filter(node => ['goReview', 'startPrimaryTask', 'openHubTask'].includes(node.attr?.bindtap))
+        const review = tasks.filter(task => nodes(task).some(child => child.children?.includes('今日复习')))
+        assert.equal(review.length, pending ? 1 : 0)
+        if (!pending) assert.ok(!tasks.some(task => task.attr.bindtap === 'goReview'))
+        if (!pending && primaryTaskType === 'review') assert.ok(!tasks.some(task => task.attr.bindtap === 'startPrimaryTask'))
+        if (pending && primaryTaskType !== 'review') assert.equal(review[0].attr.bindtap, 'goReview')
+        assert.ok(!tasks.some(task => task.attr['data-task-key'] === 'due'))
+      }
+    }
+  }
 })

@@ -145,10 +145,10 @@
 }
 
 /* Opt-in practice setup stage; the native WeChat capsule stays platform-owned. */
-.premium-nav-forest { background: #2E5E49; color: #FFFFFF; }
+.premium-nav-forest { background: #EDF8F4; color: #183E34; }
 .premium-nav-forest .premium-nav-back { width: 44px; height: 44px; margin-right: 0; }
-.premium-nav-forest .premium-nav-back-image { width: 36rpx; height: 36rpx; filter: brightness(0) invert(1); }
-.premium-nav-forest .premium-nav-title { font-size: 32rpx; font-weight: 600; letter-spacing: 0; }
+.premium-nav-forest .premium-nav-back-image { width: 20px; height: 20px; }
+.premium-nav-forest .premium-nav-title { font-size: 17px; font-weight: 600; letter-spacing: 0; }
 
 /* Mist variant belongs to the wrong-question analysis surface. */
 .premium-nav-mist { background: #E2F1E8; color: #16241D; }

@@ -1,6 +1,4 @@
-// Pure controller for handleBack navigation. Extracted from
-// subpackages/study/practice-result/index.js handleBack.
-
+const HOME = '/pages/home/home'
 function createBackNavigationController(options) {
   return {
     back: backImpl.bind(null, options),
@@ -17,10 +15,10 @@ function repeatGuestImpl(options) {
   })
 }
 
-function backImpl(options) {
+function backImpl(options, destination) {
   if (options.getNavigationLocked()) return
   options.setNavigationLocked(true)
-  const originalReturnTo = options.getReturnTo() || ''
+  const originalReturnTo = destination || options.getReturnTo() || ''
   const fromKnowledgeDetail = options.getLaunchSource() === 'knowledge_map' &&
     /^\/subpackages\/knowledge\/knowledge-detail\/index(?:\?.*)?$/.test(originalReturnTo)
   const preferredReturnTo = fromKnowledgeDetail && options.getLaunchSubjectId()
@@ -37,9 +35,8 @@ function navigateExisting(options, preferredReturnTo, targetPath, attempt) {
     handleNoTarget(options, pages, preferredReturnTo)
     return
   }
-  const delta = Math.max(1, pages.length - 1 - targetIndex)
   options.navigateBack({
-    delta,
+    delta: pages.length - 1 - targetIndex,
     fail: () => retryOrFail(options, attempt, preferredReturnTo, targetPath),
   })
 }
@@ -72,17 +69,20 @@ function retryOrFail(options, attempt, preferredReturnTo, targetPath) {
     options.setTimeout(() => navigateExisting(options, preferredReturnTo, targetPath, attempt + 1), attempt === 0 ? 48 : 120)
     return
   }
+  if (preferredReturnTo === HOME && options.getLaunchSource() === 'review_today') return fallback(options, HOME)
+  navigationFailed(options)
+}
+
+function navigationFailed(options) {
   options.setNavigationLocked(false)
+  if (options.restoreBackGuard) options.restoreBackGuard()
   if (options.isPageAlive()) options.showToast({ title: '返回失败，请再试一次', icon: 'none' })
 }
 
 function fallback(options, preferredReturnTo) {
-  options.setNavigationLocked(false)
-  if (preferredReturnTo) {
-    options.redirectTo({ url: preferredReturnTo, fail: () => options.reLaunch({ url: '/pages/home/home' }) })
-    return
-  }
-  options.reLaunch({ url: '/pages/home/home' })
+  const home = () => options.reLaunch({ url: HOME, fail: () => navigationFailed(options) })
+  if (!preferredReturnTo || (preferredReturnTo === HOME && options.getLaunchSource() === 'review_today')) return home()
+  options.redirectTo({ url: preferredReturnTo, fail: home })
 }
 
 module.exports = {

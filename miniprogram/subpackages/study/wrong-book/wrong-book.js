@@ -46,7 +46,7 @@ listTotal: 0,
 stats: { total: 0 },
 primaryStatCount: 0,
 masteredCount: 0,
-activeView: 'task',
+activeView: 'all',
 taskGroups: [],
 ungroupedCount: 0,
 highFrequencyCount: 0,
@@ -95,14 +95,12 @@ selectedSubjectId: null,
 selectedErrorType: '',
 selectedTopic: '',
 selectedDatePreset: '',
-dateFrom: '',
-dateTo: '',
+dateFrom: '', dateTo: '',
 listError: '',
-showFilter: false,
-filterCount: 0,
+searchInput: '', keyword: '', searchPending: false, subjectTree: [], subjectCounts: [],
+showFilter: false, filterDraft: null, filterCount: 0,
 subjects: [{ value: '', label: '全部' }],
-subjectsLoading: false,
-subjectsError: false,
+subjectsLoading: false, subjectsError: false,
 subjectsLoaded: false,
 errorTypes: ERROR_TYPES,
 },
@@ -119,7 +117,7 @@ _filterParams() {
 return filterFlow._filterParams(this)
 },
 _beginFilterReload(patch) {
-return requestFlow._beginFilterReload(this, patch)
+return requestFlow._beginFilterReload(this, patch, { searchFlow: filterFlow })
 },
 _ready: false,
 _alive: false,
@@ -152,10 +150,10 @@ onShow() {
 return lifecycle.onShow(this)
 },
 onHide() {
-return lifecycle.onHide(this)
+return lifecycle.onHide(this, { searchFlow: filterFlow })
 },
 onUnload() {
-return lifecycle.onUnload(this)
+return lifecycle.onUnload(this, { searchFlow: filterFlow })
 },
 async _checkExportCapability() {
 return navigationFlow._checkExportCapability(this, { settings: config, exportClient: exportApi })
@@ -198,6 +196,18 @@ return navigationFlow.goBack({ getPlatform: () => wx })
 },
 toggleFilter() {
 return filterFlow.toggleFilter(this)
+},
+onSearchInput(e) {
+return filterFlow.onSearchInput(this, e)
+},
+onSearchConfirm(e) {
+return filterFlow.onSearchConfirm(this, e)
+},
+clearSearch() {
+return filterFlow.clearSearch(this)
+},
+applyFilters() {
+return filterFlow.applyFilters(this)
 },
 selectSubject(e) {
 return filterFlow.selectSubject(this, e)

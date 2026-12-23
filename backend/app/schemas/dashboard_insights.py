@@ -30,6 +30,8 @@ class WeeklyConsistency(DataAvailableMixin):
 
 class WeakTopicItem(BaseModel):
     knowledge_point_id: int
+    in_book: bool = True
+    unmastered_only: bool = False
     name: str
     subject_id: int | None = None
     subject_code: str = ""

@@ -27,8 +27,10 @@ function stableOwner(user) {
 }
 
 async function syncCurrentUser() {
-  if (!getToken()) return null
+  const session = storage.currentSessionGeneration()
+  if (!session) return null
   const user = normalizeUser(await api.get('/users/me'))
+  if (session !== storage.currentSessionGeneration()) return null
   storage.set(KEYS.USER, user)
   return user
 }

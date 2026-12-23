@@ -15,7 +15,11 @@ function buildGroupSubmitFlowPageCapabilities(page, deps) {
       buildTimingSession: () => page._buildReviewTimingSession(),
       enrichForResult: q => page._enrichForResult(q),
       failureNeedsRefresh: reviewFailureNeedsRefresh,
-      applyResult: input => page._groupSubmitResultController().apply(input),
+      applyResult: input => {
+        if (page.data.phase === 'reviewing') return page._groupSubmitResultController().apply(input)
+        // An exit during grading still consumes confirmed drafts, without reopening the report.
+        page._clearSubmittedReviewDraft(input.groupQuestions, input.groupResults)
+      },
       isPageAlive: () => page._alive,
       logError: (...args) => console.error(...args),
       showResultFailureToast: () => wx.showToast({ title: '提交失败，请重试', icon: 'none' }),
@@ -74,11 +78,18 @@ function buildGroupSubmitResultPageCapabilities(page, deps) {
       openResultUrl: (url, continueReview, failed) => {
         const navigate = () => {
           page._reviewResultPending = true
-          wx.navigateTo({ url, fail: () => {
-            page._reviewResultPending = false
-            failed()
-            wx.showToast({ title: '结果页打开失败，请重试打开', icon: 'none' })
-          } })
+          page._continueFromReport = false
+          wx.navigateTo({
+            url,
+            events: {
+              reviewReturn: startNext => { page._continueFromReport = startNext === true },
+            },
+            fail: () => {
+              page._reviewResultPending = false
+              failed()
+              wx.showToast({ title: '结果页打开失败，请重试打开', icon: 'none' })
+            },
+          })
         }
         if (!continueReview) return wx.redirectTo({ url, fail: navigate })
         navigate()

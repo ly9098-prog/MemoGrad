@@ -160,3 +160,21 @@ test('confirmed exit navigates only after the back guard closes', async () => {
   releaseGuard()
   assert.deepEqual(order, ['guard', 'navigate'])
 })
+
+test('failed home fallback restores the back guard', async () => {
+  let reLaunchOptions
+  let restored = 0
+  const { controller, state } = createHarness({
+    getCurrentPages: () => [1],
+    reLaunch: options => {
+      state.reLaunched = true
+      reLaunchOptions = options
+    },
+    restoreBackGuard: () => { restored++ },
+  })
+  await controller.onNavBack()
+  assert.equal(state.reLaunched, true)
+  assert.equal(typeof reLaunchOptions.fail, 'function')
+  reLaunchOptions.fail()
+  assert.equal(restored, 1)
+})

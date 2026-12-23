@@ -180,6 +180,8 @@ test('selection pulse keeps the untracked first delay and current alive checks o
 
 test('visible IDs preserve list duplicates but task view deduplicates strings in encounter order', () => {
   const f = fixture()
+  assert.equal(f.page.data.activeView, 'all')
+  f.page.data.activeView = 'task'
   f.page.data.list = [{ id: 2 }, { id: '2' }, { id: 1 }]
   f.page.data.taskGroups = [{ items: [{ id: 3 }, { id: '3' }, { id: 2 }] }, {}, { items: [{ id: 4 }] }]
   assert.deepEqual(plain(f.page._getVisibleIds()), ['3', '2', '4'])
@@ -256,6 +258,7 @@ test('selection error propagation preserves partial writes and try boundaries', 
 
 test('workflow custom events keep question identity and current component visibility in batch mode', () => {
   const f = fixture()
+  f.page.data.activeView = 'task'
   f.page.data.list = [{ id: 1 }, { id: 2 }]
   f.page.data.taskGroups = [{ key: 'high', items: [{ id: 3 }, { id: 4 }] }]
   let visible = ['1', '3']

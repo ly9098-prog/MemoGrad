@@ -18,6 +18,12 @@ function bySortOrder(a, b) {
 function normalizeSubjectNode(node) {
   if (!node) return null
   if (node.is_active === false) return null
+  const children = Array.isArray(node.children)
+    ? node.children.map(normalizeSubjectNode).filter(Boolean).sort(bySortOrder) : []
+  const questionCount = node.question_count != null ? Number(node.question_count)
+    : node.trial_question_count != null
+      ? Number(node.trial_question_count) + children.reduce((sum, child) => sum + (child.question_count || 0), 0)
+      : null
   return {
     subject_id: Number(readSubjectId(node)),
     display_name: readSubjectName(node),
@@ -27,9 +33,9 @@ function normalizeSubjectNode(node) {
     path: node.path || '',
     sort_order: node.sort_order != null ? Number(node.sort_order) : 0,
     is_active: true,
-    children: Array.isArray(node.children)
-      ? node.children.map(normalizeSubjectNode).filter(Boolean).sort(bySortOrder)
-      : [],
+    question_count: questionCount,
+    has_children: node.has_children === true || children.length > 0,
+    children,
   }
 }
 
@@ -38,7 +44,7 @@ function buildFlatChildren(root) {
   const appendDescendants = (node, depth) => {
     const children = Array.isArray(node.children) ? node.children : []
     children.forEach((child) => {
-      const hasChildren = Array.isArray(child.children) && child.children.length > 0
+      const hasChildren = child.has_children || (Array.isArray(child.children) && child.children.length > 0)
       flatChildren.push({
         subject_id: Number(child.subject_id),
         display_name: hasChildren ? `${child.display_name}（全部）` : child.display_name,
@@ -102,9 +108,9 @@ function flattenSelectableSubjects(subjectTree) {
     children.forEach(child => appendNode(child, rootId))
     result.push({
       subject_id: Number(node.subject_id),
-      display_name: children.length > 0 ? `${node.display_name}（全部）` : node.display_name,
+      display_name: (node.has_children || children.length > 0) ? `${node.display_name}（全部）` : node.display_name,
       parent_subject_id: rootId,
-      has_children: children.length > 0,
+      has_children: node.has_children || children.length > 0,
     })
   }
 
@@ -114,9 +120,9 @@ function flattenSelectableSubjects(subjectTree) {
     children.forEach(child => appendNode(child, rootId))
     result.push({
       subject_id: rootId,
-      display_name: children.length > 0 ? `${root.display_name}（全部）` : root.display_name,
+      display_name: (root.has_children || children.length > 0) ? `${root.display_name}（全部）` : root.display_name,
       parent_subject_id: rootId,
-      has_children: children.length > 0,
+      has_children: root.has_children || children.length > 0,
     })
   })
   return result.filter(item => item.subject_id && item.display_name)
@@ -192,7 +198,7 @@ function subjectHasChildren(subjectId, subjectTree) {
   while (stack.length) {
     const node = stack.pop()
     if (Number(node.subject_id) === id) {
-      return Array.isArray(node.children) && node.children.length > 0
+      return node.has_children || (Array.isArray(node.children) && node.children.length > 0)
     }
     if (Array.isArray(node.children)) Array.prototype.push.apply(stack, node.children)
   }
