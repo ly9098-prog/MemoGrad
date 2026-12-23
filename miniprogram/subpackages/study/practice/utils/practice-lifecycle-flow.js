@@ -3,7 +3,7 @@ const answerTiming = require('./answer-timing-collector')
 const setupPreferences = require('./setup-preferences')
 
 function onLoad(page, options, dependencies) {
-const { resetRenderGuard, setRenderGuardPage } = dependencies
+const { fastLaunchPresetView, resetRenderGuard, setRenderGuardPage } = dependencies
 page._pageAlive = true
 page._visible = true
 page.setData({ guestMode: Boolean(options && String(options.guest) === '1') })
@@ -20,17 +20,18 @@ page._systemBackRearming = false
 page._systemBackRearmTimer = null
 page._returnNavigationLocked = false
 page._launchPreset = page.data.guestMode ? null : page._parseLaunchPreset(options || {})
-const fastKnowledgeSources = new Set(['knowledge_map', 'knowledge_diagnosis'])
 page._fastLaunchEligible = Boolean(
 page._launchPreset &&
-fastKnowledgeSources.has(page._launchPreset.source) &&
+['knowledge_map', 'knowledge_diagnosis'].includes(page._launchPreset.source) &&
 page._launchPreset.autostart &&
 page._launchPreset.subjectId &&
-page._launchPreset.knowledgePointId
+page._launchPreset.knowledgePointId &&
+page._launchPreset.mode !== 'sequential'
 )
 page.setData({
 entryResolved: true,
 launchingPreset: Boolean(page._fastLaunchEligible),
+...(page._fastLaunchEligible ? fastLaunchPresetView(page._launchPreset, page.data.selectedMode, page.data.count) : {}),
 })
 page._launchKnowledgePoint = ''
 page._launchKnowledgePointId = null
@@ -131,7 +132,13 @@ return
 if (page._fastLaunchEligible) {
 const applied = await page._applyFastLaunchPreset()
 if (applied && page._pageAlive) {
+if (page._readPendingSubmission()) {
+if (page.data.launchingPreset) page.setData({ launchingPreset: false })
+page.loadPracticeSubjects({ skipAutostart: true, preserveSelection: true, silent: true }).catch(() => {})
+return
+}
 await page.startPractice()
+if (page._pageAlive && page.data.launchingPreset && !page.data.started) page.setData({ launchingPreset: false })
 if (page._pageAlive) {
 page.loadPracticeSubjects({ skipAutostart: true, preserveSelection: true, silent: true }).catch(() => {})
 }

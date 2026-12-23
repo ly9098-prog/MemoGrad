@@ -172,6 +172,7 @@ function buildOverview(groups, subject, forces, requestedPage) {
       cy: 460 + Math.sin(angle) * 250,
       r: root.hasChildren ? 12 : 6,
       chapterRoot: true,
+      chapterNumber: group.number,
     })
     nodes.push(rootNode)
     if (!root.hasChildren) pointIds.push(rootId)
@@ -253,7 +254,8 @@ function buildScene(groups, subject, options = {}) {
     ? buildFocused(focusedGroup, focusNode, forces, options.page)
     : buildOverview(source, subject, forces, options.page)
   graph.nodes.forEach(node => {
-    node.r = node.kind === 'core' ? 40 : node.chapterRoot ? 30 : 22
+    // Chapter numbers need the same clearance as the central subject icon.
+    node.r = node.kind === 'core' || node.chapterRoot ? 40 : 22
   })
   simulate(graph.nodes, graph.edges, forces, options.manualPositions || {}, Boolean(focusNode), options.layoutCache)
   highlightScene(graph, options)

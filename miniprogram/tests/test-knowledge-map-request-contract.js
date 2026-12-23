@@ -122,6 +122,26 @@ test('outline numbering survives search, status filtering and chapter scoping', 
   })
 })
 
+test('section progress counts the full subtree and hides on search paths and leaves', async () => {
+  await withPage('subject', async ({ page }) => {
+    prepareOutline(page)
+    const nodes = page._groups[0].nodes
+    nodes.find(node => node.knowledge_point_id === 14).status = 'insufficient'
+    nodes.find(node => node.knowledge_point_id === 17).status = 'no_data'
+    const row = (payload, id) => payload.indexNodes.find(item => item.knowledge_point_id === id)
+    const full = page._buildIndexPayload()
+    const expected = { establishedCount: 4, subtreeTotal: 6, percent: 67 }
+    assert.equal(row(full, 10).indexChapterMeta, '2 节 · 已建立 6/8')
+    assert.deepEqual(row(full, 12).indexSectionProgress, expected)
+    assert.equal(row(full, 11).indexSectionProgress, null)
+    const section = page._buildIndexPayload({ query: '应用', dedicatedQuery: '应用' })
+    assert.deepEqual(row(section, 12).indexSectionProgress, expected)
+    const leaf = page._buildIndexPayload({ query: '空表达式', dedicatedQuery: '空表达式' })
+    assert.equal(row(leaf, 12).indexSectionProgress, null)
+    assert.equal(row(leaf, 10).indexChapterMeta, row(full, 10).indexChapterMeta)
+  })
+})
+
 test('outline folding hides descendants and preserves the other chapter and deep paths', async () => {
   await withPage('subject', async ({ page }) => {
     prepareOutline(page)
@@ -410,7 +430,8 @@ test('detail request shares in-flight and cached results; force bypasses both', 
     const detail = { knowledge_point_id: 2 }
     pending.resolve(detail)
     assert.equal(await first, detail)
-    assert.equal(await page._fetchDetail(2), detail)
+    assert.equal(page._detailRequests['2'], forced)
+    assert.equal(page._fetchDetail(2), forced)
     fresh.resolve({ knowledge_point_id: 2, fresh: true })
     assert.equal((await forced).fresh, true)
     assert.equal((await page._fetchDetail(2)).fresh, true)
@@ -426,6 +447,36 @@ test('detail rejection removes the single-flight entry for retry', async () => {
     assert.equal(page._detailRequests['2'], undefined)
     api.get = () => Promise.resolve({ knowledge_point_id: 2 })
     assert.equal((await page._fetchDetail(2)).knowledge_point_id, 2)
+  })
+})
+
+test('detail distinguishes zero mastery from missing scores and resets the parent link on navigation', async () => {
+  await withPage('detail', async ({ page }) => {
+    const chapter = { knowledge_point_id: 10, name: '树与二叉树' }
+    const section = { knowledge_point_id: 11, name: '二叉树的遍历' }
+    page._applyDetail({ ancestors: [chapter, section], status: 'weak', mastery_score: 0 })
+    assert.equal(page.data.parentPoint, section)
+    assert.equal(page.data.scorePercent, 0)
+    assert.equal(page.data.scoreText, '0%')
+    assert.equal(page.data.statusText, '薄弱')
+    page._applyDetail({ ...chapter, direct_children: [section], subtree_status: 'no_data', mastery_score: 80 })
+    assert.equal(page.data.parentPoint, null)
+    assert.equal(page.data.scorePercent, null)
+    assert.equal(page.data.statusText, '未开始')
+  })
+})
+
+test('detail formats numbered syllabus paths and clears them when switching to ordinary descriptions', async () => {
+  await withPage('detail', async ({ page }) => {
+    const description = '408考纲节点：数据结构 > 第6章 图 > 6.1 图的基本概念 > 6.1.1 图的定义。'
+    page._applyDetail({ knowledge_point_id: 1, description })
+    assert.deepEqual(page.data.syllabusPath, ['数据结构', '第6章 图', '6.1 图的基本概念', '6.1.1 图的定义'])
+    assert.equal(page.data.detail.description, description)
+    page._applyDetail({ knowledge_point_id: 2, description: '当 x > 0 时，讨论图的性质。' })
+    assert.deepEqual(page.data.syllabusPath, [])
+    assert.equal(page.data.detail.description, '当 x > 0 时，讨论图的性质。')
+    page._applyDetail({ knowledge_point_id: 3 })
+    assert.deepEqual(page.data.syllabusPath, [])
   })
 })
 
@@ -481,8 +532,7 @@ async function completeSwitch(page, timers) {
   page.openRelation({ currentTarget: { dataset: { id: 2 } } })
   await Promise.resolve()
   await Promise.resolve()
-  assert.equal(timers.size, 1)
-  ;[...timers.values()][0].callback()
+  assert.equal(timers.size, 0)
   assert.equal(page.knowledgePointId, 2)
   assert.equal(page.data.detail.knowledge_point_id, 2)
 }
@@ -592,5 +642,150 @@ test('retry started during a switch leaves loading cleared once the switch publi
     assert.equal(page.data.error, '')
     assert.equal(page.data.detail.knowledge_point_id, 2)
     page.onUnload()
+  })
+})
+
+test('cached relation switches publish synchronously with one patch and no timer', async () => {
+  await withPage('detail', async ({ page, calls, timers }) => {
+    page._detailCache['2'] = { knowledge_point_id: 2, name: 'cached', mastery_score: 75 }
+    page.openRelation({ currentTarget: { dataset: { id: 2 } } })
+    assert.equal(page.knowledgePointId, 2)
+    assert.equal(page.data.detail.name, 'cached')
+    assert.equal(page.data.relationSwitching, false)
+    assert.equal(calls.get.length, 0)
+    assert.equal(calls.patches.length, 1)
+    assert.equal(timers.size, 0)
+  })
+})
+
+test('background relation prefetch is deduplicated, bounded and stops when hidden', async () => {
+  await withPage('detail', async ({ page, api, calls }) => {
+    const requests = []
+    api.get = (url, data, options) => {
+      const request = deferred()
+      requests.push({ url, options, ...request })
+      return request.promise
+    }
+    const prerequisites = Array.from({ length: 12 }, (_, index) => ({ knowledge_point_id: index + 2 }))
+    page._applyDetail({ knowledge_point_id: 1, prerequisites, related_nodes: prerequisites })
+    assert.equal(requests.length, 2)
+    page.prefetchRelation({ currentTarget: { dataset: { id: 2 } } })
+    assert.equal(requests.length, 2, 'touch reuses the proactive request')
+    assert.ok(requests.every(item => item.options.suppressNetworkToast))
+    for (let i = 0; i < 8; i++) {
+      assert.ok(requests[i])
+      requests[i].resolve({ knowledge_point_id: i + 2 })
+      await new Promise(resolve => setImmediate(resolve))
+      assert.ok(requests.length <= Math.min(i + 3, 8))
+    }
+    assert.equal(requests.length, 8)
+    assert.equal(calls.patches.length, 1, 'prefetch never publishes page content')
+    page._applyDetail({ knowledge_point_id: 1, next_nodes: [{ knowledge_point_id: 50 }, { knowledge_point_id: 51 }, { knowledge_point_id: 52 }] })
+    assert.equal(requests.length, 10)
+    page.onHide()
+    requests[8].resolve({ knowledge_point_id: 50 })
+    requests[9].resolve({ knowledge_point_id: 51 })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(requests.length, 10)
+  })
+})
+
+test('switching uses its in-flight prefetch and queues new neighbors within two background requests', async () => {
+  await withPage('detail', async ({ page, api, calls }) => {
+    const requests = new Map()
+    api.get = url => {
+      assert.equal(requests.has(url), false)
+      const request = deferred()
+      requests.set(url, request)
+      return request.promise
+    }
+    page._applyDetail({ knowledge_point_id: 1, prerequisites: [2, 3, 4].map(knowledge_point_id => ({ knowledge_point_id })) })
+    page.openRelation({ currentTarget: { dataset: { id: 2 } } })
+    assert.equal(page.data.relationSwitchingId, 2)
+    requests.get('/knowledge-map/points/2').resolve({ knowledge_point_id: 2, next_nodes: [{ knowledge_point_id: 5 }] })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(page.knowledgePointId, 2)
+    assert.equal(page.data.relationSwitching, false)
+    assert.equal(requests.has('/knowledge-map/points/4'), false)
+    assert.equal(requests.has('/knowledge-map/points/5'), true)
+    assert.ok(page._prefetchActive <= 2)
+    assert.deepEqual(calls.toasts, [])
+    page.onUnload()
+    requests.get('/knowledge-map/points/3').resolve({ knowledge_point_id: 3 })
+    requests.get('/knowledge-map/points/5').resolve({ knowledge_point_id: 5 })
+    await new Promise(resolve => setImmediate(resolve))
+  })
+})
+
+test('a late prefetch cannot overwrite a newer forced refresh', async () => {
+  await withPage('detail', async ({ page, api }) => {
+    const old = deferred()
+    const fresh = deferred()
+    let count = 0
+    api.get = () => ++count === 1 ? old.promise : fresh.promise
+    const first = page._fetchDetail(2)
+    const forced = page._fetchDetail(2, true)
+    fresh.resolve({ knowledge_point_id: 2, mastery_score: 90 })
+    await forced
+    old.resolve({ knowledge_point_id: 2, mastery_score: 10 })
+    await first
+    assert.equal((await page._fetchDetail(2)).mastery_score, 90)
+  })
+})
+
+test('returning to the detail page discards pre-practice neighbor cache', async () => {
+  await withPage('detail', async ({ page, api, timers }) => {
+    const old = deferred()
+    api.get = () => old.promise
+    const pending = page._fetchDetail(2)
+    page._loadedOnce = true
+    page._detailCache['3'] = { knowledge_point_id: 3, mastery_score: 20 }
+    page.onHide()
+    page.onShow()
+    old.resolve({ knowledge_point_id: 2, mastery_score: 10 })
+    await pending
+    assert.equal(page._detailCache['2'], undefined)
+    assert.equal(page._detailCache['3'], undefined)
+    assert.equal(timers.size, 1)
+    page.onUnload()
+  })
+})
+
+test('prefetch failures stay silent and the next tap can retry', async () => {
+  await withPage('detail', async ({ page, api, calls }) => {
+    api.get = () => Promise.reject(new Error('offline'))
+    page._applyDetail({ knowledge_point_id: 1, next_nodes: [{ knowledge_point_id: 2 }] })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(calls.toasts, [])
+    api.get = () => Promise.resolve({ knowledge_point_id: 2 })
+    page.openRelation({ currentTarget: { dataset: { id: 2 } } })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(page.knowledgePointId, 2)
+    assert.equal(page.data.relationSwitching, false)
+  })
+})
+
+test('hiding the page cancels a pending relation switch and ignores its late failure', async () => {
+  await withPage('detail', async ({ page, api, calls }) => {
+    const pending = deferred()
+    api.get = () => pending.promise
+    page.openRelation({ currentTarget: { dataset: { id: 2 } } })
+    page.onHide()
+    pending.reject(new Error('offline'))
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(page.knowledgePointId, 1)
+    assert.equal(page.data.relationSwitching, false)
+    assert.deepEqual(calls.toasts, [])
+  })
+})
+
+test('the detail cache stays bounded while retaining the displayed point', async () => {
+  await withPage('detail', async ({ page, api }) => {
+    api.get = url => Promise.resolve({ knowledge_point_id: Number(url.split('/').at(-1)) })
+    await page._fetchDetail(1)
+    for (let id = 2; id <= 40; id++) await page._fetchDetail(id)
+    assert.equal(Object.keys(page._detailCache).length, 32)
+    assert.equal(page._detailCache['1'].knowledge_point_id, 1)
+    assert.equal(page._detailCache['40'].knowledge_point_id, 40)
   })
 })

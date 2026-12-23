@@ -6,7 +6,6 @@
   "backgroundColorBottom": "#FFFFFF",
   "usingComponents": {
     "count-ruler": "./components/count-ruler/index",
-    "loading-lottie": "/subpackages/study/components/loading-lottie/loading-lottie",
     "quiz-runner": "/subpackages/study/components/quiz-runner/quiz-runner",
     "submit-loading": "/components/submit-loading/submit-loading",
     "submit-confirm": "/components/submit-confirm/submit-confirm",

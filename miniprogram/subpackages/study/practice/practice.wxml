@@ -194,27 +194,30 @@
 </view>
 </motion-sheet>
 </view>
-<view class="practice route-enter-task {{guestMode ? 'guest-practice' : ''}}" wx:if="{{started && !loading}}" style="padding-top: {{statusBarHeight}}px;">
+<view class="practice route-enter-task {{guestMode ? 'guest-practice' : ''}}" wx:if="{{started || launchingPreset}}" style="padding-top: {{statusBarHeight}}px;">
 <view class="guest-notice" wx:if="{{guestMode && guestNotice}}">{{guestNotice}}</view>
 <quiz-runner
       class="practice-runner"
       mode="practice"
+      loading="{{loading || launchingPreset}}"
       title="{{guestMode ? '体验' : '练习'}}"
       subjectName="{{selectedSubjectName}}"
       questions="{{questions}}"
       currentQuestion="{{currentQuestion}}"
       answerState="{{currentAnswerState}}"
       currentIndex="{{currentIndex}}"
-      totalCount="{{totalQuestions}}"
+      totalCount="{{totalQuestions || (loading || launchingPreset ? count : 0)}}"
       answeredCount="{{answeredCount}}"
       progressPercent="{{progressPercent}}"
       elapsedText="{{elapsedText}}"
-      readonly="{{false}}"
+      readonly="{{loading || launchingPreset}}"
       submitted="{{submitted}}"
       submitting="{{submitting}}"
       showFeedback="{{false}}"
       submitText="{{guestMode ? '查看结果' : '交卷复盘'}}"
-      submitDisabled="{{submitted}}"
+      submitDisabled="{{submitted || loading || launchingPreset}}"
+      prevDisabled="{{loading || launchingPreset}}"
+      nextDisabled="{{loading || launchingPreset}}"
       showBackButton="{{true}}"
       customNavigation="{{true}}"
       navigationBarHeight="{{navBarHeight}}"
@@ -232,12 +235,5 @@
     <textarea value="{{textAnswer}}" bindinput="onTextAnswer" maxlength="4096" placeholder="请输入答案或解题思路" aria-label="答案或解题思路" />
   </view>
 </view>
-<view class="loading-wrap {{!entryResolved || launchingPreset ? 'launch-loading' : ''}}" wx:if="{{!entryResolved || launchingPreset || (started && loading)}}">
-<loading-lottie
-      wx:if="{{entryResolved}}"
-      text="{{launchingPreset || selectedMode==='sequential' ? '正在进入专项练习...' : '正在生成挑战题组...'}}"
-      size="large"
-      enable-lottie="{{false}}"
-    />
-</view>
+<view class="loading-wrap launch-loading" wx:if="{{!entryResolved}}"></view>
 </view>

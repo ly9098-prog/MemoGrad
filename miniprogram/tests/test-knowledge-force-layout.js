@@ -340,6 +340,55 @@ function selectionPage() {
   }
 }
 
+test('index navigation uses native page offsets and ignores late completions after hide', t => {
+  const previousWx = global.wx
+  const scrolls = []
+  global.wx = { pageScrollTo: options => scrolls.push(options) }
+  t.after(() => { global.wx = previousWx })
+  const page = selectionPage()
+  page._measureIndexDetailTarget = done => done({ scrollTop: 840, top: -300 })
+  let count = 0
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    page.onPageScroll({ scrollTop: 840 })
+    page._scrollToIndexDetailTarget(() => count++)
+    assert.equal(scrolls.at(-1).scrollTop, 528)
+    scrolls.at(-1).complete()
+    assert.equal(page._scrollTop, 528)
+    assert.equal(count, attempt)
+  }
+  page._scrollToIndexDetailTarget(completed => { if (completed) count++ })
+  page.onHide()
+  scrolls.at(-1).complete()
+  assert.equal(count, 2)
+})
+
+test('index navigation reports a superseded scroll without committing its offset', t => {
+  const previousWx = global.wx
+  const scrolls = []
+  global.wx = { pageScrollTo: options => scrolls.push(options) }
+  t.after(() => { global.wx = previousWx })
+  const page = selectionPage()
+  page._measureIndexDetailTarget = done => done({ scrollTop: 840, top: -300 })
+  const completions = []
+  page._scrollToIndexDetailTarget(done => completions.push(['first', done]))
+  page._scrollToIndexDetailTarget(done => completions.push(['second', done]))
+  scrolls[0].complete()
+  assert.deepEqual(completions, [['first', false]])
+  scrolls[1].complete()
+  assert.deepEqual(completions, [['first', false], ['second', true]])
+  assert.equal(page._scrollTop, 528)
+})
+
+test('hiding or unloading deactivates view-layer gestures', () => {
+  for (const lifecycle of ['onHide', 'onUnload']) {
+    const page = selectionPage()
+    page.cancelGraphMotion = pageDefinition.cancelGraphMotion
+    page.data.graphMotionState = { revision: 1, active: true }
+    page[lifecycle]()
+    assert.equal(page.data.graphMotionState.active, false)
+  }
+})
+
 test('point selection preserves geometry and camera while detail waits for its exit frame', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const page = selectionPage()
@@ -350,14 +399,14 @@ test('point selection preserves geometry and camera while detail waits for its e
   assert.equal(page.data.scene.nodes.find(node => node.pointId === 3).selected, true)
   assert.equal(page.data.selectedPoint.knowledge_point_id, 2, 'old detail remains during its exit')
   assert.equal(page.data.selectionSwitchPhase, 'leaving')
-  t.mock.timers.tick(82)
+  t.mock.timers.tick(48)
   assert.equal(page.data.selectedPoint.knowledge_point_id, 3)
   assert.equal(page.data.selectionSwitchPhase, 'entering')
   assert.equal(page.data.indexNodes.find(node => node.knowledge_point_id === 3).indexActionText, '已定位')
   assert.deepEqual(page.data.scene.nodes.map(node => [node.cx, node.cy]), positions)
   assert.deepEqual(page._camera, camera)
   assert.ok(page.writes.every(patch => !('graphMotionState' in patch) && !('stageStyle' in patch)), 'selection cannot reset an active WXS camera')
-  t.mock.timers.tick(220)
+  t.mock.timers.tick(160)
   assert.equal(page.data.selectionSwitching, false)
   assert.equal(page.data.selectionSwitchPhase, '')
 })
