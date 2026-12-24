@@ -52,7 +52,12 @@ describe("workbench notification entry", () => {
   it("mounts the entry in the workbench header actions, not only in a standalone component", () => {
     const source = readFileSync(new URL("../dashboard/learner-dashboard.tsx", import.meta.url), "utf8");
     expect(source).toMatch(/import \{ NotificationEntry \} from "\.\.\/notifications\/notification-entry"/);
-    expect(source).toMatch(/<LearnerPageHeader[\s\S]*?actions=\{[\s\S]*?<NotificationEntry \/>/);
+    const header = source.slice(
+      source.indexOf("<header className={styles.welcome}>"),
+      source.indexOf("</header>"),
+    );
+    expect(header).toContain("flex flex-wrap items-center gap-4");
+    expect(header).toContain("<NotificationEntry />");
     expect(source.match(/<NotificationEntry \/>/g)).toHaveLength(1);
   });
 });
