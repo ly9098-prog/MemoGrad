@@ -154,3 +154,26 @@
 @media (prefers-reduced-motion: reduce) {
   .page button { transition: none; }
 }
+.markUnread {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.markUnread:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.markUnread:disabled {
+  cursor: wait;
+  opacity: .6;
+}

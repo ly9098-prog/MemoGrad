@@ -23,9 +23,21 @@ CRITICAL_OPERATIONS = {
     ("/api/admin/v1/tasks/trace/{trace_id}", "get"): "TaskTraceResponse",
     ("/api/admin/v1/app-users", "get"): "PaginatedResponse_AdminAppUserListItem_",
     ("/api/admin/v1/app-users/{user_id}", "get"): "AdminAppUserDetail",
+    ("/api/admin/v1/notifications", "get"): "PaginatedResponse_AdminNotification_",
+    ("/api/admin/v1/notifications", "post"): "AdminNotification",
+    ("/api/admin/v1/notifications/{notification_id}", "get"): "AdminNotification",
+    ("/api/admin/v1/notifications/preview", "post"): "NotificationPreviewResponse",
+    ("/api/admin/v1/notifications/email-capability", "get"): "NotificationEmailCapability",
+    ("/api/admin/v1/notifications/recipients", "get"): "PaginatedResponse_NotificationRecipientOption_",
     ("/api/v1/auth/login", "post"): "TokenResponse",
     ("/api/v1/auth/refresh", "post"): "TokenResponse",
     ("/api/v1/practice/questions", "get"): "PracticeQuestionsResponse",
+    ("/api/v1/notifications", "get"): "PaginatedResponse_Notification_",
+    ("/api/v1/notifications/unread-count", "get"): "NotificationUnreadCountResponse",
+    ("/api/v1/notifications/read-all", "post"): "NotificationReadAllResponse",
+    ("/api/v1/notifications/{notification_id}", "get"): "Notification",
+    ("/api/v1/notifications/{notification_id}/read", "post"): "Notification",
+    ("/api/v1/notifications/{notification_id}/unread", "post"): "Notification",
 }
 
 

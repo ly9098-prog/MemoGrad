@@ -1,0 +1,81 @@
+<template name="postcard">
+  <view class="postcard" aria-hidden="true">
+    <view class="postcard-back"></view>
+    <view class="postcard-paper">
+      <view class="postcard-stamp"><image class="stamp-art" src="/assets/icons/memograd-mark.svg" /></view>
+      <view class="postcard-address"></view>
+    </view>
+  </view>
+</template>
+
+<view class="inbox">
+  <view class="sky">
+    <image class="sky-art" src="./flight.webp" mode="scaleToFill" webp="{{true}}" aria-hidden="true" />
+    <text class="inbox-title" aria-role="heading">消息中心</text>
+  </view>
+
+  <view class="inbox-sheet">
+    <view wx:if="{{!guestMode}}" class="inbox-toolbar">
+      <view class="inbox-tabs" aria-role="tablist" aria-label="消息筛选">
+        <view class="inbox-tab {{filter === 'all' ? 'active' : ''}}" data-filter="all" bindtap="switchFilter" hover-class="pressed" aria-role="tab" aria-selected="{{filter === 'all'}}" aria-disabled="{{markAllBusy}}">全部</view>
+        <view class="inbox-tab {{filter === 'unread' ? 'active' : ''}}" data-filter="unread" bindtap="switchFilter" hover-class="pressed" aria-role="tab" aria-selected="{{filter === 'unread'}}" aria-disabled="{{markAllBusy}}" aria-label="{{unreadCount ? '未读，' + unreadCount + ' 条' : '未读'}}">
+          <text>未读</text>
+          <text wx:if="{{unreadBadge}}" class="unread-count" aria-hidden="true">{{unreadBadge}}</text>
+        </view>
+      </view>
+      <button class="read-all" size="mini" bindtap="markAllRead" hover-class="pressed" disabled="{{markAllBusy || loading || !hasLoaded || !unreadCount || !!error}}" loading="{{markAllBusy}}" aria-label="全部标记为已读">
+        <image wx:if="{{!markAllBusy}}" class="check-icon" src="/assets/icons/wrong-detail/circle-check.svg" aria-hidden="true" />
+        <text>{{markAllBusy ? '标记中' : '全部已读'}}</text>
+      </button>
+    </view>
+
+    <view wx:if="{{guestMode}}" class="inbox-state route-enter">
+      <template is="postcard" />
+      <text class="state-title">登录后查看消息</text>
+      <button class="state-action" bindtap="goLogin" hover-class="pressed">微信登录</button>
+    </view>
+    <view wx:elif="{{loading && !hasLoaded}}" class="inbox-list" aria-busy="true" aria-label="正在加载消息">
+      <view wx:for="{{[1, 2, 3, 4]}}" wx:key="*this" class="inbox-row skeleton" aria-hidden="true">
+        <view class="skeleton-line skeleton-title"></view>
+        <view class="skeleton-line"></view>
+        <view class="skeleton-line skeleton-time"></view>
+      </view>
+    </view>
+    <view wx:elif="{{error && !items.length}}" class="inbox-state" aria-role="alert">
+      <image class="state-icon" src="/assets/icons/wrong-detail/triangle-alert.svg" aria-hidden="true" />
+      <text class="state-title">消息加载失败</text>
+      <text class="state-description">{{error}}</text>
+      <button class="state-action" bindtap="retry" hover-class="pressed">重试</button>
+    </view>
+    <view wx:elif="{{!items.length}}" class="inbox-state route-enter">
+      <image wx:if="{{filter === 'unread'}}" class="state-done" src="/assets/images/wrong-book-empty.png" mode="aspectFit" aria-hidden="true" />
+      <template wx:else is="postcard" />
+      <text class="state-title">{{filter === 'unread' ? '没有未读消息' : '暂无消息'}}</text>
+      <button wx:if="{{filter === 'unread'}}" class="state-link" data-filter="all" bindtap="switchFilter" hover-class="pressed">查看全部消息</button>
+      <text wx:else class="state-description">新通知会显示在这里</text>
+    </view>
+    <block wx:else>
+      <view wx:if="{{error}}" class="refresh-error" aria-role="alert">
+        <text>{{error}}</text>
+        <button class="retry-link" size="mini" bindtap="retry" hover-class="pressed">重试</button>
+      </view>
+      <view class="inbox-list">
+        <view wx:for="{{items}}" wx:key="id" class="inbox-row {{item.is_read ? 'read' : 'unread'}}" data-id="{{item.id}}" bindtap="openDetail" hover-class="row-pressed" hover-start-time="30" hover-stay-time="80" aria-role="button" aria-label="{{item.is_read ? '已读' : '未读'}}，{{item.targeted ? '定向消息，' : ''}}{{item.title}}，{{item.sentText}}">
+          <view class="row-heading">
+            <view wx:if="{{!item.is_read}}" class="unread-dot" aria-hidden="true"></view>
+            <text class="row-title" decode="{{false}}">{{item.title}}</text>
+            <image class="row-chevron" src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" />
+          </view>
+          <text wx:if="{{item.preview}}" class="row-preview" decode="{{false}}">{{item.preview}}</text>
+          <view class="row-meta">
+            <text wx:if="{{item.targeted}}" class="targeted">定向消息</text>
+            <text>{{item.sentText}}</text>
+            <button wx:if="{{item.is_read}}" class="mark-unread-button" data-id="{{item.id}}" catchtap="markUnread" disabled="{{!!unreadBusyId || markAllBusy}}" hover-class="pressed" aria-label="将{{item.title}}标为未读">标为未读</button>
+          </view>
+        </view>
+      </view>
+      <button wx:if="{{hasMore}}" class="more-button" bindtap="loadMore" loading="{{loadingMore}}" disabled="{{loadingMore || loading}}" hover-class="pressed">{{loadMoreError ? '加载失败，点击重试' : loadingMore ? '加载中' : '加载更多'}}</button>
+      <view wx:else class="list-end">没有更多了</view>
+    </block>
+  </view>
+</view>

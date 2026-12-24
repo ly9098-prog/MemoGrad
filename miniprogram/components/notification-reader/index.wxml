@@ -1,0 +1,92 @@
+<motion-sheet show="{{show}}" label="消息" corner-radius="{{24}}" background="#FFFFFF"
+  layer="{{998}}" safe-area="{{false}}" layout-key="{{'reader-' + contentHeight}}"
+  bind:closing="invalidate" bind:close="close">
+  <view class="reader motion-sheet-panel" catchtap="noop">
+    <view class="reader-header">
+      <view class="reader-bell" aria-hidden="true"><image class="reader-bell-icon" src="/assets/icons/home-study/bell.svg" mode="aspectFit" /></view>
+      <view class="reader-heading">
+        <block wx:if="{{items.length === 1}}">
+          <text class="reader-name">{{items[0].kind}}</text>
+          <view class="reader-meta">
+            <text wx:if="{{items[0].sentText}}">{{items[0].sentText}}</text>
+            <text class="{{items[0].is_read ? '' : 'reader-unread'}}">{{items[0].is_read ? '已读' : '未读'}}</text>
+          </view>
+        </block>
+        <block wx:else>
+          <text class="reader-name">消息</text>
+          <text wx:if="{{items.length && unreadCount}}" class="reader-unread">{{unreadCount}} 条未读</text>
+        </block>
+      </view>
+      <button class="reader-close" bindtap="close" hover-class="reader-pressed" aria-label="关闭消息，返回首页">
+        <image class="reader-close-icon" src="/assets/icons/account-link/close.svg" aria-hidden="true" />
+      </button>
+    </view>
+    <scroll-view class="reader-scroll" style="height: {{contentHeight}}px" scroll-y enhanced
+      bounces="{{false}}" show-scrollbar="{{false}}" scroll-into-view="{{scrollTarget}}" bindscroll="onScroll">
+      <view class="reader-content">
+        <view wx:if="{{expired || error}}" class="reader-state">
+          <text class="reader-state-title">{{expired ? '登录已失效' : '消息加载失败'}}</text>
+          <text wx:if="{{!expired}}" class="reader-hint">{{error}}</text>
+          <button wx:if="{{expired}}" class="reader-retry" bindtap="login">重新登录</button>
+          <button wx:else class="reader-retry" bindtap="loadMessages">重试</button>
+        </view>
+        <view wx:elif="{{loading}}" class="reader-loading" aria-role="status" aria-label="正在加载消息">
+          <view class="skeleton-title"></view>
+          <view class="skeleton-line"></view>
+          <view class="skeleton-line skeleton-short"></view>
+        </view>
+        <view wx:elif="{{!items.length}}" class="reader-state">
+          <text class="reader-state-title">暂无消息</text>
+          <text class="reader-hint">新的公告和个人通知会显示在这里。</text>
+        </view>
+        <view wx:else>
+          <view wx:for="{{items}}" wx:key="id" id="message-{{item.id}}"
+            class="reader-message {{expandedId == item.id ? 'is-expanded' : ''}}">
+            <text wx:if="{{items.length === 1}}" class="reader-subject" user-select>{{item.title}}</text>
+            <view wx:else class="reader-toggle" data-id="{{item.id}}" bindtap="toggleMessage"
+              aria-role="button" aria-expanded="{{expandedId == item.id}}" hover-class="reader-pressed"
+              aria-label="{{item.is_read ? '已读，' : '未读，'}}{{item.title}}，{{expandedId == item.id ? '收起正文' : '展开阅读'}}">
+              <view class="reader-meta">
+                <view wx:if="{{!item.is_read}}" class="reader-dot" aria-hidden="true"></view>
+                <text class="reader-kind">{{item.kind}}</text>
+                <text>{{item.sentText}}</text>
+                <view class="reader-chevron" aria-hidden="true"></view>
+              </view>
+              <text class="reader-subject">{{item.title}}</text>
+              <text wx:if="{{expandedId != item.id}}" class="reader-summary">{{item.summary}}</text>
+            </view>
+            <view wx:if="{{expandedId == item.id}}" class="reader-body">
+              <view wx:if="{{detailLoading}}" aria-role="status" aria-label="正在加载正文">
+                <view class="skeleton-line"></view>
+                <view class="skeleton-line skeleton-short"></view>
+              </view>
+              <view wx:elif="{{detailError}}" class="reader-error">
+                <text class="reader-hint">{{detailError}}</text>
+                <button class="reader-retry" bindtap="retryDetail">重新加载</button>
+              </view>
+              <block wx:else>
+                <view class="reader-text">
+                  <block wx:for="{{item.segments}}" wx:for-item="segment" wx:key="key">
+                    <text wx:if="{{segment.type === 'url'}}" class="reader-link" data-url="{{segment.text}}" bindtap="copyLink" aria-role="button" aria-label="复制链接 {{segment.text}}">{{segment.text}}</text>
+                    <text wx:else class="{{segment.type === 'reference' ? 'reader-reference' : ''}}" user-select>{{segment.text}}</text>
+                  </block>
+                </view>
+                <view wx:if="{{readError}}" class="reader-error">
+                  <text class="reader-hint">已读状态同步失败</text>
+                  <button class="reader-retry" bindtap="retryRead">重试</button>
+                </view>
+                <button wx:if="{{item.is_read}}" class="reader-mark-unread" bindtap="markUnread" disabled="{{marking}}" hover-class="reader-pressed">标为未读</button>
+              </block>
+            </view>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+    <view class="reader-footer">
+      <button class="reader-history" bindtap="history" hover-class="reader-pressed">
+        全部消息<view class="reader-arrow" aria-hidden="true"></view>
+      </button>
+      <button class="reader-done" bindtap="close" hover-class="reader-done-pressed">返回首页</button>
+    </view>
+  </view>
+</motion-sheet>

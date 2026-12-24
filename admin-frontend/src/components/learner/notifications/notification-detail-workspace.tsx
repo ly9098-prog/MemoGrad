@@ -9,6 +9,7 @@ import { useAuthStore } from "@/lib/auth/auth-store";
 import {
   useLearnerNotificationDetail,
   useMarkLearnerNotificationRead,
+  useMarkLearnerNotificationUnread,
 } from "@/lib/notifications/hooks";
 import { audienceLabel } from "@/lib/notifications/text";
 import { formatChinaDateTime } from "@/lib/time";
@@ -139,12 +140,14 @@ function NotificationDetailContent({
 function useNotificationReadSync(id: number | null) {
   const detailQuery = useLearnerNotificationDetail(id);
   const markRead = useMarkLearnerNotificationRead(id ?? 0);
+  const markUnread = useMarkLearnerNotificationUnread(id ?? 0);
+  const manualUnreadRef = useRef(false);
   const attemptedRef = useRef<string | null>(null);
   const [markError, setMarkError] = useState<string | null>(null);
   const detail = detailQuery.data;
 
   const syncRead = useCallback((force = false) => {
-    if (!detail || detail.is_read || markRead.isPending) return;
+    if (!detail || detail.is_read || markRead.isPending || manualUnreadRef.current) return;
     const attemptKey = `${detail.id}:${detail.read_at ?? "unread"}`;
     if (!force && attemptedRef.current === attemptKey) return;
     attemptedRef.current = attemptKey;
@@ -168,6 +171,11 @@ function useNotificationReadSync(id: number | null) {
     isMarking: markRead.isPending,
     markError,
     retryRead: () => syncRead(true),
+    markUnread,
+    setUnread: () => {
+      manualUnreadRef.current = true;
+      markUnread.mutate(undefined, { onError: () => { manualUnreadRef.current = false; } });
+    },
   };
 }
 
@@ -210,6 +218,12 @@ export function NotificationDetailWorkspace({ notificationId }: { notificationId
               onRetry={state.retryRead}
             />
             <NotificationDetailContent detail={detail} />
+            <div className="px-5 pb-5 sm:px-6">
+              {detail.is_read ? <Button variant="ghost" disabled={state.isMarking || state.markUnread.isPending} onClick={state.setUnread}>
+                {state.markUnread.isPending ? "正在标记…" : "标为未读"}
+              </Button> : <span className="text-xs text-muted-foreground">未读</span>}
+              {state.markUnread.isError ? <p role="alert" className="mt-2 text-sm text-destructive">{getErrorMessage(state.markUnread.error)}</p> : null}
+            </div>
           </>
         )}
       </LearnerSurface>

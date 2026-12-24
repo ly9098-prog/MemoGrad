@@ -16,6 +16,7 @@ import {
   listLearnerNotifications,
   markAllLearnerNotificationsRead,
   markLearnerNotificationRead,
+  markLearnerNotificationUnread,
   searchNotificationRecipients,
 } from "./api";
 import type { Notification, NotificationFilter } from "./types";
@@ -107,6 +108,34 @@ export function useMarkLearnerNotificationRead(notificationId: number, { keepInL
         queryKey: learnerNotificationKeys.listRoot(userId),
         refetchType: keepInList ? "none" : "active",
       });
+      void queryClient.invalidateQueries({ queryKey: learnerNotificationKeys.unreadCount(userId) });
+    },
+  });
+}
+
+export function useMarkLearnerNotificationUnread(notificationId: number) {
+  const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.learnerUser?.id);
+  return useMutation({
+    mutationFn: () => markLearnerNotificationUnread(notificationId),
+    onSuccess: (notification) => {
+      const current = useAuthStore.getState();
+      if (userId === undefined || current.accessMode !== "user" || current.learnerUser?.id !== userId) return;
+      queryClient.setQueryData(learnerNotificationKeys.detail(userId, notificationId), notification);
+      for (const [key, previous] of queryClient.getQueriesData<PaginatedResponse<Notification>>({ queryKey: learnerNotificationKeys.listRoot(userId) })) {
+        if (!previous) continue;
+        const present = previous.items.some((item) => item.id === notification.id);
+        const addToUnread = key[3] === "unread" && !present;
+        const total = previous.total + (addToUnread ? 1 : 0);
+        const items = addToUnread && key[4] === 1
+          ? [notification, ...previous.items].sort((left, right) => right.sent_at.localeCompare(left.sent_at) || right.id - left.id).slice(0, previous.page_size)
+          : previous.items.map((item) => item.id === notification.id ? notification : item);
+        queryClient.setQueryData(key, {
+          ...previous,
+          items, total, total_pages: Math.ceil(total / previous.page_size),
+        });
+      }
+      void queryClient.invalidateQueries({ queryKey: learnerNotificationKeys.listRoot(userId), refetchType: "none" });
       void queryClient.invalidateQueries({ queryKey: learnerNotificationKeys.unreadCount(userId) });
     },
   });

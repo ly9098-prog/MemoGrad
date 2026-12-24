@@ -5,17 +5,28 @@
     <view class="home-nav-inner" style="height: {{navContentHeight}}px; padding-right: {{navRightPadding}}px;">
       <view class="brand-lockup">
         <image class="brand-mark brand-mark-image" src="/assets/icons/memograd-mark.svg" mode="aspectFit" aria-hidden="true" />
-        <text class="brand-name">MemoGrad</text>
+        <text class="brand-name" style="font-size: {{navBrandFontSize}}px;">MemoGrad</text>
       </view>
-      <view class="profile-entry {{guestMode && loginEntryAttention ? 'profile-entry-guide' : ''}}">
+    </view>
+    <view class="home-nav-actions">
+      <view id="home-notification-bell" class="notification-bell {{notificationBellAnimating ? 'notification-bell-animating' : ''}}" bindtap="openNotifications" bindlongpress="stopNotificationBellAnimation" hover-class="notification-bell-pressed" aria-role="button" aria-label="{{guestMode ? '消息，登录后查看' : notificationUnreadCount > 0 ? '消息，' + notificationUnreadCount + ' 条未读，长按停止提醒动效' : '消息'}}">
+        <view class="notification-bell-icon-wrap">
+          <image class="notification-bell-icon" src="/assets/icons/home-study/bell.svg" mode="aspectFit" aria-hidden="true" />
+          <view wx:if="{{notificationUnreadCount > 0}}" class="notification-dot" aria-hidden="true"></view>
+        </view>
+        <text class="notification-label">消息</text>
+      </view>
+      <view class="profile-entry">
         <view id="home-profile-chip" class="profile-chip" bindtap="openProfileSheet" hover-class="profile-chip-pressed" aria-role="button" aria-label="{{guestMode ? '登录' : '编辑个人资料'}}" aria-expanded="{{guestMode && showLoginGuide}}" aria-controls="home-login-guide">
-          <image class="profile-avatar profile-avatar-image" src="{{profileAvatarUrl}}" mode="aspectFill" />
-          <text class="profile-level">{{guestMode ? '游客' : studyLevel}}</text>
+          <image wx:if="{{guestMode}}" class="profile-guest-icon" src="/assets/icons/home-study/user.svg" mode="aspectFit" aria-hidden="true" />
+          <image wx:else class="profile-avatar profile-avatar-image" src="{{profileAvatarUrl}}" mode="aspectFill" aria-hidden="true" />
+          <text class="profile-entry-label">{{guestMode ? '登录' : '个人资料'}}</text>
+          <view class="profile-entry-arrow" aria-hidden="true"></view>
         </view>
         <view wx:if="{{guestMode && showLoginGuide}}" id="home-login-guide" class="login-guide {{loginGuideReady ? '' : 'login-guide-pending'}}" style="left: {{loginGuideLeft}}px;" catchtap="noop" aria-role="group" aria-label="登录引导" aria-hidden="{{!loginGuideReady}}">
           <view class="login-guide-arrow" style="left: {{loginGuideArrowLeft}}px;" aria-hidden="true"></view>
           <view class="login-guide-content">
-            <text class="login-guide-title">登录后保存学习记录</text>
+            <text class="login-guide-title">登录，保存学习记录</text>
             <button class="login-guide-action" size="mini" style="display: flex; font-size: 12px; line-height: 20px;" catchtap="openLoginGuide" hover-class="login-guide-control-pressed"><text class="login-guide-action-label">立即登录</text><view class="login-guide-action-arrow" aria-hidden="true"></view></button>
           </view>
           <button class="login-guide-close" size="mini" catchtap="closeLoginGuide" hover-class="login-guide-control-pressed" aria-label="关闭登录引导，不再提示">
@@ -168,6 +179,8 @@
     <view class="safe-bottom"></view>
   </view>
 
+  <notification-reader show="{{showNotificationSheet}}" bind:close="closeNotificationSheet" bind:unreadchange="syncNotificationSheetUnread" bind:history="openNotificationHistory" bind:login="loginFromNotifications" />
+
   <motion-sheet show="{{showProfileSheet}}" label="{{profileSessionExpired ? '登录已失效' : '编辑个人档案'}}" corner-radius="{{28}}" background="#F7FAF8" layer="{{999}}" safe-area="{{false}}" dismissible="{{!profileSaving}}" bind:close="closeProfileSheet">
     <view class="profile-editor motion-sheet-panel" catchtap="noop">
       <block wx:if="{{profileSessionExpired}}">
@@ -187,7 +200,7 @@
           <view wx:else class="profile-editor-initial">{{userInitial}}</view>
           <view class="profile-editor-avatar-mark"><image src="/assets/icons/account-link/edit.svg" /></view>
         </button>
-        <view class="profile-editor-heading"><text class="profile-editor-title">编辑个人档案</text><text class="profile-editor-caption {{profileSaveState === 'error' ? 'is-error' : ''}}" role="status">{{profileSaving ? '正在保存' : profileSaveState === 'error' ? '保存失败，请重试' : profileSaveState === 'saved' ? '修改已保存' : '点击头像切换 · 自动保存'}}</text></view>
+        <view class="profile-editor-heading"><text class="profile-editor-title">编辑个人档案</text><text class="profile-editor-level">{{studyLevel}}</text><text class="profile-editor-caption {{profileSaveState === 'error' ? 'is-error' : ''}}" role="status">{{profileSaving ? '正在保存' : profileSaveState === 'error' ? '保存失败，请重试' : profileSaveState === 'saved' ? '修改已保存' : '点击头像切换 · 自动保存'}}</text></view>
         <button class="profile-editor-close" size="mini" bindtap="closeProfileSheet" disabled="{{profileSaving || profileBindingBusy}}" aria-label="关闭"><image src="/assets/icons/account-link/close.svg" /></button>
       </view>
       <view class="profile-editor-nickname">

@@ -20,7 +20,8 @@ function launch(memory = new Map(), options = {}) {
   const exported = { exports: {} }
   const storage = { get: key => memory.get(key), set: (key, value) => memory.set(key, value) }
   const wx = {
-    getWindowInfo: () => ({ windowWidth: width, windowHeight: options.height || 800 }),
+    getWindowInfo: () => ({ windowWidth: width, windowHeight: options.height || 800, statusBarHeight: options.statusBarHeight }),
+    getAppBaseInfo: () => ({ fontSizeSetting: options.fontSizeSetting || 16 }),
     getMenuButtonBoundingClientRect: () => options.menu || { left: width - 100, top: 50, width: 88, height: 32 },
     onKeyDown: listener => listeners.add(listener),
     offKeyDown: listener => listeners.delete(listener),
@@ -77,10 +78,17 @@ function launch(memory = new Map(), options = {}) {
     './utils/growth-page-controller': { TODAY_GOAL_TOTAL: 30, GOAL_OPTIONS: [], clearGrowthLifecycleTimers: () => {}, growthPageMethods },
     './utils/guest-login-guide': exported.exports,
     './utils/profile-sheet-controller': { profileSheetMethods: {} },
+    './utils/notifications-controller': { notificationBellMethods: {
+      _clearHomeNotifications() {},
+      _pauseHomeNotifications() {},
+      _disposeHomeNotifications() {},
+      _refreshHomeNotifications: async () => 0,
+    } },
   }
   function page() {
     let definition
     vm.runInNewContext(pageSource, {
+      wx,
       require: name => {
         assert.ok(mocks[name], name)
         return mocks[name]
@@ -100,7 +108,7 @@ function launch(memory = new Map(), options = {}) {
     instance._syncHomeUser = async () => true
     instance.loadGrowthSnapshot = async () => {}
     instance._maybeResumeColdLaunch = () => {}
-    instance.measureNavigation = callback => { if (callback) callback() }
+    if (!options.realNavigation) instance.measureNavigation = callback => { if (callback) callback() }
     instance.detectRuntime = () => {}
     instance.onLoad()
     return instance
@@ -125,7 +133,46 @@ function launch(memory = new Map(), options = {}) {
   }
 }
 
-test('guest home closes the bubble at six seconds and keeps entry attention for exactly fifteen seconds', async () => {
+test('home navigation reserves a separate action row and capsule gap across widths', () => {
+  for (const width of [320, 360, 375, 390, 454]) {
+    const runtime = launch(new Map(), { realNavigation: true, statusBarHeight: 44 })
+    runtime.resize(width)
+    const page = runtime.page()
+    assert.equal(page.data.navRightPadding, 112)
+    assert.equal(page.data.navContentHeight, 44)
+    assert.equal(page.data.navHeight, 136)
+    assert.equal(page.data.navHeight - page.data.statusBarHeight - page.data.navContentHeight, 48)
+    assert.equal(Object.hasOwn(page.data, 'navCompactBrand'), false)
+  }
+})
+
+test('large device fonts resize the logotype without hiding it and recalculate on resize', () => {
+  const runtime = launch(new Map(), { realNavigation: true, statusBarHeight: 44, fontSizeSetting: 26 })
+  runtime.resize(375)
+  const page = runtime.page()
+  assert.equal(Object.hasOwn(page.data, 'navCompactBrand'), false)
+  runtime.resize(320)
+  page.onResize()
+  assert.equal(page.data.navBrandFontSize, 14)
+  runtime.resize(454)
+  page.onResize()
+  assert.equal(page.data.navBrandFontSize, 18)
+  assert.equal(Object.hasOwn(page.data, 'navCompactBrand'), false)
+  assert.equal(page.data.navRightPadding, 112)
+})
+
+test('device-specific capsule offsets adjust the brand row without removing its name', () => {
+  const runtime = launch(new Map(), { realNavigation: true, statusBarHeight: 24,
+    menu: { left: 263, top: 32, width: 88, height: 32 } })
+  const page = runtime.page()
+  assert.equal(page.data.navRightPadding, 124)
+  assert.equal(page.data.navContentHeight, 48)
+  assert.equal(page.data.navHeight, 120)
+  assert.equal(page.data.navBrandFontSize, 18)
+  assert.equal(Object.hasOwn(page.data, 'navCompactBrand'), false)
+})
+
+test('guest home closes its only hint at six seconds without a lingering entry animation', async () => {
   const runtime = launch()
   const page = runtime.page()
   assert.equal(page.data.showLoginGuide, false)
@@ -137,19 +184,14 @@ test('guest home closes the bubble at six seconds and keeps entry attention for 
   assert.equal(page.data.loginGuideReady, true)
   assert.equal(page.data.loginGuideLeft, -80)
   assert.equal(page.data.loginGuideArrowLeft, 110)
-  assert.equal(runtime.timers.size, 2)
+  assert.equal(runtime.timers.size, 1)
   runtime.advance(5999)
   assert.equal(page.data.showLoginGuide, true)
   runtime.advance(1)
   assert.equal(page.data.showLoginGuide, false)
-  assert.equal(page.data.loginEntryAttention, true)
-  assert.equal(runtime.timers.size, 1)
-  runtime.advance(4000)
-  assert.equal(page.data.loginEntryAttention, true, 'entry attention outlasts the former ten second limit')
-  runtime.advance(4999)
-  assert.equal(page.data.loginEntryAttention, true)
-  runtime.advance(1)
-  assert.equal(page.data.loginEntryAttention, false)
+  assert.equal(Object.hasOwn(page.data, 'loginEntryAttention'), false)
+  page.setData = () => assert.fail('expired hint must not schedule entry animation writes')
+  runtime.advance(15000)
   assert.equal(runtime.timers.size, 0)
   assert.equal(runtime.listeners.size, 0)
   assert.equal(runtime.memory.size, 0)
@@ -249,7 +291,14 @@ test('a late session validation cannot show the hint after leaving home', async 
 test('the hint stays anchored to the guest profile control and respects reduced motion', () => {
   const template = fs.readFileSync(path.join(homeRoot, 'home.wxml'), 'utf8')
   const styles = fs.readFileSync(path.join(homeRoot, 'home.wxss'), 'utf8')
-  assert.match(template, /class="profile-entry \{\{guestMode && loginEntryAttention \? 'profile-entry-guide' : ''\}\}">\s*<view id="home-profile-chip" class="profile-chip"/)
+  assert.match(template, /class="profile-entry">\s*<view id="home-profile-chip" class="profile-chip"/)
+  assert.match(template, /<image wx:if="\{\{guestMode\}\}" class="profile-guest-icon" src="\/assets\/icons\/home-study\/user\.svg"/)
+  assert.match(template, /<image wx:else class="profile-avatar profile-avatar-image" src="\{\{profileAvatarUrl\}\}"/)
+  assert.doesNotMatch(template, /profile-entry-guide|loginEntryAttention/)
+  assert.doesNotMatch(guideSource, /LOGIN_ENTRY_ATTENTION_MS|_loginEntryTimer|_startLoginEntryAttention|preserveEntry/)
+  const icon = fs.readFileSync(path.join(__dirname, '../assets/icons/home-study/user.svg'), 'utf8')
+  assert.match(icon, /viewBox="0 0 1024 1024"/)
+  assert.doesNotMatch(icon, /<script|<foreignObject|href=/)
   assert.match(template, /aria-label="\{\{guestMode \? '登录' : '编辑个人资料'\}\}"/)
   assert.match(template, /<\/view>\s*<view wx:if="\{\{guestMode && showLoginGuide\}\}" id="home-login-guide" class="login-guide /)
   assert.match(template, /<button[^>]*size="mini"[^>]*catchtap="openLoginGuide"[^>]*><text class="login-guide-action-label">立即登录<\/text>/)
@@ -260,7 +309,10 @@ test('the hint stays anchored to the guest profile control and respects reduced 
   assert.match(template, /loginGuideReady \? '' : 'login-guide-pending'/)
   assert.match(template, /<button[^>]*catchtap="closeLoginGuide"[^>]*aria-label="关闭登录引导，不再提示"/)
   assert.match(template, /line-icon icon-close/)
-  assert.match(template, /登录后保存学习记录/)
+  assert.match(styles, /\.login-guide-close \.line-icon::after \{\s*content: '';\s*position: absolute;/)
+  assert.match(styles, /\.login-guide-close \.line-icon::before \{\s*transform: rotate\(45deg\);/)
+  assert.match(styles, /\.login-guide-close \.line-icon::after \{\s*transform: rotate\(-45deg\);/)
+  assert.match(template, /登录，保存学习记录/)
   assert.doesNotMatch(template, /login-guide-slot|login-guide-description|login-guide-dot|login-guide-connector|autofocus/)
   const guideStyle = styles.match(/\.login-guide \{([^}]+)\}/)[1]
   assert.match(styles, /\.profile-entry \{\s*position: relative;/)
@@ -268,27 +320,20 @@ test('the hint stays anchored to the guest profile control and respects reduced 
   assert.match(guideStyle, /top: calc\(100% \+ 8px\);/)
   assert.match(guideStyle, /width: 216px;/)
   assert.match(guideStyle, /max-width: calc\(100vw - 32px\);/)
-  assert.match(guideStyle, /background: #F1FAF3;/)
+  assert.match(guideStyle, /background: #F8FCFA;/)
   assert.match(guideStyle, /opacity: 1;/)
   assert.doesNotMatch(guideStyle, /backdrop-filter|rgba\(255/)
   assert.doesNotMatch(styles.match(/@keyframes loginGuideReveal \{([\s\S]*?)\n\}/)[1], /opacity/)
-  assert.match(styles, /\.login-guide-arrow \{[^}]+background: #F1FAF3;/)
+  assert.match(styles, /\.login-guide-arrow \{[^}]+background: #F8FCFA;/)
   assert.doesNotMatch(styles.match(/\.login-guide-arrow \{([^}]+)\}/)[1], /animation:/)
-  assert.match(styles, /\.login-guide:not\(\.login-guide-pending\) \.login-guide-arrow \{[^}]*animation: loginGuideArrowNudge 2800ms 300ms linear 2 both;/)
-  assert.match(styles, /@keyframes loginGuideArrowNudge \{[\s\S]*?translateY\(4px\)/)
-  const entryStyle = styles.match(/\.profile-entry-guide \.profile-chip::after \{([^}]+)\}/)[1]
-  const [, duration, iterations] = entryStyle.match(/animation: loginGuideEntryPulse (\d+)ms ease-in-out (\d+);/)
-  assert.equal(Number(duration) * Number(iterations), 15000, 'CSS and the entry lifecycle share a fifteen second window')
-  assert.match(entryStyle, /box-shadow: 0 0 18rpx 8rpx rgba\(85, 200, 155, \.28\),/)
-  assert.match(entryStyle, /pointer-events: none;/)
-  assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.login-guide-arrow,\s*\.profile-entry-guide \.profile-chip::after \{\s*animation: none !important;/)
-  const entryMotion = styles.match(/@keyframes loginGuideEntryPulse \{([\s\S]*?)\n\}/)[1]
-  assert.match(entryMotion, /opacity:/)
-  assert.match(entryMotion, /transform:/)
-  assert.doesNotMatch(entryMotion, /box-shadow|filter|border-color|background-color/)
+  assert.doesNotMatch(styles, /profile-entry-guide|loginGuideEntryPulse|loginGuideArrowNudge|loginGuideContentReveal/)
+  const guestStyle = styles.match(/\.profile-guest-icon \{([^}]+)\}/)[1]
+  assert.match(guestStyle, /width: 24px;/)
+  assert.match(guestStyle, /height: 24px;/)
+  assert.doesNotMatch(guestStyle, /background|box-shadow/)
   assert.doesNotMatch(template, /class="btn login-guide-action"/)
   assert.doesNotMatch(guideStyle, /(?:margin|height|min-height):/)
-  assert.match(styles, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.login-guide,[\s\S]*?animation: none/)
+  assert.match(styles, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.login-guide \{\s*animation: none/)
   assert.match(styles, /animation: loginGuideReveal 180ms/)
   assert.match(styles, /\.login-guide-close \{[^}]*top: 8px;[^}]*right: 4px;[^}]*justify-content: flex-end;[^}]*width: 44px;[^}]*padding: 0 2px 0 0 !important;/)
   assert.doesNotMatch(styles, /loginGuideDotBreathe|loginGuideFloat|\.login-guide-dot/)
@@ -455,16 +500,15 @@ test('the six second countdown starts after measurement and resize never restart
   runtime.advance(4000)
   page.onResize()
   runtime.pendingLayouts[1]()
-  assert.equal(runtime.timers.size, 2)
+  assert.equal(runtime.timers.size, 1)
   runtime.advance(1999)
   assert.equal(page.data.showLoginGuide, true)
   runtime.advance(1)
   assert.equal(page.data.showLoginGuide, false)
-  assert.equal(page.data.loginEntryAttention, true)
-  runtime.advance(8999)
-  assert.equal(page.data.loginEntryAttention, true)
-  runtime.advance(1)
-  assert.equal(page.data.loginEntryAttention, false)
+  assert.equal(page.data.loginGuideReady, false)
+  assert.equal(runtime.timers.size, 0)
+  runtime.advance(9000)
+  assert.equal(Object.hasOwn(page.data, 'loginEntryAttention'), false)
 })
 
 for (const handler of ['onHide', 'onUnload', 'closeLoginGuide', 'openLoginGuide', 'dismissLoginGuideFromPage']) {
@@ -472,7 +516,7 @@ for (const handler of ['onHide', 'onUnload', 'closeLoginGuide', 'openLoginGuide'
     const runtime = launch()
     const page = runtime.page()
     await page.onShow()
-    assert.equal(runtime.timers.size, 2)
+    assert.equal(runtime.timers.size, 1)
     page[handler]()
     assert.equal(runtime.timers.size, 0)
     page.setData = () => assert.fail('late countdown write')
@@ -481,36 +525,34 @@ for (const handler of ['onHide', 'onUnload', 'closeLoginGuide', 'openLoginGuide'
 }
 
 for (const handler of ['onHide', 'onUnload', 'closeLoginGuide', 'openProfileSheet', 'dismissLoginGuideFromPage']) {
-  test(`${handler} cancels entry attention just before fifteen seconds after the bubble has expired`, async () => {
+  test(handler + ' stays safe after the only hint has expired', async () => {
     const runtime = launch()
     const page = runtime.page()
     await page.onShow()
-    runtime.advance(14999)
+    runtime.advance(6000)
     assert.equal(page.data.showLoginGuide, false)
-    assert.equal(page.data.loginEntryAttention, true)
-    assert.equal(runtime.timers.size, 1)
+    assert.equal(Object.hasOwn(page.data, 'loginEntryAttention'), false)
+    assert.equal(runtime.timers.size, 0)
     await page[handler]()
     assert.equal(runtime.timers.size, 0)
-    page.setData = () => assert.fail('late entry animation write')
+    page.setData = () => assert.fail('late hint state write')
     runtime.advance(15000)
   })
 }
 
-test('resize after the bubble expires preserves the original fifteen second entry deadline', async () => {
+test('resize after hint expiry never restarts a timer or an entry animation', async () => {
   const runtime = launch()
   const page = runtime.page()
   await page.onShow()
-  runtime.advance(10000)
+  runtime.advance(6000)
   assert.equal(page.data.showLoginGuide, false)
-  assert.equal(page.data.loginEntryAttention, true)
   runtime.resize(320)
   page.onResize()
-  assert.equal(runtime.timers.size, 1)
-  runtime.advance(4999)
-  assert.equal(page.data.loginEntryAttention, true)
-  runtime.advance(1)
-  assert.equal(page.data.loginEntryAttention, false)
   assert.equal(runtime.timers.size, 0)
+  assert.equal(page.data.loginGuideReady, false)
+  assert.equal(Object.hasOwn(page.data, 'loginEntryAttention'), false)
+  page.setData = () => assert.fail('late resize hint write')
+  runtime.advance(15000)
 })
 
 test('intrinsic overlay widths stay within 16px screen edges with anchor-relative arrows', () => {

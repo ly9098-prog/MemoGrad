@@ -12,6 +12,7 @@ export type NotificationSendAttempt = {
   payload: NotificationComposePayload;
   signature: string;
   recipientCount: number;
+  emailRecipientCount: number;
   requestId: string;
 };
 
@@ -34,6 +35,7 @@ export function buildComposePayload(
   body: string,
   audience: NotificationAudience,
   recipientIds: Iterable<number>,
+  sendEmail = false,
 ): NotificationComposePayload {
   const uniqueIds = audience === "selected"
     ? [...new Set(recipientIds)].filter((id) => Number.isInteger(id) && id > 0)
@@ -44,6 +46,7 @@ export function buildComposePayload(
     body: body.trim(),
     audience,
     recipient_ids: uniqueIds,
+    ...(sendEmail ? { send_email: true } : {}),
   };
 }
 
@@ -68,6 +71,7 @@ export function composeSignature(payload: NotificationComposePayload): string {
     payload.body,
     payload.audience,
     payload.recipient_ids,
+    payload.send_email === true,
   ]);
 }
 
@@ -110,11 +114,13 @@ export function createSendAttempt(
   payload: NotificationComposePayload,
   recipientCount: number,
   requestId = createNotificationRequestId(),
+  emailRecipientCount = 0,
 ): NotificationSendAttempt {
   return {
     payload,
     signature: composeSignature(payload),
     recipientCount,
+    emailRecipientCount,
     requestId,
   };
 }

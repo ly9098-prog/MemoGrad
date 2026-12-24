@@ -46,6 +46,14 @@ export function markLearnerNotificationRead(notificationId: number) {
   );
 }
 
+export function markLearnerNotificationUnread(notificationId: number) {
+  return learnerPost<Notification>(
+    `/notifications/${notificationId}/unread`,
+    undefined,
+    { exposeErrorDetail: true },
+  );
+}
+
 export function markAllLearnerNotificationsRead() {
   return learnerPost<{ updated_count: number }>(
     "/notifications/read-all",
@@ -86,7 +94,7 @@ export function searchNotificationRecipients(
 }
 
 export function previewAdminNotification(payload: NotificationComposePayload) {
-  return apiRequest<{ recipient_count: number }>("/notifications/preview", {
+  return apiRequest<{ recipient_count: number; email_recipient_count: number }>("/notifications/preview", {
     method: "POST",
     scope: "admin",
     body: JSON.stringify(payload),
@@ -99,6 +107,13 @@ export function sendAdminNotification(payload: NotificationCreatePayload) {
     method: "POST",
     scope: "admin",
     body: JSON.stringify(payload),
+    exposeErrorDetail: true,
+  });
+}
+
+export function getNotificationEmailCapability() {
+  return apiRequest<{ enabled: boolean; reason: string }>("/notifications/email-capability", {
+    scope: "admin",
     exposeErrorDetail: true,
   });
 }

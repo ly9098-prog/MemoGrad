@@ -47,7 +47,7 @@ function useNotificationPreviewFlow(options: PreviewOptions) {
           options.setToast({ tone: "danger", message: "通知内容已变更，请重新预览确认" });
           return;
         }
-        options.setAttempt(createSendAttempt(payload, result.recipient_count));
+        options.setAttempt(createSendAttempt(payload, result.recipient_count, undefined, result.email_recipient_count));
         options.setDialogOpen(true);
       },
       onError: (error) => options.setToast({ tone: "danger", message: getErrorMessage(error) }),
@@ -77,7 +77,7 @@ function handleSendSuccess(result: AdminNotification, options: SendOptions, unlo
   options.setAttempt(null);
   options.setSendError(null);
   options.resetDraft();
-  options.setToast({ tone: "success", message: `通知已发送给 ${result.recipient_count} 位用户` });
+  options.setToast({ tone: "success", message: `站内通知已发送给 ${result.recipient_count} 位用户${result.send_email ? `，${result.email_recipient_count ?? 0} 封邮件已排队` : ""}` });
   void options.queryClient.invalidateQueries({ queryKey: adminNotificationKeys.all });
 }
 

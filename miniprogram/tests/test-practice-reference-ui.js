@@ -145,7 +145,10 @@ for (const icon of ['shuffle', 'list-ordered', 'target', 'clock', 'notebook-tabs
 assert.ok(setup.includes('class="mode-row"') && setup.includes('data-mode="smart"'), 'setup keeps all practice modes visible')
 const confirmationCss = read('components/submit-confirm/submit-confirm.wxss')
 assert.ok(confirmationCss.includes('.sc-icon-line.icon-exclamation::before'), 'confirmation owns its component-scoped drawn icon primitives')
-assert.ok(/\.sc-theme-mint \.sc-card \.sc-top-accent\s*\{[^}]*#7ED8B5/.test(confirmationCss), 'mint accent matches legacy scenario specificity')
+for (const component of ['app-dialog/index', 'submit-confirm/submit-confirm']) {
+  assert.doesNotMatch(read('components/' + component + '.wxml'), /sc-top-accent/, component + ' must not render a decorative top stripe')
+  assert.doesNotMatch(read('components/' + component + '.wxss'), /sc-top-accent/, component + ' must not retain scenario or theme stripe styles')
+}
 console.log('Practice reference UI and runner action regressions passed')
 
 // Optional: validate WeChat's actual compiled template, not a replacement HTML layout.
