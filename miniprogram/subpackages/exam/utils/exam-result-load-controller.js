@@ -65,7 +65,7 @@ function buildReviewQuestions(options, questions) {
     const questionId = Number(question.question_id)
     if (!(questionId > 0)) return
     const position = Number(question.position) || index + 1
-    const status = question.status
+    const status = question.status === 'correct' || question.status === 'wrong' ? question.status : 'unanswered'
     const label = status === 'correct' ? '答对' : status === 'wrong' ? '答错' : '未作答'
     rows.push({ questionId, wrongId, position, status, title: `第 ${position} 题 · ${label}` })
   })
@@ -98,6 +98,7 @@ function buildResultPatch(options, response, computed) {
     radarEdges: radar.radarEdges,
     radarPolygonStyle: radar.radarPolygonStyle,
     topItems,
+    answerFilter: 'all',
     reviewQuestionIndex: 0,
     reviewQuestions: computed.reviewQuestions,
     weakCount,

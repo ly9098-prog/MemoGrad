@@ -1,5 +1,5 @@
 /* reference-plan.png: shared mint study layout for full practice and review.
-   Compact review, wrong-detail and exam preserve their existing layouts. */ .runner-reference:not(.runner-compact){background:#F3FCF9;color:#23483C;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif}
+   Compact review and wrong-detail preserve their existing layouts. */ .runner-reference:not(.runner-compact){background:#F3FCF9;color:#23483C;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif}
 .runner-reference .runner-reference-hero{padding:0 32rpx 24rpx;background:transparent;color:#23483C;box-shadow:none}
 .runner-reference .runner-reference-wave{position:absolute;top:-180rpx;left:-80rpx;width:690rpx;height:400rpx;border-radius:0 0 72% 36%;background:linear-gradient(130deg,#EAF9F4 16%,#D8F5E9 70%,#EAF9F4 100%);transform:rotate(-15deg);pointer-events:none}
 .runner-reference .runner-hero-nav{min-height:64rpx;padding-top:0}
@@ -128,3 +128,88 @@
 .runner-reference .runner-option-indicator{flex-shrink:0}
 .runner-reference .runner-option-text{min-width:0;overflow-wrap:anywhere}
 .runner-reference .runner-sheet-close{min-width:88rpx;min-height:88rpx}
+
+/* The timed paper keeps the clock and answer sheet visible above the scroll area. */
+.runner-reference.runner-mode-exam:not(.runner-compact) {
+  background: linear-gradient(#edf8f4, #f5f8f5 720rpx);
+  font-variant-numeric: tabular-nums;
+}
+.runner-mode-exam .runner-reference-wave { display: none; }
+.runner-reference.runner-mode-exam .runner-hero-nav { padding-right: 96px; }
+.runner-mode-exam .runner-hero-left { gap: 0; }
+.runner-mode-exam .runner-back-symbol.icon-chevron-left::before { width: 16rpx; height: 16rpx; }
+.runner-mode-exam .runner-subject { font-size: 32rpx; font-weight: 600; }
+.runner-mode-exam .runner-number-current { font-size: 62rpx; color: #125a44; }
+.runner-mode-exam .runner-number-actions { gap: 18rpx; flex-direction: row-reverse; }
+.runner-mode-exam .runner-timer-pill { padding: 0; box-shadow: none; background: transparent; }
+.runner-mode-exam .runner-timer { font-size: 26rpx; color: #174b3b; font-weight: 600; }
+.runner-mode-exam .runner-sheet-trigger {
+  width: auto;
+  height: 80rpx;
+  padding: 0 18rpx;
+  border-radius: 22rpx;
+  background: #fff;
+  font-size: 25rpx;
+  font-weight: 600;
+}
+.runner-mode-exam .runner-sheet-trigger-icon { width: 32rpx; height: 32rpx; }
+.runner-mode-exam .runner-segment-progress { margin-top: 24rpx; gap: 3rpx; }
+.runner-mode-exam .runner-segment, .runner-mode-exam .runner-segment.past { background: #d2e5dc; }
+.runner-mode-exam .runner-segment.answered { background: #308566; }
+.runner-mode-exam .runner-segment.current { background: #db8a27; height: 14rpx; }
+.runner-mode-exam .runner-q-wrap { padding: 32rpx; border-radius: 30rpx; box-shadow: 0 6rpx 24rpx rgba(16,75,60,.05); }
+.runner-mode-exam .runner-q-card-head { justify-content: space-between; margin-bottom: 26rpx; }
+.runner-mode-exam .runner-q-badge { color: #116246; background: #e2f5ea; }
+.runner-mode-exam .runner-completion { color: #5c7268; font-size: 24rpx; }
+.runner-mode-exam .runner-q-content { color: #192f28; line-height: 1.75; }
+.runner-mode-exam .runner-stem { margin-bottom: 40rpx; }
+.runner-mode-exam .runner-option-item {
+  border: 2rpx solid #dfebe5;
+  min-height: 104rpx;
+  padding: 24rpx;
+  box-shadow: none;
+  border-radius: 22rpx;
+}
+.runner-mode-exam .runner-option-item.runner-selected { border-color: #20805f; background: #e8f8ee; }
+.runner-mode-exam .runner-options .runner-option-indicator { display: none; }
+/* Keep the option text at the same width when the selection moves. */
+.runner-mode-exam .runner-options .runner-option-item::after {
+  visibility: hidden;
+  content: '';
+  flex: none;
+  margin: 10rpx 6rpx 0 0;
+  width: 11rpx;
+  height: 22rpx;
+  border-right: 4rpx solid #156649;
+  border-bottom: 4rpx solid #156649;
+  transform: rotate(45deg);
+}
+.runner-mode-exam .runner-options .runner-selected::after { visibility: visible; }
+.runner-mode-exam .runner-options .runner-option-body { gap: 18rpx; min-width: 0; }
+.runner-mode-exam .runner-options .runner-option-image { max-width: calc(100% - 68rpx); }
+.runner-mode-exam .runner-options .runner-option-key {
+  width: 50rpx;
+  line-height: 50rpx;
+  background: #f0f5f2;
+  border-radius: 50%;
+  color: #415f54;
+  font-weight: 600;
+  text-align: center;
+}
+.runner-mode-exam .runner-selected .runner-option-key { color: #fff; background: #156649; }
+.runner-mode-exam .runner-option-text { font-size: 30rpx; color: #193e33; }
+.runner-reference.runner-mode-exam:not(.runner-compact) .runner-bottom-bar {
+  background: #fff;
+  box-shadow: none;
+  border-color: #dfebe5;
+}
+.runner-mode-exam .runner-bottom-inner { gap: 18rpx; }
+.runner-mode-exam .runner-bottom-inner > .runner-nav-btn { border-radius: 24rpx; min-height: 96rpx; box-shadow: none; }
+.runner-mode-exam .runner-bottom-inner > .runner-prev { background: #eef5f0; }
+.runner-mode-exam .runner-bottom-inner > .runner-primary-action { flex: 1.35; background: #115a45; }
+.runner-mode-exam .runner-sheet-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10rpx; }
+.runner-mode-exam .runner-sheet-cell.runner-done { background: #d9f1e4; color: #125a44; border-color: #d9f1e4; }
+.runner-mode-exam .runner-sheet-cell.runner-current { border-color: #db8a27; }
+.runner-mode-exam .runner-legend-dot.current { border-color: #db8a27; }
+.runner-mode-exam .runner-sheet-close { display: flex; align-items: center; justify-content: center; }
+.runner-reference.runner-mode-exam .runner-btn-submit { margin-top: 32rpx; border-radius: 24rpx; background: #115a45; }
