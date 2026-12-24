@@ -19,7 +19,7 @@ main:has(> .dashboard) {
 }
 
 .welcome, .journal, .onboarding, .topline, .inactiveYear {
-  --inset: max(24px, (100cqw - 1480px) / 2);
+  --inset: clamp(20px, 2cqw, 32px);
   padding-inline: var(--inset);
 }
 
