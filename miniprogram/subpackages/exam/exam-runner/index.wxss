@@ -1,6 +1,6 @@
 @import '../exam.wxss';
 
-.page, .exam { height: 100vh; }
+.page, .exam { height: 100vh; background: #f3fcf9; }
 .exam-runner { display: block; height: 100%; }
 .runner-state { padding-top: 28vh; color: #436757; }
 .submit-mask {
@@ -15,6 +15,6 @@
 .submit-card {
   width: 540rpx;
   padding: 56rpx 32rpx;
-  border-radius: 36rpx;
+  border-radius: 24rpx;
   background: #fff;
 }

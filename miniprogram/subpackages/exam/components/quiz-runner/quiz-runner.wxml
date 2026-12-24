@@ -90,11 +90,10 @@
       <view class="runner-back-btn" wx:if="{{showBackButton}}" bindtap="requestExit" hover-class="runner-control-pressed" aria-role="button" aria-label="{{mode === 'exam' ? '退出考试' : '退出刷题'}}">
         <text class="runner-back-symbol line-icon icon-chevron-left" aria-hidden="true"></text>
       </view>
-      <text wx:if="{{mode === 'exam'}}" class="runner-subject">{{subjectName || title}}</text>
     </view>
   </view>
-  <view class="runner-hero-meta" wx:if="{{mode !== 'exam' || showMarkButton}}">
-    <text wx:if="{{mode !== 'exam'}}" class="runner-subject">{{subjectName || title || '练习'}}</text>
+  <view class="runner-hero-meta">
+    <text class="runner-subject">{{subjectName || title || '练习'}}</text>
     <view wx:if="{{showMarkButton}}" class="runner-mark-btn {{markedForReview ? 'runner-marked' : ''}}" bindtap="toggleMark" hover-class="runner-control-pressed">
       <text>{{markedForReview ? '已标记' : '待检查'}}</text>
     </view>
@@ -108,7 +107,6 @@
     <view class="runner-number-actions">
       <view class="runner-sheet-trigger" bindtap="toggleSheet" hover-class="runner-control-pressed" aria-role="button" aria-label="打开答题卡，已作答 {{answeredCount || 0}} / {{totalCount || 0}} 题">
         <image class="runner-sheet-trigger-icon" src="/assets/icons/practice/notebook-tabs.svg" mode="aspectFit" aria-hidden="true" />
-        <text wx:if="{{mode === 'exam'}}">答题卡</text>
       </view>
       <view class="runner-timer-pill" aria-label="{{mode === 'exam' ? elapsedText : '已用时 ' + elapsedText}}">
         <image class="runner-timer-icon" src="/assets/icons/practice/clock.svg" mode="aspectFit" aria-hidden="true"></image>
@@ -117,7 +115,7 @@
     </view>
   </view>
   <view class="runner-segment-progress" wx:if="{{questions && questions.length > 0}}" aria-label="答题进度">
-    <view wx:for="{{questions}}" wx:key="index" class="runner-segment {{index < currentIndex ? 'past' : ''}} {{item._answered ? 'answered' : ''}} {{item._isCorrect || item._correct ? 'correct' : ''}} {{item._isWrong || item._wrong ? 'wrong' : ''}} {{index === currentIndex ? 'current' : ''}}"></view>
+    <view wx:for="{{questions}}" wx:key="index" class="runner-segment {{mode !== 'exam' && index < currentIndex ? 'past' : ''}} {{item._answered ? 'answered' : ''}} {{item._isCorrect || item._correct ? 'correct' : ''}} {{item._isWrong || item._wrong ? 'wrong' : ''}} {{index === currentIndex ? 'current' : ''}}"></view>
   </view>
 </view>
 <scroll-view
@@ -316,7 +314,7 @@
 <text wx:elif="{{readonly && item._isUserAnswer && !item._isCorrect}}" class="runner-check-mark line-icon icon-exclamation" data-swipe-block="{{swipeThroughOptions ? '0' : '1'}}"></text>
 </view>
 <view class="runner-option-body" data-swipe-block="{{swipeThroughOptions ? '0' : '1'}}">
-<text class="runner-option-key" data-swipe-block="{{swipeThroughOptions ? '0' : '1'}}">{{item.key}}{{mode === 'exam' ? '' : '.'}}</text>
+<text class="runner-option-key" data-swipe-block="{{swipeThroughOptions ? '0' : '1'}}">{{item.key}}.</text>
 <block wx:if="{{item._segments && item._segments.length > 0}}">
 <image
                 fade-in="{{false}}"

@@ -5,107 +5,71 @@
 page, .page { height: 100%; }
 .page-scroll { position: absolute; left: 0; right: 0; }
 .has-actions { padding-bottom: calc(172rpx + env(safe-area-inset-bottom)); }
-.summary-title { color: #e4f6ed; font-size: 30rpx; }
-.summary-reading { color: #b8dacd; }
-.summary-value { color: #fff; }
+.summary-title { font-size: clamp(16px, 32rpx, 20px); }
 .summary-main { display: flex; align-items: center; justify-content: space-between; gap: 24rpx; }
 .summary-copy { flex: 1; min-width: 0; }
-.summary-note { display: block; color: #d2eadd; font-size: 24rpx; }
-.dial-ring {
+.summary-note { display: flex; flex-wrap: wrap; gap: 8rpx 24rpx; }
+.dial-ring, .dial-center {
   display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+.dial-ring {
   flex: none;
   position: relative;
-  align-items: center;
-  justify-content: center;
-  width: 184rpx;
-  height: 184rpx;
-  border-radius: 50%;
-  background-color: #47826e;
+  width: 176rpx;
+  height: 176rpx;
+  background: #d4e9df;
 }
-
 .dial-center {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   flex-direction: column;
   width: 85.2%;
   height: 85.2%;
-  border-radius: 50%;
-  background: #155540;
-  color: #c7e6d9;
-  font-size: 24rpx;
+  background: #edf8f4;
+  color: #53665e;
+  font-size: clamp(12px, 24rpx, 15px);
 }
-
-.dial-percent { font-size: 44rpx; font-weight: 600; line-height: 1.25; color: #fff; }
+.dial-percent { color: #165c48; font-size: 44rpx; font-weight: 600; line-height: 1.25; }
 .dial-end {
   position: absolute;
-  width: 14rpx;
-  height: 14rpx;
+  width: 13rpx;
+  height: 13rpx;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: #d6f89b;
+  background: #207857;
 }
 
-.exam-panel { margin-top: 24rpx; padding: 30rpx 26rpx; }
-.answer-filters {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: 16rpx 0 0;
-  gap: 6rpx;
-}
-.answer-filters .answer-filter {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  background: transparent;
-  color: #50655d;
-  font-size: 25rpx;
-  font-weight: 500;
-  white-space: nowrap;
-  line-height: 80rpx;
-  text-align: center;
-  border-radius: 18rpx;
-}
-.answer-filter.selected { color: #fff; background: #155840; font-weight: 700; }
-.answer-filter.correct-filter { color: #146649; }
-.answer-filter.wrong-filter { color: #ab422e; }
-.correct-filter.selected { background: #d6f3e4; }
-.wrong-filter.selected { background: #ffe6d9; }
-.blank-filter.selected { background: #e5ece8; color: #415a50; }
-
+.answers { padding: 40rpx 0; }
+.report-section { border-top: 1rpx solid #e2eae5; padding: 40rpx 0; }
+.exam-tabs { margin-top: 8rpx; }
+.exam-tabs .wrong-filter { color: #a73d2a; }
+.exam-tabs .exam-tab[disabled] { color: #68766f; }
 .answer-grid {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  margin: 18rpx -6rpx -6rpx;
+  margin: 24rpx -8rpx 0;
 }
-
-.question-hit { padding: 6rpx; }
+.question-hit, .answer-cell { display: flex; align-items: center; justify-content: center; }
+.question-hit { min-height: clamp(38px, 80rpx, 56px); }
 .answer-cell {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   position: relative;
-  height: 68rpx;
-  border-radius: 12rpx;
-  font-size: 28rpx;
-  font-weight: 600;
-  background: #f7f9f8;
-  color: #596e66;
-  border: 2rpx dashed #bccdc5;
+  width: min(64rpx, 44px);
+  height: min(64rpx, 44px);
+  border-radius: 50%;
+  font-size: clamp(14px, 28rpx, 18px);
+  font-weight: 500;
+  color: #325649;
 }
-
-.answer-correct { border: none; background: #e4f5eb; color: #175d44; }
-.answer-wrong { border: none; background: #ffe6d9; color: #ad4029; }
+.answer-unanswered { border: 1px dashed #879a92; color: #53665e; }
+.answer-wrong { background: #fce9e2; color: #a73d2a; font-weight: 600; }
 .answer-wrong::after {
-  content: "";
+  content: '';
   position: absolute;
-  bottom: 6rpx;
+  bottom: 8rpx;
   width: 16rpx;
-  height: 4rpx;
-  background: #da623e;
-  border-radius: 4rpx;
+  height: 3rpx;
+  background: currentColor;
 }
 
 .radar-stage {
@@ -142,7 +106,6 @@ page, .page { height: 100%; }
   border: 3rpx solid #fff;
   border-radius: 50%;
   background: #177d57;
-  box-shadow: 0 0 0 2rpx rgba(23, 125, 87, .3);
 }
 
 .radar-label {
@@ -212,7 +175,7 @@ page, .page { height: 100%; }
 .result-actions {
   display: flex;
   gap: 16rpx;
-  padding: 20rpx 32rpx;
+  padding: 16rpx 40rpx;
   max-width: 600px;
   margin: 0 auto;
 }
@@ -222,10 +185,10 @@ page, .page { height: 100%; }
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 96rpx;
+  min-height: max(88rpx, 44px);
   padding: 0 20rpx;
   margin: 0;
-  border-radius: 26rpx;
+  border-radius: 16rpx;
   line-height: 1.4;
   font-size: 28rpx;
   font-weight: 600;
@@ -234,10 +197,9 @@ page, .page { height: 100%; }
 }
 
 .secondary-action { color: #165c48; background: #ebf5ef; }
-.ai-icon { width: 34rpx; height: 34rpx; margin-right: 12rpx; }
-.result-actions .secondary-action { flex: 2; }
+.result-actions .secondary-action { flex: 2; background: transparent; }
 .result-actions .primary-action { flex: 3; }
-.continue-action { margin-top: 24rpx; background: #fff; border: 1rpx solid #d7e8df; }
+.continue-action { background: #fff; border-top: 1rpx solid #e2eae5; border-radius: 0; }
 
 .teacher-sheet{display:flex;flex-direction:column;max-height:84vh;min-height:0;padding:32rpx 24rpx calc(24rpx + env(safe-area-inset-bottom));box-sizing:border-box;background:#FBFAF6}
 .teacher-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:16rpx;flex:none}
@@ -253,7 +215,16 @@ page, .page { height: 100%; }
 .teacher-action-panel{padding:24rpx 0}
 
 @media (min-width: 600px) {
+  .summary-value { font-size: 60px; }
+  .summary-reading { font-size: 20px; }
+  .dial-ring { width: 112px; height: 112px; }
+  .dial-percent { font-size: 28px; }
+  .dial-end { width: 8px; height: 8px; }
+  .result-actions { padding: 12px 32px; }
+  .primary-action, .secondary-action { min-height: 48px; font-size: 17px; border-radius: 10px; }
   .radar-stage { height: 350px; }
+  .radar-label { font-size: 15px; }
+  .radar-score { font-size: 17px; }
   .radar-plot { width: 240px; height: 240px; }
   .radar-label-1, .radar-label-4 { top: 110px; width: 26%; }
   .radar-label-2, .radar-label-3 { width: 40%; bottom: 8px; }
