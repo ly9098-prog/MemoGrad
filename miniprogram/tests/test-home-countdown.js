@@ -70,6 +70,12 @@ function homeHarness() {
     '../../utils/china-time': require('../utils/china-time'),
     './utils/profile-sheet-controller': {}, './utils/guest-login-guide': {},
     './utils/growth-page-controller': { clearGrowthLifecycleTimers() {} },
+    './utils/notifications-controller': { notificationBellMethods: {
+      _clearHomeNotifications() {},
+      _pauseHomeNotifications() {},
+      _disposeHomeNotifications() {},
+      _refreshHomeNotifications: async () => 0,
+    } },
   }
   const clock = { Date: { now: () => now },
     setTimeout: (callback, delay) => { timers.set(++id, { callback, delay }); return id },

@@ -19,6 +19,7 @@ import {
   ClipboardCheck,
   BookOpen,
   BookMarked,
+  Megaphone,
   PencilLine,
   GraduationCap,
 } from "lucide-react";
@@ -138,6 +139,14 @@ const securityRoute: AdminRoute = {
   description: "资料、邮箱与登录凭据",
   activePrefixes: ["/security"],
   icon: UserRoundCog,
+};
+
+const notificationManagementRoute: AdminRoute = {
+  href: "/notification-management",
+  label: "通知管理",
+  description: "发送通知与查看历史",
+  anyPermission: ["notification:read", "notification:send"],
+  icon: Megaphone,
 };
 
 
@@ -321,6 +330,7 @@ export const adminRoutes: AdminRoute[] = [
   knowledgeGraphRoute,
   syllabusRoute,
   coverageRoute,
+  notificationManagementRoute,
 ];
 
 /**
@@ -358,7 +368,7 @@ export const adminNavigation: AdminNavigationItem[] = [
     label: "系统管理",
     description: "配置、审计与任务",
     icon: SlidersHorizontal,
-    children: [securityRoute, aiSettingsRoute, auditLogsRoute, systemTasksRoute],
+    children: [securityRoute, notificationManagementRoute, aiSettingsRoute, auditLogsRoute, systemTasksRoute],
   },
   {
     type: "group",

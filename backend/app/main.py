@@ -241,6 +241,7 @@ async def lifespan(app: FastAPI):
                     ("staging-cleanup", scheduler_tasks.staging_cleanup_task),
                     ("export-processor", scheduler_tasks.export_processor_task),
                     ("export-cleanup", scheduler_tasks.export_cleanup_task),
+                    ("notification-email", scheduler_tasks.notification_email_task),
                     ("scheduler-heartbeat", scheduler_tasks.scheduler_heartbeat_task),
                     ("outbox-dispatcher", scheduler_tasks.outbox_dispatcher_task),
                     ("outbox-reconciler", scheduler_tasks.outbox_reconciler_task),

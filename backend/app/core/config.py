@@ -114,6 +114,7 @@ class Settings(BaseSettings):
     # SMTP transport. Production validation requires configured values when
     # public email OTP is enabled; local/test may use the logging transport.
     AUTH_EMAIL_ENABLED: bool = False
+    NOTIFICATION_EMAIL_ENABLED: bool = False
     SMTP_HOST: str = ""
     SMTP_PORT: int = 465
     SMTP_USERNAME: str = ""

@@ -445,6 +445,11 @@ jobs:
           node miniprogram/tests/test-formula-reader-layout.js
           node --test miniprogram/tests/test-home-login-guide.js
           node --test \
+            miniprogram/tests/test-notifications-utils.js \
+            miniprogram/tests/test-home-notifications.js \
+            miniprogram/tests/test-notification-reader.js \
+            miniprogram/tests/test-notifications-pages.js
+          node --test \
             miniprogram/tests/test-quiz-runner-observer.js \
             miniprogram/tests/test-quiz-runner-answer-projection.js \
             miniprogram/tests/test-quiz-runner-view-commit.js \

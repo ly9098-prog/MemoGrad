@@ -29,6 +29,7 @@ import {
 } from "../ui/learner-ui";
 import { DashboardTrend } from "./dashboard-trend";
 import { DashboardHeatmap } from "./dashboard-heatmap";
+import { NotificationEntry } from "../notifications/notification-entry";
 import {
   NewLearnerOnboarding,
   RecentActivityPanel,
@@ -129,6 +130,7 @@ export function LearnerDashboard() {
         }
         actions={
           <>
+            <NotificationEntry />
             <LearnerLinkButton href="/practice" variant="primary">
               <Target className="h-4 w-4" aria-hidden="true" />
               开始刷题

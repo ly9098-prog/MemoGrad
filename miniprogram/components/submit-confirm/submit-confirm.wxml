@@ -1,8 +1,7 @@
 <view class="sc-overlay sc-theme-{{theme}} {{visible ? 'sc-visible' : ''}}" catchtap="onCancel" catchtouchmove="noop">
 <view class="sc-card scenario-{{scenario}} sc-layout-{{layout}}" catchtap="noop">
-<view class="sc-top-accent" wx:if="{{layout !== 'minimal'}}"></view>
 <view class="sc-icon-circle" wx:if="{{layout !== 'minimal'}}">
-<text class="sc-icon-line line-icon {{scenario === 'all-done' ? 'icon-check' : 'icon-exclamation'}}"></text>
+<image class="sc-icon-image" src="{{scenario === 'all-done' ? '/assets/icons/wrong-detail/circle-check.svg' : '/assets/icons/wrong-detail/triangle-alert.svg'}}" mode="aspectFit" aria-hidden="true"></image>
 </view>
 <text class="sc-eyebrow" wx:if="{{!hideEyebrow && layout !== 'minimal'}}">{{eyebrow || (scenario === 'unanswered' ? 'UNFINISHED' : scenario === 'danger' ? 'IRREVERSIBLE' : scenario === 'info' ? 'NOTICE' : 'SUBMIT PAPER')}}</text>
 <text class="sc-title">{{title}}</text>

@@ -112,6 +112,7 @@ Component({
       if (!this._attached || !this.data.rendered) return
       this._notifyClose = this._notifyClose || notify
       if (this._closeTimer) return
+      if (notify) this.triggerEvent('closing')
       this._sequence++
       const id = this.data.command && this.data.command.id !== undefined ? this.data.command.id : this._sequence
       this._closeTimer = setTimeout(() => this.finishClose({ id }), 480)

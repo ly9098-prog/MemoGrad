@@ -1,0 +1,149 @@
+.inbox-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14vh 40rpx 64rpx;
+  gap: 16rpx;
+  text-align: center;
+}
+
+.postcard {
+  position: relative;
+  width: 194rpx;
+  height: 126rpx;
+  margin: 16rpx 0 34rpx;
+}
+
+.postcard-back,
+.postcard-paper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 12rpx;
+  box-shadow: 0 12rpx 26rpx rgba(35, 88, 73, .10);
+}
+
+.postcard-back {
+  transform: translate(-10rpx, -6rpx) rotate(-12deg);
+  background: linear-gradient(140deg, #a2d8c5, #dff3ea);
+}
+
+.postcard-paper {
+  transform: translate(8rpx, 4rpx) rotate(7deg);
+  border: 2rpx solid #d7e9df;
+  background: linear-gradient(150deg, #fff, #f5fcf8);
+}
+
+.postcard-stamp {
+  position: absolute;
+  top: 13rpx;
+  right: 12rpx;
+  padding: 4rpx;
+  border: 2rpx dashed #b1cdbf;
+}
+
+.stamp-art {
+  display: block;
+  width: 36rpx;
+  height: 36rpx;
+}
+
+.postcard-address {
+  width: 80rpx;
+  height: 5rpx;
+  margin: 62rpx 0 0 20rpx;
+  border-radius: 5rpx;
+  background: #a2cbbc;
+  box-shadow: 0 16rpx #c1ded2, 0 32rpx #c1ded2;
+}
+
+.state-done {
+  width: 230rpx;
+  height: 174rpx;
+  margin-bottom: 12rpx;
+}
+
+.state-icon {
+  width: 72rpx;
+  height: 72rpx;
+  margin-bottom: 12rpx;
+}
+
+.state-title {
+  color: #172622;
+  font-size: 18px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.state-description {
+  color: #52635e;
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.inbox .state-action {
+  min-width: 260rpx;
+  margin-top: 20rpx;
+  padding: 0 40rpx;
+  border-radius: 48rpx;
+  background: #19503f;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.inbox .state-link {
+  padding: 0 28rpx;
+  border-radius: 48rpx;
+  background: #eaf6ef;
+}
+
+.refresh-error {
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 0 40rpx;
+  background: #fff1ed;
+  color: #98392f;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.inbox .retry-link {
+  flex: none;
+  color: inherit;
+}
+
+.skeleton-line {
+  height: 26rpx;
+  margin: 22rpx 0;
+  border-radius: 10rpx;
+  background: #edf4f0;
+}
+
+.skeleton-title {
+  width: 60%;
+  margin-top: 8rpx;
+  height: 32rpx;
+}
+
+.skeleton-time {
+  width: 32%;
+  height: 21rpx;
+  margin-bottom: 6rpx;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: inbox-pulse 1.2s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes inbox-pulse {
+  from { opacity: .5; }
+  to { opacity: 1; }
+}
