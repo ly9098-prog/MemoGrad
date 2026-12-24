@@ -1,5 +1,4 @@
 .workbenchRoot {
-  --wb-page: #f4f6fa;
   --wb-panel: rgb(249 250 253 / 86%);
   --wb-band: rgb(239 243 248 / 88%);
   --wb-soft: rgb(230 235 243 / 82%);
@@ -18,7 +17,6 @@
 }
 
 .workbench {
-  --wb-page: #f4f6fa;
   --wb-panel: rgb(249 250 253 / 86%);
   --wb-band: rgb(239 243 248 / 88%);
   --wb-soft: rgb(230 235 243 / 82%);

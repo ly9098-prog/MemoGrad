@@ -7,8 +7,6 @@
   --learn-blue: var(--admin-primary, #25638a);
   --learn-success: var(--admin-success, #24735b);
   --learn-danger: var(--admin-danger, #b33e50);
-  --learn-warning: var(--admin-warning, #96601f);
-  --learn-surface: var(--admin-surface, #fff);
   --learn-ease: cubic-bezier(0.22, 1, 0.36, 1);
   container-type: inline-size;
   isolation: isolate;
@@ -238,10 +236,6 @@
 .filterLine > strong {
   color: var(--learn-ink);
   font-weight: 500;
-}
-
-.filterLine > .filterSpacer {
-  flex: 1;
 }
 
 .refreshing {
@@ -493,13 +487,6 @@
 .backLink:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-
-.detailIdentity {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
 }
 
 .tabList {
@@ -853,13 +840,6 @@
   margin-left: auto;
 }
 
-.recordDetailHint {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  color: var(--learn-blue);
-  white-space: nowrap;
-}
 
 .clickableTableRow {
   cursor: pointer;

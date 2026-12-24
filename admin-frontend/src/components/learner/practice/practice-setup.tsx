@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, X } from "lucide-react";
@@ -12,10 +12,8 @@ import type {
 import type {
   PracticeLaunchParams,
   PracticeSetupConfig,
-  PracticeState,
 } from "@/lib/learner/practice";
 import {
-  countAnswered,
   estimatePracticeMinutes,
   normalizePracticeMode,
   normalizePracticeCount,
@@ -80,17 +78,11 @@ export function PracticeSetup({
   loading,
   error,
   onStart,
-  resumeDraft,
-  onResumeDraft,
-  onDiscardDraft,
 }: {
   initial: PracticeLaunchParams;
   loading: boolean;
   error: string | null;
   onStart: (config: PracticeSetupConfig) => void;
-  resumeDraft: PracticeState | null;
-  onResumeDraft: () => void;
-  onDiscardDraft: () => void;
 }) {
   const userId = useAuthStore((state) => state.learnerUser?.id);
   useResetPracticeScrollOnMount("[data-practice-setup]");
@@ -141,6 +133,26 @@ export function PracticeSetup({
   const coverImage =
     SUBJECT_COVERS[selected?.node.subject_code ?? ""] ??
     SUBJECT_COVERS[displaySubjectName];
+  const coverTimer = useRef<number | null>(null);
+  const [coverTransition, setCoverTransition] = useState<{ from: string | null; to: string | null } | null>(null);
+  useEffect(() => () => {
+    if (coverTimer.current != null) window.clearTimeout(coverTimer.current);
+  }, []);
+  const selectSubject = (nextId: number) => {
+    const next = flatSubjects.find((item) => item.node.subject_id === nextId)?.node;
+    const nextName = next?.display_name || next?.subject_name || "";
+    const nextImage = SUBJECT_COVERS[next?.subject_code ?? ""] ?? SUBJECT_COVERS[nextName] ?? null;
+    const sameSubject = nextId === effectiveSubjectId;
+    if (!sameSubject) {
+      setCoverTransition({ from: coverImage ?? null, to: nextImage });
+      if (coverTimer.current != null) window.clearTimeout(coverTimer.current);
+      coverTimer.current = window.setTimeout(() => {
+        setCoverTransition(null);
+        coverTimer.current = null;
+      }, 480);
+    }
+    setSubjectId(nextId);
+  };
 
   const selectedSubjectHasChildren = selected?.node.has_children ?? (selected?.node.children?.length ?? 0) > 0;
   const sequentialBlocked = !lockedByRedo && mode === "sequential" && selectedSubjectHasChildren;
@@ -190,7 +202,6 @@ export function PracticeSetup({
     });
   };
 
-  const draft = resumeDraft?.session;
   const availableRecent = recent.filter(({ id }) => flatSubjects.some(({ node }) => node.subject_id === id));
   const modeLabel = practiceModeLabel(mode, initial.questionIds);
   const countLabel = automaticCount ? "自动题量" : effectiveCount + " 题";
@@ -208,23 +219,6 @@ export function PracticeSetup({
           </div>
         </header>
 
-        {draft && (
-          <section className={styles.resume}>
-            <div>
-              <h2>上次练习未交卷</h2>
-              <p>
-                {draft.subjectName} · {practiceModeLabel(resumeDraft?.config?.mode ?? draft.mode, resumeDraft?.config?.questionIds)}
-                {" · "}已答 {countAnswered(draft)} / {draft.questions.length} 题
-              </p>
-              <small>24 小时内可继续</small>
-            </div>
-            <div className={styles.resumeActions}>
-              <Button type="button" onClick={onResumeDraft}>继续练习</Button>
-              <Button type="button" variant="ghost" onClick={onDiscardDraft}>放弃</Button>
-            </div>
-          </section>
-        )}
-
         <section className={styles.section}>
           <div className={styles.line}>
             <h2>练习科目</h2>
@@ -237,7 +231,7 @@ export function PracticeSetup({
                     type="button"
                     disabled={loading}
                     aria-pressed={effectiveSubjectId === item.id}
-                    onClick={() => setSubjectId(item.id)}
+                    onClick={() => selectSubject(item.id)}
                   >
                     {item.name}
                   </button>
@@ -261,7 +255,7 @@ export function PracticeSetup({
               nodes={subjects.data ?? []}
               selectedId={effectiveSubjectId}
               disabled={loading}
-              onSelect={(node) => setSubjectId(node.subject_id)}
+              onSelect={(node) => selectSubject(node.subject_id)}
             />
           )}
           {scopedKnowledgePointId != null && (
@@ -343,13 +337,18 @@ export function PracticeSetup({
       <aside className={styles.preview} aria-label="本组练习">
         <div className={styles.previewInner}>
           <div className={styles.book} aria-hidden="true">
-            <div
-              className={styles.cover}
-              style={coverImage ? { "--art": `url("${coverImage}")` } as CSSProperties : undefined}
-            >
+            <div className={styles.cover}>
+              {coverTransition ? (
+                <>
+                  {coverTransition.from && <span className={`${styles.coverArt} ${styles.coverArtFrom}`} style={{ backgroundImage: `url("${coverTransition.from}")` }} />}
+                  {coverTransition.to && <span className={`${styles.coverArt} ${styles.coverArtTo}`} style={{ backgroundImage: `url("${coverTransition.to}")` }} />}
+                </>
+              ) : coverImage ? (
+                <span className={styles.coverArt} style={{ backgroundImage: `url("${coverImage}")` }} />
+              ) : null}
               <span className={styles.imprint}>MemoGrad</span>
               <strong data-long={displaySubjectName.length > 7}>{displaySubjectName || "练习册"}</strong>
-              <span>{modeLabel} · {countLabel}</span>
+              <span className={styles.coverMeta}>{modeLabel} · {countLabel}</span>
             </div>
           </div>
           <div className={styles.start}>

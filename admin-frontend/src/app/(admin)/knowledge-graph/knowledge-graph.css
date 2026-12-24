@@ -779,11 +779,6 @@
   height: 32px;
 }
 
-.kg-field-value {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 10px;
-  color: var(--color-text-hint);
-}
 
 .kg-select-compact {
   width: 132px;

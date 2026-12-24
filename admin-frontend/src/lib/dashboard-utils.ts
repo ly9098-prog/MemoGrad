@@ -29,17 +29,6 @@ export function toPieData(
 }
 
 /**
- * Normalize a series of possibly-undefined numbers to finite numbers (0 for invalid).
- */
-export function normalizeSeries(
-  values: Array<number | undefined | null>,
-): number[] {
-  return values.map((value) =>
-    typeof value === "number" && Number.isFinite(value) ? value : 0,
-  );
-}
-
-/**
  * Compute the reviewed rate percentage string from pie data.
  * Counts approved + published as reviewed; returns "--" when total is 0.
  */

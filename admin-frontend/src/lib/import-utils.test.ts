@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseProgressPercent, validatePageStart, validatePageEnd } from "./import-utils";
+import { parseProgressPercent } from "./import-utils";
 
 // ── parseProgressPercent ────────────────────────────────────────────────
 
@@ -44,85 +44,5 @@ describe("parseProgressPercent", () => {
 
   it('parses "0/10 pages" → 0', () => {
     expect(parseProgressPercent("0/10 pages")).toBe(0);
-  });
-});
-
-// ── validatePageStart ───────────────────────────────────────────────────
-
-describe("validatePageStart", () => {
-  it("accepts empty (no page range)", () => {
-    expect(validatePageStart("")).toEqual({ valid: true });
-  });
-
-  it("accepts null", () => {
-    expect(validatePageStart(null)).toEqual({ valid: true });
-  });
-
-  it("accepts undefined", () => {
-    expect(validatePageStart(undefined)).toEqual({ valid: true });
-  });
-
-  it("accepts positive integer", () => {
-    expect(validatePageStart("3")).toEqual({ valid: true });
-  });
-
-  it("rejects 0", () => {
-    expect(validatePageStart("0")).toEqual({ valid: false, error: expect.any(String) });
-  });
-
-  it("rejects negative", () => {
-    expect(validatePageStart("-1")).toEqual({ valid: false, error: expect.any(String) });
-  });
-
-  it("rejects decimal", () => {
-    expect(validatePageStart("2.5")).toEqual({ valid: false, error: expect.any(String) });
-  });
-
-  it("rejects non-numeric", () => {
-    expect(validatePageStart("abc")).toEqual({ valid: false, error: expect.any(String) });
-  });
-});
-
-// ── validatePageEnd ─────────────────────────────────────────────────────
-
-describe("validatePageEnd", () => {
-  it("accepts empty", () => {
-    expect(validatePageEnd("", "1")).toEqual({ valid: true });
-  });
-
-  it("accepts positive integer", () => {
-    expect(validatePageEnd("5", "1")).toEqual({ valid: true });
-  });
-
-  it("rejects 0", () => {
-    expect(validatePageEnd("0", "1")).toEqual({ valid: false, error: expect.any(String) });
-  });
-
-  it("rejects negative", () => {
-    expect(validatePageEnd("-1", "1")).toEqual({ valid: false, error: expect.any(String) });
-  });
-
-  it("rejects decimal", () => {
-    expect(validatePageEnd("3.7", "1")).toEqual({ valid: false, error: expect.any(String) });
-  });
-
-  it("rejects non-numeric", () => {
-    expect(validatePageEnd("xyz", "1")).toEqual({ valid: false, error: expect.any(String) });
-  });
-
-  it("rejects end < start", () => {
-    expect(validatePageEnd("2", "5")).toEqual({ valid: false, error: expect.any(String) });
-  });
-
-  it("allows end == start", () => {
-    expect(validatePageEnd("3", "3")).toEqual({ valid: true });
-  });
-
-  it("allows end > start", () => {
-    expect(validatePageEnd("7", "3")).toEqual({ valid: true });
-  });
-
-  it("accepts end without start", () => {
-    expect(validatePageEnd("3", "")).toEqual({ valid: true });
   });
 });

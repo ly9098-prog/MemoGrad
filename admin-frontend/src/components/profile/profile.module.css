@@ -138,11 +138,8 @@
 .spinner { width: 16px; height: 16px; animation: spin 900ms linear infinite; }
 /* The user security controller shares this surface; no nested card treatment. */
 .settingsContent { min-width: 0; }
-.settingsStatus { display: flex; align-items: center; gap: 8px; margin: 24px 32px 0; color: var(--muted-foreground); font-size: 12px; }
-.settingsStatus svg { width: 16px; height: 16px; }
 .settingsFeedback { margin: 20px 32px; }
 .settingsGrid { display: grid; min-width: 0; }
-.settingsAside { display: contents; }
 .settingsSection { min-width: 0; border-bottom: 1px solid var(--profile-line); padding: 28px 32px; }
 .settingsSection:last-child { border-bottom: 0; }
 .settingsSection h2 { font-size: 15px; }
@@ -167,7 +164,6 @@
   .profileNav { min-height: 52px; padding-inline: 24px; }
   .profileNav a { min-height: 52px; }
   .profileSection, .settingsSection { padding: 24px; }
-  .settingsStatus { margin-inline: 24px; }
   .settingsFeedback { margin-inline: 24px; }
 }
 @media (max-width: 480px) {
@@ -186,7 +182,6 @@
   .profileForm > .formActions { padding-left: 0; }
   .infoRow { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; font-size: 13px; }
   .page .textInput { font-size: 16px; }
-  .settingsStatus { margin-inline: 16px; }
   .settingsFeedback { margin-inline: 16px; }
   .page :global([data-slot="button"]), .textLink, .textButton, .resendButton, .page .avatarButton { min-height: 44px; }
   .settingsSection button:not(:global([data-slot="button"])) { min-height: 44px; }

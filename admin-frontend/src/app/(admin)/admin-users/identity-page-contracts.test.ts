@@ -88,6 +88,9 @@ function renderLogin() {
   )!;
   return form.props.onSubmit as (event: { preventDefault: () => void }) => Promise<void>;
 }
+function runEffects() {
+  for (const effect of h.effects) effect();
+}
 beforeEach(() => {
   vi.clearAllMocks();
   h.states = []; h.stateIndex = 0; h.setters = []; h.effects = [];
@@ -154,13 +157,13 @@ describe("login and shell ownership", () => {
   it("waits for bootstrap before redirecting unauthenticated shell users", () => {
     h.auth.isBootstrapping = true;
     AdminShell({ children: null });
-    h.effects[0]();
+    runEffects();
     expect(h.replace).not.toHaveBeenCalled();
   });
 
   it("preserves the protected pathname for the login return route", () => {
     expect(AdminShell({ children: null })).toBeNull();
-    h.effects[0]();
+    runEffects();
     expect(h.replace).toHaveBeenCalledWith("/login?next=%2Froles");
   });
 
@@ -174,7 +177,7 @@ describe("login and shell ownership", () => {
     vi.stubGlobal("window", { location: { origin } });
     h.path = pathname;
     expect(AdminShell({ children: null })).toBeNull();
-    h.effects[0]();
+    runEffects();
     expect(h.replace).toHaveBeenCalledExactlyOnceWith(`${loginPath}?next=${encodeURIComponent(pathname)}`);
   });
 
@@ -183,7 +186,7 @@ describe("login and shell ownership", () => {
     h.auth.isAuthenticated = true;
     h.path = "/app-users";
     expect(AdminShell({ children: null })).toBeNull();
-    h.effects[0]();
+    runEffects();
     expect(h.replace).toHaveBeenCalledExactlyOnceWith("/dashboard");
   });
 

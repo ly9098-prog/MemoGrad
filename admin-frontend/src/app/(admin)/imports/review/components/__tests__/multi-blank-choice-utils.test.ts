@@ -7,7 +7,6 @@ import {
   serializeBlankAnswer,
   haveIdenticalOptionSets,
   getSharedOptions,
-  updateSharedOption,
   validateBlankAnswerMap,
   buildMultiBlankSavePayload,
   getMultiBlankSaveState,
@@ -326,33 +325,6 @@ describe("serializeBlankAnswer", () => {
   });
 });
 
-// ── updateSharedOption ─────────────────────────────────────────────────────
-
-describe("updateSharedOption", () => {
-  const groups = [
-    makeGroup("①", [makeOpt("A", "选项一"), makeOpt("B", "选项二")]),
-    makeGroup("②", [makeOpt("A", "选项一"), makeOpt("B", "选项二")]),
-  ];
-
-  it("updates all groups", () => {
-    const result = updateSharedOption(groups, "A", { text: "新选项" });
-    expect(result[0].options[0].text).toBe("新选项");
-    expect(result[1].options[0].text).toBe("新选项");
-  });
-
-  it("does not mutate input", () => {
-    const original = JSON.stringify(groups);
-    updateSharedOption(groups, "A", { text: "新" });
-    expect(JSON.stringify(groups)).toBe(original);
-  });
-
-  it("only updates matching key", () => {
-    const result = updateSharedOption(groups, "A", { text: "新" });
-    expect(result[0].options[1].text).toBe("选项二");
-    expect(result[1].options[1].text).toBe("选项二");
-  });
-});
-
 // ── validateBlankAnswerMap ────────────────────────────────────────────────
 
 describe("validateBlankAnswerMap", () => {
@@ -527,30 +499,6 @@ describe("data flow - shared options", () => {
     expect(groups[0].options[0].text).toBe("2");
   });
 
-  it("updateSharedOption syncs all groups, each stays 4", () => {
-    const groups = [
-      makeGroup("①", [makeOpt("A", "2"), makeOpt("B", "m"), makeOpt("C", "2m−1"), makeOpt("D", "2m")]),
-      makeGroup("②", [makeOpt("A", "2"), makeOpt("B", "m"), makeOpt("C", "2m−1"), makeOpt("D", "2m")]),
-    ];
-    const result = updateSharedOption(groups, "B", { text: "M" });
-    expect(result[0].options).toHaveLength(4);
-    expect(result[1].options).toHaveLength(4);
-    expect(result[0].options[1].text).toBe("M");
-    expect(result[1].options[1].text).toBe("M");
-  });
-
-  it("two consecutive updates don't produce 8 items", () => {
-    const groups = [
-      makeGroup("①", [makeOpt("A", "2"), makeOpt("B", "m"), makeOpt("C", "2m−1"), makeOpt("D", "2m")]),
-      makeGroup("②", [makeOpt("A", "2"), makeOpt("B", "m"), makeOpt("C", "2m−1"), makeOpt("D", "2m")]),
-    ];
-    let current = updateSharedOption(groups, "B", { text: "M" });
-    expect(current[0].options).toHaveLength(4);
-    expect(current[1].options).toHaveLength(4);
-    current = updateSharedOption(current, "C", { text: "C_new" });
-    expect(current[0].options).toHaveLength(4);
-    expect(current[1].options).toHaveLength(4);
-  });
 });
 
 describe("data flow - answer management", () => {

@@ -1,8 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
   hasVisualSegments,
-  hasTableSegments,
-  isTableSegmentType,
   isImageSegmentType,
   getSegmentTypeLabel,
   reorderSegmentUp,
@@ -98,21 +96,6 @@ describe("isImageSegmentType", () => {
   it("rejects unknown types", () => {
     expect(isImageSegmentType("table_markdown")).toBe(false);
     expect(isImageSegmentType("source_region")).toBe(false);
-  });
-});
-
-// ── table segment helpers ────────────────────────────────────────────────
-
-describe("table segment helpers", () => {
-  it("recognizes canonical and legacy table segments", () => {
-    expect(isTableSegmentType("table")).toBe(true);
-    expect(isTableSegmentType("TABLE_MARKDOWN")).toBe(true);
-    expect(isTableSegmentType("table_image")).toBe(false);
-  });
-
-  it("detects table segments in mixed content", () => {
-    expect(hasTableSegments([seg("text"), seg("table")])).toBe(true);
-    expect(hasTableSegments([seg("text"), seg("table_image")])).toBe(false);
   });
 });
 

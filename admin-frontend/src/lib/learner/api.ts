@@ -52,19 +52,6 @@ export function learnerPost<T>(
   });
 }
 
-export function learnerPut<T>(
-  path: string,
-  body?: unknown,
-  options: LearnerRequestOptions = {},
-): Promise<T> {
-  return apiRequest<T>(path, {
-    method: "PUT",
-    scope: "user",
-    body: body === undefined ? undefined : JSON.stringify(body),
-    ...options,
-  });
-}
-
 export function learnerBlob(
   path: string,
   init: RequestInit & LearnerRequestOptions = {},

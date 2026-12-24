@@ -46,30 +46,6 @@ export function LearnerPageHeader({
   );
 }
 
-/**
- * A module-level card for the study workbench. Cards group whole modules on
- * the canvas; inside a card the content stays flat (rows, hairlines, tint)
- * rather than nesting further containers.
- */
-export function LearnerCard({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <section
-      className={cn(
-        "min-w-0 rounded-[22px] border border-border/60 bg-card p-5 shadow-[0_1px_2px_rgba(31,72,100,0.03),0_18px_36px_-30px_rgba(31,72,100,0.35)] sm:p-6",
-        className,
-      )}
-    >
-      {children}
-    </section>
-  );
-}
-
 export function LearnerCardHeader({
   title,
   description,

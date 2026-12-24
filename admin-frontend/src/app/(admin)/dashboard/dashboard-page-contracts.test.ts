@@ -269,9 +269,10 @@ describe("dashboard page request ownership", () => {
       auditHint: "无权限查看",
     });
     const metric = (label: string) => find(tree, (element) => element.props.label === label)?.props;
-    expect(metric("今日刷题用户数")).toMatchObject({ value: String(users), hint: "昨日 4 人" });
+    expect(metric("累计用户数")).toMatchObject({ value: "700", hint: `今日刷题 ${users} 人` });
     expect(metric("今日答题量")?.value).toBe(String(answers));
     expect(metric("今日正确率")?.value).toBe(accuracy);
+    expect(metric("今日新增用户")).toMatchObject({ value: "0", hint: `今日刷题 ${users} 人 · 昨日 4 人` });
     expect(Boolean(find(tree, (element) => element.props.href === "/imports/review"))).toBe(pending > 0);
   });
 

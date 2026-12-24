@@ -39,15 +39,22 @@ describe("admin workspace layout contract", () => {
     expect(shell).toMatch(/isFocusedFormulaEditor\s*\? \"p-0\"/);
   });
 
-  it("offers a return-home link on every route except the shared dashboard", () => {
-    expect(shell).toContain("const showHomeReturn = pathname !== DASHBOARD_PATH;");
-    expect(shell).toContain("href={DASHBOARD_PATH}");
-    expect(shell).toContain("返回首页");
+  it("renders the route-aware return link only when an in-app source route exists", () => {
+    expect(shell).toContain("resolveShellReturnLink(previousPath, pathname)");
+    expect(shell).toContain("href={shellReturnLink.href}");
+    expect(shell).toContain("{shellReturnLink.label}");
     expect(stylesheet).toContain(".homeReturnBar");
     expect(stylesheet).toContain(".homeReturnLink");
   });
 
-  it("keeps the return-home bar clear of page headers and full-bleed workspaces", () => {
+  it("lets the mistakes workspace fill its available content width", () => {
+    const mistakes = readFileSync(new URL("../learner/mistakes/mistakes-workspace.tsx", import.meta.url), "utf8");
+    expect(mistakes).toContain("w-full space-y-5");
+    expect(mistakes).not.toContain("max-w-[1480px]");
+    expect(mistakes).not.toContain("mx-auto w-full");
+  });
+
+  it("keeps the return link bar clear of page headers and full-bleed practice layout", () => {
     expect(shell).toContain('const homeReturnLayout = pathname === "/practice"');
     expect(shell).toContain("data-home-return-layout={homeReturnLayout}");
     expect(stylesheet).toContain("margin: 8px 0 32px;");
