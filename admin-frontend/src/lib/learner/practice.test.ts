@@ -9,28 +9,22 @@ import {
   buildResultRows,
   buildResultState,
   buildSubmitPayload,
-  clearPracticeDraft,
   computeAccuracy,
   createPracticeSession,
   EmptyPracticeBatchError,
   formatDuration,
   initialPracticeState,
   isQuestionAnswered,
-  loadPracticeDraft,
   normalizePracticeCount,
   parsePracticeLaunchParams,
-  PRACTICE_DRAFT_MAX_AGE_MS,
   practiceModeLabel,
   practiceChoiceKeys,
   practiceReducer,
   resolvePracticeSetup,
   safeReturnTo,
-  savePracticeDraft,
   serializeMultipleChoice,
-  shouldOfferPracticeResume,
   toggleMultipleChoice,
   estimatePracticeMinutes,
-  type PracticeState,
 } from "./practice";
 
 function question(overrides: Partial<PracticeQuestion> = {}): PracticeQuestion {
@@ -355,46 +349,7 @@ describe("practice helpers", () => {
     ).toMatchObject({ mode: "random", count: 2, questionIds: [9, 8] });
   });
 
-  it("persists and expires drafts", () => {
-    const store = new Map<string, string>();
-    const storage = {
-      getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, value: string) => store.set(key, value),
-      removeItem: (key: string) => store.delete(key),
-    };
-    const questions = [question({ id: 1 })];
-    const startedAtMs = Date.now();
-    const state = practiceReducer(initialPracticeState, {
-      type: "LOADED",
-      response: response(questions),
-      config: CONFIG,
-      startedAtMs,
-    });
-    const next: PracticeState = {
-      ...state,
-      session: { ...state.session!, answers: { "1": "A" } },
-    };
-
-    savePracticeDraft(7, next, storage);
-    expect(
-      loadPracticeDraft(7, startedAtMs + 60_000, storage)?.session?.answers["1"],
-    ).toBe("A");
-    expect(
-      loadPracticeDraft(7, startedAtMs + 25 * 60 * 60 * 1000, storage),
-    ).toBeNull();
-
-    savePracticeDraft(7, next, storage);
-    clearPracticeDraft(7, storage);
-    expect(loadPracticeDraft(7, Date.now(), storage)).toBeNull();
-  });
-
-  it("persists an in-flight submission snapshot for idempotent retry", () => {
-    const store = new Map<string, string>();
-    const storage = {
-      getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, value: string) => store.set(key, value),
-      removeItem: (key: string) => store.delete(key),
-    };
+  it("keeps an in-flight submission snapshot until the answer changes", () => {
     const state = practiceReducer(initialPracticeState, {
       type: "LOADED",
       response: response([question({ id: 1 })]),
@@ -416,59 +371,15 @@ describe("practice helpers", () => {
       },
     });
 
-    savePracticeDraft(7, submitting, storage);
-    const restored = loadPracticeDraft(7, 9_500, storage);
-    expect(restored?.phase).toBe("answering");
-    expect(restored?.submission?.payload).toEqual(payload);
+    expect(submitting.phase).toBe("submitting");
+    expect(submitting.submission?.payload).toEqual(payload);
     expect(
-      practiceReducer(restored!, { type: "ANSWER", questionId: 1, value: "B" })
+      practiceReducer(submitting, { type: "ANSWER", questionId: 1, value: "B" })
         .submission,
     ).toBeNull();
   });
 
-  it("offers a saved draft only for a plain practice entry", () => {
-    const state = practiceReducer(initialPracticeState, {
-      type: "LOADED",
-      response: response([question({ id: 1 })]),
-      config: CONFIG,
-      startedAtMs: 1_000,
-    });
-
-    expect(shouldOfferPracticeResume({}, state)).toBe(true);
-    expect(shouldOfferPracticeResume({}, null)).toBe(false);
-    expect(shouldOfferPracticeResume({ subjectId: 2 }, state)).toBe(false);
-    expect(shouldOfferPracticeResume({ mode: "smart" }, state)).toBe(false);
-    expect(shouldOfferPracticeResume({ autostart: true }, state)).toBe(false);
-    // A finished session was already submitted; it must not reappear as an
-    // "unsubmitted" draft on the setup page.
-    expect(
-      shouldOfferPracticeResume({}, { ...state, phase: "result" }),
-    ).toBe(false);
-  });
-
-  it("drops drafts whose batch token is about to expire", () => {
-    const store = new Map<string, string>();
-    const storage = {
-      getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, value: string) => store.set(key, value),
-      removeItem: (key: string) => store.delete(key),
-    };
-    const startedAtMs = Date.now();
-    const state = practiceReducer(initialPracticeState, {
-      type: "LOADED",
-      response: response([question({ id: 1 })]),
-      config: CONFIG,
-      startedAtMs,
-    });
-    savePracticeDraft(7, state, storage);
-
-    // Session is still within the draft TTL, but the 24h batch token issued at
-    // start time is about to expire, so the draft must not be offered.
-    const nearlyExpired = startedAtMs + PRACTICE_DRAFT_MAX_AGE_MS + 1;
-    expect(loadPracticeDraft(7, nearlyExpired, storage)).toBeNull();
-  });
-
-  it("tracks the active question index for draft resume", () => {
+  it("tracks the active question index", () => {
     const state = practiceReducer(initialPracticeState, {
       type: "LOADED",
       response: response([question({ id: 1 }), question({ id: 2 })]),

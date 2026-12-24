@@ -248,12 +248,10 @@ export function renderDashboardWorkbench({
 
         <section className={styles.metricGrid} aria-label="核心运营指标">
           <MetricCell
-            label="今日刷题用户数"
-            value={numberValue(learners)}
-            hint={learners != null && yesterday?.practice_users != null
-              ? `昨日 ${numberValue(yesterday.practice_users)} 人`
-              : "按日去重"}
-            loading={loadingPractice}
+            label="累计用户数"
+            value={numberValue(overview.data?.users_total)}
+            hint={learners != null ? `今日刷题 ${numberValue(learners)} 人` : "累计注册用户"}
+            loading={overview.isLoading}
           />
           <MetricCell
             label="今日答题量"
@@ -270,7 +268,9 @@ export function renderDashboardWorkbench({
           <MetricCell
             label="今日新增用户"
             value={numberValue(today?.users_new ?? overview.data?.users_new_today)}
-            hint={`累计 ${numberValue(overview.data?.users_total)} 人`}
+            hint={learners != null && yesterday?.practice_users != null
+              ? `今日刷题 ${numberValue(learners)} 人 · 昨日 ${numberValue(yesterday.practice_users)} 人`
+              : "今日注册"}
             loading={!today && overview.isLoading}
           />
         </section>

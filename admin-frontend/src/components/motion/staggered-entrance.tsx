@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { createSpringSamples, prefersReducedMotion, type SpringConfig } from "@/lib/motion/spring";
 
 const ENTRANCE_SPRING: SpringConfig = {
@@ -65,36 +65,4 @@ export function useStaggeredEntrance<T extends HTMLElement>({
   }, [animationKey, itemCount, ready, staggerMs]);
 
   return rootRef;
-}
-
-/**
- * Applies a short spring entrance to each direct child while leaving the
- * wrapper out of the layout via `display: contents`. Existing page markup and
- * semantics stay intact.
- */
-export function StaggeredEntrance({
-  children,
-  ready = true,
-  staggerMs = 68,
-  itemCount = 0,
-  animationKey = null,
-}: {
-  children: ReactNode;
-  ready?: boolean;
-  staggerMs?: number;
-  itemCount?: number;
-  animationKey?: string | number | null;
-}) {
-  const rootRef = useStaggeredEntrance<HTMLDivElement>({
-    ready,
-    staggerMs,
-    itemCount,
-    animationKey,
-  });
-
-  return (
-    <div ref={rootRef} style={{ display: "contents" }}>
-      {children}
-    </div>
-  );
 }

@@ -12,6 +12,7 @@ import { useAuthStore } from "@/lib/auth/auth-store";
 import { resolveAuthHostMode } from "@/lib/auth/auth-host";
 import { DASHBOARD_PATH } from "@/lib/home-route";
 import { adminRoutes, getActiveAdminRoute, isLearnerPath } from "@/lib/routes";
+import { resolveShellReturnLink } from "./shell-return-link";
 import styles from "./navigation.module.css";
 
 function SidebarSkeleton() {
@@ -79,6 +80,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [mobileNavigationPath, setMobileNavigationPath] = useState<string | null>(null);
   const [isNavigationHovered, setNavigationHovered] = useState(false);
   const [isNavigationFocused, setNavigationFocused] = useState(false);
+  const previousPathRef = useRef(pathname);
+  const [previousPath, setPreviousPath] = useState<string | null>(null);
   const navigationButtonRef = useRef<HTMLButtonElement | null>(null);
   useAuthBootstrap();
 
@@ -94,7 +97,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const isFocusedFormulaEditor = pathname === "/formulas/new" || pathname.startsWith("/formulas/new/") || isFormulaEditRoute;
   const isMobileNavigationOpen = mobileNavigationPath === pathname;
   const isDesktopNavigationExpanded = isNavigationHovered || isNavigationFocused;
-  const showHomeReturn = pathname !== DASHBOARD_PATH;
+  const shellReturnLink = resolveShellReturnLink(previousPath, pathname);
   const homeReturnLayout = pathname === "/practice"
     ? "practice"
     : isFocusedFormulaEditor
@@ -107,6 +110,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const isAdminRouteAllowed =
     accessMode !== "admin" || !activeAdminRoute?.superAdminOnly || adminRole?.name === "super_admin";
   const sessionUserId = adminId ?? learnerUser?.id ?? "anonymous";
+
+  useEffect(() => {
+    if (previousPathRef.current === pathname) return;
+    setPreviousPath(previousPathRef.current);
+    previousPathRef.current = pathname;
+  }, [pathname]);
 
   useEffect(() => {
     if (!isBootstrapping && !isAuthenticated) {
@@ -200,15 +209,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         data-home-return-layout={homeReturnLayout}
       >
         <OcrImportSessionProvider key={`${sessionUserId}:${accessMode ?? "anonymous"}`}>
-          {showHomeReturn ? (
+          {shellReturnLink ? (
             <div className={styles.homeReturnBar}>
               <Link
-                href={DASHBOARD_PATH}
+                href={shellReturnLink.href}
                 prefetch={false}
                 className={styles.homeReturnLink}
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                返回首页
+                {shellReturnLink.label}
               </Link>
             </div>
           ) : null}

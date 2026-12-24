@@ -35,7 +35,7 @@ beforeEach(() => {
 it("requests available subjects with a cache distinct from the full mistakes catalog", async () => {
   renderToStaticMarkup(createElement(PracticeSetup, {
     initial: {}, loading: false, error: null,
-    onStart: vi.fn(), resumeDraft: null, onResumeDraft: vi.fn(), onDiscardDraft: vi.fn(),
+    onStart: vi.fn(),
   }));
   expect(queries[0].queryKey).toEqual(["learner", 1, "practice-subjects", "available"]);
   await queries[0].queryFn();
@@ -46,7 +46,7 @@ it("blocks sequential practice when the catalog has children pruned from the ava
   subject.has_children = true;
   const html = renderToStaticMarkup(createElement(PracticeSetup, {
     initial: { subjectId: 301, mode: "sequential" }, loading: false, error: null,
-    onStart: vi.fn(), resumeDraft: null, onResumeDraft: vi.fn(), onDiscardDraft: vi.fn(),
+    onStart: vi.fn(),
   }));
   expect(html).toContain("顺序推进需选择子科目");
   expect(html).toMatch(/<button[^>]*disabled=""[^>]*>开始练习/);
@@ -56,7 +56,7 @@ it("disables slider and every count shortcut only for chapter diagnosis mode", (
   for (const mode of ["sequential", "random", "smart"] as const) {
     const html = renderToStaticMarkup(createElement(PracticeSetup, {
       initial: { subjectId: 301, mode, count: 30 }, loading: false, error: null,
-      onStart: vi.fn(), resumeDraft: null, onResumeDraft: vi.fn(), onDiscardDraft: vi.fn(),
+      onStart: vi.fn(),
     }));
     const shortcuts = [...html.matchAll(/<button[^>]*aria-label="\d+ 题"[^>]*>/g)].map(match => match[0]);
     expect(shortcuts.length).toBeGreaterThan(0);
@@ -78,7 +78,7 @@ it("renders each cover with its brand, practice copy, and supplied subject artwo
     subject.subject_code = code;
     const html = renderToStaticMarkup(createElement(PracticeSetup, {
       initial: { subjectId: 301, mode: "smart", count: 30 }, loading: false, error: null,
-      onStart: vi.fn(), resumeDraft: null, onResumeDraft: vi.fn(), onDiscardDraft: vi.fn(),
+      onStart: vi.fn(),
     }));
     expect(html).toContain("MemoGrad");
     expect(html).toContain("<strong");
@@ -98,7 +98,7 @@ it("falls back to the Chinese subject name when the subject code has no mapped c
   subject.subject_code = "legacy_data_structure";
   const html = renderToStaticMarkup(createElement(PracticeSetup, {
     initial: { subjectId: 301, mode: "smart", count: 30 }, loading: false, error: null,
-    onStart: vi.fn(), resumeDraft: null, onResumeDraft: vi.fn(), onDiscardDraft: vi.fn(),
+    onStart: vi.fn(),
   }));
   expect(html).toContain("/images/practice-data_structure.webp");
 });

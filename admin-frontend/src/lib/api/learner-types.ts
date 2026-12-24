@@ -31,14 +31,6 @@ export type LearnerSubjectNode = {
   children: LearnerSubjectNode[];
 };
 
-export type KnowledgeTreeNode = {
-  id: number;
-  name: string;
-  children: KnowledgeTreeNode[];
-};
-
-export type KnowledgeTree = Record<string, KnowledgeTreeNode[]>;
-
 // ── 练习 ──
 
 export type PracticeMode = "random" | "smart" | "similar" | "sequential";
@@ -89,32 +81,6 @@ export type PracticeQuestionsResponse = {
   knowledge_scope: PracticeKnowledgeScope | null;
   batch_token: string | null;
   submission_request_id: string | null;
-};
-
-export type PracticeAnswerSubmit = {
-  question_id: number;
-  user_answer: string;
-  used_time: number;
-  request_id: string | null;
-};
-
-export type PracticeSessionMeta = {
-  request_id: string;
-  subject_id: number;
-  mode: PracticeMode;
-  started_at: string;
-  finished_at: string;
-  duration_sec: number;
-  question_count: number;
-  answered_count: number;
-  status: "completed";
-};
-
-export type PracticeBatchSubmitRequest = {
-  answers: PracticeAnswerSubmit[];
-  skipped_question_ids: number[];
-  batch_token: string;
-  session: PracticeSessionMeta;
 };
 
 export type PracticeAnswerResult = {

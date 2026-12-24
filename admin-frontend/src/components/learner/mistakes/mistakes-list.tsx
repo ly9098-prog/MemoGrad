@@ -19,6 +19,7 @@ import { CustomCheckbox } from "@/components/ui/custom-checkbox";
 import { MathFormula } from "@/components/ui/math-formula";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { useStaggeredEntrance } from "@/components/motion/staggered-entrance";
+import styles from "./mistakes.module.css";
 
 const STATUS_TONE = {
   mastered: { text: "text-success", bar: "bg-success" },
@@ -51,7 +52,7 @@ function MistakeCard({
 
   return (
     <li
-      className={`group relative border-b border-border/60 transition-colors ${
+      className={`${styles.mistakeRow} group relative border-b border-border/60 transition-colors ${
         selected ? "bg-accent/30" : "hover:bg-secondary/25"
       }`}
     >
@@ -236,9 +237,9 @@ export function GroupedMistakeList({
       {groupWrongItemsBySubject(items).map((group) => (
         <section
           key={group.subjectId}
-          className="border-b border-border/60 last:border-b-0"
+          className={styles.groupBlock}
         >
-          <header className="flex items-center justify-between gap-3 border-b border-border/40 bg-secondary/35 px-5 py-3 sm:px-6">
+          <header className={`${styles.groupHeading} flex items-center justify-between gap-3 px-5 py-3 sm:px-6`}>
             <div className="flex min-w-0 items-center gap-2">
               <span
                 className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
@@ -295,9 +296,10 @@ export function TaskFlowGroup({
   return (
     <section
       id={`mistakes-group-${groupKey}`}
-      className="scroll-mt-4 border-t border-border/60"
+      className={`${styles.groupBlock} scroll-mt-4`}
+      data-group={groupKey}
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/40 bg-secondary/30 px-5 py-3.5 sm:px-6">
+      <header className={`${styles.groupHeading} flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-6`}>
         <div className="flex min-w-0 items-center gap-2">
           <span
             className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dot}`}

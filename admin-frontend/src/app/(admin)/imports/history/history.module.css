@@ -112,7 +112,7 @@
 .questionHeader { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 15px; font-size: 12px; color: var(--muted-foreground); }
 .questionHeader h3 { font-size: 13px; color: var(--foreground); font-weight: 600; }
 .questionBody { max-width: 90ch; font-size: 14px; line-height: 1.9; overflow-wrap: anywhere; }
-.question :is(pre, table, .katex-display) { max-width: 100%; overflow-x: auto; }
+.question :is(pre, table) { max-width: 100%; overflow-x: auto; }
 .options { min-width: 0; margin: 18px 0; overflow-wrap: anywhere; }
 .answerGrid { display: grid; grid-template-columns: minmax(0, .45fr) minmax(0, 1.55fr); gap: 24px; margin-top: 18px; padding: 16px 0; }
 .answerGrid > div { min-width: 0; }

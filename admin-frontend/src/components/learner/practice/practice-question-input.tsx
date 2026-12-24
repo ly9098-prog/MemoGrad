@@ -50,7 +50,7 @@ function OptionImage({ imageUrl, optionKey }: { imageUrl: string; optionKey: str
 export function OptionContent({ option }: { option: NormalizedQuestionOption }) {
   if (option.text) {
     return (
-      <span className="min-w-0 overflow-x-auto whitespace-pre-wrap text-base leading-7">
+      <span className={styles.optionContent}>
         <MathFormula text={option.text} />
       </span>
     );

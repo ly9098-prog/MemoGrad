@@ -402,12 +402,6 @@ button {
   mix-blend-mode: multiply;
 }
 
-/* ── Ink divider ── */
-.ink-divider {
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--color-border), transparent);
-}
-
 /* ── Animations ── */
 @keyframes rise-in {
   from {

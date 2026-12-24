@@ -379,7 +379,7 @@ export function MistakesWorkspace() {
   }, []);
 
   return (
-    <div className={`${styles.workspace} mx-auto w-full max-w-[1480px] space-y-5`}>
+    <div className={`${styles.workspace} w-full space-y-5`}>
       <LearnerPageHeader
         eyebrow="错题本"
         title="把错题变成得分点"
@@ -432,7 +432,7 @@ export function MistakesWorkspace() {
         </aside>
 
         <div className="min-w-0 space-y-5 xl:order-1">
-          <LearnerSurface>
+          <LearnerSurface className={styles.questionSurface}>
             <MistakesFilters
               filters={filters}
               subjects={subjectOptions}
@@ -459,7 +459,7 @@ export function MistakesWorkspace() {
                   filtered={Object.values(filters).some(Boolean)}
                 />
               ) : (
-                <div>
+                <div className={styles.taskFlow}>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-secondary/20 px-5 py-3 text-[11px] leading-5 text-muted-foreground sm:px-6">
                     <label className="flex items-center gap-3 text-xs text-foreground">
                       <CustomCheckbox

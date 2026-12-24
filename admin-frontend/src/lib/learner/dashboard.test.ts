@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildHeatmapWeeks,
   buildDashboardTrends,
   formatDurationLabel,
   formatPercent,
   greetingForHour,
-  heatmapMonthLabels,
   ratioPercent,
   trendDelta,
 } from "./dashboard";
@@ -45,31 +43,6 @@ describe("learner dashboard helpers", () => {
     expect(trendDelta(2, 0)).toEqual({ value: 100, direction: "up" });
   });
 
-  it("builds a 365-day Monday-first heatmap", () => {
-    const points = [
-      { date: "2026-11-26", questions: 10, correct: 8, accuracy: 80 },
-      { date: "2026-11-27", questions: 20, correct: 15, accuracy: 75 },
-    ];
-    const weeks = buildHeatmapWeeks(points, new Date(2026, 10, 27));
-    expect(weeks.every((week) => week.length === 7)).toBe(true);
-    const days = weeks.flat().filter(Boolean);
-    expect(days).toHaveLength(365);
-    const last = weeks.at(-1)?.find((day) => day?.date === "2026-11-27");
-    expect(last).toMatchObject({ questions: 20, level: 4 });
-    const zero = weeks
-      .flat()
-      .find((day) => day?.date === "2026-11-25");
-    expect(zero).toMatchObject({ questions: 0, level: 0 });
-  });
-
-  it("labels month boundaries once", () => {
-    const weeks = buildHeatmapWeeks([], new Date(2026, 10, 27));
-    const labels = heatmapMonthLabels(weeks);
-    expect(labels.length).toBeGreaterThan(10);
-    expect(labels.at(-1)?.label).toBe("11月");
-    const indices = labels.map((item) => item.index);
-    expect(new Set(indices).size).toBe(indices.length);
-  });
 });
 it("compares adjacent calendar periods with weighted accuracy and excludes future days", () => {
   const points = [

@@ -9,12 +9,6 @@ export type BlankOptionGroup = {
   options: BlankOption[];
 };
 
-export type NormalizeResult = {
-  groups: BlankOptionGroup[];
-  warnings: string[];
-  errors: string[];
-};
-
 export type BlankAnswerMap = Record<string, string>; // slotId -> option key(s), e.g. {"①": "B", "②": "D"}; multi-select blanks join letters with "," e.g. {"①": "A,C"}
 
 /**
@@ -206,11 +200,6 @@ export function serializeBlankAnswer(
  * of key + text + segments). Returns false when groups.length < 2.
  * Uses structured comparison, not JSON.stringify ordering tricks.
  */
-/**
- * Check if all groups have the exact same set of options (deep compare
- * of key + text + segments). Returns false when groups.length < 2.
- * Uses structured comparison, not JSON.stringify ordering tricks.
- */
 export function haveIdenticalOptionSets(groups: BlankOptionGroup[]): boolean {
   if (groups.length < 2) return false;
 
@@ -241,23 +230,6 @@ export function haveIdenticalOptionSets(groups: BlankOptionGroup[]): boolean {
 export function getSharedOptions(groups: BlankOptionGroup[]): BlankOption[] {
   if (!haveIdenticalOptionSets(groups)) return [];
   return groups[0].options.map((opt) => ({ ...opt }));
-}
-
-/**
- * Create a new groups array with an option update applied to ALL groups.
- * Does NOT mutate the input.
- */
-export function updateSharedOption(
-  groups: BlankOptionGroup[],
-  key: string,
-  value: Partial<BlankOption>,
-): BlankOptionGroup[] {
-  return groups.map((group) => ({
-    ...group,
-    options: group.options.map((opt) =>
-      opt.key === key ? { ...opt, ...value } : opt,
-    ),
-  }));
 }
 
 export type MultiBlankSource =

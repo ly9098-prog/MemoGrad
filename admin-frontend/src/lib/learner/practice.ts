@@ -14,16 +14,6 @@ import { canonicalizeQuestionType } from "@/lib/question-types";
 
 export { questionStemText } from "./question-text";
 
-export const PRACTICE_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
-/**
- * 后端批次 token 从发题时起 24 小时失效，且允许 5 分钟时钟偏差。
- * 草稿按 `startedAtMs`（发题之后）再留 5 分钟余量，确保恢复后仍能提交。
- */
-export const PRACTICE_DRAFT_MAX_AGE_MS =
-  PRACTICE_DRAFT_TTL_MS - 5 * 60 * 1000;
-const PRACTICE_DRAFT_PREFIX = "learner:practice:draft";
-const PRACTICE_DRAFT_VERSION = 3;
-
 export class EmptyPracticeBatchError extends Error {
   constructor(cycleCompleted: boolean) {
     super(
@@ -132,8 +122,7 @@ export type PracticeAction =
       finishedAtMs: number;
     }
   | { type: "SUBMIT_ERROR"; error: string }
-  | { type: "CLEAR_ERROR" }
-  | { type: "RESTORE"; state: PracticeState };
+  | { type: "CLEAR_ERROR" };
 
 export function createPracticeSession(
   response: PracticeQuestionsResponse,
@@ -468,8 +457,6 @@ export function practiceReducer(
       };
     case "CLEAR_ERROR":
       return { ...state, error: null };
-    case "RESTORE":
-      return action.state;
     default:
       return state;
   }
@@ -666,36 +653,6 @@ export function parsePracticeLaunchParams(
   };
 }
 
-function hasPracticeLaunchIntent(launch: PracticeLaunchParams): boolean {
-  return Boolean(
-    launch.autostart ||
-      launch.subjectId ||
-      launch.mode ||
-      launch.knowledgePointId ||
-      launch.questionIds?.length,
-  );
-}
-
-/**
- * A saved draft must never take over a plain `/practice` visit. The setup page
- * offers it explicitly instead, so leaving a session cannot re-open a question
- * without the learner choosing to continue.
- *
- * A finished session (`result`) is not resumable: its batch has already been
- * submitted and the draft is cleared, so offering it would show a stale
- * "unsubmitted" card that cannot actually be continued.
- */
-export function shouldOfferPracticeResume(
-  launch: PracticeLaunchParams,
-  draft: PracticeState | null,
-): draft is PracticeState {
-  return (
-    Boolean(draft?.session) &&
-    (draft?.phase === "answering" || draft?.phase === "submitting") &&
-    !hasPracticeLaunchIntent(launch)
-  );
-}
-
 /** 仅接受站内绝对路径，阻断开放重定向与协议相对地址。 */
 export function safeReturnTo(value: string | undefined | null): string | null {
   if (!value) return null;
@@ -743,129 +700,4 @@ export function buildPracticeHref(params: {
   if (params.returnTo) query.set("return_to", params.returnTo);
   const text = query.toString();
   return text ? `/practice?${text}` : "/practice";
-}
-
-// ── 草稿 ──
-
-function practiceDraftKey(userId: number | string): string {
-  return `${PRACTICE_DRAFT_PREFIX}:${userId}`;
-}
-
-type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
-function browserSessionStorage(): StorageLike | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
-export function savePracticeDraft(
-  userId: number | string,
-  state: PracticeState,
-  storage: StorageLike | null = browserSessionStorage(),
-): void {
-  if (!storage) return;
-  if (state.phase === "result") {
-    // 结果页不作为草稿恢复；避免“继续练习”直接落回上一次结果。
-    clearPracticeDraft(userId, storage);
-    return;
-  }
-  if (
-    !state.session ||
-    state.phase === "configuring" ||
-    state.phase === "loading"
-  ) {
-    return;
-  }
-  try {
-    storage.setItem(
-      practiceDraftKey(userId),
-      JSON.stringify({
-        version: PRACTICE_DRAFT_VERSION,
-        savedAt: Date.now(),
-        state: {
-          ...state,
-          submission:
-            state.submission?.sessionId === state.session.requestId
-              ? state.submission
-              : null,
-        },
-      }),
-    );
-  } catch {
-    // 隐私模式/配额不足时放弃草稿，不影响练习。
-  }
-}
-
-export function loadPracticeDraft(
-  userId: number | string,
-  now: number = Date.now(),
-  storage: StorageLike | null = browserSessionStorage(),
-): PracticeState | null {
-  if (!storage) return null;
-  try {
-    const raw = storage.getItem(practiceDraftKey(userId));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as {
-      version?: number;
-      savedAt?: number;
-      state?: PracticeState;
-    };
-    if (
-      parsed.version !== PRACTICE_DRAFT_VERSION ||
-      !parsed.state ||
-      !parsed.state.session ||
-      typeof parsed.savedAt !== "number" ||
-      now - parsed.savedAt > PRACTICE_DRAFT_TTL_MS
-    ) {
-      storage.removeItem(practiceDraftKey(userId));
-      return null;
-    }
-    const session = parsed.state.session;
-    if (
-      !Array.isArray(session.questions) ||
-      session.questions.length === 0 ||
-      typeof session.requestId !== "string" ||
-      typeof session.batchToken !== "string" ||
-      typeof session.startedAtMs !== "number" ||
-      now - session.startedAtMs > PRACTICE_DRAFT_MAX_AGE_MS
-    ) {
-      storage.removeItem(practiceDraftKey(userId));
-      return null;
-    }
-    const submission =
-      parsed.state.submission?.sessionId === session.requestId &&
-      parsed.state.submission.payload
-        ? parsed.state.submission
-        : null;
-    // 页面关闭/休眠期间不计入本次练习时长。
-    const gap = Math.max(0, now - parsed.savedAt);
-    return {
-      ...parsed.state,
-      phase: "answering",
-      submission,
-      error: null,
-      session: {
-        ...session,
-        backgroundMs: (session.backgroundMs ?? 0) + gap,
-      },
-    };
-  } catch {
-    return null;
-  }
-}
-
-export function clearPracticeDraft(
-  userId: number | string,
-  storage: StorageLike | null = browserSessionStorage(),
-): void {
-  if (!storage) return;
-  try {
-    storage.removeItem(practiceDraftKey(userId));
-  } catch {
-    // ignore
-  }
 }

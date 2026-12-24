@@ -62,6 +62,14 @@ export function scrollPracticeQuestionIntoView(
   behavior: ScrollBehavior = "smooth",
 ) {
   const element = document.getElementById(practiceQuestionDomId(questionId));
+  scrollPracticeElementIntoView(element, behavior);
+}
+
+/** Scroll one practice panel inside its owning shell, accounting for its header. */
+export function scrollPracticeElementIntoView(
+  element: HTMLElement | null,
+  behavior: ScrollBehavior = "smooth",
+) {
   if (!element) return;
   const target = findScrollTarget(element);
   const targetTop =

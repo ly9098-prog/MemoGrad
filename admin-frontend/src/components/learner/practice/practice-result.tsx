@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleSlash,
@@ -25,6 +26,7 @@ import common from "./practice.module.css";
 import styles from "./practice-result.module.css";
 import { MiniProgram } from "../ui/mini-program";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { learnerGet } from "@/lib/learner/api";
 import type { PracticeKnowledgeSummary } from "@/lib/api/learner-types";
@@ -40,7 +42,7 @@ import {
   type PracticeResultState,
 } from "@/lib/learner/practice";
 import { getQuestionTypeShortLabel } from "@/lib/question-types";
-import { useResetPracticeScrollOnMount } from "./practice-scroll";
+import { findScrollTarget, scrollPracticeElementIntoView, useResetPracticeScrollOnMount } from "./practice-scroll";
 
 type ResultFilter = "all" | PracticeResultRow["status"];
 
@@ -50,6 +52,10 @@ const STATUS = {
   skipped: { label: "跳过", icon: CircleSlash },
 };
 const FILTERS: ResultFilter[] = ["all", "correct", "wrong", "skipped"];
+
+function reviewQuestionDomId(questionId: number) {
+  return `practice-review-question-${questionId}`;
+}
 
 function ReviewOptions({ row }: { row: PracticeResultRow }) {
   const { question, answer, result } = row;
@@ -83,9 +89,11 @@ function ReviewOptions({ row }: { row: PracticeResultRow }) {
 
 function ReviewQuestion({ row }: { row: PracticeResultRow }) {
   const { question, result } = row;
+  const [analysisOpen, setAnalysisOpen] = useState(false);
+  const analysisId = useId();
   const { icon: Icon, label } = STATUS[row.status];
   return (
-    <article>
+    <article id={reviewQuestionDomId(question.id)} className={styles.reviewQuestion} tabIndex={-1} aria-label={`第 ${row.index + 1} 题`}>
       <h3 className={styles.questionHeading} aria-live="polite" aria-atomic="true">
         <strong>第 {row.index + 1} 题</strong>
         {getQuestionTypeShortLabel(question.question_type)}
@@ -116,10 +124,27 @@ function ReviewQuestion({ row }: { row: PracticeResultRow }) {
                 <dd><QuestionAnswerDisplay questionType={question.question_type} answer={result.correct_answer} /></dd>
               </div>
             </dl>
-            <div className={styles.analysis}>
-              <h3>答案解析</h3>
-              <QuestionAnalysis value={result.analysis || "暂无解析"} />
-            </div>
+            <section className={styles.analysis}>
+              <h3>
+                <button
+                  type="button"
+                  className={styles.analysisToggle}
+                  aria-expanded={analysisOpen}
+                  aria-controls={analysisId}
+                  onClick={() => setAnalysisOpen((open) => !open)}
+                >
+                  <span>答案解析</span>
+                  <span className={styles.analysisToggleHint}>{analysisOpen ? "收起解析" : "展开解析"}<ChevronDown size={18} aria-hidden="true" /></span>
+                </button>
+              </h3>
+              <div id={analysisId} className={styles.analysisDisclosure} data-open={analysisOpen} aria-hidden={!analysisOpen} inert={!analysisOpen}>
+                <div className={styles.analysisClip}>
+                  <div className={styles.analysisBody}>
+                    <QuestionAnalysis value={result.analysis || "暂无解析"} />
+                  </div>
+                </div>
+              </div>
+            </section>
           </>
         ) : (
           <p className={styles.empty}>本题未作答，未计入正确率。</p>
@@ -145,6 +170,15 @@ export function PracticeResultView({
   const [pollCount, setPollCount] = useState(0);
   const rows = useMemo(() => buildResultRows(result), [result]);
   const [filter, setFilter] = useState<ResultFilter>("all");
+  const [previewMode, setPreviewMode] = useState<"question" | "vertical">(() => {
+    if (typeof window === "undefined") return "question";
+    try {
+      return window.localStorage.getItem("practice-result-preview") === "vertical" ? "vertical" : "question";
+    } catch {
+      return "question";
+    }
+  });
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(
     () => rows.findIndex((row) => row.status === "wrong"),
   );
@@ -170,6 +204,28 @@ export function PracticeResultView({
 
   const activeNumber = useRef<HTMLButtonElement>(null);
   const review = useRef<HTMLElement>(null);
+  const reviewHeading = useRef<HTMLDivElement>(null);
+  const [navigationTarget, setNavigationTarget] = useState<{ questionId: number; behavior: ScrollBehavior } | null>(null);
+
+  useLayoutEffect(() => {
+    const heading = reviewHeading.current;
+    const panel = review.current;
+    if (!heading || !panel) return;
+    const updateOffset = () => {
+      const sticky = window.getComputedStyle(heading).position === "sticky";
+      panel.style.setProperty("--review-scroll-offset", `${sticky ? heading.getBoundingClientRect().height + 16 : 64}px`);
+    };
+    updateOffset();
+    const observer = new ResizeObserver(updateOffset);
+    observer.observe(heading);
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!navigationTarget) return;
+    const element = document.getElementById(reviewQuestionDomId(navigationTarget.questionId));
+    scrollPracticeElementIntoView(element, navigationTarget.behavior);
+  }, [navigationTarget]);
 
   // Keep the selected number visible without scrolling the surrounding report.
   useLayoutEffect(() => {
@@ -182,11 +238,35 @@ export function PracticeResultView({
   }, [current, filter]);
 
   function selectQuestion(row: PracticeResultRow) {
+    if (previewMode === "vertical") {
+      setNavigationTarget({ questionId: row.question.id, behavior: "smooth" });
+    } else {
+      const element = current && document.getElementById(reviewQuestionDomId(current.question.id));
+      if (element) {
+        const container = findScrollTarget(element);
+        const viewport = container instanceof HTMLElement
+          ? container.getBoundingClientRect()
+          : { top: 0, bottom: window.innerHeight };
+        const heading = reviewHeading.current;
+        const sticky = heading && window.getComputedStyle(heading).position === "sticky";
+        const visibleTop = sticky ? Math.max(viewport.top, heading.getBoundingClientRect().bottom) : viewport.top;
+        const questionTop = element.getBoundingClientRect().top;
+        // A visible question should change in place. Only leave a deep analysis
+        // position when its question heading is outside the reading area.
+        if (questionTop < visibleTop || questionTop > viewport.bottom - 80) {
+          setNavigationTarget({ questionId: row.question.id, behavior: "instant" });
+        }
+      }
+    }
     setSelectedIndex(row.index);
-    const panel = review.current;
-    if (!panel) return;
-    if (panel.getBoundingClientRect().top < 0 || window.matchMedia("(max-width: 1023px)").matches) {
-      panel.scrollIntoView({ block: "start" });
+  }
+
+  function changePreviewMode(mode: "question" | "vertical") {
+    setPreviewMode(mode);
+    try {
+      window.localStorage.setItem("practice-result-preview", mode);
+    } catch {
+      // A storage restriction must not prevent switching the current view.
     }
   }
 
@@ -229,7 +309,7 @@ export function PracticeResultView({
           <p>{result.subjectName || "练习"} · 共 {rows.length} 题 · 用时 {formatDuration(result.durationSec)}<MiniProgram compact /></p>
         </div>
         <div className={styles.actions}>
-          <Button variant="ghost" onClick={onExit}>{exitLabel}</Button>
+          <Button variant="ghost" onClick={() => setExitConfirmOpen(true)}>{exitLabel}</Button>
           <Button onClick={onNewPractice}><RotateCcw size={16} aria-hidden="true" />再来一组</Button>
         </div>
       </header>
@@ -320,11 +400,15 @@ export function PracticeResultView({
             </section>
           )}
         </aside>
-        <section ref={review} id="practice-review" className={styles.review}>
-          <div className={styles.reviewHeading}>
+        <section ref={review} id="practice-review" className={`${styles.review} ${previewMode === "vertical" ? styles.vertical : ""}`}>
+          <div ref={reviewHeading} className={styles.reviewHeading}>
             <h2>逐题解析</h2>
+            <div className={styles.previewSwitch} data-active-mode={previewMode} role="group" aria-label="练习结果预览方式">
+              <button type="button" aria-pressed={previewMode === "question"} onClick={() => changePreviewMode("question")}>逐题切换</button>
+              <button type="button" aria-pressed={previewMode === "vertical"} onClick={() => changePreviewMode("vertical")}>纵向浏览</button>
+            </div>
             {current && (
-              <div className={styles.pager}>
+              <div className={styles.pager} data-hidden={previewMode === "vertical"} aria-hidden={previewMode === "vertical"} inert={previewMode === "vertical"}>
                 <button type="button" disabled={position === 0} onClick={() => selectQuestion(filteredRows[position - 1])}>
                   <ChevronLeft size={16} aria-hidden="true" />上一题
                 </button>
@@ -334,13 +418,15 @@ export function PracticeResultView({
               </div>
             )}
           </div>
-          {current ? (
-            <ReviewQuestion row={current} />
-          ) : (
+          {(previewMode === "vertical" ? filteredRows : current ? [current] : []).map((row) => (
+            <div className={styles.reviewItem} key={row.question.id}><ReviewQuestion row={row} /></div>
+          ))}
+          {!current && (
             <p className={styles.empty}>当前筛选下没有题目</p>
           )}
         </section>
       </div>
+      <ConfirmDialog open={exitConfirmOpen} title="退出练习结果？" description="将返回练习入口。" confirmText={exitLabel} onConfirm={() => { setExitConfirmOpen(false); onExit(); }} onCancel={() => setExitConfirmOpen(false)} />
     </div>
   );
 }

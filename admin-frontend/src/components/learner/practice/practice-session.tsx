@@ -20,7 +20,6 @@ import { QuestionContentRenderer } from "@/components/question-content-renderer"
 import { QuestionImageList } from "@/components/questions/question-image-list";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import { ProgressBar } from "@/components/ui/progress-bar";
 import common from "./practice.module.css";
 import styles from "./practice-session.module.css";
 import { getQuestionTypeShortLabel } from "@/lib/question-types";
@@ -285,11 +284,12 @@ export function PracticeSessionView({
   onBackground: (ms: number) => void;
   onNavigate: (index: number) => void;
   onSubmit: (current?: { questionId: number; seconds: number }) => void;
-  onExit: (current: { questionId: number; seconds: number }) => void;
+  onExit: () => void;
   onDismissError: () => void;
 }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [exitOpen, setExitOpen] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
   const backToTopTimerRef = useRef<number | null>(null);
   const backToTopHoldRef = useRef(false);
@@ -305,7 +305,6 @@ export function PracticeSessionView({
   const total = session.questions.length;
   const unanswered = Math.max(0, total - answered);
   const markedCount = Object.values(session.marked).filter(Boolean).length;
-  const progress = total > 0 ? Math.round((answered / total) * 100) : 0;
   const { nowMs, visitSeconds } = useQuestionTimer({
     questionId: activeQuestion?.id ?? 0,
     onSettle: onSetUsedTime,
@@ -379,7 +378,7 @@ export function PracticeSessionView({
     <div data-practice-session className={`${common.workspace} ${styles.paper}`}>
       <header className={styles.toolbar}>
         <div className={styles.toolbarContent}>
-          <Button type="button" variant="ghost" onClick={() => onExit({ questionId: activeQuestion.id, seconds: visitSeconds() })} disabled={submitting}>
+          <Button type="button" variant="ghost" onClick={() => setExitOpen(true)} disabled={submitting}>
             <ArrowLeft size={16} aria-hidden="true" />退出
           </Button>
           <h1>{session.subjectName || "练习"}</h1>
@@ -390,7 +389,6 @@ export function PracticeSessionView({
           </span>
           <MiniProgram compact />
         </div>
-        <ProgressBar value={progress} ariaLabel="答题进度" className="h-1 rounded-none" />
         {error && (
           <div role="alert" className={styles.error}>
             <span>{error}</span>
@@ -480,6 +478,16 @@ export function PracticeSessionView({
         session={session}
         activeQuestionId={activeQuestionId}
         onJump={scrollPracticeQuestionIntoView}
+      />
+
+      <ConfirmDialog
+        open={exitOpen}
+        title="退出本次练习？"
+        description="退出后本次未交卷的答题进度会清除，之后不会再提示继续答题。"
+        confirmText="退出并清除"
+        danger
+        onConfirm={() => { setExitOpen(false); onExit(); }}
+        onCancel={() => setExitOpen(false)}
       />
 
       <ConfirmDialog

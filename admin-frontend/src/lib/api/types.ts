@@ -203,14 +203,6 @@ export type TraceEvent = {
   batch_import_id?: string | null;
 };
 
-export type BatchImageReparseResponse = {
-  item_id: number;
-  status: string;
-  review_batch_id: string | null;
-  question_count: number;
-  error_message: string | null;
-};
-
 export type BatchCompleteResponseItem = {
   import_id: number;
   status: string; // "success" | "failed" | "skipped"
@@ -256,17 +248,6 @@ export type AdminUserSummary = {
   last_login_ip?: string | null;
   created_at?: string;
   updated_at?: string;
-};
-
-export type AdminRoleSummary = {
-  id: number;
-  name: string;
-  display_name: string;
-  is_system: boolean;
-};
-
-export type AdminUserDetail = AdminUserSummary & {
-  role: AdminRoleSummary;
 };
 
 export type AdminUserCreateRequest = {
@@ -430,22 +411,6 @@ export type QuestionEditRequest = {
   source_type?: string;
 };
 
-export type QuestionAddOptionItem = {
-  text: string;
-  key?: string | null;
-};
-
-export type QuestionAddOptionsRequest = {
-  options: QuestionAddOptionItem[];
-  edit_reason?: string | null;
-};
-
-export type QuestionDeleteImageRequest = {
-  target: string; // "stem" | "option:A"
-  url: string;
-  edit_reason?: string | null;
-};
-
 export type AdminQuestion = {
   id: number;
   subject_id?: number | null;
@@ -485,24 +450,6 @@ export type AdminQuestionDetail = AdminQuestion & {
   import_record?: AdminQuestionImportSummary | null;
 };
 
-export type VisibleQuestion = {
-  id: number;
-  subject_id: number;
-  subject_code?: string | null;
-  subject_name?: string | null;
-  subject_path?: string | null;
-  question_type: string;
-  content: Record<string, unknown>;
-  options?: QuestionOptionsValue;
-  answer: string;
-  analysis?: string | null;
-  knowledge_points: string[];
-  difficulty: number;
-  source?: string | null;
-  image_url?: unknown[] | null;
-  year?: number | null;
-};
-
 export type VisibleSubjectNode = {
   id: number;
   code: string;
@@ -529,20 +476,6 @@ export type QuestionVersionDetail = QuestionVersion & {
   analysis?: string | null;
   difficulty: number;
   knowledge_points: string[];
-};
-
-export type AdminQuestionReviewRejectRequest = {
-  reason: string;
-};
-
-export type AdminQuestionRollbackRequest = {
-  version: number;
-  reason: string;
-};
-
-export type AdminQuestionBatchRequest = {
-  ids: number[];
-  reason?: string;
 };
 
 export type BatchFailure = {
@@ -599,22 +532,6 @@ export type CleanupResponse = {
   dry_run: boolean;
   target: string;
   targets: Record<string, Record<string, unknown>>;
-};
-
-// P7-4: Failure case export
-export type ExportCaseResponse = {
-  case_id: string;
-  source_file: string;
-  source_page?: number | null;
-  subject_id?: number | null;
-  question_type?: string | null;
-  import_id: number;
-  raw_data: Record<string, unknown>;
-  parsed_content: Record<string, unknown>;
-  risk_flags: string[];
-  failure_types: string[];
-  expected_template: Record<string, unknown>;
-  exported_at: string;
 };
 
 export type DashboardOverview = {
@@ -1062,12 +979,6 @@ export type VectorConfigPatchRequest = {
   embedding_batch_size?: number;
 };
 
-export type EmbeddingTestRequest = {
-  model_config_id?: number;
-  dim?: number;
-  timeout?: number;
-};
-
 export type EmbeddingTestResponse = {
   success: boolean;
   status: string;
@@ -1322,19 +1233,10 @@ export type GraphPreviewResponse = {
   expires_at: string;
 };
 
-export type GraphConfirmRequest = {
-  preview_token: string;
-  checksum: string;
-  card_version: number;
-  accept_warnings?: boolean;
-};
-
 export type GraphConfirmResponse = {
   asset: FormulaGraphAsset;
   graph_status: string;
 };
-
-export type FormulaCardType = "auto" | "pure_formula" | "function_graph";
 
 // ── 推荐系统 (recommendation) ──
 
@@ -1357,22 +1259,6 @@ export type RecommendationStrategy = {
   config_json: Record<string, unknown> | null;
   created_at?: string | null;
   updated_at?: string | null;
-};
-
-export type RecommendationStrategyUpsert = {
-  name: string;
-  display_name?: string;
-  description?: string | null;
-  scene: RecommendationScene;
-  is_active?: boolean;
-  is_default?: boolean;
-  weight_vector_similarity?: number;
-  weight_knowledge_overlap?: number;
-  weight_difficulty_match?: number;
-  weight_mastery_gap?: number;
-  weight_path_priority?: number;
-  exploration_ratio?: number;
-  config_json?: Record<string, unknown> | null;
 };
 
 export type ExperimentVariant = { key: string; strategy: string; ratio: number };
@@ -1437,7 +1323,6 @@ export type RecommendationMetricsDaily = {
 export type SeedStrategiesResponse = { created: number; updated: number; skipped: number };
 export type MetricsAggregateResponse = { aggregated_rows: number; target_date: string; subject_id: number | null };
 export type MetricsBackfillResponse = { success_dates: string[]; failed_dates: string[]; errors: string[] };
-export type SafetyCheckResponse = { paused: boolean; reason: string | null; metrics: Record<string, unknown> };
 export type VariantComparisonResponse = { experiment_id: number; experiment_name: string; variants: Record<string, unknown>[] };
 export type HealthReportResponse = {
   total_recommendation_logs: number;
@@ -1811,23 +1696,6 @@ export type AdminExamPaperDetail = AdminExamPaperListItem & {
   items: AdminExamPaperQuestionItem[];
   validation_errors: string[];
 };
-
-export type AdminExamPastExamCandidate = {
-  question_id: number;
-  subject_id: number;
-  subject_code: string;
-  subject_name: string;
-  content: Record<string, unknown>;
-  year: number;
-  source?: string | null;
-};
-
-export type AdminExamPastExamCandidatesResponse = {
-  year: number;
-  total: number;
-  items: AdminExamPastExamCandidate[];
-};
-
 
 export type SyllabusVersionStatus = "draft" | "active" | "archived";
 export type SyllabusMappingType =

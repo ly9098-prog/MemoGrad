@@ -824,64 +824,6 @@
   outline-offset: 2px;
 }
 
-.errorNotice,
-.notice {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 9px;
-  margin-top: 18px;
-  border: 1px solid rgb(255 160 177 / 26%);
-  border-radius: 10px;
-  background: rgb(245 83 118 / 8%);
-  padding: 11px 12px;
-  color: #ffc4c9;
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.errorNotice > svg {
-  width: 18px;
-  height: 18px;
-  margin-top: 0;
-}
-
-.errorNotice > button {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  margin: -3px -4px 0 0;
-  border-radius: 6px;
-  place-items: center;
-  color: #ffc4c9;
-}
-
-.errorNotice > button:hover {
-  background: rgb(255 255 255 / 8%);
-}
-
-.errorNotice > button:focus-visible {
-  outline: 2px solid #ffc4c9;
-  outline-offset: 2px;
-}
-
-.errorNotice > button svg {
-  width: 14px;
-  height: 14px;
-}
-
-.notice {
-  grid-template-columns: 18px minmax(0, 1fr);
-  border-color: rgb(136 222 200 / 24%);
-  background: rgb(136 222 200 / 7%);
-  color: #a9e5d4;
-}
-
-.notice > svg {
-  width: 18px;
-  height: 18px;
-}
-
 .inlineAction {
   border-radius: 3px;
   color: #ccebff;

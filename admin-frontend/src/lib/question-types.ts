@@ -120,15 +120,6 @@ export function formatUnknownType(original: string): string {
   return `历史未知题型(${original})`;
 }
 
-/**
- * 判断值是否为标准题型 code（本地兜底版本）
- */
-export function isValidQuestionType(
-  input: string | null | undefined,
-): boolean {
-  return canonicalizeQuestionType(input) !== null;
-}
-
 // ── 下拉选项 ──
 
 /**

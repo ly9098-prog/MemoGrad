@@ -65,12 +65,15 @@ main:has(> .dashboard) {
 
 .metricGrid {
   display: grid;
-  grid-template-columns: 1.1fr repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.25fr) repeat(2, minmax(0, .8fr));
   gap: 16px;
   padding-bottom: 24px;
 }
 .metricCell { min-width: 0; }
 .metricCell:first-child .metricValue { color: var(--dash-blue); }
+.metricCell:nth-child(-n + 2) .metricValue { font-size: 42px; }
+.metricCell:nth-child(n + 3) { padding-top: 5px; }
+.metricCell:nth-child(n + 3) .metricValue { font-size: 30px; line-height: 44px; }
 @container (min-width: 721px) {
   .metricCell + .metricCell { border-left: 1px solid var(--dash-line); padding-left: clamp(16px, 2cqw, 32px); }
 }
@@ -187,7 +190,6 @@ a.todoRow:is(:hover, :focus-visible) .todoChevron { color: var(--dash-blue); tra
 .activityRange { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; color: var(--dash-muted); font-size: 12px; line-height: 20px; }
 .skylineReadout { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 28px; margin-top: 4px; color: var(--dash-muted); font-size: 12px; line-height: 20px; }
 .skylineReadout strong { color: var(--dash-ink); font-weight: 500; }
-.canvasFallback { position: absolute; inset: 40% 12px auto; text-align: center; color: var(--dash-muted); font-size: 13px; }
 .activityFoot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 8px; color: var(--dash-muted); font-size: 12px; line-height: 20px; }
 .activityFoot strong { color: var(--dash-ink); font-weight: 500; }
 .peakButton { display: inline-flex; min-height: 28px; align-items: baseline; gap: 4px; padding-inline: 4px; border-radius: 4px; text-decoration: underline; text-decoration-color: var(--dash-line); text-underline-offset: 4px; }

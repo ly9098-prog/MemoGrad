@@ -1,4 +1,4 @@
-import type { LearnerUser, UserIdentity } from "@/lib/api/types";
+import type { UserIdentity } from "@/lib/api/types";
 
 export const DEFAULT_USER_AVATAR = "/images/default-user-avatar.png";
 
@@ -35,18 +35,4 @@ export function accountName(
   id: number,
 ) {
   return nickname?.trim() || email || `用户 ${id}`;
-}
-
-export function accountInitial(
-  email: string | null | undefined,
-  nickname: string | null | undefined,
-  id: number,
-) {
-  return Array.from(accountName(email, nickname, id).trim())[0]?.toUpperCase() || "M";
-}
-
-export function currentEmail(user: LearnerUser) {
-  return user.identities.find((identity) => identity.provider === "email")?.masked_subject
-    ?? user.email
-    ?? null;
 }

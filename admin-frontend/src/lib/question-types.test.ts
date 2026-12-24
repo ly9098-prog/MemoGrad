@@ -3,7 +3,6 @@ import {
   getQuestionTypeLabel,
   getQuestionTypeShortLabel,
   formatUnknownType,
-  isValidQuestionType,
   QUESTION_TYPE_OPTIONS,
   QUESTION_TYPE_LABELS,
   QUESTION_TYPE_SHORT_LABELS,
@@ -138,24 +137,6 @@ describe("getQuestionTypeShortLabel", () => {
 describe("formatUnknownType", () => {
   it("formats unknown type display text", () => {
     expect(formatUnknownType("old_type_v1")).toBe("历史未知题型(old_type_v1)");
-  });
-});
-
-// ── isValidQuestionType ──
-
-describe("isValidQuestionType", () => {
-  it("returns true for canonical codes", () => {
-    expect(isValidQuestionType("single_choice")).toBe(true);
-    expect(isValidQuestionType("fill_blank")).toBe(true);
-  });
-
-  it("returns false for null/undefined/empty", () => {
-    expect(isValidQuestionType(null)).toBe(false);
-    expect(isValidQuestionType("")).toBe(false);
-  });
-
-  it("returns false for unknown values", () => {
-    expect(isValidQuestionType("foobar_type")).toBe(false);
   });
 });
 
