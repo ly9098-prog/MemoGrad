@@ -21,9 +21,9 @@ main:has(> .dashboard) {
 
 .dashboard {
   container-type: inline-size;
-  max-width: 1600px;
+  width: 100%;
+  min-width: 0;
   padding-bottom: 32px;
-  margin-inline: auto;
   color: var(--dash-ink);
   font-variant-numeric: tabular-nums;
   overflow-anchor: none;
