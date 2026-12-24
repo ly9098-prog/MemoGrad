@@ -1,37 +1,35 @@
 <template name="paper-entry">
-  <view class="{{featured ? 'exam-cover featured' : 'exam-row paper-row'}}"
-    data-id="{{item.id}}" bindtap="openPaper" hover-class="exam-pressed" aria-role="button"
-    aria-label="{{item.title}}{{item.showPaperType ? '，' + item.typeLabel : ''}}，{{item.question_count}} 题，{{item.scoreText}} 分，{{item.canResume ? '继续作答' : '开始作答'}}">
-    <image wx:if="{{featured}}" class="sheet-art" src="./assets/answer-sheet.webp" webp mode="aspectFit" aria-hidden="true" />
-    <view wx:else class="book {{item.paper_type === 'past_exam_choice' ? '' : 'mock'}}" aria-hidden="true">
+  <view class="{{featured ? 'exam-cover featured' : 'exam-row paper-row'}} {{startingId == item.id || (item.canResume && cancellingAttemptId == item.latest_attempt_id) ? 'paper-busy' : ''}}"
+    data-id="{{item.id}}" bindtap="openPaper" hover-class="{{startingId || cancellingAttemptId ? 'none' : 'paper-pressed'}}" hover-start-time="30" hover-stay-time="100" aria-role="button"
+    aria-label="{{item.title}}{{item.showPaperType ? '，' + item.typeLabel : ''}}，{{item.question_count}} 题，{{item.scoreText}} 分，{{item.durationMinutes ? item.durationMinutes + ' 分钟' : '不限时'}}，{{item.canResume ? '继续作答' : '开始作答'}}">
+    <view wx:if="{{!featured}}" class="book {{item.paper_type === 'past_exam_choice' ? '' : 'mock'}}" aria-hidden="true">
       <text>{{item.paper_type === 'past_exam_choice' ? '真题' : '模拟'}}</text>
       <view class="book-rule"></view>
     </view>
     <view class="exam-copy">
-      <view wx:if="{{featured}}" class="paper-label">
-        <text>{{item.canResume ? '进行中' : item.isSuggested ? '推荐练习' : item.paper_type === 'past_exam_choice' ? '历年真题' : '模拟练习'}}</text>
-        <text wx:if="{{item.bestScoreText}}">最高 {{item.bestScoreText}} 分</text>
-      </view>
-      <text class="exam-title">{{item.title}}</text>
+      <text wx:if="{{featured && item.isSuggested && !item.canResume}}" class="suggestion">推荐练习</text>
+      <text class="exam-title">{{item.title}}{{featured && item.showPaperType ? (item.paper_type === 'past_exam_choice' ? ' 真题' : ' 模拟卷') : ''}}</text>
       <view class="paper-meta study-caption">
         <text>{{item.question_count}} 题</text>
         <text>{{item.scoreText}} 分</text>
         <text>{{item.durationMinutes ? item.durationMinutes + ' 分钟' : '不限时'}}</text>
       </view>
       <text wx:if="{{item.source && item.source !== 'MemoGrad'}}" class="paper-source study-caption">{{item.source}}</text>
-      <view wx:if="{{featured || item.canResume}}" class="paper-actions">
-        <view wx:if="{{featured}}" class="start">
-          <text>{{startingId == item.id ? '正在创建…' : item.canResume ? '继续作答' : item.bestScoreText ? '再做一次' : '开始作答'}}</text>
-          <image class="exam-arrow" src="/assets/icons/result-report/arrow-right-white.svg" aria-hidden="true" />
-        </view>
+      <view wx:if="{{item.canResume || (featured && item.bestScoreText)}}" class="paper-actions">
+        <text wx:if="{{featured && item.bestScoreText}}">最高 {{item.bestScoreText}} 分</text>
         <view wx:if="{{item.canResume}}" class="cancel" data-id="{{item.id}}" data-attempt-id="{{item.latest_attempt_id}}"
-          catchtap="cancelResume" hover-class="exam-pressed" hover-stop-propagation aria-role="button" aria-label="取消 {{item.title}} 的作答进度">
+          catchtap="cancelResume" hover-class="exam-pressed" hover-start-time="20" hover-stay-time="100" hover-stop-propagation aria-role="button" aria-label="取消 {{item.title}} 的作答进度">
           {{cancellingAttemptId == item.latest_attempt_id ? '取消中…' : '取消作答'}}
         </view>
       </view>
     </view>
-    <view wx:if="{{!featured}}" class="row-action">
-      <text wx:if="{{startingId == item.id}}">创建中…</text>
+    <view wx:if="{{featured}}" class="start">
+      <text wx:if="{{startingId == item.id}}">{{item.canResume ? '打开中…' : '创建中…'}}</text>
+      <text wx:else>{{item.canResume ? '继续作答' : item.bestScoreText ? '再做一次' : '开始作答'}}</text>
+      <image class="exam-arrow" src="/assets/icons/result-report/arrow-left.svg" aria-hidden="true" />
+    </view>
+    <view wx:else class="row-action">
+      <text wx:if="{{startingId == item.id}}">{{item.canResume ? '打开中…' : '创建中…'}}</text>
       <text wx:elif="{{item.canResume}}">继续作答</text>
       <text wx:elif="{{item.bestScoreText}}">最高 {{item.bestScoreText}} 分</text>
       <image class="exam-arrow" src="/assets/icons/result-report/chevron-right.svg" aria-hidden="true" />
@@ -50,11 +48,11 @@
           placeholder="搜索年份、卷名或来源" placeholder-class="search-placeholder" confirm-type="search" maxlength="60"
           bindinput="onSearchInput" bindconfirm="onSearchConfirm" bindfocus="onSearchFocus" bindblur="onSearchBlur"
           aria-label="搜索选择题套卷" />
-        <view wx:if="{{searchInput}}" class="clear" catchtap="clearSearch" hover-class="exam-pressed" aria-role="button" aria-label="清空搜索">
+        <view wx:if="{{searchInput}}" class="clear" catchtap="clearSearch" hover-class="exam-pressed" hover-stay-time="100" aria-role="button" aria-label="清空搜索">
           <image class="toolbar-icon" src="/assets/icons/mobile-controls/x.svg" aria-hidden="true" />
         </view>
       </view>
-      <view class="history-link" bindtap="goHistory" hover-class="exam-pressed" aria-role="button">
+      <view class="history-link" bindtap="goHistory" hover-class="exam-pressed" hover-stay-time="100" aria-role="button">
         <image class="toolbar-icon" src="/assets/icons/mobile-controls/chart-no-axes-combined.svg" aria-hidden="true" />
         <text>考试记录</text>
       </view>
@@ -71,7 +69,7 @@
     <view wx:else class="route-enter-page">
       <view wx:if="{{papers.length}}" class="exam-tabs">
         <view wx:for="{{filters}}" wx:key="id" class="exam-tab {{filter === item.id ? 'active' : ''}}"
-          bindtap="selectFilter" data-filter="{{item.id}}" aria-role="button" aria-pressed="{{filter === item.id}}" hover-class="exam-pressed">{{item.label}}</view>
+          bindtap="selectFilter" data-filter="{{item.id}}" aria-role="button" aria-pressed="{{filter === item.id}}" hover-class="exam-pressed" hover-stay-time="80">{{item.label}}</view>
         <text class="study-caption">共 {{visiblePapers.length}} 套</text>
       </view>
       <view wx:if="{{!visiblePapers.length}}" class="study-state">

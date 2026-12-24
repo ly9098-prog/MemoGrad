@@ -25,6 +25,7 @@ Page({
     teacherLastAction: '',
     reviewQuestions: [],
     answerFilter: 'all',
+    lastViewedPosition: 0,
     reviewQuestionIndex: 0,
     teacherLoading: false,
     teacherResult: null,
@@ -149,6 +150,10 @@ Page({
     this._navigationLocked = true
     wx.navigateTo({
       url: `/subpackages/study/wrong-detail/wrong-detail?id=${encodeURIComponent(id)}&idx=${idx}&source=exam-result`,
+      success: () => {
+        const question = this.data.reviewQuestions.find(item => item.wrongId === id)
+        if (this._pageAlive && question) this.setData({ lastViewedPosition: question.position })
+      },
       fail: () => {
         this._navigationLocked = false
         if (this._pageAlive) wx.showToast({ title: '暂时无法打开错题详情', icon: 'none' })
@@ -222,7 +227,7 @@ Page({
   openQuestion(e) {
     const index = Number(e.currentTarget.dataset.index)
     const question = this.data.reviewQuestions[index]
-    if (!question) return
+    if (!question || this._navigationLocked) return
     if (question.wrongId) return this.openWrongDetailById(question.wrongId)
     if (this.data.teacherLoading) return wx.showToast({ title: '请等待当前讲解完成', icon: 'none' })
     if (index !== this.data.reviewQuestionIndex) this._selectQuestion(index)
@@ -288,7 +293,8 @@ Page({
   },
 
   close408Teacher() {
-    this.setData({ teacherSheetVisible: false })
+    const question = this.data.reviewQuestions[this.data.reviewQuestionIndex]
+    this.setData({ teacherSheetVisible: false, lastViewedPosition: question ? question.position : 0 })
   },
   noop() {},
 
