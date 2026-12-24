@@ -400,7 +400,8 @@ def test_otp_email_ships_matching_html_and_plain_text():
     assert html.lstrip().startswith("<!doctype html>")
     assert "246810" in html
     assert f"{minutes} 分钟内有效" in html
-    assert "学习账号安全通知" in html
+    assert "请勿转发验证码。非本人操作，请忽略。" in html
+    assert "你的验证码" not in html
     assert "text/html" not in html
 
 
@@ -410,5 +411,5 @@ def test_admin_otp_email_subject_marks_the_admin_domain():
     subject, _, html = build_otp_email("admin", "recover", "135790")
 
     assert subject == "【MemoGrad 管理员】密码恢复验证码"
-    assert ">ADMIN<" in html
-    assert "管理员账号安全通知" in html
+    assert ">管理员</span>" in html
+    assert "请勿转发验证码。非本人操作，请忽略。" in html
