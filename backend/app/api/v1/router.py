@@ -23,6 +23,7 @@ from app.api.v1.knowledge_mastery import router as knowledge_mastery_router
 from app.api.v1.knowledge_path import router as knowledge_path_router
 from app.api.v1.knowledge_points import router as knowledge_points_router
 from app.api.v1.mini_admin_binding import router as mini_admin_binding_router
+from app.api.v1.notifications import router as notifications_router
 from app.api.v1.pomodoro import router as pomodoro_router
 from app.api.v1.practice import router as practice_router
 from app.api.v1.questions import router as questions_router
@@ -45,6 +46,7 @@ public_api_router.include_router(auth_oauth_router)
 public_api_router.include_router(auth_wechat_web_router)
 public_api_router.include_router(mini_admin_binding_router)
 public_api_router.include_router(user_mini_binding_router)
+public_api_router.include_router(notifications_router)
 public_api_router.include_router(auth_password_router)
 public_api_router.include_router(questions_router)
 public_api_router.include_router(practice_router)

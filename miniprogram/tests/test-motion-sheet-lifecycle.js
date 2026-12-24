@@ -89,6 +89,17 @@ test('a missing native completion still releases the hit layer within one finite
   assert.equal(h.events[0].completed, true)
 })
 
+test('mask dismissal notifies readers as soon as closing starts, before the exit finishes', () => {
+  const h = sheetHarness({ show: true })
+  const events = []
+  h.sheet.triggerEvent = name => events.push(name)
+  h.sheet.requestClose()
+  h.sheet.requestClose()
+  assert.deepEqual(events, ['closing'])
+  h.flush()
+  assert.deepEqual(events, ['closing', 'close', 'closed'])
+})
+
 test('business closure during a user exit never reopens a toggle-based picker', () => {
   const h = sheetHarness({ show: true })
   h.sheet.requestClose()

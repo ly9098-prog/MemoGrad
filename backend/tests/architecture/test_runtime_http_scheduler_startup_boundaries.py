@@ -13,6 +13,7 @@ APP = Path(__file__).resolve().parents[2] / "app"
 def test_http_scheduler_startup_dependencies_and_budgets():
     graph, _ = scan_application(APP)
     assert graph["app.services.runtime_http_scheduler_startup"] == {
+        "app.core.config",
         "app.services.outbox_queue_adapter", "app.services.runtime_periodic_tasks",
         "app.services.runtime_scheduler_startup", "app.services.system_task_service",
         "app.services.outbox_service", "app.services.task_queue_service",
@@ -69,6 +70,7 @@ def test_lifespan_uses_real_state_and_helper_with_original_ports_and_position():
     assert values["staging-cleanup"] == "scheduler_tasks.staging_cleanup_task"
     assert values["export-processor"] == "scheduler_tasks.export_processor_task"
     assert values["export-cleanup"] == "scheduler_tasks.export_cleanup_task"
+    assert values["notification-email"] == "scheduler_tasks.notification_email_task"
     assert values["scheduler-heartbeat"] == "scheduler_tasks.scheduler_heartbeat_task"
     assert values["outbox-dispatcher"] == "scheduler_tasks.outbox_dispatcher_task"
     assert values["outbox-reconciler"] == "scheduler_tasks.outbox_reconciler_task"

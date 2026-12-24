@@ -17,6 +17,7 @@ class HttpSchedulerTasks:
     staging_cleanup_task: asyncio.Task | None = None
     export_processor_task: asyncio.Task | None = None
     export_cleanup_task: asyncio.Task | None = None
+    notification_email_task: asyncio.Task | None = None
     outbox_dispatcher_task: asyncio.Task | None = None
     outbox_reconciler_task: asyncio.Task | None = None
     answer_projection_task: asyncio.Task | None = None
@@ -27,6 +28,7 @@ def _create_periodic_tasks(tasks: HttpSchedulerTasks, logger: logging.Logger) ->
     from app.services.runtime_periodic_tasks import (
         run_export_cleanup,
         run_export_processor_loop,
+        run_notification_email,
         run_staging_cleanup,
         run_token_cleanup,
     )
@@ -41,6 +43,12 @@ def _create_periodic_tasks(tasks: HttpSchedulerTasks, logger: logging.Logger) ->
     tasks.export_cleanup_task = asyncio.create_task(
         run_export_cleanup(), name="export-cleanup"
     )
+    from app.core.config import settings
+
+    if settings.NOTIFICATION_EMAIL_ENABLED:
+        tasks.notification_email_task = asyncio.create_task(
+            run_notification_email(), name="notification-email"
+        )
 
 
 async def _create_outbox_tasks(

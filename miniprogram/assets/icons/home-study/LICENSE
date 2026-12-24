@@ -15,6 +15,17 @@ flag.png  FlagTwoTone  46154957
 folder-open.png  FolderOpenTwoTone  46154982
 hourglass.png  HourglassTwoTone  46154983
 thunderbolt.png  ThunderboltTwoTone  46154996
+bell.svg  BellTwoTone  46154918
+user.svg  UserOutlined  46154790
+
+User outline source: https://www.iconfont.cn/collections/detail?cid=53218
+Retrieved from https://www.iconfont.cn/api/collection/detail.json?id=53218 on 2026-12-24.
+Ant Design UserOutlined geometry retained, recolored to #244E40 for the guest login entry.
+The existing TwoTone collection has no UserTwoTone; its matching outlined collection is used for this unfilled guest icon.
+
+Bell source: https://www.iconfont.cn/collections/detail?cid=53219
+Retrieved from https://www.iconfont.cn/api/collection/detail.json?id=53219 on 2026-12-24.
+Original BellTwoTone geometry retained; outline recolored to #19745D and fill to #93DCC1.
 
 MIT LICENSE
 

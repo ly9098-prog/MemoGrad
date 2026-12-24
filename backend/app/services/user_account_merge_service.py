@@ -22,6 +22,10 @@ from app.core.orm_base import Base
 from app.models.user import User
 from app.models.user_auth import UserDetachedWechatIdentity
 from app.models.user_mini_binding_request import UserMiniBindingRequest
+from app.services.notification_merge_service import (
+    NOTIFICATION_OWNERSHIP_TABLES,
+    merge_notification_ownership,
+)
 
 # Security/audit/consent history remains attributed to the original actor.
 RETAIN = frozenset(
@@ -30,6 +34,7 @@ RETAIN = frozenset(
         "user_consent_acceptances",
         "user_mini_binding_requests",
         "user_detached_wechat_identities",
+        "notification_email_deliveries",
     }
 )
 MOVE = frozenset(
@@ -147,6 +152,9 @@ async def plan(db, source_id: int, target_id: int) -> dict[str, int]:
                 select(func.count()).select_from(table).where(column == source_id)
             )
             if not count or table.name in RETAIN:
+                continue
+            if table.name in NOTIFICATION_OWNERSHIP_TABLES:
+                counts[table.name] = int(count)
                 continue
             if table.name == "task_outbox":
                 # Finished answer-projection tasks retain their original actor.
@@ -270,10 +278,13 @@ async def plan(db, source_id: int, target_id: int) -> dict[str, int]:
 async def apply(db, source, target, counts: dict[str, int]) -> None:
     await require_movable_source(db, source.id, target.id)
     for name in counts:
+        if name in NOTIFICATION_OWNERSHIP_TABLES:
+            continue
         table = Base.metadata.tables[name]
         await db.execute(
             update(table).where(table.c.user_id == source.id).values(user_id=target.id)
         )
+    await merge_notification_ownership(db, source.id, target.id)
     source.lifecycle_status = "merged"
     # Explicit mapping is retained in the durable request. Source login methods
     # move with their identity IDs, retaining password credential foreign keys.

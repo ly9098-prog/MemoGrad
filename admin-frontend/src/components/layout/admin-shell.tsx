@@ -10,7 +10,8 @@ import { useAuthBootstrap } from "@/lib/auth/use-auth-bootstrap";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { resolveAuthHostMode } from "@/lib/auth/auth-host";
 import { DASHBOARD_PATH } from "@/lib/home-route";
-import { adminRoutes, getActiveAdminRoute, isLearnerPath } from "@/lib/routes";
+import { adminRoutes, getActiveAdminRoute } from "@/lib/routes";
+import { isLearnerPath } from "@/lib/learner-routes";
 import styles from "./navigation.module.css";
 
 function SidebarSkeleton() {

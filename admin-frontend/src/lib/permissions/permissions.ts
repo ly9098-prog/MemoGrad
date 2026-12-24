@@ -40,7 +40,9 @@ export type PermissionKey =
   | "formula:delete"
   | "formula:import"
   | "formula-category:read"
-  | "formula-category:write";
+  | "formula-category:write"
+  | "notification:read"
+  | "notification:send";
 
 export function hasPermission(permissions: string[], permission?: PermissionKey) {
   if (!permission) return true;

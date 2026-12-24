@@ -16,7 +16,11 @@
       "root": "subpackages/account",
       "name": "account",
       "independent": false,
-      "pages": ["admin-binding/index"]
+      "pages": [
+        "admin-binding/index",
+        "notifications/index",
+        "notifications/detail"
+      ]
     },
     {
       "root": "pages/agreement",

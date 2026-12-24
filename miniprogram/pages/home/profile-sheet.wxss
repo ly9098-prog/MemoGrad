@@ -10,6 +10,7 @@
 .profile-editor-avatar-mark image { width: 22rpx; height: 22rpx; }
 .profile-editor-heading { flex: 1; min-width: 0; }
 .profile-editor-title { display: block; font-size: 34rpx; font-weight: 600; line-height: 1.5; }
+.profile-editor-level { display: block; margin-top: 4px; color: #355B50; font-size: 13px; line-height: 20px; }
 .profile-editor-caption { display: block; margin-top: 4rpx; color: #547267; font-size: 24rpx; line-height: 1.6; overflow-wrap: anywhere; }
 .profile-editor button.profile-editor-close { display: flex; align-items: center; justify-content: center; flex: 0 0 88rpx; min-width: 88rpx; max-width: 88rpx; width: 88rpx; height: 88rpx; padding: 24rpx; border-radius: 50%; background: #EBF3EE; }
 .profile-editor-close image { width: 32rpx; height: 32rpx; }
