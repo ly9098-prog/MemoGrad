@@ -2,29 +2,34 @@
 
 .stats, .stat-value, .chart { display: flex; }
 .stats { justify-content: space-between; gap: 16rpx; }
-.stat { color: #53665e; font-size: clamp(12px, 24rpx, 15px); }
+.stat { color: #c8e7da; font-size: clamp(12px, 24rpx, 15px); }
 .stat-value {
   align-items: baseline;
   flex-wrap: wrap;
   gap: 8rpx;
   margin-top: 8rpx;
-  color: #183e34;
+  color: #fff;
   font-weight: 600;
   font-size: min(48rpx, 32px);
   line-height: 1.25;
 }
-.stat-unit { font-size: clamp(12px, 24rpx, 15px); font-weight: 400; color: #53665e; }
-.trend { padding: 48rpx 0; border-bottom: 1rpx solid #e2eae5; }
-.chart { margin: 64rpx -12rpx 0; }
-.column { flex: 1; min-width: 0; text-align: center; font-size: clamp(11px, 22rpx, 14px); color: #5e6f68; }
+.stat-unit { font-size: clamp(12px, 24rpx, 15px); font-weight: 400; color: #c8e7da; }
+.trend {
+  margin-top: min(32rpx, 24px);
+  padding-top: min(24rpx, 16px);
+  border-top: 1rpx solid rgba(255,255,255,.2);
+}
+.trend-title { font-size: clamp(14px, 26rpx, 16px); font-weight: 500; }
+.chart { margin: min(60rpx, 40px) -16rpx 0; }
+.column { flex: 1; min-width: 0; text-align: center; font-size: clamp(11px, 22rpx, 14px); color: #c8e7da; }
 .plot {
   position: relative;
-  height: min(160rpx, 120px);
+  height: min(144rpx, 104px);
   display: flex;
   justify-content: center;
   align-items: flex-end;
   margin-bottom: 16rpx;
-  border-bottom: 1rpx solid #d4dfd9;
+  border-bottom: 1rpx solid rgba(255,255,255,.22);
 }
 .plot::before {
   content: '';
@@ -32,13 +37,13 @@
   top: 50%;
   left: 0;
   right: 0;
-  border-top: 1rpx dashed #dbe5df;
+  border-top: 1rpx dashed rgba(255,255,255,.14);
 }
 .bar {
   position: relative;
   width: min(40rpx, 28px);
   border-radius: 6rpx 6rpx 0 0;
-  background: #bed6ca;
+  background: #78c4aa;
 }
 .bar-label {
   position: absolute;
@@ -47,11 +52,11 @@
   transform: translateX(-50%);
   white-space: nowrap;
   font-size: clamp(12px, 24rpx, 15px);
-  color: #385348;
+  color: #e1f7ed;
 }
-.latest .bar { background: #187455; }
-.latest .bar-label { color: #126348; font-weight: 600; }
-.study-heading { margin: 48rpx 0 8rpx; }
+.latest .bar { background: #d6f89b; }
+.latest .bar-label { color: #d6f89b; font-weight: 600; }
+.study-heading { margin: min(48rpx, 32px) 0 4rpx; }
 .record-score { text-align: right; font-size: clamp(12px, 24rpx, 15px); color: #5e6f68; }
-.points { font-size: clamp(18px, 36rpx, 22px); font-weight: 600; color: #183e34; }
+.points { font-size: clamp(18px, 36rpx, 22px); font-weight: 600; color: #146649; }
 .more { padding: 32rpx 0; text-align: center; }

@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page exam-overview">
   <premium-nav title="考试记录" variant="forest" bind:back="goBack" />
   <view class="exam-body {{!loading || rows.length ? 'route-enter-page' : ''}}">
     <view wx:if="{{loading && !rows.length}}" aria-label="正在加载考试记录">
@@ -16,32 +16,34 @@
       <button class="exam-action" bindtap="goBack">返回选卷</button>
     </view>
     <block wx:else>
-      <view class="stats exam-header">
-        <view class="stat">
-          <text>累计完成</text>
-          <view class="stat-value">{{summary.completedCount}}<text class="stat-unit">次</text></view>
+      <view class="exam-cover">
+        <view class="stats">
+          <view class="stat">
+            <text>累计完成</text>
+            <view class="stat-value">{{summary.completedCount}}<text class="stat-unit">次</text></view>
+          </view>
+          <view class="stat">
+            <text>平均分</text>
+            <view class="stat-value">{{summary.averageScoreText}}<text class="stat-unit">/ {{summary.averageTotalScoreText}}</text></view>
+          </view>
+          <view class="stat">
+            <text>平均正确率</text>
+            <view class="stat-value">{{summary.averageAccuracyText}}</view>
+          </view>
         </view>
-        <view class="stat">
-          <text>平均分</text>
-          <view class="stat-value">{{summary.averageScoreText}}<text class="stat-unit">/ {{summary.averageTotalScoreText}}</text></view>
-        </view>
-        <view class="stat">
-          <text>平均正确率</text>
-          <view class="stat-value">{{summary.averageAccuracyText}}</view>
-        </view>
-      </view>
-      <view wx:if="{{recent.length > 1}}" class="trend">
-        <text class="study-title">最近 {{recent.length}} 次正确率</text>
-        <view class="chart">
-          <view wx:for="{{recent}}" wx:key="attempt_id" class="column {{index === recent.length - 1 ? 'latest' : ''}}"
-            bindtap="openResult" data-id="{{item.attempt_id}}" hover-class="exam-pressed" aria-role="button"
-            aria-label="{{item.paperDisplayTitle}}，{{item.dateMonthDay}} {{item.submittedTimeText}}，正确率 {{item.accuracyText}}，查看成绩">
-            <view class="plot">
-              <view class="bar" style="height: {{item.accuracyText}};">
-                <text class="bar-label">{{item.accuracyText}}</text>
+        <view wx:if="{{recent.length > 1}}" class="trend">
+          <text class="trend-title">最近 {{recent.length}} 次正确率</text>
+          <view class="chart">
+            <view wx:for="{{recent}}" wx:key="attempt_id" class="column {{index === recent.length - 1 ? 'latest' : ''}}"
+              bindtap="openResult" data-id="{{item.attempt_id}}" hover-class="exam-pressed" aria-role="button"
+              aria-label="{{item.paperDisplayTitle}}，{{item.dateMonthDay}} {{item.submittedTimeText}}，正确率 {{item.accuracyText}}，查看成绩">
+              <view class="plot">
+                <view class="bar" style="height: {{item.accuracyText}};">
+                  <text class="bar-label">{{item.accuracyText}}</text>
+                </view>
               </view>
+              <text>{{item.dateMonthDay}}</text>
             </view>
-            <text>{{item.dateMonthDay}}</text>
           </view>
         </view>
       </view>
