@@ -1,6 +1,6 @@
 <import src="../../../components/ai-teacher-content/content.wxml" />
 <import src="../../../components/ai-teacher-content/actions.wxml" />
-<view class="page">
+<view class="page exam-overview">
   <premium-nav title="考试结果" variant="forest" bind:back="handleBack" />
   <scroll-view class="page-scroll" style="top:{{navTotalHeightPx}}px;height:calc(100vh - {{navTotalHeightPx}}px);" scroll-y enhanced bounces="{{false}}" show-scrollbar="{{false}}">
     <view class="exam-body {{result && !loading && !errorText ? 'has-actions route-enter-opacity' : ''}}">
@@ -15,7 +15,7 @@
         <button wx:else class="secondary-action" bindtap="goPaperList">返回套卷列表</button>
       </view>
       <block wx:elif="{{result}}">
-        <view class="exam-header">
+        <view class="exam-cover">
           <view class="summary-main">
             <view class="summary-copy">
               <text class="summary-title">{{result.paperTitle}}</text>
@@ -25,14 +25,14 @@
               </view>
               <view class="summary-note study-caption">
                 <text>用时 {{result.durationText}}</text>
-                <text wx:if="{{result.scoreRatePct !== result.accuracyPct}}">正确率 {{result.accuracyPct}}%</text>
+                <text>正确率 {{result.accuracyPct}}%</text>
               </view>
             </view>
-            <view class="dial-ring" style="background-image:conic-gradient(#207857 {{result.scoreRatePct}}%, #d4e9df 0);">
+            <view class="dial-ring" style="background-image:conic-gradient(#d6f89b {{result.scoreRatePct}}%, #47826e 0);">
               <view wx:if="{{result.showScoreRingCaps}}" class="dial-end" style="{{result.scoreRingEndStyle}}"></view>
               <view class="dial-center">
                 <text class="dial-percent">{{result.scoreRatePct}}%</text>
-                <text>{{result.scoreRatePct === result.accuracyPct ? '正确率' : '得分率'}}</text>
+                <text>得分率</text>
               </view>
             </view>
           </view>

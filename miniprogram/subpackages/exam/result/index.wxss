@@ -5,10 +5,12 @@
 page, .page { height: 100%; }
 .page-scroll { position: absolute; left: 0; right: 0; }
 .has-actions { padding-bottom: calc(172rpx + env(safe-area-inset-bottom)); }
-.summary-title { font-size: clamp(16px, 32rpx, 20px); }
+.summary-title { font-size: clamp(15px, 30rpx, 20px); color: #e4f6ed; }
+.summary-reading { color: #b8dacd; }
+.summary-value { color: #fff; }
 .summary-main { display: flex; align-items: center; justify-content: space-between; gap: 24rpx; }
 .summary-copy { flex: 1; min-width: 0; }
-.summary-note { display: flex; flex-wrap: wrap; gap: 8rpx 24rpx; }
+.summary-note { display: flex; flex-wrap: wrap; gap: 4rpx 20rpx; color: #d2eadd; }
 .dial-ring, .dial-center {
   display: flex;
   align-items: center;
@@ -20,24 +22,24 @@ page, .page { height: 100%; }
   position: relative;
   width: 176rpx;
   height: 176rpx;
-  background: #d4e9df;
+  background: #47826e;
 }
 .dial-center {
   flex-direction: column;
   width: 85.2%;
   height: 85.2%;
-  background: #edf8f4;
-  color: #53665e;
+  background: #155540;
+  color: #c7e6d9;
   font-size: clamp(12px, 24rpx, 15px);
 }
-.dial-percent { color: #165c48; font-size: 44rpx; font-weight: 600; line-height: 1.25; }
+.dial-percent { color: #fff; font-size: 44rpx; font-weight: 600; line-height: 1.25; }
 .dial-end {
   position: absolute;
   width: 13rpx;
   height: 13rpx;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: #207857;
+  background: #d6f89b;
 }
 
 .answers { padding: 40rpx 0; }
@@ -56,17 +58,18 @@ page, .page { height: 100%; }
   position: relative;
   width: min(64rpx, 44px);
   height: min(64rpx, 44px);
-  border-radius: 50%;
+  border-radius: min(12rpx, 8px);
   font-size: clamp(14px, 28rpx, 18px);
   font-weight: 500;
   color: #325649;
 }
+.answer-correct { background: #e4f5eb; color: #175d44; }
 .answer-unanswered { border: 1px dashed #879a92; color: #53665e; }
 .answer-wrong { background: #fce9e2; color: #a73d2a; font-weight: 600; }
 .answer-wrong::after {
   content: '';
   position: absolute;
-  bottom: 8rpx;
+  bottom: 6rpx;
   width: 16rpx;
   height: 3rpx;
   background: currentColor;
@@ -175,7 +178,7 @@ page, .page { height: 100%; }
 .result-actions {
   display: flex;
   gap: 16rpx;
-  padding: 16rpx 40rpx;
+  padding: 16rpx 32rpx;
   max-width: 600px;
   margin: 0 auto;
 }
@@ -197,7 +200,7 @@ page, .page { height: 100%; }
 }
 
 .secondary-action { color: #165c48; background: #ebf5ef; }
-.result-actions .secondary-action { flex: 2; background: transparent; }
+.result-actions .secondary-action { flex: 2; }
 .result-actions .primary-action { flex: 3; }
 .continue-action { background: #fff; border-top: 1rpx solid #e2eae5; border-radius: 0; }
 
