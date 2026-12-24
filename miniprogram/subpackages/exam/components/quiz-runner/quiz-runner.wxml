@@ -90,13 +90,11 @@
       <view class="runner-back-btn" wx:if="{{showBackButton}}" bindtap="requestExit" hover-class="runner-control-pressed" aria-role="button" aria-label="{{mode === 'exam' ? '退出考试' : '退出刷题'}}">
         <text class="runner-back-symbol line-icon icon-chevron-left" aria-hidden="true"></text>
       </view>
-    </view>
-    <view class="runner-sheet-trigger" wx:if="{{mode === 'exam'}}" bindtap="toggleSheet" hover-class="runner-control-pressed" aria-role="button" aria-label="打开答题卡，已作答 {{answeredCount || 0}} / {{totalCount || 0}} 题">
-      <image class="runner-sheet-trigger-icon" src="/assets/icons/practice/notebook-tabs.svg" mode="aspectFit" aria-hidden="true" />
+      <text wx:if="{{mode === 'exam'}}" class="runner-subject">{{subjectName || title}}</text>
     </view>
   </view>
-  <view class="runner-hero-meta">
-    <text class="runner-subject">{{subjectName || title || '练习'}}</text>
+  <view class="runner-hero-meta" wx:if="{{mode !== 'exam' || showMarkButton}}">
+    <text wx:if="{{mode !== 'exam'}}" class="runner-subject">{{subjectName || title || '练习'}}</text>
     <view wx:if="{{showMarkButton}}" class="runner-mark-btn {{markedForReview ? 'runner-marked' : ''}}" bindtap="toggleMark" hover-class="runner-control-pressed">
       <text>{{markedForReview ? '已标记' : '待检查'}}</text>
     </view>
@@ -108,10 +106,11 @@
       <text class="runner-number-total">{{totalCount < 10 ? '0' : ''}}{{totalCount || 0}}</text>
     </view>
     <view class="runner-number-actions">
-      <view class="runner-sheet-trigger" wx:if="{{mode === 'practice' || mode === 'review'}}" bindtap="toggleSheet" hover-class="runner-control-pressed" aria-role="button" aria-label="打开答题卡，已作答 {{answeredCount || 0}} / {{totalCount || 0}} 题">
+      <view class="runner-sheet-trigger" bindtap="toggleSheet" hover-class="runner-control-pressed" aria-role="button" aria-label="打开答题卡，已作答 {{answeredCount || 0}} / {{totalCount || 0}} 题">
         <image class="runner-sheet-trigger-icon" src="/assets/icons/practice/notebook-tabs.svg" mode="aspectFit" aria-hidden="true" />
+        <text wx:if="{{mode === 'exam'}}">答题卡</text>
       </view>
-      <view class="runner-timer-pill" aria-label="{{mode === 'exam' ? '剩余时间' : '已用时'}} {{elapsedText}}">
+      <view class="runner-timer-pill" aria-label="{{mode === 'exam' ? elapsedText : '已用时 ' + elapsedText}}">
         <image class="runner-timer-icon" src="/assets/icons/practice/clock.svg" mode="aspectFit" aria-hidden="true"></image>
         <text class="runner-timer">{{elapsedText}}</text>
       </view>
@@ -173,6 +172,7 @@
 <text class="runner-q-badge runner-q-badge-smart" wx:if="{{_displayQuestion.recommend_reason}}">智能推荐</text>
 </view>
 <text class="runner-compact-counter" wx:if="{{compactReviewMode && mode !== 'wrong-detail'}}">{{currentIndex + 1}} / {{totalCount || 0}}</text>
+<text wx:if="{{mode === 'exam'}}" class="runner-completion">已答 {{answeredCount || 0}} / {{totalCount || 0}}</text>
 <view
           class="runner-master-btn"
           wx:if="{{showMasterButton && !readonly}}"
@@ -303,6 +303,9 @@
           class="runner-option-item {{item._selected ? 'runner-selected' : ''}} {{readonly && item._isBoth ? 'runner-both' : ''}} {{readonly && item._isCorrect && !item._isBoth ? 'runner-correct' : ''}} {{readonly && item._isUserAnswer && !item._isBoth ? 'runner-user-answer' : ''}}"
           hover-class="{{readonly ? '' : 'runner-option-pressed'}}"
           catchtap="{{readonly ? 'noop' : 'selectOption'}}"
+          aria-role="button"
+          aria-pressed="{{item._selected}}"
+          aria-disabled="{{readonly}}"
           data-option="{{item.key}}"
           data-swipe-block="{{swipeThroughOptions ? '0' : '1'}}"
         >
@@ -313,7 +316,7 @@
 <text wx:elif="{{readonly && item._isUserAnswer && !item._isCorrect}}" class="runner-check-mark line-icon icon-exclamation" data-swipe-block="{{swipeThroughOptions ? '0' : '1'}}"></text>
 </view>
 <view class="runner-option-body" data-swipe-block="{{swipeThroughOptions ? '0' : '1'}}">
-<text class="runner-option-key" data-swipe-block="{{swipeThroughOptions ? '0' : '1'}}">{{item.key}}.</text>
+<text class="runner-option-key" data-swipe-block="{{swipeThroughOptions ? '0' : '1'}}">{{item.key}}{{mode === 'exam' ? '' : '.'}}</text>
 <block wx:if="{{item._segments && item._segments.length > 0}}">
 <image
                 fade-in="{{false}}"
@@ -348,7 +351,7 @@
 <text class="runner-sheet-title">答题进度</text>
 <text class="runner-sheet-subtitle">已完成 {{answeredCount || 0}} / {{totalCount || 0}}</text>
 </view>
-<view class="runner-sheet-close" hover-class="runner-sheet-close-pressed" bindtap="closeSheet">×</view>
+<view class="runner-sheet-close" hover-class="runner-sheet-close-pressed" bindtap="closeSheet" aria-role="button" aria-label="关闭答题卡">×</view>
 </view>
 <view class="runner-sheet-legend">
 <view class="runner-legend-item"><view class="runner-legend-dot current"></view><text>当前题</text></view>
@@ -367,6 +370,8 @@
           hover-start-time="20"
           hover-stay-time="80"
           data-index="{{index}}"
+          aria-role="button"
+          aria-label="第 {{index + 1}} 题，{{item._answered ? '已作答' : '未作答'}}"
           bindtap="goQuestion"
         >{{index + 1}}</view>
 </view>

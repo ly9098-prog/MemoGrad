@@ -274,6 +274,22 @@ test('result and accepted wrong-detail share compiled lesson and action template
   vm.runInContext(compiled.stdout, context)
   const flatten = node => node && typeof node === 'object' ? [node, ...(node.children || []).flatMap(flatten)] : []
   const hasClass = (node, name) => String(node.attr && node.attr.class || '').split(/\s+/).includes(name)
+  // A filtered cell must still open its original question in the full teacher picker.
+  const renderResult = context.$gwx(resultFile)
+  for (const [answerFilter, expected] of [['all', [0, 1, 2]], ['wrong', [1]], ['unanswered', [2]]]) {
+    context.fixtureJSON = JSON.stringify({
+      result: { correctCount: 1, wrongCount: 1, unansweredCount: 1 },
+      answerFilter,
+      reviewQuestions: [
+        { position: 1, status: 'correct' },
+        { position: 3, status: 'wrong' },
+        { position: 4, status: 'unanswered' },
+      ],
+    })
+    const nodes = flatten(renderResult(vm.runInContext('JSON.parse(fixtureJSON)', context)))
+    const cells = nodes.filter(node => hasClass(node, 'question-hit'))
+    assert.deepEqual(cells.map(cell => cell.attr['data-index']), expected)
+  }
   const teacher = require('../utils/ai-teacher-408')
   for (const file of [resultFile, wrongFile]) {
     const handler = file === resultFile ? 'select408TeacherAction' : 'run408TeacherAction'

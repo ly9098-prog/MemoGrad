@@ -1,3 +1,4 @@
+const { getNavigationMetrics } = require('../../../utils/navigation')
 const api = require('../../../utils/api')
 const aiTeacher408 = getApp().getAiTeacher()
 const { presentTeacherResult } = aiTeacher408
@@ -23,6 +24,7 @@ Page({
     teacherActionsExpanded: false,
     teacherLastAction: '',
     reviewQuestions: [],
+    answerFilter: 'all',
     reviewQuestionIndex: 0,
     teacherLoading: false,
     teacherResult: null,
@@ -44,7 +46,7 @@ Page({
     // onLoad 只做首屏必需的轻量初始化：导航栏测量结果和 attemptId
     // 合并为一次 setData，避免连续两次数据同步；网络请求延后到首屏提交后再启动。
     const attemptId = Number(options && options.attempt_id)
-    const navigation = this.getNavigationMetrics()
+    const navigation = { navTotalHeightPx: getNavigationMetrics().navHeight }
     if (!attemptId) {
       this.setData({
         ...navigation,
@@ -67,22 +69,6 @@ Page({
     this._pageAlive = false
     this._loadSeq += 1
     this._loadPromise = null
-  },
-
-  getNavigationMetrics() {
-    let statusBarHeight = 20
-    let navBarHeight = 44
-    try {
-      const info = wx.getWindowInfo ? wx.getWindowInfo() : {}
-      statusBarHeight = Math.max(0, Number(info.statusBarHeight) || 20)
-      const menu = wx.getMenuButtonBoundingClientRect && wx.getMenuButtonBoundingClientRect()
-      if (menu && Number(menu.height) > 0 && Number(menu.top) >= statusBarHeight) {
-        navBarHeight = Math.max(40, Number(menu.height) + 2 * (Number(menu.top) - statusBarHeight))
-      }
-    } catch (_) {}
-    return {
-      navTotalHeightPx: Math.round(statusBarHeight + navBarHeight),
-    }
   },
 
   deferInitialLoad() {
@@ -211,6 +197,12 @@ Page({
   },
 
   handleBack() {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : []
+    const previous = pages[pages.length - 2]
+    if (previous && previous.route === 'subpackages/exam/history/index') {
+      wx.navigateBack({ delta: 1, fail: () => this._returnToPaperList() })
+      return
+    }
     this._returnToPaperList()
   },
 
@@ -221,6 +213,10 @@ Page({
   open408Teacher() {
     if (this.data.attemptId && this._firstQuestionId) this.setData({ teacherSheetVisible: true })
     else wx.showToast({ title: '本次暂无可复盘题目', icon: 'none' })
+  },
+
+  filterAnswers(e) {
+    this.setData({ answerFilter: e.currentTarget.dataset.filter })
   },
 
   openQuestion(e) {

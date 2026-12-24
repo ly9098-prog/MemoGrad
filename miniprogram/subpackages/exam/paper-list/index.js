@@ -1,7 +1,7 @@
 const api = require('../../../utils/api')
 const examAttemptCache = require('../utils/exam-attempt-cache')
-const { matchesPaper, paperRenderSignature } = require('../utils/paper-search')
-const { buildPapers } = require('../utils/paper-list-mapper')
+const { selectPapers, paperRenderSignature } = require('../utils/paper-search')
+const { buildPapers, startDialog } = require('../utils/paper-list-mapper')
 const { createPaperListLoadController } = require('../utils/paper-list-load-controller')
 const { createPaperCancelResumeController } = require('../utils/paper-cancel-resume-controller')
 
@@ -13,6 +13,13 @@ Page({
     errorText: '',
     papers: [],
     visiblePapers: [],
+    filter: 'all',
+    filters: [
+      { id: 'all', label: '全部' },
+      { id: 'past', label: '真题' },
+      { id: 'mock', label: '模拟' },
+      { id: 'done', label: '已做' },
+    ],
     searchInput: '',
     activeQuery: '',
     searchFocused: false,
@@ -76,7 +83,6 @@ Page({
   _commitPapers(papers, options = {}) {
     const query = String(this.data.searchInput || '').trim()
     const nextSignature = paperRenderSignature(papers)
-    const visiblePapers = papers.filter((item) => matchesPaper(item, query))
 
     if (options.silent && nextSignature === this._paperRenderSignature) {
       return
@@ -85,7 +91,7 @@ Page({
     this._paperRenderSignature = nextSignature
     this.setData({
       papers,
-      visiblePapers,
+      visiblePapers: selectPapers(papers, query, this.data.filter),
       activeQuery: query,
       loading: false,
       errorText: '',
@@ -98,10 +104,15 @@ Page({
     this._searchTimer = null
   },
 
-  _applySearch(query) {
+  _applySearch(query, filter = this.data.filter) {
     const value = String(query == null ? this.data.searchInput : query).trim()
-    const visiblePapers = this.data.papers.filter((item) => matchesPaper(item, value))
-    this.setData({ activeQuery: value, visiblePapers })
+    const visiblePapers = selectPapers(this.data.papers, value, filter)
+    this.setData({ activeQuery: value, filter, visiblePapers })
+  },
+
+  selectFilter(e) {
+    this._clearSearchTimer()
+    this._applySearch(this.data.searchInput, e.currentTarget.dataset.filter)
   },
 
   onSearchInput(e) {
@@ -134,12 +145,12 @@ Page({
     if (this.data.searchFocused) this.setData({ searchFocused: false })
   },
 
-  clearSearch() {
+  clearSearch(e = {}) {
     this._clearSearchTimer()
     this.setData({ searchInput: '' })
-    this._applySearch('')
+    const reset = e.currentTarget && e.currentTarget.dataset.reset
+    this._applySearch('', reset ? 'all' : this.data.filter)
   },
-
 
   retryLoad() {
     this.loadPapers()
@@ -161,21 +172,7 @@ Page({
       return
     }
 
-    const confirmed = await this._showAppDialog({
-      scenario: 'all-done',
-      layout: 'exam-start',
-      iconImage: '/components/app-dialog/assets/exam-start-check.png',
-      title: paper.typeLabel,
-      subtitle: paper.year ? String(paper.year) : '',
-      metaItems: [
-        { icon: 'paper', text: `共 ${paper.question_count} 题` },
-        { icon: 'score', text: `${paper.scoreText} 分` },
-        { icon: 'time', text: paper.durationMinutes ? `限时 ${paper.durationMinutes} 分钟` : '不限时' },
-      ],
-      confirmText: '开始作答',
-      cancelText: '稍后再做',
-      hideEyebrow: true,
-    })
+    const confirmed = await this._showAppDialog(startDialog(paper))
     if (!confirmed) return
 
     this.setData({ startingId: id })

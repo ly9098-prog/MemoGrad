@@ -1,7 +1,7 @@
 {
   "navigationStyle": "custom",
-  "navigationBarTitleText": "考试历史",
-  "backgroundColor": "#F8FCFA",
+  "navigationBarTitleText": "考试记录",
+  "backgroundColor": "#EDF8F4",
   "backgroundTextStyle": "dark",
   "enablePullDownRefresh": true,
   "onReachBottomDistance": 220,

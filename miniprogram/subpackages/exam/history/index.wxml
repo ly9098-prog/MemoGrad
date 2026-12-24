@@ -1,121 +1,73 @@
 <view class="page">
-  <premium-nav title="考试历史" variant="light" bind:back="goBack" />
-
-  <view class="history-shell {{!loading || rows.length ? 'route-enter-page' : ''}}">
-    <view class="overview-card" wx:if="{{rows.length}}">
-      <view class="overview-icon" aria-hidden="true">
-        <view class="bar bar-1"></view>
-        <view class="bar bar-2"></view>
-        <view class="bar bar-3"></view>
-        <view class="bar bar-4"></view>
-      </view>
-
-      <view class="overview-body">
-        <view class="overview-count">
-          <text>累计完成</text>
-          <text class="overview-highlight">{{summary.completedCount}}</text>
-          <text>套试卷</text>
-        </view>
-        <view class="overview-stats">
-          <view class="overview-stat">
-            <text class="overview-label">平均分</text>
-            <view class="overview-value-row">
-              <text class="overview-value">{{summary.averageScoreText}}</text>
-              <text class="overview-denominator">/ {{summary.averageTotalScoreText}}</text>
-            </view>
+  <premium-nav title="考试记录" variant="forest" bind:back="goBack" />
+  <view class="exam-body {{!loading || rows.length ? 'route-enter-page' : ''}}">
+    <view wx:if="{{loading && !rows.length}}" aria-label="正在加载考试记录">
+      <view wx:for="{{[1, 2, 3, 4]}}" wx:key="*this" class="exam-skeleton"></view>
+    </view>
+    <view wx:elif="{{errorText && !rows.length}}" class="study-state">
+      <text class="study-title">记录加载失败</text>
+      <text class="study-caption">{{errorText}}</text>
+      <button class="exam-action" bindtap="retryLoad">重新加载</button>
+    </view>
+    <view wx:elif="{{!rows.length}}" class="study-state">
+      <image class="exam-empty" src="./assets/empty-history.png" mode="widthFix" aria-hidden="true" />
+      <text class="study-title">还没有考试记录</text>
+      <text class="study-caption">交卷后，可以在这里查看成绩和答题详情。</text>
+      <button class="exam-action" bindtap="goBack">返回选卷</button>
+    </view>
+    <block wx:else>
+      <view class="exam-cover">
+        <view class="stats">
+          <view class="stat">
+            <text>累计完成</text>
+            <view class="stat-value">{{summary.completedCount}}<text class="stat-unit">次</text></view>
           </view>
-          <view class="overview-divider"></view>
-          <view class="overview-stat overview-stat-accuracy">
-            <text class="overview-label">平均正确率</text>
-            <text class="overview-value">{{summary.averageAccuracyText}}</text>
+          <view class="stat">
+            <text>平均分</text>
+            <view class="stat-value">{{summary.averageScoreText}}<text class="stat-unit">/ {{summary.averageTotalScoreText}}</text></view>
           </view>
-        </view>
-      </view>
-
-      <text class="overview-trend" aria-hidden="true">↗</text>
-    </view>
-
-    <view class="state-card loading-state" wx:if="{{loading && !rows.length}}">
-      <view class="loading-dot"></view>
-      <text>正在整理考试记录…</text>
-    </view>
-
-    <view class="state-card error-state" wx:elif="{{errorText && !rows.length}}" bindtap="retryLoad">
-      <text class="state-title">记录加载失败</text>
-      <text class="state-copy">{{errorText}}</text>
-      <text class="state-action">点击重新加载</text>
-    </view>
-
-    <view class="empty-state" wx:elif="{{!loading && rows.length === 0}}">
-      <image
-        class="empty-illustration"
-        src="./assets/empty-history.png"
-        mode="widthFix"
-        lazy-load="false"
-        aria-role="img"
-        aria-label="暂无考试记录"
-      />
-      <text class="empty-title">还没有考试记录</text>
-      <view class="empty-copy">
-        <text>完成一套选择题试卷后，</text>
-        <text>这里会留下你的学习轨迹。</text>
-      </view>
-    </view>
-
-    <view class="timeline" wx:else>
-      <view
-        class="history-entry"
-        wx:for="{{rows}}"
-        wx:key="attempt_id"
-      >
-        <view class="timeline-meta">
-          <view class="timeline-line" wx:if="{{index !== rows.length - 1 || hasMore}}"></view>
-          <view class="timeline-dot"></view>
-          <view class="timeline-date-copy">
-            <text class="timeline-date">{{item.dateMonthDay}}</text>
-            <text class="timeline-year">{{item.dateYear}}</text>
-            <text class="timeline-time">{{item.submittedTimeText}}</text>
+          <view class="stat">
+            <text>平均正确率</text>
+            <view class="stat-value">{{summary.averageAccuracyText}}</view>
           </view>
         </view>
-
-        <view
-          class="record-card"
-          data-id="{{item.attempt_id}}"
-          bindtap="openResult"
-          hover-class="record-card-pressed"
-          hover-start-time="20"
-          hover-stay-time="70"
-          aria-role="button"
-          aria-label="查看 {{item.paperDisplayTitle}} 考试复盘"
-        >
-          <view class="record-title-row">
-            <text class="record-title">{{item.paperDisplayTitle}}</text>
-            <text class="record-arrow">›</text>
-          </view>
-
-          <view class="record-metrics">
-            <view class="record-metric">
-              <text class="record-label">总分</text>
-              <view class="record-score-row">
-                <text class="record-value">{{item.scoreText}}</text>
-                <text class="record-total">/ {{item.totalScoreText}}</text>
+        <view wx:if="{{recent.length > 1}}" class="trend">
+          <text class="trend-title">最近 {{recent.length}} 次正确率</text>
+          <view class="chart">
+            <view wx:for="{{recent}}" wx:key="attempt_id" class="column {{index === recent.length - 1 ? 'latest' : ''}}"
+              bindtap="openResult" data-id="{{item.attempt_id}}" hover-class="exam-pressed" aria-role="button"
+              aria-label="{{item.paperDisplayTitle}}，{{item.dateMonthDay}} {{item.submittedTimeText}}，正确率 {{item.accuracyText}}，查看成绩">
+              <view class="plot">
+                <view class="bar" style="height: {{item.accuracyText}};">
+                  <text class="bar-label">{{item.accuracyText}}</text>
+                </view>
               </view>
-            </view>
-            <view class="record-metric record-metric-accuracy">
-              <text class="record-label">正确率</text>
-              <text class="record-value">{{item.accuracyText}}</text>
+              <text>{{item.dateMonthDay}}</text>
             </view>
           </view>
         </view>
       </view>
-    </view>
 
-    <view class="load-more" wx:if="{{loadingMore}}">
-      <view class="loading-dot small"></view>
-      <text>继续加载…</text>
-    </view>
-
+      <view class="study-heading">
+        <text class="study-title">作答明细</text>
+        <text class="study-caption">共 {{total}} 次</text>
+      </view>
+      <view class="exam-panel">
+        <view wx:for="{{rows}}" wx:key="attempt_id" class="record" bindtap="openResult" data-id="{{item.attempt_id}}"
+          hover-class="exam-row-pressed" aria-role="button" aria-label="{{item.paperDisplayTitle}}，得分 {{item.scoreText}}，正确率 {{item.accuracyText}}，查看成绩">
+          <view class="record-copy">
+            <text class="record-title">{{item.paperDisplayTitle}}</text>
+            <text class="study-caption">{{item.dateYear}}-{{item.dateMonthDay}}　{{item.submittedTimeText}}</text>
+          </view>
+          <view class="record-score">
+            <view><text class="points">{{item.scoreText}}</text> / {{item.totalScoreText}}</view>
+            <text class="study-caption">正确率 {{item.accuracyText}}</text>
+          </view>
+          <image class="exam-arrow" src="/assets/icons/result-report/chevron-right.svg" aria-hidden="true" />
+        </view>
+      </view>
+      <view class="more study-caption" wx:if="{{loadingMore}}">正在加载…</view>
+      <view class="more" wx:elif="{{errorText}}" aria-role="button" bindtap="retryLoad">{{errorText}}，点击重试</view>
+    </block>
   </view>
-
-  <view class="safe-bottom"></view>
 </view>
