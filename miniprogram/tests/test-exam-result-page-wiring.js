@@ -217,6 +217,8 @@ test('answer grid keeps paper positions and opens the corresponding wrong detail
   assert.equal(h.page.data.teacherSheetVisible, true)
   assert.equal(h.page.data.reviewQuestionIndex, 1)
   assert.equal(h.page._firstQuestionId, 104)
+  h.page.close408Teacher()
+  assert.equal(h.page.data.lastViewedPosition, 4)
   assert.equal(h.getTeacherLoads(), 0)
 })
 
@@ -280,6 +282,7 @@ test('result and accepted wrong-detail share compiled lesson and action template
     context.fixtureJSON = JSON.stringify({
       result: { correctCount: 1, wrongCount: 1, unansweredCount: 1 },
       answerFilter,
+      lastViewedPosition: 3,
       reviewQuestions: [
         { position: 1, status: 'correct' },
         { position: 3, status: 'wrong' },
@@ -289,6 +292,8 @@ test('result and accepted wrong-detail share compiled lesson and action template
     const nodes = flatten(renderResult(vm.runInContext('JSON.parse(fixtureJSON)', context)))
     const cells = nodes.filter(node => hasClass(node, 'question-hit'))
     assert.deepEqual(cells.map(cell => cell.attr['data-index']), expected)
+    const marked = nodes.filter(node => hasClass(node, 'last-viewed'))
+    assert.equal(marked.length, expected.includes(1) ? 1 : 0)
   }
   const teacher = require('../utils/ai-teacher-408')
   for (const file of [resultFile, wrongFile]) {

@@ -28,7 +28,7 @@
                 <text>正确率 {{result.accuracyPct}}%</text>
               </view>
             </view>
-            <view class="dial-ring" style="background-image:conic-gradient(#d6f89b {{result.scoreRatePct}}%, #47826e 0);">
+            <view class="dial-ring" style="background-image:conic-gradient(var(--cover-accent) {{result.scoreRatePct}}%, #b7dfc8 0);">
               <view wx:if="{{result.showScoreRingCaps}}" class="dial-end" style="{{result.scoreRingEndStyle}}"></view>
               <view class="dial-center">
                 <text class="dial-percent">{{result.scoreRatePct}}%</text>
@@ -41,27 +41,27 @@
         <view class="answers">
           <view class="study-heading">
             <text class="study-title">答题卡</text>
-            <text wx:if="{{reviewQuestions.length}}" class="study-caption">点击题号复盘</text>
+            <text wx:if="{{reviewQuestions.length}}" class="study-caption">{{lastViewedPosition ? '上次查看第 ' + lastViewedPosition + ' 题' : '点击题号复盘'}}</text>
           </view>
           <view class="exam-tabs">
             <view wx:if="{{reviewQuestions.length}}" class="exam-tab {{answerFilter === 'all' ? 'active' : ''}}"
-              data-filter="all" bindtap="filterAnswers" aria-role="button" aria-pressed="{{answerFilter === 'all'}}">全部</view>
+              data-filter="all" bindtap="filterAnswers" hover-class="exam-pressed" hover-stay-time="80" aria-role="button" aria-pressed="{{answerFilter === 'all'}}">全部</view>
             <button class="exam-tab {{answerFilter === 'correct' ? 'active' : ''}}"
               disabled="{{!result.correctCount || !reviewQuestions.length}}" aria-pressed="{{answerFilter === 'correct'}}"
-              data-filter="correct" bindtap="filterAnswers">答对 {{result.correctCount}}</button>
+              data-filter="correct" bindtap="filterAnswers" hover-class="exam-pressed" hover-stay-time="80">答对 {{result.correctCount}}</button>
             <button class="exam-tab wrong-filter {{answerFilter === 'wrong' ? 'active' : ''}}"
               disabled="{{!result.wrongCount || !reviewQuestions.length}}" aria-pressed="{{answerFilter === 'wrong'}}"
-              data-filter="wrong" bindtap="filterAnswers">答错 {{result.wrongCount}}</button>
+              data-filter="wrong" bindtap="filterAnswers" hover-class="exam-pressed" hover-stay-time="80">答错 {{result.wrongCount}}</button>
             <button class="exam-tab {{answerFilter === 'unanswered' ? 'active' : ''}}"
               disabled="{{!result.unansweredCount || !reviewQuestions.length}}" aria-pressed="{{answerFilter === 'unanswered'}}"
-              data-filter="unanswered" bindtap="filterAnswers">未答 {{result.unansweredCount}}</button>
+              data-filter="unanswered" bindtap="filterAnswers" hover-class="exam-pressed" hover-stay-time="80">未答 {{result.unansweredCount}}</button>
           </view>
           <view wx:if="{{reviewQuestions.length}}" class="answer-grid">
             <block wx:for="{{reviewQuestions}}" wx:key="position">
               <view wx:if="{{answerFilter === 'all' || item.status === answerFilter}}" class="question-hit"
-                data-index="{{index}}" bindtap="openQuestion" hover-class="study-pressed" aria-role="button"
+                data-index="{{index}}" bindtap="openQuestion" hover-class="question-pressed" hover-start-time="25" hover-stay-time="100" aria-role="button"
                 aria-label="{{item.title}}，{{item.wrongId ? '查看错题' : 'AI 复盘'}}">
-                <view class="answer-cell answer-{{item.status}}">{{item.position}}</view>
+                <view class="answer-cell answer-{{item.status}} {{lastViewedPosition === item.position ? 'last-viewed' : ''}}">{{item.position}}</view>
               </view>
             </block>
           </view>

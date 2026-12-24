@@ -10,6 +10,7 @@ Page({
     errorText: '',
     rows: [],
     recent: [],
+    lastViewedId: 0,
     total: 0,
     hasMore: false,
     summary: normalizeSummary(),
@@ -20,8 +21,8 @@ Page({
   },
 
   onShow() {
-    if (this._returningFromResult) {
-      this._returningFromResult = false
+    if (this._navigatingAttemptId) {
+      this._navigatingAttemptId = null
       return
     }
     if (this._loadedOnce && !this._historyLoading) {
@@ -118,11 +119,10 @@ Page({
     this._navigatingAttemptId = id
     wx.navigateTo({
       url: `/subpackages/exam/result/index?attempt_id=${id}`,
-      success: () => { this._returningFromResult = true },
-      complete: () => {
-        setTimeout(() => {
-          if (this._navigatingAttemptId === id) this._navigatingAttemptId = null
-        }, 240)
+      success: () => this.setData({ lastViewedId: id }),
+      fail: () => {
+        this._navigatingAttemptId = null
+        wx.showToast({ title: '成绩打开失败，请重试', icon: 'none' })
       },
     })
   },

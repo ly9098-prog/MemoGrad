@@ -5,12 +5,12 @@
 page, .page { height: 100%; }
 .page-scroll { position: absolute; left: 0; right: 0; }
 .has-actions { padding-bottom: calc(172rpx + env(safe-area-inset-bottom)); }
-.summary-title { font-size: clamp(15px, 30rpx, 20px); color: #e4f6ed; }
-.summary-reading { color: #b8dacd; }
-.summary-value { color: #fff; }
+.summary-title { font-size: clamp(15px, 30rpx, 20px); color: inherit; }
+.summary-reading { color: var(--cover-secondary); }
+.summary-value { color: #23332c; }
 .summary-main { display: flex; align-items: center; justify-content: space-between; gap: 24rpx; }
 .summary-copy { flex: 1; min-width: 0; }
-.summary-note { display: flex; flex-wrap: wrap; gap: 4rpx 20rpx; color: #d2eadd; }
+.summary-note { display: flex; flex-wrap: wrap; gap: 4rpx 20rpx; color: var(--cover-secondary); }
 .dial-ring, .dial-center {
   display: flex;
   align-items: center;
@@ -22,24 +22,24 @@ page, .page { height: 100%; }
   position: relative;
   width: 176rpx;
   height: 176rpx;
-  background: #47826e;
+  background: #b7dfc8;
 }
 .dial-center {
   flex-direction: column;
   width: 85.2%;
   height: 85.2%;
-  background: #155540;
-  color: #c7e6d9;
+  background: var(--cover-paper);
+  color: var(--cover-secondary);
   font-size: clamp(12px, 24rpx, 15px);
 }
-.dial-percent { color: #fff; font-size: 44rpx; font-weight: 600; line-height: 1.25; }
+.dial-percent { color: var(--cover-accent); font-size: 44rpx; font-weight: 600; line-height: 1.25; }
 .dial-end {
   position: absolute;
   width: 13rpx;
   height: 13rpx;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: #d6f89b;
+  background: var(--cover-accent);
 }
 
 .answers { padding: 40rpx 0; }
@@ -62,6 +62,11 @@ page, .page { height: 100%; }
   font-size: clamp(14px, 28rpx, 18px);
   font-weight: 500;
   color: #325649;
+}
+.question-pressed .answer-cell, .answer-cell.last-viewed { box-shadow: inset 0 0 0 2px currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  .answer-cell { transition: transform 140ms ease-out; }
+  .question-pressed .answer-cell { transform: scale(.9); }
 }
 .answer-correct { background: #e4f5eb; color: #175d44; }
 .answer-unanswered { border: 1px dashed #879a92; color: #53665e; }
@@ -195,11 +200,11 @@ page, .page { height: 100%; }
   line-height: 1.4;
   font-size: 28rpx;
   font-weight: 600;
-  background: #165c48;
+  background: #128451;
   color: #fff;
 }
 
-.secondary-action { color: #165c48; background: #ebf5ef; }
+.secondary-action { color: #107849; background: #ebf5ef; }
 .result-actions .secondary-action { flex: 2; }
 .result-actions .primary-action { flex: 3; }
 .continue-action { background: #fff; border-top: 1rpx solid #e2eae5; border-radius: 0; }
