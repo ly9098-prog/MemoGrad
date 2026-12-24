@@ -46,19 +46,6 @@
   opacity: 1;
 }
 
-.sc-top-accent {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 8rpx;
-  background: linear-gradient(90deg, #173524 0%, #AEEF00 72%, #D7FF68 100%);
-}
-
-.sc-card.scenario-unanswered .sc-top-accent {
-  background: linear-gradient(90deg, #173524 0%, #D28A1C 70%, #F0B84B 100%);
-}
-
 .sc-icon-circle {
   width: 82rpx;
   height: 82rpx;
@@ -75,13 +62,9 @@
   box-shadow: 0 0 0 12rpx rgba(210,138,28,0.12), 0 12rpx 28rpx rgba(107,71,20,0.18);
 }
 
-.sc-icon-line {
-  width: 34rpx;
-  height: 34rpx;
-  color: #AEEF00;
-}
+.sc-icon-image { width: 38rpx; height: 38rpx; filter: brightness(0) invert(1); }
+.sc-theme-mint .sc-icon-image { filter: none; }
 
-.scenario-unanswered .sc-icon-line { color: #FFD27B; }
 
 .sc-eyebrow {
   margin-top: 28rpx;
@@ -195,13 +178,11 @@
 
 
 /* Generic destructive/information variants */
-.sc-card.scenario-danger .sc-top-accent { background: linear-gradient(90deg, #7E2F28 0%, #D9685B 72%, #F0A092 100%); }
 .scenario-danger .sc-icon-circle { background: #6D2B25; box-shadow: 0 0 0 12rpx rgba(217,104,91,.12), 0 12rpx 28rpx rgba(109,43,37,.18); }
 .scenario-danger .sc-icon-line { color: #FFD3CC; }
 .scenario-danger .sc-eyebrow { color: #B24F43; }
 .scenario-danger .sc-btn-confirm { color: #FFFFFF; background: #C95D52; box-shadow: 0 12rpx 26rpx rgba(201,93,82,.20); }
 .scenario-danger .sc-confirm-arrow { background: rgba(255,255,255,.2); color: #FFFFFF; }
-.sc-card.scenario-info .sc-top-accent { background: linear-gradient(90deg, #173524 0%, #6F8B55 72%, #B7E82A 100%); }
 .scenario-info .sc-icon-circle { background: #173524; }
 .scenario-info .sc-icon-line { color: #B7E82A; }
 .scenario-info .sc-btn-confirm { flex: 1; justify-content: center; gap: 14rpx; }
@@ -425,7 +406,6 @@
 
 /* Opt-in mint study result dialogs; unrelated/default callers are unchanged. */
 .sc-theme-mint { background: rgba(35,72,60,.42); }
-.sc-theme-mint .sc-top-accent { background: linear-gradient(90deg,#3A6F5B,#7ED8B5); }
 .sc-theme-mint .sc-icon-circle { background: #EAF9F4; box-shadow: 0 0 0 12rpx rgba(126,216,181,.12); }
 .sc-theme-mint .sc-icon-line { color: #3A6F5B; }
 .sc-theme-mint .sc-title { color: #23483C; }

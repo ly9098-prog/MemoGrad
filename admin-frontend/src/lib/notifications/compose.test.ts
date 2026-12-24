@@ -18,6 +18,16 @@ import {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 describe("notification compose payload", () => {
+  it("includes mail only when selected and invalidates preview when toggled", () => {
+    const station = buildComposePayload("标题", "正文", "all", []);
+    const email = buildComposePayload("标题", "正文", "all", [], true);
+    expect(station.send_email).toBeUndefined();
+    expect(email.send_email).toBe(true);
+    const attempt = createSendAttempt(email, 5, undefined, 2);
+    expect(attempt.emailRecipientCount).toBe(2);
+    expect(isAttemptCurrent(attempt, station)).toBe(false);
+    expect(buildSendPayload(attempt, email).send_email).toBe(true);
+  });
   it("counts and limits by Unicode code points to match backend length checks", () => {
     const value = "😀".repeat(81);
     expect(codePointLength(value)).toBe(81);

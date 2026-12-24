@@ -18,6 +18,9 @@ export type AdminNotification = {
   sent_at: string;
   recipient_count: number;
   created_by: number;
+  send_email?: boolean;
+  email_recipient_count?: number;
+  email_delivery?: Record<string, number>;
 };
 
 export type NotificationRecipient = {
@@ -33,6 +36,7 @@ export type NotificationComposePayload = {
   body: string;
   audience: NotificationAudience;
   recipient_ids: number[];
+  send_email?: boolean;
 };
 
 export type NotificationCreatePayload = NotificationComposePayload & {

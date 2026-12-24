@@ -8,11 +8,13 @@ const {
 } = require('./utils/growth-page-controller')
 const { guestLoginGuideMethods } = require('./utils/guest-login-guide')
 const { getExamCountdownSnapshot, examCountdownMethods } = require('./utils/exam-countdown-controller')
+const { notificationBellMethods } = require('./utils/notifications-controller')
 Page({
   ...growthPageMethods,
   ...examCountdownMethods,
   ...guestLoginGuideMethods,
   ...profileSheetMethods,
+  ...notificationBellMethods,
   _growthApi: null,
   data: {
     guestMode: true,
@@ -30,10 +32,14 @@ Page({
     greeting: '',
     dateStr: '',
 
-    navHeight: 88,
+    navHeight: 112,
     statusBarHeight: 20,
     navContentHeight: 44,
     navRightPadding: 116,
+    navBrandFontSize: 18,
+    notificationUnreadCount: 0,
+    notificationBellAnimating: false,
+    showNotificationSheet: false,
 
     _animStreakDays: 0,
     studyLevel: 'Lv1 起步',
@@ -82,6 +88,11 @@ Page({
   _profileNicknameDraftRaw: '',
   _examRoutePending: false,
   _resumeAttempted: false,
+  _notificationSeq: 0,
+  _notificationOwner: '',
+  _notificationBellTimer: null,
+  _notificationNavigating: false,
+  _bellAnimatedShowSeq: 0,
   onLoad() {
     this._alive = true
     this.setData({ guestMode: !auth.isLoggedIn(), showLoginGuide: false })
@@ -93,6 +104,7 @@ Page({
     this._alive = true
     this._visible = true
     this._examRoutePending = false
+    this._notificationNavigating = false
     // chooseAvatar opens native UI and can trigger onShow again.
     // Never setData/sync while the profile sheet is open.
     if (this.data.showProfileSheet) return
@@ -109,6 +121,7 @@ Page({
     await Promise.all([
       this._syncHomeUser(showSeq),
       this.loadGrowthSnapshot(showSeq, { refreshAfterReview }),
+      this._refreshHomeNotifications(showSeq),
     ])
   },
 
@@ -133,6 +146,7 @@ Page({
     if (!this._authed) Object.assign(basePatch, this._guestBasePatch())
     else basePatch.guestMode = false
     this.setData(basePatch)
+    if (!this._authed) this._clearHomeNotifications()
     this._syncLoginGuide()
   },
 
@@ -571,15 +585,24 @@ Page({
     const menuHeight = menu && menu.height ? Number(menu.height) : 32
     const menuLeft = menu && menu.left ? Number(menu.left) : windowWidth - 100
     const verticalGap = Math.max(4, menuTop - statusBarHeight)
-    const navContentHeight = menuHeight + verticalGap * 2
-    const navHeight = statusBarHeight + navContentHeight
-    const navRightPadding = Math.max(102, windowWidth - menuLeft + 8)
+    const navContentHeight = Math.max(44, menuHeight + verticalGap * 2)
+    const navHeight = statusBarHeight + navContentHeight + 48
+    const navRightPadding = Math.max(100, windowWidth - menuLeft + 12)
+    let fontScale = 1
+    try {
+      const info = wx.getAppBaseInfo ? wx.getAppBaseInfo() : {}
+      const fontSize = Number(info.fontSizeSetting)
+      if (Number.isFinite(fontSize) && fontSize > 16) fontScale = fontSize / 16
+    } catch (_) {}
+    const brandTextWidth = windowWidth - navRightPadding - 16 - 36 - 10
+    const navBrandFontSize = Math.max(12, Math.min(18, Math.floor(brandTextWidth / (6.2 * fontScale))))
 
     this.setData({
       statusBarHeight,
       navContentHeight,
       navHeight,
       navRightPadding,
+      navBrandFontSize,
     }, callback)
   },
 
@@ -729,6 +752,7 @@ Page({
   onHide() {
     this._visible = false
     this._clearExamCountdown()
+    this._pauseHomeNotifications()
     this._pauseLoginGuide()
     this._showSeq++
     this._growthSeq++
@@ -742,6 +766,7 @@ Page({
     this._alive = false
     this._visible = false
     this._clearExamCountdown()
+    this._disposeHomeNotifications()
     this._pauseLoginGuide()
     this._showSeq++
     this._growthSeq++

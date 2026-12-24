@@ -2,13 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryObserver, useMutation, useQueryClient, type MutationFunctionContext } from "@tanstack/react-query";
-import { learnerNotificationKeys, useMarkLearnerNotificationRead } from "./hooks";
+import { learnerNotificationKeys, useMarkLearnerNotificationRead, useMarkLearnerNotificationUnread } from "./hooks";
 import type { Notification } from "./types";
 
 const identity = vi.hoisted(() => ({ userId: 123 as number | undefined }));
 vi.mock("@/lib/auth/auth-store", () => ({
-  useAuthStore: (selector: (state: { learnerUser?: { id: number } }) => unknown) =>
-    selector({ learnerUser: identity.userId === undefined ? undefined : { id: identity.userId } }),
+  useAuthStore: Object.assign((selector: (state: { learnerUser?: { id: number } }) => unknown) =>
+    selector({ learnerUser: identity.userId === undefined ? undefined : { id: identity.userId } }), {
+      getState: () => ({ accessMode: "user", learnerUser: identity.userId === undefined ? undefined : { id: identity.userId } }),
+    }),
 }));
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...await importOriginal<typeof import("@tanstack/react-query")>(),
@@ -45,6 +47,30 @@ async function finishRead(keepInList?: boolean) {
 }
 
 describe("inline notification reading cache", () => {
+  it("manual unread updates lists in place and refreshes the account badge", async () => {
+    const key = learnerNotificationKeys.list(123, "all", 1);
+    client.setQueryData(key, { ...page, items: [read] });
+    const unreadKey = learnerNotificationKeys.list(123, "unread", 1);
+    client.setQueryData(unreadKey, { ...page, items: [], total: 0, total_pages: 0 });
+    client.setQueryData(learnerNotificationKeys.unreadCount(123), { unread_count: 0 });
+    function Probe() { useMarkLearnerNotificationUnread(7); return null; }
+    renderToStaticMarkup(createElement(Probe));
+    const onSuccess = vi.mocked(useMutation).mock.calls.at(-1)?.[0].onSuccess;
+    await onSuccess?.(unread, undefined, undefined, {} as MutationFunctionContext);
+    expect(client.getQueryData(key)).toEqual(page);
+    expect(client.getQueryData(unreadKey)).toEqual(page);
+    expect(client.getQueryData(learnerNotificationKeys.detail(123, 7))).toEqual(unread);
+    expect(client.getQueryState(learnerNotificationKeys.unreadCount(123))?.isInvalidated).toBe(true);
+  });
+
+  it("does not repopulate old-account caches from a late unread result", async () => {
+    function Probe() { useMarkLearnerNotificationUnread(7); return null; }
+    renderToStaticMarkup(createElement(Probe));
+    const onSuccess = vi.mocked(useMutation).mock.calls.at(-1)?.[0].onSuccess;
+    identity.userId = 456;
+    await onSuccess?.(unread, undefined, undefined, {} as MutationFunctionContext);
+    expect(client.getQueryCache().getAll()).toHaveLength(0);
+  });
   it("keeps the message in the active unread list while updating its read state", async () => {
     const key = learnerNotificationKeys.list(123, "unread", 1);
     client.setQueryData(key, page);

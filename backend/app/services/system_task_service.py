@@ -119,6 +119,14 @@ def _definitions() -> tuple[ScheduledTaskDefinition, ...]:
 
     return (
         ScheduledTaskDefinition(
+            task_id="notification_email",
+            name="通知邮件发送",
+            description="分批处理通知邮件，安全重试明确失败的请求并记录发送结果。",
+            schedule_label="每 30 秒，单批最多 10 封",
+            interval_seconds=30,
+            enabled=bool(settings.NOTIFICATION_EMAIL_ENABLED),
+        ),
+        ScheduledTaskDefinition(
             task_id="refresh_token_cleanup",
             name="Refresh Token 清理",
             description="删除过期或已撤销超过 24 小时的 refresh token。",
@@ -554,6 +562,11 @@ async def run_registered_periodic_task(task_id: str, label: str | None = None) -
 async def _task_local_prerequisite(task_id: str) -> tuple[bool, str | None]:
     """Check inexpensive task-specific prerequisites without executing work."""
     try:
+        if task_id == "notification_email":
+            from app.services.notification_email_service import email_capability
+
+            capability = email_capability()
+            return capability["enabled"], capability["reason"] or None
         if task_id == "staging_cleanup":
             from app.services.staging_storage import inspect_staging_cleanup_capability
 
@@ -1133,7 +1146,20 @@ async def _run_postgres_backup(source: str) -> TaskRunOutcome:
     )
 
 
+async def _run_notification_email(source: str) -> TaskRunOutcome:
+    from app.core.database import async_session
+    from app.services.notification_email_worker import process_email_batch
+
+    async def work() -> dict[str, int]:
+        return await process_email_batch(async_session)
+
+    return await _run_with_lock(
+        "notification_email", source, "system:notification-email", work
+    )
+
+
 _MANUAL_RUNNERS: dict[str, Callable[[str], Awaitable[TaskRunOutcome]]] = {
+    "notification_email": _run_notification_email,
     "refresh_token_cleanup": _run_refresh_token_cleanup,
     "staging_cleanup": _run_staging_cleanup,
     "audit_log_cleanup": _run_audit_cleanup,

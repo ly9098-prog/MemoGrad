@@ -7,6 +7,8 @@ import { audienceLabel } from "@/lib/notifications/text";
 import { formatChinaDateTime } from "@/lib/time";
 import { NotificationText } from "@/components/learner/notifications/notification-text";
 import { Button } from "@/components/ui/button";
+import type { AdminNotification } from "@/lib/notifications/types";
+import { NotificationEmailStatus } from "./notification-email-status";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 function HistoryDetailLoading() {
@@ -58,14 +60,7 @@ function HistoryDetailMeta({
 function HistoryDetailBody({
   notification,
 }: {
-  notification: {
-    title: string;
-    body: string;
-    audience: "all" | "selected";
-    sent_at: string;
-    recipient_count: number;
-    created_by: number;
-  };
+  notification: AdminNotification;
 }) {
   return (
     <>
@@ -78,6 +73,7 @@ function HistoryDetailBody({
         recipientCount={notification.recipient_count}
         createdBy={notification.created_by}
       />
+      <NotificationEmailStatus notification={notification} />
       <div className="mt-5">
         <NotificationText text={notification.body} className="[overflow-wrap:anywhere]" />
       </div>
@@ -125,7 +121,10 @@ export function NotificationHistoryDetail({
             ) : null}
           </div>
         ) : (
-          <HistoryDetailBody notification={data} />
+          <>
+            <HistoryDetailBody notification={data} />
+            {data.send_email ? <Button className="mt-4" size="sm" variant="secondary" disabled={query.isFetching} onClick={() => void query.refetch()}>刷新邮件状态</Button> : null}
+          </>
         )}
       </DialogContent>
     </Dialog>

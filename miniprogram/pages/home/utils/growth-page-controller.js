@@ -121,7 +121,7 @@ const growthPageMethods = {
   getDateStr() {
     const d = getChinaWallParts(Date.now())
     const week = ['日', '一', '二', '三', '四', '五', '六']
-    return `${d.month}月${d.day}日 · 星期${week[d.weekday]}`
+    return `${d.month}月${d.day}日 · 周${week[d.weekday]}`
   },
   async loadGrowthSnapshot(showSeq = this._showSeq, options = {}) {
     if (!this._alive || !this._visible) return

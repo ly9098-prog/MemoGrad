@@ -15,6 +15,14 @@ TASKS = [
 
 
 @pytest.mark.asyncio
+async def test_notification_email_loop_is_owned_by_standalone_scheduler(scheduler, monkeypatch):
+    monkeypatch.setattr(bootstrap.settings, "NOTIFICATION_EMAIL_ENABLED", True)
+    monkeypatch.setattr(bootstrap, "run_notification_email", lambda: asyncio.sleep(3600))
+    await bootstrap._init_scheduler_dependencies(scheduler.registry)
+    assert "notification-email" in [managed.name for managed in scheduler.registry._tasks]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("cloud", [False, True])
 async def test_complete_scheduler_startup_owns_original_tasks_and_outbox_contract(scheduler, cloud):
     if cloud:

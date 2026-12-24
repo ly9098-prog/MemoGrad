@@ -30,3 +30,10 @@ async def run_export_processor_loop(logger: logging.Logger) -> None:
 
 async def run_export_cleanup() -> None:
     await _run_registered_periodic_task("export_cleanup", "Export cleanup")
+
+
+async def run_notification_email() -> None:
+    from app.core.config import settings
+
+    if settings.NOTIFICATION_EMAIL_ENABLED:
+        await _run_registered_periodic_task("notification_email", "Notification email")

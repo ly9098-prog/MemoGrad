@@ -29,6 +29,20 @@ BARE_TASKS = ["token-cleanup", "staging-cleanup", "export-processor", "export-cl
 
 
 @pytest.mark.asyncio
+async def test_notification_email_loop_is_owned_when_enabled(scheduler_ports, monkeypatch):
+    from app.core.config import settings
+    from app.services import runtime_periodic_tasks
+
+    monkeypatch.setattr(settings, "NOTIFICATION_EMAIL_ENABLED", True)
+    monkeypatch.setattr(runtime_periodic_tasks, "run_notification_email", lambda: asyncio.sleep(3600))
+    state = scheduler_ports
+    await state.operations.start(state.tasks, False, state.logger, state.report)
+    assert state.tasks.notification_email_task is not None
+    assert state.tasks.notification_email_task in state.created
+    assert state.tasks.notification_email_task.get_name() == "notification-email"
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("production", [False, True])
 async def test_scheduler_tasks_are_real_named_owned_and_feed_existing_shutdown(scheduler_ports, production):
     state = scheduler_ports

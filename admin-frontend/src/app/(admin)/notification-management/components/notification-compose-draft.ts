@@ -17,6 +17,8 @@ export type NotificationComposeDraft = {
   title: string;
   body: string;
   audience: NotificationAudience;
+  sendEmail: boolean;
+  setSendEmail: (value: boolean) => void;
   selectedById: Record<number, NotificationRecipient>;
   payload: NotificationComposePayload;
   setTitle: (value: string) => void;
@@ -30,10 +32,11 @@ export function useNotificationComposeDraft(): NotificationComposeDraft {
   const [title, setTitleValue] = useState("");
   const [body, setBodyValue] = useState("");
   const [audience, setAudienceValue] = useState<NotificationAudience>("all");
+  const [sendEmail, setSendEmail] = useState(false);
   const [selectedById, setSelectedById] = useState<Record<number, NotificationRecipient>>({});
   const payload = useMemo(
-    () => buildComposePayload(title, body, audience, Object.keys(selectedById).map(Number)),
-    [audience, body, selectedById, title],
+    () => buildComposePayload(title, body, audience, Object.keys(selectedById).map(Number), sendEmail),
+    [audience, body, selectedById, title, sendEmail],
   );
   const setTitle = useCallback((value: string) => {
     setTitleValue(limitCodePoints(value, NOTIFICATION_TITLE_MAX));
@@ -47,9 +50,11 @@ export function useNotificationComposeDraft(): NotificationComposeDraft {
     setBodyValue("");
     setAudienceValue("all");
     setSelectedById({});
+    setSendEmail(false);
   }, []);
   return {
     title, body, audience, selectedById, payload, setTitle, setBody,
     setAudience, setRecipients: setSelectedById, reset,
+    sendEmail, setSendEmail,
   };
 }

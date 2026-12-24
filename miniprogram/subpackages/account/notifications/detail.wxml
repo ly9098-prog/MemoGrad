@@ -1,0 +1,39 @@
+<view class="notification-detail-page">
+  <view wx:if="{{guestMode}}" class="notification-detail-state">
+    <text class="notification-detail-state-title">登录后查看消息</text>
+    <text class="notification-detail-state-text">消息与账号关联，请先完成微信登录。</text>
+    <button class="notification-detail-primary" bindtap="goLogin" hover-class="notification-detail-control-pressed">微信登录</button>
+  </view>
+
+  <view wx:elif="{{loading}}" class="notification-detail-state" aria-busy="true">
+    <text class="notification-detail-state-text">正在加载消息</text>
+  </view>
+
+  <view wx:elif="{{error}}" class="notification-detail-state">
+    <text class="notification-detail-state-title">消息加载失败</text>
+    <text class="notification-detail-state-text">{{error}}</text>
+    <button class="notification-detail-primary" bindtap="retry" hover-class="notification-detail-control-pressed">重试</button>
+  </view>
+
+  <view wx:elif="{{notFound || !notification}}" class="notification-detail-state">
+    <text class="notification-detail-state-title">消息不存在或已失效</text>
+    <button class="notification-detail-secondary" bindtap="backToList" hover-class="notification-detail-control-pressed">返回消息列表</button>
+  </view>
+
+  <view wx:else class="notification-detail-card">
+    <text class="notification-detail-title">{{notification.title}}</text>
+    <view class="notification-detail-meta">
+      <text>{{sentText}}</text>
+      <text>{{notification.is_read ? '已读' : '未读'}}</text>
+      <text wx:if="{{notification.audience === 'selected'}}" class="notification-detail-audience">定向消息</text>
+    </view>
+    <view class="notification-detail-divider" aria-hidden="true"></view>
+    <view class="notification-detail-body"><block wx:for="{{bodySegments}}" wx:key="key"><text wx:if="{{item.type === 'url'}}" class="notification-detail-url" user-select="true" decode="{{false}}" data-url="{{item.text}}" catchtap="copyUrl" aria-role="link" aria-label="复制链接 {{item.text}}">{{item.text}}</text><text wx:else user-select="true" decode="{{false}}">{{item.text}}</text></block></view>
+    <view wx:if="{{readSubmitting}}" class="notification-detail-status">正在同步已读状态</view>
+    <view wx:elif="{{readError}}" class="notification-detail-status is-error">
+      <text>已读状态同步失败</text>
+      <button class="notification-detail-retry-read" size="mini" bindtap="retryMarkRead" hover-class="notification-detail-control-pressed">重试</button>
+    </view>
+    <button wx:if="{{notification.is_read}}" class="notification-detail-mark-unread" bindtap="markUnread" disabled="{{readSubmitting || unreadSubmitting}}" hover-class="notification-detail-control-pressed">{{unreadSubmitting ? '正在标记…' : '标为未读'}}</button>
+  </view>
+</view>

@@ -13,6 +13,7 @@ import {
   listLearnerNotifications,
   markAllLearnerNotificationsRead,
   markLearnerNotificationRead,
+  markLearnerNotificationUnread,
 } from "./api";
 import {
   getAdminNotification,
@@ -39,6 +40,13 @@ beforeEach(() => {
 });
 
 describe("learner notification API contract", () => {
+  it("marks unread through the learner-only endpoint", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({ id: 7, is_read: false, read_at: null }));
+    const result = await markLearnerNotificationUnread(7);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/notifications/7/unread");
+    expect(fetchMock.mock.calls[0][1]?.method).toBe("POST");
+    expect(result.is_read).toBe(false);
+  });
   it("uses the public /api/v1 base with unread pagination and learner token", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({
       items: [], total: 0, page: 2, page_size: 10, total_pages: 0,

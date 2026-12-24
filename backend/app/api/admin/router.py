@@ -19,6 +19,7 @@ from app.api.v1.admin_learning_analytics import (
     router as admin_learning_analytics_router,
 )
 from app.api.v1.admin_metadata import router as admin_metadata_router
+from app.api.v1.admin_notifications import router as admin_notifications_router
 from app.api.v1.admin_questions import router as admin_questions_router
 from app.api.v1.admin_rbac import router as admin_rbac_router
 from app.api.v1.admin_recommendation import router as admin_recommendation_router
@@ -64,6 +65,7 @@ admin_api_router.include_router(admin_recommendation_router)
 admin_api_router.include_router(admin_redis_router)
 admin_api_router.include_router(admin_formulas_router)
 admin_api_router.include_router(admin_metadata_router)
+admin_api_router.include_router(admin_notifications_router)
 admin_api_router.include_router(admin_vector_config_router)
 
 __all__ = ["admin_api_router"]

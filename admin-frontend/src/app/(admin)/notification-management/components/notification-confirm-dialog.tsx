@@ -4,7 +4,7 @@ import { audienceLabel } from "@/lib/notifications/text";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { NotificationComposeDraft } from "./notification-compose-draft";
 
-function ConfirmationDetails({ draft, count }: { draft: NotificationComposeDraft; count: number }) {
+function ConfirmationDetails({ draft, count, emailCount }: { draft: NotificationComposeDraft; count: number; emailCount: number }) {
   const { payload } = draft;
   return (
     <div className="space-y-4">
@@ -27,6 +27,10 @@ function ConfirmationDetails({ draft, count }: { draft: NotificationComposeDraft
           </ul>
         )}
       </div>
+      {payload.send_email ? <p className="text-sm leading-6 text-muted-foreground">
+        同步邮件：预计 <strong className="text-foreground">{emailCount}</strong> 位已验证邮箱用户。
+        其他用户仅接收站内通知；新注册用户不会补发邮件。
+      </p> : null}
       <div className="max-h-56 overflow-y-auto [overflow-wrap:anywhere]">
         <p className="font-semibold leading-6">{payload.title}</p>
         <p className="mt-2 text-sm leading-6 whitespace-pre-wrap text-muted-foreground">{payload.body}</p>
@@ -62,7 +66,7 @@ export function NotificationConfirmDialog({
       onCancel={onCancel}
       onConfirm={onConfirm}
     >
-      <ConfirmationDetails draft={draft} count={attempt?.recipientCount ?? 0} />
+      <ConfirmationDetails draft={draft} count={attempt?.recipientCount ?? 0} emailCount={attempt?.emailRecipientCount ?? 0} />
       {sendError && (
         <div role="alert" className="mt-3 flex items-start gap-2 rounded-xl bg-destructive-light px-3 py-2.5 text-xs leading-5 text-destructive">
           <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />

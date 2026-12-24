@@ -6,6 +6,7 @@ import { NotificationComposeFields } from "./notification-compose-fields";
 import type { useNotificationComposeFlow } from "./notification-compose-flow";
 import { NotificationConfirmDialog } from "./notification-confirm-dialog";
 import { NotificationPreview } from "./notification-preview";
+import { NotificationEmailOption } from "./notification-email-option";
 
 export function NotificationCompose({ flow }: { flow: ReturnType<typeof useNotificationComposeFlow> }) {
   const { draft } = flow;
@@ -17,6 +18,7 @@ export function NotificationCompose({ flow }: { flow: ReturnType<typeof useNotif
       <div className="grid grid-cols-1 min-[920px]:grid-cols-[minmax(0,1.5fr)_minmax(350px,1fr)] min-[920px]:grid-rows-[1fr_auto]">
         <div className="min-w-0 p-4 pb-0 sm:p-7 sm:pb-0 xl:p-9 xl:pb-0">
           <NotificationComposeFields draft={draft} disabled={busy} />
+          <NotificationEmailOption draft={draft} disabled={busy} />
         </div>
         <NotificationPreview payload={draft.payload} />
         <div className="p-4 pt-0 sm:p-7 sm:pt-0 xl:p-9 xl:pt-0">

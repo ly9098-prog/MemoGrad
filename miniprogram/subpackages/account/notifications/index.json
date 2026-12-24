@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "",
+  "navigationBarBackgroundColor": "#EDF8F3",
+  "backgroundColor": "#F7FAF8",
+  "backgroundColorTop": "#EDF8F3",
+  "backgroundColorBottom": "#F7FAF8",
+  "backgroundTextStyle": "dark",
+  "enablePullDownRefresh": true
+}

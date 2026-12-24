@@ -4,6 +4,7 @@
   "backgroundColorTop": "#EDF8F4",
   "backgroundColorBottom": "#FFFFFF",
   "usingComponents": {
+    "notification-reader": "/components/notification-reader/index",
     "daily-formula": "/subpackages/formulas/components/daily-formula/index"
   },
   "componentPlaceholder": {
