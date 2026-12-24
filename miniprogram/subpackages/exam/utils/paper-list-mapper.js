@@ -44,6 +44,7 @@ function buildPapers(rows, suggestedPaperId) {
 
   return basePapers.map((item) => ({
     ...item,
+    showPaperType: !/真题|模拟/.test(item.title),
     isLatestYear: !!latestYear && Number(item.year) === latestYear,
   }))
 }

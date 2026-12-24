@@ -3,7 +3,7 @@
   "navigationBarTitleText": "选择题套卷",
   "backgroundColor": "#EDF8F4",
   "backgroundColorTop": "#EDF8F4",
-  "backgroundColorBottom": "#EDF8F4",
+  "backgroundColorBottom": "#FFFFFF",
   "usingComponents": {
     "premium-nav": "/components/premium-nav/premium-nav",
     "app-dialog": "/components/app-dialog/index"

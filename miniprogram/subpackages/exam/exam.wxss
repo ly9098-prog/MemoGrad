@@ -1,62 +1,113 @@
 @import '../../styles/study-summary.wxss';
 
 page {
-  background: #edf8f4;
-  color: #153c31;
+  background: #fff;
+  color: #1a3028;
 }
 
-.page {
-  min-height: 100vh;
-  background: linear-gradient(#edf8f4, #f5f8f5 720rpx);
-}
-
+.page { min-height: 100vh; }
 .exam-body {
   max-width: 600px;
   margin: 0 auto;
-  padding: 20rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+  padding: 0 40rpx calc(48rpx + env(safe-area-inset-bottom));
 }
 
-.exam-cover {
+.exam-header {
+  background: #edf8f4;
+  margin: 0 -40rpx;
+  padding: 32rpx 40rpx 40rpx;
+}
+
+.exam-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1rpx solid #e2eae5;
+}
+.exam-tabs .exam-tab {
   position: relative;
-  overflow: hidden;
-  padding: 36rpx;
-  border-radius: 36rpx;
-  color: #fff;
-  background: radial-gradient(ellipse at 100% 0%, #287c62, transparent 75%), #104b3c;
-  box-shadow: 0 12rpx 24rpx rgba(20, 69, 54, .08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: auto;
+  min-width: 44px;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  font-size: clamp(14px, 28rpx, 17px);
+  font-weight: 400;
+  line-height: 1.4;
+  color: #53665e;
+}
+.exam-tabs .active { color: #126348; font-weight: 600; }
+.exam-tab.active::after {
+  content: '';
+  position: absolute;
+  top: auto;
+  bottom: 0;
+  left: 50%;
+  width: 24px;
+  height: 3px;
+  transform: translateX(-50%);
+  border: 0;
+  border-radius: 2px;
+  background: currentColor;
 }
 
-.exam-panel {
-  background: #fff;
-  border: 1rpx solid #dfebe5;
-  border-radius: 30rpx;
-  overflow: hidden;
+.exam-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 32rpx 0;
+  border-bottom: 1rpx solid #e2eae5;
 }
-
-.exam-pressed { opacity: .72; }
-.exam-row-pressed { background: #f2f9f5; }
-.exam-arrow { flex: none; width: 32rpx; height: 32rpx; }
+.exam-row:last-child { border-bottom: 0; }
+.exam-copy { flex: 1; min-width: 0; }
+.exam-title {
+  display: block;
+  margin-bottom: 8rpx;
+  font-size: clamp(16px, 32rpx, 20px);
+  line-height: 1.4;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.study-caption { color: #5e6f68; font-size: clamp(12px, 24rpx, 15px); }
+.study-title { font-size: clamp(17px, 34rpx, 22px); }
+.exam-pressed { opacity: .65; }
+.exam-row-pressed { background: #f3f8f5; }
+.exam-arrow { flex: none; width: 16px; height: 16px; }
 .exam-empty { width: 258rpx; margin-bottom: 24rpx; }
 
 .exam-action {
-  margin: 20rpx 0 0;
-  padding: 0 42rpx;
-  border-radius: 24rpx;
-  background: #115a45;
+  margin: 24rpx 0 0;
+  padding: 0 40rpx;
+  border-radius: 16rpx;
+  background: #165c48;
   color: #fff;
   font-size: 28rpx;
-  font-weight: 600;
-  line-height: 88rpx;
+  font-weight: 500;
+  line-height: max(88rpx, 44px);
 }
 
-.exam-skeleton {
-  height: 152rpx;
-  margin-bottom: 20rpx;
-  border-radius: 28rpx;
-  background: rgba(255,255,255,.8);
+.exam-skeleton { padding: 32rpx 0; border-bottom: 1rpx solid #e2eae5; }
+.exam-skeleton::before, .exam-skeleton::after {
+  content: '';
+  display: block;
+  background: #eef3f0;
+  height: 28rpx;
+  width: 36%;
 }
+.exam-skeleton::after { margin-top: 20rpx; height: 20rpx; width: 60%; }
 
-.exam-skeleton:first-child {
-  height: 320rpx;
-  background: #d9ece3;
+@media (min-width: 600px) {
+  .exam-body { padding-left: 32px; padding-right: 32px; }
+  /* Extend the header to the screen edges while keeping the content aligned. */
+  .exam-header {
+    margin: 0 calc(300px - 50vw);
+    padding: 24px calc(50vw - 268px);
+  }
+  .exam-row { padding: 20px 0; }
 }

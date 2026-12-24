@@ -1,7 +1,7 @@
 {
   "navigationStyle": "custom",
   "navigationBarTitleText": "选择题考试",
-  "backgroundColor": "#EDF8F4",
+  "backgroundColor": "#F3FCF9",
   "usingComponents": {
     "quiz-runner": "/subpackages/exam/components/quiz-runner/quiz-runner",
     "submit-confirm": "/components/submit-confirm/submit-confirm"

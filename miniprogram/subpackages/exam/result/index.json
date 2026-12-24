@@ -3,7 +3,7 @@
   "navigationBarTitleText": "考试结果",
   "backgroundColor": "#EDF8F4",
   "backgroundColorTop": "#EDF8F4",
-  "backgroundColorBottom": "#EDF8F4",
+  "backgroundColorBottom": "#FFFFFF",
   "disableScroll": true,
   "usingComponents": {
     "fit-scroll": "/components/fit-scroll/index"
