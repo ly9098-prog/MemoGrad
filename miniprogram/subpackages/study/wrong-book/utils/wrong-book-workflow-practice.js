@@ -67,4 +67,4 @@ async function start(page, event, { requestClient, getPlatform }) {
   }
 }
 
-module.exports = { start, findExamSubject, trainableItems }
+module.exports = { start, trainableItems }

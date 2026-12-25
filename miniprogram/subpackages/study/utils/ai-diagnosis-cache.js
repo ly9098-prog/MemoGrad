@@ -117,8 +117,6 @@ return chinaTime.formatChinaMonthDayCn(ms) + '更新'
 }
 module.exports = {
 CACHE_TTL: CACHE_TTL,
-FALLBACK_CACHE_TTL: FALLBACK_CACHE_TTL,
-MIN_REFRESH_INTERVAL: MIN_REFRESH_INTERVAL,
 isExpired: isExpired,
 buildCacheKey: buildCacheKey,
 buildSignature: buildSignature,

@@ -48,7 +48,7 @@ for (const icon of [
 assert.ok(wrongBookWxss.includes('border-radius: 999rpx'))
 assert.ok(!wrongBookWxss.includes('backdrop-filter:'), 'avoid unsupported backdrop-filter dependency')
 
-// 3-6) Wrong-detail persisted cause + no inline AI recommendation + icon affordances.
+// 3-6) Wrong-detail persisted cause + no inline AI recommendation + state icons.
 const wrongDetailWxml = source('subpackages/study/wrong-detail/wrong-detail.wxml')
 const wrongDetailJs = source('subpackages/study/wrong-detail/wrong-detail.js')
 assert.ok(!wrongDetailWxml.includes('AI 推荐'))
@@ -58,7 +58,6 @@ assert.ok(wrongDetailJs.includes("user_confirmed: true"), 'manual save should re
 for (const icon of [
   'assets/icons/wrong-detail/circle-question-mark.svg',
   'assets/icons/wrong-detail/badge-check.svg',
-  'assets/icons/wrong-detail/circle-arrow-right.svg',
 ]) {
   assert.ok(exists(icon), `${icon} should exist`)
   assert.ok(wrongDetailWxml.includes('/' + icon), `${icon} should be rendered`)

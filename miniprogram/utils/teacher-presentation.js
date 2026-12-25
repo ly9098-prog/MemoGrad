@@ -153,6 +153,4 @@ return result
 
 module.exports = {
 presentTeacherResult,
-parseRelation,
-formatKnowledgePoint,
 }

@@ -118,4 +118,4 @@ function buildNextPracticeUrl(input) {
   return '/subpackages/study/practice/practice?' + params.join('&')
 }
 
-module.exports = { buildReportView, buildCapsuleTrend, buildNextPracticeUrl, clockText }
+module.exports = { buildReportView, buildCapsuleTrend, buildNextPracticeUrl }

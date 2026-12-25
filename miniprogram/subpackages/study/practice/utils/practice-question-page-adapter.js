@@ -2,7 +2,7 @@ const coldResume = require('./cold-resume-controller')
 const answerTiming = require('./answer-timing-collector')
 
 function _startPracticeController(page, dependencies) {
-const { api, createStartPracticeController, getPlatform } = dependencies
+const { api, createStartPracticeController } = dependencies
 return page._startPracticeControllerInstance || (
 page._startPracticeControllerInstance = createStartPracticeController({
 isLoading: () => page.data.loading,

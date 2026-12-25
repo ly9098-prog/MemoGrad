@@ -127,7 +127,6 @@ function computeGraphViewportRatio(width, height) {
 }
 
 module.exports = {
-  normalizeGraphAssetUrl,
   resolveGraphImageUrl,
   resolveGraphThumbnailUrl,
   resolveGraphPreviewUrl,

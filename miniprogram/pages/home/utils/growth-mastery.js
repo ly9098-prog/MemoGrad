@@ -159,7 +159,6 @@ function buildSubjectMastery(options = {}) {
 }
 
 module.exports = {
-  HOME_MASTERY_SUBJECTS,
   buildSubjectMastery,
   toNonNegativeInt,
 }

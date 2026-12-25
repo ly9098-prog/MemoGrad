@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 const { test } = require('node:test')
 const {
   buildPapers,
+  startDialog,
   cleanUiLabel,
   minutes,
   typeHint,
@@ -82,4 +83,16 @@ test('buildPapers accepts non-array rows as empty', () => {
   assert.deepEqual(buildPapers(null, 1), [])
   assert.deepEqual(buildPapers(undefined, 1), [])
   assert.deepEqual(buildPapers('bad', 1), [])
+})
+
+
+test('start dialog presents paper facts with one clear primary action', () => {
+  const dialog = startDialog({ typeLabel: '真题选择题', year: 2024, question_count: 20, scoreText: '40', durationMinutes: 30 })
+  assert.equal(dialog.layout, 'exam-start')
+  assert.equal(dialog.title, '真题选择题')
+  assert.equal(dialog.subtitle, '2024')
+  assert.deepEqual(dialog.metaItems.map(item => item.text), ['共 20 题', '40 分', '限时 30 分钟'])
+  assert.equal(dialog.confirmText, '开始作答')
+  assert.equal(dialog.cancelText, '稍后再做')
+  assert.equal(Object.hasOwn(dialog, 'iconImage'), false)
 })

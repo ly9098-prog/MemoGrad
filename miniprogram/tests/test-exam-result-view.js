@@ -13,6 +13,7 @@ const {
   encouragementTail,
   firstWrongIdByQuestion,
   buildKnowledgeMetrics,
+  buildKnowledgeDetails,
   buildKnowledgeStats,
   sortAndSliceMetrics,
   buildRadar,
@@ -98,6 +99,79 @@ test('buildKnowledgeStats aggregates per knowledge point and keeps the first wro
   ]])
   // The original page implementation reads the array directly, so null still throws.
   assert.throws(() => buildKnowledgeStats(null), TypeError)
+})
+
+test('knowledge detail ranking includes long-tail points beyond the five radar axes', () => {
+  const questions = Array.from({ length: 5 }, (_, index) => [
+    { knowledge_points: [`知识点${index + 1}`], status: 'correct' },
+    { knowledge_points: [`知识点${index + 1}`], status: 'wrong', wrong_question_id: 91 + index },
+  ]).flat()
+  questions.push({ knowledge_points: ['长尾知识点'], status: 'correct' })
+  const details = buildKnowledgeDetails({ questions })
+  assert.equal(details.length, 6)
+  assert.equal(details[0].name, '知识点1')
+  assert.equal(details[0].wrongQuestionId, 91)
+  const metrics = buildKnowledgeMetrics({ questions }, details)
+  assert.ok(!metrics.some(item => item.name === '长尾知识点'))
+  assert.deepEqual(buildTopItems(details).map(item => item.name), ['长尾知识点', '知识点1', '知识点2'])
+
+  const sparse = buildKnowledgeMetrics({ questions: [questions[0]] }, buildKnowledgeDetails({ questions: [questions[0]] }))
+  assert.equal(sparse.length, 5)
+  assert.equal(sparse[0].name, '知识点1')
+  assert.equal(sparse[4].source, 'fallback')
+})
+
+test('knowledge details preserve long names and distinguish unanswered from wrong answers', () => {
+  const name = '操作系统中进程同步与互斥以及信号量机制的综合应用'
+  const details = buildKnowledgeDetails({ questions: [
+    { knowledge_points: [name], status: 'unanswered' },
+    { knowledge_points: ['图的遍历'], status: 'wrong', wrong_question_id: 92 },
+  ] })
+  assert.equal(details.find(item => item.name === name).tagLabel, '未作答')
+  assert.equal(details.find(item => item.name === name).unansweredCount, 1)
+  assert.deepEqual(buildTopItems(details).map(item => item.name), ['图的遍历'])
+  assert.equal(buildTopItems(details)[0].accuracyPct, 0)
+  assert.deepEqual(buildKnowledgeDetails({}), [])
+  assert.deepEqual(buildKnowledgeDetails(null), [])
+})
+
+test('subject breakdown supplies details and rankings when knowledge labels are absent', () => {
+  const result = {
+    question_count: 3,
+    answered_count: 2,
+    correct_count: 1,
+    accuracy: 1 / 3,
+    questions: [
+      { question_id: 1, subject_name: '数据结构', status: 'wrong', wrong_question_id: 71, knowledge_points: [] },
+      { question_id: 2, subject_name: '数据结构', status: 'correct', knowledge_points: [] },
+      { question_id: 3, subject_name: '操作系统', status: 'unanswered', knowledge_points: [] },
+    ],
+    subject_breakdown: [
+      { subject_name: '数据结构', question_count: 2, answered_count: 2, correct_count: 1, accuracy: 0.5 },
+      { subject_name: '操作系统', question_count: 1, answered_count: 0, correct_count: 0, accuracy: 0 },
+    ],
+  }
+  const details = buildKnowledgeDetails(result)
+  assert.deepEqual(details.map(item => item.name), ['数据结构', '操作系统'])
+  assert.deepEqual(details.map(item => item.source), ['subject', 'subject'])
+  assert.equal(details[0].accuracyPct, 50)
+  assert.equal(details[0].wrongQuestionId, 71)
+  assert.equal(details[0].tagLabel, '待提升')
+  assert.equal(details[1].tagLabel, '未作答')
+  assert.equal(details[1].unansweredCount, 1)
+  assert.deepEqual(buildTopItems(details).map(item => item.name), ['数据结构'])
+
+  const metrics = buildKnowledgeMetrics(result, details)
+  assert.deepEqual(metrics.slice(0, 3).map(item => item.name), ['数据结构', '操作系统', '综合表现'])
+  assert.equal(metrics[4].source, 'fallback')
+})
+
+test('knowledge labels take precedence over subject breakdown in detail rows', () => {
+  const details = buildKnowledgeDetails({
+    questions: [{ question_id: 1, subject_name: '数据结构', status: 'correct', knowledge_points: ['栈'] }],
+    subject_breakdown: [{ subject_name: '数据结构', question_count: 1, answered_count: 1, correct_count: 1, accuracy: 1 }],
+  })
+  assert.deepEqual(details.map(item => [item.name, item.source]), [['栈', 'knowledge']])
 })
 
 test('sortAndSliceMetrics ranks by question count, accuracy and name, then caps at five', () => {

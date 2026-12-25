@@ -41,9 +41,8 @@ test('exam result load wiring exposes the exact controller port set', () => {
     'clamp',
     'compactScore',
     'compactDuration',
-    'encouragement',
-    'encouragementTail',
     'buildKnowledgeMetrics',
+    'buildKnowledgeDetails',
     'buildScoreRing',
     'buildRadar',
     'buildTopItems',
@@ -72,6 +71,7 @@ test('exam result load ports are wired to exact page helpers', () => {
   const source = method('examResultLoadController')
   assert.ok(source.includes("api.get(`/exams/attempts/${this.data.attemptId}/result`)"))
   assert.ok(source.includes('api.getErrorMessage(error)'))
+  assert.ok(source.includes('buildKnowledgeDetails,'))
   assert.ok(source.includes('this._wrongIds = ids'))
   assert.ok(source.includes('this._wrongIds.length'))
   assert.ok(source.includes('this._diagnosisIdByWrongId = Object.create(null)'))
@@ -193,6 +193,73 @@ test('cold result page loads the score without loading AI request code', async (
   assert.equal(h.getTeacherLoads(), 0)
 })
 
+test('knowledge details expand, collapse, review and reset after a reload', async () => {
+  const questions = Array.from({ length: 5 }, (_, index) => [
+    { question_id: 100 + index * 2, knowledge_points: [`知识点${index + 1}`], status: 'correct' },
+    { question_id: 101 + index * 2, knowledge_points: [`知识点${index + 1}`], status: 'wrong', wrong_question_id: 200 + index },
+  ]).flat()
+  questions.push({ question_id: 120, knowledge_points: ['长尾知识点'], status: 'correct' })
+  const h = loadPage({ questions, correct_count: 6, wrong_count: 5 })
+  h.page.onLoad({ attempt_id: '42' })
+  await h.page._loadPromise
+  assert.equal(h.page.data.result.questionCount, 11)
+  assert.equal(h.page.data.knowledgeDetails.length, 6)
+  assert.equal(h.page.data.knowledgeDetailsExpanded, false)
+  assert.equal(h.page.data.topItems[0].name, '长尾知识点')
+  assert.ok(!h.page.data.radarItems.some(item => item.name === '长尾知识点'))
+  h.page.toggleKnowledgeDetails()
+  assert.equal(h.page.data.knowledgeDetailsExpanded, true)
+  let openedWrongId
+  h.page.openWrongDetailById = id => { openedWrongId = id }
+  h.page.openRadarItem({ currentTarget: { dataset: { wqid: h.page.data.knowledgeDetails[0].wrongQuestionId } } })
+  assert.equal(openedWrongId, 200)
+  h.page.toggleKnowledgeDetails()
+  assert.equal(h.page.data.knowledgeDetailsExpanded, false)
+  h.page.toggleKnowledgeDetails()
+  await h.page.loadResult()
+  assert.equal(h.page.data.knowledgeDetailsExpanded, false)
+})
+
+test('unanswered and empty knowledge data do not create ranking entries', async () => {
+  for (const questions of [[], [{ question_id: 1, knowledge_points: ['栈'], status: 'unanswered' }]]) {
+    const h = loadPage({ questions, correct_count: 0, wrong_count: 0, unanswered_count: questions.length })
+    h.page.onLoad({ attempt_id: '42' })
+    await h.page._loadPromise
+    assert.equal(h.page.data.loading, false)
+    assert.equal(h.page.data.topItems.length, 0)
+    assert.equal(h.page.data.knowledgeDetails.length, questions.length)
+    assert.equal(h.page.data.result.questionCount, questions.length)
+  }
+})
+
+test('result page shows subject details and review access without knowledge labels', async () => {
+  const h = loadPage({
+    question_count: 2,
+    accuracy: 0.5,
+    correct_count: 1,
+    wrong_count: 1,
+    unanswered_count: 0,
+    questions: [
+      { question_id: 1, subject_name: '数据结构', status: 'wrong', wrong_question_id: 71, knowledge_points: [] },
+      { question_id: 2, subject_name: '操作系统', status: 'correct', knowledge_points: [] },
+    ],
+    subject_breakdown: [
+      { subject_name: '数据结构', question_count: 1, answered_count: 1, correct_count: 0, accuracy: 0 },
+      { subject_name: '操作系统', question_count: 1, answered_count: 1, correct_count: 1, accuracy: 1 },
+    ],
+  })
+  h.page.onLoad({ attempt_id: '42' })
+  await h.page._loadPromise
+  assert.deepEqual(h.page.data.knowledgeDetails.map(item => item.name), ['数据结构', '操作系统'])
+  assert.deepEqual(h.page.data.knowledgeDetails.map(item => item.source), ['subject', 'subject'])
+  assert.equal(h.page.data.knowledgeDetails[0].wrongQuestionId, 71)
+  assert.equal(h.page.data.knowledgeDetails[0].tagLabel, '待提升')
+  assert.deepEqual(h.page.data.topItems.map(item => item.name), ['操作系统', '数据结构'])
+  assert.equal(h.page.data.topItems[0].progressPct, 100)
+  assert.equal(h.page.data.weakCount, 1)
+  assert.equal(h.page.data.radarItems[4].source, 'fallback')
+})
+
 test('answer grid keeps paper positions and opens the corresponding wrong detail or teacher picker', async () => {
   const h = loadPage({
     paper_title: '408 选择题',
@@ -217,6 +284,8 @@ test('answer grid keeps paper positions and opens the corresponding wrong detail
   assert.equal(h.page.data.teacherSheetVisible, true)
   assert.equal(h.page.data.reviewQuestionIndex, 1)
   assert.equal(h.page._firstQuestionId, 104)
+  h.page.close408Teacher()
+  assert.equal(h.page.data.lastViewedPosition, 4)
   assert.equal(h.getTeacherLoads(), 0)
 })
 
@@ -274,6 +343,101 @@ test('result and accepted wrong-detail share compiled lesson and action template
   vm.runInContext(compiled.stdout, context)
   const flatten = node => node && typeof node === 'object' ? [node, ...(node.children || []).flatMap(flatten)] : []
   const hasClass = (node, name) => String(node.attr && node.attr.class || '').split(/\s+/).includes(name)
+  const textOf = node => typeof node === 'string'
+    ? node
+    : Array.isArray(node)
+      ? node.map(textOf).join('')
+      : (node && node.children || []).map(textOf).join('')
+  // A filtered cell must still open its original question in the full teacher picker.
+  const renderResult = context.$gwx(resultFile)
+  const page = loadPage().page
+  const knowledgeDetails = Array.from({ length: 60 }, (_, index) => ({
+    name: `知识点${index + 1}`, questionCount: 2, correctCount: 1, answeredCount: 2,
+    accuracyPct: 50, tagLabel: '待提升', tagTone: 'weak', wrongQuestionId: 200 + index,
+  }))
+  for (const expanded of [false, true]) {
+    context.fixtureJSON = JSON.stringify({
+      result: { questionCount: 40, correctCount: 20, wrongCount: 15, unansweredCount: 5 },
+      knowledgeDetails, knowledgeDetailsExpanded: expanded,
+      topItems: knowledgeDetails.slice(0, 3).map((item, index) => ({ ...item, rank: index + 1, progressPct: 50 })),
+    })
+    const nodes = flatten(renderResult(vm.runInContext('JSON.parse(fixtureJSON)', context)))
+    assert.equal(nodes.filter(node => hasClass(node, 'distribution-count')).length, 3)
+    assert.equal(nodes.filter(node => hasClass(node, 'top-row')).length, 3)
+    assert.equal(nodes.filter(node => hasClass(node, 'knowledge-row')).length, expanded ? 60 : 0)
+    const toggle = nodes.find(node => hasClass(node, 'knowledge-disclosure'))
+    assert.equal(toggle.attr.bindtap, 'toggleKnowledgeDetails')
+    assert.equal(toggle.attr.ariaExpanded, expanded)
+    const reviewButtons = nodes.filter(node => hasClass(node, 'knowledge-review'))
+    assert.ok(reviewButtons.every(node => node.attr.bindtap === 'openRadarItem'))
+    if (expanded) assert.equal(reviewButtons[59].attr['data-wqid'], 259)
+    assert.ok(nodes.filter(node => node.attr && node.attr.bindtap).every(node =>
+      typeof page[node.attr.bindtap] === 'function'))
+  }
+  const subjectDetails = [
+    { name: '数据结构', questionCount: 1, correctCount: 0, answeredCount: 1, unansweredCount: 0,
+      accuracyPct: 0, tagLabel: '待提升', tagTone: 'weak', wrongQuestionId: 71, source: 'subject' },
+    { name: '操作系统', questionCount: 1, correctCount: 1, answeredCount: 1, unansweredCount: 0,
+      accuracyPct: 100, tagLabel: '优秀', tagTone: 'excellent', wrongQuestionId: 0, source: 'subject' },
+  ]
+  const subjectRadar = Array.from({ length: 5 }, (_, index) => ({
+    name: index < 2 ? subjectDetails[index].name : index === 2 ? '综合表现' : `暂无数据 ${index + 1}`,
+    questionCount: index < 2 ? 1 : index === 2 ? 2 : 0,
+    accuracyPct: index === 0 ? 0 : index === 1 ? 100 : 50,
+    answeredCount: index < 3 ? 1 : 0,
+    source: index < 2 ? 'subject' : index === 2 ? 'overall' : 'fallback',
+  }))
+  for (const expanded of [false, true]) {
+    context.fixtureJSON = JSON.stringify({
+      result: { questionCount: 2, correctCount: 1, wrongCount: 1, unansweredCount: 0 },
+      knowledgeDetails: subjectDetails, knowledgeDetailsExpanded: expanded,
+      radarItems: subjectRadar,
+      topItems: subjectDetails.slice().reverse().map((item, index) => ({
+        ...item, rank: index + 1, progressPct: item.accuracyPct,
+      })),
+    })
+    const nodes = flatten(renderResult(vm.runInContext('JSON.parse(fixtureJSON)', context)))
+    assert.equal(nodes.filter(node => hasClass(node, 'subject-details-heading')).length, 1)
+    assert.equal(nodes.filter(node => hasClass(node, 'radar-stage')).length, 0)
+    assert.equal(nodes.filter(node => hasClass(node, 'knowledge-row')).length, expanded ? 2 : 0)
+    assert.equal(nodes.filter(node => hasClass(node, 'top-row')).length, 2)
+    const text = textOf(nodes)
+    assert.ok(text.includes('科目表现'))
+    assert.ok(text.includes(expanded ? '收起科目明细' : '查看科目明细'))
+    assert.ok(text.includes('科目 · 前 2 名'))
+  }
+  const fourSubjects = Array.from({ length: 4 }, (_, index) => ({
+    name: `科目${index + 1}`, questionCount: 1, correctCount: 1, answeredCount: 1,
+    unansweredCount: 0, accuracyPct: 100, tagLabel: '优秀', tagTone: 'excellent',
+    wrongQuestionId: 0, source: 'subject',
+  }))
+  context.fixtureJSON = JSON.stringify({
+    result: { questionCount: 4, correctCount: 4, wrongCount: 0, unansweredCount: 0 },
+    knowledgeDetails: fourSubjects,
+    radarItems: [...fourSubjects.map(item => ({ ...item, accuracyPct: 100 })),
+      { name: '综合表现', questionCount: 4, accuracyPct: 100, answeredCount: 4, source: 'overall' }],
+    topItems: [],
+  })
+  const radarNodes = flatten(renderResult(vm.runInContext('JSON.parse(fixtureJSON)', context)))
+  assert.equal(radarNodes.filter(node => hasClass(node, 'radar-stage')).length, 1)
+  assert.ok(textOf(radarNodes).includes('科目雷达'))
+  for (const [answerFilter, expected] of [['all', [0, 1, 2]], ['wrong', [1]], ['unanswered', [2]]]) {
+    context.fixtureJSON = JSON.stringify({
+      result: { correctCount: 1, wrongCount: 1, unansweredCount: 1 },
+      answerFilter,
+      lastViewedPosition: 3,
+      reviewQuestions: [
+        { position: 1, status: 'correct' },
+        { position: 3, status: 'wrong' },
+        { position: 4, status: 'unanswered' },
+      ],
+    })
+    const nodes = flatten(renderResult(vm.runInContext('JSON.parse(fixtureJSON)', context)))
+    const cells = nodes.filter(node => hasClass(node, 'question-hit'))
+    assert.deepEqual(cells.map(cell => cell.attr['data-index']), expected)
+    const marked = nodes.filter(node => hasClass(node, 'last-viewed'))
+    assert.equal(marked.length, expected.includes(1) ? 1 : 0)
+  }
   const teacher = require('../utils/ai-teacher-408')
   for (const file of [resultFile, wrongFile]) {
     const handler = file === resultFile ? 'select408TeacherAction' : 'run408TeacherAction'
@@ -306,4 +470,15 @@ test('exam uses the accepted confirmation component and hides all review marking
   assert.equal(dialog.layout, 'minimal')
   assert.ok(dialog.message.includes('38'))
   assert.ok(!dialog.message.includes('待检查'))
+})
+
+test('exam answer sheet uses a centered icon with a minimum 44px close target', () => {
+  const runnerRoot = path.resolve(__dirname, '../subpackages/exam/components/quiz-runner')
+  const template = fs.readFileSync(path.join(runnerRoot, 'quiz-runner.wxml'), 'utf8')
+  const styles = fs.readFileSync(path.join(runnerRoot, 'quiz-runner.wxss'), 'utf8')
+  const theme = fs.readFileSync(path.join(runnerRoot, 'practice-theme.wxss'), 'utf8')
+  assert.match(template, /runner-sheet-close[^>]*>[\s\S]*?mobile-controls\/x\.svg/)
+  assert.match(styles, /\.runner-sheet-close\{[^}]*display:flex;align-items:center;justify-content:center/)
+  assert.match(styles, /\.runner-sheet-close-icon\{display:block;width:32rpx;height:32rpx/)
+  assert.match(theme, /runner-reference \.runner-sheet-close\{width:88rpx;min-width:44px;height:88rpx;min-height:44px/)
 })

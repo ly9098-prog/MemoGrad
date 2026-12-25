@@ -38,4 +38,4 @@ function buildWorkflow(groups = []) {
   return { lists, counts }
 }
 
-module.exports = { buildWorkflow, questionView }
+module.exports = { buildWorkflow }

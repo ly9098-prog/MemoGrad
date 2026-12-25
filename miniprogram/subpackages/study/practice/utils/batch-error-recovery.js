@@ -58,4 +58,4 @@ function resolveBatchErrorRecovery(batchError, context) {
   }
 }
 
-module.exports = { resolveBatchErrorRecovery, ERROR_MESSAGES }
+module.exports = { resolveBatchErrorRecovery }

@@ -36,36 +36,6 @@ function isKatexDiagnosticText(value) {
   return /KaTeX\s+parse\s+error|Expected\s+['"]?EOF|Undefined\s+control\s+sequence|ParseError/i.test(String(value || ''))
 }
 
-function containsKatexError(items) {
-  var found = false
-  function walk(items) {
-    if (found || !Array.isArray(items)) return
-    for (var i = 0; i < items.length; i++) {
-      var item = items[i] || {}
-      var attrs = item.attrs || {}
-      if (typeof attrs.style === 'string' && /(?:^|;)\s*color\s*:\s*red\b/i.test(attrs.style)) {
-        found = true
-        return
-      }
-      if (/katex-error|katex-parse-error/i.test(String(attrs.class || ''))) {
-        found = true
-        return
-      }
-      if (attrs['data-error'] !== undefined || attrs['data-error-type'] !== undefined) {
-        found = true
-        return
-      }
-      if (item.type === 'text' && isKatexDiagnosticText(item.text)) {
-        found = true
-        return
-      }
-      if (item.children) walk(item.children)
-    }
-  }
-  walk(items)
-  return found
-}
-
 function readableLatexFallback(value) {
   var source = String(value || '')
     .replace(/^\s*\\displaystyle\s*/, '')

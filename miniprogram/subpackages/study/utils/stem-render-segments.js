@@ -230,13 +230,10 @@ return out
 }
 module.exports = {
   _segmentsToText,
-  _normalizeComparableText,
   _stemIsRepresentedByCodeSegment,
   _hasCodeSegments,
   _hasVisualSegments,
-  _normalizeComparableForGuard,
   _restoreTextSegmentFormatting,
-  _segmentsHaveComparableStemPayload,
   _segmentsAgreeWithCanonicalStem,
   _textToSegments,
   _repairFalseRangeBreaksInSegments,

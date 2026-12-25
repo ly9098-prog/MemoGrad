@@ -51,7 +51,6 @@ function oldestMatchingIndex(pages, identity, nearest) {
 
 module.exports = {
   parseReturnIdentity,
-  pageMatchesIdentity,
   nearestMatchingIndex,
   oldestMatchingIndex,
 }

@@ -1,6 +1,5 @@
 const { REVIEW_DRAFT_PREFIX } = require('./review-runner-support')
 const { getChinaDate } = require('../../../../utils/china-time')
-const { createReviewDraftController } = require('./draft-controller')
 
 function buildReviewDraftPageCapabilities(page, deps) {
   const { storage } = deps

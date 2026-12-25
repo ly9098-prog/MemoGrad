@@ -1,5 +1,5 @@
 /* reference-plan.png: shared mint study layout for full practice and review.
-   Compact review, wrong-detail and exam preserve their existing layouts. */ .runner-reference:not(.runner-compact){background:#F3FCF9;color:#23483C;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif}
+   Compact review and wrong-detail preserve their existing layouts. */ .runner-reference:not(.runner-compact){background:#F3FCF9;color:#23483C;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif}
 .runner-reference .runner-reference-hero{padding:0 32rpx 24rpx;background:transparent;color:#23483C;box-shadow:none}
 .runner-reference .runner-reference-wave{position:absolute;top:-180rpx;left:-80rpx;width:690rpx;height:400rpx;border-radius:0 0 72% 36%;background:linear-gradient(130deg,#EAF9F4 16%,#D8F5E9 70%,#EAF9F4 100%);transform:rotate(-15deg);pointer-events:none}
 .runner-reference .runner-hero-nav{min-height:64rpx;padding-top:0}
@@ -128,3 +128,5 @@
 .runner-reference .runner-option-indicator{flex-shrink:0}
 .runner-reference .runner-option-text{min-width:0;overflow-wrap:anywhere}
 .runner-reference .runner-sheet-close{min-width:88rpx;min-height:88rpx}
+
+.runner-completion { color: #507568; font-size: 24rpx; font-variant-numeric: tabular-nums; }

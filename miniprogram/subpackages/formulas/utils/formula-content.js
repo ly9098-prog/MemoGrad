@@ -1456,13 +1456,10 @@ module.exports = {
   normalizeLatexSource: normalizeLatexSource,
   normalizeMathRun: normalizeMathRun,
   normalizeMixedContent: normalizeMixedContent,
-  decodeStructuredValue: decodeStructuredValue,
   normalizeStructuredContent: normalizeStructuredContent,
   prepareContentHtml: prepareContentHtml,
   prepareFormulaBlocks: prepareFormulaBlocks,
-  splitFormulaGroup: splitFormulaGroup,
   formulaReadingLines: formulaReadingLines,
   sanitizeLatexContent: sanitizeLatexContent,
   normalizeDeterminantNotation: normalizeDeterminantNotation,
-  normalizeEnvironmentCommands: normalizeEnvironmentCommands,
 }

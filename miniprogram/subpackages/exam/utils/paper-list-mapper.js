@@ -17,10 +17,16 @@ function typeHint(type) {
     : '模拟训练 · 只做适合手机作答的选择题'
 }
 
+function paperTitle(paper) {
+  const title = cleanUiLabel(paper.title) || typeLabel(paper.paper_type)
+  if (!paper.year || title.includes(String(paper.year))) return title
+  return paper.year + ' ' + title
+}
+
 function buildPapers(rows, suggestedPaperId) {
   const basePapers = (Array.isArray(rows) ? rows : []).map((item) => ({
     ...item,
-    title: cleanUiLabel(item.title, '选择题套卷'),
+    title: paperTitle(item),
     source: cleanUiLabel(item.source, 'MemoGrad'),
     typeLabel: typeLabel(item.paper_type),
     typeHint: typeHint(item.paper_type),
@@ -38,11 +44,30 @@ function buildPapers(rows, suggestedPaperId) {
 
   return basePapers.map((item) => ({
     ...item,
+    showPaperType: !/真题|模拟/.test(item.title),
     isLatestYear: !!latestYear && Number(item.year) === latestYear,
   }))
 }
 
+function startDialog(paper) {
+  return {
+    scenario: 'all-done',
+    layout: 'exam-start',
+    title: paper.typeLabel,
+    subtitle: paper.year ? String(paper.year) : '',
+    metaItems: [
+      { text: `共 ${paper.question_count} 题` },
+      { text: `${paper.scoreText} 分` },
+      { text: paper.durationMinutes ? `限时 ${paper.durationMinutes} 分钟` : '不限时' },
+    ],
+    confirmText: '开始作答',
+    cancelText: '稍后再做',
+    hideEyebrow: true,
+  }
+}
+
 module.exports = {
+  startDialog,
   buildPapers,
   cleanUiLabel,
   minutes,

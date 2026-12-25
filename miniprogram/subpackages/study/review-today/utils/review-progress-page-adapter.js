@@ -2,11 +2,6 @@ const {
   normalizeReviewQuestion,
   formatReviewElapsed,
 } = require('./review-runner-support')
-const { createReviewMasterController } = require('./master-controller')
-const { createNextGroupController } = require('./next-group-controller')
-const { createNextRetryGroupController } = require('./next-retry-group-controller')
-const { createNextRemoteBatchController } = require('./next-remote-batch-controller')
-const { createReviewTimerController } = require('./review-timer-controller')
 const { createReviewStateWriter, createReviewActivityClearer } = require('./review-active-state')
 
 function buildReviewMasterPageCapabilities(page, deps) {

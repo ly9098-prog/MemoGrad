@@ -1,6 +1,5 @@
 @import '../../../components/ai-teacher-content/content.wxss';
 @import '../../../styles/tokens.wxss';
-@import '../../../styles/choice-grid-sheet.wxss';
 
 page{min-height:100vh;background:#E7F3EC;color:#16241D}
 button{box-sizing:border-box;margin:0;padding:0;border:0;background:transparent;color:inherit;font-size:inherit;line-height:1.5}

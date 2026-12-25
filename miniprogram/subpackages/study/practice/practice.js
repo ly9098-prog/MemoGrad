@@ -9,7 +9,7 @@ const loginGate = require('../../../utils/login-gate')
 const guestResultStore = require('../../../utils/launch-session-store')
 const config = require('../../../config')
 const { debugLog, saveDebugSnapshot, shouldDebugQuestion } = require('../../../utils/debug')
-const { buildRenderModel, setRenderGuardPage, resetRenderGuard } = require('../utils/stem-render')
+const { setRenderGuardPage, resetRenderGuard } = require('../utils/stem-render')
 const adapter = require('../utils/question-runner-adapter')
 const questionImageCache = require('../utils/question-image-cache')
 const { filter408SubjectTree } = require('../utils/subject-scope')
@@ -17,8 +17,6 @@ const { safeDecodeURIComponent } = require('../utils/route-params')
 const {
   normalizeSubjectTree,
   flattenSelectableSubjects,
-  subjectMark,
-  subjectIconMeta,
   decorateRecentSubjects,
   findParentSubjectId,
   subjectHasChildren,
@@ -279,17 +277,8 @@ return lifecycleFlow._initCustomNavigation(this, { getMath: () => Math, getPlatf
 _flattenSelectableSubjects(subjectTree) {
   return flattenSelectableSubjects(subjectTree)
 },
-_subjectMark(name) {
-  return subjectMark(name)
-},
-_subjectIconMeta(name, code) {
-  return subjectIconMeta(name, code)
-},
 _decorateRecentSubjects(subjects) {
   return decorateRecentSubjects(subjects, id => this._subjectHasChildren(id))
-},
-_rememberSubject(subjectId, subjectName) {
-this._recentSubjectController().remember(subjectId, subjectName)
 },
 _recentSubjectController() {
 return subjectPage._recentSubjectController(this, { createRecentSubjectController, getConsole: () => console, getPlatform: () => wx })
@@ -318,9 +307,6 @@ this._subjectSheetController().open()
 _subjectSheetController() {
 return subjectPage._subjectSheetController(this, { createSubjectSheetController, getClearTimeout: () => clearTimeout, getSetTimeout: () => setTimeout })
 },
-_hideSubjectSheet(afterClose) {
-this._subjectSheetController().hide(afterClose)
-},
 closeSubjectSheet(event) {
 this._subjectSheetController().hide(undefined, Boolean(event && event.detail && event.detail.completed))
 },
@@ -336,14 +322,8 @@ return subjectPage._subjectSelectionController(this, { createSubjectSelectionCon
 chooseRecentSubject(e) {
 this._subjectSelectionController().chooseRecent(e)
 },
-_findLaunchReturnStackIndex(pages, returnTo) {
-return this._launchReturnController().findStackIndex(pages, returnTo)
-},
 _launchReturnController() {
 return exitPage._launchReturnController(this, { createLaunchReturnController, getPagesFunction: () => getCurrentPages, getPlatform: () => wx, getSetTimeout: () => setTimeout, safeDecodeURIComponent })
-},
-_navigateBackToLaunchTarget(returnTo, attempt = 0) {
-this._launchReturnController().navigateBack(returnTo, attempt)
 },
 _returnToLaunchOrigin() {
 this._launchReturnController().returnToOrigin()
@@ -390,12 +370,6 @@ _clearTimer() {
 },
 _setPracticeUnloadGuard(enabled, message) {
   this._exitGuardController().setUnloadGuard(enabled, message)
-},
-_shouldInterceptSystemBack() {
-  return this._exitGuardController().shouldInterceptSystemBack()
-},
-_rearmPracticeExitGuard() {
-  this._exitGuardController().rearm()
 },
 onPracticeExitGuardLeave() {
   this._exitGuardController().handleGuardLeave()
@@ -493,24 +467,15 @@ this._answerInteractionController().selectBlankOption(e)
 onTextAnswer(e) {
 this._answerInteractionController().inputText(e)
 },
-_modeLabel: function(m) {
-return this._computedFieldsController().modeLabel(m)
-},
 _updateComputedFields: function(extras) {
 this._computedFieldsController().update(extras)
 },
 noop() {},
-_showAnswerFeedback(q, answer) {
-this._answerFeedbackController().show(q, answer)
-},
 _checkRenderInvariant(renderModel) {
 this._renderInvariantController().check(renderModel)
 },
 _enterSafeMode() {
 this._selfHealController().enterSafeMode()
-},
-_reRenderCurrentQuestion() {
-this._selfHealController().reRenderCurrentQuestion()
 },
 _showSubmitConfirm(opts) {
 return exitPage._showSubmitConfirm(this, opts, { getPlatform: () => wx })

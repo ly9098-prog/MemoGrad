@@ -1,11 +1,9 @@
 const api = require('../../../utils/api')
 const examAttemptCache = require('../utils/exam-attempt-cache')
-const { matchesPaper, paperRenderSignature } = require('../utils/paper-search')
-const { buildPapers } = require('../utils/paper-list-mapper')
+const { selectPapers, paperRenderSignature } = require('../utils/paper-search')
+const { buildPapers, startDialog } = require('../utils/paper-list-mapper')
 const { createPaperListLoadController } = require('../utils/paper-list-load-controller')
 const { createPaperCancelResumeController } = require('../utils/paper-cancel-resume-controller')
-
-const SEARCH_DEBOUNCE_MS = 280
 
 Page({
   data: {
@@ -13,6 +11,13 @@ Page({
     errorText: '',
     papers: [],
     visiblePapers: [],
+    filter: 'all',
+    filters: [
+      { id: 'all', label: '全部' },
+      { id: 'past', label: '真题' },
+      { id: 'mock', label: '模拟' },
+      { id: 'done', label: '已做' },
+    ],
     searchInput: '',
     activeQuery: '',
     searchFocused: false,
@@ -30,20 +35,22 @@ Page({
   },
 
   onShow() {
+    if (this._navigationLocked) {
+      this._navigationLocked = false
+      this.setData({ startingId: 0 })
+    }
     if (!this._loadedOnce) return
     clearTimeout(this._resumeRefreshTimer)
     this._resumeRefreshTimer = setTimeout(() => {
       this._resumeRefreshTimer = null
-      this.loadPapers({ silent: true })
+      this.loadPapers({ silent: true, force: true })
     }, 180)
   },
 
   onUnload() {
     this._pageAlive = false
     this._loadGeneration = (this._loadGeneration || 0) + 1
-    this._clearSearchTimer()
     clearTimeout(this._resumeRefreshTimer)
-    this._resumeRefreshTimer = null
   },
 
   async loadPapers(options = {}) {
@@ -74,55 +81,36 @@ Page({
   },
 
   _commitPapers(papers, options = {}) {
-    const query = String(this.data.searchInput || '').trim()
+    const query = this.data.activeQuery
     const nextSignature = paperRenderSignature(papers)
-    const visiblePapers = papers.filter((item) => matchesPaper(item, query))
 
-    if (options.silent && nextSignature === this._paperRenderSignature) {
-      return
-    }
+    if (options.silent && nextSignature === this._paperRenderSignature) return
 
     this._paperRenderSignature = nextSignature
     this.setData({
       papers,
-      visiblePapers,
-      activeQuery: query,
+      visiblePapers: selectPapers(papers, query, this.data.filter),
       loading: false,
       errorText: '',
     })
   },
 
-  _clearSearchTimer() {
-    if (!this._searchTimer) return
-    clearTimeout(this._searchTimer)
-    this._searchTimer = null
+  _applySearch(searchInput, filter, searchFocused) {
+    const activeQuery = searchInput.trim()
+    const visiblePapers = selectPapers(this.data.papers, activeQuery, filter)
+    this.setData({ searchInput, activeQuery, filter, visiblePapers, searchFocused })
   },
 
-  _applySearch(query) {
-    const value = String(query == null ? this.data.searchInput : query).trim()
-    const visiblePapers = this.data.papers.filter((item) => matchesPaper(item, value))
-    this.setData({ activeQuery: value, visiblePapers })
+  selectFilter(e) {
+    const filter = e.currentTarget.dataset.filter
+    if (filter !== this.data.filter) this._applySearch(this.data.searchInput, filter, false)
   },
 
   onSearchInput(e) {
-    const value = e && e.detail ? String(e.detail.value || '') : ''
-    this.setData({ searchInput: value })
-    this._clearSearchTimer()
-
-    if (!value.trim()) {
-      this._applySearch('')
-      return
-    }
-
-    this._searchTimer = setTimeout(() => {
-      this._searchTimer = null
-      this._applySearch(value)
-    }, SEARCH_DEBOUNCE_MS)
+    this._applySearch(e.detail.value, this.data.filter, true)
   },
 
   onSearchConfirm() {
-    this._clearSearchTimer()
-    this._applySearch(this.data.searchInput)
     if (wx.hideKeyboard) wx.hideKeyboard()
   },
 
@@ -134,12 +122,10 @@ Page({
     if (this.data.searchFocused) this.setData({ searchFocused: false })
   },
 
-  clearSearch() {
-    this._clearSearchTimer()
-    this.setData({ searchInput: '' })
-    this._applySearch('')
+  clearSearch(e = {}) {
+    const reset = e.currentTarget && e.currentTarget.dataset.reset
+    this._applySearch('', reset ? 'all' : this.data.filter, !reset)
   },
-
 
   retryLoad() {
     this.loadPapers()
@@ -153,42 +139,55 @@ Page({
 
   async openPaper(e) {
     const id = Number(e.currentTarget.dataset.id)
-    const paper = this.data.papers.find((item) => Number(item.id) === id)
-    if (!paper || this.data.startingId || this.data.cancellingAttemptId) return
+    const paper = this.data.visiblePapers.find(item => Number(item.id) === id)
+    if (!paper || this._navigationLocked || this.data.startingId || this.data.cancellingAttemptId) return
 
+    const runner = '/subpackages/exam/exam-runner/index?attempt_id='
     if (paper.canResume) {
-      wx.navigateTo({ url: `/subpackages/exam/exam-runner/index?attempt_id=${paper.latest_attempt_id}` })
-      return
+      this.setData({ startingId: id })
+      return this._navigate(runner + paper.latest_attempt_id)
     }
 
-    const confirmed = await this._showAppDialog({
-      scenario: 'all-done',
-      layout: 'exam-start',
-      iconImage: '/components/app-dialog/assets/exam-start-check.png',
-      title: paper.typeLabel,
-      subtitle: paper.year ? String(paper.year) : '',
-      metaItems: [
-        { icon: 'paper', text: `共 ${paper.question_count} 题` },
-        { icon: 'score', text: `${paper.scoreText} 分` },
-        { icon: 'time', text: paper.durationMinutes ? `限时 ${paper.durationMinutes} 分钟` : '不限时' },
-      ],
-      confirmText: '开始作答',
-      cancelText: '稍后再做',
-      hideEyebrow: true,
-    })
-    if (!confirmed) return
-
+    const confirmed = await this._showAppDialog(startDialog(paper))
+    if (!confirmed || !this._pageAlive || this.data.startingId || this._navigationLocked) return
+    const current = this.data.papers.find(item => Number(item.id) === id)
+    if (!current || current.canResume) {
+      wx.showToast({ title: '作答状态已变化，请重新确认', icon: 'none' })
+      return
+    }
     this.setData({ startingId: id })
     try {
       const attempt = await api.post(`/exams/papers/${id}/attempts`, {
         request_id: api.createRequestId(),
       })
-      wx.navigateTo({ url: `/subpackages/exam/exam-runner/index?attempt_id=${attempt.id}` })
+      if (this._pageAlive) this._navigate(runner + attempt.id, attempt.id)
     } catch (error) {
-      wx.showToast({ title: api.getErrorMessage(error), icon: 'none' })
-    } finally {
+      if (!this._pageAlive) return
       this.setData({ startingId: 0 })
+      wx.showToast({ title: api.getErrorMessage(error), icon: 'none' })
     }
+  },
+
+  _navigate(url, createdId) {
+    this._navigationLocked = true
+    wx.navigateTo({
+      url,
+      fail: () => {
+        if (!this._pageAlive) return
+        this._navigationLocked = false
+        const id = this.data.startingId
+        if (createdId) {
+          // Ignore older refreshes so a retry resumes the newly created attempt.
+          clearTimeout(this._resumeRefreshTimer)
+          this._loadGeneration += 1
+          this._commitPapers(this.data.papers.map(item => Number(item.id) === id
+            ? { ...item, canResume: true, latest_attempt_id: createdId, latest_attempt_status: 'in_progress' }
+            : item))
+        }
+        this.setData({ startingId: 0 })
+        wx.showToast({ title: '页面打开失败，请重试', icon: 'none' })
+      },
+    })
   },
 
   _optimisticallyClearResume(paperId, attemptId) {
@@ -238,7 +237,7 @@ Page({
   _paperCancelResumeController() {
     if (!this._paperCancelResume) {
       this._paperCancelResume = createPaperCancelResumeController({
-        getStartingId: () => this.data.startingId,
+        getStartingId: () => this.data.startingId || this._navigationLocked,
         getCancellingAttemptId: () => this.data.cancellingAttemptId,
         setCancellingAttemptId: value => this.setData({ cancellingAttemptId: value }),
         isPageAlive: () => this._pageAlive,
@@ -268,7 +267,8 @@ Page({
   },
 
   goHistory() {
-    wx.navigateTo({ url: '/subpackages/exam/history/index' })
+    if (this._navigationLocked || this.data.startingId || this.data.cancellingAttemptId) return
+    this._navigate('/subpackages/exam/history/index')
   },
 
   goBack() {

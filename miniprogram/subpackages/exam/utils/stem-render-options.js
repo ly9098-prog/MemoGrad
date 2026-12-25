@@ -96,12 +96,5 @@ return _removeTrailingOptionKeys(withoutLabelOptions, optionKeys)
 }
 module.exports = {
   _stripLeadingOptionLabel,
-  _normalizeOptionText,
-  _buildOptionPattern,
-  _stripEmbeddedOptionBlock,
-  _findOptionLabelMatches,
-  _hasTrailingOptionBlock,
-  _stripTrailingOptionBlockByLabels,
-  _removeTrailingOptionKeys,
   _cleanStemText,
 }

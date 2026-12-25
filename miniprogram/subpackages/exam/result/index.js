@@ -1,9 +1,10 @@
+const { getNavigationMetrics } = require('../../../utils/navigation')
 const api = require('../../../utils/api')
 const aiTeacher408 = getApp().getAiTeacher()
 const { presentTeacherResult } = aiTeacher408
 const { createExamResultLoadController } = require('../utils/exam-result-load-controller')
 const { createExam408TeacherController } = require('../utils/exam-408-teacher-controller')
-const { clamp, percentNumber, compactDuration, compactScore, encouragement, encouragementTail, firstWrongIdByQuestion, buildKnowledgeMetrics, buildRadar, buildScoreRing, buildTopItems, collectWrongIds } = require('../utils/exam-result-view')
+const { clamp, percentNumber, compactDuration, compactScore, firstWrongIdByQuestion, buildKnowledgeMetrics, buildKnowledgeDetails, buildRadar, buildScoreRing, buildTopItems, collectWrongIds } = require('../utils/exam-result-view')
 
 Page({
   data: {
@@ -16,6 +17,8 @@ Page({
     radarEdges: [],
     radarPolygonStyle: '',
     topItems: [],
+    knowledgeDetails: [],
+    knowledgeDetailsExpanded: false,
     weakCount: 0,
     wrongDetailCount: 0,
     teacherPrimaryActions: aiTeacher408.PRIMARY_ACTIONS,
@@ -23,6 +26,8 @@ Page({
     teacherActionsExpanded: false,
     teacherLastAction: '',
     reviewQuestions: [],
+    answerFilter: 'all',
+    lastViewedPosition: 0,
     reviewQuestionIndex: 0,
     teacherLoading: false,
     teacherResult: null,
@@ -44,7 +49,7 @@ Page({
     // onLoad 只做首屏必需的轻量初始化：导航栏测量结果和 attemptId
     // 合并为一次 setData，避免连续两次数据同步；网络请求延后到首屏提交后再启动。
     const attemptId = Number(options && options.attempt_id)
-    const navigation = this.getNavigationMetrics()
+    const navigation = { navTotalHeightPx: getNavigationMetrics().navHeight }
     if (!attemptId) {
       this.setData({
         ...navigation,
@@ -67,22 +72,6 @@ Page({
     this._pageAlive = false
     this._loadSeq += 1
     this._loadPromise = null
-  },
-
-  getNavigationMetrics() {
-    let statusBarHeight = 20
-    let navBarHeight = 44
-    try {
-      const info = wx.getWindowInfo ? wx.getWindowInfo() : {}
-      statusBarHeight = Math.max(0, Number(info.statusBarHeight) || 20)
-      const menu = wx.getMenuButtonBoundingClientRect && wx.getMenuButtonBoundingClientRect()
-      if (menu && Number(menu.height) > 0 && Number(menu.top) >= statusBarHeight) {
-        navBarHeight = Math.max(40, Number(menu.height) + 2 * (Number(menu.top) - statusBarHeight))
-      }
-    } catch (_) {}
-    return {
-      navTotalHeightPx: Math.round(statusBarHeight + navBarHeight),
-    }
   },
 
   deferInitialLoad() {
@@ -116,9 +105,8 @@ Page({
         clamp,
         compactScore,
         compactDuration,
-        encouragement,
-        encouragementTail,
         buildKnowledgeMetrics,
+        buildKnowledgeDetails,
         buildScoreRing,
         buildRadar,
         buildTopItems,
@@ -147,6 +135,10 @@ Page({
     if (id > 0) this.openWrongDetailById(id)
   },
 
+  toggleKnowledgeDetails() {
+    this.setData({ knowledgeDetailsExpanded: !this.data.knowledgeDetailsExpanded })
+  },
+
   openWrongDetailById(wqId) {
     const id = Number(wqId || 0)
     if (!id || this._navigationLocked) return
@@ -163,6 +155,10 @@ Page({
     this._navigationLocked = true
     wx.navigateTo({
       url: `/subpackages/study/wrong-detail/wrong-detail?id=${encodeURIComponent(id)}&idx=${idx}&source=exam-result`,
+      success: () => {
+        const question = this.data.reviewQuestions.find(item => item.wrongId === id)
+        if (this._pageAlive && question) this.setData({ lastViewedPosition: question.position })
+      },
       fail: () => {
         this._navigationLocked = false
         if (this._pageAlive) wx.showToast({ title: '暂时无法打开错题详情', icon: 'none' })
@@ -211,10 +207,12 @@ Page({
   },
 
   handleBack() {
-    this._returnToPaperList()
-  },
-
-  goPaperList() {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : []
+    const previous = pages[pages.length - 2]
+    if (previous && previous.route === 'subpackages/exam/history/index') {
+      wx.navigateBack({ delta: 1, fail: () => this._returnToPaperList() })
+      return
+    }
     this._returnToPaperList()
   },
 
@@ -223,10 +221,14 @@ Page({
     else wx.showToast({ title: '本次暂无可复盘题目', icon: 'none' })
   },
 
+  filterAnswers(e) {
+    this.setData({ answerFilter: e.currentTarget.dataset.filter })
+  },
+
   openQuestion(e) {
     const index = Number(e.currentTarget.dataset.index)
     const question = this.data.reviewQuestions[index]
-    if (!question) return
+    if (!question || this._navigationLocked) return
     if (question.wrongId) return this.openWrongDetailById(question.wrongId)
     if (this.data.teacherLoading) return wx.showToast({ title: '请等待当前讲解完成', icon: 'none' })
     if (index !== this.data.reviewQuestionIndex) this._selectQuestion(index)
@@ -292,7 +294,8 @@ Page({
   },
 
   close408Teacher() {
-    this.setData({ teacherSheetVisible: false })
+    const question = this.data.reviewQuestions[this.data.reviewQuestionIndex]
+    this.setData({ teacherSheetVisible: false, lastViewedPosition: question ? question.position : 0 })
   },
   noop() {},
 

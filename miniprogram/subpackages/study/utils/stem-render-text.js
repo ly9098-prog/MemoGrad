@@ -80,13 +80,6 @@ return source.replace(
 '$1$2'
 )
 }
-function _trimEmptyLines(lines) {
-var start = 0
-var end = lines.length
-while (start < end && !String(lines[start]).trim()) start++
-while (end > start && !String(lines[end - 1]).trim()) end--
-return lines.slice(start, end)
-}
 function _deduplicateRepeatedText(text) {
 if (!text) return text
 var normalized = String(text).replace(/\r\n/g, '\n').replace(/\r/g, '\n')
@@ -197,14 +190,11 @@ children.push({ type: 'text', text: lines[i] })
 return [{ name: 'p', attrs: {}, children: children }]
 }
 module.exports = {
-  _formatHtmlTextSegment,
   _textToHtml,
   _escapeMathHtml,
   _normalizeLatexDelimiters,
   _hasLatexDelimiters,
-  _toCanonicalForm,
   _repairFalseNumberMarkerBreaks,
-  _trimEmptyLines,
   _deduplicateRepeatedText,
   _needsRichRender,
   _escapeRegExp,
