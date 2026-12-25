@@ -6,6 +6,7 @@ const { test, afterEach } = require('node:test')
 const memory = new Map()
 const reads = []
 const copies = []
+const previews = []
 const instances = []
 global.wx = {
   nextTick: callback => queueMicrotask(callback),
@@ -14,6 +15,7 @@ global.wx = {
   removeStorageSync: key => memory.delete(key),
   getStorageInfoSync: () => ({ keys: [...memory.keys()] }),
   setClipboardData: options => copies.push(options.data),
+  previewImage: options => previews.push(options),
 }
 let definition
 global.Component = value => { definition = value }
@@ -61,6 +63,7 @@ afterEach(() => {
   instances.length = 0
   Object.assign(notifications, originals)
   memory.clear(); reads.length = 0; copies.length = 0
+  previews.length = 0
 })
 
 test('does not request or open anything until the parent opens the reader', () => {
@@ -145,6 +148,41 @@ test('falls back to recent history when all messages are read', async () => {
   assert.equal(component.data.expandedId, '9')
   assert.equal(component.data.items[0].segments.length, 2)
   assert.deepEqual(reads, [])
+})
+
+test('rich content blocks expose marks, links and previewable images', async context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  setup()
+  const imageUrl = 'https://api.xzshub.top/static/notification-images/a.webp'
+  const rich = {
+    ...message(2),
+    content: [
+      { type: 'heading', level: 2, spans: [{ text: '小标题' }] },
+      {
+        type: 'paragraph',
+        spans: [
+          { text: '看 ' },
+          { text: 'https://example.com/rich', marks: ['bold'] },
+        ],
+      },
+      { type: 'image', url: imageUrl, alt: '图' },
+    ],
+  }
+  notifications.listNotifications = async options => ({
+    items: options.unreadOnly ? [rich] : [rich], total: 1,
+  })
+  notifications.getNotification = async () => rich
+  const component = reader()
+  await flush()
+  const blocks = component.data.items[0].blocks
+  assert.deepEqual(blocks.map(block => block.type), ['heading', 'paragraph', 'image'])
+  assert.equal(blocks[1].tokens[1].url, true)
+  assert.equal(blocks[1].tokens[1].className, 'is-bold')
+  component.copyLink({ currentTarget: { dataset: { url: 'https://example.com/rich' } } })
+  component.previewImage({ currentTarget: { dataset: { url: imageUrl } } })
+  assert.deepEqual(copies, ['https://example.com/rich'])
+  assert.equal(previews[0].current, imageUrl)
+  assert.deepEqual(previews[0].urls, [imageUrl])
 })
 
 test('does not mark read on detail failure and supports inline retry', async context => {

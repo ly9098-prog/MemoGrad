@@ -39,6 +39,7 @@ from app.services.runtime_ocr_startup import initialize_worker_ocr_gateway
 from app.services.runtime_periodic_tasks import (
     run_export_cleanup,
     run_export_processor_loop,
+    run_notification_dispatch,
     run_notification_email,
     run_staging_cleanup,
     run_token_cleanup,
@@ -136,6 +137,7 @@ async def _init_scheduler_dependencies(registry: TaskRegistry) -> None:
     # Export processor + cleanup
     registry.create(run_export_processor_loop(logger), "export-processor")
     registry.create(run_export_cleanup(), "export-cleanup")
+    registry.create(run_notification_dispatch(), "notification-dispatch")
     if settings.NOTIFICATION_EMAIL_ENABLED:
         registry.create(run_notification_email(), "notification-email")
 

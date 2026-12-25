@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { audienceLabel, isHttpUrl, tokenizeNotificationText } from "./text";
+import {
+  audienceLabel,
+  deliveryChannelLabel,
+  isHttpUrl,
+  notificationPreviewText,
+  tokenizeNotificationText,
+} from "./text";
 
 describe("notification safe text tokenizer", () => {
   it("links http and https URLs inside Chinese text without swallowing nearby words", () => {
@@ -51,5 +57,27 @@ describe("notification safe text tokenizer", () => {
   it("labels audiences consistently", () => {
     expect(audienceLabel("all")).toBe("全体用户");
     expect(audienceLabel("selected")).toBe("定向用户");
+  });
+
+  it("labels delivery channels consistently", () => {
+    expect(deliveryChannelLabel("station")).toBe("仅站内通知");
+    expect(deliveryChannelLabel("email")).toBe("仅邮件");
+    expect(deliveryChannelLabel("both")).toBe("站内通知 + 邮件");
+  });
+});
+
+describe("notificationPreviewText", () => {
+  it("collapses whitespace for a compact summary", () => {
+    expect(notificationPreviewText("第一行\n\n第二行\t内容")).toBe("第一行 第二行 内容");
+    expect(notificationPreviewText("   ")).toBe("");
+  });
+
+  it("truncates long summaries without splitting emoji", () => {
+    const preview = notificationPreviewText("通知".repeat(20) + "😀😀", 41);
+    const chars = Array.from(preview);
+
+    expect(chars).toHaveLength(42);
+    expect(chars.at(-2)).toBe("😀");
+    expect(chars.at(-1)).toBe("…");
   });
 });

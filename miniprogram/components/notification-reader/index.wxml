@@ -1,3 +1,4 @@
+<import src="../../templates/notification-blocks.wxml" />
 <motion-sheet show="{{show}}" label="消息" corner-radius="{{24}}" background="#FFFFFF"
   layer="{{998}}" safe-area="{{false}}" layout-key="{{'reader-' + contentHeight}}"
   bind:closing="invalidate" bind:close="close">
@@ -65,7 +66,10 @@
                 <button class="reader-retry" bindtap="retryDetail">重新加载</button>
               </view>
               <block wx:else>
-                <view class="reader-text">
+                <view wx:if="{{item.blocks.length}}" class="reader-text reader-prose">
+                  <template is="notification-blocks" data="{{blocks: item.blocks}}" />
+                </view>
+                <view wx:else class="reader-text">
                   <block wx:for="{{item.segments}}" wx:for-item="segment" wx:key="key">
                     <text wx:if="{{segment.type === 'url'}}" class="reader-link" data-url="{{segment.text}}" bindtap="copyLink" aria-role="button" aria-label="复制链接 {{segment.text}}">{{segment.text}}</text>
                     <text wx:else class="{{segment.type === 'reference' ? 'reader-reference' : ''}}" user-select>{{segment.text}}</text>

@@ -9,6 +9,7 @@ import {
 import { useAuthStore } from "@/lib/auth/auth-store";
 import type { PaginatedResponse } from "@/lib/api/types";
 import {
+  deleteAdminNotification,
   getAdminNotification,
   getLearnerNotification,
   getLearnerUnreadCount,
@@ -17,6 +18,7 @@ import {
   markAllLearnerNotificationsRead,
   markLearnerNotificationRead,
   markLearnerNotificationUnread,
+  revokeAdminNotification,
   searchNotificationRecipients,
 } from "./api";
 import type { Notification, NotificationFilter } from "./types";
@@ -185,5 +187,26 @@ export function useNotificationRecipients(
     enabled,
     placeholderData: keepPreviousData,
     staleTime: 15_000,
+  });
+}
+
+export function useDeleteAdminNotification() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: deleteAdminNotification,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: adminNotificationKeys.all });
+    },
+  });
+}
+
+export function useRevokeAdminNotification() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: revokeAdminNotification,
+    onSuccess: (notification) => {
+      queryClient.setQueryData(adminNotificationKeys.detail(notification.id), notification);
+      void queryClient.invalidateQueries({ queryKey: adminNotificationKeys.all });
+    },
   });
 }

@@ -10,7 +10,8 @@ from tests.architecture.dependency_scan import scan_application
 APP = Path(__file__).resolve().parents[2] / "app"
 TASK_NAMES = [
     "token-cleanup", "pipeline-dispatcher-v2", "task-reaper-v2", "staging-cleanup",
-    "export-processor", "export-cleanup", "scheduler-heartbeat",
+    "export-processor", "export-cleanup", "notification-email", "notification-dispatch",
+    "scheduler-heartbeat",
     "outbox-dispatcher", "outbox-reconciler",
     "answer-projection-reconciler", "async-task-health-monitor",
 ]

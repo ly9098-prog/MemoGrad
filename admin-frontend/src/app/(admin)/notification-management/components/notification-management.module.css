@@ -1,0 +1,215 @@
+.panel {
+  --panel-fill-height: calc(100dvh - 10.625rem);
+  container-type: inline-size;
+  container-name: notification-panel;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 12px 36px -18px rgba(40, 77, 116, 0.22);
+  transition: none;
+}
+
+.panel[data-measured="true"] {
+  transition: height 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.panelInner {
+  display: flow-root;
+}
+
+.panelContent {
+  animation: panel-content-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.composeGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.contentPane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px;
+}
+
+.contentFields {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.contentBodyField {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.editorShell {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.historyPanel {
+  display: flex;
+  min-height: var(--panel-fill-height);
+  flex-direction: column;
+}
+
+.settingsPane {
+  min-width: 0;
+  border-top: 1px solid var(--border);
+  padding: 16px;
+}
+
+.footerPane {
+  min-width: 0;
+  border-top: 1px solid var(--border);
+  padding: 16px;
+}
+
+.reveal {
+  animation: field-reveal 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toolbarImageLabel {
+  display: inline;
+}
+
+@media (max-width: 639px) {
+  .panel {
+    --panel-fill-height: calc(100dvh - 14rem);
+  }
+}
+
+@media (min-width: 1024px) {
+  .panel {
+    --panel-fill-height: calc(100dvh - 9.25rem);
+  }
+}
+
+@keyframes panel-content-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes field-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (min-width: 640px) {
+  .contentPane {
+    padding: 20px 24px 18px;
+  }
+
+  .settingsPane {
+    padding: 20px 24px 22px;
+  }
+
+  .footerPane {
+    padding: 16px 24px 20px;
+  }
+}
+
+@container notification-panel (min-width: 1040px) {
+  .composeGrid {
+    grid-template-columns: minmax(0, 1.5fr) minmax(360px, 1fr);
+    grid-template-areas:
+      "content preview"
+      "settings preview"
+      "footer preview";
+  }
+
+  .contentPane {
+    grid-area: content;
+    padding: 24px 28px 18px;
+  }
+
+  .settingsPane {
+    grid-area: settings;
+    padding: 20px 28px 24px;
+  }
+
+  .footerPane {
+    grid-area: footer;
+    padding: 16px 28px 20px;
+  }
+}
+
+@container notification-panel (min-width: 1120px) {
+  .composeGrid {
+    grid-template-columns: minmax(0, 1.12fr) minmax(320px, 0.56fr) minmax(360px, 0.78fr);
+    grid-template-rows: 1fr auto;
+    grid-template-areas:
+      "content settings preview"
+      "footer settings preview";
+    min-height: var(--panel-fill-height);
+  }
+
+  .contentPane {
+    padding: 24px 26px 18px;
+  }
+
+  .settingsPane {
+    grid-area: settings;
+    padding: 24px 20px;
+    border-top: 0;
+    border-left: 1px solid var(--border);
+    background: var(--color-accent-light, #f0f7fc);
+  }
+
+  .footerPane {
+    padding: 16px 26px 20px;
+  }
+}
+
+@container notification-panel (max-width: 1279px) {
+  .toolbarImageLabel {
+    display: none;
+  }
+}
+
+@container notification-panel (min-width: 1440px) {
+  .contentPane {
+    padding: 26px 30px 20px;
+  }
+
+  .settingsPane {
+    padding: 26px 24px;
+  }
+
+  .footerPane {
+    padding: 16px 30px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .panel[data-measured="true"] {
+    transition: none;
+  }
+
+  .panelContent,
+  .reveal {
+    animation: none;
+  }
+}

@@ -4,46 +4,168 @@
   min-width: 0;
   overflow: hidden;
   container-type: inline-size;
-  margin: 1rem 1rem 0;
-  border-radius: 12px;
+  margin: 16px;
+  border-radius: 14px;
   background: linear-gradient(160deg, #eff6ff, #e3f1ff 55%, #d6eaff);
 }
 
+.trigger {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.triggerChevron {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  transition: transform 180ms var(--ease-out-ui);
+}
+
+.trigger[aria-expanded="true"] .triggerChevron {
+  transform: rotate(180deg);
+}
+
 .content {
-  padding: 0 1rem clamp(10rem, 60cqw, 18rem);
+  padding: 0 16px clamp(144px, 56cqw, 208px);
+}
+
+.preview[data-expanded="false"] .content {
+  display: none;
+}
+
+.preview[data-expanded="true"] .content {
+  animation: preview-content-in 220ms var(--ease-out-ui);
 }
 
 .content::before {
   position: absolute;
   z-index: -1;
   inset: auto 0 0;
-  height: min(53%, 65.2cqw);
+  height: min(60cqw, 19rem);
   background: url("./flight.webp") center bottom / 100% 100% no-repeat;
   mask-image: linear-gradient(transparent, black 12%);
   content: "";
 }
 
-@media (width < 920px) {
-  .content::before {
-    height: min(65.2cqw, 19rem);
-  }
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 
-  .preview[data-expanded="false"] .content {
-    display: none;
+.heading {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.heading svg {
+  color: var(--primary);
+}
+
+.devices {
+  display: flex;
+  width: 100%;
+  padding: 4px;
+  border-radius: 10px;
+  background: #dce9f6;
+}
+
+.device {
+  display: flex;
+  flex: 1;
+  height: 32px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 7px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 160ms var(--ease-out-ui), color 160ms var(--ease-out-ui);
+}
+
+.device:hover {
+  color: var(--primary);
+}
+
+.device:has(input:checked) {
+  background: #fff;
+  color: var(--primary);
+  box-shadow: 0 1px 2px rgba(31, 72, 100, 0.08);
+}
+
+.device:has(input:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@keyframes preview-content-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
-@media (min-width: 920px) {
+@container notification-panel (min-width: 1040px) {
   .preview {
-    grid-column: 2;
-    grid-row: 1 / 3;
+    grid-area: preview;
     margin: 0;
     border-left: 1px solid var(--border);
-    border-radius: 0 19px 19px 0;
+    border-radius: 0;
+  }
+
+  .trigger {
+    display: none;
+  }
+
+  .preview[data-expanded] .content {
+    display: block;
+    animation: none;
   }
 
   .content {
-    padding: clamp(1.5rem, 2.5vw, 2.25rem) clamp(1.5rem, 2.5vw, 2.25rem) 12rem;
+    padding: 24px clamp(16px, 2.6cqw, 28px) clamp(160px, 52cqw, 240px);
+  }
+
+  .content::before {
+    height: min(53%, 65.2cqw);
+  }
+
+  .heading {
+    display: flex;
+  }
+
+  .devices {
+    width: auto;
+  }
+
+  .device {
+    flex: none;
   }
 }
 
@@ -53,7 +175,24 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .triggerChevron,
+  .device {
+    transition: none;
+  }
+
+  .preview[data-expanded="true"] .content {
+    animation: none;
+  }
+}
+
 @keyframes preview-enter {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

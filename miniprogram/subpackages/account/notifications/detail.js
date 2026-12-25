@@ -43,6 +43,7 @@ Page({
     notFound: false,
     notification: null,
     bodySegments: [],
+    contentBlocks: [],
     sentText: '',
     readAtText: '',
     readSubmitting: false,
@@ -90,6 +91,7 @@ Page({
       error: '',
       notification: null,
       bodySegments: [],
+      contentBlocks: [],
       sentText: '',
       readAtText: '',
       readSubmitting: false,
@@ -116,6 +118,7 @@ Page({
       notFound: false,
       notification: null,
       bodySegments: [],
+      contentBlocks: [],
       sentText: '',
       readAtText: '',
       readSubmitting: false,
@@ -187,6 +190,7 @@ Page({
       notFound: false,
       notification: view,
       bodySegments: notifications.parsePlainTextLinks(view.body),
+      contentBlocks: notifications.formatNotificationContent(view.content),
       sentText: view.sentText,
       readAtText: view.readAtText,
       readError: false,
@@ -213,6 +217,7 @@ Page({
       this.setData({
         notification: view,
         bodySegments: notifications.parsePlainTextLinks(view.body),
+        contentBlocks: notifications.formatNotificationContent(view.content),
         sentText: view.sentText,
         readAtText: view.readAtText,
         readSubmitting: false,
@@ -298,6 +303,21 @@ Page({
         if (typeof wx.showToast === 'function') wx.showToast({ title: '复制失败，请重试', icon: 'none' })
       },
     })
+  },
+
+  copyNotificationUrl(event) {
+    return this.copyUrl(event)
+  },
+
+  previewImage(event) {
+    const dataset = event && event.currentTarget && event.currentTarget.dataset
+    const url = String(dataset && dataset.url || '').trim()
+    if (!url || !this._alive) return
+    const urls = (this.data.contentBlocks || [])
+      .filter(block => block.type === 'image')
+      .map(block => block.url)
+    if (!urls.includes(url)) return
+    if (typeof wx.previewImage === 'function') wx.previewImage({ current: url, urls })
   },
 
   goLogin() {

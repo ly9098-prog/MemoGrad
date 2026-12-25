@@ -55,9 +55,9 @@ RUN mkdir -p /app/exports && chown app:app /app/exports && chmod 700 /app/export
 # fontconfig 缓存目录（app 无写权限 → "No writable cache directories"，字体仍可用但无缓存）
 RUN mkdir -p /home/app/.cache && chown app:app /home/app/.cache
 # 静态资源持久化（static/ 被 gitignore；预建各命名卷挂载目录，保证首挂继承 app 属主）
-RUN mkdir -p /app/static/avatars /app/static/question-assets /app/static/formulas && \
-    chown app:app /app/static/avatars /app/static/question-assets /app/static/formulas && \
-    chmod 755 /app/static/avatars /app/static/question-assets /app/static/formulas
+RUN mkdir -p /app/static/avatars /app/static/question-assets /app/static/formulas /app/static/notification-images && \
+    chown app:app /app/static/avatars /app/static/question-assets /app/static/formulas /app/static/notification-images && \
+    chmod 755 /app/static/avatars /app/static/question-assets /app/static/formulas /app/static/notification-images
 
 USER app
 
