@@ -1,0 +1,33 @@
+<template name="notification-rich-tokens">
+  <block wx:for="{{tokens}}" wx:for-item="token" wx:key="key">
+    <text wx:if="{{token.url}}" class="notification-rich-link {{token.className}}" data-url="{{token.text}}" catchtap="copyNotificationUrl" aria-role="button" aria-label="复制链接 {{token.text}}">{{token.text}}</text>
+    <text wx:else class="{{token.className}}" user-select>{{token.text}}</text>
+  </block>
+</template>
+
+<template name="notification-blocks">
+  <view class="notification-rich">
+    <block wx:for="{{blocks}}" wx:for-item="block" wx:key="key">
+      <view wx:if="{{block.type === 'paragraph'}}" class="notification-rich-block notification-rich-paragraph">
+        <template is="notification-rich-tokens" data="{{tokens: block.tokens}}" />
+      </view>
+      <view wx:elif="{{block.type === 'heading'}}" class="notification-rich-block notification-rich-heading {{block.level === 3 ? 'notification-rich-heading-3' : ''}}">
+        <template is="notification-rich-tokens" data="{{tokens: block.tokens}}" />
+      </view>
+      <view wx:elif="{{block.type === 'quote'}}" class="notification-rich-block notification-rich-quote">
+        <template is="notification-rich-tokens" data="{{tokens: block.tokens}}" />
+      </view>
+      <view wx:elif="{{block.type === 'list'}}" class="notification-rich-block notification-rich-list">
+        <view wx:for="{{block.items}}" wx:for-item="listItem" wx:key="key" class="notification-rich-list-item">
+          <text class="notification-rich-marker">{{listItem.marker}}</text>
+          <view class="notification-rich-list-content">
+            <template is="notification-rich-tokens" data="{{tokens: listItem.tokens}}" />
+          </view>
+        </view>
+      </view>
+      <view wx:elif="{{block.type === 'image'}}" class="notification-rich-block notification-rich-figure">
+        <image class="notification-rich-image" src="{{block.url}}" mode="widthFix" data-url="{{block.url}}" bindtap="previewImage" aria-label="{{block.alt}}" />
+      </view>
+    </block>
+  </view>
+</template>

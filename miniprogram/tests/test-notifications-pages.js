@@ -274,6 +274,28 @@ test('returning from login reveals compact, plain-text message summaries', async
   assert.deepEqual(names(), ['list', 'unread'])
 })
 
+test('detail renders rich notification blocks while keeping legacy segments available', async () => {
+  loginAs('u1')
+  const rich = {
+    ...notification(43, '富文本', true),
+    content: [
+      { type: 'paragraph', spans: [{ text: '正文', marks: ['bold'] }] },
+      {
+        type: 'image',
+        url: 'https://api.xzshub.top/static/notification-images/a.webp',
+        alt: '图',
+      },
+    ],
+  }
+  installHandlers({ get: () => rich })
+  const page = makePage('detail')
+  page.onLoad({ id: '43' })
+  await page.onShow()
+  assert.deepEqual(page.data.contentBlocks.map(block => block.type), ['paragraph', 'image'])
+  assert.equal(page.data.contentBlocks[0].tokens[0].className, 'is-bold')
+  assert.ok(page.data.bodySegments.length > 0)
+})
+
 test('list loads descending pages, unread count and paginated more results', async () => {
   loginAs('u1')
   installHandlers({

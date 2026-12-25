@@ -34,7 +34,22 @@ function present(item) {
     sentText: notifications.formatNotificationTime(item.sent_at),
     summary: body.replace(/\s+/g, ' ').slice(0, 160),
     segments: [],
+    blocks: [],
   }
+}
+
+function notificationHasUrl(item, url) {
+  if (!item || !url) return false
+  if ((item.segments || []).some(segment => segment.type === 'url' && segment.text === url)) {
+    return true
+  }
+  return (item.blocks || []).some(block => {
+    if (block.type === 'list') {
+      return (block.items || []).some(listItem =>
+        (listItem.tokens || []).some(token => token.url && token.text === url))
+    }
+    return (block.tokens || []).some(token => token.url && token.text === url)
+  })
 }
 
 Component({
@@ -169,8 +184,13 @@ Component({
         const loaded = await notifications.getNotification(id)
         if (!this.detailCurrent(generation, sequence, id)) return
         const detail = this._readResults.get(id) || loaded
+        const blocks = notifications.formatNotificationContent(detail.content)
         const items = this.data.items.map(item => String(item.id) === id
-          ? { ...present(detail), segments: readingSegments(detail.body) } : item)
+          ? {
+            ...present(detail),
+            segments: blocks.length ? [] : readingSegments(detail.body),
+            blocks,
+          } : item)
         this.setData({ items, detailLoading: false }, () => {
           if (!detail.is_read) this.markWhenVisible(id, generation, sequence)
         })
@@ -268,8 +288,20 @@ Component({
       if (!this.current(this._generation)) return
       const url = String(event.currentTarget.dataset.url || '')
       const expanded = this.data.items.find(item => String(item.id) === this.data.expandedId)
-      if (!expanded || !expanded.segments.some(segment => segment.type === 'url' && segment.text === url)) return
+      if (!notificationHasUrl(expanded, url)) return
       wx.setClipboardData({ data: url, success() { wx.showToast({ title: '链接已复制', icon: 'success' }) } })
+    },
+    copyNotificationUrl(event) { this.copyLink(event) },
+    previewImage(event) {
+      if (!this.current(this._generation)) return
+      const url = String(event.currentTarget.dataset.url || '')
+      const expanded = this.data.items.find(item => String(item.id) === this.data.expandedId)
+      if (!expanded) return
+      const urls = (expanded.blocks || [])
+        .filter(block => block.type === 'image')
+        .map(block => block.url)
+      if (!url || !urls.includes(url)) return
+      if (typeof wx.previewImage === 'function') wx.previewImage({ current: url, urls })
     },
     close() { this.invalidate(); this.triggerEvent('close') },
     history() { this.invalidate(); this.triggerEvent('history') },

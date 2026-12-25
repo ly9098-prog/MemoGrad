@@ -16,11 +16,15 @@ import {
   markLearnerNotificationUnread,
 } from "./api";
 import {
+  deleteAdminNotification,
   getAdminNotification,
   listAdminNotifications,
   previewAdminNotification,
+  revokeAdminNotification,
   searchNotificationRecipients,
   sendAdminNotification,
+  updateAdminNotification,
+  uploadNotificationImage,
 } from "./api";
 
 function jsonResponse(body: unknown, status = 200) {
@@ -133,5 +137,41 @@ describe("admin notification API contract", () => {
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).request_id).toBe(payload.request_id);
     expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body)).request_id).toBe(payload.request_id);
     expect(fetchMock.mock.calls[0][1]?.body).toBe(fetchMock.mock.calls[1][1]?.body);
+  });
+
+  it("updates, deletes and revokes notifications on the admin base", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(jsonResponse({ id: 5, status: "scheduled" }))
+      .mockResolvedValueOnce(jsonResponse({ id: 5, deleted: true }))
+      .mockResolvedValueOnce(jsonResponse({ id: 6, status: "revoked" }));
+    const payload = {
+      title: "标题",
+      body: "正文",
+      audience: "all" as const,
+      recipient_ids: [],
+      scheduled_at: "2026-12-25T01:00:00.000Z",
+    };
+    await updateAdminNotification(5, payload);
+    await deleteAdminNotification(5);
+    await revokeAdminNotification(6);
+    expect(fetchMock.mock.calls.map(([url, init]) => [url, init?.method])).toEqual([
+      ["/api/admin/v1/notifications/5", "PUT"],
+      ["/api/admin/v1/notifications/5", "DELETE"],
+      ["/api/admin/v1/notifications/6/revoke", "POST"],
+    ]);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual(payload);
+  });
+
+  it("uploads rich-text images as multipart form data", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      jsonResponse({ url: "https://api.example.test/static/notification-images/a.webp" }),
+    );
+    const file = new File(["image"], "notice.png", { type: "image/png" });
+    const result = await uploadNotificationImage(file);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/admin/v1/notifications/images");
+    expect(fetchMock.mock.calls[0][1]?.method).toBe("POST");
+    expect(fetchMock.mock.calls[0][1]?.body).toBeInstanceOf(FormData);
+    expect((fetchMock.mock.calls[0][1]?.body as FormData).get("file")).toBe(file);
+    expect(result.url).toContain("/static/notification-images/");
   });
 });

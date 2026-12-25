@@ -59,4 +59,5 @@ def ensure_http_runtime_directories(config: "Settings") -> None:
     os.makedirs("static/formulas", exist_ok=True)
     os.makedirs("static/question-assets", exist_ok=True)
     os.makedirs("static/avatars", exist_ok=True)
+    os.makedirs("static/notification-images", exist_ok=True)
     os.makedirs(config.EXPORT_DIR, exist_ok=True)

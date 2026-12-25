@@ -127,6 +127,13 @@ def _definitions() -> tuple[ScheduledTaskDefinition, ...]:
             enabled=bool(settings.NOTIFICATION_EMAIL_ENABLED),
         ),
         ScheduledTaskDefinition(
+            task_id="notification_dispatch",
+            name="定时通知发送",
+            description="检查到期的定时通知，解析实际收件人并排队邮件副本。",
+            schedule_label="每 30 秒，单批最多 20 条",
+            interval_seconds=30,
+        ),
+        ScheduledTaskDefinition(
             task_id="refresh_token_cleanup",
             name="Refresh Token 清理",
             description="删除过期或已撤销超过 24 小时的 refresh token。",
@@ -1158,8 +1165,22 @@ async def _run_notification_email(source: str) -> TaskRunOutcome:
     )
 
 
+async def _run_notification_dispatch(source: str) -> TaskRunOutcome:
+    from app.core.database import async_session
+    from app.services.notification_dispatch_service import dispatch_due_notifications
+
+    async def work() -> dict[str, int]:
+        async with async_session() as db:
+            return await dispatch_due_notifications(db)
+
+    return await _run_with_lock(
+        "notification_dispatch", source, "system:notification-dispatch", work
+    )
+
+
 _MANUAL_RUNNERS: dict[str, Callable[[str], Awaitable[TaskRunOutcome]]] = {
     "notification_email": _run_notification_email,
+    "notification_dispatch": _run_notification_dispatch,
     "refresh_token_cleanup": _run_refresh_token_cleanup,
     "staging_cleanup": _run_staging_cleanup,
     "audit_log_cleanup": _run_audit_cleanup,

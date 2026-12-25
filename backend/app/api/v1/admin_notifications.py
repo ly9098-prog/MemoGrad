@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.admin_security import require_permissions
@@ -8,10 +8,13 @@ from app.schemas.common import PaginatedResponse, paginated_response
 from app.schemas.notification import (
     AdminNotification,
     NotificationCreateRequest,
+    NotificationDeleteResponse,
     NotificationEmailCapability,
+    NotificationImageUploadResponse,
     NotificationPreviewRequest,
     NotificationPreviewResponse,
     NotificationRecipientOption,
+    NotificationUpdateRequest,
 )
 from app.services import notifications_admin_service as service
 from app.services.notification_email_service import email_capability
@@ -53,6 +56,14 @@ async def notification_email_capability(
     return email_capability()
 
 
+@router.post("/images", response_model=NotificationImageUploadResponse)
+async def upload_notification_image(
+    file: UploadFile = File(...),
+    _=Depends(require_permissions("notification:send")),
+):
+    return await service.store_notification_image(file)
+
+
 @router.post("/preview", response_model=NotificationPreviewResponse)
 async def preview_notification(
     data: NotificationPreviewRequest,
@@ -85,3 +96,58 @@ async def get_notification(
     db: AsyncSession = Depends(get_db),
 ):
     return await service.get_notification(db, notification_id)
+
+
+@router.put("/{notification_id}", response_model=AdminNotification)
+async def update_notification(
+    notification_id: int,
+    data: NotificationUpdateRequest,
+    request: Request,
+    operator=Depends(require_permissions("notification:send")),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        result = await service.update_scheduled_notification(
+            db, notification_id, data, operator, request
+        )
+        await db.commit()
+        return result
+    except Exception:
+        await db.rollback()
+        raise
+
+
+@router.delete("/{notification_id}", response_model=NotificationDeleteResponse)
+async def delete_notification(
+    notification_id: int,
+    request: Request,
+    operator=Depends(require_permissions("notification:send")),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        result = await service.delete_scheduled_notification(
+            db, notification_id, operator, request
+        )
+        await db.commit()
+        return result
+    except Exception:
+        await db.rollback()
+        raise
+
+
+@router.post("/{notification_id}/revoke", response_model=AdminNotification)
+async def revoke_notification(
+    notification_id: int,
+    request: Request,
+    operator=Depends(require_permissions("notification:send")),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        result = await service.revoke_notification(
+            db, notification_id, operator, request
+        )
+        await db.commit()
+        return result
+    except Exception:
+        await db.rollback()
+        raise

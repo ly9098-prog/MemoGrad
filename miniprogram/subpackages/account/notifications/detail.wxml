@@ -1,3 +1,4 @@
+<import src="../../../templates/notification-blocks.wxml" />
 <view class="notification-detail-page">
   <view wx:if="{{guestMode}}" class="notification-detail-state">
     <text class="notification-detail-state-title">登录后查看消息</text>
@@ -28,7 +29,14 @@
       <text wx:if="{{notification.audience === 'selected'}}" class="notification-detail-audience">定向消息</text>
     </view>
     <view class="notification-detail-divider" aria-hidden="true"></view>
-    <view class="notification-detail-body"><block wx:for="{{bodySegments}}" wx:key="key"><text wx:if="{{item.type === 'url'}}" class="notification-detail-url" user-select="true" decode="{{false}}" data-url="{{item.text}}" catchtap="copyUrl" aria-role="link" aria-label="复制链接 {{item.text}}">{{item.text}}</text><text wx:else user-select="true" decode="{{false}}">{{item.text}}</text></block></view>
+    <view class="notification-detail-body">
+      <block wx:if="{{contentBlocks.length}}">
+        <template is="notification-blocks" data="{{blocks: contentBlocks}}" />
+      </block>
+      <block wx:else>
+        <block wx:for="{{bodySegments}}" wx:key="key"><text wx:if="{{item.type === 'url'}}" class="notification-detail-url" user-select="true" decode="{{false}}" data-url="{{item.text}}" catchtap="copyUrl" aria-role="link" aria-label="复制链接 {{item.text}}">{{item.text}}</text><text wx:else user-select="true" decode="{{false}}">{{item.text}}</text></block>
+      </block>
+    </view>
     <view wx:if="{{readSubmitting}}" class="notification-detail-status">正在同步已读状态</view>
     <view wx:elif="{{readError}}" class="notification-detail-status is-error">
       <text>已读状态同步失败</text>

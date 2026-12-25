@@ -398,7 +398,12 @@ def _check_auth_delivery(errors: list[str]) -> None:
 
 def _check_directories(errors: list[str]) -> None:
     """Verify all required directories exist and are writable."""
-    paths = ["static/formulas", "static/question-assets", "static/avatars"]
+    paths = [
+        "static/formulas",
+        "static/question-assets",
+        "static/avatars",
+        "static/notification-images",
+    ]
     if settings.EXPORT_DIR:
         paths.append(settings.EXPORT_DIR)
     for path in paths:

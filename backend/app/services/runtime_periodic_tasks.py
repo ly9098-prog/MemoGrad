@@ -37,3 +37,7 @@ async def run_notification_email() -> None:
 
     if settings.NOTIFICATION_EMAIL_ENABLED:
         await _run_registered_periodic_task("notification_email", "Notification email")
+
+
+async def run_notification_dispatch() -> None:
+    await _run_registered_periodic_task("notification_dispatch", "Notification dispatch")

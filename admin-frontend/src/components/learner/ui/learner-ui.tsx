@@ -173,6 +173,8 @@ export function LearnerSegmented<T extends string | number>({
   ariaLabel,
   className,
   fullWidth = false,
+  disabled = false,
+  size = "sm",
 }: {
   items: SegmentItem<T>[];
   value: T;
@@ -180,11 +182,14 @@ export function LearnerSegmented<T extends string | number>({
   ariaLabel: string;
   className?: string;
   fullWidth?: boolean;
+  disabled?: boolean;
+  size?: "sm" | "md";
 }) {
   return (
     <div
       role="group"
       aria-label={ariaLabel}
+      aria-disabled={disabled || undefined}
       className={cn(
         "inline-flex items-center gap-0.5 rounded-full bg-secondary/70 p-1",
         fullWidth && "flex w-full",
@@ -197,11 +202,13 @@ export function LearnerSegmented<T extends string | number>({
           <button
             key={String(item.value)}
             type="button"
+            disabled={disabled}
             aria-pressed={active}
             aria-label={item.ariaLabel}
             onClick={() => onChange(item.value)}
             className={cn(
-              "inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+              "inline-flex items-center justify-center gap-1.5 rounded-full font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none",
+              size === "md" ? "h-9 px-3.5 text-[13px] max-sm:h-10" : "h-8 px-3 text-xs",
               fullWidth && "flex-1",
               active
                 ? "bg-card text-foreground shadow-[0_1px_2px_rgba(21,43,59,0.08),0_2px_8px_-4px_rgba(21,43,59,0.18)]"
