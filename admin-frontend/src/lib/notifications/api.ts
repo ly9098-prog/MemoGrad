@@ -6,7 +6,9 @@ import type {
   Notification,
   NotificationComposePayload,
   NotificationCreatePayload,
+  NotificationDeleteResult,
   NotificationRecipient,
+  NotificationUpdatePayload,
 } from "./types";
 
 export function listLearnerNotifications(
@@ -107,6 +109,45 @@ export function sendAdminNotification(payload: NotificationCreatePayload) {
     method: "POST",
     scope: "admin",
     body: JSON.stringify(payload),
+    exposeErrorDetail: true,
+  });
+}
+
+export function updateAdminNotification(
+  notificationId: number,
+  payload: NotificationUpdatePayload,
+) {
+  return apiRequest<AdminNotification>(`/notifications/${notificationId}`, {
+    method: "PUT",
+    scope: "admin",
+    body: JSON.stringify(payload),
+    exposeErrorDetail: true,
+  });
+}
+
+export function deleteAdminNotification(notificationId: number) {
+  return apiRequest<NotificationDeleteResult>(`/notifications/${notificationId}`, {
+    method: "DELETE",
+    scope: "admin",
+    exposeErrorDetail: true,
+  });
+}
+
+export function revokeAdminNotification(notificationId: number) {
+  return apiRequest<AdminNotification>(`/notifications/${notificationId}/revoke`, {
+    method: "POST",
+    scope: "admin",
+    exposeErrorDetail: true,
+  });
+}
+
+export function uploadNotificationImage(file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  return apiRequest<{ url: string }>("/notifications/images", {
+    method: "POST",
+    scope: "admin",
+    body: form,
     exposeErrorDetail: true,
   });
 }

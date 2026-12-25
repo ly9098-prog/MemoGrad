@@ -80,6 +80,11 @@ async def scheduler_ports(monkeypatch):
     monkeypatch.setattr(runtime_periodic_tasks, "run_staging_cleanup", lambda: factory("staging"))
     monkeypatch.setattr(runtime_periodic_tasks, "run_export_processor_loop", lambda *a: factory("export"))
     monkeypatch.setattr(runtime_periodic_tasks, "run_export_cleanup", lambda: factory("export_cleanup"))
+    monkeypatch.setattr(
+        runtime_periodic_tasks,
+        "run_notification_dispatch",
+        lambda: factory("notification_dispatch"),
+    )
     monkeypatch.setitem(sys.modules, "app.services.outbox_service", SimpleNamespace(
         run_outbox_dispatcher=lambda cb: factory("outbox_dispatcher"),
         run_outbox_reconciler=lambda: factory("outbox_reconciler"),

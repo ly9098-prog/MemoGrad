@@ -1,3 +1,5 @@
+@import "../../../styles/notification-rich.wxss";
+
 page {
   background: #EFF5F2;
   color: #183D32;
@@ -9,6 +11,9 @@ page {
   max-width: 960rpx;
   margin: 0 auto;
   padding: 36rpx 44rpx calc(48rpx + env(safe-area-inset-bottom));
+  --notification-ink: #183D32;
+  --notification-muted: #547267;
+  --notification-link: #1B6B56;
 }
 
 .notification-detail-state {

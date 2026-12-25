@@ -1,6 +1,11 @@
+from __future__ import annotations
+
 import re
+from collections.abc import Sequence
 from html import escape
 from pathlib import Path
+
+from app.schemas.notification_content import NotificationBlock
 
 EMAIL_LOGO_CID = "memograd-mark.inline"
 EMAIL_LOGO_PATH = (
@@ -79,7 +84,82 @@ def render_otp_email(
     )
 
 
-def render_notification_email(*, title: str, body: str) -> str:
+def _render_span(span) -> str:
+    rendered = escape(span.text).replace("\n", "<br>")
+    if "strike" in span.marks:
+        rendered = f"<s>{rendered}</s>"
+    if "underline" in span.marks:
+        rendered = f"<u>{rendered}</u>"
+    if "italic" in span.marks:
+        rendered = f"<em>{rendered}</em>"
+    if "bold" in span.marks:
+        rendered = f"<strong>{rendered}</strong>"
+    return rendered
+
+
+def _render_spans(spans) -> str:
+    return "".join(_render_span(span) for span in spans)
+
+
+def _render_rich_block(block: NotificationBlock, *, last: bool) -> str:
+    gap = "0" if last else "20px"
+    if block.type == "image":
+        url = escape(block.url, quote=True)
+        alt = escape(block.alt or "通知图片", quote=True)
+        return (
+            f'<img src="{url}" alt="{alt}" style="display:block;width:100%;'
+            f"max-width:552px;height:auto;margin:0 0 {gap};border-radius:12px;"
+            'border:1px solid #e0e9e3;">'
+        )
+    if block.type == "heading":
+        size, line_height = (21, 32) if block.level == 2 else (18, 28)
+        return (
+            f'<h2 style="margin:0 0 {gap};font-size:{size}px;'
+            f"line-height:{line_height}px;font-weight:650;color:#172e26;"
+            f'overflow-wrap:anywhere;">{_render_spans(block.spans)}</h2>'
+        )
+    if block.type == "quote":
+        return (
+            f'<blockquote style="margin:0 0 {gap};padding:2px 0 2px 16px;'
+            "border-left:3px solid #b7d1c4;color:#426555;font-size:17px;"
+            f'line-height:30px;overflow-wrap:anywhere;">'
+            f"{_render_spans(block.spans)}</blockquote>"
+        )
+    if block.type == "list":
+        tag = "ol" if block.ordered else "ul"
+        items = "".join(
+            '<li style="margin:0 0 6px;padding-left:2px;">'
+            f"{_render_spans(item)}</li>"
+            for item in block.items
+        )
+        return (
+            f'<{tag} style="margin:0 0 {gap};padding-left:22px;color:#2b4238;'
+            f'font-size:17px;line-height:30px;overflow-wrap:anywhere;">'
+            f"{items}</{tag}>"
+        )
+    return (
+        f'<p class="email-copy" style="margin:0 0 {gap};padding:0;font-size:17px;'
+        "line-height:30px;color:#2b4238;white-space:pre-wrap;"
+        f'overflow-wrap:anywhere;word-break:break-word;">'
+        f"{_render_spans(block.spans)}</p>"
+    )
+
+
+def render_notification_email(
+    *, title: str, body: str, content: Sequence[NotificationBlock] | None = None
+) -> str:
+    blocks = list(content) if content else []
+    if blocks:
+        content_html = "".join(
+            _render_rich_block(block, last=index == len(blocks) - 1)
+            for index, block in enumerate(blocks)
+        )
+        return render_email_frame(
+            title=title,
+            content=content_html,
+            footer="请勿直接回复。",
+            context="消息通知",
+        )
     body_html = escape(body).replace("\r\n", "\n").replace("\r", "\n")
     paragraphs = re.split(r"\n[ \t]*\n", body_html)
     content = "".join(

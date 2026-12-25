@@ -1,3 +1,5 @@
+import type { NotificationChannel } from "./types";
+
 export type NotificationTextSegment =
   | { type: "text"; value: string }
   | { type: "link"; value: string; href: string };
@@ -34,6 +36,24 @@ export function tokenizeNotificationText(text: string): NotificationTextSegment[
     segments.push({ type: "text", value: text.slice(cursor) });
   }
   return segments;
+}
+
+export function notificationPreviewText(body: string, maxLength = 140): string {
+  const compact = body.replace(/\s+/g, " ").trim();
+  if (compact.length <= maxLength) return compact;
+  const chars = Array.from(compact);
+  if (chars.length <= maxLength) return compact;
+  return `${chars.slice(0, maxLength).join("").trimEnd()}…`;
+}
+
+const CHANNEL_LABELS: Record<NotificationChannel, string> = {
+  station: "仅站内通知",
+  email: "仅邮件",
+  both: "站内通知 + 邮件",
+};
+
+export function deliveryChannelLabel(channel: NotificationChannel): string {
+  return CHANNEL_LABELS[channel] ?? CHANNEL_LABELS.station;
 }
 
 export function audienceLabel(audience: "all" | "selected"): string {

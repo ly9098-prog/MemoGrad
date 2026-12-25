@@ -1,0 +1,94 @@
+.notification-rich {
+  display: block;
+  white-space: normal;
+  color: inherit;
+}
+
+.notification-rich-block + .notification-rich-block {
+  margin-top: 14px;
+}
+
+.notification-rich-paragraph {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notification-rich-heading {
+  color: var(--notification-ink, #172622);
+  font-size: 1.06em;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notification-rich-heading-3 {
+  font-size: 1em;
+}
+
+.notification-rich-quote {
+  padding-left: 12px;
+  border-left: 3px solid #cfded8;
+  color: var(--notification-muted, #52635e);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notification-rich-list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.notification-rich-list-item + .notification-rich-list-item {
+  margin-top: 6px;
+}
+
+.notification-rich-marker {
+  flex: none;
+  min-width: 18px;
+  color: var(--notification-muted, #52635e);
+}
+
+.notification-rich-list-content {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notification-rich-figure {
+  margin: 4px 0;
+}
+
+.notification-rich-image {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  border-radius: 12px;
+  background: #eef4f1;
+}
+
+.notification-rich-link {
+  color: var(--notification-link, #04684f);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  word-break: break-all;
+}
+
+.notification-rich .is-bold {
+  font-weight: 600;
+}
+
+.notification-rich .is-italic {
+  font-style: italic;
+}
+
+.notification-rich .is-underline {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.notification-rich .is-strike {
+  text-decoration: line-through;
+}

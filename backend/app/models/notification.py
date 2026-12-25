@@ -1,7 +1,6 @@
 from datetime import datetime
 
 from sqlalchemy import (
-    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -31,16 +30,32 @@ class Notification(Base):
         CheckConstraint(
             "recipient_count >= 0", name="ck_notifications_recipient_count"
         ),
+        CheckConstraint(
+            "status IN ('scheduled', 'sent', 'revoked')",
+            name="ck_notifications_status",
+        ),
+        CheckConstraint(
+            "channel IN ('station', 'email', 'both')",
+            name="ck_notifications_channel",
+        ),
         UniqueConstraint(
             "created_by", "request_id", name="uq_notifications_admin_request"
         ),
+        Index("ix_notifications_status_scheduled_at", "status", "scheduled_at"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     title: Mapped[str] = mapped_column(String(80), nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
+    content_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     audience: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="sent", server_default="sent"
+    )
     sent_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    scheduled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     recipient_count: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
@@ -48,8 +63,8 @@ class Notification(Base):
         ForeignKey("admin_users.id"), nullable=False
     )
     request_id: Mapped[str] = mapped_column(String(36), nullable=False)
-    send_email: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default="false"
+    channel: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="station", server_default="station"
     )
     email_recipient_count: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"

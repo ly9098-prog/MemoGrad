@@ -242,6 +242,7 @@ async def lifespan(app: FastAPI):
                     ("export-processor", scheduler_tasks.export_processor_task),
                     ("export-cleanup", scheduler_tasks.export_cleanup_task),
                     ("notification-email", scheduler_tasks.notification_email_task),
+                    ("notification-dispatch", scheduler_tasks.notification_dispatch_task),
                     ("scheduler-heartbeat", scheduler_tasks.scheduler_heartbeat_task),
                     ("outbox-dispatcher", scheduler_tasks.outbox_dispatcher_task),
                     ("outbox-reconciler", scheduler_tasks.outbox_reconciler_task),
@@ -454,26 +455,23 @@ _startup_ts: float = time.time()
 
 app.include_router(api_router)
 
-# 静态文件服务（开发用公式图片和题图）
-os.makedirs("static/formulas", exist_ok=True)
-os.makedirs("static/question-assets", exist_ok=True)
-os.makedirs("static/avatars", exist_ok=True)
+def _mount_static_assets(application: FastAPI) -> None:
+    rp = runtime_paths
+    mounts = (
+        (rp.STATIC_FORMULAS_PREFIX, "formulas"),
+        (rp.STATIC_QUESTION_ASSETS_PREFIX, "question-assets"),
+        (rp.STATIC_AVATARS_PREFIX, "avatars"),
+        (rp.STATIC_NOTIFICATION_IMAGES_PREFIX, "notification-images"),
+    )
+    for prefix, folder in mounts:
+        directory = f"static/{folder}"
+        name = "static_" + folder.replace("-", "_")
+        os.makedirs(directory, exist_ok=True)
+        application.mount(prefix, StaticFiles(directory=directory, html=False), name=name)
+
+
 # Python 3.11 的 mimetypes 未注册 .webp，需显式注册以保证正确的 image/webp Content-Type
 import mimetypes
 
 mimetypes.add_type("image/webp", ".webp")
-app.mount(
-    runtime_paths.STATIC_FORMULAS_PREFIX,
-    StaticFiles(directory="static/formulas", html=False),
-    name="static_formulas",
-)
-app.mount(
-    runtime_paths.STATIC_QUESTION_ASSETS_PREFIX,
-    StaticFiles(directory="static/question-assets", html=False),
-    name="static_question_assets",
-)
-app.mount(
-    runtime_paths.STATIC_AVATARS_PREFIX,
-    StaticFiles(directory="static/avatars", html=False),
-    name="static_avatars",
-)
+_mount_static_assets(app)

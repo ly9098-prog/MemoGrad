@@ -11,6 +11,10 @@ from app.models.user import User
 from app.models.user_auth import UserAuthIdentity
 
 
+def channel_uses_email(channel: str) -> bool:
+    return channel in {"email", "both"}
+
+
 def email_capability() -> dict:
     enabled = bool(
         settings.NOTIFICATION_EMAIL_ENABLED

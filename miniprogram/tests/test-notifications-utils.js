@@ -25,9 +25,10 @@ test('notification normalization pins the contract and caps body at 5000 charact
     read_at: '2026-12-23T07:00:00Z',
     ignored: 'value',
   })
-  assert.deepEqual(Object.keys(item), ['id', 'title', 'body', 'audience', 'sent_at', 'is_read', 'read_at'])
+  assert.deepEqual(Object.keys(item), ['id', 'title', 'body', 'content', 'audience', 'sent_at', 'is_read', 'read_at'])
   assert.equal(item.id, 7)
   assert.equal(item.body.length, 5000)
+  assert.equal(item.content, null)
   assert.equal(item.audience, 'selected')
   assert.equal(item.is_read, false)
   assert.equal(item.read_at, '2026-12-23T07:00:00Z')
@@ -42,6 +43,53 @@ test('notification normalization pins the contract and caps body at 5000 charact
   assert.equal(fallback.read_at, null)
   assert.equal(fallback.title, '')
   assert.equal(fallback.body, '')
+})
+
+test('rich content normalization keeps safe blocks and formats token marks', () => {
+  const raw = [
+    { type: 'heading', level: 3, spans: [{ text: '标题' }] },
+    {
+      type: 'paragraph',
+      spans: [
+        { text: '加粗', marks: ['bold', 'bold', 'unknown'] },
+        { text: ' 看 ' },
+        { text: 'https://example.com/a。', marks: ['italic'] },
+      ],
+    },
+    {
+      type: 'list',
+      ordered: true,
+      items: [[{ text: '一' }], [{ text: '  ' }], [{ text: '二', marks: ['underline'] }]],
+    },
+    { type: 'image', url: 'https://api.xzshub.top/static/notification-images/a.webp', alt: ' 图 ' },
+    { type: 'image', url: 'javascript:alert(1)' },
+  ]
+  const content = notifications.normalizeNotificationContent(raw)
+  assert.equal(content.length, 4)
+  assert.deepEqual(content[0], { type: 'heading', level: 3, spans: [{ text: '标题', marks: [] }] })
+  assert.deepEqual(content[1].spans[0], { text: '加粗', marks: ['bold'] })
+  assert.equal(content[2].items.length, 2)
+  assert.deepEqual(content[3], {
+    type: 'image',
+    url: 'https://api.xzshub.top/static/notification-images/a.webp',
+    alt: '图',
+  })
+
+  const formatted = notifications.formatNotificationContent(content)
+  assert.equal(formatted[0].level, 3)
+  assert.equal(formatted[0].tokens[0].text, '标题')
+  assert.deepEqual(formatted[1].tokens.map(token => [token.text, token.url, token.className]), [
+    ['加粗', false, 'is-bold'],
+    [' 看 ', false, ''],
+    ['https://example.com/a', true, 'is-italic'],
+    ['。', false, 'is-italic'],
+  ])
+  assert.deepEqual(formatted[2].items.map(item => item.marker), ['1.', '2.'])
+  assert.deepEqual(notifications.collectNotificationImageUrls(content), [
+    'https://api.xzshub.top/static/notification-images/a.webp',
+  ])
+  assert.equal(notifications.normalizeNotificationContent([{ type: 'image', url: 'javascript:alert(1)' }]), null)
+  assert.deepEqual(notifications.formatNotificationContent(null), [])
 })
 
 test('page and count normalization stay bounded and provide pagination fallbacks', () => {

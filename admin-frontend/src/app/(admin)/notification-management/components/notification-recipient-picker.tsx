@@ -170,7 +170,7 @@ export function NotificationRecipientPicker({
   const names = recipients.slice(0, 3).map(recipientName).join("、");
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger disabled={disabled} className="mt-3 flex min-h-11 w-full items-center gap-2 rounded-lg border border-dashed border-primary/40 bg-secondary/30 px-3 text-sm! font-medium text-primary transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring">
+      <DialogTrigger disabled={disabled} className="mt-3 flex min-h-11 w-full items-center gap-2 rounded-[10px] border border-dashed border-primary/35 bg-accent/35 px-3.5 text-[13px]! font-medium text-primary transition-[border-color,background-color] duration-200 ease-out hover:border-primary/55 hover:bg-accent/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60">
         <UserRoundPlus className="size-4 shrink-0" aria-hidden="true" />
         <span className="shrink-0">{recipients.length ? "已选 " + recipients.length + " 人" : "选择收件人"}</span>
         {recipients.length > 0 && (

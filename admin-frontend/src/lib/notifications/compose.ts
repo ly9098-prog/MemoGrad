@@ -1,5 +1,15 @@
 import { ApiError } from "@/lib/api/errors";
+import { parseServerUtc } from "@/lib/time";
+import {
+  NOTIFICATION_CONTENT_MAX_BLOCKS,
+  NOTIFICATION_IMAGES_MAX,
+  countNotificationImages,
+  isSafeNotificationImageUrl,
+  normalizeNotificationBlocks,
+} from "./content";
 import type {
+  NotificationChannel,
+  NotificationContentBlock,
   NotificationAudience,
   NotificationComposePayload,
   NotificationCreatePayload,
@@ -15,6 +25,36 @@ export type NotificationSendAttempt = {
   emailRecipientCount: number;
   requestId: string;
 };
+
+export type NotificationImageUploadResult = {
+  url: string;
+  isCurrent: () => boolean;
+};
+
+export type NotificationImageUploadGuard = {
+  begin: () => { isCurrent: () => boolean };
+  invalidate: () => void;
+};
+
+export function createNotificationImageUploadGuard(): NotificationImageUploadGuard {
+  let activeUpload = 0;
+  return {
+    begin() {
+      const uploadId = ++activeUpload;
+      return { isCurrent: () => uploadId === activeUpload };
+    },
+    invalidate() {
+      activeUpload += 1;
+    },
+  };
+}
+
+export function isScheduleModeLocked(
+  mode: "now" | "scheduled",
+  editing: boolean,
+): boolean {
+  return editing && mode === "now";
+}
 
 export type NotificationCapabilities = {
   canRead: boolean;
@@ -35,25 +75,49 @@ export function buildComposePayload(
   body: string,
   audience: NotificationAudience,
   recipientIds: Iterable<number>,
-  sendEmail = false,
+  channel: NotificationChannel = "station",
+  content?: NotificationContentBlock[],
+  scheduledAt?: string | null,
 ): NotificationComposePayload {
   const uniqueIds = audience === "selected"
     ? [...new Set(recipientIds)].filter((id) => Number.isInteger(id) && id > 0)
     : [];
   uniqueIds.sort((left, right) => left - right);
+  const normalizedContent = content?.length ? normalizeNotificationBlocks(content) : [];
   return {
     title: title.trim(),
     body: body.trim(),
+    ...(normalizedContent.length ? { content: normalizedContent } : {}),
     audience,
     recipient_ids: uniqueIds,
-    ...(sendEmail ? { send_email: true } : {}),
+    channel,
+    ...(scheduledAt ? { scheduled_at: scheduledAt } : {}),
   };
 }
 
-export function validateComposePayload(payload: NotificationComposePayload): string | null {
+export function channelUsesEmail(channel: NotificationChannel): boolean {
+  return channel === "email" || channel === "both";
+}
+
+export function validateComposePayload(
+  payload: NotificationComposePayload,
+  nowMs = Date.now(),
+): string | null {
   if (!payload.title.trim()) return "请输入通知标题";
   if (codePointLength(payload.title) > NOTIFICATION_TITLE_MAX) {
     return `标题不能超过 ${NOTIFICATION_TITLE_MAX} 个字符`;
+  }
+  if (payload.content?.length) {
+    if (payload.content.length > NOTIFICATION_CONTENT_MAX_BLOCKS) {
+      return `通知正文最多包含 ${NOTIFICATION_CONTENT_MAX_BLOCKS} 个段落或图片`;
+    }
+    if (countNotificationImages(payload.content) > NOTIFICATION_IMAGES_MAX) {
+      return `通知正文最多包含 ${NOTIFICATION_IMAGES_MAX} 张图片`;
+    }
+    if (payload.content.some((block) => block.type === "image" && !isSafeNotificationImageUrl(block.url))) {
+      return "图片地址无效，请重新上传";
+    }
+    if (!normalizeNotificationBlocks(payload.content).length) return "请输入通知正文";
   }
   if (!payload.body.trim()) return "请输入通知正文";
   if (codePointLength(payload.body) > NOTIFICATION_BODY_MAX) {
@@ -62,6 +126,11 @@ export function validateComposePayload(payload: NotificationComposePayload): str
   if (payload.audience === "selected" && payload.recipient_ids.length === 0) {
     return "定向通知至少选择一位收件人";
   }
+  if (payload.scheduled_at) {
+    const scheduled = parseServerUtc(payload.scheduled_at);
+    if (!scheduled) return "定时发送时间格式无效";
+    if (scheduled.getTime() <= nowMs) return "定时发送时间必须晚于当前时间";
+  }
   return null;
 }
 
@@ -69,9 +138,11 @@ export function composeSignature(payload: NotificationComposePayload): string {
   return JSON.stringify([
     payload.title,
     payload.body,
+    payload.content?.length ? normalizeNotificationBlocks(payload.content) : null,
     payload.audience,
     payload.recipient_ids,
-    payload.send_email === true,
+    payload.channel ?? "station",
+    payload.scheduled_at ?? null,
   ]);
 }
 

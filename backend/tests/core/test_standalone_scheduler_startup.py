@@ -9,7 +9,7 @@ from tests.core.scheduler_runtime_ports import scheduler as scheduler
 
 TASKS = [
     "scheduler-heartbeat", "token-cleanup", "staging-cleanup", "export-processor",
-    "export-cleanup", "outbox-dispatcher", "outbox-reconciler",
+    "export-cleanup", "notification-dispatch", "outbox-dispatcher", "outbox-reconciler",
     "answer-projection-reconciler", "async-task-health-monitor",
 ]
 
@@ -20,6 +20,19 @@ async def test_notification_email_loop_is_owned_by_standalone_scheduler(schedule
     monkeypatch.setattr(bootstrap, "run_notification_email", lambda: asyncio.sleep(3600))
     await bootstrap._init_scheduler_dependencies(scheduler.registry)
     assert "notification-email" in [managed.name for managed in scheduler.registry._tasks]
+
+
+@pytest.mark.asyncio
+async def test_notification_dispatch_loop_is_owned_by_standalone_scheduler(
+    scheduler, monkeypatch
+):
+    monkeypatch.setattr(
+        bootstrap, "run_notification_dispatch", lambda: asyncio.sleep(3600)
+    )
+    await bootstrap._init_scheduler_dependencies(scheduler.registry)
+    assert "notification-dispatch" in [
+        managed.name for managed in scheduler.registry._tasks
+    ]
 
 
 @pytest.mark.asyncio

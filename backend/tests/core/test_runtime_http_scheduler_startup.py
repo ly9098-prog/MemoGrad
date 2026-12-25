@@ -11,12 +11,13 @@ from tests.core.runtime_http_scheduler_probe import http_scheduler_operations
 
 TASK_NAMES = [
     "scheduler-heartbeat", "token-cleanup", "staging-cleanup",
-    "export-processor", "export-cleanup", "outbox-dispatcher", "outbox-reconciler",
+    "export-processor", "export-cleanup", "notification-dispatch",
+    "outbox-dispatcher", "outbox-reconciler",
     "answer-projection-reconciler", "async-task-health-monitor",
 ]
 TASK_FIELDS = [
     "scheduler_heartbeat_task", "cleanup_task", "staging_cleanup_task",
-    "export_processor_task", "export_cleanup_task",
+    "export_processor_task", "export_cleanup_task", "notification_dispatch_task",
     "outbox_dispatcher_task", "outbox_reconciler_task",
     "answer_projection_task", "health_monitor_task",
 ]
@@ -40,6 +41,20 @@ async def test_notification_email_loop_is_owned_when_enabled(scheduler_ports, mo
     assert state.tasks.notification_email_task is not None
     assert state.tasks.notification_email_task in state.created
     assert state.tasks.notification_email_task.get_name() == "notification-email"
+
+
+@pytest.mark.asyncio
+async def test_notification_dispatch_loop_is_always_owned(scheduler_ports, monkeypatch):
+    from app.services import runtime_periodic_tasks
+
+    monkeypatch.setattr(
+        runtime_periodic_tasks, "run_notification_dispatch", lambda: asyncio.sleep(3600)
+    )
+    state = scheduler_ports
+    await state.operations.start(state.tasks, False, state.logger, state.report)
+    assert state.tasks.notification_dispatch_task is not None
+    assert state.tasks.notification_dispatch_task in state.created
+    assert state.tasks.notification_dispatch_task.get_name() == "notification-dispatch"
 
 
 @pytest.mark.asyncio
