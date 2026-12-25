@@ -41,17 +41,18 @@ async function applyResultResponse(options, response) {
   const scoreRatePct = totalScore > 0
     ? Math.round(options.clamp(score / totalScore * 100, 0, 100))
     : accuracyPct
-  const metrics = options.buildKnowledgeMetrics(response)
+  const knowledgeDetails = options.buildKnowledgeDetails(response)
+  const metrics = options.buildKnowledgeMetrics(response, knowledgeDetails)
   const scoreRing = options.buildScoreRing(scoreRatePct)
   const radar = options.buildRadar(metrics)
-  const topItems = options.buildTopItems(metrics)
-  const weakCount = metrics.filter(item => item.answeredCount !== 0 && item.source !== 'fallback' && Number(item.accuracyPct) < 70).length
+  const topItems = options.buildTopItems(knowledgeDetails)
+  const weakCount = knowledgeDetails.filter(item => item.answeredCount !== 0 && Number(item.accuracyPct) < 70).length
   options.setWrongIds(options.collectWrongIds(response))
   options.resetDiagnosisIndex()
   const reviewQuestions = buildReviewQuestions(options, response.questions)
   options.setFirstQuestionId(reviewQuestions.length ? reviewQuestions[0].questionId : 0)
   options.setData(buildResultPatch(options, response, {
-    score, scoreRatePct, accuracyPct, scoreRing, radar, topItems, weakCount, reviewQuestions,
+    score, scoreRatePct, accuracyPct, scoreRing, radar, topItems, weakCount, reviewQuestions, knowledgeDetails,
   }))
 }
 
@@ -65,7 +66,7 @@ function buildReviewQuestions(options, questions) {
     const questionId = Number(question.question_id)
     if (!(questionId > 0)) return
     const position = Number(question.position) || index + 1
-    const status = question.status
+    const status = question.status === 'correct' || question.status === 'wrong' ? question.status : 'unanswered'
     const label = status === 'correct' ? '答对' : status === 'wrong' ? '答错' : '未作答'
     rows.push({ questionId, wrongId, position, status, title: `第 ${position} 题 · ${label}` })
   })
@@ -73,7 +74,10 @@ function buildReviewQuestions(options, questions) {
 }
 
 function buildResultPatch(options, response, computed) {
-  const { score, scoreRatePct, accuracyPct, scoreRing, radar, topItems, weakCount } = computed
+  const { score, scoreRatePct, accuracyPct, scoreRing, radar, topItems, weakCount, knowledgeDetails } = computed
+  const correctCount = Number(response.correct_count || 0)
+  const wrongCount = Number(response.wrong_count || 0)
+  const unansweredCount = Number(response.unanswered_count || 0)
   return {
     loading: false,
     result: {
@@ -82,15 +86,11 @@ function buildResultPatch(options, response, computed) {
       totalScoreValue: options.compactScore(response.total_choice_score),
       scoreRatePct,
       accuracyPct,
-      correctCount: Number(response.correct_count || 0),
-      wrongCount: Number(response.wrong_count || 0),
-      unansweredCount: Number(response.unanswered_count || 0),
+      correctCount,
+      wrongCount,
+      unansweredCount,
+      questionCount: Number(response.question_count || 0) || correctCount + wrongCount + unansweredCount,
       durationText: options.compactDuration(response.duration_sec),
-      headline: options.encouragement(scoreRatePct, accuracyPct),
-      encourageTail: options.encouragementTail(
-        Number(response.wrong_count || 0),
-        Number(response.unanswered_count || 0)
-      ),
       showScoreRingCaps: scoreRing.showScoreRingCaps,
       scoreRingEndStyle: scoreRing.scoreRingEndStyle,
     },
@@ -98,6 +98,9 @@ function buildResultPatch(options, response, computed) {
     radarEdges: radar.radarEdges,
     radarPolygonStyle: radar.radarPolygonStyle,
     topItems,
+    knowledgeDetails,
+    knowledgeDetailsExpanded: false,
+    answerFilter: 'all',
     reviewQuestionIndex: 0,
     reviewQuestions: computed.reviewQuestions,
     weakCount,

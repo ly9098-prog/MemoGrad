@@ -39,7 +39,6 @@ function normalizeSubjectCode(code) {
 }
 
 module.exports = {
-  SUBJECT_META,
   getSubjectName,
   getSubjectShortName,
   normalizeSubjectCode,

@@ -2,11 +2,86 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { test } = require('node:test')
+const vm = require('node:vm')
+const { createRequire } = require('node:module')
 
 const pageSource = fs.readFileSync(
   path.resolve(__dirname, '../subpackages/exam/paper-list/index.js'),
   'utf8'
 )
+
+function loadPage(api = {}) {
+  const localRequire = createRequire(path.resolve(__dirname, '../subpackages/exam/paper-list/index.js'))
+  const navigations = []
+  const toasts = []
+  let page
+  vm.runInNewContext(pageSource, {
+    Page: definition => { page = definition },
+    require: name => name === '../../../utils/api' ? api : localRequire(name),
+    wx: {
+      navigateTo: options => navigations.push(options),
+      showToast: options => toasts.push(options.title),
+    },
+    setTimeout,
+    clearTimeout,
+  })
+  page.setData = patch => Object.assign(page.data, patch)
+  page._showAppDialog = async () => true
+  page._pageAlive = true
+  page._loadGeneration = 0
+  page._commitPapers([
+    { id: 1, title: '2026 真题', paper_type: 'past_exam_choice' },
+    { id: 2, title: '模拟卷', canResume: true, latest_attempt_id: 8 },
+  ])
+  return { page, navigations, toasts }
+}
+
+test('search immediately excludes stale taps and distinguishes clear from reset', async () => {
+  const { page, navigations } = loadPage()
+  page.onSearchInput({ detail: { value: ' 2026 ' } })
+  assert.equal(page.data.activeQuery, '2026')
+  await page.openPaper({ currentTarget: { dataset: { id: 2 } } })
+  assert.equal(navigations.length, 0)
+  page.selectFilter({ currentTarget: { dataset: { filter: 'mock' } } })
+  assert.equal(page.data.visiblePapers.length, 0)
+  page.clearSearch()
+  assert.equal(page.data.filter, 'mock')
+  assert.equal(page.data.searchFocused, true)
+  assert.equal(page.data.visiblePapers.length, 1)
+  page.clearSearch({ currentTarget: { dataset: { reset: true } } })
+  assert.equal(page.data.searchFocused, false)
+  assert.equal(page.data.visiblePapers.length, 2)
+})
+
+test('a failed navigation resumes the same attempt even after an older refresh resolves', async () => {
+  let finishRefresh
+  let creates = 0
+  const { page, navigations, toasts } = loadPage({
+    get: () => new Promise(resolve => { finishRefresh = resolve }),
+    createRequestId: () => 'request-1',
+    post: async () => {
+      creates += 1
+      return { id: 42 }
+    },
+  })
+  const refresh = page.loadPapers({ silent: true })
+  const tap = { currentTarget: { dataset: { id: 1 } } }
+  await Promise.all([page.openPaper(tap), page.openPaper(tap)])
+  page.goHistory()
+  assert.equal(navigations.length, 1)
+  navigations[0].fail()
+  assert.equal(page.data.startingId, 0)
+  assert.equal(toasts.length, 1)
+  finishRefresh([{ id: 1, title: '2026 真题' }])
+  await refresh
+  await page.openPaper(tap)
+  await page.openPaper(tap)
+  assert.equal(creates, 1)
+  assert.equal(navigations.length, 2)
+  assert.equal(navigations[1].url, '/subpackages/exam/exam-runner/index?attempt_id=42')
+  page.onShow()
+  assert.equal(page.data.startingId, 0)
+})
 
 function method(name) {
   const start = pageSource.indexOf(`  _${name}() {`)

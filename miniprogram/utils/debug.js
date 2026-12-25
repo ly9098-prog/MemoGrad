@@ -52,16 +52,6 @@ function isDebugMode() {
   return !!config.DEBUG_MODE
 }
 
-function createTraceId() {
-  if (!isDebugMode()) return ''
-  const now = new Date()
-  const yyyy = now.getFullYear()
-  const mm = String(now.getMonth() + 1).padStart(2, '0')
-  const dd = String(now.getDate()).padStart(2, '0')
-  const random = Math.random().toString(16).slice(2, 8).padEnd(6, '0')
-  return `TRACE_${yyyy}${mm}${dd}_${random}`
-}
-
 function shouldDebugQuestion(questionId) {
   if (!isDebugMode()) return false
   const target = config.DEBUG_QUESTION_ID
@@ -92,9 +82,7 @@ function saveDebugSnapshot(traceId, stage, data = {}) {
 }
 
 module.exports = {
-  createTraceId,
   debugLog,
-  isDebugMode,
   saveDebugSnapshot,
   shouldDebugQuestion,
 }

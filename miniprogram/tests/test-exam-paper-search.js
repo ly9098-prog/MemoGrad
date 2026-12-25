@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
-const { normalizeSearchValue, fuzzyIncludes, matchesPaper, paperRenderSignature } = require('../subpackages/exam/utils/paper-search')
+const { normalizeSearchValue, fuzzyIncludes, matchesPaper, selectPapers, paperRenderSignature } = require('../subpackages/exam/utils/paper-search')
 
 test('normalizeSearchValue: lowercases and strips noise', () => {
   assert.equal(normalizeSearchValue('Hello 408 World'), 'helloworld')
@@ -44,6 +44,22 @@ test('matchesPaper: no match for unrelated query', () => {
 
 test('matchesPaper: matches by question count', () => {
   assert.equal(matchesPaper({ title: 'Test', question_count: 40 }, '40题'), true)
+})
+
+test('filters combine with search and keep recommendations and drafts ahead of other papers', () => {
+  const papers = [
+    { id: 1, paper_type: 'past_exam_choice', year: 2026, bestScoreText: '0.0' },
+    { id: 2, paper_type: 'mock_choice', year: 2026 },
+    { id: 3, paper_type: 'past_exam_choice', year: 2024, canResume: true },
+    { id: 4, paper_type: 'mock_choice', year: 2025, isSuggested: true },
+  ]
+  const ids = (filter, query = '') => selectPapers(papers, query, filter).map(paper => paper.id)
+  assert.deepEqual(ids('all'), [4, 3, 1, 2])
+  assert.deepEqual(ids('done'), [1])
+  assert.deepEqual(ids('past'), [3, 1])
+  assert.deepEqual(ids('mock', '2026'), [2])
+  assert.deepEqual(ids('done', '2025'), [])
+  assert.deepEqual(papers.map(paper => paper.id), [1, 2, 3, 4])
 })
 
 test('paperRenderSignature: produces stable signature', () => {

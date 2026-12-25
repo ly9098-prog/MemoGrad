@@ -188,7 +188,6 @@ async function cleanupIfDue(options) {
 }
 
 module.exports = {
-  FILE_TTL_MS: FILE_TTL_MS,
   CLEANUP_INTERVAL_MS: CLEANUP_INTERVAL_MS,
   register: register,
   touch: touch,

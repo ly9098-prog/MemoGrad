@@ -192,11 +192,7 @@ function readGuestResult(now = Date.now()) {
   return value
 }
 
-function clearGuestResult() {
-  storage.remove(GUEST_RESULT_KEY)
-}
-
 module.exports = {
   userId, readPractice, savePractice, clearPractice, markReview, clearActive, readActive, readPending,
-  readGuest, saveGuest, clearGuest, saveGuestResult, readGuestResult, clearGuestResult,
+  readGuest, saveGuest, clearGuest, saveGuestResult, readGuestResult,
 }

@@ -269,4 +269,4 @@ function resetGuest(page, notice) {
   if (!page.data.subjectTree.length) page.loadPracticeSubjects()
 }
 
-module.exports = { _pendingSubmissionController, _submittedResultController, _submitFlowController, _submitSuccessController, _submitErrorController, _submitEntryController, evaluateGuest, resetGuest }
+module.exports = { _pendingSubmissionController, _submittedResultController, _submitFlowController, _submitSuccessController, _submitErrorController, _submitEntryController, evaluateGuest }

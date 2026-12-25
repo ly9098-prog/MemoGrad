@@ -36,6 +36,18 @@ function matchesPaper(paper, query) {
   return rawTerms.every(function(rawTerm) { return fuzzyIncludes(target, normalizeSearchValue(rawTerm)) })
 }
 
+function selectPapers(papers, query, filter) {
+  const visible = papers.filter(paper => {
+    if (filter === 'done' && !paper.bestScoreText) return false
+    if (filter === 'past' && paper.paper_type !== 'past_exam_choice') return false
+    if (filter === 'mock' && paper.paper_type === 'past_exam_choice') return false
+    return matchesPaper(paper, query)
+  })
+  // Preserve the server order within each group, including multiple drafts.
+  const priority = paper => paper.isSuggested ? 2 : paper.canResume ? 1 : 0
+  return visible.sort((left, right) => priority(right) - priority(left))
+}
+
 function paperRenderSignature(papers) {
   return (Array.isArray(papers) ? papers : []).map(function(item) {
     return [
@@ -56,4 +68,4 @@ function paperRenderSignature(papers) {
   }).join('||')
 }
 
-module.exports = { normalizeSearchValue, fuzzyIncludes, matchesPaper, paperRenderSignature }
+module.exports = { normalizeSearchValue, fuzzyIncludes, matchesPaper, selectPapers, paperRenderSignature }

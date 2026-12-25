@@ -3,10 +3,6 @@ const {
   normalizeReviewQuestion,
 } = require('./review-runner-support')
 const adapter = require('../../utils/question-runner-adapter')
-const { createReviewSessionController } = require('./review-session-controller')
-const { createStartBatchController } = require('./start-batch-controller')
-const { createNavBackController } = require('./nav-back-controller')
-const { createReviewSelfHealController } = require('./self-heal-controller')
 const { createReviewStateWriter, createReviewActivityClearer } = require('./review-active-state')
 const { createSubmitConfirmPort } = require('./submit-confirm-page-adapter')
 

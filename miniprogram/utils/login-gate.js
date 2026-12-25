@@ -106,4 +106,4 @@ function goHome() {
   wx.reLaunch({ url: HOME_PAGE })
 }
 
-module.exports = { promptLogin, hasPromptedPage, openLogin, goHome, LOGIN_PAGE, HOME_PAGE }
+module.exports = { promptLogin, hasPromptedPage, openLogin, goHome, HOME_PAGE }

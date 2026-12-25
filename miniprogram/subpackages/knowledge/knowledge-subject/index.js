@@ -1370,12 +1370,6 @@ const base = this._nodeById && this._nodeById.get(nextFocusId)
 ;(base && Array.isArray(base.pathIds) ? base.pathIds : [nextFocusId]).forEach(id => this._expandedNodeIds.add(Number(id)))
 this.transitionLabelView({ activeGroupKey: normalizedGroupKey, indexScopeGroupKey: normalizedGroupKey }, callback)
 },
-onGraphBreadcrumbTap(event) {
-const focusNodeId = Number(event.currentTarget.dataset.id) || 0
-const groupKey = String(event.currentTarget.dataset.key || '')
-if (!focusNodeId) this.showOverview()
-else this.navigateToFocus(groupKey, focusNodeId)
-},
 onGraphNodeTap(event) {
 if (Date.now() < (this._suppressTapUntil || 0)) return
 const { kind, id, key } = event.currentTarget.dataset
@@ -1745,7 +1739,6 @@ return
 }
 this.locatePointById(Number(id), { scrollToGraph: !options.keepViewport, afterRender: done })
 },
-locatePoint(event) { this.locatePointById(Number(event.currentTarget.dataset.id)) },
 locatePointById(id, options = {}) {
 const point = this._nodeById && this._nodeById.get(Number(id))
 if (!point) { if (typeof options.afterRender === 'function') options.afterRender(); return }

@@ -1,112 +1,7 @@
 const api = require('../../../utils/api')
+const { normalizeSummary, normalizeRows, buildTrend, mergeRows, buildLegacyOverview } = require('../utils/history-view')
 
 const PAGE_SIZE = 20
-
-function cleanUiLabel(value, fallback = '') {
-  return String(value || fallback).replace(/408/g, '').replace(/\s{2,}/g, ' ').trim()
-}
-
-function toDate(value) {
-  if (!value) return null
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? null : date
-}
-
-function formatDateParts(value) {
-  const date = toDate(value)
-  if (!date) return { monthDay: '-- --', year: '----', time: '--:--' }
-  const pad = (n) => String(n).padStart(2, '0')
-  return {
-    monthDay: `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
-    year: String(date.getFullYear()),
-    time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
-  }
-}
-
-function formatScore(value) {
-  const number = Number(value || 0)
-  if (!Number.isFinite(number)) return '0'
-  if (Math.abs(number - Math.round(number)) < 0.001) return String(Math.round(number))
-  return number.toFixed(1).replace(/\.0$/, '')
-}
-
-function formatPercent(value) {
-  const number = Number(value || 0)
-  const normalized = number > 1 ? number : number * 100
-  if (!Number.isFinite(normalized)) return '0%'
-  return `${Math.round(normalized)}%`
-}
-
-function paperTypeLabel(type) {
-  return type === 'past_exam_choice' ? '真题选择卷' : '模拟选择卷'
-}
-
-function buildPaperDisplayTitle(item) {
-  const title = cleanUiLabel(item.paper_title, '选择题考试')
-  const typeLabel = paperTypeLabel(item.paper_type)
-  if (!title) return typeLabel
-  if (title.includes(typeLabel)) return title
-  if (/^\d{4}$/.test(title)) return `${title} · ${typeLabel}`
-  return title
-}
-
-function normalizeSummary(summary = {}) {
-  return {
-    completedCount: Math.max(0, Number(summary.completed_count || 0)),
-    averageScoreText: formatScore(summary.average_choice_score),
-    averageTotalScoreText: formatScore(summary.average_total_choice_score),
-    averageAccuracyText: formatPercent(summary.average_accuracy),
-  }
-}
-
-function normalizeRows(rows) {
-  return (Array.isArray(rows) ? rows : []).map((item) => {
-    const date = formatDateParts(item.submitted_at || item.started_at)
-    return {
-      ...item,
-      paperDisplayTitle: buildPaperDisplayTitle(item),
-      paperTypeText: paperTypeLabel(item.paper_type),
-      dateMonthDay: date.monthDay,
-      dateYear: date.year,
-      submittedTimeText: date.time,
-      scoreText: formatScore(item.choice_score),
-      totalScoreText: formatScore(item.total_choice_score),
-      accuracyText: formatPercent(item.accuracy),
-    }
-  })
-}
-
-function mergeRows(current, incoming) {
-  const merged = []
-  const seen = new Set()
-  ;[...(Array.isArray(current) ? current : []), ...(Array.isArray(incoming) ? incoming : [])].forEach((item) => {
-    const key = String(item && item.attempt_id || '')
-    if (!key || seen.has(key)) return
-    seen.add(key)
-    merged.push(item)
-  })
-  return merged
-}
-
-function buildLegacyOverview(rows) {
-  const list = Array.isArray(rows) ? rows : []
-  const count = list.length
-  const average = (getter) => {
-    if (!count) return 0
-    return list.reduce((sum, item) => sum + Number(getter(item) || 0), 0) / count
-  }
-  return {
-    summary: {
-      completed_count: count,
-      average_choice_score: average((item) => item.choice_score),
-      average_total_choice_score: average((item) => item.total_choice_score),
-      average_accuracy: average((item) => item.accuracy),
-    },
-    items: list,
-    total: count,
-    has_more: false,
-  }
-}
 
 Page({
   data: {
@@ -114,6 +9,8 @@ Page({
     loadingMore: false,
     errorText: '',
     rows: [],
+    trend: buildTrend([]),
+    lastViewedId: 0,
     total: 0,
     hasMore: false,
     summary: normalizeSummary(),
@@ -124,6 +21,10 @@ Page({
   },
 
   onShow() {
+    if (this._navigatingAttemptId) {
+      this._navigatingAttemptId = null
+      return
+    }
     if (this._loadedOnce && !this._historyLoading) {
       this.loadHistory({ reset: true, silent: true })
     }
@@ -190,11 +91,13 @@ Page({
           loadingMore: false,
           errorText: '',
           rows,
+          trend: buildTrend(rows),
           total: Number(payload && payload.total) || rows.length,
           hasMore: Boolean(payload && payload.has_more),
           summary: normalizeSummary(payload && payload.summary),
         })
       } catch (error) {
+        this._failedAppend = append
         this.setData({
           loading: false,
           loadingMore: false,
@@ -216,16 +119,16 @@ Page({
     this._navigatingAttemptId = id
     wx.navigateTo({
       url: `/subpackages/exam/result/index?attempt_id=${id}`,
-      complete: () => {
-        setTimeout(() => {
-          if (this._navigatingAttemptId === id) this._navigatingAttemptId = null
-        }, 240)
+      success: () => this.setData({ lastViewedId: id }),
+      fail: () => {
+        this._navigatingAttemptId = null
+        wx.showToast({ title: '成绩打开失败，请重试', icon: 'none' })
       },
     })
   },
 
   retryLoad() {
-    this.loadHistory({ reset: true })
+    this.loadHistory(this._failedAppend ? { append: true } : { reset: true })
   },
 
   goBack() {

@@ -1,10 +1,18 @@
 <view class="page">
   <submit-confirm id="submitConfirm" theme="mint"></submit-confirm>
-  <view class="loading" wx:if="{{loading}}">正在恢复选择题考试…</view>
-  <view class="error-card" wx:elif="{{errorText}}">
-    <text>{{errorText}}</text>
-    <button bindtap="retry">重新加载</button>
+  <view wx:if="{{loading}}" class="study-state runner-state">
+    <view class="state-spinner" aria-hidden="true"></view>
+    <text>正在加载试卷…</text>
   </view>
+  <block wx:elif="{{errorText}}">
+    <premium-nav wx:if="{{attemptId}}" variant="forest" title="选择题考试" bind:back="_navigateToPaperList" />
+    <view class="study-state runner-state">
+      <text class="study-title">暂时无法打开试卷</text>
+      <text class="study-caption">{{errorText}}</text>
+      <button wx:if="{{attemptId}}" class="exam-action" bindtap="retry">重新加载</button>
+      <navigator wx:else class="exam-action" open-type="redirect" url="/subpackages/exam/paper-list/index">返回套卷列表</navigator>
+    </view>
+  </block>
   <view class="exam route-enter-opacity" wx:else style="padding-top: {{statusBarHeight}}px;">
     <quiz-runner
       class="exam-runner"
@@ -19,6 +27,7 @@
       answeredCount="{{answeredCount}}"
       progressPercent="{{progressPercent}}"
       elapsedText="{{remainingText}}"
+      timerExpired="{{timeExpired}}"
       readonly="{{timeExpired || submitting || resultRecoveryPending}}"
       submitting="{{submitting}}"
       submitted="{{false}}"
@@ -37,10 +46,13 @@
       bind:submit="submitExam"
       bind:exit="requestExit"
     />
-    <view class="result-recovery" wx:if="{{resultRecoveryPending}}">
-      <text>答卷已归档，当前页面已锁定，不能再修改答案。</text>
-      <button bindtap="retryResultNavigation">重新打开结果页</button>
+  </view>
+  <submit-loading visible="{{submitting && !resultRecoveryPending}}" title="正在交卷" desc="请勿关闭小程序" />
+  <view wx:if="{{resultRecoveryPending}}" class="submit-mask">
+    <view class="submit-card study-state" aria-role="alert">
+      <text class="study-title">答卷已归档</text>
+      <text class="study-caption">已交卷，答案已锁定。</text>
+      <button class="exam-action" bindtap="retryResultNavigation">重新打开结果页</button>
     </view>
   </view>
-  <view class="submit-mask" wx:if="{{submitting}}"><view class="submit-card"><text class="submit-title">正在提交选择题答卷</text><text>请勿关闭小程序</text></view></view>
 </view>

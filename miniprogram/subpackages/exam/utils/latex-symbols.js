@@ -110,7 +110,6 @@ return String(text || '').replace(new RegExp('\\\\{1,}(' + LATEX_FUNCTION_NAMES.
 }
 module.exports = {
 LATEX_SYMBOLS: LATEX_SYMBOLS,
-LATEX_FUNCTION_NAMES: LATEX_FUNCTION_NAMES,
 applyLatexSymbols: applyLatexSymbols,
 unescapeFunctionNames: unescapeFunctionNames,
 }

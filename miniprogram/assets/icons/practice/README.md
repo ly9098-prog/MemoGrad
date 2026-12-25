@@ -2,9 +2,6 @@
 
 Fetched from the official Lucide source, not redrawn:
 
-- `shuffle.svg`: `https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/shuffle.svg`
-- `list-ordered.svg`: `https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/list-ordered.svg`
-- `target.svg`: `https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/target.svg`
 - `notebook-tabs.svg`: `https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/notebook-tabs.svg`
 - `clock.svg`: `https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/clock.svg`
 

@@ -1,5 +1,5 @@
 /* reference-plan.png: shared mint study layout for full practice and review.
-   Compact review, wrong-detail and exam preserve their existing layouts. */ .runner-reference:not(.runner-compact){background:#F3FCF9;color:#23483C;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif}
+   Compact review and wrong-detail preserve their existing layouts. */ .runner-reference:not(.runner-compact){background:#F3FCF9;color:#23483C;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif}
 .runner-reference .runner-reference-hero{padding:0 32rpx 24rpx;background:transparent;color:#23483C;box-shadow:none}
 .runner-reference .runner-reference-wave{position:absolute;top:-180rpx;left:-80rpx;width:690rpx;height:400rpx;border-radius:0 0 72% 36%;background:linear-gradient(130deg,#EAF9F4 16%,#D8F5E9 70%,#EAF9F4 100%);transform:rotate(-15deg);pointer-events:none}
 .runner-reference .runner-hero-nav{min-height:64rpx;padding-top:0}
@@ -20,6 +20,9 @@
 .runner-reference .runner-timer-pill{display:flex;align-items:center;flex-shrink:0;gap:8rpx;padding:10rpx 16rpx;border-radius:999rpx;background:#FFFFFF;box-shadow:0 6rpx 18rpx rgba(58,111,91,.06)}
 .runner-reference .runner-timer-icon{color:#25A980}
 .runner-reference .runner-timer{color:#3A6F5B;font-size:24rpx;font-weight:500;letter-spacing:0}
+.runner-reference .runner-timer-pill{transition:background-color .16s ease,box-shadow .16s ease,color .16s ease}
+.runner-reference .runner-timer-pill.runner-timer-expired{background:#FFF1ED;box-shadow:0 0 0 1rpx #E7B0A3;color:#A94735}
+.runner-reference .runner-timer-pill.runner-timer-expired .runner-timer{color:#A94735;font-weight:600}
 .runner-reference .runner-segment-progress{margin-top:20rpx;gap:4rpx}
 .runner-reference .runner-segment{min-width:0;height:8rpx;border-radius:999rpx;background:#D4EEE5;box-shadow:none;transform:none}
 .runner-reference .runner-segment.past,.runner-reference .runner-segment.answered{background:#A0E1CD}
@@ -127,4 +130,6 @@
 .runner-reference .runner-subject{overflow-wrap:anywhere}
 .runner-reference .runner-option-indicator{flex-shrink:0}
 .runner-reference .runner-option-text{min-width:0;overflow-wrap:anywhere}
-.runner-reference .runner-sheet-close{min-width:88rpx;min-height:88rpx}
+.runner-reference .runner-sheet-close{width:88rpx;min-width:44px;height:88rpx;min-height:44px;line-height:1}
+
+.runner-completion { color: #507568; font-size: 24rpx; font-variant-numeric: tabular-nums; }

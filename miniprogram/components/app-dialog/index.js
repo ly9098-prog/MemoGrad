@@ -23,7 +23,6 @@ Component({
     layout: 'default',
     subtitle: '',
     metaItems: [],
-    iconImage: '',
   },
   methods: {
     show(opts = {}) {
@@ -47,10 +46,8 @@ Component({
         layout: opts.layout || 'default',
         subtitle: opts.subtitle || '',
         metaItems: (Array.isArray(opts.metaItems) ? opts.metaItems : []).map((item) => ({
-          icon: item && item.icon ? String(item.icon) : 'dot',
           text: item && item.text != null ? String(item.text) : '',
         })).filter((item) => item.text).slice(0, 3),
-        iconImage: opts.iconImage || '',
       })
       return new Promise((resolve) => { this._confirmResolve = resolve })
     },
@@ -81,7 +78,6 @@ Component({
         layout: 'default',
         subtitle: '',
         metaItems: [],
-        iconImage: '',
       })
       return new Promise((resolve) => { this._confirmResolve = resolve })
     },

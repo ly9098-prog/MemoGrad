@@ -93,8 +93,6 @@ return obj
 function _splitTopLevelJson(text) {
 var results = []
 var depth = 0
-var braceDepth = 0
-var bracketDepth = 0
 var inString = false
 var start = -1
 var i = 0
@@ -111,10 +109,8 @@ continue
 }
 if (ch === '{') {
 if (start === -1) start = i
-braceDepth++
 depth++
 } else if (ch === '}') {
-braceDepth--
 depth--
 if (depth === 0 && start !== -1) {
 results.push(text.substring(start, i + 1))
@@ -122,10 +118,8 @@ start = -1
 }
 } else if (ch === '[') {
 if (start === -1) start = i
-bracketDepth++
 depth++
 } else if (ch === ']') {
-bracketDepth--
 depth--
 if (depth === 0 && start !== -1) {
 results.push(text.substring(start, i + 1))
@@ -232,16 +226,6 @@ if (fromObject) return fromObject
 return ''
 }
 return String(raw)
-}
-function _recursiveParseString(str, depth) {
-if (depth >= MAX_DEPTH) return str
-var trimmed = str.trim()
-if (!trimmed) return str
-if ((trimmed.charAt(0) === '{' || trimmed.charAt(0) === '[')) {
-var parsed = _safeParse(trimmed)
-if (parsed && typeof parsed === 'object') return parsed
-}
-return str
 }
 function _extractTextFromObject(obj) {
 if (obj === null || obj === undefined) return ''
