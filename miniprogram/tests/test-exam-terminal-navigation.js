@@ -70,7 +70,20 @@ assert.equal(target.data.resultRecoveryPending, false)
 
   const source = fs.readFileSync(pagePath, 'utf8')
   const template = fs.readFileSync(path.join(root, 'subpackages/exam/exam-runner/index.wxml'), 'utf8')
+  const runnerTemplate = fs.readFileSync(path.join(root, 'subpackages/exam/components/quiz-runner/quiz-runner.wxml'), 'utf8')
+  const runnerTheme = fs.readFileSync(path.join(root, 'subpackages/exam/components/quiz-runner/practice-theme.wxss'), 'utf8')
   assert(template.includes('readonly="{{timeExpired || submitting || resultRecoveryPending}}"'))
+  assert(template.includes('timerExpired="{{timeExpired}}"'))
+  assert(runnerTemplate.includes("runner-timer-pill {{timerExpired ? 'runner-timer-expired' : ''}}"))
+  assert(runnerTheme.includes('.runner-reference .runner-timer-pill.runner-timer-expired'))
+
+  let runnerDefinition
+  const originalComponent = global.Component
+  global.Component = value => { runnerDefinition = value }
+  require(path.join(root, 'subpackages/exam/components/quiz-runner/quiz-runner.js'))
+  global.Component = originalComponent
+  assert.equal(runnerDefinition.properties.timerExpired.value, false)
+
   // The page keeps the lazily memoised factories; the port wiring for these
   // guards now lives in the exam runner page adapters.
   assert(source.includes('buildExamSubmitEntryPageCapabilities(this)'))

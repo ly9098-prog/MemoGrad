@@ -2,7 +2,12 @@
 
 page {
   background: #fff;
-  color: #1a3028;
+  --exam-action: #087c54;
+  --exam-ink: #162e27;
+  --exam-muted: #49645a;
+  --exam-mint: #18b980;
+  --exam-line: #e3eee9;
+  color: var(--exam-ink);
 }
 
 .page { min-height: 100vh; }
@@ -16,13 +21,12 @@ page {
 }
 
 .exam-cover {
-  --cover-accent: #107849;
-  --cover-secondary: #486154;
-  --cover-paper: #dff5e8;
+  position: relative;
+  overflow: hidden;
   padding: min(36rpx, 24px);
-  border-radius: min(28rpx, 16px);
-  background: var(--cover-paper);
-  color: #23332c;
+  border-radius: min(32rpx, 20px);
+  background: linear-gradient(115deg, #e3fbef, #b7f4d9 68%, #c8f6b6);
+  box-shadow: 0 12rpx 30rpx rgba(29, 145, 102, .09);
 }
 
 .exam-tabs {
@@ -49,7 +53,7 @@ page {
   line-height: 1.4;
   color: #53665e;
 }
-.exam-tabs .active { color: #126348; font-weight: 600; }
+.exam-tabs .active { color: var(--exam-action); font-weight: 600; }
 .exam-tab.active::after {
   content: '';
   position: absolute;
@@ -61,7 +65,7 @@ page {
   transform: translateX(-50%);
   border: 0;
   border-radius: 2px;
-  background: currentColor;
+  background: var(--exam-mint);
 }
 
 .exam-row {
@@ -83,17 +87,16 @@ page {
 }
 .study-caption { color: #5e6f68; font-size: clamp(12px, 24rpx, 15px); }
 .study-title { font-size: clamp(17px, 34rpx, 22px); }
-.exam-pressed { opacity: .68; }
-.exam-tabs .exam-tab.exam-pressed { opacity: 1; background: #e6f2ec; border-radius: 8px; }
+.exam-pressed { opacity: .65; }
 .exam-row-pressed { background: #f3f8f5; }
 .exam-arrow { flex: none; width: 16px; height: 16px; }
-.exam-empty { width: 258rpx; margin-bottom: 24rpx; }
+.exam-action-pressed { opacity: .8; }
 
 .exam-action {
   margin: 24rpx 0 0;
   padding: 0 40rpx;
   border-radius: 16rpx;
-  background: #128451;
+  background: var(--exam-action);
   color: #fff;
   font-size: 28rpx;
   font-weight: 500;

@@ -80,87 +80,6 @@ function reExport(taskId) {
 }
 
 /**
- * Start polling a task until it reaches a terminal state.
- * Returns a stop function.
- */
-function pollTaskStatus(taskId, onUpdate, onError, intervalMs = 2500) {
-  let timer = null
-  let stopped = false
-  let consecutiveErrors = 0
-  const MAX_CONSECUTIVE_ERRORS = 5
-
-  async function poll() {
-    if (stopped) return
-
-    try {
-      const res = await getExport(taskId)
-      consecutiveErrors = 0
-      const task = res
-
-      if (onUpdate) onUpdate(task)
-
-      const terminalStates = ['completed', 'failed', 'expired']
-      if (!terminalStates.includes(task.status)) {
-        if (!stopped) timer = setTimeout(poll, intervalMs)
-      }
-    } catch (err) {
-      consecutiveErrors++
-      if (onError) onError(err)
-      if (consecutiveErrors < MAX_CONSECUTIVE_ERRORS && !stopped) {
-        timer = setTimeout(poll, intervalMs * 2)
-      }
-    }
-  }
-
-  // Start polling
-  timer = setTimeout(poll, 500)
-
-  return function stop() {
-    stopped = true
-    if (timer) {
-      clearTimeout(timer)
-      timer = null
-    }
-  }
-}
-
-/**
- * Start WebSocket connection for real-time export task status.
- * Falls back to polling if WebSocket fails.
- *
- * DEPRECATED: Use ExportStatusSyncManager from export_status_sync.js instead.
- * This wrapper delegates to ExportStatusSyncManager for backward compatibility.
- *
- * @param {number} taskId - Task ID to subscribe to
- * @param {function} onUpdate - Callback with updated task data
- * @param {function} onError - Error callback
- * @param {object} options - { pollIntervalMs: 3000 }
- * @returns {function} stop function
- */
-function syncTaskStatus(taskId, onUpdate, onError, options = {}) {
-  const { ExportStatusSyncManager } = require('./export_status_sync')
-  const mgr = new ExportStatusSyncManager({
-    onUpdate: (tid, data) => {
-      if (tid !== taskId || !onUpdate) return
-      // Normalize data shape: WS events use task_id, polling uses id
-      const normalized = { ...data }
-      if (normalized.task_id !== undefined && normalized.id === undefined) {
-        normalized.id = normalized.task_id
-      }
-      onUpdate(normalized)
-    },
-    onError,
-    pollIntervalMs: options.pollIntervalMs || 3000,
-  })
-  mgr.addTask(taskId)
-  mgr.start()
-
-  return function stop() {
-    mgr.stop()
-  }
-}
-
-/**
  * Get a user-facing error message for capability check failures.
  *
  * @param {Error|null} error - The ApiError or raw error object, or null if capability response was received.
@@ -204,7 +123,5 @@ module.exports = {
   deleteExport,
   retryExport,
   reExport,
-  pollTaskStatus,
-  syncTaskStatus,
   getExportCapabilityErrorMessage,
 }

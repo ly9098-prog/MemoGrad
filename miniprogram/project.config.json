@@ -39,10 +39,6 @@
         "value": "scripts"
       },
       {
-        "type": "file",
-        "value": "assets/images/login/disc-glass-clean.png"
-      },
-      {
         "type": "glob",
         "value": "scripts/test-*.js"
       },
@@ -69,26 +65,6 @@
       {
         "type": "folder",
         "value": "miniprogram_npm"
-      },
-      {
-        "type": "glob",
-        "value": "subpackages/study/assets/wrong-book-empty.png"
-      },
-      {
-        "type": "glob",
-        "value": "subpackages/study/assets/review-today-empty.png"
-      },
-      {
-        "type": "glob",
-        "value": "subpackages/study/assets/search-empty-planet.png"
-      },
-      {
-        "type": "glob",
-        "value": "subpackages/study/assets/ai-review.png"
-      },
-      {
-        "type": "glob",
-        "value": "subpackages/study/assets/ai-insight.png"
       },
       {
         "type": "suffix",
@@ -151,32 +127,12 @@
         "value": "miniprogram_*_patch*/**"
       },
       {
-        "type": "file",
-        "value": "assets/icons/home-hero/top-card-background-cropped.png"
-      },
-      {
-        "type": "file",
-        "value": "assets/icons/home-hero/smart-study-curve.png"
-      },
-      {
-        "type": "file",
-        "value": "assets/icons/dashboard/knowledge-diagnosis.png"
-      },
-      {
         "type": "glob",
         "value": "icon.png"
       },
       {
         "type": "glob",
         "value": "背景图.png"
-      },
-      {
-        "type": "glob",
-        "value": "components/app-dialog/assets/icon.png"
-      },
-      {
-        "type": "glob",
-        "value": "subpackages/exam/paper-list/assets/背景图.png"
       }
     ],
     "include": []

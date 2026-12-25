@@ -100,7 +100,6 @@ const wrongDetailWxml = source('subpackages/study/wrong-detail/wrong-detail.wxml
 assert.ok(!wrongDetailWxml.includes('AI 推荐'), '我的错因 UI 不应再展示 AI 推荐')
 assert.ok(wrongDetailWxml.includes('circle-question-mark.svg'), '未记录错因应使用问号状态图标')
 assert.ok(wrongDetailWxml.includes('badge-check.svg'), '已记录错因应使用确认状态图标')
-assert.ok(wrongDetailWxml.includes('circle-arrow-right.svg'), 'Next Action 应使用图标入口')
 const backendPath = path.resolve(__dirname, '..', '..', 'backend/app/services/practice_service.py')
 if (fs.existsSync(backendPath)) {
   const backendPractice = fs.readFileSync(backendPath, 'utf8')

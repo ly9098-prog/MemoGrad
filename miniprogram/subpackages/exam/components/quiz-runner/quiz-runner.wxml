@@ -108,7 +108,7 @@
       <view class="runner-sheet-trigger" bindtap="toggleSheet" hover-class="runner-control-pressed" aria-role="button" aria-label="打开答题卡，已作答 {{answeredCount || 0}} / {{totalCount || 0}} 题">
         <image class="runner-sheet-trigger-icon" src="/assets/icons/practice/notebook-tabs.svg" mode="aspectFit" aria-hidden="true" />
       </view>
-      <view class="runner-timer-pill" aria-label="{{mode === 'exam' ? elapsedText : '已用时 ' + elapsedText}}">
+      <view class="runner-timer-pill {{timerExpired ? 'runner-timer-expired' : ''}}" aria-label="{{mode === 'exam' ? elapsedText : '已用时 ' + elapsedText}}">
         <image class="runner-timer-icon" src="/assets/icons/practice/clock.svg" mode="aspectFit" aria-hidden="true"></image>
         <text class="runner-timer">{{elapsedText}}</text>
       </view>
@@ -349,7 +349,7 @@
 <text class="runner-sheet-title">答题进度</text>
 <text class="runner-sheet-subtitle">已完成 {{answeredCount || 0}} / {{totalCount || 0}}</text>
 </view>
-<view class="runner-sheet-close" hover-class="runner-sheet-close-pressed" bindtap="closeSheet" aria-role="button" aria-label="关闭答题卡">×</view>
+<view class="runner-sheet-close" hover-class="runner-sheet-close-pressed" bindtap="closeSheet" aria-role="button" aria-label="关闭答题卡"><image class="runner-sheet-close-icon" src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" aria-hidden="true" /></view>
 </view>
 <view class="runner-sheet-legend">
 <view class="runner-legend-item"><view class="runner-legend-dot current"></view><text>当前题</text></view>

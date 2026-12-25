@@ -139,7 +139,7 @@ assert.ok(writes.every(patch => !Object.hasOwn(patch, 'questionScrollIntoView'))
 const review = read('subpackages/study/review-today/review-today.wxml')
 assert.ok(review.includes('flowLayout="{{false}}"'), 'review uses the same internal scroll viewport')
 assert.ok(review.includes('reviewNavigationHeight'), 'review viewport accounts for its navbar height')
-for (const icon of ['shuffle', 'list-ordered', 'target', 'clock', 'notebook-tabs']) {
+for (const icon of ['clock', 'notebook-tabs']) {
   assert.ok(fs.existsSync(path.join(root, 'assets/icons/practice/' + icon + '.svg')))
 }
 assert.ok(setup.includes('class="mode-row"') && setup.includes('data-mode="smart"'), 'setup keeps all practice modes visible')

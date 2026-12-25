@@ -165,7 +165,6 @@ function _buildHeader(traceId, requestId) {
 }
 
 module.exports = {
-  PROACTIVE_REFRESH_SEC,
   resetRedirecting,
   getAuthInvalidationSeq,
   hasStoredToken,

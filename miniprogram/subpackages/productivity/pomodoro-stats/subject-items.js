@@ -57,7 +57,6 @@ function buildSubjectItems(subjects, subjectMeta, themeMode) {
 
 module.exports = {
   buildSubjectItems,
-  getColorBySubject,
   getSubjectColor,
   getPieSubjectColor,
   DARK_SUBJECT_COLORS,

@@ -74,14 +74,40 @@ function firstWrongIdByQuestion(question) {
   return Number.isFinite(id) && id > 0 ? id : 0
 }
 
-function buildKnowledgeMetrics(result) {
+function buildKnowledgeMetrics(result, knowledgeDetails) {
   var questions = Array.isArray(result && result.questions) ? result.questions : []
-  var stats = buildKnowledgeStats(questions)
-  var metrics = sortAndSliceMetrics(stats)
+  var metrics = (knowledgeDetails || buildKnowledgeDetails(result)).slice(0, RADAR_SIZE)
   var usedNames = new Set(metrics.map(function(item) { return item.name }))
   fillSubjectBreakdown(metrics, usedNames, result, questions)
   fillOverallAndFallback(metrics, result)
   return metrics.slice(0, RADAR_SIZE)
+}
+
+function buildKnowledgeDetails(result) {
+  const questions = Array.isArray(result && result.questions) ? result.questions : []
+  const stats = sortAndSliceMetrics(buildKnowledgeStats(questions), Infinity)
+  const details = stats.length ? stats : buildSubjectDetails(result, questions)
+  return details.map(decorateMetric)
+}
+
+function decorateMetric(item) {
+  const tag = item.answeredCount === 0
+    ? { label: '未作答', tone: 'unknown' }
+    : masteryTag(item.accuracyPct)
+  return { ...item, tagLabel: tag.label, tagTone: tag.tone }
+}
+
+function buildSubjectDetails(result, questions) {
+  const subjectBreakdown = Array.isArray(result && result.subject_breakdown) ? result.subject_breakdown : []
+  const seen = new Set()
+  const details = []
+  subjectBreakdown.forEach(function(subject, index) {
+    const item = buildSubjectMetric(subject, index, questions)
+    if (item.questionCount <= 0 || seen.has(item.name)) return
+    seen.add(item.name)
+    details.push(item)
+  })
+  return details
 }
 
 function buildKnowledgeStats(questions) {
@@ -103,7 +129,7 @@ function buildKnowledgeStats(questions) {
   return stats
 }
 
-function sortAndSliceMetrics(stats) {
+function sortAndSliceMetrics(stats, limit = RADAR_SIZE) {
   var metrics = Array.from(stats.values()).map(function(item) {
     return Object.assign({}, item, { accuracyPct: item.questionCount ? Math.round(item.correctCount / item.questionCount * 100) : 0 })
   })
@@ -112,7 +138,7 @@ function sortAndSliceMetrics(stats) {
     if (b.accuracyPct !== a.accuracyPct) return b.accuracyPct - a.accuracyPct
     return a.name.localeCompare(b.name, "zh-CN")
   })
-  return metrics.slice(0, RADAR_SIZE)
+  return metrics.slice(0, limit)
 }
 
 function answerCounts(summary) {
@@ -124,22 +150,28 @@ function answerCounts(summary) {
 function fillSubjectBreakdown(metrics, usedNames, result, questions) {
   var subjectBreakdown = Array.isArray(result && result.subject_breakdown) ? result.subject_breakdown : []
   for (var index = 0; index < subjectBreakdown.length && metrics.length < RADAR_SIZE; index += 1) {
-    var subject = subjectBreakdown[index] || {}
-    var name = normalizeName(subject.subject_name, "科目" + (index + 1))
-    if (usedNames.has(name)) continue
-    var matchingWrong = questions.find(function(question) {
-      return normalizeName(question && question.subject_name, "") === name && question && question.status !== "correct" && firstWrongIdByQuestion(question)
-    })
-    metrics.push({
-      name,
-      questionCount: Number(subject.question_count || 0),
-      correctCount: Number(subject.correct_count || 0),
-      ...answerCounts(subject),
-      accuracyPct: percentNumber(subject.accuracy),
-      wrongQuestionId: firstWrongIdByQuestion(matchingWrong),
-      source: 'subject',
-    })
-    usedNames.add(name)
+    var item = buildSubjectMetric(subjectBreakdown[index], index, questions)
+    if (usedNames.has(item.name)) continue
+    metrics.push(item)
+    usedNames.add(item.name)
+  }
+}
+
+function buildSubjectMetric(subject, index, questions) {
+  const row = subject || {}
+  const name = normalizeName(row.subject_name, '科目' + (index + 1))
+  const matchingWrong = questions.find(function(question) {
+    return normalizeName(question && question.subject_name, '') === name &&
+      question && question.status !== 'correct' && firstWrongIdByQuestion(question)
+  })
+  return {
+    name,
+    questionCount: Number(row.question_count || 0),
+    correctCount: Number(row.correct_count || 0),
+    ...answerCounts(row),
+    accuracyPct: percentNumber(row.accuracy),
+    wrongQuestionId: firstWrongIdByQuestion(matchingWrong),
+    source: 'subject',
   }
 }
 
@@ -258,8 +290,6 @@ function collectWrongIds(result) {
 }
 
 module.exports = {
-  RADAR_SIZE,
-  RADAR_ANGLES,
   clamp,
   percentNumber,
   compactDuration,
@@ -271,10 +301,9 @@ module.exports = {
   encouragementTail,
   firstWrongIdByQuestion,
   buildKnowledgeMetrics,
+  buildKnowledgeDetails,
   buildKnowledgeStats,
   sortAndSliceMetrics,
-  fillSubjectBreakdown,
-  fillOverallAndFallback,
   buildRadar,
   buildScoreRing,
   buildTopItems,

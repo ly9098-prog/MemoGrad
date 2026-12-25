@@ -47,9 +47,8 @@ function harness(overrides = {}) {
     clamp: (v, min, max) => Math.min(max, Math.max(min, v)),
     compactScore: v => String(Math.round(v)),
     compactDuration: () => '10:00',
-    encouragement: () => '继续保持！',
-    encouragementTail: () => '，继续保持！',
     buildKnowledgeMetrics: () => [{ name: 'kp', accuracyPct: 80, source: 'knowledge' }],
+    buildKnowledgeDetails: () => [{ name: 'kp', accuracyPct: 80, questionCount: 2, correctCount: 1, answeredCount: 2, source: 'knowledge' }],
     buildScoreRing: rate => ({ showScoreRingCaps: true, scoreRingEndStyle: `rate:${rate}` }),
     buildRadar: () => ({ radarItems: [], radarEdges: [], radarPolygonStyle: 'poly' }),
     buildTopItems: () => [],
@@ -80,6 +79,7 @@ test('happy path fetches, maps and commits the result patch', async () => {
   assert.equal(patch.result.wrongCount, 2)
   assert.equal(patch.radarPolygonStyle, 'poly')
   assert.equal(patch.weakCount, 0)
+  assert.equal(patch.knowledgeDetails.length, 1)
   assert.equal(patch.wrongDetailCount, 1)
 })
 

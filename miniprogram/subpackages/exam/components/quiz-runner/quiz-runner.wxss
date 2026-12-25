@@ -88,7 +88,8 @@ to{opacity:1;transform:translateY(0);}
 .runner-sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18rpx;}
 .runner-sheet-title{display:block;font-size:33rpx;font-weight:900;}
 .runner-sheet-subtitle{display:block;margin-top:7rpx;font-size:23rpx;}
-.runner-sheet-close{width:54rpx;height:54rpx;border-radius:50%;background:#F2F4F1;font-size:36rpx;line-height:50rpx;text-align:center;flex-shrink:0;}
+.runner-sheet-close{width:54rpx;height:54rpx;border-radius:50%;background:#F2F4F1;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-sizing:border-box;}
+.runner-sheet-close-icon{display:block;width:32rpx;height:32rpx;flex-shrink:0;}
 .runner-sheet-close-pressed{transform:scale(0.94);}
 .runner-sheet-legend{margin-top:24rpx;padding:15rpx 16rpx;border-radius:15rpx;background:#F5F7F3;display:flex;align-items:center;flex-wrap:wrap;gap:16rpx 22rpx;}
 .runner-legend-item{display:flex;align-items:center;gap:7rpx;color:#667169;font-size:20rpx;}

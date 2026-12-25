@@ -27,6 +27,7 @@
       answeredCount="{{answeredCount}}"
       progressPercent="{{progressPercent}}"
       elapsedText="{{remainingText}}"
+      timerExpired="{{timeExpired}}"
       readonly="{{timeExpired || submitting || resultRecoveryPending}}"
       submitting="{{submitting}}"
       submitted="{{false}}"

@@ -1,6 +1,5 @@
 const api = require('../../../utils/api')
 const auth = require('../../../utils/auth')
-const storage = require('../../../utils/storage')
 const readerState = require('../utils/formula-reader-state')
 const sharedCard = require('../../../utils/shared-card-navigation')
 const formulaContent = require('../utils/formula-content')

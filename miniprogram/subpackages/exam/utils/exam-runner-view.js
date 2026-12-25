@@ -44,26 +44,8 @@ function buildAnswerState(renderView, answer) {
   }
 }
 
-function buildReadonlyState(renderView, correctAnswer, userAnswer) {
-  if (!renderView || !renderView.question) return null
-  const q = renderView.question
-  return {
-    questionId: String(q.id == null ? '' : q.id),
-    optionList: adapter.buildOptionListReadonly(
-      q,
-      q._opts,
-      renderView.optionKeys,
-      correctAnswer,
-      userAnswer
-    ),
-    blankOptionGroups: [],
-    hasBlankOptionGroups: false,
-  }
-}
-
 module.exports = {
   normalizeQuestion,
   buildRenderView,
   buildAnswerState,
-  buildReadonlyState,
 }

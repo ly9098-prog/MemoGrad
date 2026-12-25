@@ -35,11 +35,6 @@ async function syncCurrentUser() {
   return user
 }
 
-function isProfileCompleted(user) {
-  const normalized = normalizeUser(user)
-  return normalized.profile_completed === true
-}
-
 async function updateProfile({ nickname, avatarPath } = {}) {
   const normalizedNickname = typeof nickname === 'string' ? nickname.trim().replace(/\s+/g, ' ') : ''
   if (!normalizedNickname) throw new Error('请输入昵称')
@@ -158,25 +153,6 @@ function getUser() {
   return normalizeUser(storage.get(KEYS.USER))
 }
 
-function isAdmin() {
-  const user = getUser()
-  return user.is_admin === true || user.role === 'admin' || user.role === 'super_admin' || user.role_name === 'admin' || user.role_name === 'super_admin'
-}
-
-function requireAdminAccess(message = '仅管理员可访问') {
-  if (!isLoggedIn()) {
-    require('./login-gate').promptLogin()
-    return false
-  }
-  if (isAdmin()) return true
-  wx.showToast({ title: message, icon: 'none' })
-  return false
-}
-
-function redirectToLogin() {
-  require('./login-gate').openLogin()
-}
-
 // 开发模式：直接设置 token（不经过 wx.login）
 function loginDirect(token, user, expiresAt, refreshToken) {
   saveAuthSession(
@@ -209,12 +185,7 @@ module.exports = {
   getToken,
   isLoggedIn,
   getUser,
-  isAdmin,
-  requireAdminAccess,
-  redirectToLogin,
   syncCurrentUser,
-  normalizeUser,
-  isProfileCompleted,
   updateProfile,
   checkAndRefreshToken,
 }

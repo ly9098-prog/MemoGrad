@@ -193,13 +193,8 @@ function _availabilityFromError(error) {
 }
 
 module.exports = {
-  AVAILABILITY_TIMEOUT_MS,
-  AVAILABILITY_CHECKING_RETRY_MS,
-  AVAILABILITY_RETRY_MS,
-  AVAILABILITY_CACHE_MS,
   _checkingState,
   _applyAvailability,
-  _availabilityCacheFresh,
   _refreshAiAvailability,
   _scheduleAiAvailabilityRetry,
   _clearAiAvailabilityRetry,

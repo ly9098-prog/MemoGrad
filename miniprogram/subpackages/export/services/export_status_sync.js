@@ -563,22 +563,6 @@ class ExportStatusSyncManager {
   }
 }
 
-/**
- * Convenience — create a manager, add tasks, start, and return the manager.
- *
- * @param {number|number[]} taskIds - One or more task IDs to track
- * @param {object} options - Same as ExportStatusSyncManager constructor
- * @returns {ExportStatusSyncManager}
- */
-function syncExportTasks(taskIds, options = {}) {
-  const mgr = new ExportStatusSyncManager(options)
-  const ids = Array.isArray(taskIds) ? taskIds : [taskIds]
-  ids.forEach(id => mgr.addTask(id))
-  mgr.start()
-  return mgr
-}
-
 module.exports = {
   ExportStatusSyncManager,
-  syncExportTasks,
 }

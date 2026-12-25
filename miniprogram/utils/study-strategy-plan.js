@@ -268,10 +268,6 @@ function buildNextBestAction(options) {
 }
 
 module.exports = {
-  normalizeAccuracy,
   buildChoiceLossBudget,
-  taskSubjectCode,
-  subjectMasteryMap,
-  strategyCandidate,
   buildNextBestAction,
 }

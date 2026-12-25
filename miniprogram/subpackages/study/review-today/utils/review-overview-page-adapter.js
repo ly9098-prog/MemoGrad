@@ -1,11 +1,6 @@
 const {
   REVIEW_BATCH_SIZE_OPTIONS,
 } = require('./review-runner-support')
-const { createOverviewVMController } = require('./overview-vm-controller')
-const { createBatchSizeSheetController } = require('./batch-size-sheet-controller')
-const { createOverviewLoadController } = require('./overview-load-controller')
-const { createReviewDaySyncController } = require('./day-sync-controller')
-const { createOverviewSyncController } = require('./overview-sync-controller')
 const { createReviewStateWriter } = require('./review-active-state')
 
 function buildOverviewVMPageCapabilities(page, deps) {

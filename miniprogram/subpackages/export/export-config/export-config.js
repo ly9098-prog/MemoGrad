@@ -96,10 +96,6 @@ Page({
     title: '',
     titleDefault: '错题巩固练习',
 
-    // Reference-paper layout uses a clean title without a date line.
-    showDate: false,
-    exportDate: '',
-
     // Sort & Group
     sortBy: 'question_type',
     sortByLabel: '按题型排序',

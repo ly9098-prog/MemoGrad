@@ -15,33 +15,19 @@ const MODULES = {
   'review-draft-page-adapter.js': [
     './review-runner-support',
     '../../../../utils/china-time',
-    './draft-controller',
   ],
   'review-answer-page-adapter.js': [
     './review-runner-support',
     '../../utils/answer',
-    './answer-interaction-controller',
-    './question-display-controller',
-    './question-enrichment-controller',
-    './render-safety-controller',
   ],
   'review-overview-page-adapter.js': [
-    './review-active-state',
     './review-runner-support',
-    './overview-vm-controller',
-    './batch-size-sheet-controller',
-    './overview-load-controller',
-    './day-sync-controller',
-    './overview-sync-controller',
+    './review-active-state',
   ],
   'review-session-page-adapter.js': [
-    './review-active-state',
     './review-runner-support',
     '../../utils/question-runner-adapter',
-    './review-session-controller',
-    './start-batch-controller',
-    './nav-back-controller',
-    './self-heal-controller',
+    './review-active-state',
     './submit-confirm-page-adapter',
   ],
   'review-submit-page-adapter.js': [
@@ -53,13 +39,8 @@ const MODULES = {
   ],
   'review-result-payload-builder.js': [],
   'review-progress-page-adapter.js': [
-    './review-active-state',
     './review-runner-support',
-    './master-controller',
-    './next-group-controller',
-    './next-retry-group-controller',
-    './next-remote-batch-controller',
-    './review-timer-controller',
+    './review-active-state',
   ],
 }
 const MODULE_BUDGETS = {

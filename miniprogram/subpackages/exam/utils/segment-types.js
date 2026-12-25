@@ -27,8 +27,6 @@ function hasVisualSegments(segments) {
   })
 }
 module.exports = {
-  VISUAL_SEGMENT_TYPES,
-  IMAGE_LIKE_SEGMENT_TYPES,
   isVisualSegmentType,
   isImageLikeSegmentType,
   hasVisualSegments,

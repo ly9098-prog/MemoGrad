@@ -1,6 +1,6 @@
 <import src="../../../components/ai-teacher-content/content.wxml" />
 <import src="../../../components/ai-teacher-content/actions.wxml" />
-<view class="page exam-overview">
+<view class="page exam-overview exam-result-page">
   <premium-nav title="考试结果" variant="forest" bind:back="handleBack" />
   <scroll-view class="page-scroll" style="top:{{navTotalHeightPx}}px;height:calc(100vh - {{navTotalHeightPx}}px);" scroll-y enhanced bounces="{{false}}" show-scrollbar="{{false}}">
     <view class="exam-body {{result && !loading && !errorText ? 'has-actions route-enter-opacity' : ''}}">
@@ -12,7 +12,7 @@
         <text class="study-title">结果加载失败</text>
         <text class="study-caption">{{errorText}}</text>
         <button wx:if="{{attemptId}}" class="secondary-action" bindtap="loadResult">重新加载</button>
-        <button wx:else class="secondary-action" bindtap="goPaperList">返回套卷列表</button>
+        <button wx:else class="secondary-action" bindtap="_returnToPaperList">返回套卷列表</button>
       </view>
       <block wx:elif="{{result}}">
         <view class="exam-cover">
@@ -24,11 +24,11 @@
                 <text>/ {{result.totalScoreValue}} 分</text>
               </view>
               <view class="summary-note study-caption">
-                <text>用时 {{result.durationText}}</text>
+                <view class="duration"><image src="/assets/icons/result-report/clock.svg" aria-hidden="true" />用时 {{result.durationText}}</view>
                 <text>正确率 {{result.accuracyPct}}%</text>
               </view>
             </view>
-            <view class="dial-ring" style="background-image:conic-gradient(var(--cover-accent) {{result.scoreRatePct}}%, #b7dfc8 0);">
+            <view class="dial-ring" style="background-image:conic-gradient(var(--exam-action) {{result.scoreRatePct}}%, rgba(255,255,255,.72) 0);">
               <view wx:if="{{result.showScoreRingCaps}}" class="dial-end" style="{{result.scoreRingEndStyle}}"></view>
               <view class="dial-center">
                 <text class="dial-percent">{{result.scoreRatePct}}%</text>
@@ -46,7 +46,7 @@
           <view class="exam-tabs">
             <view wx:if="{{reviewQuestions.length}}" class="exam-tab {{answerFilter === 'all' ? 'active' : ''}}"
               data-filter="all" bindtap="filterAnswers" hover-class="exam-pressed" hover-stay-time="80" aria-role="button" aria-pressed="{{answerFilter === 'all'}}">全部</view>
-            <button class="exam-tab {{answerFilter === 'correct' ? 'active' : ''}}"
+            <button class="exam-tab correct-filter {{answerFilter === 'correct' ? 'active' : ''}}"
               disabled="{{!result.correctCount || !reviewQuestions.length}}" aria-pressed="{{answerFilter === 'correct'}}"
               data-filter="correct" bindtap="filterAnswers" hover-class="exam-pressed" hover-stay-time="80">答对 {{result.correctCount}}</button>
             <button class="exam-tab wrong-filter {{answerFilter === 'wrong' ? 'active' : ''}}"
@@ -67,12 +67,12 @@
           </view>
         </view>
 
-        <view wx:if="{{radarItems[0].questionCount}}" class="report-section">
+        <view wx:if="{{radarItems[0].questionCount && radarItems[4].source !== 'fallback'}}" class="report-section">
           <view class="study-heading">
-            <text class="study-title">{{radarItems[4].source === 'fallback' ? '知识表现' : '知识雷达'}}</text>
+            <text class="study-title">{{knowledgeDetails[0].source === 'subject' ? '科目雷达' : '知识雷达'}}</text>
             <text class="study-caption">{{weakCount ? weakCount + ' 项待提升' : ''}}</text>
           </view>
-          <view wx:if="{{radarItems[4].source !== 'fallback'}}" class="radar-stage" aria-hidden="true">
+          <view class="radar-stage" aria-hidden="true">
             <view class="radar-plot">
               <image class="radar-grid-image" src="./assets/radar-grid.svg" mode="aspectFit" />
               <view class="radar-data-fill" style="{{radarPolygonStyle}}"></view>
@@ -84,37 +84,67 @@
               <text class="radar-score">{{item.answeredCount === 0 ? '未答' : item.accuracyPct + '%'}}</text>
             </view>
           </view>
-          <text wx:if="{{result.unansweredCount}}" class="radar-note study-caption">本卷有 {{result.unansweredCount}} 题未答，已计入总题数</text>
-          <view class="knowledge-list">
-            <block wx:for="{{radarItems}}" wx:key="index">
-              <view wx:if="{{item.source !== 'fallback' && item.questionCount}}" class="knowledge-row {{item.wrongQuestionId ? '' : 'no-review'}}">
-                <view class="knowledge-copy">
-                  <text class="knowledge-name" user-select="true">{{item.name}}</text>
-                  <text class="study-caption">答对 {{item.correctCount}} / {{item.questionCount}} 题{{item.unansweredCount ? ' · 未答 ' + item.unansweredCount + ' 题' : ''}}</text>
-                </view>
-                <view class="knowledge-stat">
-                  <text wx:if="{{item.answeredCount !== 0}}">{{item.accuracyPct}}%</text>
-                  <text class="knowledge-tag {{item.tagTone}}">{{item.tagLabel}}</text>
-                </view>
+        </view>
+
+        <view class="report-section">
+          <view class="study-heading">
+            <text class="study-title">作答分布</text>
+            <text class="study-caption">共 {{result.questionCount}} 题</text>
+          </view>
+          <view class="distribution-counts">
+            <view class="distribution-count correct-count">
+              <text>{{result.correctCount}}</text><text>答对</text>
+            </view>
+            <view class="distribution-count wrong-count">
+              <text>{{result.wrongCount}}</text><text>答错</text>
+            </view>
+            <view class="distribution-count unanswered-count">
+              <text>{{result.unansweredCount}}</text><text>未答</text>
+            </view>
+          </view>
+          <view wx:if="{{knowledgeDetails.length && knowledgeDetails[0].source === 'subject'}}" class="study-heading subject-details-heading">
+            <text class="study-title">科目表现</text>
+            <text class="study-caption">{{knowledgeDetails.length}} 个科目</text>
+          </view>
+          <button wx:if="{{knowledgeDetails.length}}" class="knowledge-disclosure" bindtap="toggleKnowledgeDetails" aria-expanded="{{knowledgeDetailsExpanded}}" hover-class="study-pressed">
+            <text wx:if="{{knowledgeDetails[0].source === 'subject'}}">{{knowledgeDetailsExpanded ? '收起科目明细' : '查看科目明细'}}</text>
+            <text wx:else>{{knowledgeDetailsExpanded ? '收起知识点明细' : '查看知识点明细'}}</text>
+            <text class="disclosure-count">{{knowledgeDetails.length}} 项</text>
+            <view class="disclosure-chevron {{knowledgeDetailsExpanded ? 'expanded' : ''}}" aria-hidden="true"></view>
+          </button>
+          <view wx:if="{{knowledgeDetailsExpanded}}" class="knowledge-list">
+            <view wx:for="{{knowledgeDetails}}" wx:key="name" class="knowledge-row">
+              <view class="knowledge-head">
+                <text class="knowledge-name" user-select="true">{{item.name}}</text>
+                <text class="knowledge-tag {{item.tagTone}}">{{item.tagLabel}}</text>
+              </view>
+              <view class="knowledge-data">
+                <text class="study-caption">答对 {{item.correctCount}} / {{item.questionCount}} 题{{item.unansweredCount ? ' · 未答 ' + item.unansweredCount + ' 题' : ''}}</text>
+                <text wx:if="{{item.answeredCount !== 0}}" class="knowledge-stat">{{item.accuracyPct}}%</text>
                 <button wx:if="{{item.wrongQuestionId}}" class="knowledge-review" data-wqid="{{item.wrongQuestionId}}" bindtap="openRadarItem" aria-label="复盘{{item.name}}错题" hover-class="study-pressed">
-                  <image src="/assets/icons/wrong-detail/circle-arrow-right.svg" mode="aspectFit" aria-hidden="true" />
+                  <text>复盘</text>
+                  <image src="/assets/icons/result-report/chevron-right.svg" aria-hidden="true" />
                 </button>
               </view>
-            </block>
+            </view>
           </view>
         </view>
 
-        <view wx:if="{{topItems.length && topItems[0].correctCount && radarItems[4].source !== 'fallback'}}" class="report-section">
-          <text class="study-title">正确率排行</text>
+        <view wx:if="{{topItems.length}}" class="ranking">
+          <view class="study-heading">
+            <text class="study-title">正确率排行</text>
+            <text class="study-caption">{{knowledgeDetails[0].source === 'subject' ? '科目' : '知识点'}} · 前 {{topItems.length}} 名</text>
+          </view>
           <view wx:for="{{topItems}}" wx:key="rank" class="top-row">
-            <view class="study-heading">
+            <text class="rank rank-{{item.rank}}">{{item.rank}}</text>
+            <view class="exam-copy">
               <text class="knowledge-name">{{item.name}}</text>
-              <text class="top-rate">{{item.progressPct}}%</text>
+              <text class="study-caption">答对 {{item.correctCount}} / {{item.questionCount}} 题</text>
             </view>
-            <view class="top-rail"><view class="top-fill" style="width:{{item.progressPct}}%;"></view></view>
+            <text class="top-rate">{{item.progressPct}}%</text>
           </view>
         </view>
-        <button wx:if="{{wrongDetailCount}}" class="secondary-action continue-action" bindtap="goPaperList" hover-class="study-pressed">继续练习</button>
+        <button wx:if="{{wrongDetailCount}}" class="secondary-action continue-action" bindtap="_returnToPaperList" hover-class="study-pressed">继续练习</button>
       </block>
     </view>
   </scroll-view>
@@ -124,7 +154,7 @@
         AI 复盘
       </button>
       <button wx:if="{{wrongDetailCount}}" class="primary-action" bindtap="openWeakReview" hover-class="study-pressed">复盘错题 · {{wrongDetailCount}} 题</button>
-      <button wx:else class="primary-action" bindtap="goPaperList" hover-class="study-pressed">继续练习</button>
+      <button wx:else class="primary-action" bindtap="_returnToPaperList" hover-class="study-pressed">继续练习</button>
     </view>
   </view>
 </view>

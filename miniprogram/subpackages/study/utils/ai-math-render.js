@@ -185,6 +185,5 @@ needsRich: needsRich,
 module.exports = {
 normalizeAiMathDelimiters: normalizeAiMathDelimiters,
 repairAiLatexControlEscapes: repairAiLatexControlEscapes,
-hasDelimitedMath: hasDelimitedMath,
 buildAiRichText: buildAiRichText,
 }

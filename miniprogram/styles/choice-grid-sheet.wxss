@@ -1,9 +1,4 @@
 /* Shared two-column selection sheet, based on the review batch-size drawer. */
-.mini-choice-sheet {
-  width: 100%;
-  box-sizing: border-box;
-}
-
 .mini-choice-sheet-header {
   display: flex;
   align-items: flex-start;
@@ -35,44 +30,10 @@
   line-height: 1.5;
 }
 
-.mini-choice-sheet-close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 88rpx;
-  width: 88rpx;
-  height: 88rpx;
-  margin: -18rpx -18rpx 0 0;
-  padding: 0;
-  border: 0;
-  border-radius: 22rpx;
-  box-sizing: border-box;
-  background: transparent;
-  color: #507568;
-  line-height: 1;
-}
-
-.mini-choice-sheet-close::after {
-  border: 0;
-}
-
-.mini-choice-sheet-close-icon {
-  display: block;
-  width: 34rpx;
-  height: 34rpx;
-}
-
 .mini-choice-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16rpx;
-}
-
-.mini-choice-grid-scroll {
-  max-height: 42vh;
-  padding: 2rpx 6rpx 4rpx 2rpx;
-  box-sizing: border-box;
-  overflow-y: auto;
 }
 
 .mini-choice-option {
@@ -119,22 +80,6 @@
   transform: scale(.975);
 }
 
-.mini-choice-option.has-trailing {
-  padding-right: 64rpx;
-}
-
-.mini-choice-option-main,
-.mini-choice-option-copy {
-  width: 100%;
-  min-width: 0;
-}
-
-.mini-choice-option-main {
-  display: flex;
-  align-items: center;
-  gap: 18rpx;
-}
-
 .mini-choice-option-title {
   display: block;
   min-width: 0;
@@ -154,53 +99,12 @@
   overflow-wrap: anywhere;
 }
 
-.mini-choice-selection-mark {
-  position: absolute;
-  top: 14rpx;
-  right: 14rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34rpx;
-  height: 34rpx;
-  border-radius: 50%;
-  background: #55C89B;
-}
-
-.mini-choice-selection-icon {
-  display: block;
-  width: 20rpx;
-  height: 20rpx;
-}
-
-.mini-choice-option-chevron {
-  position: absolute;
-  top: 50%;
-  right: 16rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28rpx;
-  height: 28rpx;
-  transform: translateY(-50%);
-}
-
-.mini-choice-option-chevron-icon {
-  display: block;
-  width: 26rpx;
-  height: 26rpx;
-}
-
 .mini-choice-sheet-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16rpx;
   width: 100%;
   margin-top: 24rpx;
-}
-
-.mini-choice-sheet-actions.is-single {
-  grid-template-columns: 1fr;
 }
 
 .mini-choice-sheet-action {

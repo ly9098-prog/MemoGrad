@@ -183,4 +183,4 @@ function buildCancelEndConfirmPlan(options) {
   }
 }
 
-module.exports = { buildCancelEndConfirmPlan, closedView }
+module.exports = { buildCancelEndConfirmPlan }
