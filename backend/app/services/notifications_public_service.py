@@ -20,6 +20,7 @@ from app.models.notification import (
     NotificationReadReceipt,
     NotificationRecipient,
 )
+from app.schemas.notification_content import load_notification_content
 
 
 def _visibility(user_id: int):
@@ -29,7 +30,10 @@ def _visibility(user_id: int):
             NotificationRecipient.user_id == user_id,
         )
     )
-    return or_(Notification.audience == "all", targeted)
+    return and_(
+        Notification.channel != "email",
+        or_(Notification.audience == "all", targeted),
+    )
 
 
 def _receipt_join(user_id: int):
@@ -44,6 +48,7 @@ def _to_public(notification: Notification, read_at) -> dict:
         "id": notification.id,
         "title": notification.title,
         "body": notification.body,
+        "content": load_notification_content(notification.content_json),
         "audience": notification.audience,
         "sent_at": notification.sent_at,
         "is_read": read_at is not None,
@@ -58,7 +63,7 @@ async def list_notifications(
     page_size: int,
     unread_only: bool,
 ) -> tuple[list[dict], int]:
-    conditions = [_visibility(user_id)]
+    conditions = [_visibility(user_id), Notification.status == "sent"]
     if unread_only:
         conditions.append(NotificationReadReceipt.notification_id.is_(None))
     count_query = (
@@ -86,6 +91,7 @@ async def unread_count(db: AsyncSession, user_id: int) -> int:
         .outerjoin(NotificationReadReceipt, _receipt_join(user_id))
         .where(
             _visibility(user_id),
+            Notification.status == "sent",
             NotificationReadReceipt.notification_id.is_(None),
         )
     )
@@ -99,7 +105,11 @@ async def get_notification(
         await db.execute(
             select(Notification, NotificationReadReceipt.read_at)
             .outerjoin(NotificationReadReceipt, _receipt_join(user_id))
-            .where(Notification.id == notification_id, _visibility(user_id))
+            .where(
+                Notification.id == notification_id,
+                _visibility(user_id),
+                Notification.status == "sent",
+            )
         )
     ).first()
     if row is None:
@@ -159,6 +169,7 @@ async def mark_all_read(db: AsyncSession, user_id: int) -> int:
         literal(now, DateTime),
     ).where(
         _visibility(user_id),
+        Notification.status == "sent",
         ~exists(
             select(NotificationReadReceipt.notification_id).where(
                 NotificationReadReceipt.notification_id == Notification.id,

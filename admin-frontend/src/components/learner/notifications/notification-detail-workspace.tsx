@@ -15,7 +15,8 @@ import { audienceLabel } from "@/lib/notifications/text";
 import { formatChinaDateTime } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import { LearnerEmpty, LearnerPageHeader, LearnerSurface } from "../ui/learner-ui";
-import { NotificationText } from "./notification-text";
+import type { NotificationContentBlock } from "@/lib/notifications/types";
+import { NotificationContent } from "./notification-content";
 
 function parseNotificationId(raw: string): number | null {
   if (!/^[1-9]\d*$/.test(raw)) return null;
@@ -99,6 +100,7 @@ function NotificationDetailContent({
   detail: {
     title: string;
     body: string;
+    content?: NotificationContentBlock[] | null;
     audience: "all" | "selected";
     sent_at: string;
     is_read: boolean;
@@ -127,7 +129,11 @@ function NotificationDetailContent({
       <h2 className="mt-4 break-words text-xl font-semibold leading-8 tracking-[-0.02em] text-foreground">
         {detail.title}
       </h2>
-      <NotificationText text={detail.body} className="mt-4" />
+      <NotificationContent
+        body={detail.body}
+        content={detail.content}
+        className="mt-4"
+      />
       {detail.read_at ? (
         <p className="mt-6 border-t border-border/60 pt-4 text-xs tabular-nums text-muted-foreground">
           已读时间：{formatChinaDateTime(detail.read_at)}

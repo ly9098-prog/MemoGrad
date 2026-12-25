@@ -5,9 +5,11 @@ import {
   buildSendPayload,
   codePointLength,
   composeSignature,
+  createNotificationImageUploadGuard,
   createNotificationRequestId,
   createSendAttempt,
   isAttemptCurrent,
+  isScheduleModeLocked,
   limitCodePoints,
   resolveNotificationCapabilities,
   resolveNotificationView,
@@ -18,15 +20,17 @@ import {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 describe("notification compose payload", () => {
-  it("includes mail only when selected and invalidates preview when toggled", () => {
+  it("carries the delivery channel and invalidates preview when changed", () => {
     const station = buildComposePayload("标题", "正文", "all", []);
-    const email = buildComposePayload("标题", "正文", "all", [], true);
-    expect(station.send_email).toBeUndefined();
-    expect(email.send_email).toBe(true);
+    const email = buildComposePayload("标题", "正文", "all", [], "email");
+    const both = buildComposePayload("标题", "正文", "all", [], "both");
+    expect(station.channel).toBe("station");
+    expect(email.channel).toBe("email");
+    expect(both.channel).toBe("both");
     const attempt = createSendAttempt(email, 5, undefined, 2);
     expect(attempt.emailRecipientCount).toBe(2);
     expect(isAttemptCurrent(attempt, station)).toBe(false);
-    expect(buildSendPayload(attempt, email).send_email).toBe(true);
+    expect(buildSendPayload(attempt, email).channel).toBe("email");
   });
   it("counts and limits by Unicode code points to match backend length checks", () => {
     const value = "😀".repeat(81);
@@ -41,6 +45,7 @@ describe("notification compose payload", () => {
       body: "正文",
       audience: "selected",
       recipient_ids: [2, 5],
+      channel: "station",
     });
   });
 
@@ -65,6 +70,79 @@ describe("notification compose payload", () => {
       audience: "selected",
       recipient_ids: [9],
     })).toBeNull();
+  });
+
+  it("includes rich content and scheduled time in payloads and signatures", () => {
+    const content = [
+      { type: "paragraph" as const, spans: [{ text: "第一段", marks: ["bold" as const] }] },
+    ];
+    const scheduledAt = "2026-12-25T01:00:00.000Z";
+    const payload = buildComposePayload("标题", "第一段", "all", [], "station", content, scheduledAt);
+    expect(payload.content).toEqual(content);
+    expect(payload.scheduled_at).toBe(scheduledAt);
+    const attempt = createSendAttempt(payload, 5);
+    const later = buildComposePayload(
+      "标题", "第一段", "all", [], "station", content, "2026-12-25T02:00:00.000Z",
+    );
+    expect(isAttemptCurrent(attempt, later)).toBe(false);
+    expect(isAttemptCurrent(attempt, payload)).toBe(true);
+  });
+
+  it("locks immediate scheduling while editing a scheduled notification", () => {
+    expect(isScheduleModeLocked("now", true)).toBe(true);
+    expect(isScheduleModeLocked("scheduled", true)).toBe(false);
+    expect(isScheduleModeLocked("now", false)).toBe(false);
+    expect(isScheduleModeLocked("scheduled", false)).toBe(false);
+  });
+
+  it("invalidates an in-flight image upload when the draft changes", () => {
+    const guard = createNotificationImageUploadGuard();
+    const first = guard.begin();
+    const result = {
+      url: "https://api.example.test/static/notification-images/a.webp",
+      isCurrent: first.isCurrent,
+    };
+    expect(result.isCurrent()).toBe(true);
+    guard.invalidate();
+    expect(result.isCurrent()).toBe(false);
+    const next = guard.begin();
+    expect(next.isCurrent()).toBe(true);
+    expect(result.isCurrent()).toBe(false);
+  });
+
+  it("validates scheduled time and rich content limits", () => {
+    const now = Date.parse("2026-12-24T00:00:00.000Z");
+    expect(validateComposePayload({
+      title: "标题",
+      body: "正文",
+      audience: "all",
+      recipient_ids: [],
+      scheduled_at: "2026-12-25T01:00:00.000Z",
+    }, now)).toBeNull();
+    expect(validateComposePayload({
+      title: "标题",
+      body: "正文",
+      audience: "all",
+      recipient_ids: [],
+      scheduled_at: "2026-12-23T01:00:00.000Z",
+    }, now)).toBe("定时发送时间必须晚于当前时间");
+    expect(validateComposePayload({
+      title: "标题",
+      body: "正文",
+      audience: "all",
+      recipient_ids: [],
+      content: Array.from({ length: 41 }, () => ({
+        type: "paragraph" as const,
+        spans: [{ text: "段落" }],
+      })),
+    })).toContain("最多包含");
+    expect(validateComposePayload({
+      title: "标题",
+      body: "[图片]",
+      audience: "all",
+      recipient_ids: [],
+      content: [{ type: "image", url: "javascript:alert(1)" }],
+    })).toBe("图片地址无效，请重新上传");
   });
 });
 

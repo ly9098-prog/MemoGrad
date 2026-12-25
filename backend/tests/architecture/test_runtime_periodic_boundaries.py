@@ -14,7 +14,7 @@ HELPERS = ["run_token_cleanup", "run_staging_cleanup", "run_export_cleanup", "ru
 def test_periodic_module_dependencies_and_budgets():
     graph, _ = scan_application(APP)
     assert graph["app.services.runtime_periodic_tasks"] == {
-        "app.services.system_task_service", "app.services.export.processor",
+        "app.core.config", "app.services.system_task_service", "app.services.export.processor",
     }
     for module in ["app.services.runtime_http_scheduler_startup", "app.core.bootstrap"]:
         assert "app.services.runtime_periodic_tasks" in graph[module]

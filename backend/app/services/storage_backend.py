@@ -532,6 +532,16 @@ def get_question_assets_storage() -> StorageBackend:
     return LocalFileStorage(prefix=prefix)
 
 
+def get_notification_images_storage() -> StorageBackend:
+    """Storage namespace for rich-text images embedded in notifications."""
+    prefix = "static/notification-images"
+    if settings.STORAGE_BACKEND == "cos":
+        storage = COSStorage(prefix=prefix)
+        storage._cos_prefix = f"{prefix.rstrip('/')}/"
+        return storage
+    return LocalFileStorage(prefix=prefix)
+
+
 # Singleton cache for storage instances (avoid creating new COS clients per call)
 _export_storage_instance: StorageBackend | None = None
 

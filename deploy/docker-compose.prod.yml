@@ -181,6 +181,8 @@ services:
       - formulas_data:/app/static/formulas
       # 用户头像持久化：命名卷挂 /app/static/avatars（Dockerfile 已预建 app 属主目录）
       - avatars_data:/app/static/avatars
+      # 通知富文本图片持久化：命名卷挂 /app/static/notification-images
+      - notification_images_data:/app/static/notification-images
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; req = urllib.request.Request('http://127.0.0.1:8000/health/live', headers={'Host': '${HEALTH_HOST}'}); resp = urllib.request.urlopen(req, timeout=5); assert resp.status == 200\""]
       interval: 30s
@@ -446,3 +448,4 @@ volumes:
   question_assets_data:
   avatars_data:
   formulas_data:
+  notification_images_data:

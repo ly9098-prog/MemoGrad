@@ -13,19 +13,19 @@ class NotificationEmailError(RuntimeError):
         self.uncertain = uncertain
 
 
-def build_notification_email(title: str, body: str) -> tuple[str, str, str]:
+def build_notification_email(title: str, body: str, content=None) -> tuple[str, str, str]:
     subject = "【MemoGrad】" + title.replace("\r", " ").replace("\n", " ")
     text = f"{title}\n\n{body}\n\n请勿直接回复。"
-    html = render_notification_email(title=title, body=body)
+    html = render_notification_email(title=title, body=body, content=content)
     return subject, text, html
 
 
 async def send_notification_email(
-    email: str, title: str, body: str, delivery_id: int
+    email: str, title: str, body: str, delivery_id: int, content=None
 ) -> None:
     if not email_capability()["enabled"]:
         raise NotificationEmailError(retryable=True)
-    subject, text, html = build_notification_email(title, body)
+    subject, text, html = build_notification_email(title, body, content)
     message = _build_message(email, subject, text, html)
     domain = message["From"].addresses[0].domain
     message["Message-ID"] = f"<notification-{delivery_id}@{domain}>"

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.time_utils import utcnow
 from app.models.notification import Notification, NotificationEmailDelivery
+from app.schemas.notification_content import load_notification_content
 from app.services.notification_email_service import (
     email_capability,
     is_delivery_recipient_current,
@@ -63,13 +64,21 @@ async def _claim_delivery(db: AsyncSession) -> NotificationEmailDelivery | None:
 
 async def _deliver(db: AsyncSession, delivery: NotificationEmailDelivery) -> str:
     notification = await db.get(Notification, delivery.notification_id)
-    if not notification or not await is_delivery_recipient_current(db, delivery):
+    if (
+        not notification
+        or notification.status != "sent"
+        or not await is_delivery_recipient_current(db, delivery)
+    ):
         delivery.status = "skipped"
-        delivery.last_error = "账号不可接收或已验证邮箱已变化"
+        delivery.last_error = "通知已撤回或账号不可接收"
     else:
         try:
             await send_notification_email(
-                delivery.email, notification.title, notification.body, delivery.id
+                delivery.email,
+                notification.title,
+                notification.body,
+                delivery.id,
+                content=load_notification_content(notification.content_json),
             )
             delivery.status = "sent"
             delivery.sent_at = utcnow()

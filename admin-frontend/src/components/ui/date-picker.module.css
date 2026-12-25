@@ -1,0 +1,165 @@
+.content {
+  container-type: inline-size;
+}
+
+.mobileTabs {
+  display: none;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.calendarPane {
+  min-width: 0;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.timePane {
+  min-width: 0;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--color-accent-light, #f0f7fc);
+}
+
+.timeLists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.timeList {
+  position: relative;
+  display: flex;
+  height: 176px;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
+  background: var(--card);
+  scrollbar-color: var(--border) transparent;
+  scrollbar-width: thin;
+}
+
+.timeList::-webkit-scrollbar {
+  width: 6px;
+}
+
+.timeList::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.timeOption {
+  display: flex;
+  min-height: 32px;
+  flex: 0 0 32px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--foreground);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 140ms var(--ease-out-ui), color 140ms var(--ease-out-ui);
+}
+
+.timeOption:hover {
+  background: var(--accent);
+}
+
+.timeOption:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.timeOption[aria-checked="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+
+.timeOption[aria-checked="true"]:hover {
+  background: var(--primary);
+}
+
+@container (max-width: 439px) {
+  .mobileTabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    border-bottom: 1px solid var(--border);
+    padding: 6px 8px;
+    background: var(--card);
+  }
+
+  .mobileTab {
+    height: 32px;
+    cursor: pointer;
+    border-radius: 8px;
+    color: var(--muted-foreground);
+    font-size: 13px;
+    font-weight: 500;
+    transition: background-color 140ms var(--ease-out-ui), color 140ms var(--ease-out-ui);
+  }
+
+  .mobileTab:hover {
+    background: var(--secondary);
+    color: var(--foreground);
+  }
+
+  .mobileTab:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  .mobileTab[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--primary);
+    font-weight: 600;
+  }
+
+  .calendarPane {
+    border-bottom: 0;
+    padding: 4px;
+  }
+
+  .timePane {
+    border-bottom: 0;
+  }
+
+  .content[data-mobile-pane="date"] .timePane {
+    display: none;
+  }
+
+  .content[data-mobile-pane="time"] .calendarPane {
+    display: none;
+  }
+}
+
+@container (min-width: 440px) {
+  .body {
+    grid-template-columns: 268px minmax(0, 1fr);
+  }
+
+  .calendarPane {
+    border-right: 1px solid var(--border);
+    border-bottom: 0;
+  }
+
+  .timePane {
+    border-bottom: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeOption,
+  .mobileTab {
+    transition: none;
+  }
+}
