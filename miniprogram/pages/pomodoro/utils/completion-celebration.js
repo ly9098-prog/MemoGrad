@@ -13,7 +13,7 @@ function resolveTaskType(opts, data) {
 
 function buildCompletionFlag(sessionId, opts, resolved) {
   const { workDuration, breakDuration, selectedPreset, selectedSubject, selectedSubjectId,
-    selectedTaskType, selectedTaskTypeLabel, motto, type, breakSec } = resolved
+    selectedTaskType, motto, type, breakSec } = resolved
   return {
     motto, type, sessionId, breakSec, workDuration, breakDuration, selectedPreset,
     selectedSubjectId,

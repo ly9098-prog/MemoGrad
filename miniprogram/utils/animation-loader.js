@@ -72,15 +72,8 @@ function getRewardData() {
   return _lottieData
 }
 
-function getLoadingData() {
-  if (!_lottieModule) return null
-  try { return _lottieModule.getLoadingData ? _lottieModule.getLoadingData() : null } catch (_) {}
-  return null
-}
-
 module.exports = {
   loadAnimationPackage: loadAnimationPackage,
   getLottieModule: getLottieModule,
   getRewardData: getRewardData,
-  getLoadingData: getLoadingData,
 }

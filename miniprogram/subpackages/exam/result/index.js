@@ -4,7 +4,7 @@ const aiTeacher408 = getApp().getAiTeacher()
 const { presentTeacherResult } = aiTeacher408
 const { createExamResultLoadController } = require('../utils/exam-result-load-controller')
 const { createExam408TeacherController } = require('../utils/exam-408-teacher-controller')
-const { clamp, percentNumber, compactDuration, compactScore, encouragement, encouragementTail, firstWrongIdByQuestion, buildKnowledgeMetrics, buildRadar, buildScoreRing, buildTopItems, collectWrongIds } = require('../utils/exam-result-view')
+const { clamp, percentNumber, compactDuration, compactScore, firstWrongIdByQuestion, buildKnowledgeMetrics, buildKnowledgeDetails, buildRadar, buildScoreRing, buildTopItems, collectWrongIds } = require('../utils/exam-result-view')
 
 Page({
   data: {
@@ -17,6 +17,8 @@ Page({
     radarEdges: [],
     radarPolygonStyle: '',
     topItems: [],
+    knowledgeDetails: [],
+    knowledgeDetailsExpanded: false,
     weakCount: 0,
     wrongDetailCount: 0,
     teacherPrimaryActions: aiTeacher408.PRIMARY_ACTIONS,
@@ -103,9 +105,8 @@ Page({
         clamp,
         compactScore,
         compactDuration,
-        encouragement,
-        encouragementTail,
         buildKnowledgeMetrics,
+        buildKnowledgeDetails,
         buildScoreRing,
         buildRadar,
         buildTopItems,
@@ -132,6 +133,10 @@ Page({
   openRadarItem(e) {
     const id = Number(e.currentTarget.dataset.wqid || 0)
     if (id > 0) this.openWrongDetailById(id)
+  },
+
+  toggleKnowledgeDetails() {
+    this.setData({ knowledgeDetailsExpanded: !this.data.knowledgeDetailsExpanded })
   },
 
   openWrongDetailById(wqId) {
@@ -208,10 +213,6 @@ Page({
       wx.navigateBack({ delta: 1, fail: () => this._returnToPaperList() })
       return
     }
-    this._returnToPaperList()
-  },
-
-  goPaperList() {
     this._returnToPaperList()
   },
 

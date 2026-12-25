@@ -2,14 +2,8 @@ const api = require('../../../utils/api')
 const config = require('../../../config')
 const storage = require('../../../utils/storage')
 const {
-buildRenderModel, resetRenderGuard, setRenderGuardPage,
-stripLeadingOptionLabel, toPlainInlineMathText, needsRichRender,
-textToHtml
+resetRenderGuard, setRenderGuardPage,
 } = require('../utils/stem-render')
-const { isTrueFalseType } = require('../utils/answer')
-const adapter = require('../utils/question-runner-adapter')
-const { getSubjectName } = require('../utils/subject-meta')
-const { getChinaWallParts, getChinaDate } = require('../../../utils/china-time')
 const {
 REVIEW_BATCH_SIZE_OPTIONS,
 REVIEW_DRAFT_PREFIX,
@@ -52,9 +46,6 @@ buildNextRetryGroupPageCapabilities,
 buildNextRemoteBatchPageCapabilities,
 buildReviewTimerPageCapabilities,
 } = require('./utils/review-progress-page-adapter')
-const {
-  createGroupSubmitConfirmController,
-} = require('./utils/submit-confirm-controller')
 const {
   createGroupSubmitRequestController,
 } = require('./utils/submit-request-controller')
@@ -191,12 +182,6 @@ skeletonOptions: [1, 2, 3, 4],
 },
 _createReviewSession() {
 return this._reviewSessionController().createSession()
-},
-_readReviewDraft() {
-return this._reviewDraftController().read()
-},
-_writeReviewDraft(payload) {
-this._reviewDraftController().write(payload)
 },
 _persistReviewDraft() {
 this._reviewDraftController().persist()
@@ -389,9 +374,6 @@ this._startBatchControllerInstance = createStartBatchController(
 buildStartBatchPageCapabilities(this, { api })
 )
 )
-},
-_splitGroups(questions, size) {
-return this._questionEnrichmentController().splitGroups(questions, size)
 },
 _enrichQuestion(q) {
 return this._questionEnrichmentController().enrich(q)
@@ -603,9 +585,6 @@ this._reviewTimerController().clear()
 showBatchSizeSelector() {
 this._batchSizeSheetController().show()
 },
-handleBatchSheetMaskTap() {
-this.closeBatchSizeSheet()
-},
 stopBatchSheetPropagation() {
 },
 closeBatchSizeSheet() {
@@ -622,11 +601,5 @@ formatReviewElapsed,
 normalizeReviewQuestion,
 REVIEW_BATCH_SIZE_OPTIONS,
 REVIEW_DRAFT_PREFIX,
-BATCH_SIZE_OPTIONS_META: [
-{ value: 5, label: '快速复习' },
-{ value: 10, label: '推荐' },
-{ value: 20, label: '集中巩固' },
-{ value: 30, label: '深度复习' },
-],
 }
 }

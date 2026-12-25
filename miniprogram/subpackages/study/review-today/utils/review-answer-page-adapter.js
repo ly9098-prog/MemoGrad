@@ -1,9 +1,5 @@
 const { KF } = require('./review-runner-support')
 const { isTrueFalseType } = require('../../utils/answer')
-const { createAnswerInteractionController } = require('./answer-interaction-controller')
-const { createQuestionDisplayController } = require('./question-display-controller')
-const { createQuestionEnrichmentController } = require('./question-enrichment-controller')
-const { createRenderSafetyController } = require('./render-safety-controller')
 
 function buildAnswerInteractionPageCapabilities(page, deps) {
   return {

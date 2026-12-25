@@ -215,5 +215,4 @@ module.exports = {
   labelOf,
   normalizeDiagnosis,
   buildNextAction,
-  firstKnowledgePointId,
 }

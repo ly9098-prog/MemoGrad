@@ -57,8 +57,6 @@ function buildCanvasSetup(rect, pixelRatio) {
 
 module.exports = {
   CANVAS_INIT_MAX_RETRIES,
-  STAGE_ALIGN_TOLERANCE,
-  STABLE_LAYOUT_TOLERANCE,
   canvasRetryDelay,
   buildCanvasRect,
   isStageAligned,

@@ -1,6 +1,6 @@
 const api = require('../../../utils/api')
 const view = require('../utils/exam-runner-view')
-const { buildFinalSubmitAnswers, isRetryableSubmitError } = require('../utils/submit-helpers')
+const { buildFinalSubmitAnswers } = require('../utils/submit-helpers')
 const { buildServerAnswersMap, mergeAnswerState, buildExamResultUrl, findPageInStack, buildPaperListUrl, buildPendingItem, computeAnsweredProgress } = require('../utils/hydrate-helpers')
 const {
   createExamTimerController,
@@ -444,10 +444,6 @@ Page({
 
   _buildFinalSubmitAnswers() {
     return buildFinalSubmitAnswers(this._pendingItemIds(), this._pending)
-  },
-
-  _isRetryableSubmitError(error) {
-    return isRetryableSubmitError(error)
   },
 
   async _postSubmitWithRetry(finalAnswers) {

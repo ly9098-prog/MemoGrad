@@ -6,11 +6,7 @@ function createSubmitEntryController(options) {
 
 async function prepareImpl(options, skipConfirm) {
   const questions = options.getQuestions() || []
-  const selectedSubjectId = options.getSelectedSubjectId()
-  const selectedSubjectName = options.getSelectedSubjectName()
   const answerMap = options.getAnswerMap()
-  const activeStartedMonoMs = options.getActiveStartedMonoMs()
-  const comboCount = options.getComboCount()
   const total = questions.length || 0
   const answeredFlags = options.buildAnsweredFlags(questions, answerMap, 'id')
   const classification = options.classifyAnswers({
@@ -89,12 +85,10 @@ function buildSubmissionContext(options, questions, classification, total) {
 
 function buildSubmission(options, context) {
   const {
-    questions,
     classification,
     total,
     answerMap,
     requestId,
-    finishedAtMs,
     duration,
     answers,
     session,

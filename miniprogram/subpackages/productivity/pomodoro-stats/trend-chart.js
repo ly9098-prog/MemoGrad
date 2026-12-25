@@ -151,7 +151,5 @@ function renderTrendBars(ctx, options) {
 }
 
 module.exports = {
-  DARK_TREND_COLORS,
-  LIGHT_TREND_COLORS,
   renderTrendBars,
 }

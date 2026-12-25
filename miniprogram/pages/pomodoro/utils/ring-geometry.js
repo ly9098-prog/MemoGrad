@@ -47,7 +47,6 @@ function shouldDrawRing(progress, isBreak, previous, now) {
 
 module.exports = {
   RING_PADDING,
-  RING_LINE_WIDTH,
   buildRingColors,
   buildRingGeometry,
   buildRingCache,

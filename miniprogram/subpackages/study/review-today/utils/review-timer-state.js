@@ -88,7 +88,6 @@ function buildTimingSession(session, options) {
 
 module.exports = {
   safeReviewTickDelta,
-  tickSession,
   startSession,
   pauseSession,
   resumeSession,

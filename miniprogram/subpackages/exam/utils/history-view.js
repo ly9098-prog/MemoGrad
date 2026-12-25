@@ -1,5 +1,5 @@
 const { cleanUiLabel } = require('./paper-list-mapper')
-const { compactScore, percentNumber } = require('./exam-result-view')
+const { compactDuration, compactScore, percentNumber } = require('./exam-result-view')
 
 function toDate(value) {
   if (!value) return null
@@ -9,11 +9,12 @@ function toDate(value) {
 
 function formatDateParts(value) {
   const date = toDate(value)
-  if (!date) return { monthDay: '-- --', year: '----', time: '--:--' }
+  if (!date) return { monthDay: '-- --', month: '日期未知', day: '--', time: '--:--' }
   const pad = (n) => String(n).padStart(2, '0')
   return {
-    monthDay: `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
-    year: String(date.getFullYear()),
+    monthDay: (date.getMonth() + 1) + '/' + date.getDate(),
+    month: date.getFullYear() + ' 年 ' + (date.getMonth() + 1) + ' 月',
+    day: pad(date.getDate()),
     time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
   }
 }
@@ -51,13 +52,27 @@ function normalizeRows(rows) {
       ...item,
       paperDisplayTitle: buildPaperDisplayTitle(item),
       dateMonthDay: date.monthDay,
-      dateYear: date.year,
+      monthLabel: date.month,
+      dayText: date.day,
       submittedTimeText: date.time,
+      durationText: item.duration_sec == null ? '' : compactDuration(item.duration_sec),
       scoreText: compactScore(item.choice_score),
       totalScoreText: compactScore(item.total_choice_score),
       accuracyText: formatPercent(item.accuracy),
     }
   })
+}
+
+function buildTrend(rows) {
+  const recent = rows.slice(0, 7).reverse()
+  const rates = recent.map(row => percentNumber(row.accuracy))
+  // Anchor the scale at zero and label the ceiling even for low-scoring attempts.
+  const peak = Math.max(0, ...rates)
+  const ceiling = peak ? Math.ceil(peak / 10) * 10 : 100
+  return {
+    ceiling,
+    columns: recent.map((row, index) => ({ ...row, heightPct: rates[index] * 100 / ceiling })),
+  }
 }
 
 function mergeRows(current, incoming) {
@@ -92,4 +107,4 @@ function buildLegacyOverview(rows) {
   }
 }
 
-module.exports = { normalizeSummary, normalizeRows, mergeRows, buildLegacyOverview }
+module.exports = { normalizeSummary, normalizeRows, buildTrend, mergeRows, buildLegacyOverview }

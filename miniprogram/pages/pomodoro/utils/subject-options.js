@@ -100,7 +100,6 @@ function normalizeCachedSubjects(subjects) {
 
 module.exports = {
   EXAM408_CORE_CODES,
-  SUBJECT_ICON,
   flattenSubjectTree,
   subjectIconByCode,
   buildSubjectChoices,

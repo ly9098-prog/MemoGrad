@@ -25,29 +25,6 @@ function safeDecodeURIComponent(value, fallback) {
   }
 }
 
-/**
- * Parse a value as a positive integer. Returns fallback on failure.
- *
- * Handles: null, undefined, NaN, Infinity, negative values, floats, non-numeric strings.
- */
-function parsePositiveInt(value, fallback) {
-  var n = parseInt(value, 10)
-  if (isNaN(n) || n <= 0 || !isFinite(n)) return arguments.length >= 2 ? fallback : 0
-  return n
-}
-
-/**
- * Parse a value as a string. Returns fallback on failure.
- *
- * Non-string inputs (null, undefined, objects, numbers) return the fallback.
- */
-function parseStringParam(value, fallback) {
-  if (typeof value === 'string') return value
-  return arguments.length >= 2 ? fallback : ''
-}
-
 module.exports = {
   safeDecodeURIComponent: safeDecodeURIComponent,
-  parsePositiveInt: parsePositiveInt,
-  parseStringParam: parseStringParam,
 }

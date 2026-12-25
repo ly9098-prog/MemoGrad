@@ -136,12 +136,7 @@ if (/\\[a-zA-Z]+/.test(text) && !/\\[nrt]/.test(text)) return 'LATEX'
 return 'RICH_TEXT'
 }
 module.exports = {
-  _isCodeBlock,
-  _scoreCodeContent,
-  _hasSentenceEnding,
-  _findCredibleCodeStart,
   splitInlineTextAndCode,
   splitStemBlocks,
   containsUnresolvedLatex,
-  _classifyParagraph,
 }

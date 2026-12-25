@@ -3,7 +3,6 @@
 // 确保文件位于分包中，不占用主包体积。
 
 var MODULE_CACHE = undefined
-var LOADING_CACHE = null
 var REWARD_CACHE = null
 
 function getModule() {
@@ -12,14 +11,6 @@ function getModule() {
   try { mod = require('./lottie-vendor/index') } catch (_) {}
   MODULE_CACHE = mod || null
   return MODULE_CACHE
-}
-
-function getLoadingData() {
-  if (LOADING_CACHE !== null) return LOADING_CACHE
-  var mod = null
-  try { mod = require('./lottie/loading/loading.js') } catch (_) {}
-  LOADING_CACHE = mod || false
-  return LOADING_CACHE
 }
 
 function getRewardData() {
@@ -43,4 +34,4 @@ function getRewardData() {
   return REWARD_CACHE
 }
 
-module.exports = { getModule: getModule, getLoadingData: getLoadingData, getRewardData: getRewardData }
+module.exports = { getModule: getModule, getRewardData: getRewardData }

@@ -24,7 +24,7 @@ test('scans every governed review-today adapter and the real page', () => {
   assert.equal(result.controllers, 23)
   assert.equal(Object.keys(MODULES).length, 9)
   assert.ok(result.moduleLines <= 760, `adapter lines grew to ${result.moduleLines}`)
-  assert.equal(result.requires, 36)
+  assert.equal(result.requires, 17)
 })
 
 test('page must lazily delegate all 23 controllers', () => {

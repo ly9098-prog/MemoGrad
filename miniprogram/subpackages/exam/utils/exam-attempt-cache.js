@@ -42,6 +42,5 @@ module.exports = {
   cacheKey,
   v2CacheKey,
   legacyCacheKey,
-  pendingCacheKeys,
   clearPendingAttempt,
 }

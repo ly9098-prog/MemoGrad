@@ -1,5 +1,5 @@
 const api = require('../../../utils/api')
-const { normalizeSummary, normalizeRows, mergeRows, buildLegacyOverview } = require('../utils/history-view')
+const { normalizeSummary, normalizeRows, buildTrend, mergeRows, buildLegacyOverview } = require('../utils/history-view')
 
 const PAGE_SIZE = 20
 
@@ -9,7 +9,7 @@ Page({
     loadingMore: false,
     errorText: '',
     rows: [],
-    recent: [],
+    trend: buildTrend([]),
     lastViewedId: 0,
     total: 0,
     hasMore: false,
@@ -91,7 +91,7 @@ Page({
           loadingMore: false,
           errorText: '',
           rows,
-          recent: rows.slice(0, 7).reverse(),
+          trend: buildTrend(rows),
           total: Number(payload && payload.total) || rows.length,
           hasMore: Boolean(payload && payload.has_more),
           summary: normalizeSummary(payload && payload.summary),

@@ -7,7 +7,7 @@ const ROOT = path.resolve(__dirname, '../../..')
 const ts = createRequire(path.join(ROOT, 'admin-frontend/package.json'))('typescript')
 
 const PAGE_PATH = 'miniprogram/subpackages/exam/exam-runner/index.js'
-const PAGE_MAX_LINES = 550
+const PAGE_MAX_LINES = 546
 const FUNCTION_BUDGET = 50
 const MODULE_DIR = 'miniprogram/subpackages/exam/utils/'
 const MODULES = {
