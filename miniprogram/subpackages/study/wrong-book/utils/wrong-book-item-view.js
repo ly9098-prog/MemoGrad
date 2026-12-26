@@ -36,6 +36,7 @@ function resolveItemContent(item, ports) {
 
 function buildDecoratedItem(item, ctx, ports) {
     const { wrongCount, reviewCount, lastErrorAt, mastery, isMastered, dueInfo, isRecent, statusInfo, contentInfo } = ctx
+    const sourceMatch = contentInfo.cleanText.match(/^(【[^】]{2,32}(?:统考真题|真题)[^】]*】)\s*/);
     return {
       ...item,
       _subjectLabel: ports.subjectLabel(item.subject_code, item.subject_name),
@@ -47,6 +48,8 @@ function buildDecoratedItem(item, ctx, ports) {
       _masteryPercent: mastery.percent,
       _masteryLabel: mastery.label,
       _cleanText: contentInfo.cleanText || (contentInfo.hasImage ? "图片题 · 点击查看完整题目" : ""),
+      _sourceBadge: sourceMatch ? sourceMatch[1] : "",
+      _stemText: sourceMatch ? contentInfo.cleanText.slice(sourceMatch[0].length) : contentInfo.cleanText,
       _isMastered: isMastered,
       _isTodayDue: dueInfo.today,
       _isOverdue: dueInfo.overdue,

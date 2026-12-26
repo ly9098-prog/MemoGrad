@@ -20,12 +20,15 @@
   <button wx:if="{{!batchMode}}" class="pending-reset" bindtap="resetFilters">重置筛选</button>
 </view>
 <view class="overview-stats" wx:elif="{{!batchMode && !filterCount}}">
-  <view class="overview-numbers">
-    <view class="overview-total"><text class="overview-value">{{stats.total || 0}}</text><text>道错题</text></view>
-    <view class="overview-item">已掌握<text class="overview-value">{{masteredCount}}</text></view>
-    <view class="overview-item">高频<text class="overview-value">{{highFrequencyCount}}</text></view>
+  <view class="hero-landscape" aria-hidden="true"><image src="/assets/images/wrong-book/hero-landscape.svg" mode="aspectFill" /></view>
+  <view class="overview-hero-content">
+    <view class="overview-total"><text class="overview-value">{{stats.total || 0}}</text><text class="overview-total-label">道错题</text></view>
+    <view class="mastery-summary"><view class="mastery-labels"><text>已掌握 {{masteredCount}} / {{stats.total || 0}}</text><text>{{masteryPercent}}%</text></view>
+      <view class="mastery-track"><view class="mastery-fill" style="width: {{masteryPercent}}%"></view></view>
+    </view>
+    <view class="high-frequency-pill"><text class="high-frequency-dot"></text><text>高频</text><text class="high-frequency-count">{{highFrequencyCount}}</text></view>
   </view>
-  </view>
+</view>
 <view class="search-bar {{searchPending ? 'is-searching' : ''}}" hidden="{{batchMode}}">
   <image class="search-icon" src="/assets/icons/mobile-controls/search.svg" aria-hidden="true" />
   <input class="search-input" value="{{searchInput}}" placeholder="搜索题干、知识点" placeholder-class="search-placeholder"
@@ -133,12 +136,12 @@
           class="top-action" aria-role="button" aria-label="批量选择错题"
           hover-class="top-action-pressed"
           bindtap="toggleBatchMode"
-        ><view class="top-action-surface"><image class="top-action-icon" src="/assets/icons/wrong-book/square-check.svg" aria-hidden="true" /></view></view>
+        ><view class="top-action-surface"><view class="top-action-icon-wrap"><image class="top-action-icon" src="/assets/images/wrong-book/batch-manage.svg" aria-hidden="true" /></view><text class="top-action-label">批量管理</text></view></view>
 <view
           class="top-action {{exportAvailable ? '' : 'export-unavailable'}}"
           hover-class="{{exportAvailable ? 'top-action-pressed' : 'none'}}"
           bindtap="onViewExportRecords" aria-role="button" aria-label="{{exportAvailable ? '查看导出记录' : '导出不可用'}}" aria-disabled="{{!exportAvailable}}"
-        ><view class="top-action-surface"><image class="top-action-icon" src="/assets/icons/wrong-book/download.svg" aria-hidden="true" /></view></view>
+        ><view class="top-action-surface"><view class="top-action-icon-wrap"><image class="top-action-icon" src="/assets/images/wrong-book/export.svg" aria-hidden="true" /></view><text class="top-action-label">导出</text></view></view>
 </view>
 </block>
 <block wx:else>
@@ -189,7 +192,7 @@
       <view class="check-box"><image wx:if="{{selectedIdMap[question.id]}}" src="/assets/icons/mobile-controls/check.svg" aria-hidden="true" /></view>
     </view>
     <view class="question-main">
-      <text class="question-title">{{question._cleanText || '题目内容待补充'}}</text>
+      <view class="question-heading"><text wx:if="{{question._sourceBadge}}" class="source-badge">{{question._sourceBadge}}</text><text class="question-title">{{question._stemText || question._cleanText || '题目内容待补充'}}</text></view>
       <text wx:if="{{batchMode}}" class="batch-summary">{{question._subjectLabel}} · {{question._taskStatusLabel}}</text>
       <wrong-book-meta wx:else subject="{{question._subjectLabel}}" wrong-count="{{question._wrongCount}}"
         status="{{question._taskStatusLabel}}" tone="{{question._statusTone}}" mastery="{{question._masteryPercent}}"
