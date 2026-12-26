@@ -20,7 +20,7 @@
   <button wx:if="{{!batchMode}}" class="pending-reset" bindtap="resetFilters">重置筛选</button>
 </view>
 <view class="overview-stats" wx:elif="{{!batchMode && !filterCount}}">
-  <view class="hero-landscape" aria-hidden="true"><image src="/assets/images/wrong-book/hero-landscape.svg" mode="aspectFill" /></view>
+  <image class="hero-landscape" src="/assets/images/home/hero-brush-texture.jpg" mode="scaleToFill" aria-hidden="true" />
   <view class="overview-hero-content">
     <view class="overview-total"><text class="overview-value">{{stats.total || 0}}</text><text class="overview-total-label">道错题</text></view>
     <view class="mastery-summary"><view class="mastery-labels"><text>已掌握 {{masteredCount}} / {{stats.total || 0}}</text><text>{{masteryPercent}}%</text></view>
