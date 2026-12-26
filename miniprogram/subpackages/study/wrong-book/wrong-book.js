@@ -46,7 +46,7 @@ listTotal: 0,
 stats: { total: 0 },
 primaryStatCount: 0,
 masteredCount: 0,
-masteryPercent: 0,
+masteryPercent: 0, reviewMode: 'read',
 activeView: 'all',
 taskGroups: [],
 ungroupedCount: 0,
@@ -233,6 +233,9 @@ return filterFlow.resetFilters(this)
 },
 switchView(e) {
 return selectionFlow.switchView(this, e)
+},
+onReviewModeChange(event) {
+return selectionFlow.onReviewModeChange(this, event)
 },
 openAllQuestions() {
 return selectionFlow.openAllQuestions(this)

@@ -4,6 +4,18 @@ const { fixture } = require('./helpers/wrong-book-selection-fixture')
 const plain = value => JSON.parse(JSON.stringify(value))
 const event = id => ({ currentTarget: { dataset: { id } } })
 
+test('review mode updates only inline reveal visibility and ignores unknown values', () => {
+  const { page, calls } = fixture()
+  page.onReviewModeChange({ detail: { mode: 'blind' } })
+  assert.equal(page.data.reviewMode, 'blind')
+  assert.equal(page.data.activeView, 'all')
+  page.onReviewModeChange({ detail: { mode: 'invalid' } })
+  assert.equal(page.data.reviewMode, 'blind')
+  page.onReviewModeChange({ detail: { mode: 'read' } })
+  assert.equal(page.data.reviewMode, 'read')
+  assert.deepEqual(plain(calls), [['setData', { reviewMode: 'blind' }], ['setData', { reviewMode: 'read' }]])
+})
+
 test('view changes normalize the dataset and call the current selection synchronizer', () => {
   const f = fixture()
   f.page._syncSelectionState = function () {

@@ -4,6 +4,12 @@ pageContext.setData({ activeView: view })
 pageContext._syncSelectionState()
 }
 
+function onReviewModeChange(pageContext, event) {
+const mode = event.detail && event.detail.mode
+if (mode !== 'read' && mode !== 'blind') return
+pageContext.setData({ reviewMode: mode })
+}
+
 function openAllQuestions(pageContext) {
 pageContext.setData({ activeView: 'all' })
 pageContext._syncSelectionState()
@@ -186,4 +192,4 @@ allVisibleSelected,
 })
 }
 
-module.exports = { switchView, openAllQuestions, toggleBatchMode, onPageInteraction, onPageScroll, _clearBatchCapsuleIdleTimer, _scheduleBatchCapsuleAutoHide, _showBatchCapsuleAndRefreshTimer, onQuestionTap, onSelectControlTap, onQuestionLongPress, _toggleQuestionSelection, _pulseSelectionBadge, _getVisibleIds, toggleSelectAll, _syncSelectionState }
+module.exports = { switchView, onReviewModeChange, openAllQuestions, toggleBatchMode, onPageInteraction, onPageScroll, _clearBatchCapsuleIdleTimer, _scheduleBatchCapsuleAutoHide, _showBatchCapsuleAndRefreshTimer, onQuestionTap, onSelectControlTap, onQuestionLongPress, _toggleQuestionSelection, _pulseSelectionBadge, _getVisibleIds, toggleSelectAll, _syncSelectionState }

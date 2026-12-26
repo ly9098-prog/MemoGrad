@@ -5,6 +5,7 @@ Component({
     caption: { type: String, value: '' },
     subtitle: { type: String, value: '' },
     variant: { type: String, value: 'light' },
+    backgroundColor: { type: String, value: '' },
     showBack: { type: Boolean, value: true },
     fixed: { type: Boolean, value: true },
     elevated: { type: Boolean, value: false },

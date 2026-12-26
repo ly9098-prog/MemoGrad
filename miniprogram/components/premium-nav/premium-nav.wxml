@@ -6,7 +6,7 @@
 
 <view
   class="premium-nav premium-nav-{{variant}} {{fixed ? 'is-fixed' : ''}} {{elevated ? 'is-elevated' : ''}}"
-  style="height: {{navHeight}}px; padding-top: {{statusBarHeight}}px;"
+  style="height: {{navHeight}}px; padding-top: {{statusBarHeight}}px; {{backgroundColor ? 'background-color: ' + backgroundColor + ';' : ''}}"
 >
   <view class="premium-nav-inner" style="height: {{contentHeight}}px; padding-right: {{menuRight + menuWidth + 10}}px;">
     <view

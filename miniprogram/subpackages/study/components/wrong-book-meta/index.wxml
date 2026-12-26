@@ -1,14 +1,14 @@
-<view class="meta {{card ? 'is-card' : ''}} {{expanded ? 'is-open' : ''}}">
+<view class="meta {{card ? 'is-card' : ''}} {{expanded ? 'is-open' : ''}} {{analysisExpanded && !blindMode ? 'is-analysis-open' : ''}}">
   <view wx:if="{{card}}" class="card-heading">
     <slot name="source" />
     <button class="card-status {{tone}}" catchtap="toggle" hover-class="pressed" hover-stop-propagation
-      aria-expanded="{{expanded}}" aria-label="{{status}}，{{expanded ? '收起' : '展开'}}复习记录">{{status}}</button>
+      aria-expanded="{{expanded}}" aria-label="{{status}}，{{expanded ? '收起' : '展开'}}复习记录"><view class="card-status-surface"><view wx:if="{{tone === 'overdue' || tone === 'due'}}" class="status-dot" aria-hidden="true"></view><text>{{status}}</text></view></button>
   </view>
   <slot wx:if="{{card}}" name="stem" />
   <view class="summary">
-    <text class="subject">{{subject}}</text>
+    <text class="subject {{subjectCode === 'computer_network' || subject === '计算机网络' ? 'subject-network' : ''}}">{{subject}}</text>
     <text wx:if="{{wrongCount > 1}}" class="wrong-count">{{card ? '' : '· '}}错 {{wrongCount}} 次</text>
-    <button wx:if="{{card}}" class="open-question" catchtap="openQuestion" hover-class="pressed" hover-stop-propagation aria-label="打开错题详情与解析">解析<image src="/assets/icons/wrong-detail/chevron-down.svg" aria-hidden="true" /></button>
+    <button wx:if="{{card}}" class="open-question" catchtap="openQuestion" hover-class="pressed" hover-stop-propagation aria-expanded="{{!blindMode && analysisExpanded}}" aria-label="{{blindMode ? '进入盲测闪卡，翻面后查看解析' : (analysisExpanded ? '收起解析' : '展开解析')}}">解析<image src="/assets/icons/wrong-detail/chevron-down.svg" aria-hidden="true" /></button>
     <button wx:else class="status {{tone}}" catchtap="toggle" hover-class="pressed" hover-stop-propagation
       aria-expanded="{{expanded}}" aria-label="{{status}}，{{expanded ? '收起' : '展开'}}复习记录">
       <text wx:if="{{tone !== 'waiting' || status !== '待巩固'}}">{{status}}</text>
@@ -24,6 +24,20 @@
       <view class="records-row">
         <text>{{wrongCount === 1 ? '错 1 次 · ' : ''}}复习 {{reviewCount}} 次</text>
         <text>掌握度 {{mastery}}%</text>
+      </view>
+    </view>
+  </view>
+  <view wx:if="{{card}}" class="analysis-disclosure" aria-hidden="{{blindMode || !analysisExpanded}}" catchtap="stopTap">
+    <view class="analysis-clip">
+      <view wx:if="{{analysisMounted && !blindMode}}" class="analysis-panel">
+        <text class="analysis-label">题目解析</text>
+        <view wx:for="{{analysisSections}}" wx:key="key" class="analysis-section">
+          <text wx:if="{{analysisSections.length > 1}}" class="analysis-subtitle">{{item.title}}</text>
+          <mp-html wx:if="{{item.needsRich}}" content="{{item.html}}" container-style="color: #3b5851; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere;" set-title="{{false}}" copy-link="{{false}}" selectable="{{true}}" scroll-table="{{true}}" />
+          <text wx:else class="analysis-copy" user-select="{{true}}">{{item.text}}</text>
+        </view>
+        <text wx:if="{{!analysisSections.length}}" class="analysis-empty">暂未收录可展示的解析，可进入详情查看题目并生成 AI 复盘。</text>
+        <button class="analysis-detail" catchtap="openDetail" hover-class="pressed">查看完整题目<image src="/assets/icons/dashboard/chevron-right-emerald.svg" aria-hidden="true" /></button>
       </view>
     </view>
   </view>

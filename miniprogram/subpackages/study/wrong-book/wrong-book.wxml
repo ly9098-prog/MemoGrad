@@ -1,5 +1,5 @@
 <page-meta page-style="{{showFilter ? 'overflow: hidden;' : !loading && list.length === 0 && !listError && !filterCount && !keyword && !searchInput ? 'height: 100vh; overflow: hidden;' : ''}}" />
-<premium-nav title="错题本" variant="forest" bind:back="goBack" />
+<premium-nav title="错题本" variant="forest" background-color="#e5f4ee" bind:back="goBack" />
 <submit-confirm id="actionConfirm" theme="mint" />
 <app-dialog id="appDialog" theme="mint"></app-dialog>
 <view class="page {{contentEntered ? 'route-enter-opacity' : ''}} {{batchMode ? 'page-batch-padding' : ''}} {{!loading && list.length === 0 && !showFilter && filterCount === 0 && !keyword && !searchInput && !listError ? 'page-empty' : ''}}" bindtouchstart="onPageInteraction">
@@ -8,7 +8,6 @@
 </view>
 <block wx:else>
 <view class="overview-card">
-<image wx:if="{{!batchMode && !filterCount && !pendingDays && !reportTopic}}" class="hero-landscape" src="/subpackages/study/assets/wrong-book/hero-landscape.jpg" mode="aspectFill" aria-hidden="true" />
 <view class="pending-scope" wx:if="{{pendingDays || reportTopic}}">
   <view wx:if="{{reportTopic}}" class="topic-scope">
     <text class="section-title">{{selectedTopic}}</text>
@@ -21,6 +20,11 @@
   <button wx:if="{{!batchMode}}" class="pending-reset" bindtap="resetFilters">重置筛选</button>
 </view>
 <view class="overview-stats" wx:elif="{{!batchMode && !filterCount}}">
+  <view class="hero-art" aria-hidden="true">
+    <image class="hero-landscape" src="/subpackages/study/assets/wrong-book/hero-landscape.jpg" mode="aspectFill" />
+    <image class="hero-accents" src="/subpackages/study/assets/wrong-book/hero-accents.svg" mode="aspectFit" />
+  </view>
+  <view class="hero-veil" aria-hidden="true"></view>
   <view class="overview-hero-content">
     <view class="overview-total"><text class="overview-value">{{stats.total || 0}}</text><text class="overview-total-label">道错题</text></view>
     <view class="mastery-summary">
@@ -44,13 +48,14 @@
   </button>
 </view>
 <view class="overview-tools" hidden="{{batchMode}}">
-  <wrong-review-mode id="wrongBookMode" compact="{{true}}" hidden="{{batchMode}}" />
+  <wrong-review-mode id="wrongBookMode" compact="{{true}}" hidden="{{batchMode}}" bind:change="onReviewModeChange" />
   <button wx:if="{{!pendingDays && !reportTopic && stats.total > 0}}" class="insight-main {{aiInsightExpanded ? 'expanded' : ''}}"
     bindtap="toggleAiInsight" hover-class="insight-main-pressed" aria-expanded="{{aiInsightExpanded}}"
     aria-label="{{aiInsightExpanded ? '收起 AI 洞察' : (aiDiagnosis ? '查看 AI 洞察' : '生成 AI 洞察')}}">
-    <image class="insight-icon-image" src="/assets/icons/home-actions/sparkles.svg" aria-hidden="true" />
-    <text>{{aiDiagnosisLoading || aiDiagnosisRefreshing ? '分析中' : (aiDiagnosisError ? '重试洞察' : 'AI 洞察')}}</text>
-    <image class="fold-arrow" src="/assets/icons/dashboard/chevron-right-emerald.svg" aria-hidden="true" />
+    <view class="insight-main-surface">
+      <image class="insight-icon-image" src="/assets/icons/home-actions/sparkles.svg" aria-hidden="true" />
+      <text>{{aiDiagnosisLoading || aiDiagnosisRefreshing ? '分析中' : (aiDiagnosisError ? '重试洞察' : 'AI 洞察')}}</text>
+    </view>
   </button>
 </view>
 </view>
@@ -196,6 +201,7 @@
       <view wx:if="{{batchMode}}" class="question-heading"><text wx:if="{{question._sourceBadge}}" class="source-badge">{{question._sourceLabel}}</text><text class="question-title">{{question._stemText}}</text></view>
       <text wx:if="{{batchMode}}" class="batch-summary">{{question._subjectLabel}} · {{question._taskStatusLabel}}</text>
       <wrong-book-meta wx:else card="{{true}}" data-id="{{question.id}}" bind:open="onQuestionTap" subject="{{question._subjectLabel}}" wrong-count="{{question._wrongCount}}"
+        subject-code="{{question.subject_code}}" analysis="{{question.analysis || ''}}" blind-mode="{{reviewMode === 'blind'}}"
         status="{{question._taskStatusLabel}}" tone="{{question._statusTone}}" mastery="{{question._masteryPercent}}"
         review-count="{{question._reviewCount}}" last-error="{{question._lastErrorLabel}}"
         reason="{{pendingDays ? '' : question._errorTypeLabel}}">
