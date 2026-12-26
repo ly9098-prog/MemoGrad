@@ -1,0 +1,33 @@
+{
+  "bevel": {
+    "edgeRatio": 0.16,
+    "cornerRatio": 0.045,
+    "maxEdge": 0.115,
+    "keyRatio": 0.12,
+    "phoneEdge": 0.035,
+    "phoneCorner": 0.42
+  },
+  "segments": {
+    "edge": 6,
+    "corner": 14,
+    "key": 5,
+    "dial": 192,
+    "round": 96,
+    "organic": 48,
+    "ridge": 384
+  },
+  "clay": {
+    "roughness": 0.82,
+    "metalness": 0,
+    "tint": "#fffdf9",
+    "wrap": 0.42,
+    "contact": 0.26
+  },
+  "studio": {
+    "key": { "position": [-4, 6, 4], "color": "#fff0d9", "intensity": 2.45 },
+    "sky": "#fffff5",
+    "bounce": "#a4bfaf",
+    "fill": 2.15,
+    "glass": 0.19
+  }
+}

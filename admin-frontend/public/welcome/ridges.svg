@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 860" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="mist" x2="0" y2="1">
+      <stop stop-color="#90bfa2"/>
+      <stop offset=".8" stop-color="#f9efd6"/>
+    </linearGradient>
+    <linearGradient id="hills" x2="0" y2="1">
+      <stop stop-color="#529788"/>
+      <stop offset=".78" stop-color="#c4dac0"/>
+      <stop offset="1" stop-color="#f4edd4"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#mist)" opacity=".77" d="M0 586Q56 550 125 592T289 638Q426 672 500 523Q543 461 597 475T705 432Q826 279 946 363T1165 350Q1305 220 1400 236V860H0Z"/>
+  <path fill="url(#mist)" d="M0 652Q57 636 123 661C254 708 360 679 455 603S559 586 626 535Q726 449 818 468L1095 484Q1220 432 1305 355T1400 309V860H0Z"/>
+  <path fill="url(#hills)" opacity=".68" d="M0 687Q76 635 204 685Q394 764 567 570C735 380 813 687 992 503Q1127 404 1224 489Q1320 475 1400 365V860H0Z"/>
+  <g fill="none" stroke="#2b6158" stroke-width="2.3" stroke-linecap="round">
+    <path d="M613 274q15 0 20 9 2-12 17-17M656 247q10 0 15 6 1-7 11-11M644 303q7-2 12 3 2-7 9-9"/>
+  </g>
+</svg>

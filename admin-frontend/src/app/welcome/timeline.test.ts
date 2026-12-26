@@ -1,0 +1,410 @@
+import { createRafDriver, getProject, types } from "@theatre/core";
+import { describe, expect, it, vi } from "vitest";
+import { handWeights, laughPose, stanceWeights } from "./frog";
+import { createRunPace } from "./playback";
+import { bindReactions } from "./reactions";
+import { bindScore } from "./score";
+import { chapterTimes, endTime, nextStop, playbackRange, screens, screenTimes } from "./timeline";
+import state from "./welcome.theatre.json";
+
+describe("welcome timeline", () => {
+  it("steps through scenes and phone screens in both directions despite subpixel scrolling", () => {
+    const stops = [2, 6, 10, 14, 16, 18, 20];
+    stops.forEach((time, index) => {
+      expect(nextStop(time - .003, 1)).toBe(stops[index + 1]);
+      expect(nextStop(time + .003, -1)).toBe(stops[index - 1]);
+    });
+  });
+
+  it("uses the same timing for numbered scenes and wheel steps", () => {
+    for (const [index, start] of chapterTimes.slice(0, -1).entries()) {
+      const end = chapterTimes[index + 1];
+      const forward = playbackRange(start, nextStop(start, 1)!, false);
+      expect(forward).toEqual(playbackRange(start, end, false));
+      expect(forward).toEqual({ range: [start, end], direction: "normal", rate: (end - start) / 1.7 });
+      expect(playbackRange(end, start, false)).toEqual({ ...forward, direction: "reverse" });
+    }
+  });
+
+  it("retargets from the current frame and caps long jumps without speeding up continuous play", () => {
+    expect(playbackRange(8.27, 6, false)).toMatchObject({ range: [6, 8.27], direction: "reverse" });
+    expect(playbackRange(6, 6, false)).toBeNull();
+    expect(playbackRange(2, 20, false)?.rate).toBe(18 / 3.6);
+    expect(playbackRange(2, 20, true)?.rate).toBe(1);
+  });
+
+  it("lands on readable captions and the corresponding Theatre.js phone screen", async () => {
+    const project = getProject("MemoGrad Timeline Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    expect(screenTimes).toHaveLength(screens.length);
+    expect(screenTimes.at(-1)).toBe(endTime);
+    for (const time of [...chapterTimes, ...screenTimes]) {
+      score.sequence.position = time;
+      const { scenery, phone } = score.read();
+      expect(scenery.caption).toBe(1);
+      expect(scenery.chapter).toBe(chapterTimes.indexOf(Math.min(time, screenTimes[0])));
+      if (time >= screenTimes[0]) {
+        expect(phone).toMatchObject({ rise: 1, screen: screenTimes.indexOf(time) });
+      }
+    }
+  });
+
+  it("hands off an edge-on card to the phone without a blank frame in either direction", async () => {
+    const project = getProject("MemoGrad Handoff Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    for (const time of [11.999, 12.001, 11.999]) {
+      score.sequence.position = time;
+      const { scenery, review, phone } = score.read();
+      expect(Math.round(scenery.chapter)).toBe(time < 12 ? 2 : 3);
+      expect(scenery).toMatchObject({ caption: 0, room: 0 });
+      expect(review).toMatchObject({ release: 1, badge: 0 });
+      expect(review.spin).toBeCloseTo(Math.PI / 2, 2);
+      expect(phone.turn).toBeCloseTo(-Math.PI / 2, 2);
+      expect(phone.rise).toBeCloseTo(1, 3);
+    }
+    score.sequence.position = 10;
+    expect(score.read().review.flip).toBe(1);
+    score.sequence.position = 8.5;
+    expect(score.read().review.flip).toBe(0);
+  });
+
+  it("keeps the run and scenery on a seamless ambient loop while the review camera holds", async () => {
+    const project = getProject("MemoGrad Run Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    score.sequence.position = chapterTimes[2];
+    const { camera, run } = score.read();
+    expect(run).toEqual({ stride: 0, bank: 0, dip: 0 });
+    for (const time of [.125, .25, .5, 2.1, 2.82, 7.5, 8]) {
+      score.ambient.position = time;
+      const frame = score.read();
+      expect(frame.run.stride).toBeCloseTo(time * 2.5, 3);
+      if (time === 2.82) expect(frame.run.dip).toBeCloseTo(.96);
+      expect(frame.camera).toEqual(camera);
+    }
+    expect(score.read().run).toEqual({ stride: 20, bank: 0, dip: 0 });
+  });
+
+  it("distinguishes preview from repeated taps and cancels both when leaving the run", async () => {
+    const project = getProject("MemoGrad Trip Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const driver = createRafDriver({ name: "Runner" });
+    const actions = bindReactions(score, driver, {} as HTMLAudioElement);
+    const preview = vi.fn();
+    vi.useFakeTimers();
+    try {
+      expect(actions.tapRunner(preview)).toBe(false);
+      vi.advanceTimersByTime(430);
+      expect(preview).toHaveBeenCalledOnce();
+      actions.tapRunner(preview);
+      actions.stop();
+      actions.tapRunner(preview);
+      vi.advanceTimersByTime(210);
+      expect(actions.busy()).toBe(false);
+      expect(actions.tapRunner(preview)).toBe(true);
+      expect(actions.busy()).toBe(true);
+      score.trip.position = 1.17;
+      expect(actions.tapRunner(preview)).toBe(false);
+      vi.advanceTimersByTime(600);
+      expect(preview).toHaveBeenCalledOnce();
+      expect(score.read().tumble).toMatchObject({ pose: 2, squash: 1 });
+      actions.stop();
+      expect(score.read().tumble).toMatchObject({ pose: 0, pitch: 0, squash: 0 });
+    } finally {
+      actions.stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it("braces, rolls once and rejoins the same track without moving the chapter playhead", async () => {
+    const project = getProject("MemoGrad Roll Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    score.sequence.position = chapterTimes[2];
+    const initial = score.read().camera;
+    for (const [time, pose] of [[.9, 1], [1.17, 2], [2.3, 3], [3.16, 4], [3.55, 5], [4, 6]]) {
+      score.trip.position = time;
+      expect(score.read().tumble.pose).toBeCloseTo(pose);
+      expect(score.read().camera).toEqual(initial);
+    }
+    const finish = score.read().tumble;
+    expect(finish.roll).toBeCloseTo(-2 * Math.PI);
+    expect(finish).toMatchObject({ lag: 4, pitch: 0, wobble: 0, follow: 0, lift: 0, slide: 0 });
+  });
+
+  it("loops the frog and clock independently of the main camera", async () => {
+    const project = getProject("MemoGrad Idle Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    score.sequence.position = 6;
+    const initial = score.read();
+    score.ambient.position = 2.768;
+    const mid = score.read();
+    expect(mid.idle.blink).toBeLessThan(.1);
+    expect(mid.idle.breath).toBeGreaterThan(0);
+    expect(mid.frog).toEqual(initial.frog);
+    expect(mid.camera).toEqual(initial.camera);
+    score.ambient.position = state.sheetsById.Ambient.sequence.length;
+    const { clock, ...rest } = score.read().idle;
+    expect(initial.idle).toMatchObject(rest);
+    expect(clock - initial.idle.clock).toBeCloseTo(-2 * Math.PI);
+  });
+
+  it("greets without moving the camera or the ambient clock, then returns to rest", async () => {
+    const project = getProject("MemoGrad Greeting Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    score.sequence.position = chapterTimes[1];
+    score.ambient.position = 1;
+    const initial = score.read();
+    score.reaction.position = .18;
+    expect(score.read().greeting.blink).toBeLessThan(.1);
+    expect(score.read().greeting.stretch).toBeLessThan(0);
+    score.reaction.position = .43;
+    const mid = score.read();
+    expect(mid.greeting.shine).toBeGreaterThan(1);
+    expect(mid.greeting.tilt).toBeLessThan(-.2);
+    expect(mid.camera).toEqual(initial.camera);
+    expect(mid.idle).toEqual(initial.idle);
+    score.reaction.position = state.sheetsById.Reaction.sequence.length;
+    expect(score.read().greeting).toEqual({ ...initial.greeting, lift: 1 });
+    expect(score.sequence.position).toBe(chapterTimes[1]);
+  });
+
+  it("morphs both ways between holding the belly and resting the chin", async () => {
+    const project = getProject("MemoGrad Pose Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    for (const [position, belly] of [[2, 1], [4.885, .5], [6, 0], [4.885, .5], [2, 1]]) {
+      score.sequence.position = position;
+      expect(score.read().frog.belly).toBeCloseTo(belly, 2);
+    }
+  });
+
+  it("releases the chin before crossing the arms and yields both poses to laughter", async () => {
+    const project = getProject("MemoGrad Stance Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    score.sequence.position = chapterTimes[1];
+    for (const [time, key] of [[0, "ponder"], [3.87, "unlock"], [5, "crossed"], [8.94, "unlock"], [12, "ponder"]] as const) {
+      score.showcase.position = time;
+      const { arms } = score.read().stance;
+      expect(stanceWeights(arms, 1)[key]).toBeCloseTo(1);
+      expect(stanceWeights(arms, 0)).toEqual({ ponder: 0, unlock: 0, weave: 0, crossed: 0, chin: 0 });
+    }
+    for (const arms of [.3, .62, 1.36, 1.77]) {
+      const { ponder, unlock, weave, crossed } = stanceWeights(arms, .64);
+      expect(ponder + unlock + weave + crossed).toBeCloseTo(.64);
+      expect(ponder * crossed).toBe(0);
+    }
+    expect(score.sequence.position).toBe(chapterTimes[1]);
+  });
+
+  it("ramps up and coasts down without resetting the track phase or speeding up the tumble", async () => {
+    const project = getProject("MemoGrad Boost Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const pace = createRunPace();
+    pace.hold(true);
+    for (let tick = 0; tick < 12; tick++) pace.advance(.1);
+    expect(pace.level).toBeCloseTo(.5);
+    expect(pace.offset).toBeCloseTo(.48);
+    for (let tick = 0; tick < 15; tick++) pace.advance(.1);
+    expect(pace.level).toBe(1);
+    pace.hold(false);
+    pace.advance(.4);
+    expect(pace.level).toBeCloseTo(.5);
+    pace.advance(.4);
+    expect(pace.level).toBe(0);
+    pace.hold(true);
+    pace.advance(.1);
+    const offset = pace.offset;
+    pace.stop();
+    pace.advance(.3);
+    score.trip.position = 1.17;
+    const frame = score.read(pace.offset, pace.level);
+    expect(frame.run.stride).toBeCloseTo(offset);
+    expect(frame.boost).toBe(0);
+    expect(frame.tumble).toEqual(score.read().tumble);
+  });
+
+  it("raises both hands to the crown, releases them and settles on the final video frame", async () => {
+    const project = getProject("MemoGrad Hands Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const arms: number[] = [];
+    expect(state.sheetsById.Laughter.sequence.length).toBe(15.4);
+    for (const [time, pose] of [[6.6, 0], [6.954, 1], [7.4, 2], [8.35, 2], [8.583, 1], [8.9, 0]]) {
+      score.laughter.position = time;
+      const { chuckle } = score.read();
+      handWeights(arms, chuckle.amount, chuckle.hands);
+      expect(arms[pose]).toBeCloseTo(1);
+      expect(arms[0] + arms[1] + arms[2]).toBeCloseTo(1);
+      expect(chuckle.jaw).toBeGreaterThan(.5);
+      expect(chuckle.open).toBe(0);
+    }
+    score.laughter.position = 9.32;
+    expect(score.read().chuckle.open).toBe(1);
+    score.laughter.position = 14.05;
+    expect(score.read().chuckle.jaw).toBeGreaterThan(.9);
+    score.laughter.position = 15.4;
+    expect(score.read().chuckle).toMatchObject({ amount: 0, hands: 0, jaw: 0, turn: 0, bend: 0 });
+  });
+
+  it("compresses at the knees, rebounds through the spine and releases all laughter offsets", async () => {
+    const project = getProject("MemoGrad Posture Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const at = (time: number) => {
+      score.laughter.position = time;
+      return laughPose(score.read().chuckle);
+    };
+    const back = at(2.14);
+    const forward = at(4.45);
+    expect(back.spine).toBeLessThan(0);
+    expect(forward.spine).toBeGreaterThan(0);
+    expect(forward.sink).toBeGreaterThan(back.sink + .25);
+    expect(forward.shrug).toBeGreaterThan(back.shrug);
+    expect(at(7.2).crouch).toBeGreaterThan(at(7.48).crouch);
+    expect(at(7.48).squint).toBe(1);
+    expect(at(9.32).squint).toBe(0);
+    expect(at(15.4)).toEqual(at(0));
+    expect(Object.values(at(0)).every(value => value === 0)).toBe(true);
+  });
+
+  it("keeps belly corrections within the available hand weight and off the crown", async () => {
+    const project = getProject("MemoGrad Cradle Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const arms: number[] = [];
+    for (let frame = 0; frame <= 462; frame++) {
+      score.laughter.position = frame / 30;
+      const { chuckle } = score.read();
+      const { fold, arch } = laughPose(chuckle);
+      handWeights(arms, chuckle.amount, chuckle.hands);
+      expect(fold * arch).toBe(0);
+      expect(fold + arch).toBeLessThanOrEqual(arms[0] + 1e-6);
+      if (chuckle.hands >= 1) expect(fold + arch).toBe(0);
+    }
+    score.laughter.position = 2.18;
+    expect(laughPose(score.read().chuckle).arch).toBeGreaterThan(.95);
+    score.laughter.position = 4.52;
+    expect(laughPose(score.read().chuckle).fold).toBeGreaterThan(.95);
+  });
+
+  it("presses the switch, slumps and tears up without leaving the first scene", async () => {
+    const project = getProject("MemoGrad Power Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    score.sequence.position = chapterTimes[0];
+    const initial = score.read();
+    score.power.position = .1;
+    expect(score.read().pout).toMatchObject({ press: 1, slump: 0, tear: 0 });
+    score.power.position = 2.56;
+    expect(score.read().pout).toMatchObject({ press: 0, closeup: 1, droop: 1, tear: 1 });
+    expect(score.read().pout.slump).toBeGreaterThan(.95);
+    expect(score.sequence.position).toBe(chapterTimes[0]);
+    score.power.position = state.sheetsById.Power.sequence.length;
+    expect(score.read()).toEqual(initial);
+  });
+
+  it("ignores repeated presses, keeps the mouse independent and clears both on navigation", async () => {
+    const project = getProject("MemoGrad Switch Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const driver = createRafDriver({ name: "Power" });
+    const actions = bindReactions(score, driver, {} as HTMLAudioElement);
+    actions.launch();
+    score.desk.position = .4;
+    actions.pressPower();
+    score.power.position = 2.56;
+    actions.pressPower();
+    expect(score.desk.position).toBe(.4);
+    expect(score.power.position).toBe(2.56);
+    actions.stop();
+    expect(score.desk.position).toBe(0);
+    expect(score.power.position).toBe(0);
+    expect(actions.busy()).toBe(false);
+  });
+
+  it("laughs once per burst, rocks back and forth and stops audio on exit", async () => {
+    const project = getProject("MemoGrad Laugh Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    score.sequence.position = 6;
+    const driver = createRafDriver({ name: "Laugh" });
+    const voice = { load: vi.fn(), play: vi.fn().mockResolvedValue(undefined), pause: vi.fn(), readyState: 0 };
+    const actions = bindReactions(score, driver, voice as unknown as HTMLAudioElement);
+    actions.greet(100);
+    expect(voice.play).not.toHaveBeenCalled();
+    actions.greet(290);
+    actions.greet(330);
+    expect(voice.play).toHaveBeenCalledOnce();
+    score.laughter.position = 2.14;
+    expect(score.read().chuckle.bend).toBeLessThan(-.4);
+    expect(score.read().chuckle.jaw).toBeGreaterThan(.8);
+    score.laughter.position = 4.45;
+    expect(score.read().chuckle.bend).toBeGreaterThan(.3);
+    actions.stop();
+    expect(voice.pause).toHaveBeenCalledOnce();
+    expect(score.read().chuckle).toMatchObject({ amount: 0, jaw: 0, bend: 0 });
+    expect(score.sequence.position).toBe(6);
+    expect(actions.busy()).toBe(false);
+  });
+
+  it("does not carry taps across scenes or play muted audio", async () => {
+    const project = getProject("MemoGrad Muted Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const driver = createRafDriver({ name: "Muted" });
+    const voice = { play: vi.fn(), pause: vi.fn(), muted: true };
+    const actions = bindReactions(score, driver, voice as unknown as HTMLAudioElement);
+    actions.greet(0);
+    actions.stop();
+    actions.greet(210);
+    actions.greet(1150);
+    driver.tick(performance.now() + 300);
+    expect(score.read().chuckle.amount).toBe(0);
+    actions.greet(1360);
+    driver.tick(performance.now() + 900);
+    expect(score.read().chuckle.amount).toBe(1);
+    expect(voice.play).not.toHaveBeenCalled();
+    actions.stop();
+    actions.launch();
+    driver.tick(performance.now() + 1100);
+    expect(score.read().comet.flash).toBe(1);
+    actions.stop();
+    expect(score.read().comet.flash).toBe(0);
+  });
+
+  it("redraws on timeline changes but ignores hidden idle motion and unsubscribes on teardown", async () => {
+    const project = getProject("MemoGrad Driver Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const driver = createRafDriver({ name: "Test" });
+    const redraw = vi.fn();
+    const unsubscribe = score.subscribe(driver, redraw);
+    driver.tick(0);
+    redraw.mockClear();
+    score.ambient.position = 1;
+    driver.tick(16);
+    expect(redraw).toHaveBeenCalled();
+    score.sequence.position = 14;
+    driver.tick(32);
+    redraw.mockClear();
+    score.ambient.position = 2;
+    driver.tick(48);
+    expect(redraw).not.toHaveBeenCalled();
+    score.sequence.position = 16;
+    driver.tick(64);
+    expect(redraw).toHaveBeenCalled();
+    unsubscribe();
+    redraw.mockClear();
+    score.sequence.position = 2;
+    driver.tick(80);
+    expect(redraw).not.toHaveBeenCalled();
+  });
+});

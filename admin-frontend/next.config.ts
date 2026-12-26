@@ -10,6 +10,11 @@ if (process.env.NODE_ENV === "production") {
     NEXT_PUBLIC_USER_API_BASE_URL: "/api/v1",
     NEXT_PUBLIC_API_BASE: "",
   };
+  nextConfig.turbopack = {
+    resolveAlias: {
+      "@theatre/studio": "./src/components/motion/theatre-studio-noop.ts",
+    },
+  };
 }
 
 // In development, proxy /api/* and /static/* to the backend (default localhost:8000).
