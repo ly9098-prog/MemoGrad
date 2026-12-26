@@ -1,13 +1,59 @@
 import { createRafDriver, getProject, types } from "@theatre/core";
 import { describe, expect, it, vi } from "vitest";
 import { handWeights, laughPose, stanceWeights } from "./frog";
-import { createRunPace } from "./playback";
+import { bindPlayback, createRunPace } from "./playback";
 import { bindReactions } from "./reactions";
 import { bindScore } from "./score";
 import { chapterTimes, endTime, nextStop, playbackRange, screens, screenTimes, scrollPosition } from "./timeline";
 import state from "./welcome.theatre.json";
 
 describe("welcome timeline", () => {
+  it("keeps iPad playback running through delayed scroll events and steps once per swipe", async () => {
+    const project = getProject("MemoGrad Tablet Test", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const controller = new AbortController();
+    const stage = Object.assign(new EventTarget(), {
+      offsetHeight: 5500, getBoundingClientRect: () => ({ top: -scrollY }),
+    }) as HTMLElement;
+    const viewport = Object.assign(new EventTarget(), { scrollTo: vi.fn() });
+    vi.stubGlobal("window", viewport);
+    vi.stubGlobal("document", new EventTarget());
+    vi.stubGlobal("Element", class {});
+    vi.stubGlobal("navigator", { platform: "MacIntel", maxTouchPoints: 5, userAgent: "Macintosh" });
+    vi.stubGlobal("location", { hash: "#subjects" });
+    vi.stubGlobal("scrollY", 1000);
+    try {
+      const onPlaying = vi.fn();
+      const controls = bindPlayback(stage, { clientHeight: 1000 } as HTMLCanvasElement, score,
+        createRafDriver({ name: "Tablet" }), {} as HTMLAudioElement, onPlaying, controller.signal, vi.fn(), { state: "ready" });
+      controls.toggle();
+      vi.stubGlobal("scrollY", 1030);
+      viewport.dispatchEvent(new Event("scroll"));
+      expect(onPlaying).toHaveBeenLastCalledWith(true);
+      controls.toggle();
+      expect(onPlaying).toHaveBeenLastCalledWith(false);
+      const touch = (type: string, clientY: number) => stage.dispatchEvent(Object.assign(
+        new Event(type, { cancelable: true }), { touches: [{ clientX: 100, clientY }] },
+      ));
+      touch("touchstart", 400);
+      touch("touchmove", 390);
+      touch("touchend", 390);
+      expect(onPlaying).toHaveBeenCalledTimes(2);
+      touch("touchstart", 400);
+      expect(touch("touchmove", 360)).toBe(false);
+      touch("touchmove", 240);
+      touch("touchend", 240);
+      viewport.dispatchEvent(new Event("scroll"));
+      expect(onPlaying).toHaveBeenLastCalledWith(true);
+      controls.tick(performance.now() + 2000, .1);
+      expect(score.sequence.position).toBe(chapterTimes[2]);
+    } finally {
+      controller.abort();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("ignores restored offsets until the stage expands and keeps the normal scroll range", () => {
     expect(scrollPosition(784, 0)).toBeNull();
     expect(scrollPosition(1600, -1)).toBeNull();

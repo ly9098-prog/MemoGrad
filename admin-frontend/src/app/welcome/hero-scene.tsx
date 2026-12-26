@@ -379,7 +379,7 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
                           <button className={styles.secondary} disabled={playing} onClick={() => activeAsset.current?.retry()}>
                             重新加载跑道
                           </button>
-                        ) : <button ref={boost} className={`${styles.secondary} ${styles.boost}`} disabled={playing || assetState !== "ready"}
+                        ) : <button ref={boost} data-boost className={`${styles.secondary} ${styles.boost}`} disabled={playing || assetState !== "ready"}
                           onPointerDown={(event) => {
                             if (!event.isPrimary || event.button !== 0) return;
                             event.currentTarget.setPointerCapture(event.pointerId);

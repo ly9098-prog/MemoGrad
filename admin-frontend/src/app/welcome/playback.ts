@@ -29,6 +29,38 @@ export function createRunPace() {
   };
 }
 
+function bindSwipe(
+  element: HTMLElement, signal: AbortSignal,
+  destination: (direction: number) => number | undefined, goTo: (end: number) => void,
+) {
+  let start: Touch | undefined;
+  let target: number | undefined;
+  const reset = () => { start = undefined; target = undefined; };
+
+  element.addEventListener("touchstart", (event) => {
+    reset();
+    if (event.touches.length !== 1 || (window.visualViewport?.scale ?? 1) > 1) return;
+    if (event.target instanceof Element && event.target.closest("a, [data-controls] button, [data-boost]")) return;
+    start = event.touches[0];
+  }, { passive: true, signal });
+  element.addEventListener("touchmove", (event) => {
+    if (!start) return;
+    if (!event.cancelable || event.touches.length !== 1) return reset();
+    const touch = event.touches[0];
+    const vertical = start.clientY - touch.clientY;
+    if (Math.abs(vertical) <= Math.abs(start.clientX - touch.clientX)) return reset();
+    const end = destination(Math.sign(vertical));
+    if (end === undefined) return reset();
+    event.preventDefault();
+    target = Math.abs(vertical) >= 28 ? end : undefined;
+  }, { passive: false, signal });
+  element.addEventListener("touchend", () => {
+    if (target !== undefined) goTo(target);
+    reset();
+  }, { signal });
+  element.addEventListener("touchcancel", reset, { signal });
+}
+
 export function bindPlayback(
   element: HTMLElement, surface: HTMLCanvasElement,
   score: Reactions & { sequence: ISequence; ambient: ISequence; showcase: ISequence }, rafDriver: IRafDriver, voice: HTMLAudioElement,
@@ -38,13 +70,14 @@ export function bindPlayback(
   const { sequence, ambient, showcase } = score;
   const reactions = bindReactions(score, rafDriver, voice);
   const pace = createRunPace();
+  const ipad = /iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   let run: { end: number; tour: boolean } | null = null;
   let idle = false;
   let posing = false;
   let frozen = false;
   let lastWheel = -Infinity;
   let direction = 0;
-  let expectedScroll = -1;
+  let expectedScroll = -Infinity;
   let seek: number | null = null;
   const travel = () => element.offsetHeight - surface.clientHeight;
   const entering = () => run?.tour && run.end === introEnd;
@@ -88,7 +121,7 @@ export function bindPlayback(
     const top = scrollY + element.getBoundingClientRect().top + travel() * progress;
     if (Math.abs(scrollY - top) < .5) return;
     window.scrollTo({ top, behavior: "instant" });
-    expectedScroll = scrollY;
+    expectedScroll = ipad ? top : scrollY;
   }
 
   function goTo(end: number, tour = false) {
@@ -164,11 +197,19 @@ export function bindPlayback(
     }
   }
 
+  if (ipad) {
+    bindSwipe(element, signal, (direction) => {
+      const { top } = element.getBoundingClientRect();
+      if (top > 1 || top < -travel() - 1) return;
+      return nextStop(Math.max(introEnd, sequence.position), direction);
+    }, goTo);
+  }
   window.addEventListener("scroll", () => {
-    if (Math.abs(scrollY - expectedScroll) < .5) return;
+    if (ipad && run && !entering()) return;
+    if (Math.abs(scrollY - expectedScroll) < (ipad ? 1.5 : .5)) return;
     const position = scrollTime();
     if (position === null) return;
-    expectedScroll = -1;
+    expectedScroll = -Infinity;
     pause();
     reactions.stop();
     seek = position;

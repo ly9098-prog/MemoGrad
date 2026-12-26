@@ -33,7 +33,9 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 ### MemoGrad 官网
 
-访问 [本地官网](http://localhost:3002/welcome)，滚轮和编号使用同一个 Theatre.js 播放头，相邻两幕约 1.7 秒，跨幕最长 3.6 秒。第二幕可试做四科例题；第四幕可滚动或点选切换四张小程序界面，继续下滚到达页脚。播放键可连续播放或暂停，触屏保留连续滑动。减少动态效果、视口高度不超过 510px 或 WebGL 2 不可用时使用静态海报，保留试题和界面切换。常见问题位于 [/welcome/help](http://localhost:3002/welcome/help)。
+访问 [本地官网](http://localhost:3002/welcome)，滚轮和编号使用同一个 Theatre.js 播放头，相邻两幕约 1.7 秒，跨幕最长 3.6 秒。第二幕可试做四科例题；第四幕可滚动或点选切换四张小程序界面，继续下滚到达页脚。播放键可连续播放或暂停，手机触屏保留连续滑动。减少动态效果、视口高度不超过 510px 或 WebGL 2 不可用时使用静态海报，保留试题和界面切换。常见问题位于 [/welcome/help](http://localhost:3002/welcome/help)。
+
+iPad 上单击播放可连续巡演，单击编号可直达该幕。在舞台上单指竖滑至少 28 个 CSS 像素后松手，每次前进或后退一幕，第四幕按小程序预览逐页切换。最后一页继续上滑可进入页脚。
 
 在 [Studio 模式](http://localhost:3002/welcome?theatre=1) 打开 `MemoGrad Milk Frog`，八个 Sheet 由同一个 RAF 驱动：
 

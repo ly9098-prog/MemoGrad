@@ -364,6 +364,7 @@
 .controls .sound { margin: 0 auto 0 8px; }
 .controls > button { white-space: nowrap; }
 .controls nav {
+  touch-action: manipulation;
   --step: 44px;
   position: relative;
   background: #fffaf0e8;
