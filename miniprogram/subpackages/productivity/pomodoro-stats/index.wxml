@@ -1,4 +1,10 @@
 <view class="page theme-{{themeMode}}">
+  <view class="page-backdrop" aria-hidden="true">
+    <view class="backdrop-glow backdrop-glow-a"></view>
+    <view class="backdrop-glow backdrop-glow-b"></view>
+    <image class="backdrop-art backdrop-art-top" src="./assets/stats-atmosphere-top-{{themeMode}}.svg" mode="widthFix" />
+    <image class="backdrop-art backdrop-art-bottom" src="./assets/stats-atmosphere-bottom-{{themeMode}}.svg" mode="widthFix" />
+  </view>
   <view class="page-inner">
     <view wx:if="{{loading && !contentReady}}" class="initial-state" aria-label="加载统计中">
       <view class="skeleton skeleton-head"></view>
@@ -57,7 +63,8 @@
             <text>{{chartMode === 'pie' ? '近 7 日趋势' : '科目分布'}}</text>
           </view>
         </view>
-        <view hidden="{{chartMode !== 'pie'}}">
+        <view class="chart-mode-panes">
+          <view class="chart-mode-pane {{chartMode === 'pie' ? 'chart-mode-pane-active' : ''}}" hidden="{{chartMode !== 'pie'}}" aria-hidden="{{chartMode !== 'pie'}}">
           <view class="period-row" aria-label="选择分布统计周期">
             <view wx:for="{{['day','week','month']}}" wx:key="*this" data-period="{{item}}"
               class="period-segment {{distributionPeriod === item ? 'period-active' : ''}}"
@@ -107,8 +114,8 @@
               </view>
             </view>
           </view>
-        </view>
-        <view wx:if="{{barCanvasMounted}}" class="trend" hidden="{{chartMode !== 'bar'}}">
+          </view>
+          <view wx:if="{{barCanvasMounted}}" class="chart-mode-pane trend" hidden="{{chartMode !== 'bar'}}" aria-hidden="{{chartMode !== 'bar'}}">
           <view class="trend-caption" wx:if="{{trendHasData}}">
             <text>每日专注时长</text>
             <view class="trend-selection-key"><view class="trend-key-mark"></view><text>所选日期</text></view>
@@ -122,6 +129,7 @@
           </view>
           <view class="trend-accessible-data" wx:if="{{trendHasData}}">
             <text wx:for="{{trends}}" wx:key="date">{{item.date}}，专注 {{item.duration_sec}} 秒。</text>
+          </view>
           </view>
         </view>
       </view>
@@ -180,19 +188,9 @@
             <text class="history-empty-subtitle">换个日期看看</text>
           </view>
         </view>
-        <view class="history-list" wx:elif="{{history.length > 0}}">
+        <view wx:elif="{{history.length > 0}}">
           <text class="history-day-note" wx:if="{{selectedDate === _todayDate && _crossDayBleedIn}}">含上一统计日开始的学习时长</text>
-          <view class="history-item" wx:for="{{history}}" wx:key="record_key">
-            <text class="hist-time">{{item._time}}</text>
-            <view class="hist-left">
-              <text class="hist-subject">{{item._subjectLabel}}</text>
-              <text class="hist-meta" wx:if="{{item._taskTypeLabel}}">{{item._taskTypeLabel}}</text>
-            </view>
-            <view class="hist-right">
-              <text class="hist-duration">{{item._duration}}</text>
-              <text class="hist-status {{item._statusClass}}">{{item._statusLabel}}</text>
-            </view>
-          </view>
+          <history-preview items="{{history}}" total="{{historyTotal}}" date="{{selectedDate}}" theme="{{themeMode}}"></history-preview>
         </view>
       </view>
 

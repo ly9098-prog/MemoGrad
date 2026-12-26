@@ -1,0 +1,26 @@
+:host { display: block; min-width: 0; }
+.history-preview { margin-top: 20rpx; color: var(--ink); }
+.history-summary { display: flex; justify-content: space-between; gap: 16rpx; color: var(--muted); font-size: 24rpx; line-height: 1.5; }
+.history-rows { margin-top: 8rpx; }
+.history-entry { display: flex; align-items: center; gap: 24rpx; padding: 26rpx 0; border-bottom: 1rpx solid var(--line); }
+.history-entry:last-child { border-bottom: 0; }
+.entry-copy { flex: 1; min-width: 0; }
+.entry-subject { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 28rpx; font-weight: 600; line-height: 1.5; }
+.entry-meta { display: flex; align-items: baseline; gap: 16rpx; margin-top: 8rpx; color: var(--muted); font-size: 24rpx; line-height: 1.5; }
+.entry-time { font-family: var(--digits); font-variant-numeric: tabular-nums; }
+.entry-time, .entry-status { flex-shrink: 0; }
+.entry-task { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.status-interrupt { color: #a74e28; }
+.theme-dark .status-interrupt { color: #ffae81; }
+.entry-duration { flex-shrink: 0; font: 600 30rpx/1.5 var(--digits); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.history-limit { display: block; margin: 12rpx 0; color: var(--muted); font-size: 24rpx; line-height: 1.5; }
+.history-toggle { display: flex; align-items: center; justify-content: center; gap: 16rpx; width: 100%; min-height: 44px; margin: 12rpx 0 0; padding: 20rpx; border: 0; border-radius: 999rpx; background: var(--tint); color: var(--accent); font-size: 26rpx; line-height: 1.5; }
+.history-toggle::after { border: 0; }
+.history-toggle-pressed { opacity: .65; }
+.toggle-chevron { width: 12rpx; height: 12rpx; border: solid currentColor; border-width: 0 2rpx 2rpx 0; transform: translateY(-3rpx) rotate(45deg); }
+.toggle-chevron.is-expanded { transform: translateY(3rpx) rotate(225deg); }
+@media (max-width: 350px) {
+  .history-entry { gap: 16rpx; }
+  .entry-meta { gap: 12rpx; }
+  .entry-meta, .history-summary, .history-limit { font-size: 12px; }
+}
