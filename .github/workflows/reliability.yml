@@ -485,6 +485,8 @@ jobs:
             miniprogram/tests/test-pomodoro-view-controllers.js \
             miniprogram/tests/test-pomodoro-stats-controller.js \
             miniprogram/tests/test-pomodoro-stats-page-contracts.js \
+            miniprogram/tests/test-pomodoro-stats-history-preview.js \
+            miniprogram/tests/test-pomodoro-atmosphere.js \
             miniprogram/tests/test-pomodoro-stats-module-boundaries.js \
             miniprogram/tests/test-pomodoro-stats-date-utils.js \
             miniprogram/tests/test-pomodoro-stats-view-helpers.js \

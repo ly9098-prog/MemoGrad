@@ -93,14 +93,6 @@
     </view>
 
     <view id="formula-library-results" class="fl-results" style="{{resultsMinHeight ? 'min-height:' + resultsMinHeight + 'px;' : ''}}" aria-busy="{{initialLoading}}">
-    <view class="fl-list-head" wx:if="{{!initialLoading && !loadError}}">
-      <text class="fl-list-meta">{{searchValue || activeChapterId || activeStudyCardType || activeTags.length || onlyFavorites ? '已筛选' : '共'}} {{hasMore ? total : formulas.length}} 张{{activeLibraryType === 'function_graph' ? '图像' : '卡片'}}</text>
-      <button wx:if="{{!guestMode && !onlyFavorites}}" class="fl-quick-favorites" hover-class="fl-pressed" bindtap="toggleFavoritesOnly" aria-pressed="{{onlyFavorites}}">
-        <image class="fl-ui-icon" mode="aspectFit" src="/assets/icons/mobile-controls/bookmark.svg" aria-hidden="true" />
-        <text>只看收藏</text>
-      </button>
-    </view>
-
     <view class="fl-loading" wx:if="{{initialLoading}}">
       <view class="fl-loading-ring"></view>
       <text class="fl-state-title">{{activeLibraryType === 'function_graph' ? '正在整理函数图像' : '正在整理速记卡'}}</text>
@@ -114,6 +106,13 @@
     </view>
 
     <view class="fl-list {{activeLibraryType === 'function_graph' ? 'fl-graph-list' : ''}}" wx:if="{{!initialLoading && !loadError && formulas.length > 0}}">
+      <view class="fl-list-head">
+        <text class="fl-list-meta">{{searchValue || activeChapterId || activeStudyCardType || activeTags.length || onlyFavorites ? '已筛选' : '共'}} {{hasMore ? total : formulas.length}} 张{{activeLibraryType === 'function_graph' ? '图像' : '卡片'}}</text>
+        <button wx:if="{{!guestMode && !onlyFavorites}}" class="fl-quick-favorites" hover-class="fl-pressed" bindtap="toggleFavoritesOnly" aria-pressed="{{onlyFavorites}}">
+          <image class="fl-ui-icon" mode="aspectFit" src="/assets/icons/mobile-controls/bookmark.svg" aria-hidden="true" />
+          <text>只看收藏</text>
+        </button>
+      </view>
       <!-- Native rich-text stays on opacity-only ancestors. -->
       <view wx:for="{{formulas}}" wx:key="id" class="fl-list-entry {{item._entryState === 'pending' ? 'fl-list-entry-pending' : item._entryState === 'running' ? (item.titleIsRich ? 'fl-list-entry-fade' : 'fl-list-entry-rise') : ''}}" style="animation-delay:{{item._entryDelay}}ms;" data-entry-key="{{item._entryKey}}" bindanimationend="onFormulaEntryEnd">
       <view

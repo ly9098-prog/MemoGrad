@@ -30,19 +30,8 @@ function paintRing(ctx, cache, progress, options) {
 
   ctx.clearRect(0, 0, cache.size, cache.size)
 
-  if (progress > 0) {
-    ctx.beginPath()
-    ctx.strokeStyle = cache.glowGrad
-    ctx.lineWidth = lineWidth + 14
-    ctx.lineCap = 'round'
-    ctx.globalAlpha = 0.18
-    ctx.arc(center, center, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress)
-    ctx.stroke()
-    ctx.globalAlpha = 1
-  }
-
   ctx.beginPath()
-  ctx.strokeStyle = options.themeMode() === 'light' ? 'rgba(21,51,35,0.12)' : 'rgba(255,255,255,0.06)'
+  ctx.strokeStyle = options.themeMode() === 'light' ? 'rgba(46,91,72,0.13)' : 'rgba(215,242,227,0.12)'
   ctx.lineWidth = lineWidth
   ctx.arc(center, center, radius, 0, Math.PI * 2)
   ctx.stroke()
@@ -59,8 +48,12 @@ function paintRing(ctx, cache, progress, options) {
     const endX = center + radius * Math.cos(endAngle)
     const endY = center + radius * Math.sin(endAngle)
     ctx.beginPath()
+    ctx.fillStyle = options.themeMode() === 'light' ? '#f8fbf9' : '#18211e'
+    ctx.arc(endX, endY, lineWidth / 2 + 2, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.beginPath()
     ctx.fillStyle = colors.dot
-    ctx.arc(endX, endY, lineWidth / 2 + 1, 0, Math.PI * 2)
+    ctx.arc(endX, endY, lineWidth / 2, 0, Math.PI * 2)
     ctx.fill()
   }
 

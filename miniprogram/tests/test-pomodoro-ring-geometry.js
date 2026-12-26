@@ -8,10 +8,10 @@ const {
 } = require('../pages/pomodoro/utils/ring-geometry')
 
 assert.deepEqual(buildRingColors(true, true), {
-  start: '#F43F5E', end: '#F97316', dot: '#F97316',
+  start: '#E9A36B', end: '#D97855', dot: '#D97855',
 })
 assert.deepEqual(buildRingColors(false, true), {
-  start: '#34D399', end: '#059669', dot: '#10B981',
+  start: '#78C9A8', end: '#279676', dot: '#279676',
 })
 assert.deepEqual(buildRingColors(false, false), {
   start: '#06B6D4', end: '#3B82F6', dot: '#3B82F6',
@@ -45,11 +45,9 @@ const cache = buildRingCache(ctx, 100, false, true)
 assert.equal(cache.size, 100)
 assert.equal(cache.center, 50)
 assert.equal(cache.radius, 32)
-assert.equal(cache.colors.start, '#34D399')
-assert.equal(cache.glowGrad.gradient.x1, 100)
+assert.equal(cache.colors.start, '#78C9A8')
 assert.deepEqual(stops, [
-  [0, '#34D399'], [1, '#059669'],
-  [0, '#34D399'], [1, '#059669'],
+  [0, '#78C9A8'], [1, '#279676'],
 ])
 assert.equal(buildRingCache(null, 100, false, false), null)
 

@@ -1,0 +1,44 @@
+.page {
+  --atmosphere-mid: #f3f8f5;
+  --atmosphere-base: #ebf3ef;
+  --atmosphere-mint: rgba(94, 178, 148, .16);
+  --atmosphere-warm: rgba(231, 178, 132, .10);
+  position: relative;
+  background: linear-gradient(180deg, var(--desk) 0%, var(--atmosphere-mid) 48%, var(--atmosphere-base) 100%);
+}
+.page.theme-dark {
+  --atmosphere-mid: #121a17;
+  --atmosphere-base: #0e1412;
+  --atmosphere-mint: rgba(88, 169, 143, .12);
+  --atmosphere-warm: rgba(232, 165, 121, .05);
+}
+.timer-atmosphere {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.atmosphere-light {
+  position: absolute;
+  top: -240rpx;
+  right: -280rpx;
+  width: 800rpx;
+  height: 800rpx;
+  background: radial-gradient(ellipse at center, var(--atmosphere-mint) 0%, transparent 70%);
+}
+.atmosphere-warmth {
+  position: absolute;
+  bottom: -120rpx;
+  left: -320rpx;
+  width: 720rpx;
+  height: 720rpx;
+  background: radial-gradient(ellipse at center, var(--atmosphere-warm) 0%, transparent 70%);
+}
+.atmosphere-landscape { position: absolute; bottom: 0; left: 0; display: block; width: 100%; height: 760rpx; }
+.atmosphere-running { opacity: .32; }
+.atmosphere-ceremony { opacity: .32; }
+.atmosphere-break { opacity: .65; }

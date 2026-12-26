@@ -4,9 +4,51 @@
 .page {
   --gutter: 40rpx;
   --summary-bg: #e8f5f1;
+  --desk-top: #fafbfc;
+  --desk-mid: #f3f8f5;
+  --desk-bottom: #ebf3ef;
+  --backdrop-glow-a: rgba(94, 178, 148, .22);
+  --backdrop-glow-b: rgba(249, 131, 72, .10);
+  position: relative;
+  background: linear-gradient(180deg, var(--desk-top) 0%, var(--desk-mid) 44%, var(--desk-bottom) 100%);
 }
-.page.theme-dark { --summary-bg: #202e2c; }
-.page-inner { padding: 0 0 calc(32rpx + env(safe-area-inset-bottom)); }
+.page.theme-dark {
+  --summary-bg: #202e2c;
+  --desk-top: #15191c;
+  --desk-mid: #121a17;
+  --desk-bottom: #0e1412;
+  --backdrop-glow-a: rgba(88, 169, 143, .16);
+  --backdrop-glow-b: rgba(232, 165, 121, .07);
+}
+.page-backdrop {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.backdrop-glow { position: absolute; border-radius: 50%; }
+.backdrop-glow-a {
+  top: -200rpx;
+  right: -240rpx;
+  width: 720rpx;
+  height: 720rpx;
+  background: radial-gradient(circle at 50% 50%, var(--backdrop-glow-a) 0%, rgba(0, 0, 0, 0) 68%);
+}
+.backdrop-glow-b {
+  top: 860rpx;
+  left: -320rpx;
+  width: 680rpx;
+  height: 680rpx;
+  background: radial-gradient(circle at 50% 50%, var(--backdrop-glow-b) 0%, rgba(0, 0, 0, 0) 70%);
+}
+.backdrop-art { position: absolute; left: 0; display: block; width: 100%; }
+.backdrop-art-top { top: 0; }
+.backdrop-art-bottom { bottom: 0; }
+.page-inner { position: relative; z-index: 1; padding: 0 0 calc(32rpx + env(safe-area-inset-bottom)); }
 .stats-content-pending { position: absolute; visibility: hidden; left: 0; right: 0; top: 0; }
 .initial-state { min-height: 90vh; padding: 1rpx var(--gutter); }
 .skeleton { border-radius: 12rpx; background: var(--tint); }
@@ -76,11 +118,12 @@
   width: 44px;
   height: 44px;
   flex-shrink: 0;
-  border-radius: 18rpx;
+  border-radius: 50%;
+  transition: opacity 160ms ease, transform 160ms ease;
   background: var(--tint);
 }
 .daily-date-nav-disabled { opacity: .35; }
-.daily-date-nav-pressed { opacity: .6; }
+.daily-date-nav-pressed { opacity: .6; transform: scale(.96); }
 .daily-nav-chevron {
   width: 16rpx;
   height: 16rpx;
@@ -175,13 +218,13 @@
   border-radius: 4rpx;
 }
 .range-label { height: 48rpx; line-height: 48rpx; font-size: 24rpx; color: var(--muted); text-align: center; }
-.chart-stage { position: relative; height: 464rpx; }
+.chart-stage { position: relative; height: 448rpx; }
 .trend { position: relative; padding-top: 20rpx; }
 .trend-caption { justify-content: space-between; color: var(--muted); font-size: 24rpx; line-height: 40rpx; }
 .trend-selection-key { gap: 12rpx; }
 .trend-key-mark { width: 14rpx; height: 20rpx; border-radius: 4rpx 4rpx 0 0; background: #087f68; }
 .theme-dark .trend-key-mark { background: #8cceb5; }
-.trend-stage { height: 448rpx; margin-top: 12rpx; }
+.trend-stage { height: 448rpx; margin-top: 0; }
 .trend-accessible-data { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 .chart-canvas { width: 100%; height: 100%; }
 .chart-message, .history-empty-state, .history-empty-copy {
@@ -207,6 +250,25 @@
 }
 .distribution-total-label { font-size: 28rpx; color: var(--muted); }
 .distribution-total-value { font: 600 38rpx/1.2 var(--digits); }
+.chart-mode-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.chart-mode-pane {
+  grid-area: 1 / 1;
+  min-height: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 220ms cubic-bezier(.22, 1, .36, 1), visibility 0s linear 220ms;
+  pointer-events: none;
+}
+.chart-mode-pane-active {
+  position: relative;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 240ms cubic-bezier(.22, 1, .36, 1), visibility 0s linear 0s;
+  pointer-events: auto;
+}
 .legend-action { margin-left: auto; gap: 14rpx; font-size: 26rpx; color: var(--accent); }
 .legend-action .micro-chevron { transition: transform 240ms ease; }
 .legend-action .points-up { transform: translateY(5rpx) rotate(225deg); }
@@ -246,24 +308,14 @@
 .total-unit { color: var(--muted); font-size: 30rpx; letter-spacing: 0; margin: 0 12rpx 0 6rpx; }
 .cumulative-metrics { display: flex; margin-top: 32rpx; justify-content: space-between; }
 .cumulative-metric { display: flex; flex-direction: column; gap: 8rpx; }
-.metric-label, .history-date, .hist-time, .hist-meta, .detail-label, .history-day-note { font-size: 26rpx; color: var(--muted); }
+.metric-label, .history-date, .detail-label, .history-day-note { font-size: 26rpx; color: var(--muted); }
 .metric-value { font: 550 32rpx/1.35 var(--digits); }
 .history-date { font-family: var(--digits); }
 .history-placeholder { height: 108rpx; margin-top: 24rpx; }
 .history-error { padding: 36rpx 0 16rpx; text-align: center; color: var(--accent); }
 .history-empty-state { padding: 24rpx 0; }
 .history-empty-title { color: var(--ink); font-weight: 600; }
-.history-list { margin-top: 16rpx; }
-.history-item { display: flex; align-items: center; gap: 20rpx; padding: 24rpx 0; border-bottom: 1rpx solid var(--line); }
-.history-item:last-child { border: 0; padding-bottom: 0; }
-.hist-left, .hist-right { display: flex; flex-direction: column; gap: 4rpx; }
-.hist-left { flex: 1; }
-.hist-right { align-items: flex-end; }
-.hist-subject, .hist-duration { font-size: 28rpx; font-weight: 600; }
-.hist-time { font-family: var(--digits); min-width: 96rpx; }
-.hist-status { font-size: 24rpx; color: var(--accent); }
-.status-interrupt { color: #c16034; }
-.theme-dark .status-interrupt { color: #ffae81; }
+.history-day-note { display: block; margin-top: 20rpx; }
 
 .detail-overlay {
   position: fixed;
@@ -332,11 +384,12 @@
   .cumulative { padding-left: 24rpx; padding-right: 24rpx; }
   .daily-duration-value-row { font-size: 112rpx; }
   .daily-date-picker { font-size: 28rpx; }
-  .range-label, .metric-label, .hist-status, .subject-percent, .back-today,
+  .range-label, .metric-label, .subject-percent, .back-today,
   .trend-caption, .day-start-picker, .cumulative-start-picker { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .chart-stage, .subject-legend, .daily-focus-metrics, .cumulative-values { transition: none; }
-  .legend-fold, .legend-action .micro-chevron { transition: none; }
+  .legend-fold, .legend-action .micro-chevron, .daily-date-nav-btn,
+  .chart-mode-pane, .chart-mode-pane-active { transition: none; }
   .detail-overlay .detail-card { animation: none; }
 }
