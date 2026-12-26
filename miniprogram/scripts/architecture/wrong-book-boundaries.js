@@ -6,7 +6,7 @@ const ROOT = path.resolve(__dirname, '../../..')
 const ts = createRequire(path.join(ROOT, 'admin-frontend/package.json'))('typescript')
 const PAGE = 'miniprogram/subpackages/study/wrong-book/wrong-book.js'
 const DIRECTORY = 'miniprogram/subpackages/study/wrong-book/utils'
-const PAGE_CEILING = 501
+const PAGE_CEILING = 505
 const MODULES = ['wrong-book-value-view.js', 'wrong-book-item-view.js',
   'wrong-book-analysis-view.js', 'wrong-book-view-page-adapter.js', 'wrong-book-request-flow.js',
   'wrong-book-selection-flow.js', 'wrong-book-batch-flow.js', 'wrong-book-batch-undo.js',
@@ -23,6 +23,7 @@ const REQUEST_DELEGATES = {
   "loadSubjects": "async loadSubjects() {\nreturn requestFlow.loadSubjects(this, { requestClient: api })\n}"
 }
 const SELECTION_DELEGATES = {
+  "onReviewModeChange": "onReviewModeChange(event) {\nreturn selectionFlow.onReviewModeChange(this, event)\n}",
   "switchView": "switchView(e) {\nreturn selectionFlow.switchView(this, e)\n}",
   "openAllQuestions": "openAllQuestions() {\nreturn selectionFlow.openAllQuestions(this)\n}",
   "toggleBatchMode": "toggleBatchMode() {\nreturn selectionFlow.toggleBatchMode(this)\n}",

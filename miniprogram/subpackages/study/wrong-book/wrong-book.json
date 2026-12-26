@@ -1,6 +1,6 @@
 {
   "backgroundColor": "#f7faf9",
-  "backgroundColorTop": "#edf8f4",
+  "backgroundColorTop": "#e5f4ee",
   "backgroundColorBottom": "#ffffff",
   "usingComponents": {
     "insight-disclosure": "../components/insight-disclosure/index",

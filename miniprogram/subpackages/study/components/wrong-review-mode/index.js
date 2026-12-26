@@ -10,6 +10,7 @@ Component({
       var saved = storage.get(KEY)
       this._owner = storage.ownerFingerprint()
       this.setData({ mode: saved && saved.owner === this._owner && saved.mode === 'blind' ? 'blind' : 'read' })
+      this.triggerEvent('change', { mode: this.data.mode })
     },
     getMode() {
       if (this._owner !== storage.ownerFingerprint()) this.restoreMode()
@@ -23,6 +24,7 @@ Component({
       this._owner = storage.ownerFingerprint()
       this.setData({ mode })
       storage.set(KEY, { owner: this._owner, mode })
+      this.triggerEvent('change', { mode })
     },
   },
 })

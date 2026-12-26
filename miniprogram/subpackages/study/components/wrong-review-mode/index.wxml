@@ -1,8 +1,8 @@
 <view class="review-mode {{hidden ? 'is-hidden' : ''}} {{compact ? 'is-compact' : ''}}" hidden="{{hidden}}">
 <view class="review-mode-row"><text wx:if="{{!compact}}" class="review-mode-label">打开错题时</text>
 <view class="review-modes" aria-role="group" aria-label="错题查看模式">
-<button data-mode="read" bindtap="changeMode" class="review-control review-choice {{mode === 'read' ? 'is-active' : ''}}" aria-pressed="{{mode === 'read'}}" hover-class="review-pressed">直接复盘</button>
-<button data-mode="blind" bindtap="changeMode" class="review-control review-choice {{mode === 'blind' ? 'is-active' : ''}}" aria-pressed="{{mode === 'blind'}}" hover-class="review-pressed">盲测闪卡</button>
+<button data-mode="read" bindtap="changeMode" class="review-control review-choice {{mode === 'read' ? 'is-active' : ''}}" aria-pressed="{{mode === 'read'}}" hover-class="review-pressed"><view class="review-choice-surface">直接复盘</view></button>
+<button data-mode="blind" bindtap="changeMode" class="review-control review-choice {{mode === 'blind' ? 'is-active' : ''}}" aria-pressed="{{mode === 'blind'}}" hover-class="review-pressed"><view class="review-choice-surface">盲测闪卡</view></button>
 </view>
 </view>
 <text wx:if="{{!compact}}" class="review-mode-note" aria-live="polite">{{mode === 'blind' ? '先看题面，翻转后查看答案与解析' : '题目、答案与解析一起查看'}}</text>
