@@ -73,6 +73,20 @@ test('stats retains global scope, numeric-unmastered rules, live helpers and cur
   }
 })
 
+test('mastery progress retains one decimal and stays bounded for empty or inconsistent totals', async () => {
+  for (const [stats, expected] of [
+    [{ total: 412, unmastered: 30 }, 92.7],
+    [{ total: 0, unmastered: 0 }, 0],
+    [{ total: 4, unmastered: 0 }, 100],
+    [{ total: 1, unmastered: 4 }, 0],
+  ]) {
+    const { page, api } = fixture()
+    api.get = async () => stats
+    await page.loadStats()
+    assert.equal(page.data.masteryPercent, expected)
+  }
+})
+
 test('stats filtering skips analysis; stale/destroyed responses and errors stop, while alive=false alone does not', async () => {
   const f = fixture()
   f.page.data.list = [{ _isMastered: true }]; f.page.data.selectedTopic = 'topic'

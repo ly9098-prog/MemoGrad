@@ -49,7 +49,7 @@ const patch = {
 stats,
 primaryStatCount,
 masteredCount,
-masteryPercent: totalCount ? Math.min(100, Math.round(masteredCount * 100 / totalCount)) : 0,
+masteryPercent: totalCount ? Math.min(100, Math.round(masteredCount * 1000 / totalCount) / 10) : 0,
 highFrequencyCount: pageContext._positiveNumber(
 stats.high_frequency_count,
 pageContext.data.highFrequencyCount || 0

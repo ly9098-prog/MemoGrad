@@ -68,7 +68,20 @@ test('item projection separates a national exam source label from the stem', () 
   const page = fixture()
   const decorated = page._decorateItem({ id: 8, content: { text: '【2024 统考真题】以下哪项正确？' } })
   assert.equal(decorated._sourceBadge, '【2024 统考真题】')
+  assert.equal(decorated._sourceLabel, '2024 统考真题')
   assert.equal(decorated._stemText, '以下哪项正确？')
+})
+
+test('source badges do not duplicate into empty or image-only stems', () => {
+  const page = fixture()
+  const sourceOnly = page._decorateItem({ content: '【统考真题】' })
+  assert.equal(sourceOnly._sourceLabel, '统考真题')
+  assert.equal(sourceOnly._stemText, '题目内容待补充')
+  const imageOnly = page._decorateItem({ content: '【2025 真题】', image_url: ['image'] })
+  assert.equal(imageOnly._stemText, '图片题 · 点击查看完整题目')
+  const ordinary = page._decorateItem({ content: '【注意】保留普通题干前缀' })
+  assert.equal(ordinary._sourceBadge, '')
+  assert.equal(ordinary._stemText, '【注意】保留普通题干前缀')
 })
 
 test('task groups deduplicate by id and prioritize due before high-frequency', () => {

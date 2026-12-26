@@ -1,8 +1,15 @@
-<view class="meta {{expanded ? 'is-open' : ''}}">
+<view class="meta {{card ? 'is-card' : ''}} {{expanded ? 'is-open' : ''}}">
+  <view wx:if="{{card}}" class="card-heading">
+    <slot name="source" />
+    <button class="card-status {{tone}}" catchtap="toggle" hover-class="pressed" hover-stop-propagation
+      aria-expanded="{{expanded}}" aria-label="{{status}}，{{expanded ? '收起' : '展开'}}复习记录">{{status}}</button>
+  </view>
+  <slot wx:if="{{card}}" name="stem" />
   <view class="summary">
     <text class="subject">{{subject}}</text>
-    <text wx:if="{{wrongCount > 1}}" class="wrong-count">· 错 {{wrongCount}} 次</text>
-    <button class="status {{tone}}" catchtap="toggle" hover-class="pressed" hover-stop-propagation
+    <text wx:if="{{wrongCount > 1}}" class="wrong-count">{{card ? '' : '· '}}错 {{wrongCount}} 次</text>
+    <button wx:if="{{card}}" class="open-question" catchtap="openQuestion" hover-class="pressed" hover-stop-propagation aria-label="打开错题详情与解析">解析<image src="/assets/icons/wrong-detail/chevron-down.svg" aria-hidden="true" /></button>
+    <button wx:else class="status {{tone}}" catchtap="toggle" hover-class="pressed" hover-stop-propagation
       aria-expanded="{{expanded}}" aria-label="{{status}}，{{expanded ? '收起' : '展开'}}复习记录">
       <text wx:if="{{tone !== 'waiting' || status !== '待巩固'}}">{{status}}</text>
       <image src="/assets/icons/wrong-detail/chevron-down.svg" aria-hidden="true" />
