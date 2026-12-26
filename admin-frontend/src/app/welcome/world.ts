@@ -1,5 +1,5 @@
 import {
-  AlwaysStencilFunc, DirectionalLight, EqualStencilFunc, Group, HemisphereLight, type Material, MathUtils, Mesh,
+  AlwaysStencilFunc, DirectionalLight, EqualStencilFunc, Group, HemisphereLight, LoadingManager, type Material, MathUtils, Mesh,
   MeshBasicMaterial, PerspectiveCamera, PlaneGeometry,
   ReplaceStencilOp, Scene, type SkinnedMesh, Vector3, WebGLRenderer,
 } from "three";
@@ -15,18 +15,21 @@ import { loadAsset } from "./resources";
 import { createRoomCache } from "./room-cache";
 import { createRunner } from "./runner";
 import type { Frame } from "./score";
+import { deskFrogUrl, studyUrl } from "./timeline";
 
 export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal, invalidate: () => void) {
   const context = canvas.getContext("webgl2", { alpha: true, antialias: true, stencil: true });
   if (!context?.getContextAttributes()?.stencil) return;
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  async function loadScene(path: string) {
-    const response = await fetch(path, { signal });
+  const manager = new LoadingManager();
+  signal.addEventListener("abort", () => manager.abort(), { once: true });
+  const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
+  async function loadScene(path: string, priority: RequestPriority = "auto") {
+    const response = await fetch(path, { signal, priority });
     if (!response.ok) throw new Error(`Could not load ${path}`);
-    return loader.parseAsync(await response.arrayBuffer(), "");
+    return loader.parseAsync(await response.arrayBuffer(), path.slice(0, path.lastIndexOf("/") + 1));
   }
-  const [{ scene: model }, { scene: character }] = await Promise.all([
-    loadScene("/welcome/study.glb"), loadScene("/models/frog.glb"),
+  const [{ scene: model }, { scene: character, parser }] = await Promise.all([
+    loadScene(studyUrl), loadScene(deskFrogUrl),
   ]);
   if (signal.aborted) return;
 
@@ -44,7 +47,7 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
   let runnerAsset: ReturnType<typeof loadAsset> | undefined;
   function loadRunner() {
     runnerAsset ??= loadAsset(async () => {
-      const stride = await loadScene("/models/run.glb");
+      const stride = await loadScene("/models/run.glb", "low");
       if (signal.aborted) return;
       runner = createRunner(stride, keyLight, fillLight);
     }, signal, invalidate);
@@ -136,8 +139,22 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
   feet.attach(place("Contact", rooms, contact, .1, 1.84, -5.22));
   const smile = placeFrog("Smile", .1, 2.91, -5.22);
   const mouth = placeFrog("Laughter", .1, 2.91, -5.22);
-  const body = frogMesh.morphTargetInfluences!;
-  const morph = frogMesh.morphTargetDictionary!;
+  let firstAttempt = true;
+  const poses = loadAsset(async () => {
+    const usePoseBuffer = firstAttempt;
+    firstAttempt = false;
+    const full = usePoseBuffer
+      ? await parser.loadMesh(frogMesh.userData.fullMesh)
+      : (await loadScene("/models/frog.glb")).scene.getObjectByName("Frog");
+    if (signal.aborted) return;
+    if (!(full instanceof Mesh) || !full.morphTargetDictionary || !full.morphTargetInfluences) {
+      throw new Error("Missing frog poses");
+    }
+    frogMesh.geometry.dispose();
+    frogMesh.geometry = full.geometry;
+    frogMesh.morphTargetDictionary = full.morphTargetDictionary;
+    frogMesh.morphTargetInfluences = full.morphTargetInfluences;
+  }, signal, invalidate);
   const jaw = (mouth.children[0] as Mesh).morphTargetInfluences!;
   const frown = (smile.children[0] as Mesh).morphTargetInfluences!;
   const face = new Group();
@@ -352,24 +369,31 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
 
     const relaxed = 1 - chuckle.amount;
     const resting = (1 - frame.frog.belly) * relaxed;
+    const posesReady = poses.state === "ready";
     const { ponder, unlock, weave, crossed, chin: thinking } = stanceWeights(frame.stance.arms, resting);
     const upright = frame.stance.poise * resting;
     const laugh = laughPose(chuckle);
     const { arch, fold } = laugh;
-    handWeights(body, 1 - resting, chuckle.hands);
+    const body = frogMesh.morphTargetInfluences!;
+    const morph = frogMesh.morphTargetDictionary!;
+    if (posesReady) {
+      handWeights(body, 1 - resting, chuckle.hands);
+      body[morph.unlock] = unlock;
+      body[morph.weave] = weave;
+      body[morph.crossed] = crossed;
+      body[morph.cavity] = chuckle.jaw;
+      body[morph.shrug] = laugh.shrug;
+      body[morph.spine] = laugh.spine;
+      body[morph.forearms] = laugh.spine * body[morph.belly];
+      body[morph.fold] = fold;
+      body[morph.arch] = arch;
+      body[morph.crouch] = laugh.crouch;
+    } else {
+      body[morph.belly] = 1 - resting;
+    }
     body[morph.ponder] = ponder;
-    body[morph.unlock] = unlock;
-    body[morph.weave] = weave;
-    body[morph.crossed] = crossed;
-    const grip = body[morph.grip];
+    const grip = posesReady ? body[morph.grip] : 0;
     body[morph.slump] = pout.slump;
-    body[morph.cavity] = chuckle.jaw;
-    body[morph.shrug] = laugh.shrug;
-    body[morph.spine] = laugh.spine;
-    body[morph.forearms] = laugh.spine * body[morph.belly];
-    body[morph.fold] = fold;
-    body[morph.arch] = arch;
-    body[morph.crouch] = laugh.crouch;
     face.scale.set(1 + .027 * thinking + .149 * grip + .109 * fold,
       1 + .132 * grip + .259 * fold, 1 + .024 * (grip + fold));
     face.rotation.set(.105 * thinking - .201 * arch + .183 * fold + .163 * grip, 0,
@@ -531,7 +555,7 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
   }
 
   return {
-    resize, render, dispose, loadRunner, sampleFrame, bounds, keysArea, mouseArea, powerArea, strike, waving,
+    resize, render, dispose, poses, loadRunner, sampleFrame, bounds, keysArea, mouseArea, powerArea, strike, waving,
     screen: (index: number) => phone?.screen(index),
     get runnerAsset() { return runnerAsset; },
   };

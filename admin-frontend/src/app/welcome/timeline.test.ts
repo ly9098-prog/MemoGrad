@@ -4,10 +4,18 @@ import { handWeights, laughPose, stanceWeights } from "./frog";
 import { createRunPace } from "./playback";
 import { bindReactions } from "./reactions";
 import { bindScore } from "./score";
-import { chapterTimes, endTime, nextStop, playbackRange, screens, screenTimes } from "./timeline";
+import { chapterTimes, endTime, nextStop, playbackRange, screens, screenTimes, scrollPosition } from "./timeline";
 import state from "./welcome.theatre.json";
 
 describe("welcome timeline", () => {
+  it("ignores restored offsets until the stage expands and keeps the normal scroll range", () => {
+    expect(scrollPosition(784, 0)).toBeNull();
+    expect(scrollPosition(1600, -1)).toBeNull();
+    expect(scrollPosition(0, 3600)).toBe(chapterTimes[0]);
+    expect(scrollPosition(800, 3600)).toBe(chapterTimes[1]);
+    expect(scrollPosition(3601, 3600)).toBe(endTime);
+  });
+
   it("steps through scenes and phone screens in both directions despite subpixel scrolling", () => {
     const stops = [2, 6, 10, 14, 16, 18, 20];
     stops.forEach((time, index) => {

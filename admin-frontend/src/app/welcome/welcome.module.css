@@ -156,6 +156,9 @@
   content: "";
   background: url("/welcome/desk-poster.webp") no-repeat 98% center / min(53%, 105svh) auto;
 }
+@media (prefers-reduced-motion: no-preference) and (min-height: 511px) {
+  .journey[data-pending="true"] .stage::before { background-image: url("/welcome/desk-preview.webp"); }
+}
 .stage canvas { opacity: 0; }
 .journey[data-ready="true"] canvas { opacity: 1; }
 .journey[data-ready="true"] .stage::before { display: none; }

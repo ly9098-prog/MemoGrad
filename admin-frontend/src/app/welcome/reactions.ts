@@ -30,9 +30,9 @@ export function bindReactions({ reaction, laughter, desk, power, trip }: Reactio
     });
   }
 
-  function greet(now: number) {
+  function greet(now: number, canLaugh = true) {
     if (active.has(laughter)) return;
-    if (now - lastTap <= 800) {
+    if (canLaugh && now - lastTap <= 800) {
       if (!voice.muted) {
         voice.currentTime = 0;
         void voice.play().catch(() => {});

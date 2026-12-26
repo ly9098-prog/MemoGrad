@@ -2,13 +2,13 @@
 
 import Image from "next/image";
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, ChevronsRight, Mouse, MousePointerClick, Pause, Play, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { loadTheatre } from "@/components/motion/theatre-studio-dev";
 import { ProductTour, SubjectPractice } from "./interactive";
 import { bindScore } from "./score";
 import { bindPlayback } from "./playback";
 import type { loadAsset, LoadState } from "./resources";
-import { chapters, chapterTimes, screenTimes } from "./timeline";
+import { chapters, chapterTimes, deskFrogUrl, screenTimes, studyUrl } from "./timeline";
 import state from "./welcome.theatre.json";
 import styles from "./welcome.module.css";
 
@@ -60,6 +60,22 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
     };
   }, [chapter, ready]);
 
+  useLayoutEffect(() => {
+    const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (navigation?.type !== "reload" || !matchMedia(motionMedia).matches) return;
+    const restoration = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    if (location.hash === "#features" || location.hash === "#subjects") {
+      history.replaceState(history.state, "", location.pathname + location.search);
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
+    return () => { history.scrollRestoration = restoration; };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (ready) playback.current?.syncScroll();
+  }, [ready]);
+
   useEffect(() => {
     const stage = section.current;
     const surface = canvas.current;
@@ -73,11 +89,7 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
     let controller: AbortController;
 
     async function start(element: HTMLElement, target: HTMLCanvasElement, button: HTMLButtonElement, signal: AbortSignal) {
-      const [{ getProject, createRafDriver, types }, { createWorld }] = await Promise.all([loadTheatre(), import("./world")]);
-      if (signal.aborted) return;
-      const project = getProject("MemoGrad Milk Frog", { state });
-      await project.ready;
-      if (signal.aborted || !keys || !deviceMouse || !powerSwitch || !voice) return;
+      if (!keys || !deviceMouse || !powerSwitch || !voice) return;
       let dirty = true;
       let frame = 0;
       let visible = false;
@@ -88,9 +100,22 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
         dirty = true;
         wake();
       }
-      const world = await createWorld(target, signal, invalidate);
+      const [{ project, createRafDriver, types }, world] = await Promise.all([
+        loadTheatre().then(async ({ getProject, createRafDriver, types }) => {
+          const project = getProject("MemoGrad Milk Frog", { state });
+          await project.ready;
+          return { project, createRafDriver, types };
+        }),
+        import("./world").then(async ({ createWorld }) => {
+          if (signal.aborted) return;
+          const scene = await createWorld(target, signal, invalidate);
+          if (scene) signal.addEventListener("abort", scene.dispose, { once: true });
+          return scene;
+        }),
+      ]);
+      if (signal.aborted) return;
       if (!world) {
-        if (!signal.aborted) setMode("static");
+        setMode("static");
         return;
       }
       let previousState: LoadState | undefined;
@@ -102,7 +127,7 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
       }, { signal });
       const score = bindScore(project, types);
       const driver = createRafDriver({ name: "MemoGrad" });
-      const controls = bindPlayback(element, target, score, driver, voice, setPlaying, signal, wake);
+      const controls = bindPlayback(element, target, score, driver, voice, setPlaying, signal, wake, world.poses);
       playback.current = controls;
       let pointer = 0;
       let look = 0;
@@ -151,7 +176,10 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
         }
         world.render(pose, now, look, focus, copyEdge.current);
         const active = Math.max(0, Math.min(screenTimes.length - 1, Math.round(device.screen)));
-        activeAsset.current = current === 2 ? world.runnerAsset : current === 3 ? world.screen(active) : undefined;
+        if (!world.runnerAsset && (world.poses.state !== "loading" || current >= 2)) world.loadRunner();
+        if (current === 1) activeAsset.current = world.poses;
+        else if (current === 2) activeAsset.current = world.runnerAsset;
+        else activeAsset.current = current === 3 ? world.screen(active) : undefined;
         const status = activeAsset.current?.state ?? (current === 2 ? "loading" : "ready");
         if (previousState !== status) {
           previousState = status;
@@ -228,12 +256,10 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
         element.style.removeProperty("--caption");
         element.style.removeProperty("--depth");
         element.removeAttribute("data-flying");
-        world.dispose();
       });
       visible = true;
       draw(startTime);
       setMode("animated");
-      world.loadRunner();
     }
 
     function sync() {
@@ -273,12 +299,14 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
   const phoneStatus = chapter === 3 && assetState !== "ready"
     ? assetState === "failed" ? "预览加载失败，点击重试" : "预览加载中…"
     : undefined;
-  const action = ["进入书房", "点按打招呼，连点逗笑奶蛙", "打开小程序预览", nextScreen ? "切换下一页" : "返回第一页"][chapter];
+  const poseHint = assetState === "failed" ? "点击重试动作" : assetState === "loading" ? "点按打招呼" : "连点逗我笑";
+  const greeting = assetState === "ready" ? "点按打招呼，连点逗笑奶蛙" : poseHint;
+  const action = ["进入书房", greeting, "打开小程序预览", nextScreen ? "切换下一页" : "返回第一页"][chapter];
   const teaseRunner = chapter === 2 && runnerHint !== "found";
-  const hint = chapter === 1 ? "连点逗我笑" : teaseRunner ? "连点奶蛙试试" : action;
+  const hint = chapter === 1 ? poseHint : teaseRunner ? "连点奶蛙试试" : action;
   const releaseBoost = () => playback.current?.pace.hold(false);
   function interact() {
-    if (phoneStatus) activeAsset.current?.retry();
+    if (phoneStatus || (chapter === 1 && assetState === "failed")) activeAsset.current?.retry();
     else if (chapter === 1) playback.current?.greet();
     else if (chapter === 2) {
       if (playback.current?.tapRunner()) setRunnerHint("found");
@@ -289,8 +317,9 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
   const practice = <SubjectPractice />;
   return (
     <>
-      <link rel="preload" as="fetch" href="/welcome/study.glb" crossOrigin="anonymous" media={motionMedia} />
-      <link rel="preload" as="fetch" href="/models/frog.glb" crossOrigin="anonymous" media={motionMedia} />
+      <link rel="preload" as="image" href="/welcome/desk-preview.webp" fetchPriority="high" media={motionMedia} />
+      <link rel="preload" as="fetch" href={studyUrl} crossOrigin="anonymous" media={motionMedia} />
+      <link rel="preload" as="fetch" href={deskFrogUrl} crossOrigin="anonymous" media={motionMedia} />
       <header className={styles.header}>
         <a className={styles.brand} href="#top" aria-label="MemoGrad 首页">
           <Image src="/welcome/memograd-mark.svg" width={40} height={40} unoptimized alt="" />MemoGrad
@@ -304,7 +333,7 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
         <a className={styles.login} href={web + "/account/login"}>登录 / 注册 <ArrowUpRight size={18} aria-hidden /></a>
       </header>
       <main>
-        <section className={styles.journey} ref={section} data-ready={ready} data-scene={chapter} aria-label="MemoGrad 产品介绍">
+        <section className={styles.journey} ref={section} data-ready={ready} data-pending={mode === "pending"} data-scene={chapter} aria-label="MemoGrad 产品介绍">
           <div className={styles.stage}>
             <div className={styles.landscape} aria-hidden="true"><div className={styles.sun} /></div>
             <canvas ref={canvas} aria-hidden="true" />

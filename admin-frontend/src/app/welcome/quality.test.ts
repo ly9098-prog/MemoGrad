@@ -4,7 +4,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { describe, expect, it } from "vitest";
 import { optimizeFrogSkin } from "./clay";
-import { previewSize, previewUrl, screens } from "./timeline";
+import { deskFrogUrl, previewSize, previewUrl, screens } from "./timeline";
 
 const bytes = readFileSync(new URL("../../../public/welcome/study.glb", import.meta.url));
 const model = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(bytes).buffer, "");
@@ -12,6 +12,37 @@ const frogBytes = readFileSync(new URL("../../../public/models/frog.glb", import
 const frog = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(frogBytes).buffer, "");
 
 describe("welcome model", () => {
+  it("starts with three original poses and restores the complete morph data without reloading the body", async () => {
+    const starter = readFileSync(new URL("../../../public" + deskFrogUrl, import.meta.url));
+    expect(starter.length).toBeLessThan(frogBytes.length * .4);
+    const { scene, parser } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+      .parseAsync(Uint8Array.from(starter).buffer, "/models/");
+    const desk = scene.getObjectByName("Frog") as SkinnedMesh;
+    expect(desk.morphTargetDictionary).toEqual({ belly: 0, slump: 1, ponder: 2 });
+    const requests: string[] = [];
+    parser.fileLoader.load = (url, onLoad) => {
+      requests.push(url);
+      const bytes = readFileSync(new URL("../../../public" + url, import.meta.url));
+      onLoad?.(Uint8Array.from(bytes).buffer);
+    };
+    const full = await parser.loadMesh(desk.userData.fullMesh) as Mesh;
+    expect(requests).toEqual(["/models/frog-poses.bin"]);
+    const original = (await frog).scene.getObjectByName("Frog") as SkinnedMesh;
+    expect(full.geometry.attributes.position).toBe(desk.geometry.attributes.position);
+    expect(full.morphTargetDictionary).toEqual(original.morphTargetDictionary);
+    for (const key of ["position", "normal", "color"] as const) {
+      const attributes = full.geometry.morphAttributes[key]!;
+      const expected = original.geometry.morphAttributes[key]!;
+      expect(attributes).toHaveLength(expected.length);
+      for (const [index, attribute] of attributes.entries()) {
+        expect(Buffer.from(attribute.array.buffer).equals(Buffer.from(expected[index].array.buffer))).toBe(true);
+      }
+      for (const [name, index] of Object.entries(desk.morphTargetDictionary!)) {
+        expect(desk.geometry.morphAttributes[key]![index]).toBe(attributes[full.morphTargetDictionary![name]]);
+      }
+    }
+  });
+
   it.each(screens)("ships a transparent 3x phone texture for $label", ({ key }) => {
     const url = new URL("../../../public" + previewUrl(key), import.meta.url);
     const image = readFileSync(url);

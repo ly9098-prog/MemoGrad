@@ -1,6 +1,7 @@
 import type { IRafDriver, ISequence } from "@theatre/core";
 import { bindReactions, type Reactions } from "./reactions";
-import { chapterTimes, duration, endTime, introEnd, nextStop, playbackRange } from "./timeline";
+import type { LoadState } from "./resources";
+import { chapterTimes, duration, endTime, introEnd, nextStop, playbackRange, scrollPosition } from "./timeline";
 
 export function createRunPace() {
   const stridesPerTile = 4;
@@ -32,6 +33,7 @@ export function bindPlayback(
   element: HTMLElement, surface: HTMLCanvasElement,
   score: Reactions & { sequence: ISequence; ambient: ISequence; showcase: ISequence }, rafDriver: IRafDriver, voice: HTMLAudioElement,
   onPlaying: (playing: boolean) => void, signal: AbortSignal, wake: () => void,
+  poses: { readonly state: LoadState },
 ) {
   const { sequence, ambient, showcase } = score;
   const reactions = bindReactions(score, rafDriver, voice);
@@ -44,9 +46,9 @@ export function bindPlayback(
   let direction = 0;
   let expectedScroll = -1;
   let seek: number | null = null;
-  const travel = () => Math.max(1, element.offsetHeight - surface.clientHeight);
+  const travel = () => element.offsetHeight - surface.clientHeight;
   const entering = () => run?.tour && run.end === introEnd;
-  const scrollTime = () => introEnd + duration * Math.min(1, Math.max(0, -element.getBoundingClientRect().top / travel()));
+  const scrollTime = () => scrollPosition(-element.getBoundingClientRect().top, travel());
 
   function pause() {
     if (!run) return;
@@ -146,7 +148,7 @@ export function bindPlayback(
 
   function tick(now: number, delta: number) {
     rafDriver.tick(now);
-    setPosing(idle && !run && Math.abs(sequence.position - chapterTimes[1]) < .4 && !reactions.busy());
+    setPosing(poses.state === "ready" && idle && !run && Math.abs(sequence.position - chapterTimes[1]) < .4 && !reactions.busy());
     if (showcase.position && (sequence.position <= chapterTimes[0] || sequence.position >= chapterTimes[2])) showcase.position = 0;
     if (idle && !run && !reactions.busy() && Math.abs(sequence.position - chapterTimes[2]) < .5) pace.advance(delta);
     else pace.stop();
@@ -164,10 +166,12 @@ export function bindPlayback(
 
   window.addEventListener("scroll", () => {
     if (Math.abs(scrollY - expectedScroll) < .5) return;
+    const position = scrollTime();
+    if (position === null) return;
     expectedScroll = -1;
     pause();
     reactions.stop();
-    seek = scrollTime();
+    seek = position;
     wake();
   }, { passive: true, signal });
   window.addEventListener("wheel", wheel, { passive: false, signal });
@@ -185,13 +189,14 @@ export function bindPlayback(
     }
   }, { signal });
   signal.addEventListener("abort", () => setVisible(false));
-  sequence.position = scrollY > 0 ? scrollTime() : 0;
+  const anchor = location.hash === "#subjects" ? chapterTimes[1] : location.hash === "#features" ? chapterTimes[3] : undefined;
+  sequence.position = anchor ?? 0;
   rafDriver.tick(performance.now());
-  if (!scrollY) goTo(introEnd, true);
+  if (!sequence.position) goTo(introEnd, true);
   return {
-    tick, toggle, goTo, setVisible, pace,
+    tick, toggle, goTo, setVisible, syncScroll, pace,
     tapRunner: () => !run && seek === null && reactions.tapRunner(() => goTo(chapterTimes[3])),
-    greet: () => { if (!run) reactions.greet(performance.now()); },
+    greet: () => { if (!run) reactions.greet(performance.now(), poses.state === "ready"); },
     launch: () => { if (!run) reactions.launch(); },
     pressPower: () => { if (!run) reactions.pressPower(); },
     moving: () => Boolean(run || seek !== null || reactions.busy()),

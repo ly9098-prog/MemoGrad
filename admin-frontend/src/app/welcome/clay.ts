@@ -1,14 +1,18 @@
 import { FrontSide, Matrix4, type MeshStandardMaterial, type SkinnedMesh } from "three";
 
 export function optimizeFrogSkin(mesh: SkinnedMesh) {
-  const weights = mesh.morphTargetInfluences!;
-  const activeShapes = new Float32Array(weights.length * 2);
+  let activeShapes = new Float32Array(mesh.morphTargetInfluences!.length * 2);
   const shapeCount = { value: 0 };
   const joints = mesh.skeleton.bones.map(() => new Matrix4());
   const material = (mesh.material as MeshStandardMaterial).clone();
   mesh.material = material;
   material.side = FrontSide;
   mesh.onBeforeRender = () => {
+    const weights = mesh.morphTargetInfluences!;
+    if (activeShapes.length !== weights.length * 2) {
+      activeShapes = new Float32Array(weights.length * 2);
+      material.needsUpdate = true;
+    }
     let count = 0;
     for (let index = 0; index < weights.length; index++) {
       if (weights[index] === 0) continue;

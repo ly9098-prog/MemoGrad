@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import { props } from "./props.mjs";
+import "./split-frog.mjs";
 
 const path = new URL("../../public/welcome/study.glb", import.meta.url);
 const source = readFileSync(path);

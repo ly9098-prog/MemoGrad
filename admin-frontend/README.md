@@ -49,7 +49,11 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 四幕均有与镜头投影对齐的按钮，支持鼠标、触屏和键盘：点击电脑屏幕进入书房，第二幕保留自然眨眼与待机视线，不追踪鼠标，点击奶蛙打招呼，点击跑步的奶蛙或复习卡进入小程序预览，在加速按钮上按住鼠标、触屏或聚焦后按住空格或回车加速，点击手机循环换屏。首幕悬停透镜只在指针进入时取样局部帧缓冲，卡片到手机的波纹由 `Scenery.room` 控制，支持逆播。
 
-在 Studio 导出项目状态至 `src/app/welcome/welcome.theatre.json`。调整落点时同步修改 `timeline.ts`；增减轨道时同步修改 `score.ts`。运行 `npx vitest run src/app/welcome/timeline.test.ts` 验证落点、转场、待机循环和订阅释放。首屏并行预载 `public/welcome/study.glb` 和 `public/models/frog.glb`，首帧绘制后再加载 `public/models/run.glb`，进入第三幕时准备手机纹理。替换模型时保留 `world.ts` 中绑定的节点名，首幕构图有变化时同步更新静态海报 `public/welcome/desk-poster.webp`。
+在 Studio 导出项目状态至 `src/app/welcome/welcome.theatre.json`。调整落点时同步修改 `timeline.ts`；增减轨道时同步修改 `score.ts`。运行 `npx vitest run src/app/welcome/timeline.test.ts` 验证落点、转场、待机循环和订阅释放。
+
+首次进入时，Theatre.js 的前 2 秒入场以 1.8 倍速播放。直接访问 `#subjects` 或 `#features` 分别进入第二幕或第四幕，刷新动画页会清除这两个锚点并从第一幕开始。首屏优先加载 `public/welcome/desk-preview.webp`、书房和 `public/models/frog-desk.glb`，静态模式使用 `desk-poster.webp`。更新首幕构图时同步更新两张图。
+
+替换 `public/models/frog.glb` 后运行 `npm run bake:welcome`，随原模型一起发布 `frog-desk.glb` 和 `frog-poses.bin`。前者包含第一幕、按开关和托腮所需的身体形态，后者补齐其余形态。动作包下载期间可以打招呼，完成后开启抱胸和连点大笑。动作包失败后回退到完整 GLB。跑步模型在动作加载结束或进入第三幕时请求，手机纹理在第三幕准备。
 
 第四幕和静态降级页共用 `public/welcome/{desk,practice,exam,report}.webp`。当前预览按主分支 `9a3f3b408` 的首页、专项练习、试卷列表、练习结果页 WXML/WXSS 和示例数据渲染，不是真机截屏。更新时输出带透明圆角的 1137 × 2184 WebP（3 倍图，每张小于 300 KiB），同步修改 `timeline.ts` 的 `previewUrl` 版本号，运行 `npx vitest run src/app/welcome/quality.test.ts` 检查资源规格。第四幕独立控制绘制分辨率，静止时暂停生产环境帧循环，纹理到达或交互时唤醒。
 
