@@ -1,10 +1,10 @@
 :host { display: block; }
 .meta { color: #3b5851; font-size: 12px; line-height: 1.6; }
-.summary, .summary button.status, .records-row { display: flex; align-items: center; }
+.summary, .summary .status, .records-row { display: flex; align-items: center; }
 .summary { gap: 6px; }
 .subject { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wrong-count { flex-shrink: 0; }
-.summary button.status {
+.summary .status {
   flex-shrink: 0;
   gap: 4px;
   width: auto;
@@ -21,11 +21,11 @@
 }
 .status::after { border: 0; }
 .status:focus-visible { outline: 2px solid #0c6048; outline-offset: 1px; }
-.summary button.overdue, .summary button.due { color: #9a422d; }
-.summary button.mastered { color: #176653; }
-.summary button.recent, .summary button.waiting { color: #47645e; }
-.status image { width: 15px; height: 15px; opacity: .7; transition: transform .22s ease-out; }
-.is-open .status image { transform: rotate(180deg); }
+.summary .status.overdue, .summary .status.due { color: #9a422d; }
+.summary .status.mastered { color: #176653; }
+.summary .status.recent, .summary .status.waiting { color: #47645e; }
+.status-chevron { width: 15px; height: 15px; opacity: .7; transition: transform .22s ease-out; }
+.is-open .status-chevron { transform: rotate(180deg); }
 .pressed { opacity: .65; }
 .records {
   display: grid;
@@ -37,23 +37,23 @@
 .records-clip { min-height: 0; overflow: hidden; }
 .records-row { justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; padding-bottom: 8px; }
 .card-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin-bottom: 6px; }
-.is-card button.card-status { display: flex; align-items: center; justify-content: center; flex-shrink: 0; min-height: 32px; margin: -4px 0 -4px auto; padding: 0; border: 0; border-radius: 999px; background: transparent; color: #28594d; font: inherit; font-size: 11px; line-height: 1.5; }
+.is-card .card-status { display: flex; align-items: center; justify-content: center; flex-shrink: 0; min-height: 32px; margin: -4px 0 -4px auto; padding: 0; border: 0; border-radius: 999px; background: transparent; color: #28594d; font: inherit; font-size: 11px; line-height: 1.5; }
 .card-status-surface { display: flex; align-items: center; gap: 4px; min-height: 20px; padding: 1px 8px; border-radius: inherit; background: #e7f4ee; white-space: nowrap; }
 .card-status::after, .open-question::after { border: 0; }
-.is-card button.card-status.overdue, .is-card button.card-status.due { color: #a13c2e; }
+.is-card .card-status.overdue, .is-card .card-status.due { color: #a13c2e; }
 .card-status.overdue .card-status-surface, .card-status.due .card-status-surface { background: #fff0eb; }
 .status-dot { width: 5px; height: 5px; border-radius: 50%; background: #d96452; }
-.is-card button.card-status:focus-visible, .summary button.open-question:focus-visible { outline: 2px solid #135952; outline-offset: 1px; }
-.summary button.card-status { min-height: 40px; margin: 0 0 0 auto; }
-.summary button.card-status + .open-question { margin-left: 0; }
+.is-card .card-status:focus-visible, .summary .open-question:focus-visible { outline: 2px solid #135952; outline-offset: 1px; }
+.summary .card-status { min-height: 40px; margin: 0 0 0 auto; }
+.summary .card-status + .open-question { margin-left: 0; }
 .is-card .summary { min-height: 40px; gap: 6px; }
 .is-card .subject, .is-card .wrong-count { padding: 2px 7px; border-radius: 6px; font-size: 11px; line-height: 1.5; font-weight: 500; }
 .is-card .subject { background: #e7f4ee; color: #1c4d44; }
 .is-card .subject.subject-network { background: #e8f0f6; color: #346584; }
 .is-card .wrong-count { background: #fff1dc; color: #945018; }
-.summary button.open-question { display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0; gap: 3px; width: auto; min-width: 44px; min-height: 40px; margin: 0 0 0 auto; padding: 0; border: 0; background: transparent; color: #3b5851; font: inherit; font-size: 11px; }
-.open-question image { width: 12px; height: 12px; transition: transform .22s ease-out; }
-.is-analysis-open .open-question image { transform: rotate(180deg); }
+.summary .open-question { display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0; gap: 3px; width: auto; min-width: 44px; min-height: 40px; margin: 0 0 0 auto; padding: 0; border: 0; background: transparent; color: #3b5851; font: inherit; font-size: 11px; }
+.analysis-chevron { width: 12px; height: 12px; transition: transform .22s ease-out; }
+.is-analysis-open .analysis-chevron { transform: rotate(180deg); }
 .is-card.is-open .records-clip { padding: 8px 10px 0; margin-bottom: 8px; border-radius: 8px; background: #f4faf7; }
 .analysis-disclosure { display: grid; grid-template-rows: 0fr; visibility: hidden; opacity: 0; transition: grid-template-rows .24s ease-out, opacity .18s ease-out, visibility .24s; }
 .is-analysis-open .analysis-disclosure { grid-template-rows: 1fr; visibility: visible; opacity: 1; }
@@ -64,9 +64,9 @@
 .analysis-section + .analysis-section { margin-top: 12px; }
 .analysis-subtitle { display: block; margin-bottom: 4px; color: #47645e; font-size: 12px; font-weight: 500; }
 .analysis-copy { display: block; white-space: pre-wrap; }
-.analysis-panel button.analysis-detail { display: flex; align-items: center; gap: 4px; width: auto; min-height: 44px; margin: 4px 0 -4px; padding: 0; border: 0; background: transparent; color: #135952; font: inherit; font-size: 12px; }
-.analysis-detail image { width: 12px; height: 12px; }
+.analysis-panel .analysis-detail { display: flex; align-items: center; gap: 4px; width: auto; min-height: 44px; margin: 4px 0 -4px; padding: 0; border: 0; background: transparent; color: #135952; font: inherit; font-size: 12px; }
+.analysis-detail-chevron { width: 12px; height: 12px; }
 .analysis-detail:focus-visible { outline: 2px solid #135952; outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) {
-  .records, .status image, .open-question image, .analysis-disclosure { transition: none; }
+  .records, .status-chevron, .analysis-chevron, .analysis-disclosure { transition: none; }
 }
