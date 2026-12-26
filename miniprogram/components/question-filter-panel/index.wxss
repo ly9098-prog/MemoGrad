@@ -12,7 +12,7 @@
   font-size: 15px;
   line-height: 1.5;
 }
-.filters button {
+.filters .filter-control {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -29,8 +29,8 @@
   color: #354c44;
   line-height: 1.5;
 }
-.filters button::after { border: 0; }
-.filters button:focus-visible { outline: 2px solid var(--green); }
+.filters .filter-control::after { border: 0; }
+.filters .filter-control:focus-visible { outline: 2px solid var(--green); }
 .pressed { opacity: .6; }
 .filter-head, .label-row, .scope, .filter-actions, .range, .date-input {
   display: flex;
@@ -41,12 +41,12 @@
 .filter-head, .filter-footer { flex-shrink: 0; }
 .filter-head { padding: 0 var(--edge) 8px; }
 .filter-title { font-size: 21px; font-weight: 600; }
-.filters button.close { width: 44px; margin-right: -11px; }
-.close image { width: 21px; height: 21px; }
+.filters .filter-control.close { width: 44px; margin-right: -11px; }
+.close-icon { width: 21px; height: 21px; }
 .filter-scroll { flex: 1 1 0 !important; min-height: 0; }
 .filter-body { padding: 0 var(--edge); }
 .scope { padding-bottom: 6px; color: var(--green); overflow-wrap: anywhere; }
-.scope button, .filters button.retry { color: var(--green); flex-shrink: 0; font-size: 14px; }
+.scope .filter-control, .filters .filter-control.retry { color: var(--green); flex-shrink: 0; font-size: 14px; }
 .group { padding: 16px 0 14px; }
 .group + .group, .scope + .group { border-top: 1rpx solid var(--line); }
 .group:first-child { padding-top: 6px; }
@@ -58,38 +58,38 @@
 .subject-row-shell.is-visible { grid-template-rows: 1fr; opacity: 1; pointer-events: auto; }
 .subject-row-clip { min-height: 0; overflow: hidden; }
 .subject-branch { display: flex; align-items: center; min-width: 0; }
-.filters button.subject-choice { flex: 1; justify-content: space-between; gap: 12px; min-height: 44px; text-align: left; padding: 8px 0; white-space: normal; }
+.filters .filter-control.subject-choice { flex: 1; justify-content: space-between; gap: 12px; min-height: 44px; text-align: left; padding: 8px 0; white-space: normal; }
 .subject-tree > .subject-choice { width: calc(100% - 44px); }
-.subject-choice > text:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.subject-choice > .subject-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .subject-count { color: #61746d; font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; flex-shrink: 0; }
-.contains-selection .subject-choice > text:first-child { color: var(--green); }
+.contains-selection .subject-choice > .subject-label { color: var(--green); }
 .subject-empty { padding: 8px 0; }
 .is-child .subject-choice { font-size: 14px; }
 .radio-mark { box-sizing: border-box; width: 17px; height: 17px; border: 1px solid #acb9b0; border-radius: 50%; flex-shrink: 0; }
 .radio-mark.checked { border: 5px solid var(--green); }
-.filters button.branch-toggle { width: 44px; min-height: 44px; flex-shrink: 0; }
-.branch-toggle image { width: 17px; height: 17px; transition: transform .2s ease-out; }
-.branch-toggle.is-expanded image { transform: rotate(90deg); }
+.filters .filter-control.branch-toggle { width: 44px; min-height: 44px; flex-shrink: 0; }
+.branch-icon { width: 17px; height: 17px; transition: transform .2s ease-out; }
+.branch-toggle.is-expanded .branch-icon { transform: rotate(90deg); }
 .branch-spacer { width: 44px; flex-shrink: 0; }
 .causes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.filters button.option { justify-content: flex-start; text-align: left; gap: 5px; width: 100%; transition: color .16s ease-out; }
-.option text { min-width: 0; overflow-wrap: anywhere; }
-.option image { width: 17px; height: 17px; flex-shrink: 0; }
-.filters button.chosen { color: var(--green); font-weight: 600; }
+.filters .filter-control.option { justify-content: flex-start; text-align: left; gap: 5px; width: 100%; transition: color .16s ease-out; }
+.option .option-label { min-width: 0; overflow-wrap: anywhere; }
+.option-icon { width: 17px; height: 17px; flex-shrink: 0; }
+.filters .filter-control.chosen { color: var(--green); font-weight: 600; }
 .dates { display: flex; gap: 0; justify-content: space-between; }
-.dates button.option { width: auto; min-width: 44px; }
-.dates .option text { position: relative; }
-.dates .chosen text::after { content: ''; position: absolute; bottom: -5px; left: 0; right: 0; height: 2px; background: var(--green); }
+.dates .filter-control.option { width: auto; min-width: 44px; }
+.dates .option .option-label { position: relative; }
+.dates .chosen .option-label::after { content: ''; position: absolute; bottom: -5px; left: 0; right: 0; height: 2px; background: var(--green); }
 .range { padding: 10px 0 2px; }
-.range picker { flex: 1; min-width: 0; }
+.range .range-picker { flex: 1; min-width: 0; }
 .date-input { gap: 5px; min-height: 44px; background: #f0f6f3; padding: 0 12px; border-radius: 10px; color: #245643; font-size: 14px; font-variant-numeric: tabular-nums; }
-.date-input image { width: 14px; height: 14px; }
+.date-chevron { width: 14px; height: 14px; }
 .filter-footer { padding: 13px var(--edge) 15px; border-top: 1rpx solid var(--line); }
 .error { display: block; margin-bottom: 10px; font-size: 14px; color: #a33426; }
-.filters button.reset { flex: 1; color: #416155; min-height: 48px; }
-.filters button.apply { flex: 2.4; min-height: 48px; border-radius: 24px; color: #fff; background: #0c6048; font-size: 16px; font-weight: 600; }
+.filters .filter-control.reset { flex: 1; color: #416155; min-height: 48px; }
+.filters .filter-control.apply { flex: 2.4; min-height: 48px; border-radius: 24px; color: #fff; background: #0c6048; font-size: 16px; font-weight: 600; }
 @media (max-width: 359px) {
-  .filters button.option { font-size: 14px; gap: 3px; }
+  .filters .filter-control.option { font-size: 14px; gap: 3px; }
   .options, .range { column-gap: 6px; }
   .date-input { font-size: 13px; padding: 0 8px; }
   .group { padding: 10px 0; }
@@ -102,5 +102,5 @@
   .label { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .filters button.option, .branch-toggle image, .subject-row-shell { transition: none; }
+  .filters .filter-control.option, .branch-icon, .subject-row-shell { transition: none; }
 }
