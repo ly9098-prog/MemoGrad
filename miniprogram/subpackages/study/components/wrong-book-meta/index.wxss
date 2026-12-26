@@ -1,5 +1,5 @@
 :host { display: block; }
-.meta { color: #587168; font-size: 12px; line-height: 1.6; }
+.meta { color: #3b5851; font-size: 12px; line-height: 1.6; }
 .summary, .summary button.status, .records-row { display: flex; align-items: center; }
 .summary { gap: 6px; }
 .subject { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -21,8 +21,9 @@
 }
 .status::after { border: 0; }
 .status:focus-visible { outline: 2px solid #0c6048; outline-offset: 1px; }
-.summary button.overdue, .summary button.due { color: #a24d1d; }
-.summary button.mastered { color: #107459; }
+.summary button.overdue, .summary button.due { color: #9a422d; }
+.summary button.mastered { color: #176653; }
+.summary button.recent, .summary button.waiting { color: #47645e; }
 .status image { width: 15px; height: 15px; opacity: .7; transition: transform .22s ease-out; }
 .is-open .status image { transform: rotate(180deg); }
 .pressed { opacity: .65; }

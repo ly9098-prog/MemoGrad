@@ -14,7 +14,7 @@
 
 .review-mode.is-compact { margin: 0; }
 .is-compact .review-modes { max-width: none; flex: 0 1 auto; padding: 0; border: 0; border-radius: 0; background: transparent; gap: 3px; }
-.is-compact .review-modes .review-control.review-choice { width: auto; flex: none; min-height: 44px; padding: 0 12px; border-radius: 10px; color: #637068; font-size: 14px; transition: background .18s ease-out, color .18s ease-out; }
-.is-compact .review-modes .review-control.review-choice.is-active { background: #e5ece4; color: #234e39; }
+.is-compact .review-modes .review-control.review-choice { width: auto; flex: none; min-height: 36px; padding: 0 13px; border-radius: 999px; color: #47645e; font-size: 12px; transition: background .18s ease-out, color .18s ease-out, box-shadow .18s ease-out; }
+.is-compact .review-modes .review-control.review-choice.is-active { background: #135952; color: #fff; box-shadow: 0 3px 9px rgba(19, 89, 82, .16); }
 @media (max-width: 359px) { .is-compact .review-modes .review-control.review-choice { font-size: 13px; padding: 0 8px; } }
 @media (prefers-reduced-motion: reduce) { .review-modes .review-control.review-choice { transition: none; } }

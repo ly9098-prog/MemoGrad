@@ -44,10 +44,12 @@ const masteredCount = typeof stats.unmastered === 'number'
 ? Math.max(0, (stats.total || 0) - stats.unmastered)
 : pageContext.data.list.filter(item => item._isMastered).length
 const primaryStatCount = typeof stats.unmastered === 'number' ? stats.unmastered : (stats.total || 0)
+const totalCount = Math.max(0, Number(stats.total) || 0)
 const patch = {
 stats,
 primaryStatCount,
 masteredCount,
+masteryPercent: totalCount ? Math.min(100, Math.round(masteredCount * 100 / totalCount)) : 0,
 highFrequencyCount: pageContext._positiveNumber(
 stats.high_frequency_count,
 pageContext.data.highFrequencyCount || 0

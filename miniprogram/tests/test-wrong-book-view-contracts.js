@@ -64,6 +64,13 @@ test('item projection reads current page helpers and leaves the input untouched'
   assert.equal(page._decorateItem(item)._subjectLabel, 'replaced subject')
 })
 
+test('item projection separates a national exam source label from the stem', () => {
+  const page = fixture()
+  const decorated = page._decorateItem({ id: 8, content: { text: '【2024 统考真题】以下哪项正确？' } })
+  assert.equal(decorated._sourceBadge, '【2024 统考真题】')
+  assert.equal(decorated._stemText, '以下哪项正确？')
+})
+
 test('task groups deduplicate by id and prioritize due before high-frequency', () => {
   const page = fixture()
   const list = [
