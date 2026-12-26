@@ -37,13 +37,15 @@
 .records-clip { min-height: 0; overflow: hidden; }
 .records-row { justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; padding-bottom: 8px; }
 .card-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin-bottom: 6px; }
-.card-heading button.card-status { display: flex; align-items: center; justify-content: center; flex-shrink: 0; min-height: 32px; margin: -4px 0 -4px auto; padding: 0; border: 0; border-radius: 999px; background: transparent; color: #28594d; font: inherit; font-size: 11px; line-height: 1.5; }
+.is-card button.card-status { display: flex; align-items: center; justify-content: center; flex-shrink: 0; min-height: 32px; margin: -4px 0 -4px auto; padding: 0; border: 0; border-radius: 999px; background: transparent; color: #28594d; font: inherit; font-size: 11px; line-height: 1.5; }
 .card-status-surface { display: flex; align-items: center; gap: 4px; min-height: 20px; padding: 1px 8px; border-radius: inherit; background: #e7f4ee; white-space: nowrap; }
 .card-status::after, .open-question::after { border: 0; }
-.card-heading button.card-status.overdue, .card-heading button.card-status.due { color: #a13c2e; }
+.is-card button.card-status.overdue, .is-card button.card-status.due { color: #a13c2e; }
 .card-status.overdue .card-status-surface, .card-status.due .card-status-surface { background: #fff0eb; }
 .status-dot { width: 5px; height: 5px; border-radius: 50%; background: #d96452; }
-.card-heading button.card-status:focus-visible, .summary button.open-question:focus-visible { outline: 2px solid #135952; outline-offset: 1px; }
+.is-card button.card-status:focus-visible, .summary button.open-question:focus-visible { outline: 2px solid #135952; outline-offset: 1px; }
+.summary button.card-status { min-height: 40px; margin: 0 0 0 auto; }
+.summary button.card-status + .open-question { margin-left: 0; }
 .is-card .summary { min-height: 40px; gap: 6px; }
 .is-card .subject, .is-card .wrong-count { padding: 2px 7px; border-radius: 6px; font-size: 11px; line-height: 1.5; font-weight: 500; }
 .is-card .subject { background: #e7f4ee; color: #1c4d44; }

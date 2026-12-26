@@ -9,6 +9,25 @@ const read = filename => fs.readFileSync(path.join(root, filename), 'utf8')
 const directory = 'subpackages/study/wrong-book'
 const component = 'subpackages/study/components/wrong-book-meta'
 
+test('ordinary cards remove the empty source header and keep status beside analysis', () => {
+  const template = read(component + '/index.wxml')
+  assert.match(template, /wx:if="{{card && hasSource}}" class="card-heading"/)
+  assert.match(template, /wx:if="{{card && !hasSource}}" class="card-status/)
+  assert.match(read(directory + '/wrong-book.wxml'), /has-source="{{!!question\._sourceBadge}}"/)
+  const summaryStart = template.indexOf('<view class="summary">')
+  const footerStatus = template.indexOf('wx:if="{{card && !hasSource}}"')
+  const analysisButton = template.indexOf('class="open-question"')
+  assert.ok(summaryStart < footerStatus && footerStatus < analysisButton)
+})
+
+test('high-frequency pill uses a fixed-size local flame instead of the old dot', () => {
+  const template = read(directory + '/wrong-book.wxml')
+  assert.match(template, /class="high-frequency-icon" src="\/subpackages\/study\/assets\/wrong-book\/flame\.svg" mode="aspectFit" aria-hidden="true"/)
+  assert.doesNotMatch(template, /high-frequency-dot/)
+  assert.match(read(directory + '/wrong-book.wxss'), /\.high-frequency-icon[^}]*width: 14px; height: 16px/)
+  assert.match(read('subpackages/study/assets/wrong-book/flame.svg'), /fill="#F6B358" stroke="#C74F3C"/)
+})
+
 function loadMeta() {
   let definition
   vm.runInNewContext(read(component + '/index.js'), {
