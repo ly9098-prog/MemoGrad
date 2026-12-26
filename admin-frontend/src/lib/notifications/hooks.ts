@@ -60,13 +60,18 @@ export function useLearnerUnreadCount(enabled = true) {
   });
 }
 
-export function useLearnerNotificationList(filter: NotificationFilter, page: number, pageSize: number) {
+export function useLearnerNotificationList(
+  filter: NotificationFilter,
+  page: number,
+  pageSize: number,
+  enabled = true,
+) {
   const userId = useAuthStore((state) => state.learnerUser?.id);
   const accessMode = useAuthStore((state) => state.accessMode);
   return useQuery({
     queryKey: learnerNotificationKeys.list(userId ?? 0, filter, page),
     queryFn: ({ signal }) => listLearnerNotifications(page, pageSize, filter === "unread", signal),
-    enabled: accessMode === "user" && userId !== undefined,
+    enabled: enabled && accessMode === "user" && userId !== undefined,
     placeholderData: keepPreviousData,
     ...freshOnEnterOptions,
     refetchOnWindowFocus: false,

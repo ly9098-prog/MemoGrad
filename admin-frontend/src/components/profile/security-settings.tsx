@@ -15,8 +15,9 @@ import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OtpInput } from "@/components/ui/otp-input";
+import { CredentialField } from "./credential-field";
+import { passwordValidationError } from "./account-password-validation";
 import { apiRequest } from "@/lib/api/client";
-import { isPasswordReady } from "@/lib/admin-user-utils";
 import type { LoginResponse } from "@/lib/api/types";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { prepareAdminLoginRedirect } from "@/lib/auth/admin-login-redirect";
@@ -29,9 +30,10 @@ type OtpStartResponse = {
 
 export function SecuritySettings() {
   const user = useAuthStore((state) => state.user);
-  const email = user && "email" in user ? user.email ?? "" : "";
-  const username = user && "username" in user ? user.username : "";
-  const emailVerified = Boolean(user && "email_verified" in user && user.email_verified);
+  const account = user && ("id" in user ? user : user.user);
+  const email = account?.email ?? "";
+  const username = account?.username ?? "";
+  const emailVerified = Boolean(account?.email_verified);
   const emailBadge = !email
     ? { label: "未绑定", tone: "neutral" as const }
     : emailVerified
@@ -46,10 +48,24 @@ export function SecuritySettings() {
   const [captchaOpen, setCaptchaOpen] = useState(false);
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const [operation, setOperation] = useState<"email" | "credential" | null>(null);
   const [passwordLoading, setPasswordLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const busy = activationLoading || passwordLoading || captchaOpen;
+
+  function selectOperation(next: "email" | "credential" | null) {
+    if (busy) return;
+    setActivationPassword("");
+    setOldPassword("");
+    setNewPassword("");
+    setActivationEmail(emailVerified ? "" : email);
+    setChallengeId("");
+    setCode("");
+    setError("");
+    setMessage("");
+    setOperation(next);
+  }
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -120,6 +136,7 @@ export function SecuritySettings() {
       setCaptchaOpen(false);
       setMessage("邮箱已验证，现在可以使用邮箱验证码登录。");
       setActivationPassword("");
+      setOperation(null);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "邮箱验证失败");
     } finally {
@@ -130,12 +147,13 @@ export function SecuritySettings() {
   async function changePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (passwordLoading) return;
-    if (!isPasswordReady(newPassword)) {
-      setError("新密码需至少 12 位，并同时包含大写字母、小写字母和数字");
+    const validationError = passwordValidationError(newPassword);
+    if (validationError) {
+      setError(validationError);
       return;
     }
-    if (newPassword !== confirmPassword) {
-      setError("两次输入的新密码不一致");
+    if (oldPassword === newPassword) {
+      setError("新密码不能与当前密码相同");
       return;
     }
     setError("");
@@ -159,19 +177,16 @@ export function SecuritySettings() {
     }
   }
 
+  const feedback = error || message ? (
+    <p role={error ? "alert" : "status"} className={styles.securityFeedback} data-error={Boolean(error)}>
+      {error ? <AlertCircle size={16} aria-hidden /> : <CheckCircle2 size={16} aria-hidden />}
+      <span>{error || message}</span>
+    </p>
+  ) : null;
+
   return (
     <div className={styles.securityContent}>
-      {(error || message) ? (
-        <div
-          role={error ? "alert" : "status"}
-          className={`${styles.feedback} ${
-            error ? styles.feedbackError : styles.feedbackSuccess
-          }`}
-        >
-          {error ? <AlertCircle aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}
-          <span>{error || message}</span>
-        </div>
-      ) : null}
+      {!operation ? feedback : null}
 
       <div className={styles.securityGrid}>
         <section
@@ -187,17 +202,17 @@ export function SecuritySettings() {
             </StatusBadge>
           </div>
           <p className={styles.paneDescription}>
-            验证后可使用邮箱验证码登录和找回密码。更换邮箱需先验证当前密码。
+            {email || "尚未绑定邮箱"}
           </p>
-          {emailVerified ? (
-            <div className={styles.currentEmail}>
-              <CheckCircle2 aria-hidden="true" />
-              <div>
-                <span>当前邮箱</span>
-                <strong>{email}</strong>
-              </div>
-            </div>
-          ) : null}
+          <p className={styles.securityNote}>用于邮箱验证码登录和找回密码。</p>
+          <Button type="button" variant="secondary" size="sm" disabled={busy}
+            aria-expanded={operation === "email"} aria-controls="admin-email-editor"
+            onClick={() => selectOperation(operation === "email" ? null : "email")}>
+            {operation === "email" ? "取消更换" : emailVerified ? "更换邮箱" : email ? "验证邮箱" : "绑定邮箱"}
+          </Button>
+          {operation === "email" ? <div id="admin-email-editor" className={styles.securityEditor}>
+          {feedback}
+          <p className={styles.securityNote}>{challengeId ? "验证新邮箱" : "验证当前密码并发送新邮箱验证码，完成后自动返回。"}</p>
           {!challengeId ? (
             <form onSubmit={openActivationCaptcha} className={styles.securityForm}>
               <input
@@ -206,18 +221,14 @@ export function SecuritySettings() {
                 value={username}
                 readOnly
               />
-              <label>
-                当前密码
-                <Input
+                <CredentialField label="当前密码"
                   disabled={activationLoading || captchaOpen}
-                  type="password"
                   value={activationPassword}
                   onChange={(event) => setActivationPassword(event.target.value)}
                   autoComplete="current-password"
                   className={styles.textInput}
                   required
                 />
-              </label>
               <label>
                 {emailVerified ? "新邮箱" : "邮箱地址"}
                 <Input
@@ -312,42 +323,44 @@ export function SecuritySettings() {
               onCancel={() => setCaptchaOpen(false)}
             />
           ) : null}
+          </div> : null}
         </section>
 
         <section
           className={`${styles.securityPane} ${styles.passwordPane}`}
           aria-labelledby="password-settings-title"
         >
-          <div className={styles.actionOverview}>
-          <div className={styles.actionPrimary}>
           <div className={styles.securityPaneHeader}>
             <KeyRound aria-hidden="true" />
-            <h3 id="password-settings-title">修改登录密码</h3>
+            <h3 id="password-settings-title">登录密码</h3>
+            <StatusBadge tone="neutral">已设置</StatusBadge>
           </div>
-          <form onSubmit={changePassword} className={styles.securityForm} aria-describedby="admin-password-hint">
+          <p className={styles.paneDescription}>使用账号和密码登录管理端</p>
+          <p className={styles.securityNote}>修改后将退出当前登录，请使用新密码重新登录。</p>
+          <Button type="button" variant="secondary" size="sm" disabled={busy}
+            aria-expanded={operation === "credential"} aria-controls="admin-credential-editor"
+            onClick={() => selectOperation(operation === "credential" ? null : "credential")}>
+            {operation === "credential" ? "取消修改" : "修改密码"}
+          </Button>
+          {operation === "credential" ? <div id="admin-credential-editor" className={styles.securityEditor}>
+          {feedback}
+          <form onSubmit={changePassword} className={styles.securityForm} aria-busy={passwordLoading}>
             <input
               type="hidden"
               autoComplete="username"
               value={username}
               readOnly
             />
-            <label>
-              当前密码
-              <Input
+              <CredentialField label="当前密码"
                 disabled={passwordLoading}
-                type="password"
                 value={oldPassword}
                 onChange={(event) => setOldPassword(event.target.value)}
                 autoComplete="current-password"
                 className={styles.textInput}
                 required
               />
-            </label>
-            <label>
-              新密码
-              <Input
+              <CredentialField label="新密码" showRequirements
                 disabled={passwordLoading}
-                type="password"
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}
                 autoComplete="new-password"
@@ -355,20 +368,6 @@ export function SecuritySettings() {
                 className={styles.textInput}
                 required
               />
-            </label>
-            <label>
-              再次输入新密码
-              <Input
-                disabled={passwordLoading}
-                type="password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                autoComplete="new-password"
-                minLength={12}
-                className={styles.textInput}
-                required
-              />
-            </label>
             <Button
               type="submit"
               disabled={passwordLoading}
@@ -379,12 +378,10 @@ export function SecuritySettings() {
               ) : (
                 <KeyRound aria-hidden="true" className="h-4 w-4" />
               )}
-              更新密码
+              {passwordLoading ? "正在保存" : "保存新密码"}
             </Button>
           </form>
-          </div>
-          <div id="admin-password-hint" className={styles.actionAside}><p>至少 12 位，包含大写字母、小写字母和数字。</p><p>更新后需重新登录。</p></div>
-          </div>
+          </div> : null}
         </section>
       </div>
     </div>

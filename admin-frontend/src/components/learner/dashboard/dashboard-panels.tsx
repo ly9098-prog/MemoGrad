@@ -13,7 +13,7 @@ import type {
   WeakTopicItem,
   WrongQuestionItem,
 } from "@/lib/api/learner-types";
-import { formatCount, formatDurationLabel, formatPercent, ratioPercent } from "@/lib/learner/dashboard";
+import { formatDurationLabel, ratioPercent } from "@/lib/learner/dashboard";
 import {
   masteryStatus,
   masteryStatusLabel,
@@ -22,6 +22,7 @@ import {
 } from "@/lib/learner/mistakes";
 import { buildPracticeHref } from "@/lib/learner/practice";
 import { StatusBadge } from "@/components/status-badge";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 import { LearnerSection } from "../ui/learner-ui";
 import styles from "./dashboard.module.css";
 
@@ -82,7 +83,7 @@ export function SubjectPanel({
                     {weakest && <span className={styles.weakest}>最需加强</span>}
                   </th>
                   <td>
-                    {formatCount(item.total_questions)}
+                    <AnimatedNumber value={item.total_questions} format={{ maximumFractionDigits: 0 }} />
                     <span className={styles.shortDuration}>{duration}</span>
                   </td>
                   <td className={styles.duration}>{duration}</td>
@@ -94,7 +95,7 @@ export function SubjectPanel({
                           style={{ width: accuracy + "%" }}
                         />
                       </span>
-                      <strong className="min-w-12 font-semibold">{formatPercent(accuracy)}</strong>
+                      <strong className="min-w-12 font-semibold"><AnimatedNumber value={accuracy} suffix="%" format={{ maximumFractionDigits: 1 }} /></strong>
                     </span>
                   </td>
                 </tr>
@@ -142,14 +143,13 @@ export function WeakTopicPanel({
                       {topic.name}
                     </span>
                     <span className="mt-0.5 block text-xs leading-4 text-muted-foreground">
-                      {[topic.subject_name, `错 ${topic.recent_wrong_count} 次`]
-                        .filter(Boolean)
-                        .join(" · ")}
+                      {topic.subject_name ? `${topic.subject_name} · ` : ""}错{" "}
+                      <AnimatedNumber value={topic.recent_wrong_count} format={{ maximumFractionDigits: 0 }} /> 次
                     </span>
                   </span>
                 </span>
                 <span className="shrink-0 tabular-nums text-xs text-muted-foreground">
-                  <strong className="text-base font-medium text-foreground">{Math.round(topic.mastery_score)}</strong>
+                  <strong className="text-base font-medium text-foreground"><AnimatedNumber value={Math.round(topic.mastery_score)} format={{ maximumFractionDigits: 0 }} /></strong>
                   <span className="ml-0.5 text-[10px]">分</span>
                 </span>
               </>
@@ -216,7 +216,7 @@ export function ReviewRiskPanel({
                 <div key={item.label} className={index === 0 ? "pr-2" : "pl-2 sm:pl-3"}>
                   <Icon className={`h-3.5 w-3.5 ${item.tone}`} aria-hidden="true" />
                   <dd className="mt-2 text-[22px] font-medium leading-7 tabular-nums text-foreground">
-                    {item.value}
+                    <AnimatedNumber value={item.value} format={{ maximumFractionDigits: 0 }} />
                   </dd>
                   <dt className="mt-0.5 text-xs leading-4 text-muted-foreground">{item.label}</dt>
                 </div>
@@ -228,7 +228,7 @@ export function ReviewRiskPanel({
               {risk.top_topics.slice(0, 4).map((topic) => (
                 <li key={topic.topic} className="flex items-center justify-between gap-3 text-[13px] leading-7 text-muted-foreground">
                   <span className="truncate">{topic.topic}</span>
-                  <span className="shrink-0 tabular-nums">{topic.count}</span>
+                  <span className="shrink-0 tabular-nums"><AnimatedNumber value={topic.count} format={{ maximumFractionDigits: 0 }} /></span>
                 </li>
               ))}
             </ul>
@@ -312,22 +312,22 @@ function RecentActivityPanel({ records, loading }: { records?: PracticeRecordIte
 
   return (
     <div>
-      <p className={styles.reviewScope}>最近 {recent.length} 次答题</p>
+      <p className={styles.reviewScope}>最近 <AnimatedNumber value={recent.length} format={{ maximumFractionDigits: 0 }} /> 次答题</p>
       <dl className={styles.reviewSummary}>
-        <div><dt>正确率</dt><dd>{formatPercent(correct / recent.length * 100)}</dd></div>
-        <div><dt>答对</dt><dd>{correct}<span>次</span></dd></div>
-        <div><dt>答错</dt><dd>{recent.length - correct}<span>次</span></dd></div>
+        <div><dt>正确率</dt><dd><AnimatedNumber value={correct / recent.length * 100} suffix="%" format={{ maximumFractionDigits: 1 }} /></dd></div>
+        <div><dt>答对</dt><dd><AnimatedNumber value={correct} format={{ maximumFractionDigits: 0 }} /><span>次</span></dd></div>
+        <div><dt>答错</dt><dd><AnimatedNumber value={recent.length - correct} format={{ maximumFractionDigits: 0 }} /><span>次</span></dd></div>
       </dl>
       <ul className={styles.reviewSubjects}>
         {Array.from(subjects, ([subjectId, subject]) => (
           <li key={subjectId}>
             <div className={styles.reviewSubjectCopy}>
               <strong>{subject.name}</strong>
-              <p>{subject.count} 次答题 · 正确率 {formatPercent(subject.correct / subject.count * 100)}</p>
+              <p><AnimatedNumber value={subject.count} format={{ maximumFractionDigits: 0 }} /> 次答题 · 正确率 <AnimatedNumber value={subject.correct / subject.count * 100} suffix="%" format={{ maximumFractionDigits: 1 }} /></p>
               <p>
                 {subject.timedCount > 0 ? <>
                   已记录用时 {formatDurationLabel(subject.duration)}
-                  {subject.timedCount < subject.count && <span>（{subject.timedCount} 次有记录）</span>}
+                  {subject.timedCount < subject.count && <span>（<AnimatedNumber value={subject.timedCount} format={{ maximumFractionDigits: 0 }} /> 次有记录）</span>}
                 </> : "暂无用时记录"}
               </p>
             </div>
@@ -339,7 +339,7 @@ function RecentActivityPanel({ records, loading }: { records?: PracticeRecordIte
                 count: subject.wrongIds.size,
                 autostart: true,
                 returnTo: "/dashboard",
-              })}>重练 {subject.wrongIds.size} 道错题</PanelLink>
+              })}>重练 <AnimatedNumber value={subject.wrongIds.size} format={{ maximumFractionDigits: 0 }} /> 道错题</PanelLink>
             ) : (
               <PanelLink href={buildPracticeHref({ subjectId })}>继续练习</PanelLink>
             )}
@@ -379,9 +379,8 @@ function RecentMistakesPanel({
               </StatusBadge>
             </div>
             <p className="mt-1 text-xs leading-4 text-muted-foreground">
-              {[item.subject_name, `错 ${item.wrong_count} 次`]
-                .filter(Boolean)
-                .join(" · ")}
+              {item.subject_name ? `${item.subject_name} · ` : ""}错{" "}
+              <AnimatedNumber value={item.wrong_count} format={{ maximumFractionDigits: 0 }} /> 次
             </p>
           </li>
         );

@@ -316,7 +316,7 @@ node tests/render_regression/run.js
 | 小程序、Web 与 UI | [客户端与 UI](docs/topics/clients.md) |
 | 管理后台、审核与权限 | [Admin](docs/topics/admin.md) |
 | OCR、导入与 AI | [导入与 AI](docs/topics/import-ai.md) |
-| 部署、备份与排障 | [部署与数据安全](docs/topics/deployment-data.md) |
+| 部署、备份与排障 | [部署与数据安全](docs/topics/deployment-data.md) · [运行稳定性治理](docs/backend/RUNTIME_RELIABILITY.md) |
 | 提交规范与安全报告 | [提交规则](docs/COMMIT_RULES.md) · [安全政策](SECURITY.md) |
 
 <a id="roadmap-and-contributing"></a>

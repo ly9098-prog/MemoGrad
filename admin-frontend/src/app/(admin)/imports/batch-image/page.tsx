@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useRef, useState, type DragEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -26,6 +26,7 @@ import {
 import { AiModelConfigBanner } from "@/components/ai-model-config-banner";
 import { useOcrImportSession } from "@/components/layout/ocr-import-session-provider";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { FileDropzone, type FileDropzoneHandle } from "@/components/ui/file-dropzone";
 import { isImportBusy } from "@/lib/imports/import-run";
 import { batchImageItemKey, batchImageTasks, type ImageTask } from "@/lib/imports/ocr-import-session";
 import { ImportFileThumb } from "../components/import-file-thumb";
@@ -40,7 +41,11 @@ import { resolveOcrBackendState } from "@/lib/imports/ocr-backend-state";
 import { apiRequest } from "@/lib/api/client";
 import type { BatchImageJobStatusResponse } from "@/lib/api/types";
 
-const ACCEPT = ".jpg,.jpeg,.png,.webp";
+const IMAGE_ACCEPT = {
+  "image/jpeg": [".jpg", ".jpeg"],
+  "image/png": [".png"],
+  "image/webp": [".webp"],
+};
 
 // ── Helpers ───────────────────────────────────────────────────
 
@@ -119,9 +124,7 @@ export default function BatchImagePage() {
   const { draft, phase, upload, snapshot, notice, uploadError, statusError } = useStore(batch.store);
   const { files, subjectId, concurrency, ocrMode } = draft;
   const { data: subjectOptions = [] } = useQuery(importSubjectOptions);
-  const [dragActive, setDragActive] = useState(false);
-  const fileInputId = useId();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const dropzoneRef = useRef<FileDropzoneHandle>(null);
   const [previewFile, setPreviewFile] = useState<File | null>(null);
   const [contentBatch, setContentBatch] = useState<string | null>(null);
   const recoveryTargetRef = useRef<string | null>(null);
@@ -170,14 +173,14 @@ export default function BatchImagePage() {
 
   // ── Drag / drop / paste ──────────────────────────────────────
 
-  function addFiles(incoming: FileList | File[] | null) {
+  function addFiles(incoming: File[] | null) {
     if (!incoming?.length) return;
     const list = Array.from(incoming);
     batch.updateDraft((previous) => ({ ...previous, files: resumeTarget ? list.slice(0, 1) : dedupeFiles(previous.files, list), ...(resumeTarget ? { retryItemId: selectedRecoveryItemId } : {}) }));
   }
 
   const pasteFiles = useEffectEvent((event: ClipboardEvent) => {
-    if (canChooseFile) addFiles(event.clipboardData?.files ?? null);
+    if (canChooseFile) addFiles(Array.from(event.clipboardData?.files ?? []));
   });
 
   useEffect(() => {
@@ -187,23 +190,6 @@ export default function BatchImagePage() {
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
   }, []);
-
-  function onDragOver(event: DragEvent) {
-      event.preventDefault();
-      if (canChooseFile) setDragActive(true);
-  }
-
-  function onDragLeave(event: DragEvent) {
-    event.preventDefault();
-    setDragActive(false);
-  }
-
-  function onDrop(event: DragEvent) {
-      event.preventDefault();
-      setDragActive(false);
-      if (!canChooseFile) return;
-      addFiles(event.dataTransfer?.files ?? null);
-  }
 
   // ── Render ───────────────────────────────────────────────────
 
@@ -222,7 +208,7 @@ export default function BatchImagePage() {
             导入历史
           </Link>
           {canChooseFile ? (
-            <button type="button" className="v2-btn" disabled={Boolean(resumeTarget && !selectedRecoveryItem)} onClick={() => fileInputRef.current?.click()}>
+            <button type="button" className="v2-btn" disabled={Boolean(resumeTarget && !selectedRecoveryItem)} onClick={() => dropzoneRef.current?.open()}>
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               {resumeTarget ? "选择原图" : "添加图片"}
             </button>
@@ -243,17 +229,6 @@ export default function BatchImagePage() {
           <label>选择待重传的原图</label><CustomSelect aria-label="待重传图片" placeholder="选择下一张失败图片" value={String(selectedRecoveryItem?.id || "")} options={failedRecoveryItems.map((item) => ({ value: String(item.id), label: item.source_file || `图片 ${item.seq}` }))} onChange={(value) => batch.updateDraft((previous) => ({ ...previous, retryItemId: Number(value), files: [] }))} clearable={false} disabled={isJobActive} />
         </div> : <p role="status">此批次已无失败图片</p>}
       </div> : null}
-      <input
-        id={fileInputId}
-        ref={fileInputRef}
-        type="file"
-        multiple={!resumeTarget}
-        accept={ACCEPT}
-        disabled={!canChooseFile}
-        aria-label="选择要导入的图片"
-        className="sr-only"
-        onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }}
-      />
 
       <div className="v2-batch v2-batch-workspace">
         <section className="v2-batch-queue" aria-label="图片队列">
@@ -280,15 +255,20 @@ export default function BatchImagePage() {
           </div>
         </div>
 
-        {canChooseFile && files.length === 0 ? (
-          <label
-            htmlFor={fileInputId}
-            className="v2-empty"
-            data-active={dragActive ? "true" : undefined}
-            onDragOver={onDragOver}
-            onDragLeave={onDragLeave}
-            onDrop={onDrop}
-          >
+        <FileDropzone
+          ref={dropzoneRef}
+          className={canChooseFile && files.length === 0 ? "v2-empty" : "v2-grid"}
+          accept={IMAGE_ACCEPT}
+          multiple={!resumeTarget}
+          disabled={!canChooseFile}
+          inputLabel="选择要导入的图片"
+          onFiles={addFiles}
+          rootAttributes={(state) => ({
+            "data-active": state.isDragActive ? "true" : undefined,
+          })}
+        >
+          {({ open }) => canChooseFile && files.length === 0 ? (
+          <>
             <div className="v2-upload-mark" aria-hidden="true">
               <Images />
             </div>
@@ -299,7 +279,7 @@ export default function BatchImagePage() {
             </div>
 
             <div className="v2-sources">
-              <button type="button" className="v2-btn v2-btn-primary" onClick={(event) => { event.preventDefault(); fileInputRef.current?.click(); }}>
+              <button type="button" className="v2-btn v2-btn-primary" onClick={open}>
                 <Images className="h-3.5 w-3.5" aria-hidden="true" />
                 选择图片
               </button>
@@ -310,9 +290,9 @@ export default function BatchImagePage() {
             </div>
 
 
-          </label>
-        ) : (
-          <div className="v2-grid" data-active={dragActive ? "true" : undefined} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
+          </>
+          ) : (
+          <>
             {(imageTasks.length > 0 ? imageTasks : files.map((file, index) => ({
               id: `queued_${index}_${file.name}`,
               seq: index + 1,
@@ -392,13 +372,14 @@ export default function BatchImagePage() {
             })}
 
             {canEditQueue && files.length < MAX_FILES && !resumeTarget ? (
-                <button type="button" onClick={() => fileInputRef.current?.click()} className="v2-add-tile">
+                <button type="button" onClick={open} className="v2-add-tile">
                   <span className="v2-add-plus"><Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" /></span>
                   <span>添加图片</span>
                 </button>
             ) : null}
-          </div>
-        )}
+          </>
+          )}
+        </FileDropzone>
 
         </section>
         <aside className="v2-batch-settings" aria-labelledby="batch-import-settings">

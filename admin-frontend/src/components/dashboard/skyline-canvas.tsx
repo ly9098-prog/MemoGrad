@@ -17,6 +17,9 @@ type Face = { points: Point[]; cell: number; shade: number };
 type SkylineView = "2d" | "3d";
 type Engine = { reset: () => void; redraw: () => void; setView: (view: SkylineView) => void };
 
+const MORPH_DURATION_MS = 760;
+const MORPH_FRAME_MS = 30;
+const ENTRANCE_DURATION_MS = 520;
 const ease = (value: number) => value < 0.5 ? 4 * value ** 3 : 1 - (-2 * value + 2) ** 3 / 2;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
@@ -84,10 +87,15 @@ export function SkylineCanvas({
     setUnavailable(false);
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const activeCells = cells.flatMap((cell, index) => cell.inRange ? [{ cell, index }] : []);
     let target = lastViewRef.current === "3d" ? 1 : 0;
-    let progress = reduce.matches ? target : 0;
+    let progress = target;
+    let entrancePlayed = reduce.matches || target === 0;
+    let entranceAnimation: Animation | null = null;
     let width = 0;
     let height = 0;
+    let pixelRatio = 1;
+    let sized = false;
     let yaw = 0;
     let elevation = 0;
     let yawGoal = 0;
@@ -96,6 +104,7 @@ export function SkylineCanvas({
     let faces: Face[] = [];
     let frame = 0;
     let lastTime = 0;
+    let lastDrawAt = 0;
     let visible = false;
     let previewTimer: ReturnType<typeof setTimeout> | undefined;
     let previewIndex: number | null = null;
@@ -108,15 +117,19 @@ export function SkylineCanvas({
       const morph = ease(progress);
       const angle = (Math.PI / 5.5 + yaw) * morph;
       const tilt = Math.PI / 2 + ((Math.PI / 5.4 + elevation) - Math.PI / 2) * morph;
+      const sinAngle = Math.sin(angle);
+      const cosAngle = Math.cos(angle);
+      const sinTilt = Math.sin(tilt);
+      const cosTilt = Math.cos(tilt);
       const project = (worldX: number, worldY: number, altitude: number): Point => [
-        worldX * Math.cos(angle) - worldY * Math.sin(angle),
-        (worldX * Math.sin(angle) + worldY * Math.cos(angle)) * Math.sin(tilt) - altitude * Math.cos(tilt),
+        worldX * cosAngle - worldY * sinAngle,
+        (worldX * sinAngle + worldY * cosAngle) * sinTilt - altitude * cosTilt,
       ];
       const raw: Face[] = [];
-      const order = cells.map((cell, index) => ({ cell, index }))
-        .filter(({ cell }) => cell.inRange)
-        .sort((first, second) => (first.cell.week - second.cell.week) * Math.sin(angle) + (first.cell.day - second.cell.day) * Math.cos(angle));
-      for (const { cell, index } of order) {
+      activeCells.sort((first, second) =>
+        (first.cell.week - second.cell.week) * sinAngle
+        + (first.cell.day - second.cell.day) * cosAngle);
+      for (const { cell, index } of activeCells) {
         const offset = 0.1 - morph * 0.04;
         const left = cell.week + offset;
         const top = cell.day + offset;
@@ -136,17 +149,23 @@ export function SkylineCanvas({
         }
         raw.push({ cell: index, shade: 0, points: [backLeft, backRight, frontRight, frontLeft] });
       }
-      const coordinates = raw.flatMap((face) => face.points);
-      const minX = Math.min(...coordinates.map(([horizontal]) => horizontal));
-      const maxX = Math.max(...coordinates.map(([horizontal]) => horizontal));
-      const minY = Math.min(...coordinates.map(([, vertical]) => vertical));
-      const maxY = Math.max(...coordinates.map(([, vertical]) => vertical));
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const face of raw) {
+        for (const [horizontal, vertical] of face.points) {
+          minX = Math.min(minX, horizontal);
+          maxX = Math.max(maxX, horizontal);
+          minY = Math.min(minY, vertical);
+          maxY = Math.max(maxY, vertical);
+        }
+      }
       const scale = Math.min((width - 28) / Math.max(1, maxX - minX), (height - 44) / Math.max(1, maxY - minY));
       const offsetX = (width - (maxX - minX) * scale) / 2 - minX * scale;
       const offsetY = (height - (maxY - minY) * scale) / 2 - minY * scale;
       const toScreen = ([horizontal, vertical]: Point): Point => [offsetX + horizontal * scale, offsetY + vertical * scale];
-      const ratio = Math.min(2, window.devicePixelRatio || 1);
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       context.clearRect(0, 0, width, height);
       faces = raw.map((face) => ({ ...face, points: face.points.map(toScreen) }));
       const pinned = selectedIndex();
@@ -186,9 +205,15 @@ export function SkylineCanvas({
 
     const tick = (now: number) => {
       frame = 0;
+      const morphing = progress !== target;
+      if (!drag && morphing && lastDrawAt && now - lastDrawAt < MORPH_FRAME_MS) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
       const elapsed = Math.min(50, now - lastTime);
       lastTime = now;
-      progress = reduce.matches ? target : progress + clamp(target - progress, -elapsed / 1300, elapsed / 1300);
+      lastDrawAt = now;
+      progress = reduce.matches ? target : progress + clamp(target - progress, -elapsed / MORPH_DURATION_MS, elapsed / MORPH_DURATION_MS);
       const smoothing = reduce.matches ? 1 : 1 - Math.exp(-elapsed / 90);
       yaw += (yawGoal - yaw) * smoothing;
       elevation += (elevationGoal - elevation) * smoothing;
@@ -197,17 +222,42 @@ export function SkylineCanvas({
       draw();
       if (visible && (progress !== target || yaw !== yawGoal || elevation !== elevationGoal)) frame = requestAnimationFrame(tick);
     };
+    const hasMotion = () =>
+      progress !== target || yaw !== yawGoal || elevation !== elevationGoal;
     const kick = () => {
-      if (frame || !visible) return;
+      if (frame || !visible || !hasMotion()) return;
       lastTime = performance.now();
       frame = requestAnimationFrame(tick);
     };
+    const playEntrance = () => {
+      canvas.style.opacity = "";
+      if (typeof canvas.animate !== "function") return;
+      const animation = canvas.animate(
+        [
+          { opacity: 0, transform: "translate3d(0, 10px, 0) scale(0.985)" },
+          { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+        ],
+        { duration: ENTRANCE_DURATION_MS, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" },
+      );
+      entranceAnimation = animation;
+      animation.onfinish = () => {
+        if (entranceAnimation !== animation) return;
+        entranceAnimation = null;
+        canvas.style.opacity = "";
+        animation.cancel();
+      };
+    };
     const resize = () => {
-      width = canvas.clientWidth;
-      height = canvas.clientHeight;
-      const ratio = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
+      const nextWidth = canvas.clientWidth;
+      const nextHeight = canvas.clientHeight;
+      const nextRatio = Math.min(2, window.devicePixelRatio || 1);
+      if (sized && width === nextWidth && height === nextHeight && pixelRatio === nextRatio) return;
+      width = nextWidth;
+      height = nextHeight;
+      pixelRatio = nextRatio;
+      sized = true;
+      canvas.width = Math.round(width * pixelRatio);
+      canvas.height = Math.round(height * pixelRatio);
       draw();
     };
     const inspect = (index: number | null, commit = false) => {
@@ -306,10 +356,17 @@ export function SkylineCanvas({
     observer.observe(canvas);
     const visibility = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
-      if (visible) kick();
+      if (visible) {
+        if (!entrancePlayed && target === 1) {
+          entrancePlayed = true;
+          playEntrance();
+        }
+        kick();
+      }
       else { cancelAnimationFrame(frame); frame = 0; }
     });
     visibility.observe(canvas);
+    if (!entrancePlayed) canvas.style.opacity = "0";
     resize();
     reduce.addEventListener("change", kick);
     canvas.addEventListener("pointerdown", pointerDown);
@@ -322,6 +379,8 @@ export function SkylineCanvas({
     canvas.addEventListener("dblclick", reset);
     return () => {
       cancelAnimationFrame(frame);
+      entranceAnimation?.cancel();
+      canvas.style.opacity = "";
       clearTimeout(previewTimer);
       observer.disconnect();
       visibility.disconnect();

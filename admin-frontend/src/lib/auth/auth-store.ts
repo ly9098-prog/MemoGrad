@@ -26,6 +26,7 @@ import type {
 export type AuthAccessMode = "admin" | "user" | null;
 let authRevision = 0;
 let bootstrapFlight: { revision: number; promise: Promise<void> } | null = null;
+let completedBootstrapRevision: number | null = null;
 
 type AuthState = {
   accessToken: string | null;
@@ -153,13 +154,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
   async bootstrap() {
-    if (get().isAuthenticated) {
+    if (get().isAuthenticated || completedBootstrapRevision === authRevision) {
       set({ isBootstrapping: false });
       return;
     }
     const revision = authRevision;
     if (bootstrapFlight?.revision === revision) return bootstrapFlight.promise;
     const isCurrent = () => authRevision === revision;
+    const finishAnonymous = (completed = true) => {
+      if (!isCurrent()) return;
+      get().clear();
+      if (completed) completedBootstrapRevision = authRevision;
+    };
+    set({ isBootstrapping: true });
     const promise = (async () => {
       const hostMode = typeof window === "undefined" ? null : resolveAuthHostMode(
         window.location.origin,
@@ -220,18 +227,26 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (hostMode !== "user") {
         setApiAuthMode("admin");
         try {
-          const refresh = await apiRequest<LoginResponse>("/auth/refresh", {
+          const refresh = await apiRequest<LoginResponse | null>("/auth/refresh", {
             method: "POST",
             scope: "admin",
             skipRefresh: true,
+            headers: { "X-Session-Intent": token && storedMode === "admin" ? "renew" : "restore" },
           });
           if (!isCurrent()) return;
-          get().acceptLogin(refresh);
-          return;
-        } catch {
-          if (!isCurrent()) return;
+          if (refresh) {
+            get().acceptLogin(refresh);
+            return;
+          }
           if (hostMode === "admin") {
-            get().clear();
+            finishAnonymous();
+            return;
+          }
+        } catch (error) {
+          if (!isCurrent()) return;
+          const rejected = error instanceof ApiError && (error.status === 401 || error.status === 403);
+          if (hostMode === "admin" || !rejected) {
+            finishAnonymous(rejected);
             return;
           }
         }
@@ -239,15 +254,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       setApiAuthMode("user");
       try {
-        const refresh = await apiRequest<LearnerAuthResponse>("/auth/web/refresh", {
+        const refresh = await apiRequest<LearnerAuthResponse | null>("/auth/web/refresh", {
           method: "POST",
           scope: "user",
           skipRefresh: true,
+          headers: { "X-Session-Intent": token && storedMode === "user" ? "renew" : "restore" },
         });
         if (!isCurrent()) return;
-        get().acceptLearnerLogin(refresh);
-      } catch {
-        if (isCurrent()) get().clear();
+        if (refresh) get().acceptLearnerLogin(refresh);
+        else finishAnonymous();
+      } catch (error) {
+        finishAnonymous(error instanceof ApiError && (error.status === 401 || error.status === 403));
       }
     })();
     const flight = { revision, promise };

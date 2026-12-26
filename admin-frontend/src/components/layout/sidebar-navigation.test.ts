@@ -3,7 +3,18 @@ import { isValidElement, type ReactElement } from "react";
 import { Sidebar } from "./sidebar";
 
 type Element = ReactElement<Record<string, unknown>>;
-type AuthState = { user: { username: string }; role: { name: string; display_name?: string }; permissions: string[] };
+type AuthState = {
+  user: { username: string; display_name?: string | null } | null;
+  learnerUser?: {
+    id?: number;
+    nickname?: string | null;
+    email?: string | null;
+    avatar_url?: string | null;
+  } | null;
+  accessMode?: "user" | "admin" | null;
+  role: { name: string; display_name?: string } | null;
+  permissions: string[];
+};
 
 const h = vi.hoisted(() => ({
   states: [] as unknown[],
@@ -483,6 +494,33 @@ describe("sidebar disclosure continuity", () => {
       if (element.type === "button" && element.props["aria-label"] === "登出") logoutInAccount = true;
     });
     expect(logoutInAccount).toBe(true);
+  });
+
+  it("uses the learner avatar image in the sidebar account area", () => {
+    h.auth = {
+      user: null,
+      learnerUser: {
+        id: 7,
+        nickname: "学习者",
+        email: "learner@example.com",
+        avatar_url: "https://cdn.example.com/avatar.png",
+      },
+      accessMode: "user",
+      role: null,
+      permissions: [],
+    };
+    const avatarSources = (tree: Element) => {
+      const sources: string[] = [];
+      walk(tree, (element) => {
+        if (typeof element.props.src === "string") sources.push(element.props.src);
+      });
+      return sources;
+    };
+
+    expect(avatarSources(renderSidebar())).toContain("https://cdn.example.com/avatar.png");
+
+    h.auth.learnerUser!.avatar_url = null;
+    expect(avatarSources(renderSidebar())).toContain("/images/default-user-avatar.png");
   });
 
   it("opens personal information from the account area and closes mobile navigation", () => {

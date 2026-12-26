@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { resolveShellReturnLink } from "./shell-return-link";
+import { isAccountTabNavigation, resolveShellReturnLink } from "./shell-return-link";
 
 describe("shell return link", () => {
+  it("preserves the external return target only for account tab navigation", () => {
+    expect(isAccountTabNavigation("/account", "/account/settings")).toBe(true);
+    expect(isAccountTabNavigation("/account/settings", "/account")).toBe(true);
+    expect(isAccountTabNavigation("/dashboard", "/account")).toBe(false);
+    expect(isAccountTabNavigation("/account", "/questions")).toBe(false);
+    expect(isAccountTabNavigation("/account/login", "/account")).toBe(false);
+  });
   it("returns to the actual internal route and names the dashboard only when it was the source", () => {
     expect(resolveShellReturnLink("/dashboard", "/mistakes")).toEqual({ href: "/dashboard", label: "返回首页" });
     expect(resolveShellReturnLink("/practice", "/mistakes")).toEqual({ href: "/practice", label: "返回练习" });

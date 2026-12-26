@@ -83,6 +83,74 @@ function mockSuccessfulRotation() {
 }
 
 describe("auth store — API token synchronization", () => {
+  it.each(["https://admin.example.com", "https://example.com"])("settles anonymous restoration once per session lifecycle on %s", async (origin) => {
+    vi.stubEnv("NEXT_PUBLIC_ADMIN_WEB_BASE_URL", "https://admin.example.com");
+    vi.stubEnv("NEXT_PUBLIC_USER_WEB_BASE_URL", "https://example.com");
+    vi.stubGlobal("window", { location: { origin } });
+    useAuthStore.getState().clear();
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+    await Promise.all([useAuthStore.getState().bootstrap(), useAuthStore.getState().bootstrap()]);
+    await useAuthStore.getState().bootstrap();
+    expect(fetch).toHaveBeenCalledOnce();
+    const init = fetch.mock.calls[0][1]!;
+    expect(init.credentials).toBe("include");
+    expect(new Headers(init.headers).get("X-Session-Intent")).toBe("restore");
+    expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: false, isBootstrapping: false, accessToken: null });
+    // A new explicit lifecycle may restore a cookie established elsewhere.
+    useAuthStore.getState().clear();
+    await useAuthStore.getState().bootstrap();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not repeat anonymous probes against a server still returning 401", async () => {
+    vi.stubEnv("NEXT_PUBLIC_USER_WEB_BASE_URL", "https://example.com");
+    vi.stubGlobal("window", { location: { origin: "https://example.com" } });
+    useAuthStore.getState().clear();
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({}, { status: 401 }));
+    await useAuthStore.getState().bootstrap();
+    await useAuthStore.getState().bootstrap();
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it.each(["https://admin.example.com", "https://example.com"])("allows a later restore after temporary infrastructure failure on %s", async (origin) => {
+    vi.stubEnv("NEXT_PUBLIC_ADMIN_WEB_BASE_URL", "https://admin.example.com");
+    vi.stubEnv("NEXT_PUBLIC_USER_WEB_BASE_URL", "https://example.com");
+    vi.stubGlobal("window", { location: { origin } });
+    useAuthStore.getState().clear();
+    const session = origin.includes("admin") ? adminSession(1) : learnerSession();
+    const fetch = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({}, { status: 503 }))
+      .mockResolvedValueOnce(Response.json(session));
+    await useAuthStore.getState().bootstrap();
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    await useAuthStore.getState().bootstrap();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
+  it("distinguishes renewal of a stored learner token from anonymous restoration", async () => {
+    vi.stubEnv("NEXT_PUBLIC_USER_WEB_BASE_URL", "https://example.com");
+    vi.stubGlobal("window", { location: { origin: "https://example.com" } });
+    useAuthStore.getState().acceptLearnerLogin(learnerSession());
+    useAuthStore.setState({ isAuthenticated: false, isBootstrapping: true });
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({}, { status: 401 }));
+    await useAuthStore.getState().bootstrap();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(new Headers(fetch.mock.calls[1][1]?.headers).get("X-Session-Intent")).toBe("renew");
+  });
+
+  it("does not let a late anonymous restore clear a new login", async () => {
+    useAuthStore.getState().clear();
+    let finish!: (response: Response) => void;
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>(resolve => { finish = resolve; }));
+    const pending = useAuthStore.getState().bootstrap();
+    useAuthStore.getState().acceptLearnerLogin(learnerSession());
+    finish(new Response(null, { status: 204 }));
+    await pending;
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    expect(useAuthStore.getState().learnerUser?.id).toBe(7);
+  });
+
   it.each([
     ["https://admin.example.com", "admin", "/api/admin/v1/auth/refresh"],
     ["https://example.com", "user", "/api/v1/auth/web/refresh"],

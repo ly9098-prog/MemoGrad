@@ -98,7 +98,7 @@ export function ActivitySkyline({
       {Boolean(data?.length) && <div className={styles.activityTopline}>
         <div className={styles.activityTotal}>
           <span>{answers ? "累计答题" : "日均刷题"}</span>
-          <strong aria-label={formatted}>
+          <strong>
             <AnimatedDigits value={formatted} metricKey={`activity:${metric}`} />
           </strong><span>{unit}</span>
         </div>
@@ -133,11 +133,17 @@ export function ActivitySkyline({
           </div>
           <div id="dashboard-activity-selection" className={styles.skylineReadout} aria-live="polite" aria-atomic="true">
             <span>{selected ? selected.date : "选择日期查看记录"}</span>
-            <strong>{selected ? selected.count == null ? "未返回数据" : `${selected.count.toLocaleString("zh-CN")} ${unit}` : "—"}</strong>
+            <strong>
+              {selected
+                ? selected.count == null
+                  ? "未返回数据"
+                  : <AnimatedDigits value={`${selected.count.toLocaleString("zh-CN")} ${unit}`} />
+                : "—"}
+            </strong>
           </div>
           <div className={styles.activityFoot}>
             <span>
-              <strong>{model.activeDays}</strong> 天有答题<span className={styles.activityDivider}>/</span>
+              <strong><AnimatedDigits value={model.activeDays} format={{ maximumFractionDigits: 0 }} /></strong> 天有答题<span className={styles.activityDivider}>/</span>
               {model.peakDate ? (
                 <button
                   type="button"
@@ -153,9 +159,9 @@ export function ActivitySkyline({
                     commitDate(model.peakDate);
                   }}
                 >
-                  单日最高 <strong>{model.peak.toLocaleString("zh-CN")}</strong> {unit} · {model.peakDate.slice(5)}
+                  单日最高 <strong><AnimatedDigits value={model.peak} format={{ maximumFractionDigits: 0 }} /></strong> {unit} · {model.peakDate.slice(5)}
                 </button>
-              ) : <>单日最高 <strong>{model.peak.toLocaleString("zh-CN")}</strong> {unit}</>}
+              ) : <>单日最高 <strong><AnimatedDigits value={model.peak} format={{ maximumFractionDigits: 0 }} /></strong> {unit}</>}
             </span>
             <div className={styles.heatLegend} aria-label="颜色由浅到深表示每日刷题活动由少到多"><span>少</span>{SKYLINE_PALETTE.map((color) => <i key={color} style={{ backgroundColor: color }} />)}<span>多</span></div>
           </div>

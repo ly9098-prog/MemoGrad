@@ -24,9 +24,17 @@ import httpx
 
 from app.ai.provider_error_signals import has_quota_error_marker
 from app.core.ai_runtime_guard import AIResourceRejectedError, ai_runtime_guard
+from app.core.ai_shared_admission import (
+    SharedAdmissionRejectedError,
+    acquire_shared_ai_lease,
+)
 from app.core.config import settings
 from app.core.log_context import get_trace_headers, log_event
-from app.services.safe_remote_fetch import RemoteResponse, request_remote_bytes
+from app.services.safe_remote_fetch import (
+    RemoteConnectionPoolTimeoutError,
+    RemoteResponse,
+    request_remote_bytes,
+)
 from app.utils.sentry_utils import capture_exception, set_tag, start_span
 
 _ai_logger = logging.getLogger("app.ai")
@@ -104,13 +112,29 @@ class ChatCompletionCancelled(asyncio.CancelledError):
 class AITransportTimeout(TimeoutError):
     """Timeout with enough state to decide whether it may have been billed."""
 
-    def __init__(self, *, dispatched: bool) -> None:
+    def __init__(self, *, dispatched: bool, local_overload: bool = False) -> None:
         self.dispatched = dispatched
+        self.local_overload = bool(local_overload) and not dispatched
         super().__init__(
             "OpenAI-compatible request timeout after dispatch"
             if dispatched
             else "OpenAI-compatible request budget exhausted before dispatch"
         )
+
+
+async def _join_shared_lease_close(shared_lease: Any) -> bool:
+    """Finish releasing a lease even if the caller is cancelled meanwhile."""
+    cleanup = asyncio.ensure_future(shared_lease.close())
+    cancelled = False
+    while not cleanup.done():
+        try:
+            await asyncio.shield(cleanup)
+        except asyncio.CancelledError:
+            if cleanup.cancelled():
+                raise
+            cancelled = True
+    cleanup.result()
+    return cancelled
 
 
 async def _request_remote_joined(
@@ -125,19 +149,36 @@ async def _request_remote_joined(
 
     dispatch_lock = threading.Lock()
     started = False
+    dispatched = False
     abandoned = False
+
+    def mark_dispatched() -> None:
+        nonlocal dispatched
+        with dispatch_lock:
+            dispatched = True
 
     def request() -> RemoteResponse:
         nonlocal started
         with dispatch_lock:
             remaining = deadline - time.monotonic()
             if abandoned or remaining <= 0:
-                raise AITransportTimeout(dispatched=False)
+                raise AITransportTimeout(dispatched=False, local_overload=True)
             started = True
         try:
-            return request_remote_bytes(url, timeout=remaining, **kwargs)
+            return request_remote_bytes(
+                url,
+                timeout=remaining,
+                on_dispatch=mark_dispatched,
+                **kwargs,
+            )
+        except RemoteConnectionPoolTimeoutError as exc:
+            raise AITransportTimeout(
+                dispatched=False, local_overload=True
+            ) from exc
         except TimeoutError as exc:
-            raise AITransportTimeout(dispatched=True) from exc
+            with dispatch_lock:
+                was_dispatched = dispatched
+            raise AITransportTimeout(dispatched=was_dispatched) from exc
 
     transport = asyncio.create_task(asyncio.to_thread(request))
     cancelled = False
@@ -153,7 +194,7 @@ async def _request_remote_joined(
                 if not started:
                     abandoned = True
                     transport.cancel()
-                    raise AITransportTimeout(dispatched=False)
+                    raise AITransportTimeout(dispatched=False, local_overload=True)
             if transport.done():
                 try:
                     return transport.result(), cancelled
@@ -696,7 +737,7 @@ class OpenAICompatibleClient:
         request_deadline = (
             min(time.monotonic() + request_timeout, float(deadline))
             if deadline is not None
-            else None
+            else time.monotonic() + request_timeout
         )
 
         endpoint_key = f"{effective_provider}:{base_url_host}"
@@ -764,12 +805,17 @@ class OpenAICompatibleClient:
 
             start = time.time()
             provider_outcome_recorded = False
+            circuit_probe_token: int | None = None
             compatibility_retries = 0
             attempted_profiles: set[_CompatibilityProfile] = set()
             cancellation_requested = False
             try:
                 url = build_chat_completions_url(effective_base_url)
                 sem = None
+                shared_lease = None
+                queue_deadline = min(
+                    request_deadline, time.monotonic() + settings.AI_QUEUE_WAIT_TIMEOUT_SEC
+                )
                 queue_wait_ms = 0.0
                 if not connection_probe:
                     if request_deadline is None:
@@ -787,11 +833,18 @@ class OpenAICompatibleClient:
                             ) from exc
                 try:
                     if not connection_probe:
-                        ai_runtime_guard.assert_circuit_available(endpoint_key)
-                    # Only explicit deadline callers include queueing and
-                    # executor wait. Preserve legacy post-slot timeout semantics.
-                    if request_deadline is None:
-                        request_deadline = time.monotonic() + request_timeout
+                        circuit_probe_token = (
+                            ai_runtime_guard.assert_circuit_available(endpoint_key)
+                        )
+                        try:
+                            shared_lease = await acquire_shared_ai_lease(
+                                effective_base_url, request_deadline, queue_deadline=queue_deadline
+                            )
+                        except SharedAdmissionRejectedError as exc:
+                            ai_runtime_guard.record_shared_rejection()
+                            raise AIResourceRejectedError(
+                                "ai_overloaded", retry_after_sec=1
+                            ) from exc
                     while True:
                         if profile in attempted_profiles:
                             raise RuntimeError(
@@ -816,8 +869,9 @@ class OpenAICompatibleClient:
                         ).encode("utf-8")
                         remaining_timeout = request_deadline - time.monotonic()
                         if remaining_timeout <= 0:
-                            raise TimeoutError(
-                                "OpenAI-compatible request budget exhausted"
+                            ai_runtime_guard.record_shared_rejection()
+                            raise AIResourceRejectedError(
+                                "ai_overloaded", retry_after_sec=1
                             )
                         request_kwargs = {
                             "method": "POST",
@@ -825,6 +879,7 @@ class OpenAICompatibleClient:
                             "max_bytes": 10 * 1024 * 1024,
                             "allow_http": settings.AI_ALLOW_HTTP_BASE_URLS,
                             "follow_redirects": False,
+                            "reuse_connections": settings.AI_HTTP_POOL_ENABLED,
                             "headers": {
                                 **get_trace_headers(),
                                 "Authorization": f"Bearer {effective_key}",
@@ -834,56 +889,33 @@ class OpenAICompatibleClient:
                         }
                         admin_quota_reserved = False
                         admin_quota_month: str | None = None
-                        if deadline is not None:
-                            admin_quota_month = await _reserve_admin_quota_call(
-                                admin_quota_scope, admin_quota_admin_id
+                        admin_quota_month = await _reserve_admin_quota_call(
+                            admin_quota_scope, admin_quota_admin_id
+                        )
+                        admin_quota_reserved = True
+                        try:
+                            remote, cancelled = await _request_remote_joined(
+                                url, deadline=request_deadline, **request_kwargs,
                             )
-                            admin_quota_reserved = True
-                            try:
-                                remote, cancelled = await _request_remote_joined(
-                                    url,
-                                    deadline=request_deadline,
-                                    **request_kwargs,
+                        except AITransportTimeout as exc:
+                            if admin_quota_reserved and not exc.dispatched:
+                                await _release_admin_quota_call(
+                                    admin_quota_scope, admin_quota_admin_id,
+                                    year_month=admin_quota_month,
                                 )
-                            except AITransportTimeout as exc:
-                                if admin_quota_reserved and not exc.dispatched:
-                                    await _release_admin_quota_call(
-                                        admin_quota_scope,
-                                        admin_quota_admin_id,
-                                        year_month=admin_quota_month,
-                                    )
-                                raise
-                            except asyncio.CancelledError as exc:
-                                if admin_quota_reserved and not isinstance(
-                                    exc, ChatCompletionCancelled
-                                ):
-                                    await _release_admin_quota_call(
-                                        admin_quota_scope,
-                                        admin_quota_admin_id,
-                                        year_month=admin_quota_month,
-                                    )
-                                raise
-                        else:
-                            # Existing callers retain immediate cancellation;
-                            # joining is opt-in for the teacher billing boundary.
-                            admin_quota_month = await _reserve_admin_quota_call(
-                                admin_quota_scope, admin_quota_admin_id
-                            )
-                            admin_quota_reserved = True
-                            try:
-                                remote = await asyncio.to_thread(
-                                    request_remote_bytes,
-                                    url,
-                                    timeout=max(0.05, remaining_timeout),
-                                    **request_kwargs,
+                            if exc.local_overload:
+                                ai_runtime_guard.record_shared_rejection()
+                                raise AIResourceRejectedError(
+                                    "ai_overloaded", retry_after_sec=1
+                                ) from exc
+                            raise
+                        except asyncio.CancelledError as exc:
+                            if admin_quota_reserved and not isinstance(exc, ChatCompletionCancelled):
+                                await _release_admin_quota_call(
+                                    admin_quota_scope, admin_quota_admin_id,
+                                    year_month=admin_quota_month,
                                 )
-                            except asyncio.CancelledError:
-                                # ``to_thread`` may already have dispatched the
-                                # provider call. Without a reliable dispatch
-                                # marker, retain the attempt rather than refund
-                                # a request that may be billed.
-                                raise
-                            cancelled = False
+                            raise
                         cancellation_requested = cancellation_requested or cancelled
                         response_text = remote.data.decode("utf-8", errors="replace")
 
@@ -961,8 +993,17 @@ class OpenAICompatibleClient:
                             ),
                         )
                 finally:
-                    if sem is not None:
-                        ai_runtime_guard.release_slot(sem)
+                    try:
+                        if shared_lease is not None:
+                            if await _join_shared_lease_close(shared_lease):
+                                cancellation_requested = True
+                    finally:
+                        if sem is not None:
+                            ai_runtime_guard.release_slot(sem)
+                        if not connection_probe and not provider_outcome_recorded:
+                            ai_runtime_guard.release_circuit_probe(
+                                endpoint_key, circuit_probe_token
+                            )
 
                 elapsed = int((time.time() - start) * 1000)
                 data = json.loads(response_text)
@@ -1073,6 +1114,9 @@ class OpenAICompatibleClient:
         if self._client:
             await self._client.aclose()
         await ai_runtime_guard.close()
+        from app.services.safe_http_pool import safe_http_pool
+
+        safe_http_pool.close()
 
 
 # Canonical singleton used by new code.

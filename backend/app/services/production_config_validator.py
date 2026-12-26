@@ -458,6 +458,10 @@ def _check_ai_runtime_guard(errors: list[str]) -> None:
     """Reject unsafe or effectively-disabled AI resource governance settings."""
     if not 1 <= settings.AI_MAX_CONCURRENCY <= 32:
         errors.append("AI_MAX_CONCURRENCY 必须在 1~32 之间")
+    if settings.AI_INTERACTIVE_RESERVED_SLOTS >= settings.AI_GLOBAL_MAX_CONCURRENCY:
+        errors.append("AI_INTERACTIVE_RESERVED_SLOTS 必须小于 AI_GLOBAL_MAX_CONCURRENCY")
+    if settings.AI_PROXY_READ_TIMEOUT_SEC <= max(settings.AI_TIMEOUT, settings.AI_ERROR_ANALYSIS_TIMEOUT_SEC):
+        errors.append("AI_PROXY_READ_TIMEOUT_SEC 必须大于 AI_TIMEOUT 和 AI_ERROR_ANALYSIS_TIMEOUT_SEC")
     if not 0.05 <= float(settings.AI_QUEUE_WAIT_TIMEOUT_SEC) <= 30:
         errors.append("AI_QUEUE_WAIT_TIMEOUT_SEC 必须在 0.05~30 秒之间")
     if settings.AI_USER_RPM_LIMIT <= 0:
@@ -638,19 +642,14 @@ def _check_staging_production(errors: list[str]) -> None:
 
 def _check_db_pool_budget(errors: list[str]) -> None:
     """Verify DB pool size * Gunicorn workers does not exceed MAX_CONNECTIONS."""
-    workers = settings.GUNICORN_WORKERS or 1
-    web_per_worker = settings.DB_POOL_SIZE_WEB + settings.DB_MAX_OVERFLOW_WEB
-    web_total = web_per_worker * workers
-    worker_total = settings.DB_POOL_SIZE_WORKER + settings.DB_MAX_OVERFLOW_WORKER
-    scheduler_total = (
-        settings.DB_POOL_SIZE_SCHEDULER + settings.DB_MAX_OVERFLOW_SCHEDULER
-    )
-    worst_case = web_total + worker_total + scheduler_total
+    from app.core.database_policy import database_connection_budget
+
+    worst_case = database_connection_budget(settings)
     max_connections = settings.MAX_CONNECTIONS
     if worst_case > max_connections:
         errors.append(
             f"DB 连接预算超限: 预估最大 {worst_case} 连接 "
-            f"(web={web_total} worker={worker_total} scheduler={scheduler_total}), "
+            f"(含实例数、Gunicorn 进程数和维护预留 {settings.DB_CONNECTION_RESERVE}), "
             f"但 MAX_CONNECTIONS={max_connections}"
         )
 

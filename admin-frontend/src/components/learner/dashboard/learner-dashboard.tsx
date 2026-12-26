@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BookOpen, CalendarDays, RotateCcw } from "lucide-react";
 import { useAuthStore } from "@/lib/auth/auth-store";
@@ -23,6 +23,7 @@ import {
   ratioPercent,
 } from "@/lib/learner/dashboard";
 import { chinaDateString, formatChinaClock } from "@/lib/time";
+import { AnimatedNumber, NumberFlowMotionScope } from "@/components/ui/animated-number";
 import { LearnerLinkButton } from "../ui/learner-ui";
 import { NotificationEntry } from "../notifications/notification-entry";
 import { DashboardTrend } from "./dashboard-trend";
@@ -127,6 +128,7 @@ export function LearnerDashboard() {
     .filter((query) => query.isError);
 
   return (
+    <NumberFlowMotionScope enabled={false}>
     <div className={styles.dashboard}>
       <div className={styles.topline}>
         <time dateTime={today} className={styles.date}>
@@ -163,7 +165,11 @@ export function LearnerDashboard() {
             )}
           </div>
         </div>
-        {!isNewLearner && <DashboardStats data={data} loading={dashboard.isLoading} />}
+        {!isNewLearner && (
+          <NumberFlowMotionScope enabled>
+            <DashboardStats data={data} loading={dashboard.isLoading} />
+          </NumberFlowMotionScope>
+        )}
       </header>
 
       {failed.length > 0 && (
@@ -217,6 +223,7 @@ export function LearnerDashboard() {
         </>
       )}
     </div>
+    </NumberFlowMotionScope>
   );
 }
 
@@ -224,24 +231,35 @@ function DashboardStats({ data, loading }: { data?: DashboardV2Response; loading
   const overview = data?.overview;
   const growth = data?.growth;
   const progress = Math.min(100, Math.max(0, growth?.level_progress_pct ?? 0));
-  const items = [
+  const items: Array<{
+    label: string;
+    value: number | null;
+    unit?: string;
+    suffix?: string;
+    format: { maximumFractionDigits: number };
+    hint?: ReactNode;
+  }> = [
     {
       label: "今日做题",
-      value: formatCount(overview?.today_questions ?? 0),
+      value: overview?.today_questions ?? null,
       unit: "题",
+      format: { maximumFractionDigits: 0 },
       hint: overview?.today_questions
         ? `正确率 ${formatPercent(ratioPercent(overview.today_accuracy))} · ${formatDurationLabel(overview.today_duration_sec)}`
         : "今天还没有练习",
     },
     {
       label: "累计正确率",
-      value: overview?.total_questions ? formatPercent(ratioPercent(overview.accuracy)) : "—",
+      value: overview ? (overview.total_questions ? ratioPercent(overview.accuracy) : null) : null,
+      suffix: "%",
+      format: { maximumFractionDigits: 1 },
       hint: `累计完成 ${formatCount(overview?.total_questions ?? 0)} 题`,
     },
     {
       label: "连续学习",
-      value: formatCount(overview?.consecutive_days ?? 0),
+      value: overview?.consecutive_days ?? null,
       unit: "天",
+      format: { maximumFractionDigits: 0 },
       hint: growth ? (
         <span className="flex flex-wrap items-center gap-1.5">
           {growth.level_title || `等级 ${growth.level}`}
@@ -254,8 +272,9 @@ function DashboardStats({ data, loading }: { data?: DashboardV2Response; loading
     },
     {
       label: "待复习",
-      value: formatCount(overview?.due_review_count ?? 0),
+      value: overview?.due_review_count ?? null,
       unit: "题",
+      format: { maximumFractionDigits: 0 },
       hint: overview?.wrong_question_count
         ? `错题 ${formatCount(overview.wrong_question_count)} · 掌握率 ${formatPercent(ratioPercent(overview.mastery_rate))}`
         : "暂无错题",
@@ -264,12 +283,14 @@ function DashboardStats({ data, loading }: { data?: DashboardV2Response; loading
 
   return (
     <dl className={styles.stats} aria-label="学习概览" aria-busy={loading}>
-      {items.map(({ label, value, unit, hint }) => (
+      {items.map(({ label, value, unit, suffix, format, hint }) => (
         <div key={label}>
           <dt>{label}</dt>
           <dd className={styles.statValue}>
-            {overview ? value : "—"}
-            {overview && unit && <span>{unit}</span>}
+            {value === null
+              ? "—"
+              : <AnimatedNumber value={value} suffix={suffix} format={format} fallback="—" />}
+            {value !== null && unit && <span>{unit}</span>}
           </dd>
           <dd className={styles.statHint}>
             {overview && hint}

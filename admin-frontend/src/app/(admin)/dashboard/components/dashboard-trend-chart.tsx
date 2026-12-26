@@ -6,6 +6,7 @@ import type { DashboardDailyPoint } from "@/lib/api/types";
 import { springPressHandlers } from "@/components/motion/spring-press";
 import { ChartLine } from "@/components/charts/chart-line";
 import { numberValue } from "@/lib/dashboard-utils";
+import { AnimatedDigits } from "./animated-digits";
 import styles from "../dashboard-workspace.module.css";
 
 type Period = "7d" | "30d";
@@ -86,11 +87,17 @@ export function DashboardTrendChart({
           <div className={styles.trendSummary} data-view={view}>
             <span>
               {users ? "日均刷题人数" : "累计答题量"}
-              <strong>{users ? (total("practice_users") / rows.length).toFixed(1) : numberValue(answers)}</strong>
+              <strong>
+                <AnimatedDigits value={users ? (total("practice_users") / rows.length).toFixed(1) : numberValue(answers)} />
+              </strong>
             </span>
             <span>
               {users ? "累计新增用户" : "整体正确率"}
-              <strong>{users ? numberValue(total("users_new")) : answers ? percent(total("practice_correct") / answers * 100) : "--"}</strong>
+              <strong>
+                <AnimatedDigits
+                  value={users ? numberValue(total("users_new")) : answers ? percent(total("practice_correct") / answers * 100) : "--"}
+                />
+              </strong>
             </span>
           </div>
           <ChartLine
@@ -118,7 +125,13 @@ export function DashboardTrendChart({
           <div className={styles.chartCaption}>
             <span>{users ? "刷题人数按日去重" : "正确率按答对题数占比计算"}</span>
             {peak && peak[peakKey] > 0 && (
-              <span>单日最高 <strong>{numberValue(peak[peakKey])} {users ? "人" : "题"}</strong> · {peak.date.slice(5)}</span>
+              <span>
+                单日最高{" "}
+                <strong>
+                  <AnimatedDigits value={numberValue(peak[peakKey])} /> {users ? "人" : "题"}
+                </strong>{" "}
+                · {peak.date.slice(5)}
+              </span>
             )}
           </div>
           {error && <p className={styles.inlineWarning}>更新失败，当前显示上次读取的趋势</p>}

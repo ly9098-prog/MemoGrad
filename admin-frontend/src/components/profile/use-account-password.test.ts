@@ -16,7 +16,7 @@ function PasswordFixture(hasPassword = false) {
 }
 beforeEach(() => {
   vi.clearAllMocks(); harness.request.mockResolvedValue({ reauthentication_required: true });
-  harness.states = [true, "学习者_2026", "Abcdefghijk1", "Abcdefghijk1"];
+  harness.states = [true, "学习者_2026", "Abcdefghijk1"];
 });
 
 describe("account password lifecycle submission", () => {
@@ -37,7 +37,7 @@ describe("account password lifecycle submission", () => {
     expect(f.reauthenticate).not.toHaveBeenCalled();
   });
   it("validates the draft before requesting a captcha", async () => {
-    harness.states = [true, "ab", "Abcdefghijk1", "Abcdefghijk1"];
+    harness.states = [true, "ab", "Abcdefghijk1"];
     const f = PasswordFixture();
     await f.hook.submitPassword({ preventDefault: vi.fn() } as never);
     expect(f.approval).not.toHaveBeenCalled();

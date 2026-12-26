@@ -50,7 +50,7 @@
 .verified[data-verified="true"], .page [data-tone="success"] { color: #276347; }
 .page [data-tone="danger"] { color: var(--destructive); }
 .verified svg { width: 15px; height: 15px; flex: none; }
-.contentColumn { min-width: 0; }
+.contentColumn { min-width: 0; container: profile-content / inline-size; }
 .profileBody, .emailPane { min-width: 0; }
 .panelStack { display: grid; min-width: 0; align-items: start; overflow-anchor: none; }
 .panel {
@@ -90,6 +90,19 @@
 .inlineStatus { color: var(--muted-foreground); font-size: 12px; white-space: nowrap; }
 .profileForm { display: grid; gap: 20px; }
 .formGrid { display: grid; gap: 20px; max-width: 560px; }
+.detailsEditor {
+  display: grid;
+  grid-template-columns: minmax(148px, 180px) minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+}
+.detailsEditor .profileForm { min-width: 0; }
+@container profile-content (max-width: 720px) {
+  .detailsEditor { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .detailsEditor .formField { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .detailsEditor .formField small { grid-column: 1; }
+  .detailsEditor .profileForm > .formActions { padding-left: 0; }
+}
 .formField { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 6px 24px; min-width: 0; color: var(--muted-foreground); font-size: 13px; }
 .formField small { grid-column: 2; font-size: 12px; line-height: 1.6; }
 .lockedField { position: relative; min-width: 0; }
@@ -117,6 +130,23 @@
 .feedbackSuccess { background: var(--success-light); color: var(--success); }
 .securityGrid { display: grid; gap: 28px; min-width: 0; }
 .securityPane { min-width: 0; }
+.securityNote { margin: 0 0 16px; color: var(--muted-foreground); font-size: 12px; line-height: 1.7; }
+.securityFeedback { display: flex; align-items: start; gap: 8px; max-width: 480px; margin: 0 0 16px; color: var(--success); font-size: 13px; line-height: 1.7; }
+.securityFeedback svg { flex: none; margin-top: 3px; }
+.securityFeedback[data-error="true"] { color: var(--destructive); }
+.securityEditor { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--profile-line); }
+.securityContent .paneDescription { margin-bottom: 6px; overflow-wrap: anywhere; color: var(--foreground); font-size: 14px; }
+.securityContent .securityForm { max-width: 480px; margin-top: 16px; gap: 20px; }
+.securityPane, .credentialSummary { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; align-items: start; }
+.securityPane > .securityPaneHeader, .securityPane > .paneDescription, .securityPane > .securityNote, .credentialSummary > .securityPaneHeader, .credentialSummary > .securityNote { grid-column: 1; }
+.securityPane > button, .credentialActions { grid-column: 2; grid-row: 1 / 4; align-self: center; }
+.securityPane > .securityEditor { grid-column: 1 / -1; }
+.securityContent .securityPaneHeader :global([data-slot="status-badge"]), .credentialSummary .securityPaneHeader :global([data-slot="status-badge"]) { margin-left: 4px; }
+.credentialActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+@media (max-width: 640px) {
+  .securityPane, .credentialSummary { grid-template-columns: minmax(0, 1fr); }
+  .securityPane > button, .credentialActions { grid-column: 1; grid-row: auto; justify-self: start; }
+}
 .passwordPane { border-top: 1px solid var(--profile-line); padding-top: 24px; }
 .securityPaneHeader { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .securityPaneHeader h3 { margin: 0; font-size: 14px; font-weight: 500; }
@@ -178,6 +208,7 @@
   .profileNav { gap: 20px; padding-inline: 16px; }
   .profileSection, .settingsSection { padding: 24px 16px; scroll-margin-top: 72px; }
   .formField { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .detailsEditor { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .formField small { grid-column: 1; }
   .profileForm > .formActions { padding-left: 0; }
   .infoRow { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; font-size: 13px; }

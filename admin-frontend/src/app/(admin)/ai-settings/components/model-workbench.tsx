@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CSS } from "@dnd-kit/utilities";
 import Image from "next/image";
 import {
   Bot,
@@ -37,6 +38,7 @@ import type {
 } from "@/lib/api/types";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { SortableList, useSortableItem } from "@/components/ui/sortable";
 import { getAiModelIcon, getAiProviderIcon } from "@/lib/ai-model-icons";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { moveModelCatalogItem, sortModelCatalog } from "./model-catalog-order";
@@ -216,6 +218,105 @@ function showToast(message: string, tone: "success" | "error" = "success") {
   window.setTimeout(() => element.remove(), 2500);
 }
 
+function SortableModelRow({
+  model,
+  index,
+  filteredModels,
+  selectedId,
+  onSelect,
+  onMove,
+}: {
+  model: AdminAiModelConfig;
+  index: number;
+  filteredModels: AdminAiModelConfig[];
+  selectedId: number | undefined;
+  onSelect: (modelId: number) => void;
+  onMove: (sourceId: number, targetId: number) => void;
+}) {
+  const first = filteredModels[index - 1]?.is_enabled !== model.is_enabled;
+  const last = filteredModels[index + 1]?.is_enabled !== model.is_enabled;
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+    itemClassName,
+  } = useSortableItem(model.id, first && last);
+  const kind = getModelKind(model);
+  const features = configuredFeatures(model);
+  const isSelected = selectedId === model.id;
+
+  return (
+    <li
+      ref={setNodeRef}
+      data-model-id={model.id}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition: transition ?? undefined,
+        zIndex: isDragging ? 2 : undefined,
+      }}
+      className={cn(
+        styles.modelRow,
+        itemClassName,
+        isSelected && styles.modelRowSelected,
+        !model.is_enabled && styles.modelRowDisabled,
+        isDragging && styles.modelRowDragging,
+      )}
+    >
+      <ModelSortControl
+        modelId={model.id}
+        name={model.display_name}
+        first={first}
+        last={last}
+        onMove={(direction) => {
+          const target = filteredModels[index + direction];
+          if (target?.is_enabled === model.is_enabled) onMove(model.id, target.id);
+        }}
+        dragHandleRef={(element) => setActivatorNodeRef(element)}
+        dragAttributes={attributes}
+        dragListeners={listeners}
+      />
+      <button
+        type="button"
+        aria-pressed={isSelected}
+        onClick={() => onSelect(model.id)}
+        className={styles.modelSelect}
+      >
+        <span className={styles.modelIcon}>
+          <ProviderGlyph
+            provider={model.provider}
+            modelName={model.name}
+            kind={kind}
+            className="h-[18px] w-[18px]"
+          />
+        </span>
+        <span className={styles.modelInfo}>
+          <span className={styles.modelName}>
+            {model.display_name}
+            {model.is_default ? <em>默认</em> : null}
+          </span>
+          <span className={styles.modelId}>{model.name}</span>
+          <span className={styles.modelFeatures}>
+            {features.length > 0
+              ? features.slice(0, 3).map(featureLabel).join(" · ")
+              : kindLabel(kind)}
+          </span>
+        </span>
+        <span className={styles.modelStatus}>
+          <span className={styles.statusLine}>
+            <i data-on={model.is_enabled} />
+            {model.is_enabled ? "已启用" : "已停用"}
+          </span>
+          <span className={styles.modelKind}>{kindLabel(kind)}</span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
 export function ModelWorkbench() {
   const queryClient = useQueryClient();
   const userId = useAuthStore((state) => {
@@ -230,8 +331,6 @@ export function ModelWorkbench() {
   const [deleteTarget, setDeleteTarget] = useState<AdminAiModelConfig | null>(null);
   const [editorDirty, setEditorDirty] = useState(false);
   const [pendingSelectId, setPendingSelectId] = useState<number | null>(null);
-  const [draggedId, setDraggedId] = useState<number | null>(null);
-  const [dropTargetId, setDropTargetId] = useState<number | null>(null);
   const [orderMessage, setOrderMessage] = useState("");
 
   const handleDirtyChange = useCallback((dirty: boolean, modelId: number) => {
@@ -346,11 +445,6 @@ export function ModelWorkbench() {
     setSelectedId(modelId);
   };
 
-  const endDrag = () => {
-    setDraggedId(null);
-    setDropTargetId(null);
-  };
-
   const moveModel = (sourceId: number, targetId: number) => {
     const reordered = moveModelCatalogItem(
       modelList,
@@ -447,123 +541,45 @@ export function ModelWorkbench() {
             })}
           </div>
 
-          <ul className={styles.modelList} aria-label="模型列表">
-            {modelsQuery.isLoading ? (
-              Array.from({ length: 4 }).map((_, index) => (
-                <li key={index} className={styles.skeletonRow}>
-                  <span />
-                  <div>
-                    <i />
-                    <b />
-                  </div>
-                </li>
-              ))
-            ) : filteredModels.length > 0 ? (
-              filteredModels.map((model, index) => {
-                const kind = getModelKind(model);
-                const features = configuredFeatures(model);
-                const isSelected = selectedModel?.id === model.id;
-                const canDrop = draggedId !== null
-                  && draggedId !== model.id
-                  && filteredModels.find((item) => item.id === draggedId)?.is_enabled === model.is_enabled;
-
-                return (
-                  <li
-                    key={model.id}
-                    data-model-id={model.id}
-                    data-drop={dropTargetId === model.id && canDrop
-                      ? (filteredModels.findIndex((item) => item.id === draggedId) < index ? "after" : "before")
-                      : undefined}
-                    className={cn(
-                      styles.modelRow,
-                      isSelected && styles.modelRowSelected,
-                      !model.is_enabled && styles.modelRowDisabled,
-                      draggedId === model.id && styles.modelRowDragging,
-                    )}
-                    onDragOver={(event) => {
-                      if (!canDrop) return;
-                      event.preventDefault();
-                      event.dataTransfer.dropEffect = "move";
-                      setDropTargetId(model.id);
-                    }}
-                    onDragLeave={(event) => {
-                      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                        setDropTargetId((current) => current === model.id ? null : current);
-                      }
-                    }}
-                    onDrop={(event) => {
-                      if (!canDrop || draggedId === null) return;
-                      event.preventDefault();
-                      moveModel(draggedId, model.id);
-                      endDrag();
-                    }}
-                  >
-                    <ModelSortControl
-                      modelId={model.id}
-                      name={model.display_name}
-                      first={filteredModels[index - 1]?.is_enabled !== model.is_enabled}
-                      last={filteredModels[index + 1]?.is_enabled !== model.is_enabled}
-                      onMove={(direction) => {
-                        const target = filteredModels[index + direction];
-                        if (target?.is_enabled === model.is_enabled) moveModel(model.id, target.id);
-                      }}
-                      onDragStart={(event) => {
-                        event.dataTransfer.effectAllowed = "move";
-                        event.dataTransfer.setData("text/plain", String(model.id));
-                        if (event.currentTarget.parentElement?.parentElement) {
-                          event.dataTransfer.setDragImage(event.currentTarget.parentElement.parentElement, 24, 24);
-                        }
-                        setDraggedId(model.id);
-                        setOrderMessage("");
-                      }}
-                      onDragEnd={endDrag}
-                    />
-                    <button
-                      type="button"
-                      aria-pressed={isSelected}
-                      onClick={() => selectModel(model.id)}
-                      className={styles.modelSelect}
-                    >
-                      <span className={styles.modelIcon}>
-                        <ProviderGlyph
-                          provider={model.provider}
-                          modelName={model.name}
-                          kind={kind}
-                          className="h-[18px] w-[18px]"
-                        />
-                      </span>
-                      <span className={styles.modelInfo}>
-                        <span className={styles.modelName}>
-                          {model.display_name}
-                          {model.is_default ? <em>默认</em> : null}
-                        </span>
-                        <span className={styles.modelId}>{model.name}</span>
-                        <span className={styles.modelFeatures}>
-                          {features.length > 0
-                            ? features.slice(0, 3).map(featureLabel).join(" · ")
-                            : kindLabel(kind)}
-                        </span>
-                      </span>
-                      <span className={styles.modelStatus}>
-                        <span className={styles.statusLine}>
-                          <i data-on={model.is_enabled} />
-                          {model.is_enabled ? "已启用" : "已停用"}
-                        </span>
-                        <span className={styles.modelKind}>{kindLabel(kind)}</span>
-                      </span>
-                    </button>
+          <SortableList
+            items={filteredModels.map((model) => model.id)}
+            onMove={moveModel}
+            onDragStart={() => setOrderMessage("")}
+            onDragCancel={() => setOrderMessage("")}
+          >
+            <ul className={styles.modelList} aria-label="模型列表">
+              {modelsQuery.isLoading ? (
+                Array.from({ length: 4 }).map((_, index) => (
+                  <li key={index} className={styles.skeletonRow}>
+                    <span />
+                    <div>
+                      <i />
+                      <b />
+                    </div>
                   </li>
-                );
-              })
-            ) : (
-              <li className={styles.catalogEmpty}>
-                <p>没有匹配的模型</p>
-                <button type="button" onClick={() => { setSearch(""); setFilter("all"); }}>
-                  清除筛选
-                </button>
-              </li>
-            )}
-          </ul>
+                ))
+              ) : filteredModels.length > 0 ? (
+                filteredModels.map((model, index) => (
+                  <SortableModelRow
+                    key={model.id}
+                    model={model}
+                    index={index}
+                    filteredModels={filteredModels}
+                    selectedId={selectedModel?.id}
+                    onSelect={selectModel}
+                    onMove={moveModel}
+                  />
+                ))
+              ) : (
+                <li className={styles.catalogEmpty}>
+                  <p>没有匹配的模型</p>
+                  <button type="button" onClick={() => { setSearch(""); setFilter("all"); }}>
+                    清除筛选
+                  </button>
+                </li>
+              )}
+            </ul>
+          </SortableList>
 
           <div className={styles.catalogFooter}>
             <span>{modelsQuery.isError ? "目录读取失败" : `共 ${filteredModels.length} 个结果`}</span>

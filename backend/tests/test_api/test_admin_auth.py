@@ -1,12 +1,14 @@
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock
 
+import jwt
 import pytest
 from fastapi import HTTPException
 from fastapi import Response as FastAPIResponse
 from fastapi.testclient import TestClient
 
 from app.api.v1 import admin_auth
+from app.core import admin_security
 from app.core.admin_security import (
     REFRESH_COOKIE_KEY,
     AdminPrincipal,
@@ -421,6 +423,51 @@ def test_admin_change_password_success(monkeypatch):
     change_password.assert_awaited_once()
 
 
+def test_change_password_invalid_current_credential_returns_400(monkeypatch):
+    async def override_current_admin():
+        return AdminPrincipal(_admin_user(), {"jti": "token-id", "exp": 4102444800})
+
+    change = AsyncMock(side_effect=ValueError("用户名或密码错误"))
+    monkeypatch.setattr(admin_auth, "change_admin_password", change)
+    app.dependency_overrides[get_db] = _override_db
+    app.dependency_overrides[get_current_admin_any_scope] = override_current_admin
+    try:
+        resp = client.post(
+            "/api/admin/v1/auth/change-password",
+            json={"old_password": "incorrect", "new_password": "new-credential"},
+        )
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(get_current_admin_any_scope, None)
+
+    assert resp.status_code == 400
+    assert resp.json()["error"]["code"] == "HTTP_400"
+    assert resp.json()["error"]["retryable"] is False
+    assert "set-cookie" not in resp.headers
+    change.assert_awaited_once()
+
+
+def test_change_password_expired_bearer_still_returns_401(monkeypatch):
+    payload = jwt.decode(create_admin_token(_admin_user()), options={"verify_signature": False})
+    payload.update(iat=0, exp=1)
+    expired_token = jwt.encode(payload, admin_security._admin_jwt_secret(), algorithm="HS256")
+    change = AsyncMock()
+    monkeypatch.setattr(admin_auth, "change_admin_password", change)
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        resp = client.post(
+            "/api/admin/v1/auth/change-password",
+            headers={"Authorization": f"Bearer {expired_token}"},
+            json={"old_password": "old-credential", "new_password": "new-credential"},
+        )
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+    assert resp.status_code == 401
+    assert "set-cookie" not in resp.headers
+    change.assert_not_awaited()
+
+
 # ── Cookie helper tests ──
 
 
@@ -562,7 +609,8 @@ def test_admin_login_sets_refresh_cookie(monkeypatch):
 # ── Refresh sets cookie ──
 
 
-def test_admin_refresh_returns_token(monkeypatch):
+@pytest.mark.parametrize("intent", [None, "restore"])
+def test_admin_refresh_returns_token(monkeypatch, intent):
     """Refresh endpoint reads cookie and returns new access token + re-sets cookie."""
     user = _admin_user()
     role = _role()
@@ -579,13 +627,17 @@ def test_admin_refresh_returns_token(monkeypatch):
         refresh_client.cookies.set(
             REFRESH_COOKIE_KEY, "valid-refresh-token", path="/api/admin/v1/auth"
         )
-        resp = refresh_client.post("/api/admin/v1/auth/refresh")
+        resp = refresh_client.post(
+            "/api/admin/v1/auth/refresh",
+            headers={"X-Session-Intent": intent} if intent else {},
+        )
     finally:
         app.dependency_overrides.pop(get_db, None)
 
     assert resp.status_code == 200
     data = resp.json()
     assert data["access_token"] == token
+    assert resp.headers["cache-control"] == "no-store"
     # Response should also set a refresh cookie
     cookie_header = resp.headers.get("set-cookie", "")
     assert REFRESH_COOKIE_KEY in cookie_header
@@ -604,7 +656,24 @@ def test_admin_refresh_missing_cookie_returns_401():
     assert resp.status_code == 401
 
 
-def test_admin_refresh_invalid_token_returns_401(monkeypatch):
+def test_admin_anonymous_restore_returns_empty_uncacheable_response(monkeypatch):
+    decode = MagicMock()
+    monkeypatch.setattr(admin_auth, "decode_admin_refresh_token", decode)
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        resp = TestClient(app).post(
+            "/api/admin/v1/auth/refresh", headers={"X-Session-Intent": "restore"},
+        )
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+    assert resp.status_code == 204
+    assert resp.content == b""
+    assert resp.headers["cache-control"] == "no-store"
+    decode.assert_not_called()
+
+
+@pytest.mark.parametrize("intent", [None, "restore"])
+def test_admin_refresh_invalid_token_returns_401(monkeypatch, intent):
     """Refresh with invalid/expired token returns 401."""
     monkeypatch.setattr(admin_auth, "decode_admin_refresh_token", MagicMock(side_effect=HTTPException(status_code=401, detail="Invalid or expired token")))
 
@@ -612,16 +681,89 @@ def test_admin_refresh_invalid_token_returns_401(monkeypatch):
     try:
         refresh_client = TestClient(app)
         refresh_client.cookies.set(
-            REFRESH_COOKIE_KEY, "garbage-token", path="/api/admin/v1/auth"
+            REFRESH_COOKIE_KEY, "garbage-token", domain="testserver.local", path="/api/admin/v1/auth"
         )
-        resp = refresh_client.post("/api/admin/v1/auth/refresh")
+        resp = refresh_client.post(
+            "/api/admin/v1/auth/refresh",
+            headers={"X-Session-Intent": intent} if intent else {},
+        )
     finally:
         app.dependency_overrides.pop(get_db, None)
 
     assert resp.status_code == 401
+    assert resp.headers["cache-control"] == "no-store"
+    assert "set-cookie" not in resp.headers
+    assert refresh_client.cookies.get(REFRESH_COOKIE_KEY) == "garbage-token"
+
+
+@pytest.mark.parametrize("failure_stage", ["decode", "consume"])
+def test_admin_late_refresh_failure_preserves_new_cookie(monkeypatch, failure_stage):
+    user = _admin_user()
+    payload = {"sub": "1", "type": "admin_refresh"}
+    rejected = HTTPException(status_code=401, detail="Invalid or expired token")
+    decode = MagicMock(return_value=payload)
+    consume = AsyncMock(return_value=user)
+    if failure_stage == "decode":
+        decode.side_effect = [payload, rejected, payload]
+    else:
+        consume.side_effect = [user, rejected, user]
+    monkeypatch.setattr(admin_auth, "decode_admin_refresh_token", decode)
+    monkeypatch.setattr(admin_auth, "consume_admin_refresh_token", consume)
+    monkeypatch.setattr(admin_auth, "build_admin_login_response", AsyncMock(
+        return_value=(create_admin_token(user), "rotated-session", user, _role(), []),
+    ))
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        browser = TestClient(app, base_url="https://testserver")
+        browser.cookies.set(REFRESH_COOKIE_KEY, "original-session", domain="testserver.local", path="/api/admin/v1/auth")
+        success = browser.post("/api/admin/v1/auth/refresh")
+        assert success.status_code == 200
+        assert browser.cookies.get(REFRESH_COOKIE_KEY) == "rotated-session"
+        late = browser.post(
+            "/api/admin/v1/auth/refresh",
+            headers={"Cookie": f"{REFRESH_COOKIE_KEY}=original-session"},
+        )
+        assert late.status_code == 401
+        assert "set-cookie" not in late.headers
+        assert browser.cookies.get(REFRESH_COOKIE_KEY) == "rotated-session"
+        restored = browser.post("/api/admin/v1/auth/refresh", headers={"X-Session-Intent": "restore"})
+        assert restored.status_code == 200
+        assert decode.call_args.args[0] == "rotated-session"
+    finally:
+        app.dependency_overrides.pop(get_db, None)
 
 
 # ── Logout deletes cookie ──
+
+
+def test_admin_restore_rejects_an_untrusted_browser_origin(monkeypatch):
+    monkeypatch.setattr(settings, "ADMIN_WEB_BASE_URL", "https://admin.test")
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        resp = TestClient(app).post(
+            "/api/admin/v1/auth/refresh",
+            headers={"X-Session-Intent": "restore", "Origin": "https://untrusted.test"},
+        )
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+    assert resp.status_code == 403
+
+
+def test_admin_temporary_refresh_failure_does_not_delete_cookie(monkeypatch):
+    monkeypatch.setattr(admin_auth, "decode_admin_refresh_token", MagicMock(return_value={}))
+    monkeypatch.setattr(admin_auth, "consume_admin_refresh_token", AsyncMock(
+        side_effect=HTTPException(status_code=503, detail="Authentication service unavailable"),
+    ))
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        refresh_client = TestClient(app)
+        refresh_client.cookies.set(REFRESH_COOKIE_KEY, "existing-session", domain="testserver.local", path="/api/admin/v1/auth")
+        resp = refresh_client.post("/api/admin/v1/auth/refresh", headers={"X-Session-Intent": "restore"})
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+    assert resp.status_code == 503
+    assert "set-cookie" not in resp.headers
+    assert refresh_client.cookies.get(REFRESH_COOKIE_KEY) == "existing-session"
 
 
 def test_admin_logout_deletes_refresh_cookie(monkeypatch):

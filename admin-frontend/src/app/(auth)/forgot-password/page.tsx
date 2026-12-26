@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { OtpInput } from "@/components/ui/otp-input";
 import { apiRequest } from "@/lib/api/client";
 import { isPasswordReady } from "@/lib/admin-user-utils";
 import { loginErrorMessage } from "@/app/(auth)/login/login-errors";
@@ -211,26 +212,20 @@ export default function ForgotPasswordPage() {
                 </div>
                 <div className={styles.field}>
                   <label htmlFor="recovery-code">6 位验证码</label>
-                  <div className={styles.inputShell} data-invalid={hasError || undefined}>
-                    <ShieldCheck className={styles.fieldIcon} aria-hidden="true" />
-                    <Input
-                      disabled={loading}
-                      id="recovery-code"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={6}
-                      variant="ghost"
-                      className={`${styles.input} ${styles.codeInput}`}
-                      value={code}
-                      onChange={(event) => {
-                        setCode(event.target.value.replace(/\D/g, "").slice(0, 6));
-                        if (error) setError("");
-                      }}
-                      placeholder="000000"
-                      required
-                    />
-                  </div>
+                  <OtpInput
+                    disabled={loading}
+                    id="recovery-code"
+                    name="recovery-code"
+                    value={code}
+                    onChange={(value) => {
+                      setCode(value);
+                      if (error) setError("");
+                    }}
+                    invalid={hasError}
+                    theme="light"
+                    ariaLabel="6 位恢复验证码"
+                    required
+                  />
                 </div>
                 <div className={styles.otpActions}>
                   <button type="button" className={styles.backButton} disabled={loading} onClick={() => setChallengeId("")}>

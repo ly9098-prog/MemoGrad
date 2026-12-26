@@ -187,6 +187,16 @@ jobs:
           STAGING_STORAGE_DIR: ${{ runner.temp }}/queue-recovery-staging
         run: python -m pytest tests/integration/test_queue_redis_recovery.py --run-integration -q
 
+      - name: Verify shared AI admission and PostgreSQL timeout recovery
+        working-directory: backend
+        env:
+          APP_ENV: test
+          DEPLOYMENT_PROFILE: local_import
+          DATABASE_URL: "sqlite+aiosqlite:///:memory:"
+          REDIS_URL: ""
+          SENTRY_DSN: ""
+        run: python -m pytest tests/integration/test_runtime_reliability.py --run-integration -q
+
       - name: Verify identity migration, auth transports and domain gate contracts
         working-directory: backend
         env:

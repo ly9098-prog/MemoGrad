@@ -5,6 +5,7 @@ import type { DailyTrendPoint } from "@/lib/api/types";
 import { springPressHandlers } from "@/components/motion/spring-press";
 import { ChartLine } from "@/components/charts/chart-line";
 import { RecordDialog } from "./record-dialog";
+import { AnimatedDigits } from "./animated-digits";
 import {
   AI_TREND_METRICS,
   formatAiTrendValue,
@@ -109,12 +110,12 @@ export function AiTrendChart({
       <div className={styles.trendSummary}>
         <p className={styles.readout} aria-live="polite">
           <span>{inspectedPoint?.date ?? "—"} · {metricMeta.label}</span>
-          <strong>{formatAiTrendValue(inspectedValue, metric)}</strong>
+          <strong><AnimatedDigits value={formatAiTrendValue(inspectedValue, metric)} /></strong>
           {inspectedPoint && inspectedValue === null && <small>无有效调用样本</small>}
         </p>
         <p className={styles.trendContext}>
           <span>{period} 天{isCount ? "合计" : "最高"}</span>
-          <strong>{formatAiTrendValue(periodValue, metric)}</strong>
+          <strong><AnimatedDigits value={formatAiTrendValue(periodValue, metric)} /></strong>
         </p>
       </div>
 

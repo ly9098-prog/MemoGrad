@@ -1,0 +1,25 @@
+.calendar {
+  border-radius: 16px;
+}
+
+.day {
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  font-variant-numeric: tabular-nums;
+}
+
+.day[data-selected-single="true"],
+.day[data-range-start="true"],
+.day[data-range-end="true"] {
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--primary) 22%, transparent);
+  font-weight: 600;
+}
+
+.day[data-today="true"]:not([data-selected-single="true"]):not([data-range-start="true"]):not([data-range-end="true"]) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .day { transition: none; }
+}

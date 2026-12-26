@@ -792,6 +792,16 @@ class TestV2FailEntry:
         assert args[7] == "65"
         assert task.max_retries == 3
 
+    async def test_provider_cooldown_cannot_exceed_configured_retry_cap(
+        self, harness, monkeypatch
+    ):
+        monkeypatch.setattr(settings, "TASK_RETRY_MAX_DELAY_SEC", 60.0)
+        built = harness(responses={"script:_lua_fail_retry_v2": [1]})
+        task = make_task(retry_count=0, max_retries=3)
+        assert await built.queue.fail_v2(task, "checking", retry_delay=65) == 1
+        _, _, args = built.script_log[0]
+        assert float(args[7]) == 60.0
+
     async def test_task_with_budget_uses_retry_script(self, harness):
         task = make_task(retry_count=0, max_retries=3)
         built = harness(responses={"script:_lua_fail_retry_v2": [1]})
@@ -810,7 +820,7 @@ class TestV2FailEntry:
             _V2_FENCING_PREFIX,
         )
         assert args[6] == "task-1"
-        assert args[7] == "10"
+        assert 8 <= float(args[7]) <= 10
         assert args[9] == "owner-1"
         assert args[10] == "1"
         assert args[11] == "boom"

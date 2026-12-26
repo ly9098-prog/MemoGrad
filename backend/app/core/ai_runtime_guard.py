@@ -40,6 +40,7 @@ class _CircuitState:
     failures: int = 0
     opened_at: float = 0.0
     probe_in_flight: bool = False
+    probe_owner: int | None = None
 
 
 class AIRuntimeGuard:
@@ -51,6 +52,7 @@ class AIRuntimeGuard:
 
         self._state_lock = threading.Lock()
         self._circuits: dict[str, _CircuitState] = {}
+        self._probe_sequence = 0
         self._local_rate: dict[tuple[str, int], int] = {}
         self._redis_pool: Any = None
 
@@ -268,20 +270,24 @@ class AIRuntimeGuard:
     # Circuit breaker
     # ------------------------------------------------------------------
 
-    def assert_circuit_available(self, endpoint_key: str) -> None:
+    def assert_circuit_available(self, endpoint_key: str) -> int | None:
         now = time.monotonic()
         recovery = max(1.0, float(settings.AI_CIRCUIT_RECOVERY_SEC))
         with self._state_lock:
             state = self._circuits.setdefault(endpoint_key, _CircuitState())
             if state.state == "closed":
-                return
+                return None
             if state.state == "open" and (now - state.opened_at) >= recovery:
                 state.state = "half_open"
                 state.probe_in_flight = True
-                return
+                self._probe_sequence += 1
+                state.probe_owner = self._probe_sequence
+                return state.probe_owner
             if state.state == "half_open" and not state.probe_in_flight:
                 state.probe_in_flight = True
-                return
+                self._probe_sequence += 1
+                state.probe_owner = self._probe_sequence
+                return state.probe_owner
             self._metrics["rejected_circuit"] = (
                 int(self._metrics["rejected_circuit"]) + 1
             )
@@ -297,17 +303,20 @@ class AIRuntimeGuard:
             state.failures = 0
             state.opened_at = 0.0
             state.probe_in_flight = False
+            state.probe_owner = None
 
     def record_provider_failure(self, endpoint_key: str, *, retryable: bool) -> None:
         with self._state_lock:
             state = self._circuits.setdefault(endpoint_key, _CircuitState())
             if not retryable:
+                state.failures = 0
                 # The endpoint is reachable; 4xx configuration/input failures do
                 # not indicate provider availability problems.
                 if state.state == "half_open":
                     state.state = "closed"
                     state.failures = 0
                     state.probe_in_flight = False
+                    state.probe_owner = None
                 return
 
             state.failures += 1
@@ -318,6 +327,7 @@ class AIRuntimeGuard:
                 state.state = "open"
                 state.opened_at = time.monotonic()
                 state.probe_in_flight = False
+                state.probe_owner = None
                 if not was_open:
                     self._metrics["circuit_trips"] = (
                         int(self._metrics["circuit_trips"]) + 1
@@ -347,6 +357,36 @@ class AIRuntimeGuard:
     def record_request(self) -> None:
         with self._state_lock:
             self._metrics["requests"] = int(self._metrics["requests"]) + 1
+
+    def record_shared_rejection(self) -> None:
+        with self._state_lock:
+            self._metrics["rejected_overload"] = int(self._metrics["rejected_overload"]) + 1
+
+    def release_circuit_probe(
+        self, endpoint_key: str, probe_token: int | None
+    ) -> None:
+        if probe_token is None:
+            return
+        with self._state_lock:
+            state = self._circuits.get(endpoint_key)
+            if (
+                state is not None
+                and state.state == "half_open"
+                and state.probe_in_flight
+                and state.probe_owner == probe_token
+            ):
+                state.probe_in_flight = False
+                state.probe_owner = None
+
+    @staticmethod
+    def capacity_metrics() -> dict[str, int]:
+        from app.services.safe_http_pool import safe_http_pool
+
+        return {
+            **{f"ai_http_pool_{key}": value for key, value in safe_http_pool.snapshot().items()},
+            "ai_provider_capacity_limit": settings.AI_GLOBAL_MAX_CONCURRENCY,
+            "ai_interactive_reserved_slots": settings.AI_INTERACTIVE_RESERVED_SLOTS,
+        }
 
     def record_success(self, tokens: int) -> None:
         with self._state_lock:

@@ -1,8 +1,8 @@
 "use client";
 
-import { createPortal } from "react-dom";
 import { Check, ChevronDown, Sparkles } from "lucide-react";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { FloatingLayer } from "@/components/ui/floating-layer";
 import { cn } from "@/lib/utils";
 import {
   QUESTION_TYPE_OPTIONS,
@@ -41,14 +41,12 @@ type ReviewDrawerEditFormProps = {
   segmentDrag: ReturnType<typeof useReviewSegmentDrag>;
   segmentReplaceInputRef: React.RefObject<HTMLInputElement | null>;
   subjectEditDropdownOpen: boolean;
-  subjectEditDropdownStyle: React.CSSProperties;
   subjectEditButtonRef: React.RefObject<HTMLButtonElement | null>;
   onEditStateChange: (state: EditState) => void;
   onRuntimeIssue: (issue: string) => void;
   onApplyAnswerSuggestion: (answer: string) => void;
   onQuestionTypeChange: (code: string) => void;
   onSubjectDropdownOpenChange: (open: boolean) => void;
-  onSubjectDropdownStyleChange: (style: React.CSSProperties) => void;
   onSegmentsChange: (segments: SegmentData[]) => void;
   onSegmentFileChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onSegmentReplace: (index: number) => void;
@@ -70,14 +68,12 @@ export function ReviewDrawerEditForm({
   segmentDrag,
   segmentReplaceInputRef,
   subjectEditDropdownOpen,
-  subjectEditDropdownStyle,
   subjectEditButtonRef,
   onEditStateChange,
   onRuntimeIssue,
   onApplyAnswerSuggestion,
   onQuestionTypeChange,
   onSubjectDropdownOpenChange,
-  onSubjectDropdownStyleChange,
   onSegmentsChange,
   onSegmentFileChange,
   onSegmentReplace,
@@ -98,14 +94,7 @@ export function ReviewDrawerEditForm({
                           type="button"
                           className="flex h-11 w-full items-center gap-2 rounded-xl border border-border bg-card/80 px-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
                           onClick={() => {
-                            const next = !subjectEditDropdownOpen;
-                            onSubjectDropdownOpenChange(next);
-                            if (next && subjectEditButtonRef.current) {
-                              const r = subjectEditButtonRef.current.getBoundingClientRect();
-                              const maxRight = window.innerWidth - 16;
-                              const w = Math.min(r.width, maxRight - 16);
-                              onSubjectDropdownStyleChange({ top: r.bottom + 4, left: Math.min(r.left, maxRight - w), width: w });
-                            }
+                            onSubjectDropdownOpenChange(!subjectEditDropdownOpen);
                           }}
                           onKeyDown={(event) => {
                             if (event.key !== "Escape" || !subjectEditDropdownOpen) return;
@@ -125,17 +114,25 @@ export function ReviewDrawerEditForm({
                             <ChevronDown className={`h-4 w-4 text-muted-foreground/70 transition-transform ${subjectEditDropdownOpen ? "rotate-180" : ""}`} />
                           )}
                         </button>
-                        {subjectEditDropdownOpen ? createPortal(
-                          <div
-                            data-focus-passthrough
-                            className="admin-content-theme fixed z-[200] max-h-56 overflow-y-auto scrollbar-hide rounded-xl border border-border bg-card py-1 shadow-lg"
-                            style={subjectEditDropdownStyle}
-                            onKeyDown={(event) => {
-                              if (event.key !== "Escape") return;
-                              event.preventDefault();
-                              onSubjectDropdownOpenChange(false);
-                            }}
-                          >
+                        <FloatingLayer
+                          open={subjectEditDropdownOpen}
+                          anchorRef={subjectEditButtonRef}
+                          placement="bottom-start"
+                          offsetValue={4}
+                          viewportPadding={8}
+                          sizing="anchor"
+                          maxHeight={224}
+                          minHeight={80}
+                          zIndex={200}
+                          className="overflow-y-auto scrollbar-hide rounded-xl border border-border bg-card py-1 shadow-lg"
+                          onKeyDown={(event) => {
+                            if (event.key !== "Escape") return;
+                            event.preventDefault();
+                            onSubjectDropdownOpenChange(false);
+                          }}
+                        >
+                          {() => (
+                            <>
                             <button
                               type="button"
                               className={`flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm transition hover:bg-accent/40 ${
@@ -164,9 +161,9 @@ export function ReviewDrawerEditForm({
                                 <span className="ml-auto shrink-0 text-[10px] text-muted-foreground/70">{s.code}</span>
                               </button>
                             ))}
-                          </div>,
-                          document.body
-                        ) : null}
+                            </>
+                          )}
+                        </FloatingLayer>
                       </div>
                     </div>
                     <div className="space-y-1">

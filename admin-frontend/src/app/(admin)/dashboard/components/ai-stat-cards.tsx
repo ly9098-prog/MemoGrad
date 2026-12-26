@@ -4,6 +4,7 @@ import Image from "next/image";
 import type { AIStatsResponse } from "@/lib/api/types";
 import { getAiModelIcon } from "@/lib/ai-model-icons";
 import { getAiSummary } from "./ai-overview-data";
+import { AnimatedDigits } from "./animated-digits";
 import styles from "./ai-overview.module.css";
 
 export function AiStatCards({ data, loading }: { data?: AIStatsResponse; loading: boolean }) {
@@ -12,13 +13,18 @@ export function AiStatCards({ data, loading }: { data?: AIStatsResponse; loading
       <dl className={styles.metrics} aria-label="AI 调用统计" aria-busy={loading}>
         {getAiSummary(data).map((metric) => {
           const modelIcon = metric.key === "model" ? getAiModelIcon(data?.model_name) : null;
+          const animatedValue = metric.key !== "model" && metric.value !== "--";
           return (
             <div key={metric.key} className={styles.metric} data-metric={metric.key}>
               <dt>{metric.label}</dt>
               <dd title={metric.exactValue ? `${metric.exactValue} Token` : metric.key === "model" ? metric.hint : undefined}>
                 {modelIcon && metric.value !== "--" && <Image className={styles.modelIcon} src={modelIcon} alt="" width={20} height={20} unoptimized />}
                 <span className={loading && !data ? styles.metricSkeleton : styles.metricValue} aria-hidden={metric.exactValue ? true : undefined}>
-                  {loading && !data ? "--" : metric.value}
+                  {loading && !data
+                    ? "--"
+                    : animatedValue
+                      ? <AnimatedDigits value={metric.value} ariaLabel={metric.exactValue ? `${metric.exactValue} Token` : metric.value} />
+                      : metric.value}
                 </span>
                 {metric.exactValue
                   ? <span className="sr-only">{metric.exactValue} Token</span>

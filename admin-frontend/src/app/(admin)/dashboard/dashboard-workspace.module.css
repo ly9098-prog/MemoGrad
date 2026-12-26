@@ -81,13 +81,6 @@ main:has(> .dashboard) {
 .metricValue { display: block; margin-block: 4px; font-size: 36px; font-weight: 500; line-height: 48px; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .metricHint { color: var(--dash-faint); font-size: 13px; line-height: 20px; }
 .metricSkeleton { display: block; width: 5em; height: 32px; margin-block: 12px; border-radius: 4px; background: var(--dash-record-surface); }
-.digitSequence { display: inline-flex; align-items: baseline; }
-.digitStatic { display: inline-block; }
-.digitSlot { display: inline-grid; }
-.digitSlot::before { grid-area: 1 / 1; visibility: hidden; content: attr(data-digit); }
-.animatedDigit { display: inline-block; grid-area: 1 / 1; animation: dataIn 200ms var(--dash-ease) both; }
-.animatedDigit.digitSettled { animation: none; }
-
 .workspaceGrid {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(332px, 1fr);

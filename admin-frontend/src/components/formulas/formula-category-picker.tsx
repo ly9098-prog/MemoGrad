@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
+import { FloatingLayer } from "@/components/ui/floating-layer";
 
 /* ── Types ── */
 
@@ -326,34 +326,32 @@ export function FormulaCategoryPicker({
         <p className="mt-1 text-xs text-destructive">{error}</p>
       )}
 
-      {open && createPortal(
-        <CategoryPickerDropdown
-          triggerRef={triggerRef}
-          search={search}
-          onSearchChange={setSearch}
-          renderTree={() => {
-            const tree = categories.data?.items;
-            if (!tree) {
-              return (
-                <div className="flex items-center justify-center px-4 py-8 text-xs text-muted-foreground/70">
-                  加载中...
-                </div>
-              );
-            }
-            const rendered = renderTree(tree);
-            if (!rendered || rendered.length === 0) {
-              return (
-                <div className="flex items-center justify-center px-4 py-8 text-xs text-muted-foreground/70">
-                  无匹配分类
-                </div>
-              );
-            }
-            return rendered;
-          }}
-          setDropdownEl={setDropdownEl}
-        />,
-        document.body,
-      )}
+      <CategoryPickerDropdown
+        open={open}
+        triggerRef={triggerRef}
+        search={search}
+        onSearchChange={setSearch}
+        renderTree={() => {
+          const tree = categories.data?.items;
+          if (!tree) {
+            return (
+              <div className="flex items-center justify-center px-4 py-8 text-xs text-muted-foreground/70">
+                加载中...
+              </div>
+            );
+          }
+          const rendered = renderTree(tree);
+          if (!rendered || rendered.length === 0) {
+            return (
+              <div className="flex items-center justify-center px-4 py-8 text-xs text-muted-foreground/70">
+                无匹配分类
+              </div>
+            );
+          }
+          return rendered;
+        }}
+        setDropdownEl={setDropdownEl}
+      />
     </div>
   );
 }
@@ -361,91 +359,57 @@ export function FormulaCategoryPicker({
 /* ── Portal Dropdown ── */
 
 function CategoryPickerDropdown({
+  open,
   triggerRef,
   search,
   onSearchChange,
   renderTree,
   setDropdownEl,
 }: {
+  open: boolean;
   triggerRef: React.RefObject<HTMLDivElement | null>;
   search: string;
   onSearchChange: (v: string) => void;
   renderTree: () => React.ReactNode;
   setDropdownEl: (el: HTMLDivElement | null) => void;
 }) {
-  const [style, setStyle] = useState<React.CSSProperties>({
-    position: "fixed",
-    zIndex: 9999,
-    visibility: "hidden",
-    minWidth: 240,
-  });
-  const [mounted, setMounted] = useState(false);
-
-  useLayoutEffect(() => {
-    const btn = triggerRef.current?.querySelector<HTMLButtonElement>("[data-category-trigger]");
-    if (!btn) return;
-    const rect = btn.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - rect.bottom - 12;
-    const spaceAbove = rect.top - 12;
-    const dir = spaceBelow >= spaceAbove ? "down" : "up";
-    const maxH = dir === "down" ? Math.min(spaceBelow, 400) : Math.min(spaceAbove, 400);
-
-    const dropdownWidth = Math.min(
-      Math.max(rect.width, 280),
-      window.innerWidth - 16,
-    );
-
-    let top: number | undefined;
-    let bottom: number | undefined;
-    if (dir === "down") {
-      top = rect.bottom + 4;
-    } else {
-      bottom = window.innerHeight - rect.top + 4;
-    }
-
-    setStyle({
-      position: "fixed",
-      zIndex: 9999,
-      visibility: "visible",
-      width: dropdownWidth,
-      minWidth: 240,
-      maxHeight: Math.max(maxH, 200),
-      overflow: "hidden",
-      display: "flex",
-      flexDirection: "column",
-      top,
-      bottom,
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - dropdownWidth - 8)),
-    });
-    requestAnimationFrame(() => setMounted(true));
-  }, [triggerRef]);
-
   return (
-    <div
-      ref={(el) => setDropdownEl(el)}
-      data-focus-passthrough
+    <FloatingLayer
+      open={open}
+      anchorRef={triggerRef}
+      onFloatingElementChange={setDropdownEl}
+      placement="bottom-start"
+      offsetValue={4}
+      viewportPadding={8}
+      sizing="anchor"
+      sizingMinWidth={280}
+      maxHeight={400}
+      minHeight={200}
+      zIndex={9999}
       className={cn(
-        "admin-content-theme rounded-xl border border-border/80 bg-card shadow-lg transition-all duration-150",
-        mounted ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0",
+        "flex flex-col overflow-hidden rounded-xl border border-border/80 bg-card shadow-lg",
       )}
-      style={style}
     >
-      <div className="relative shrink-0 border-b border-border/60 p-2">
-        <Search className="absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/70" />
-        <input
-          className="h-8 w-full rounded-lg border border-border bg-muted pl-7 pr-2 text-xs outline-none focus:border-primary"
-          placeholder="搜索分类名称或编码..."
-          autoFocus
-          value={search}
-          onChange={(e) => onSearchChange(e.target.value)}
-        />
-      </div>
-      <div
-        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-1"
-        style={{ maxHeight: "360px" }}
-      >
-        {renderTree()}
-      </div>
-    </div>
+      {() => (
+        <>
+          <div className="relative shrink-0 border-b border-border/60 p-2">
+            <Search className="absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/70" />
+            <input
+              className="h-8 w-full rounded-lg border border-border bg-muted pl-7 pr-2 text-xs outline-none focus:border-primary"
+              placeholder="搜索分类名称或编码..."
+              autoFocus
+              value={search}
+              onChange={(e) => onSearchChange(e.target.value)}
+            />
+          </div>
+          <div
+            className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-1"
+            style={{ maxHeight: "360px" }}
+          >
+            {renderTree()}
+          </div>
+        </>
+      )}
+    </FloatingLayer>
   );
 }

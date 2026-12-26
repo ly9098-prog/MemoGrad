@@ -25,6 +25,7 @@ import {
 } from "./action-labels";
 import { formatLocalDateTime } from "./date-utils";
 import { RawJsonViewer } from "./raw-json-viewer";
+import { sessionRefreshReason } from "./session-refresh-reasons";
 
 type UserSecurityEventTableProps = {
   data: PaginatedResponse<UserSecurityEvent> | undefined;
@@ -93,7 +94,9 @@ export function UserSecurityEventTable({
                   ))}
                 </tr>
               ))
-            : data?.items.map((event) => (
+            : data?.items.map((event) => {
+              const reason = sessionRefreshReason(event);
+              return (
                 <tr key={event.id} className="border-b border-border/60 last:border-b-0 hover:bg-accent/30">
                   <td className="px-5 py-4">
                     <button
@@ -106,7 +109,7 @@ export function UserSecurityEventTable({
                     <div className="mt-1 flex flex-wrap gap-x-2 text-[11px] text-muted-foreground">
                       <span className="font-mono">#{event.id}</span>
                       <span className="font-mono">{event.action}</span>
-                      {event.reason_code ? <span>{event.reason_code}</span> : null}
+                      {event.reason_code ? <span title={reason?.description}>{reason ? `${reason.label} · ` : ""}{event.reason_code}</span> : null}
                     </div>
                   </td>
                   <td className="px-4 py-4 text-xs">
@@ -135,7 +138,8 @@ export function UserSecurityEventTable({
                     </Button>
                   </td>
                 </tr>
-              ))}
+              );
+            })}
         </tbody>
       </table>
       </div>
@@ -179,6 +183,7 @@ export function UserSecurityEventDrawer({
     staleTime: 30_000,
   });
   const event = query.data;
+  const reason = event ? sessionRefreshReason(event) : null;
   return (
     <Drawer open={detailId !== null} onClose={onClose} ariaLabel="用户安全事件详情" title="用户安全事件详情" className="w-full max-w-[720px]">
       {query.isLoading ? <Spinner /> : null}
@@ -207,6 +212,7 @@ export function UserSecurityEventDrawer({
             <Info label="来源" value={event.client_source ? CLIENT_SOURCE_LABELS[event.client_source] || event.client_source : "未知"} />
             <Info label="认证方式" value={event.auth_provider ? AUTH_PROVIDER_LABELS[event.auth_provider] || event.auth_provider : "未知"} />
             <Info label="原因码" value={event.reason_code || "—"} />
+            {reason ? <Info label="原因说明" value={reason.description} /> : null}
             <Info label="请求关联" value={event.request_id || "未记录"} mono />
             <Info label="IP 地址" value={event.ip || "未记录"} mono />
             <Info label="User-Agent" value={event.user_agent || "未记录"} mono />

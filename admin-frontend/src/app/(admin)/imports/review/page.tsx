@@ -114,7 +114,6 @@ export default function ImportReviewPage() {
   const subjectBtnRef = useRef<HTMLButtonElement>(null);
   const [subjectEditDropdownOpen, setSubjectEditDropdownOpen] = useState(false);
   const subjectEditBtnRef = useRef<HTMLButtonElement>(null);
-  const [subjectEditDropdownStyle, setSubjectEditDropdownStyle] = useState<React.CSSProperties>({});
   const [riskDropdownOpen, setRiskDropdownOpen] = useState(false);
   const [answerStatusDropdownOpen, setAnswerStatusDropdownOpen] = useState(false);
   const [batchDropdownOpen, setBatchDropdownOpen] = useState(false);
@@ -937,7 +936,6 @@ export default function ImportReviewPage() {
         segmentDrag={segmentDrag}
         segmentReplaceInputRef={segmentReplaceInputRef}
         subjectEditDropdownOpen={subjectEditDropdownOpen}
-        subjectEditDropdownStyle={subjectEditDropdownStyle}
         subjectEditButtonRef={subjectEditBtnRef}
         isBlockedByVisualIssues={isBlockedByVisualIssues}
         onClose={closeDrawer}
@@ -947,7 +945,6 @@ export default function ImportReviewPage() {
         onApplyAnswerSuggestion={(answer) => setEditState((prev) => prev ? { ...prev, answer } : prev)}
         onQuestionTypeChange={handleQuestionTypeChange}
         onSubjectDropdownOpenChange={setSubjectEditDropdownOpen}
-        onSubjectDropdownStyleChange={setSubjectEditDropdownStyle}
         onSegmentsChange={setEditedSegments}
         onSegmentFileChange={handleSegmentFileChange}
         onSegmentReplace={(index) => {

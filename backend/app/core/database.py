@@ -6,6 +6,7 @@ from sqlalchemy import event, inspect, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import settings
+from app.core.database_policy import postgres_server_settings
 from app.core.deployment_profile import DeploymentProfile, detect_deployment_profile
 from app.core.orm_base import Base
 
@@ -56,7 +57,7 @@ else:
     # PostgreSQL session timezone to UTC so CURRENT_TIMESTAMP cannot silently
     # become a local wall-clock value when the DB host/session timezone differs.
     if "postgresql+asyncpg" in _database_url:
-        _connect_args = {"server_settings": {"timezone": "UTC"}}
+        _connect_args = {"server_settings": postgres_server_settings(settings, _role)}
     _engine_kwargs["pool_size"] = _pool_size
     _engine_kwargs["max_overflow"] = _max_overflow
     _engine_kwargs["pool_timeout"] = settings.DB_POOL_TIMEOUT

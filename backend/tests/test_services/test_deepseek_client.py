@@ -16,9 +16,8 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 
 from app.ai import client as client_module
-from app.ai.client import DeepSeekClient
-from app.core.ai_runtime_guard import AIResourceRejectedError
-from app.core.ai_runtime_guard import AIRuntimeGuard
+from app.ai.client import ChatCompletionCancelled, DeepSeekClient
+from app.core.ai_runtime_guard import AIResourceRejectedError, AIRuntimeGuard
 from app.services.safe_remote_fetch import RemoteResponse
 
 
@@ -200,8 +199,52 @@ async def test_admin_quota_is_refunded_only_before_transport_dispatch(
 
 
 @pytest.mark.asyncio
+async def test_pre_dispatch_pool_overload_refunds_quota_without_provider_failure(
+    isolated_guard,
+):
+    reserve = AsyncMock(return_value="2026-11")
+    release = AsyncMock()
+
+    async def reject_pool(*_args, **_kwargs):
+        raise client_module.AITransportTimeout(
+            dispatched=False, local_overload=True
+        )
+
+    before = isolated_guard.metrics_snapshot()
+    with (
+        patch.object(client_module, "_reserve_admin_quota_call", reserve),
+        patch.object(client_module, "_release_admin_quota_call", release),
+        patch.object(
+            client_module,
+            "_request_remote_joined",
+            side_effect=reject_pool,
+        ),
+        pytest.raises(AIResourceRejectedError) as caught,
+    ):
+        await _make_client().chat(
+            messages=[{"role": "user", "content": "hi"}],
+            model="test-model",
+            deadline=time.monotonic() + 0.5,
+            admin_quota_scope="admin_import_ai",
+            admin_quota_admin_id=7,
+        )
+
+    assert caught.value.reason == "ai_overloaded"
+    reserve.assert_awaited_once_with("admin_import_ai", 7)
+    release.assert_awaited_once_with(
+        "admin_import_ai",
+        7,
+        year_month="2026-11",
+    )
+    after = isolated_guard.metrics_snapshot()
+    assert after["rejected_overload"] == before["rejected_overload"] + 1
+    assert after["failures"] == before["failures"]
+    assert after["in_flight"] == 0
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("bounded", [False, True])
-async def test_only_explicit_deadline_includes_queue_wait(isolated_guard, bounded):
+async def test_request_deadline_includes_queue_wait(isolated_guard, bounded):
     sem, _ = await isolated_guard.acquire_slot()
     release = asyncio.get_running_loop().call_later(
         0.06, isolated_guard.release_slot, sem
@@ -220,15 +263,12 @@ async def test_only_explicit_deadline_includes_queue_wait(isolated_guard, bounde
     finally:
         release.cancel()
     remaining = remote.call_args.kwargs["timeout"]
-    if bounded:
-        assert 0 < remaining < 0.22
-    else:
-        assert 0.23 < remaining <= 0.25
+    assert 0 < remaining < 0.22
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("bounded", [False, True])
-async def test_only_explicit_deadline_includes_rate_limit_wait(isolated_guard, bounded):
+async def test_request_deadline_includes_rate_limit_wait(isolated_guard, bounded):
     async def admission(_rate_limit=None):
         await asyncio.sleep(0.06)
 
@@ -244,14 +284,11 @@ async def test_only_explicit_deadline_includes_rate_limit_wait(isolated_guard, b
             **kwargs,
         )
     remaining = remote.call_args.kwargs["timeout"]
-    if bounded:
-        assert 0 < remaining < 0.22
-    else:
-        assert 0.23 < remaining <= 0.25
+    assert 0 < remaining < 0.22
 
 
 @pytest.mark.asyncio
-async def test_legacy_cancellation_does_not_join_transport(isolated_guard):
+async def test_default_cancellation_joins_dispatched_transport(isolated_guard):
     loop = asyncio.get_running_loop()
     started = asyncio.Event()
     finished = asyncio.Event()
@@ -274,15 +311,63 @@ async def test_legacy_cancellation_does_not_join_transport(isolated_guard):
         try:
             await asyncio.wait_for(started.wait(), 1)
             task.cancel()
-            with pytest.raises(asyncio.CancelledError) as caught:
-                await asyncio.wait_for(task, 0.1)
-            assert type(caught.value) is asyncio.CancelledError
+            await asyncio.sleep(0)
+            await asyncio.sleep(0)
+            assert not task.done()
             assert not finished.is_set()
-            assert not isolated_guard._semaphore().locked()
+            assert isolated_guard._semaphore().locked()
         finally:
             release.set()
-            await asyncio.wait_for(finished.wait(), 1)
+        with pytest.raises(ChatCompletionCancelled):
+            await asyncio.wait_for(task, 1)
+        assert finished.is_set()
+        assert not isolated_guard._semaphore().locked()
         assert remote.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_cancelled_lease_cleanup_preserves_measured_chat_usage(isolated_guard):
+    closing = asyncio.Event()
+    finish_close = asyncio.Event()
+    closed = asyncio.Event()
+
+    class DelayedLease:
+        async def close(self):
+            closing.set()
+            await finish_close.wait()
+            closed.set()
+
+    before = isolated_guard.metrics_snapshot()
+    with (
+        patch.object(
+            client_module,
+            "acquire_shared_ai_lease",
+            AsyncMock(return_value=DelayedLease()),
+        ),
+        patch.object(
+            client_module, "request_remote_bytes", return_value=_make_remote()
+        ),
+    ):
+        task = asyncio.create_task(
+            _make_client().chat(
+                messages=[{"role": "user", "content": "hi"}], model="test-model"
+            )
+        )
+        try:
+            await asyncio.wait_for(closing.wait(), 1)
+            task.cancel()
+            await asyncio.sleep(0)
+            assert not task.done()
+        finally:
+            finish_close.set()
+        with pytest.raises(ChatCompletionCancelled) as caught:
+            await asyncio.wait_for(task, 1)
+    assert caught.value.result["tokens_used"] == 10
+    assert closed.is_set()
+    assert not isolated_guard._semaphore().locked()
+    after = isolated_guard.metrics_snapshot()
+    assert after["success"] == before["success"] + 1
+    assert after["failures"] == before["failures"]
 
 
 @pytest.mark.asyncio
@@ -357,6 +442,12 @@ async def test_expired_executor_budget_does_not_dispatch(isolated_guard, monkeyp
     original_to_thread = asyncio.to_thread
     release_executor = asyncio.Event()
     worker_exited = asyncio.Event()
+    reserve = AsyncMock(return_value="2026-12")
+    release_quota = AsyncMock()
+    before = isolated_guard.metrics_snapshot()
+    monkeypatch.setattr(client_module.settings, "AI_CIRCUIT_FAILURE_THRESHOLD", 1)
+    monkeypatch.setattr(client_module, "_reserve_admin_quota_call", reserve)
+    monkeypatch.setattr(client_module, "_release_admin_quota_call", release_quota)
 
     async def delayed_worker(callback, *args, **kwargs):
         try:
@@ -370,13 +461,16 @@ async def test_expired_executor_budget_does_not_dispatch(isolated_guard, monkeyp
     monkeypatch.setattr(client_module, "request_remote_bytes", remote)
     try:
         watchdog = asyncio.timeout(0.2)
-        with pytest.raises(TimeoutError):
+        with pytest.raises(AIResourceRejectedError) as caught:
             async with watchdog:
                 await _make_client().chat(
                     messages=[{"role": "user", "content": "hi"}],
                     model="test-model",
-                    deadline=time.monotonic() + 0.01,
+                    deadline=time.monotonic() + 0.05,
+                    admin_quota_scope="admin_import_ai",
+                    admin_quota_admin_id=7,
                 )
+        assert caught.value.reason == "ai_overloaded"
         assert not watchdog.expired()
         await asyncio.sleep(0)
         assert worker_exited.is_set()
@@ -385,3 +479,44 @@ async def test_expired_executor_budget_does_not_dispatch(isolated_guard, monkeyp
     finally:
         release_executor.set()
     remote.assert_not_called()
+    release_quota.assert_awaited_once_with(
+        "admin_import_ai", 7, year_month="2026-12"
+    )
+    after = isolated_guard.metrics_snapshot()
+    assert after["rejected_overload"] == before["rejected_overload"] + 1
+    assert after["failures"] == before["failures"]
+    assert after["open_circuits"] == 0
+
+
+@pytest.mark.asyncio
+async def test_expired_budget_after_admission_rejects_as_local_overload(
+    isolated_guard, monkeypatch
+):
+    from app.ai import client as client_module
+
+    lease = Mock()
+    lease.close = AsyncMock()
+    before = isolated_guard.metrics_snapshot()
+    monkeypatch.setattr(client_module.settings, "AI_CIRCUIT_FAILURE_THRESHOLD", 1)
+
+    async def delayed_lease(*_args, **_kwargs):
+        await asyncio.sleep(0.04)
+        return lease
+
+    with (
+        patch.object(client_module, "acquire_shared_ai_lease", delayed_lease),
+        patch.object(client_module, "request_remote_bytes") as remote,
+        pytest.raises(AIResourceRejectedError) as caught,
+    ):
+        await _make_client().chat(
+            messages=[{"role": "user", "content": "hi"}],
+            model="test-model",
+            deadline=time.monotonic() + 0.02,
+        )
+    assert caught.value.reason == "ai_overloaded"
+    remote.assert_not_called()
+    lease.close.assert_awaited_once_with()
+    after = isolated_guard.metrics_snapshot()
+    assert after["rejected_overload"] == before["rejected_overload"] + 1
+    assert after["failures"] == before["failures"]
+    assert after["open_circuits"] == 0

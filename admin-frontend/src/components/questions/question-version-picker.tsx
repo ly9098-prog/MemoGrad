@@ -1,6 +1,5 @@
 "use client";
 
-import { createPortal } from "react-dom";
 import {
   useCallback,
   useEffect,
@@ -13,25 +12,19 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Search,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { QuestionVersion } from "@/lib/api/types";
+import { Calendar } from "@/components/ui/calendar";
+import { FloatingLayer } from "@/components/ui/floating-layer";
 
 export type QuestionVersionSelection = "current" | number;
 
 type VersionGroup = {
   label: "今天" | "本周" | "上周" | "更早";
   items: QuestionVersion[];
-};
-
-type CalendarCell = {
-  key: string;
-  day: number;
-  inMonth: boolean;
 };
 
 function pad(value: number) {
@@ -61,6 +54,14 @@ function formatDateFilterLabel(key: string) {
     : `${year}年${pad(month)}月${pad(day)}日`;
 }
 
+function parseLocalDateKey(key: string | null) {
+  if (!key) return undefined;
+  const [year, month, day] = key.split("-").map(Number);
+  if (!year || !month || !day) return undefined;
+  const date = new Date(year, month - 1, day);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
 function startOfLocalDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
@@ -74,27 +75,6 @@ function startOfLocalWeek(date: Date) {
 
 function startOfMonth(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), 1);
-}
-
-function addMonths(date: Date, count: number) {
-  return new Date(date.getFullYear(), date.getMonth() + count, 1);
-}
-
-function buildCalendarCells(month: Date): CalendarCell[] {
-  const first = startOfMonth(month);
-  const mondayOffset = (first.getDay() + 6) % 7;
-  const gridStart = new Date(first);
-  gridStart.setDate(first.getDate() - mondayOffset);
-
-  return Array.from({ length: 42 }, (_, index) => {
-    const date = new Date(gridStart);
-    date.setDate(gridStart.getDate() + index);
-    return {
-      key: localDateKey(date)!,
-      day: date.getDate(),
-      inMonth: date.getMonth() === month.getMonth() && date.getFullYear() === month.getFullYear(),
-    };
-  });
 }
 
 function groupVersionsByTime(versions: QuestionVersion[]): VersionGroup[] {
@@ -160,13 +140,6 @@ export function QuestionVersionPicker({
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const dialogId = useId();
-  const [position, setPosition] = useState<{
-    left: number;
-    width: number;
-    maxHeight: number;
-    top?: number;
-    bottom?: number;
-  } | null>(null);
 
   const selectedVersion =
     typeof value === "number"
@@ -220,49 +193,6 @@ export function QuestionVersionPicker({
     setDateFilter(null);
     setCalendarOpen(false);
   }, []);
-
-  const updatePosition = useCallback(() => {
-    const trigger = triggerRef.current;
-    if (!trigger) return;
-    const rect = trigger.getBoundingClientRect();
-    const viewportPadding = 12;
-    const desiredWidth = Math.max(rect.width, 410);
-    const width = Math.min(desiredWidth, window.innerWidth - viewportPadding * 2);
-    const left = Math.min(
-      Math.max(viewportPadding, rect.left),
-      Math.max(viewportPadding, window.innerWidth - width - viewportPadding),
-    );
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    const openUp = spaceBelow < 390 && spaceAbove > spaceBelow;
-    const availableHeight = Math.max(
-      220,
-      (openUp ? spaceAbove : spaceBelow) - viewportPadding - 8,
-    );
-    const maxHeight = Math.min(560, availableHeight);
-    setPosition(
-      openUp
-        ? {
-            left,
-            width,
-            maxHeight,
-            bottom: window.innerHeight - rect.top + 8,
-          }
-        : { left, width, maxHeight, top: rect.bottom + 8 },
-    );
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    updatePosition();
-    const handleViewportChange = () => updatePosition();
-    window.addEventListener("resize", handleViewportChange);
-    window.addEventListener("scroll", handleViewportChange, true);
-    return () => {
-      window.removeEventListener("resize", handleViewportChange);
-      window.removeEventListener("scroll", handleViewportChange, true);
-    };
-  }, [open, updatePosition]);
 
   useEffect(() => {
     if (!open) return;
@@ -323,11 +253,6 @@ export function QuestionVersionPicker({
     close();
   };
 
-  const calendarCells = useMemo(
-    () => buildCalendarCells(calendarMonth),
-    [calendarMonth],
-  );
-
   return (
     <div ref={triggerRef} className={cn("relative", className)}>
       <button
@@ -377,24 +302,25 @@ export function QuestionVersionPicker({
         />
       </button>
 
-      {open && position && typeof document !== "undefined"
-        ? createPortal(
-            <div
-              ref={dropdownRef}
-              id={dialogId}
-              role="dialog"
-              aria-label="选择题目版本"
-              data-focus-passthrough
-              className="admin-content-theme z-[120] flex animate-fade-in flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-floating)]"
-              style={{
-                position: "fixed",
-                left: position.left,
-                width: position.width,
-                maxHeight: position.maxHeight,
-                top: position.top,
-                bottom: position.bottom,
-              }}
-            >
+      <FloatingLayer
+        open={open}
+        anchorRef={triggerRef}
+        floatingRef={dropdownRef}
+        placement="bottom-start"
+        offsetValue={8}
+        viewportPadding={12}
+        sizing="anchor"
+        sizingMinWidth={410}
+        maxHeight={560}
+        minHeight={220}
+        zIndex={120}
+        id={dialogId}
+        role="dialog"
+        aria-label="选择题目版本"
+        className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-floating)]"
+      >
+        {() => (
+          <>
               <div className="shrink-0 border-b border-border/60 bg-card p-3">
                 <div className="flex h-10 items-center gap-2 rounded-xl border border-border bg-muted px-3 transition-all focus-within:border-primary focus-within:bg-card focus-within:ring-4 focus-within:ring-ring/10">
                   <Search className="h-4 w-4 shrink-0 text-muted-foreground/70" />
@@ -456,11 +382,9 @@ export function QuestionVersionPicker({
                 {calendarOpen ? (
                   <MiniVersionCalendar
                     month={calendarMonth}
-                    cells={calendarCells}
                     selectedDate={dateFilter}
                     versionDateCounts={versionDateCounts}
-                    onPreviousMonth={() => setCalendarMonth((current) => addMonths(current, -1))}
-                    onNextMonth={() => setCalendarMonth((current) => addMonths(current, 1))}
+                    onMonthChange={setCalendarMonth}
                     onSelect={(key) => {
                       setDateFilter(key);
                       setCalendarOpen(false);
@@ -537,91 +461,50 @@ export function QuestionVersionPicker({
                   </div>
                 ) : null}
               </div>
-            </div>,
-            document.body,
-          )
-        : null}
+          </>
+        )}
+      </FloatingLayer>
     </div>
   );
 }
 
 function MiniVersionCalendar({
   month,
-  cells,
   selectedDate,
   versionDateCounts,
-  onPreviousMonth,
-  onNextMonth,
+  onMonthChange,
   onSelect,
 }: {
   month: Date;
-  cells: CalendarCell[];
   selectedDate: string | null;
   versionDateCounts: Map<string, number>;
-  onPreviousMonth: () => void;
-  onNextMonth: () => void;
+  onMonthChange: (month: Date) => void;
   onSelect: (key: string) => void;
 }) {
-  const todayKey = localDateKey(new Date());
+  const selected = parseLocalDateKey(selectedDate);
+  const isCurrentMonth = (date: Date) =>
+    date.getMonth() === month.getMonth() && date.getFullYear() === month.getFullYear();
+  const countForDate = (date: Date) => {
+    const key = localDateKey(date);
+    return key ? versionDateCounts.get(key) ?? 0 : 0;
+  };
+
   return (
-    <div className="mt-2 rounded-xl border border-border bg-muted/70 p-2.5 animate-fade-in">
-      <div className="mb-2 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={onPreviousMonth}
-          className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground/70 transition hover:bg-card hover:text-foreground hover:shadow-sm"
-          aria-label="上个月"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" />
-        </button>
-        <p className="text-[11px] font-semibold text-muted-foreground">
-          {month.getFullYear()} 年 {month.getMonth() + 1} 月
-        </p>
-        <button
-          type="button"
-          onClick={onNextMonth}
-          className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground/70 transition hover:bg-card hover:text-foreground hover:shadow-sm"
-          aria-label="下个月"
-        >
-          <ChevronRight className="h-3.5 w-3.5" />
-        </button>
-      </div>
-      <div className="grid grid-cols-7 gap-1 px-0.5 text-center text-[9px] font-medium text-muted-foreground/70">
-        {['一', '二', '三', '四', '五', '六', '日'].map((weekday) => (
-          <span key={weekday} className="py-1">{weekday}</span>
-        ))}
-      </div>
-      <div className="grid grid-cols-7 gap-1">
-        {cells.map((cell) => {
-          const count = versionDateCounts.get(cell.key) ?? 0;
-          const active = selectedDate === cell.key;
-          const isToday = todayKey === cell.key;
-          const disabled = !cell.inMonth || count === 0;
-          return (
-            <button
-              type="button"
-              key={cell.key}
-              disabled={disabled}
-              onClick={() => onSelect(cell.key)}
-              className={cn(
-                "relative grid h-8 place-items-center rounded-lg text-[10px] tabular-nums transition",
-                active
-                  ? "bg-primary font-semibold text-primary-foreground shadow-sm"
-                  : disabled
-                    ? "cursor-default text-muted-foreground/40"
-                    : "bg-card text-muted-foreground hover:-translate-y-px hover:bg-accent/40 hover:shadow-sm",
-                isToday && !active && !disabled && "ring-1 ring-inset ring-primary",
-              )}
-              aria-label={`${cell.key}，${count} 个版本`}
-            >
-              <span>{cell.day}</span>
-              {count > 0 && !active ? (
-                <span className="absolute bottom-0.5 h-1 w-1 rounded-full bg-primary" />
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
+    <div className="mt-2 animate-fade-in rounded-xl border border-border bg-muted/70 p-1.5">
+      <Calendar
+        mode="single"
+        selected={selected}
+        month={month}
+        onMonthChange={onMonthChange}
+        showOutsideDays={false}
+        disabled={(date) => !isCurrentMonth(date) || countForDate(date) === 0}
+        modifiers={{ hasVersions: (date) => countForDate(date) > 0 }}
+        onSelect={(date) => {
+          const key = date ? localDateKey(date) : null;
+          if (key) onSelect(key);
+        }}
+        className="w-full bg-transparent p-1.5"
+      />
       <p className="mt-2 px-1 text-[9px] leading-4 text-muted-foreground/70">
         仅可选择存在历史版本的日期，圆点表示当天有修改记录。
       </p>

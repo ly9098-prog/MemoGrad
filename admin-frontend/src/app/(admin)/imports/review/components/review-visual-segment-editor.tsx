@@ -1,6 +1,8 @@
 import type { ChangeEventHandler, RefObject } from "react";
+import { CSS } from "@dnd-kit/utilities";
 import { Upload, X } from "lucide-react";
 import { hasVisualSegments, isImageSegmentType, getSegmentTypeLabel, reorderSegmentUp, reorderSegmentDown, deleteSegmentAtIndex, updateSegOptionKey, type SegmentData } from "@/lib/segment-utils";
+import { SortableList, useSortableItem } from "@/components/ui/sortable";
 import type { useReviewSegmentDrag } from "../hooks/use-review-segment-drag";
 
 type EditorProps = {
@@ -19,11 +21,29 @@ type CardProps = Omit<EditorProps, "segments" | "inputRef" | "onFileChange"> & {
   si: number;
 };
 
-function SegmentReorder({ segs, si, onChange }: CardProps) {
+function SegmentReorder({
+  segs,
+  si,
+  onChange,
+  dragHandleRef,
+  dragAttributes,
+  dragListeners,
+}: CardProps & {
+  dragHandleRef: (element: HTMLDivElement | null) => void;
+  dragAttributes: ReturnType<typeof useSortableItem>["attributes"];
+  dragListeners: ReturnType<typeof useSortableItem>["listeners"];
+}) {
   return (
     <div className="flex shrink-0 flex-col gap-0.5 pt-0.5">
-      {/* Drag grip hint */}
-      <div className="flex h-5 items-center justify-center text-border" style={{ cursor: "grab" }} title="拖拽排序">
+      <div
+        ref={dragHandleRef}
+        {...dragAttributes}
+        {...dragListeners}
+        className="flex h-5 items-center justify-center text-border"
+        style={{ cursor: "grab", touchAction: "none" }}
+        title="拖拽排序"
+        aria-label="拖拽调整视觉片段顺序"
+      >
         <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><circle cx="2" cy="2" r="1.2"/><circle cx="8" cy="2" r="1.2"/><circle cx="2" cy="5" r="1.2"/><circle cx="8" cy="5" r="1.2"/><circle cx="2" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/></svg>
       </div>
       <button
@@ -105,26 +125,33 @@ function SegmentImage(props: CardProps) {
 }
 
 function SegmentCard(props: CardProps) {
-  const { segs, seg, si, drag, onChange } = props;
+  const { segs, seg, si, onChange } = props;
+  const sortable = useSortableItem(si);
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = sortable;
   const segType = String(seg.type ?? "").toLowerCase();
   const isImageSeg = isImageSegmentType(segType);
   if (!isImageSeg && segType !== "newline") return null;
-  const _isDragging = drag.dragIndex === si;
+  const _isDragging = isDragging || props.drag.dragIndex === si;
   return (
     <div
-      draggable
-      className={`seg-card relative flex items-start gap-2.5 rounded-xl border bg-card p-3 ${
+      ref={setNodeRef}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition: transition ?? undefined,
+        zIndex: isDragging ? 20 : undefined,
+      }}
+      className={`${sortable.itemClassName ?? ""} seg-card relative flex items-start gap-2.5 rounded-xl border bg-card p-3 ${
         _isDragging
           ? "dragging border-warning shadow-lg"
           : "border-border/50"
-      } ${drag.overIndex === si && !_isDragging ? "drop-target" : ""}`}
-      onDragStart={(event) => drag.start(si, event)}
-      onDragOver={(event) => drag.over(si, event)}
-      onDragLeave={drag.leave}
-      onDrop={(event) => drag.drop(si, event)}
-      onDragEnd={drag.end}
+      } ${props.drag.overIndex === si && !_isDragging ? "drop-target" : ""}`}
     >
-      <SegmentReorder {...props} />
+      <SegmentReorder
+        {...props}
+        dragHandleRef={(element) => setActivatorNodeRef(element)}
+        dragAttributes={attributes}
+        dragListeners={listeners}
+      />
       {isImageSeg ? (
         <SegmentImage {...props} />
       ) : (
@@ -151,6 +178,10 @@ export function ReviewVisualSegmentEditor({
   segments: segs, inputRef, onFileChange, ...cardProps
 }: EditorProps) {
   if (!segs || !hasVisualSegments(segs)) return null;
+  const visibleIndices = segs.flatMap((segment, index) => {
+    const type = String(segment.type ?? "").toLowerCase();
+    return isImageSegmentType(type) || type === "newline" ? [index] : [];
+  });
   return (
     <section className="animate-fade-up drawer-section-delay-3 rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-warning-light/30 p-5 shadow-[var(--shadow-card)]">
       <div className="seg-section-header mb-5 flex items-center gap-2.5 pb-2">
@@ -164,7 +195,27 @@ export function ReviewVisualSegmentEditor({
       </div>
       <div className="space-y-2">
         <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" ref={inputRef} onChange={onFileChange} />
-        {segs.map((seg, si) => <SegmentCard key={si} {...cardProps} segs={segs} seg={seg} si={si} />)}
+        <SortableList
+          items={visibleIndices}
+          onDragStart={(index) => cardProps.drag.start(Number(index))}
+          onDragOver={(_active, over) => {
+            if (over === null) cardProps.drag.leave();
+            else cardProps.drag.over(Number(over));
+          }}
+          onMove={(_active, over) => cardProps.drag.drop(Number(over))}
+          onDragEnd={() => cardProps.drag.end()}
+          onDragCancel={() => cardProps.drag.end()}
+        >
+          {visibleIndices.map((si) => (
+            <SegmentCard
+              key={si}
+              {...cardProps}
+              segs={segs}
+              seg={segs[si]}
+              si={si}
+            />
+          ))}
+        </SortableList>
       </div>
       {segs.length === 0 || !segs.some((segment) => isImageSegmentType(String(segment.type ?? ""))) ? (
         <p className="mt-3 text-center text-[10px] italic text-muted-foreground/70">— 无可编辑的视觉片段 —</p>

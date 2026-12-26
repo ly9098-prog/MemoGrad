@@ -1,6 +1,7 @@
 import logging
 import os
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger("postgraduate-ai.config")
@@ -70,6 +71,12 @@ class Settings(BaseSettings):
     # Unified AI admission / cost guard.  These are enforced in the shared
     # OpenAI-compatible client so every feature gets the same protection.
     AI_MAX_CONCURRENCY: int = 3
+    AI_GLOBAL_MAX_CONCURRENCY: int = Field(default=3, ge=1, le=32)
+    AI_INTERACTIVE_RESERVED_SLOTS: int = Field(default=1, ge=0, le=31)
+    AI_HTTP_POOL_ENABLED: bool = True
+    AI_HTTP_POOL_MAX_CONNECTIONS: int = Field(default=8, ge=1, le=64)
+    AI_HTTP_POOL_IDLE_SEC: float = Field(default=30.0, gt=0, le=300)
+    AI_PROXY_READ_TIMEOUT_SEC: int = Field(default=300, ge=10, le=3600)
     AI_QUEUE_WAIT_TIMEOUT_SEC: float = 3.0
     AI_USER_RPM_LIMIT: int = 12
     AI_RATE_LIMIT_FAIL_CLOSED: bool = True
@@ -282,6 +289,15 @@ class Settings(BaseSettings):
     DB_POOL_TIMEOUT: int = 30  # seconds to wait for a connection from pool
     DB_POOL_RECYCLE: int = 3600
     DB_POOL_PRE_PING: bool = True
+    DB_STATEMENT_TIMEOUT_WEB_MS: int = Field(default=15000, gt=0)
+    DB_STATEMENT_TIMEOUT_WORKER_MS: int = Field(default=180000, gt=0)
+    DB_STATEMENT_TIMEOUT_SCHEDULER_MS: int = Field(default=60000, gt=0)
+    DB_LOCK_TIMEOUT_MS: int = Field(default=3000, gt=0)
+    DB_IDLE_TRANSACTION_TIMEOUT_MS: int = Field(default=300000, gt=0)
+    DB_WEB_REPLICAS: int = Field(default=1, ge=1)
+    DB_WORKER_REPLICAS: int = Field(default=1, ge=0)
+    DB_SCHEDULER_REPLICAS: int = Field(default=1, ge=0)
+    DB_CONNECTION_RESERVE: int = Field(default=10, ge=0)
 
     # Per-role connection pool overrides (set individually for production)
     DB_POOL_SIZE_WEB: int = 3
@@ -350,6 +366,8 @@ class Settings(BaseSettings):
     # TASK_QUEUE_MAX_RETRY renamed to TASK_QUEUE_RETRY_MAX (kept for backward compat, warning on conflict)
     TASK_QUEUE_MAX_RETRY: int = 500
     TASK_QUEUE_RETRY_MAX: int = 500
+    TASK_RETRY_MAX_DELAY_SEC: float = Field(default=300.0, gt=0)
+    TASK_RETRY_JITTER_RATIO: float = Field(default=0.2, ge=0, le=1)
     # TASK_QUEUE_MAX_DEAD renamed to TASK_QUEUE_DEAD_MAX (kept for backward compat, warning on conflict)
     TASK_QUEUE_MAX_DEAD: int = 1000
     TASK_QUEUE_DEAD_MAX: int = 1000

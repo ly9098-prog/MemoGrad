@@ -1,6 +1,10 @@
 "use client";
 
-import { useRef, useState, type DragEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  type DraggableAttributes,
+  type DraggableSyntheticListeners,
+} from "@dnd-kit/core";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 import { useOutsideClick } from "@/lib/use-outside-click";
 import styles from "./model-workbench.module.css";
@@ -11,20 +15,23 @@ export function ModelSortControl({
   first,
   last,
   onMove,
-  onDragStart,
-  onDragEnd,
+  dragHandleRef,
+  dragAttributes,
+  dragListeners,
 }: {
   modelId: number;
   name: string;
   first: boolean;
   last: boolean;
   onMove: (direction: -1 | 1) => void;
-  onDragStart: (event: DragEvent<HTMLButtonElement>) => void;
-  onDragEnd: () => void;
+  dragHandleRef: (element: HTMLButtonElement | null) => void;
+  dragAttributes: DraggableAttributes;
+  dragListeners: DraggableSyntheticListeners | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
+  const suppressNextClickRef = useRef(false);
   useOutsideClick(containerRef, open, () => setOpen(false), "pointerdown");
 
   return (
@@ -42,9 +49,13 @@ export function ModelSortControl({
       }}
     >
       <button
-        ref={handleRef}
+        ref={(element) => {
+          handleRef.current = element;
+          dragHandleRef(element);
+        }}
         type="button"
-        draggable
+        {...dragAttributes}
+        {...dragListeners}
         disabled={first && last}
         className={styles.dragHandle}
         aria-label={`调整 ${name} 的顺序`}
@@ -53,18 +64,27 @@ export function ModelSortControl({
         aria-controls={`model-sort-${modelId}`}
         aria-keyshortcuts="ArrowUp ArrowDown"
         title="拖动排序，或点击调整位置"
-        onClick={() => setOpen((current) => !current)}
-        onKeyDown={(event) => {
+        onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {
+          dragListeners?.onPointerDown?.(event);
+          if (open) {
+            suppressNextClickRef.current = true;
+            setOpen(false);
+          }
+        }}
+        onClick={() => {
+          if (suppressNextClickRef.current) {
+            suppressNextClickRef.current = false;
+            return;
+          }
+          setOpen((current) => !current);
+        }}
+        onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
+          dragListeners?.onKeyDown?.(event);
           if (event.key === "ArrowUp" || event.key === "ArrowDown") {
             event.preventDefault();
             onMove(event.key === "ArrowUp" ? -1 : 1);
           }
         }}
-        onDragStart={(event) => {
-          setOpen(false);
-          onDragStart(event);
-        }}
-        onDragEnd={onDragEnd}
       >
         <GripVertical className="h-4 w-4" aria-hidden="true" />
       </button>

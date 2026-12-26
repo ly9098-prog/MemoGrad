@@ -17,6 +17,14 @@ export function shouldAutoOpenUnreadView(
     && firstUnreadNotification(items) === null;
 }
 
+export function resolveInitialNotificationFilter(
+  items: Notification[] | null,
+  unreadCount: number | null,
+) {
+  if (items === null || unreadCount === null) return null;
+  return shouldAutoOpenUnreadView(items, unreadCount) ? "unread" : "all";
+}
+
 export function isUnreadHeadlineVisible(
   rect: { top: number; height: number },
   viewportHeight: number,

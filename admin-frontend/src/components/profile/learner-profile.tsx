@@ -5,7 +5,7 @@ import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "r
 import { Camera, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { accountAvatar } from "@/lib/account-format";
-import { PersonalCenterOverview, ProfileNameField } from "./personal-center";
+import { PersonalCenterDetails, ProfileNameField } from "./personal-center";
 import { learnerIdentity } from "./personal-center-model";
 import styles from "./profile.module.css";
 import { ApiError } from "@/lib/api/errors";
@@ -98,7 +98,9 @@ export function LearnerProfile({ user }: { user: LearnerUser }) {
   );
 
   return (
-    <PersonalCenterOverview identity={learnerIdentity(user)} avatar={avatarEditor} editor={<>
+    <PersonalCenterDetails identity={learnerIdentity(user)} editor={<>
+      <div className={styles.detailsEditor}>
+        {avatarEditor}
         <form onSubmit={submitNickname} className={styles.profileForm} aria-busy={Boolean(busy)}>
           <div className={styles.formGrid}>
             <ProfileNameField name="nickname" label="昵称" value={nickname} onChange={(value) => { setNickname(value); setError(""); setMessage(""); }}
@@ -111,8 +113,9 @@ export function LearnerProfile({ user }: { user: LearnerUser }) {
             <Button type="button" variant="ghost" disabled={Boolean(busy)} onClick={() => { setNickname(user.nickname ?? ""); setError(""); setMessage(""); }}>重置</Button>
           </div>
         </form>
-        {error ? <p role="alert" className={styles.formError}>{error}</p> : null}
-        {message ? <p role="status" className={styles.formStatus}>{message}</p> : null}
+      </div>
+      {error ? <p role="alert" className={styles.formError}>{error}</p> : null}
+      {message ? <p role="status" className={styles.formStatus}>{message}</p> : null}
     </>} />
   );
 }

@@ -44,6 +44,9 @@ async def shutdown_render_resources() -> None:
 
 
 async def close_runtime_connections() -> None:
+    from app.services.safe_http_pool import safe_http_pool
+
+    safe_http_pool.close()
     try:
         from app.services.task_queue_service import task_queue
 

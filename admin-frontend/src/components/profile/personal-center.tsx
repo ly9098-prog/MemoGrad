@@ -14,7 +14,6 @@ function ProfileLink({ target, children, className, current }: {
   className?: string;
   current?: boolean;
 }) {
-  const Component = target.navigation === "anchor" ? "a" : Link;
   function navigate(event: MouseEvent<HTMLAnchorElement>) {
     if (target.navigation !== "anchor" || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const destination = new URL(target.href, window.location.href);
@@ -24,7 +23,10 @@ function ProfileLink({ target, children, className, current }: {
     window.history.pushState(window.history.state, "", destination.href);
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   }
-  return <Component href={target.href} onClick={navigate} className={className} aria-current={current ? "page" : undefined}>{children}</Component>;
+  if (target.navigation === "anchor") {
+    return <a href={target.href} onClick={navigate} className={className} aria-current={current ? "page" : undefined}>{children}</a>;
+  }
+  return <Link href={target.href} scroll={false} className={className} aria-current={current ? "page" : undefined}>{children}</Link>;
 }
 
 /** Overlapping grid tracks reserve the taller panel without discarding drafts. */

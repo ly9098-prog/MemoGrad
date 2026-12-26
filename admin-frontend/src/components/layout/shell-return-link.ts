@@ -8,6 +8,11 @@ const ROUTE_LABELS: Record<string, string> = {
   "/notifications": "通知",
 };
 
+export function isAccountTabNavigation(previousPath: string, currentPath: string) {
+  const isTab = (path: string) => path === "/account" || path === "/account/settings";
+  return isTab(previousPath) && isTab(currentPath);
+}
+
 export function resolveShellReturnLink(previousPath: string | null, currentPath: string) {
   if (!previousPath || previousPath === currentPath || previousPath.startsWith("/login") || currentPath.startsWith("/login") || currentPath === "/dashboard") return null;
   const routeLabel = ROUTE_LABELS[previousPath];

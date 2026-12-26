@@ -174,6 +174,7 @@ from app.services.task_queue_v2_transition_redis_contract import (
     execute_v2_complete,
     execute_v2_enqueue,
 )
+from app.services.task_retry_policy import task_retry_delay
 
 __all__ = [
     "_CORRUPT_PREFIX",
@@ -1139,8 +1140,8 @@ class DurableTaskQueue:
     def _build_v2_fail_retry_plan(self, task: Task, error: str):
         return build_v2_retry_plan(task, error, _DEFAULT_RETRY_BASE_DELAY)
 
-    def _build_v1_retry_attempt(self, task: Task) -> tuple[Task, int]:
-        delay = _DEFAULT_RETRY_BASE_DELAY * (2 ** (task.retry_count - 1))
+    def _build_v1_retry_attempt(self, task: Task) -> tuple[Task, float]:
+        delay = task_retry_delay(_DEFAULT_RETRY_BASE_DELAY, task.retry_count)
         prepare_v1_retry_task(task)
         return task, delay
 
@@ -1706,7 +1707,14 @@ class DurableTaskQueue:
             return 0, _DEFAULT_MAX_RETRIES, None
         retry_plan = self._build_v2_fail_retry_plan(task_or_id, error)
         if retry_plan is not None and retry_delay is not None:
-            retry_plan.delay = max(retry_plan.delay, min(300, max(0, retry_delay)))
+            requested_delay = max(0, retry_delay)
+            retry_plan.delay = max(
+                retry_plan.delay,
+                min(
+                    settings.TASK_RETRY_MAX_DELAY_SEC,
+                    requested_delay,
+                ),
+            )
         return retry_plan.retry_count, retry_plan.max_retries, retry_plan
 
     async def _execute_v2_fail_transition(

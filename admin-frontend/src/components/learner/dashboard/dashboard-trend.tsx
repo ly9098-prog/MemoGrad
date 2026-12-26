@@ -2,8 +2,9 @@
 
 import { ArrowDownRight, ArrowUpRight, CalendarRange } from "lucide-react";
 import type { DashboardTrendsV2 } from "@/lib/api/learner-types";
-import { formatCount, formatMonthDay, formatPercent, ratioPercent, trendDelta } from "@/lib/learner/dashboard";
+import { formatMonthDay, formatPercent, ratioPercent, trendDelta } from "@/lib/learner/dashboard";
 import { ChartLine } from "@/components/charts/chart-line";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 import { LearnerCardHeader, LearnerEmpty, LearnerSegmented } from "../ui/learner-ui";
 import styles from "./dashboard.module.css";
 
@@ -51,11 +52,11 @@ export function DashboardTrend({
           <div className="mt-3 mb-5 flex flex-wrap items-center gap-x-6 gap-y-1 text-xs text-muted-foreground">
             <span className="flex items-center gap-2">
               <i className="size-2.5 rounded-[3px] bg-[#76afca]" aria-hidden />
-              做题量 <strong className="text-lg font-medium text-foreground">{formatCount(trends.total_questions)}</strong>
+              做题量 <strong className="text-lg font-medium text-foreground"><AnimatedNumber value={trends.total_questions} format={{ maximumFractionDigits: 0 }} /></strong>
             </span>
             <span className="flex items-center gap-2">
               <i className="h-[3px] w-4 rounded-full bg-[#087969]" aria-hidden />
-              正确率 <strong className="text-lg font-medium text-foreground">{formatPercent(ratioPercent(trends.avg_accuracy))}</strong>
+              正确率 <strong className="text-lg font-medium text-foreground"><AnimatedNumber value={ratioPercent(trends.avg_accuracy)} suffix="%" format={{ maximumFractionDigits: 1 }} /></strong>
             </span>
           </div>
           <ChartLine
@@ -78,8 +79,8 @@ export function DashboardTrend({
             ariaLabel={`近 ${days} 天做题量与正确率趋势，使用左右方向键查看每日数据`}
           />
           <div className="mt-4 flex min-h-[41px] flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-5 text-muted-foreground">
-            <span>活跃 {trends.active_days} 天</span>
-            <span className="sm:ml-auto">上期 {formatCount(trends.previous_total_questions)} 题</span>
+            <span>活跃 <AnimatedNumber value={trends.active_days} format={{ maximumFractionDigits: 0 }} /> 天</span>
+            <span className="sm:ml-auto">上期 <AnimatedNumber value={trends.previous_total_questions} format={{ maximumFractionDigits: 0 }} /> 题</span>
             {trends.previous_total_questions > 0 && (
               <>
                 <span className="sr-only">上期正确率 {formatPercent(ratioPercent(trends.previous_avg_accuracy))}</span>
@@ -119,7 +120,7 @@ function TrendChange({ label, current, previous }: { label: string; current: num
         <span className={up ? "text-success" : "text-destructive"}>
           <Icon className="inline" size={14} aria-hidden />
           <span className="sr-only">{up ? "上升" : "下降"}</span>
-          {Math.abs(value).toFixed(1)}%
+          <AnimatedNumber value={Math.abs(value)} suffix="%" format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }} />
         </span>
       )}
     </span>

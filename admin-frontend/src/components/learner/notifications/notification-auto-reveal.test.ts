@@ -3,6 +3,7 @@ import type { Notification } from "@/lib/notifications/types";
 import {
   firstUnreadNotification,
   isUnreadHeadlineVisible,
+  resolveInitialNotificationFilter,
   revealUnreadNotification,
   shouldAutoOpenUnreadView,
 } from "./notification-auto-reveal";
@@ -45,6 +46,19 @@ describe("notification auto reveal", () => {
     expect(shouldAutoOpenUnreadView(readOnly, 0)).toBe(false);
     expect(shouldAutoOpenUnreadView(withUnread, 3)).toBe(false);
     expect(shouldAutoOpenUnreadView(null, 3)).toBe(false);
+  });
+
+  it("resolves the first filter once instead of flashing the all view", () => {
+    const readOnly = [{ ...baseNotification, id: 1, is_read: true }];
+    const withUnread = [
+      ...readOnly,
+      { ...baseNotification, id: 2, is_read: false },
+    ];
+
+    expect(resolveInitialNotificationFilter(null, 3)).toBeNull();
+    expect(resolveInitialNotificationFilter(readOnly, null)).toBeNull();
+    expect(resolveInitialNotificationFilter(readOnly, 3)).toBe("unread");
+    expect(resolveInitialNotificationFilter(withUnread, 3)).toBe("all");
   });
 
   it("treats only an on-screen headline as already visible", () => {

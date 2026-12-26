@@ -6,6 +6,7 @@ import type { DashboardQuestionStats } from "@/lib/api/types";
 import { springPressHandlers } from "@/components/motion/spring-press";
 import { computeReviewRate, numberValue, toPieData } from "@/lib/dashboard-utils";
 import { layoutDistribution } from "./activity-model";
+import { AnimatedDigits } from "./animated-digits";
 import styles from "../dashboard-workspace.module.css";
 
 type Dimension = "by_subject" | "by_review_status" | "by_difficulty";
@@ -43,8 +44,8 @@ export function QuestionDistribution({ data, loading, error }: { data?: Dashboar
         </div>
       </header>
       {tiles.length > 0 && <div className={styles.distributionSummary}>
-        <span>{selected ? label(selected.name, dimension) : `已通过占比`}<strong>{selected ? numberValue(selected.count) : reviewedRate}</strong><small>{selected ? `占当前分布 ${total > 0 ? (selected.count / total * 100).toFixed(1) : "0"}%` : "已审核 + 已发布"}</small></span>
-        <span>{data ? numberValue(total) : "--"}<small>题</small></span>
+        <span>{selected ? label(selected.name, dimension) : `已通过占比`}<strong><AnimatedDigits value={selected ? numberValue(selected.count) : reviewedRate} /></strong><small>{selected ? `占当前分布 ${total > 0 ? (selected.count / total * 100).toFixed(1) : "0"}%` : "已审核 + 已发布"}</small></span>
+        <span><AnimatedDigits value={data ? numberValue(total) : "--"} /><small>题</small></span>
       </div>}
       {loading && !data ? <div className={styles.chartState} role="status">正在读取题库分布</div> : tiles.length > 0 ? (
         <>
@@ -62,7 +63,7 @@ export function QuestionDistribution({ data, loading, error }: { data?: Dashboar
               {tile.width > 18 && tile.height > 18 ? (
                 <span className={styles.treemapContent}>
                   <span>{label(tile.name, dimension)}</span>
-                  <strong>{numberValue(tile.count)}</strong>
+                  <strong><AnimatedDigits value={numberValue(tile.count)} /></strong>
                 </span>
               ) : null}
             </button>)}
@@ -72,7 +73,7 @@ export function QuestionDistribution({ data, loading, error }: { data?: Dashboar
               <span key={tile.name}>
                 <i style={{ backgroundColor: color(tile.name, index) }} />
                 <span>{label(tile.name, dimension)}</span>
-                <strong>{numberValue(tile.count)}</strong>
+                <strong><AnimatedDigits value={numberValue(tile.count)} /></strong>
                 <small>{(tile.count / total * 100).toFixed(1)}%</small>
               </span>
             ))}

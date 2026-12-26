@@ -30,6 +30,35 @@ function mockFetch(status: number, body: unknown) {
 }
 
 describe("apiRequest — auth refresh", () => {
+  it.each([200, 400])("refreshes an expired session before a credential change ending in %s", async (status) => {
+    const onExpired = vi.fn();
+    setOnAuthExpired(onExpired);
+    const body = JSON.stringify({ old_password: "current-credential", new_password: "new-credential" });
+    const fetch = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({}, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ access_token: "renewed-token" }))
+      .mockResolvedValueOnce(Response.json({ status: "ok" }, { status }));
+    const result = apiRequest("/auth/change-password", { method: "POST", body });
+    if (status === 200) await expect(result).resolves.toEqual({ status: "ok" });
+    else await expect(result).rejects.toMatchObject({ status: 400 });
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(String(fetch.mock.calls[1][0])).toMatch(/\/auth\/refresh$/);
+    const retry = fetch.mock.calls[2][1]!;
+    expect(new Headers(retry.headers).get("Authorization")).toBe("Bearer renewed-token");
+    expect(retry.body).toBe(body);
+    expect(onExpired).not.toHaveBeenCalled();
+  });
+
+  it("does not refresh or clear an authenticated session for an invalid credential draft", async () => {
+    const onExpired = vi.fn();
+    setOnAuthExpired(onExpired);
+    const fetch = mockFetch(400, { error: { code: "HTTP_400", message: "请求参数有误，请检查后重试" } });
+    await expect(apiRequest("/auth/change-password", { method: "POST" }))
+      .rejects.toMatchObject({ status: 400 });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(onExpired).not.toHaveBeenCalled();
+  });
+
   it("succeeds on first try without refresh", async () => {
     const fetch = mockFetch(200, { data: "ok" });
     const result = await apiRequest("/test");

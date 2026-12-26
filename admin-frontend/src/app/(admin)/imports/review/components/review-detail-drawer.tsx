@@ -66,7 +66,6 @@ type ReviewDetailDrawerProps = {
   segmentDrag: ReturnType<typeof useReviewSegmentDrag>;
   segmentReplaceInputRef: React.RefObject<HTMLInputElement | null>;
   subjectEditDropdownOpen: boolean;
-  subjectEditDropdownStyle: React.CSSProperties;
   subjectEditButtonRef: React.RefObject<HTMLButtonElement | null>;
   isBlockedByVisualIssues: boolean;
   onClose: () => void;
@@ -76,7 +75,6 @@ type ReviewDetailDrawerProps = {
   onApplyAnswerSuggestion: (answer: string) => void;
   onQuestionTypeChange: (code: string) => void;
   onSubjectDropdownOpenChange: (open: boolean) => void;
-  onSubjectDropdownStyleChange: (style: React.CSSProperties) => void;
   onSegmentsChange: (segments: SegmentData[]) => void;
   onSegmentFileChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onSegmentReplace: (index: number) => void;
@@ -111,7 +109,6 @@ export function ReviewDetailDrawer({
   segmentDrag,
   segmentReplaceInputRef,
   subjectEditDropdownOpen,
-  subjectEditDropdownStyle,
   subjectEditButtonRef,
   isBlockedByVisualIssues,
   onClose,
@@ -121,7 +118,6 @@ export function ReviewDetailDrawer({
   onApplyAnswerSuggestion,
   onQuestionTypeChange,
   onSubjectDropdownOpenChange,
-  onSubjectDropdownStyleChange,
   onSegmentsChange,
   onSegmentFileChange,
   onSegmentReplace,
@@ -295,14 +291,12 @@ export function ReviewDetailDrawer({
                   segmentDrag={segmentDrag}
                   segmentReplaceInputRef={segmentReplaceInputRef}
                   subjectEditDropdownOpen={subjectEditDropdownOpen}
-                  subjectEditDropdownStyle={subjectEditDropdownStyle}
                   subjectEditButtonRef={subjectEditButtonRef}
                   onEditStateChange={onEditStateChange}
                   onRuntimeIssue={onRuntimeIssue}
                   onApplyAnswerSuggestion={onApplyAnswerSuggestion}
                   onQuestionTypeChange={onQuestionTypeChange}
                   onSubjectDropdownOpenChange={onSubjectDropdownOpenChange}
-                  onSubjectDropdownStyleChange={onSubjectDropdownStyleChange}
                   onSegmentsChange={onSegmentsChange}
                   onSegmentFileChange={onSegmentFileChange}
                   onSegmentReplace={onSegmentReplace}

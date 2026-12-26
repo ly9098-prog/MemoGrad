@@ -16,26 +16,25 @@ export function useAccountPassword({ hasPassword, busy, approval, runOperation, 
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [username, setUsername] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
 
   function openPassword() {
     if (busy) return;
     resetFeedback();
-    setUsername(""); setNewPassword(""); setConfirmPassword("");
+    setUsername(""); setNewPassword("");
     setPasswordOpen(true);
   }
 
   function onPasswordOpenChange(open: boolean) {
     if (busy) return;
     setPasswordOpen(open);
-    if (!open) { setUsername(""); setNewPassword(""); setConfirmPassword(""); resetFeedback(); }
+    if (!open) { setUsername(""); setNewPassword(""); resetFeedback(); }
   }
 
   async function submitPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     const error = (!hasPassword ? usernameValidationError(username.trim()) : "")
-      || passwordValidationError(newPassword, confirmPassword);
+      || passwordValidationError(newPassword);
     if (error) { setError(error); return; }
     await runOperation(async () => {
       const token = await approval();
@@ -46,11 +45,11 @@ export function useAccountPassword({ hasPassword, busy, approval, runOperation, 
           ...(!hasPassword ? { username: username.trim() } : {}) }),
       });
       setPasswordOpen(false);
-      setUsername(""); setNewPassword(""); setConfirmPassword("");
+      setUsername(""); setNewPassword("");
       reauthenticate("password_changed=1");
     });
   }
 
   return { passwordOpen, onPasswordOpenChange, openPassword, username, setUsername,
-    newPassword, setNewPassword, confirmPassword, setConfirmPassword, submitPassword };
+    newPassword, setNewPassword, submitPassword };
 }

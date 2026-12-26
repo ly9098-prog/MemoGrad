@@ -16,7 +16,7 @@ import { resolveAuthHostMode } from "@/lib/auth/auth-host";
 import { DASHBOARD_PATH } from "@/lib/home-route";
 import { adminRoutes, getActiveAdminRoute, isLearnerPath } from "@/lib/routes";
 import { canViewRoute, firstViewableAdminRoute } from "@/lib/route-access";
-import { resolveShellReturnLink } from "./shell-return-link";
+import { isAccountTabNavigation, resolveShellReturnLink } from "./shell-return-link";
 import styles from "./navigation.module.css";
 
 function SidebarSkeleton() {
@@ -138,7 +138,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (previousPathRef.current === pathname) return;
-    setPreviousPath(previousPathRef.current);
+    if (!isAccountTabNavigation(previousPathRef.current, pathname)) {
+      setPreviousPath(previousPathRef.current);
+    }
     previousPathRef.current = pathname;
   }, [pathname]);
 

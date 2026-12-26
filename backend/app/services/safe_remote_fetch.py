@@ -8,13 +8,17 @@ DNS-rebinding gap between validation and connection.
 
 from __future__ import annotations
 
+import hashlib
 import http.client
 import ipaddress
 import socket
 import ssl
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import SplitResult, urljoin, urlsplit
+
+from app.services.safe_http_pool import safe_http_pool
 
 _REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 _CONNECT_ATTEMPT_TIMEOUT_SECONDS = 5.0
@@ -32,6 +36,10 @@ class RemoteFetchTimeoutError(UnsafeRemoteURLError, TimeoutError):
     also making it a ``TimeoutError`` so latency-sensitive AI callers can
     distinguish an upstream timeout from SSRF/URL validation failures.
     """
+
+
+class RemoteConnectionPoolTimeoutError(RemoteFetchTimeoutError):
+    """The local HTTP connection pool could not admit a request in budget."""
 
 
 @dataclass(frozen=True)
@@ -197,6 +205,8 @@ def request_remote_bytes(
     max_redirects: int = 0,
     require_2xx: bool = False,
     headers: dict[str, str] | None = None,
+    reuse_connections: bool = False,
+    on_dispatch: Callable[[], None] | None = None,
 ) -> RemoteResponse:
     """Perform a bounded request while pinning every validated destination IP.
 
@@ -222,6 +232,10 @@ def request_remote_bytes(
         raise UnsafeRemoteURLError("request body is too large")
 
     request_headers = _validate_headers(headers)
+    credential_scope = hashlib.sha256(
+        repr(sorted((key.lower(), value) for key, value in request_headers.items()
+                    if key.lower() in {"authorization", "cookie"})).encode()
+    ).hexdigest()
     current_url = str(url).strip()
     current_method = method
     current_body = body
@@ -244,7 +258,7 @@ def request_remote_bytes(
             path += f"?{parsed.query}"
         outgoing_headers = {
             "Host": _host_header(parsed, port),
-            "Connection": "close",
+            "Connection": "keep-alive" if reuse_connections else "close",
             **request_headers,
         }
 
@@ -255,20 +269,41 @@ def request_remote_bytes(
             if remaining <= 0:
                 raise RemoteFetchTimeoutError("remote resource fetch timed out")
             connect_timeout = min(_CONNECT_ATTEMPT_TIMEOUT_SECONDS, remaining)
-            connection = connection_cls(
-                parsed.hostname or "",
-                resolved_ip,
-                port,
-                timeout=remaining,
-                connect_timeout=connect_timeout,
-            )
+            pool_key = (parsed.scheme, parsed.hostname or "", port, resolved_ip, credential_scope)
+
+            def make_connection():
+                return connection_cls(
+                    parsed.hostname or "", resolved_ip, port,
+                    timeout=remaining, connect_timeout=connect_timeout,
+                )
+
+            reused, generation = False, 0
+            if reuse_connections:
+                try:
+                    connection, reused, generation = safe_http_pool.acquire(
+                        pool_key, make_connection, deadline
+                    )
+                except TimeoutError as exc:
+                    raise RemoteConnectionPoolTimeoutError(
+                        "remote connection pool timed out"
+                    ) from exc
+            else:
+                connection = make_connection()
+            reusable = False
 
             # Only transport failures before a TCP/TLS connection is established
             # are safe to retry on another DNS address. After connect(), a POST
             # body may be partially/fully sent, so replaying could double-bill an
             # AI request or duplicate another side effect.
             try:
-                connection.connect()
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise RemoteFetchTimeoutError("remote resource fetch timed out")
+                connection.timeout = remaining
+                connection._connect_timeout = min(_CONNECT_ATTEMPT_TIMEOUT_SECONDS, remaining)
+                if not reused:
+                    connection.connect()
+                    connection.auto_open = 0
             except (
                 socket.timeout,
                 TimeoutError,
@@ -277,7 +312,10 @@ def request_remote_bytes(
                 ssl.SSLError,
             ) as exc:
                 last_connect_exc = exc
-                connection.close()
+                if reuse_connections:
+                    safe_http_pool.release(pool_key, connection, generation, reusable=False)
+                else:
+                    connection.close()
                 if address_index + 1 < len(addresses):
                     continue
                 if isinstance(exc, (socket.timeout, TimeoutError)):
@@ -295,6 +333,8 @@ def request_remote_bytes(
                 if connection.sock is not None:
                     connection.sock.settimeout(remaining)
 
+                if on_dispatch is not None:
+                    on_dispatch()
                 connection.request(
                     current_method,
                     path,
@@ -354,12 +394,18 @@ def request_remote_bytes(
                         raise UnsafeRemoteURLError("remote resource is too large")
                     chunk = response.read(min(64 * 1024, remaining_bytes))
                     if not chunk:
+                        if getattr(response, "length", 0) not in (None, 0):
+                            raise http.client.IncompleteRead(b"", response.length)
                         break
                     chunks.append(chunk)
                     total += len(chunk)
                     if total > max_bytes:
                         raise UnsafeRemoteURLError("remote resource is too large")
 
+                reusable = (
+                    reuse_connections and current_method != "HEAD"
+                    and getattr(response, "will_close", True) is False
+                )
                 return RemoteResponse(
                     status=response.status,
                     data=b"".join(chunks),
@@ -375,7 +421,10 @@ def request_remote_bytes(
             except (OSError, http.client.HTTPException, ssl.SSLError) as exc:
                 raise UnsafeRemoteURLError("remote resource fetch failed") from exc
             finally:
-                connection.close()
+                if reuse_connections:
+                    safe_http_pool.release(pool_key, connection, generation, reusable=reusable)
+                else:
+                    connection.close()
 
         if redirected:
             continue

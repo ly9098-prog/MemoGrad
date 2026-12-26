@@ -1,18 +1,38 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, Save, Sparkles } from "lucide-react";
+import {
+  CheckCircle2,
+  Compass,
+  Layers3,
+  Network,
+  RefreshCw,
+  Save,
+  SlidersHorizontal,
+  Sparkles,
+  Star,
+} from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table/data-table";
 import {
   FieldLabel,
-  ManagementNotice,
   ManagementPage,
   ManagementPageHeader,
   ManagementPanel,
+  ManagementProgress,
+  ManagementSkeletonRows,
+  StatusBadge,
 } from "@/components/admin/management-ui";
+import { Drawer } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
+import { MessageToast } from "@/components/ui/message-toast";
+import { AnimatedNumber } from "@/components/ui/animated-number";
+import {
+  GuidancePopover,
+  RecommendationMetricGrid,
+} from "../_components/recommendation-ui";
 import { apiRequest } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
 import { useAuthStore } from "@/lib/auth/auth-store";
@@ -32,32 +52,78 @@ import {
   getGraphConfig,
   parseNumberField,
 } from "@/lib/recommendation-strategy-utils";
+import { sceneLabel, strategyLabel } from "@/lib/recommendation-display";
 
-const SCENE_LABELS: Record<string, string> = {
-  practice_smart: "智能刷题",
-  similar: "相似题",
-  knowledge_path: "知识路径",
-  wrong_variant: "错题变式",
-};
+const LEGACY_WEIGHT_FIELDS = [
+  ["weight_vector_similarity", "向量相似度", "相似"],
+  ["weight_knowledge_overlap", "知识重叠", "重叠"],
+  ["weight_difficulty_match", "难度匹配", "难度"],
+  ["weight_mastery_gap", "掌握度差", "掌握"],
+  ["weight_path_priority", "路径优先", "路径"],
+  ["exploration_ratio", "探索率", "探索"],
+] as const;
 
-const STRATEGY_TYPE_LABELS: Record<string, string> = {
-  scored: "图谱综合推荐",
-  hybrid_graph: "图谱综合推荐",
-  weakness_vector: "薄弱向量",
-  knowledge_path: "知识路径",
-  similar_vector: "相似题向量",
-  fallback_random: "随机兜底",
-  fallback: "兜底",
-};
+function StrategyWeightControl({
+  id,
+  label,
+  helper,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  helper: string;
+  value: string;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (value: string) => void;
+}) {
+  const numeric = Number(value);
+  const safeValue = Number.isFinite(numeric)
+    ? Math.min(max, Math.max(min, numeric))
+    : min;
 
-function showToast(msg: string, error = false) {
-  const el = document.createElement("div");
-  el.className = `fixed left-1/2 top-4 z-[200] -translate-x-1/2 rounded-xl border bg-popover px-5 py-3 text-sm font-semibold shadow-[var(--shadow-card)] animate-rise-in ${
-    error ? "border-destructive/30 text-destructive" : "border-success/30 text-success"
-  }`;
-  el.textContent = msg;
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 2500);
+  return (
+    <div className="rounded-[12px] border border-border/70 bg-card/80 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 truncate text-[11px] font-semibold text-foreground">
+          {label}
+        </span>
+        <Input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          aria-label={label}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className="h-8 w-[76px] bg-card px-2 text-right font-mono text-xs"
+        />
+      </div>
+      <Slider
+        className="mt-3"
+        value={[safeValue]}
+        min={min}
+        max={max}
+        step={step}
+        aria-label={`${label}滑块`}
+        aria-valuetext={safeValue.toFixed(2)}
+        onValueChange={(next) => {
+          const nextValue = next[0];
+          if (nextValue !== undefined) onChange(nextValue.toFixed(2));
+        }}
+      />
+      <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+        <span>{helper}</span>
+        <span className="shrink-0 font-mono">
+          {min.toFixed(2)}–{max.toFixed(2)}
+        </span>
+      </div>
+    </div>
+  );
 }
 
 export default function RecommendationStrategiesPage() {
@@ -67,19 +133,27 @@ export default function RecommendationStrategiesPage() {
 
   const [editing, setEditing] = useState<RecommendationStrategy | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
+  const [feedback, setFeedback] = useState<{
+    message: string;
+    tone: "success" | "danger";
+  } | null>(null);
 
   const strategies = useQuery({
     queryKey: ["recommendation", "strategies"],
     queryFn: () => apiRequest<RecommendationStrategy[]>("/recommendation/strategies"),
   });
 
+  const notify = (message: string, tone: "success" | "danger" = "success") => {
+    setFeedback({ message, tone });
+  };
+
   const seedMutation = useMutation({
     mutationFn: () => apiRequest<SeedStrategiesResponse>("/recommendation/strategies/seed", { method: "POST" }),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["recommendation", "strategies"] });
-      showToast(`种子完成：新建 ${data.created} / 更新 ${data.updated} / 跳过 ${data.skipped}`);
+      notify(`种子完成：新建 ${data.created} / 更新 ${data.updated} / 跳过 ${data.skipped}`);
     },
-    onError: (e) => showToast(getErrorMessage(e), true),
+    onError: (e) => notify(getErrorMessage(e), "danger"),
   });
 
   const saveMutation = useMutation({
@@ -88,9 +162,9 @@ export default function RecommendationStrategiesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["recommendation", "strategies"] });
       setEditing(null);
-      showToast("策略已保存，新权重会参与后续推荐请求");
+      notify("策略已保存，新权重会参与后续推荐请求");
     },
-    onError: (e) => showToast(getErrorMessage(e), true),
+    onError: (e) => notify(getErrorMessage(e), "danger"),
   });
 
   const startEdit = (s: RecommendationStrategy) => {
@@ -121,7 +195,7 @@ export default function RecommendationStrategiesPage() {
     ];
     const legacyValues = Object.fromEntries(legacyKeys.map((key) => [key, parseNumberField(form, key, 0, 1)]));
     if (Object.values(legacyValues).some((value) => value == null)) {
-      showToast("请完整填写 0~1 范围内的策略权重", true);
+      notify("请完整填写 0~1 范围内的策略权重", "danger");
       return;
     }
 
@@ -131,7 +205,7 @@ export default function RecommendationStrategiesPage() {
         SCORED_WEIGHT_FIELDS.map(([key]) => [key, parseNumberField(form, `scored_${key}`, 0, 2)]),
       );
       if (Object.values(scoredValues).some((value) => value == null)) {
-        showToast("综合推荐权重必须完整填写，范围为 0~2", true);
+        notify("综合推荐权重必须完整填写，范围为 0~2", "danger");
         return;
       }
 
@@ -163,13 +237,16 @@ export default function RecommendationStrategiesPage() {
   const rows = strategies.data ?? [];
   const editingScored = editing ? isScoredStrategy(editing) : false;
   const graphConfig = editing ? getGraphConfig(editing) : DEFAULT_GRAPH_CONFIG;
+  const enabledCount = rows.filter((strategy) => strategy.is_active).length;
+  const defaultCount = rows.filter((strategy) => strategy.is_default).length;
+  const sceneCount = new Set(rows.map((strategy) => strategy.scene)).size;
 
   return (
-    <ManagementPage className="space-y-6">
+    <ManagementPage className="space-y-5">
       <ManagementPageHeader
         icon={<Sparkles className="h-5 w-5" />}
         title="推荐策略权重"
-        description="智能刷题的 scored 策略使用“系统全局权重 × 用户自适应权重”；其他策略继续使用原有向量权重。"
+        description="配置图谱综合推荐与向量召回的系统权重，保存后按现有缓存规则参与后续推荐。"
         actions={
           canWrite ? (
             <Button variant="secondary" onClick={() => seedMutation.mutate()} disabled={seedMutation.isPending}>
@@ -178,202 +255,341 @@ export default function RecommendationStrategiesPage() {
             </Button>
           ) : null
         }
-        meta={<span>策略配置会参与后续推荐请求；保存后按现有缓存失效规则生效。</span>}
+        meta={
+          <>
+            <StatusBadge tone="primary">默认主策略 default_scored</StatusBadge>
+            <span>A/B 实验运行时可按用户分组覆盖</span>
+            <GuidancePopover label="生效说明" title="策略权重如何生效">
+              智能刷题的 scored 策略使用“系统全局权重 × 用户自适应权重”；系统权重 1.00 表示中性，用户级个性化微调由后端自动维护。
+            </GuidancePopover>
+          </>
+        }
       />
 
-      <ManagementNotice tone="info" title="智能刷题默认主策略：default_scored（图谱综合推荐）">
-        A/B 实验运行时可按用户分组覆盖默认策略；系统权重 1.0 表示中性，用户级个性化微调仍由后端自动维护。
-      </ManagementNotice>
-
-      <ManagementPanel
-        title="策略配置"
-        description="按场景查看当前权重与启用状态；保存后由现有推荐缓存策略生效。"
-        contentClassName="p-0"
-      >
-        <DataTable<RecommendationStrategy>
-          className="rounded-none border-0 bg-transparent"
-          data={rows}
-          emptyText="暂无策略配置，点击右上角「种子默认策略」初始化"
-          columns={[
-            { id: "name", header: "名称", accessorKey: "name" },
+      {rows.length > 0 ? (
+        <RecommendationMetricGrid
+          className="xl:grid-cols-4"
+          items={[
             {
-              id: "type",
-              header: "策略类型",
-              accessorKey: "name",
-              cell: ({ row }) => {
-                const type = getStrategyType(row.original);
-                return STRATEGY_TYPE_LABELS[type] ?? (type || "未标注");
-              },
+              label: "策略总数",
+              value: <AnimatedNumber value={rows.length} format={{ maximumFractionDigits: 0 }} />,
+              tone: "accent",
+              icon: <Layers3 className="h-3.5 w-3.5" />,
             },
             {
-              id: "scene",
-              header: "场景",
-              accessorKey: "scene",
-              cell: ({ row }) => SCENE_LABELS[row.original.scene] ?? row.original.scene,
+              label: "启用策略",
+              value: <AnimatedNumber value={enabledCount} format={{ maximumFractionDigits: 0 }} />,
+              tone: "success",
+              icon: <CheckCircle2 className="h-3.5 w-3.5" />,
             },
             {
-              id: "weights",
-              header: "核心权重",
-              accessorKey: "name",
-              cell: ({ row }) => {
-                if (isScoredStrategy(row.original)) {
-                  const w = getScoredWeights(row.original);
-                  return (
-                    <span className="font-mono text-xs text-muted-foreground" title="复习 / 薄弱 / 错题 / 新题 / 多样性 / 图谱">
-                      {w.due_weight.toFixed(2)} / {w.weakness_weight.toFixed(2)} / {w.wrong_weight.toFixed(2)} / {w.new_question_weight.toFixed(2)} / {w.diversity_weight.toFixed(2)} / {w.path_weight.toFixed(2)}
-                    </span>
-                  );
-                }
-                return (
-                  <span className="font-mono text-xs text-muted-foreground" title="相似 / 重叠 / 难度 / 掌握 / 路径">
-                    {row.original.weight_vector_similarity.toFixed(2)} / {row.original.weight_knowledge_overlap.toFixed(2)} /{" "}
-                    {row.original.weight_difficulty_match.toFixed(2)} / {row.original.weight_mastery_gap.toFixed(2)} /{" "}
-                    {row.original.weight_path_priority.toFixed(2)}
-                  </span>
-                );
-              },
+              label: "默认策略",
+              value: <AnimatedNumber value={defaultCount} format={{ maximumFractionDigits: 0 }} />,
+              icon: <Star className="h-3.5 w-3.5" />,
             },
             {
-              id: "explore",
-              header: "探索率",
-              accessorKey: "exploration_ratio",
-              cell: ({ row }) => isScoredStrategy(row.original) ? "—" : (row.original.exploration_ratio * 100).toFixed(0) + "%",
-            },
-            {
-              id: "flags",
-              header: "状态",
-              accessorKey: "name",
-              cell: ({ row }) => (
-                <div className="flex gap-1.5">
-                  {row.original.is_default && (
-                    <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] text-accent-foreground">默认</span>
-                  )}
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] ${
-                      row.original.is_active ? "bg-success-light text-success" : "bg-destructive-light text-destructive"
-                    }`}
-                  >
-                    {row.original.is_active ? "启用" : "停用"}
-                  </span>
-                </div>
-              ),
-            },
-            {
-              id: "action",
-              header: "操作",
-              accessorKey: "name",
-              cell: ({ row }) =>
-                canWrite ? (
-                  <Button variant="secondary" size="sm" onClick={() => startEdit(row.original)}>
-                    编辑权重
-                  </Button>
-                ) : (
-                  <span className="text-xs text-muted-foreground/70">无权限</span>
-                ),
+              label: "覆盖场景",
+              value: <AnimatedNumber value={sceneCount} format={{ maximumFractionDigits: 0 }} />,
+              icon: <Compass className="h-3.5 w-3.5" />,
             },
           ]}
         />
-        {strategies.isFetching ? (
-          <div className="flex items-center gap-2 border-t border-border/60 px-5 py-3 text-[11px] text-muted-foreground/70">
-            <RefreshCw className="h-3.5 w-3.5 animate-spin" /> 加载中…
+      ) : null}
+
+      <ManagementPanel
+        title="策略配置"
+        description="按场景查看权重、探索率与启用状态。"
+        actions={
+          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+            {rows.length > 0 ? <StatusBadge tone="neutral">{rows.length} 条策略</StatusBadge> : null}
+            {strategies.isFetching ? (
+              <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-label="正在刷新策略" />
+            ) : null}
           </div>
-        ) : null}
+        }
+        contentClassName="p-0"
+      >
+        {strategies.isLoading && rows.length === 0 ? (
+          <ManagementSkeletonRows rows={4} />
+        ) : (
+          <DataTable<RecommendationStrategy>
+            className="rounded-none border-0 bg-transparent"
+            data={rows}
+            enableSorting
+            caption="推荐策略列表"
+            emptyText="暂无策略配置，点击右上角「种子默认策略」初始化"
+            columns={[
+              {
+                id: "strategy",
+                header: "策略",
+                accessorKey: "name",
+                cell: ({ row }) => {
+                  const type = getStrategyType(row.original);
+                  const scored = isScoredStrategy(row.original);
+                  return (
+                    <div className="min-w-[148px]">
+                      <p className="font-semibold text-foreground">
+                        {row.original.display_name || row.original.name}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-[10px] text-muted-foreground">
+                          {row.original.name}
+                        </span>
+                        <StatusBadge tone={scored ? "primary" : "neutral"}>
+                          {type ? strategyLabel(type) : "未标注"}
+                        </StatusBadge>
+                      </div>
+                    </div>
+                  );
+                },
+              },
+              {
+                id: "scene",
+                header: "场景",
+                accessorKey: "scene",
+                cell: ({ row }) => (
+                  <StatusBadge tone="neutral">{sceneLabel(row.original.scene)}</StatusBadge>
+                ),
+              },
+              {
+                id: "weights",
+                header: "核心权重",
+                accessorKey: "name",
+                cell: ({ row }) => {
+                  const scoredWeights = isScoredStrategy(row.original)
+                    ? getScoredWeights(row.original)
+                    : null;
+                  const weights = scoredWeights
+                    ? SCORED_WEIGHT_FIELDS.map(([key, label]) => [
+                        label,
+                        scoredWeights[key],
+                      ] as const)
+                    : LEGACY_WEIGHT_FIELDS.slice(0, 5).map(([key, , shortLabel]) => [
+                        shortLabel,
+                        row.original[key],
+                      ] as const);
+
+                  return (
+                    <div className="flex max-w-[390px] flex-wrap gap-1" title={weights.map(([label, value]) => `${label} ${Number(value).toFixed(2)}`).join(" / ")}>
+                      {weights.map(([label, value]) => (
+                        <span
+                          key={label}
+                          className="inline-flex items-center gap-1 rounded-[6px] border border-border/70 bg-secondary/45 px-1.5 py-0.5 text-[10px] leading-4 text-muted-foreground"
+                        >
+                          <span>{label}</span>
+                          <span className="font-mono font-semibold text-foreground">
+                            {Number(value).toFixed(2)}
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+                  );
+                },
+              },
+              {
+                id: "explore",
+                header: "探索率",
+                accessorKey: "exploration_ratio",
+                cell: ({ row }) => {
+                  if (isScoredStrategy(row.original)) {
+                    return <span className="text-xs text-muted-foreground">—</span>;
+                  }
+                  const percent = Math.round(row.original.exploration_ratio * 100);
+                  return (
+                    <div className="w-24">
+                      <div className="text-[11px] font-medium tabular-nums text-foreground">
+                        {percent}%
+                      </div>
+                      <ManagementProgress
+                        className="mt-1.5"
+                        value={percent}
+                        tone="accent"
+                      />
+                    </div>
+                  );
+                },
+              },
+              {
+                id: "flags",
+                header: "状态",
+                accessorKey: "name",
+                cell: ({ row }) => (
+                  <div className="flex flex-wrap gap-1.5">
+                    {row.original.is_default ? (
+                      <StatusBadge tone="primary">默认</StatusBadge>
+                    ) : null}
+                    <StatusBadge tone={row.original.is_active ? "success" : "danger"}>
+                      {row.original.is_active ? "启用" : "停用"}
+                    </StatusBadge>
+                  </div>
+                ),
+              },
+              {
+                id: "action",
+                header: "操作",
+                accessorKey: "name",
+                cell: ({ row }) =>
+                  canWrite ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => startEdit(row.original)}
+                    >
+                      <SlidersHorizontal className="h-3.5 w-3.5" />
+                      编辑权重
+                    </Button>
+                  ) : (
+                    <span className="text-xs text-muted-foreground/70">无权限</span>
+                  ),
+              },
+            ]}
+          />
+        )}
       </ManagementPanel>
 
-      {editing && (
-        <ManagementPanel
-          title={`编辑策略「${editing.name}」`}
-          description={editingScored
-            ? "以下为系统级乘数，会与每个用户的自适应权重相乘后进入综合打分。"
-            : "权重与探索率会参与后续推荐请求，保存前请确认范围。"}
-          actions={
-            <Button variant="ghost" size="sm" onClick={() => setEditing(null)}>
-              关闭
-            </Button>
-          }
-          contentClassName="grid gap-5"
-        >
-            <label className="max-w-md text-xs font-semibold text-muted-foreground">
+      <Drawer
+        open={editing != null}
+        onClose={() => setEditing(null)}
+        ariaLabel="编辑策略权重"
+        className="w-full max-w-2xl"
+        title={
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-semibold tracking-[-0.02em] text-foreground">
+                编辑策略权重
+              </h2>
+              {editing ? (
+                <StatusBadge tone={editingScored ? "primary" : "neutral"}>
+                  {editing.display_name || editing.name}
+                </StatusBadge>
+              ) : null}
+            </div>
+            <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
+              {editingScored
+                ? "系统权重会与用户自适应权重相乘后进入综合打分。"
+                : "权重与探索率保存后参与后续推荐请求。"}
+            </p>
+          </div>
+        }
+      >
+        {editing ? (
+          <div className="space-y-5">
+            <div>
               <FieldLabel>显示名</FieldLabel>
               <Input
-                className="mt-1 bg-card"
+                className="bg-card"
+                aria-label="显示名"
                 value={form.display_name ?? ""}
-                onChange={(e) => setField("display_name", e.target.value)}
+                onChange={(event) => setField("display_name", event.target.value)}
               />
-            </label>
+            </div>
 
             {editingScored ? (
               <>
-                <div>
-                  <div className="mb-2 text-xs font-bold text-foreground">综合推荐系统权重</div>
-                  <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+                <section className="space-y-3">
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-foreground">
+                      综合推荐系统权重
+                    </h3>
+                    <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
+                      范围 0~2，1.00 表示中性；可拖动滑块或直接输入数值。
+                    </p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
                     {SCORED_WEIGHT_FIELDS.map(([key, label]) => (
-                      <label key={key} className="text-xs font-semibold text-muted-foreground">
-                        <FieldLabel>{label} (0~2，1 为中性)</FieldLabel>
-                        <Input
-                          type="number"
-                          step="0.05"
-                          min={0}
-                          max={2}
-                          className="mt-1 bg-card"
-                          value={form[`scored_${key}`] ?? "1"}
-                          onChange={(e) => setField(`scored_${key}`, e.target.value)}
-                        />
-                      </label>
+                      <StrategyWeightControl
+                        key={key}
+                        id={`scored-${key}`}
+                        label={label}
+                        helper="0~2 · 1 为中性"
+                        min={0}
+                        max={2}
+                        step={0.05}
+                        value={form[`scored_${key}`] ?? "1"}
+                        onChange={(value) => setField(`scored_${key}`, value)}
+                      />
                     ))}
                   </div>
-                </div>
+                </section>
 
-                <div className="rounded-xl border border-border bg-secondary/50 p-4">
-                  <div className="text-xs font-bold text-foreground">知识图谱运行参数（当前只读）</div>
-                  <div className="mt-2 grid grid-cols-2 gap-x-6 gap-y-2 text-xs text-muted-foreground md:grid-cols-5">
-                    <span>薄弱目标上限：{graphConfig.weak_target_limit}</span>
-                    <span>最大前置深度：{graphConfig.max_depth}</span>
-                    <span>最大扩展节点：{graphConfig.max_nodes}</span>
-                    <span>前置掌握阈值：{graphConfig.prerequisite_mastery_threshold}</span>
-                    <span>前置置信阈值：{graphConfig.prerequisite_confidence_threshold}</span>
+                <section className="rounded-[14px] border border-border/70 bg-secondary/25 p-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Network className="h-4 w-4 text-primary" aria-hidden="true" />
+                    <h3 className="text-[12px] font-semibold text-foreground">
+                      知识图谱运行参数
+                    </h3>
+                    <StatusBadge tone="neutral">只读</StatusBadge>
                   </div>
-                  <p className="mt-2 text-[11px] text-muted-foreground/70">
-                    这些参数用于 prerequisite gating 和候选扩展。当前不开放页面编辑，避免误配置导致推荐路径大幅漂移。
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {[
+                      ["薄弱目标上限", graphConfig.weak_target_limit],
+                      ["最大前置深度", graphConfig.max_depth],
+                      ["最大扩展节点", graphConfig.max_nodes],
+                      ["前置掌握阈值", graphConfig.prerequisite_mastery_threshold],
+                      ["前置置信阈值", graphConfig.prerequisite_confidence_threshold],
+                    ].map(([label, value]) => (
+                      <div
+                        key={label}
+                        className="rounded-[10px] border border-border/60 bg-card/75 px-3 py-2"
+                      >
+                        <div className="text-[10px] text-muted-foreground">{label}</div>
+                        <div className="mt-0.5 font-mono text-xs font-semibold text-foreground">
+                          {String(value)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2.5 text-[10px] leading-4 text-muted-foreground/80">
+                    用于 prerequisite gating 与候选扩展，当前不开放页面编辑。
                   </p>
-                </div>
+                </section>
               </>
             ) : (
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-                {(
-                  [
-                    ["weight_vector_similarity", "向量相似度"],
-                    ["weight_knowledge_overlap", "知识重叠"],
-                    ["weight_difficulty_match", "难度匹配"],
-                    ["weight_mastery_gap", "掌握度差"],
-                    ["weight_path_priority", "路径优先"],
-                    ["exploration_ratio", "探索率"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <label key={key} className="text-xs font-semibold text-muted-foreground">
-                    <FieldLabel>{label} (0~1)</FieldLabel>
-                    <Input
-                      type="number"
-                      step="0.05"
+              <section className="space-y-3">
+                <div>
+                  <h3 className="text-[13px] font-semibold text-foreground">
+                    向量召回权重
+                  </h3>
+                  <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
+                    范围 0~1；可拖动滑块或直接输入数值。
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {LEGACY_WEIGHT_FIELDS.map(([key, label]) => (
+                    <StrategyWeightControl
+                      key={key}
+                      id={`legacy-${key}`}
+                      label={label}
+                      helper="0~1"
                       min={0}
                       max={1}
-                      className="mt-1 bg-card"
+                      step={0.05}
                       value={form[key] ?? ""}
-                      onChange={(e) => setField(key, e.target.value)}
+                      onChange={(value) => setField(key, value)}
                     />
-                  </label>
-                ))}
-              </div>
+                  ))}
+                </div>
+              </section>
             )}
 
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 border-t border-border/70 pt-4">
+              <Button variant="secondary" onClick={() => setEditing(null)}>
+                取消
+              </Button>
               <Button onClick={submitEdit} disabled={saveMutation.isPending}>
                 <Save className="h-4 w-4" />
                 {saveMutation.isPending ? "保存中…" : "保存"}
               </Button>
             </div>
-        </ManagementPanel>
-      )}
+          </div>
+        ) : null}
+      </Drawer>
+
+      <MessageToast
+        message={feedback?.message ?? null}
+        tone={feedback?.tone}
+        onClose={() => setFeedback(null)}
+      />
     </ManagementPage>
   );
 }

@@ -73,7 +73,14 @@ const modules = [
   },
   {
     path: "./components/review-visual-segment-editor.tsx",
-    imports: ["react", "lucide-react", "@/lib/segment-utils", "../hooks/use-review-segment-drag"],
+    imports: [
+      "react",
+      "@dnd-kit/utilities",
+      "lucide-react",
+      "@/lib/segment-utils",
+      "@/components/ui/sortable",
+      "../hooks/use-review-segment-drag",
+    ],
   },
   {
     path: "./review-option-editing.ts",

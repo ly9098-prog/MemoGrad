@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type DragEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { FileDropzone, type FileDropzoneHandle } from "@/components/ui/file-dropzone";
 import { useOcrImportSession } from "@/components/layout/ocr-import-session-provider";
 import type { ImportPipelineStatusResponse } from "@/lib/api/types";
 import { parseProgressPercent } from "@/lib/import-utils";
@@ -116,6 +117,17 @@ const IMPORT_MODES = [
 
 const OUTPUT_CHIPS = ["拆分为单题", "保留原图", "自动去重"];
 
+const IMPORT_ACCEPT = {
+  "text/csv": [".csv"],
+  "application/pdf": [".pdf"],
+  "text/plain": [".txt"],
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+  "application/vnd.ms-excel": [".xls"],
+  "image/jpeg": [".jpg", ".jpeg"],
+  "image/png": [".png"],
+  "image/webp": [".webp"],
+};
+
 export default function ImportTasksPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -131,10 +143,8 @@ export default function ImportTasksPage() {
   const isPipelineRunning = phase === "tracking";
   const isUploading = phase === "uploading";
   const isBusy = isImportBusy(phase);
-  const [dragActive, setDragActive] = useState(false);
+  const dropzoneRef = useRef<FileDropzoneHandle>(null);
   const { data: subjectOptions = [] } = useQuery(importSubjectOptions);
-  const fileInputId = useId();
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [contentOpen, setContentOpen] = useState(false);
   const [previewFile, setPreviewFile] = useState<File | null>(null);
   const recoveryTargetRef = useRef<string | null>(null);
@@ -148,7 +158,7 @@ export default function ImportTasksPage() {
   }, [resumeTarget, isBusy, pipelineId, pipeline]);
 
   const retryImport = () => {
-    if (!file) { setActiveTab("upload"); fileInputRef.current?.click(); return; }
+    if (!file) { setActiveTab("upload"); dropzoneRef.current?.open(); return; }
     setActiveTab(pipelineId ? "progress" : null);
     if (pipelineId || resumeTarget) void pipeline.retry({ resumePipelineId: resumeTarget || pipelineId });
     else void pipeline.start();
@@ -175,22 +185,6 @@ export default function ImportTasksPage() {
   const confidenceNum = Number(confidenceThreshold);
   const confidenceError = confidenceThreshold && (isNaN(confidenceNum) || confidenceNum < 0 || confidenceNum > 1) ? "阈值必须在 0-1 之间" : null;
   const confidenceSliderValue = Number.isFinite(confidenceNum) ? Math.min(1, Math.max(0, confidenceNum)) : 0.6;
-  const handleFileDragOver = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    if (!isBusy) setDragActive(true);
-  };
-  const handleFileDragLeave = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setDragActive(false);
-  };
-  const handleFileDrop = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setDragActive(false);
-    if (isBusy) return;
-    const dropped = event.dataTransfer.files?.[0];
-    if (dropped) setFile(dropped);
-  };
-
   const stages = status ? getStageStatuses(status, isPipelineRunning) : [];
   const fileExtension = file ? (file.name.split(".").pop() || "FILE").toUpperCase() : "";
   const fileSize = file ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : "";
@@ -305,14 +299,22 @@ export default function ImportTasksPage() {
             </div>
 
             <div className="v2-desk-body">
-              <div
+              <FileDropzone
+                ref={dropzoneRef}
                 className="v2-dropfield"
-                data-active={dragActive || Boolean(file) ? "true" : undefined}
-                data-disabled={isBusy ? "true" : undefined}
-                onDragOver={handleFileDragOver}
-                onDragLeave={handleFileDragLeave}
-                onDrop={handleFileDrop}
+                accept={IMPORT_ACCEPT}
+                disabled={isBusy}
+                inputLabel="选择导入文件"
+                onFiles={(files) => {
+                  if (files[0]) setFile(files[0]);
+                }}
+                rootAttributes={(state) => ({
+                  "data-active": state.isDragActive || Boolean(file) ? "true" : undefined,
+                  "data-disabled": isBusy ? "true" : undefined,
+                })}
               >
+                {({ open }) => (
+                <>
                 {file ? (
                   <>
                     <div className="v2-receipt">
@@ -357,7 +359,7 @@ export default function ImportTasksPage() {
                     <div className="v2-drop-title">拖入试卷或题目文件</div>
 
                     <div className="v2-sources">
-                      <button type="button" className="v2-btn v2-btn-primary" onClick={() => fileInputRef.current?.click()}>
+                      <button type="button" className="v2-btn v2-btn-primary" onClick={open}>
                         <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
                         选择文件
                       </button>
@@ -372,20 +374,9 @@ export default function ImportTasksPage() {
                     <div className="v2-drop-note">CSV 会跳过 OCR 直接入库 · 其余格式进入解析管线</div>
                   </>
                 )}
-                <input
-                  id={fileInputId}
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".csv,.pdf,.txt,.xlsx,.xls,.jpg,.jpeg,.png,.webp"
-                  disabled={isBusy}
-                  className="sr-only"
-                  aria-label="选择导入文件"
-                  onChange={(event) => {
-                    setFile(event.target.files?.[0] ?? null);
-                    event.target.value = "";
-                  }}
-                />
-              </div>
+                </>
+                )}
+              </FileDropzone>
             </div>
 
           </section>

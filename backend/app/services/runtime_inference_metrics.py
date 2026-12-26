@@ -56,6 +56,8 @@ async def append_ai_metrics(lines: list[str]) -> None:
         )
         _append(f"ai_circuit_trips_total {am.get('circuit_trips', 0)}")
         _append(f"ai_open_circuits {am.get('open_circuits', 0)}")
+        for name, value in ai_runtime_guard.capacity_metrics().items():
+            _append(f"{name} {value}")
         from app.features.token_budget import get_shared_token_usage_snapshot
 
         budget = await get_shared_token_usage_snapshot()

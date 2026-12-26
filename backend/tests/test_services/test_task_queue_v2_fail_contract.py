@@ -48,7 +48,7 @@ def test_retry_plan_payload_and_exponential_delay():
 
     assert plan.retry_count == 2
     assert plan.max_retries == 3
-    assert plan.delay == 20
+    assert 16 <= plan.delay <= 20
     assert data["status"] == "failed"
     assert data["retry_count"] == 2
     assert data["error"] == "temporary"

@@ -312,6 +312,12 @@ jobs:
             tests/test_api/test_query_admission_bounds.py \
             tests/test_services/test_ai_token_reservation_concurrency.py \
             tests/core/test_ai_runtime_guard_policy.py \
+            tests/core/test_runtime_reliability_policy.py \
+            tests/core/test_runtime_reliability_cli.py \
+            tests/test_services/test_ai_shared_admission.py \
+            tests/test_services/test_safe_http_pool.py \
+            tests/test_services/test_deepseek_client.py \
+            tests/test_runtime_reliability_deployment.py \
             tests/test_api/test_admin_ai_settings.py \
             tests/test_services/test_admin_ai_settings_service.py \
             tests/test_services/test_admin_ai_usage_service.py \

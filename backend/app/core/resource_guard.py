@@ -42,6 +42,8 @@ from collections.abc import Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
+from redis.exceptions import NoScriptError
+
 from app.core.config import settings
 from app.core.deployment_profile import DeploymentProfile, detect_deployment_profile
 
@@ -76,7 +78,8 @@ local zset_key = KEYS[1]
 local meta_key = KEYS[2]
 local capacity = tonumber(ARGV[6])
 local token = ARGV[7]
-local now = tonumber(ARGV[8])
+local redis_time = redis.call("TIME")
+local now = tonumber(redis_time[1])
 local ttl = tonumber(ARGV[5])
 
 -- Clean expired
@@ -97,9 +100,11 @@ redis.call("HSET", meta_key,
     "generation", ARGV[4],
     "resource_type", ARGV[1],
     "acquired_at", now,
-    "expires_at", expires_at,
+    "expires_at", expires_at
 )
 redis.call("EXPIRE", meta_key, ttl + 60)
+local latest = redis.call("ZRANGE", zset_key, -1, -1, "WITHSCORES")
+redis.call("EXPIRE", zset_key, math.ceil(tonumber(latest[2]) - now) + 60)
 return "OK"
 """
 
@@ -373,6 +378,18 @@ class ResourceGuard:
 
     # ── ZSET Reservation API ──
 
+    async def _eval_reservation_script(self, client, attribute: str, source: str, *args):
+        cached_sha = getattr(self, attribute)
+        if cached_sha is None:
+            cached_sha = await client.script_load(source)
+            setattr(self, attribute, cached_sha)
+        try:
+            return await client.evalsha(cached_sha, *args)
+        except NoScriptError:
+            cached_sha = await client.script_load(source)
+            setattr(self, attribute, cached_sha)
+            return await client.evalsha(cached_sha, *args)
+
     async def acquire_reservation(
         self,
         resource_type: str,
@@ -380,6 +397,7 @@ class ResourceGuard:
         owner_token: str = "",
         generation: int = 0,
         ttl_sec: int | None = None,
+        capacity: int | None = None,
     ) -> str | None:
         """Acquire a reservation slot.
 
@@ -394,7 +412,9 @@ class ResourceGuard:
         """
         owner_token = owner_token or self.process_owner_token
         ttl_sec = ttl_sec or settings.PIPELINE_RESERVATION_LEASE_SEC
-        capacity = self._thresholds.max_active_pipelines
+        capacity = self._thresholds.max_active_pipelines if capacity is None else capacity
+        if capacity < 1:
+            return None
 
         client = await self._get_redis_client()
         if client is None:
@@ -413,13 +433,8 @@ class ResourceGuard:
             zset_key = self._zset_key(resource_type)
             meta_key = self._meta_key(resource_type, token)
 
-            if self._lua_acquire_sha is None:
-                self._lua_acquire_sha = await client.script_load(
-                    _LUA_ACQUIRE_RESERVATION_V2
-                )
-
-            result = await client.evalsha(
-                self._lua_acquire_sha,
+            result = await self._eval_reservation_script(
+                client, "_lua_acquire_sha", _LUA_ACQUIRE_RESERVATION_V2,
                 2,
                 zset_key,
                 meta_key,
@@ -491,6 +506,10 @@ class ResourceGuard:
         # Try local first
         local_info = ResourceGuard._reservations_by_task.get(token)
         if local_info is not None and local_info.resource_type == resource_type:
+            if local_info.owner_token != owner_token:
+                return False
+            if generation and local_info.generation != generation:
+                return False
             ResourceGuard._reservations_by_task.pop(token, None)
             return True
         if local_info is not None:
@@ -502,16 +521,11 @@ class ResourceGuard:
             return False
 
         try:
-            if self._lua_release_sha is None:
-                self._lua_release_sha = await client.script_load(
-                    _LUA_RELEASE_RESERVATION_V2
-                )
-
             zset_key = self._zset_key(resource_type)
             meta_key = self._meta_key(resource_type, token)
 
-            result = await client.evalsha(
-                self._lua_release_sha,
+            result = await self._eval_reservation_script(
+                client, "_lua_release_sha", _LUA_RELEASE_RESERVATION_V2,
                 2,
                 zset_key,
                 meta_key,

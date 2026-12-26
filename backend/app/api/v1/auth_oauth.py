@@ -276,9 +276,20 @@ async def refresh_web_session(
     response: Response,
     db: AsyncSession = Depends(get_db),
 ):
+    """Rotate a valid session without letting a stale rejection edit cookies.
+
+    A failed request may finish after a newer login or rotation. Cookie
+    deletion has no compare-and-set semantics, so only successful session
+    operations and explicit logout may mutate the browser's refresh cookie.
+    """
     enforce_trusted_browser_origin(request, settings.USER_WEB_BASE_URL)
+    response.headers["Cache-Control"] = "no-store"
     raw = request.cookies.get(USER_REFRESH_COOKIE_KEY)
     if not raw:
+        # An initial restore is an optional lookup, not a failed active session.
+        # The intent never bypasses validation when a cookie is present.
+        if request.headers.get("x-session-intent") == "restore":
+            return Response(status_code=204, headers={"Cache-Control": "no-store"})
         await record_user_security_event_safely(
             action=UserSecurityAction.SESSION_REFRESH_FAILED,
             actor_type="anonymous",
@@ -289,7 +300,9 @@ async def refresh_web_session(
             reason_code="cookie_missing",
             request=request,
         )
-        raise HTTPException(status_code=401, detail="登录状态已失效")
+        raise HTTPException(
+            status_code=401, detail="登录状态已失效", headers={"Cache-Control": "no-store"},
+        )
     token_record = await token_service.verify_refresh_token(db, raw)
     if token_record is None:
         await record_user_security_event_safely(
@@ -302,8 +315,10 @@ async def refresh_web_session(
             reason_code="token_invalid",
             request=request,
         )
-        delete_user_refresh_cookie(response, request)
-        raise HTTPException(status_code=401, detail="登录状态已失效")
+        raise HTTPException(
+            status_code=401, detail="登录状态已失效",
+            headers={"Cache-Control": "no-store"},
+        )
     user = await db.get(User, token_record.user_id)
     if user is None:
         await record_user_security_event_safely(
@@ -316,8 +331,10 @@ async def refresh_web_session(
             reason_code="user_missing",
             request=request,
         )
-        delete_user_refresh_cookie(response, request)
-        raise HTTPException(status_code=401, detail="登录状态已失效")
+        raise HTTPException(
+            status_code=401, detail="登录状态已失效",
+            headers={"Cache-Control": "no-store"},
+        )
     try:
         await identity_service.validate_identity_user(user)
     except identity_service.IdentityUnavailableError as exc:
@@ -334,8 +351,10 @@ async def refresh_web_session(
             request=request,
         )
         await token_service.revoke_all_user_tokens(db, user.id)
-        delete_user_refresh_cookie(response, request)
-        raise HTTPException(status_code=401, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=401, detail=str(exc),
+            headers={"Cache-Control": "no-store"},
+        ) from exc
     nbf_before = await read_user_nbf(user.id)
     try:
         new_refresh_token = await token_service.rotate_refresh_token(db, token_record)
@@ -352,7 +371,9 @@ async def refresh_web_session(
             reason_code="token_reused",
             request=request,
         )
-        raise HTTPException(status_code=401, detail="登录状态已失效") from exc
+        raise HTTPException(
+            status_code=401, detail="登录状态已失效", headers={"Cache-Control": "no-store"},
+        ) from exc
     if await read_user_nbf(user.id) != nbf_before:
         await record_user_security_event_safely(
             action=UserSecurityAction.SESSION_REFRESH_FAILED,
@@ -367,8 +388,10 @@ async def refresh_web_session(
             request=request,
         )
         await token_service.revoke_all_user_tokens(db, user.id)
-        delete_user_refresh_cookie(response, request)
-        raise HTTPException(status_code=401, detail="会话已失效，请重新登录")
+        raise HTTPException(
+            status_code=401, detail="会话已失效，请重新登录",
+            headers={"Cache-Control": "no-store"},
+        )
     access_token, expires_at = await issue_user_token(user.id, expected_nbf=nbf_before)
     user_response = await user_service.get_user_response(db, user)
     await record_user_security_event(

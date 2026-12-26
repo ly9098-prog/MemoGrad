@@ -284,14 +284,27 @@ async def login(
 async def refresh(
     request: Request, response: Response, db: AsyncSession = Depends(get_db)
 ):
+    """Never let a delayed refresh rejection delete a newer browser session."""
     _enforce_trusted_browser_origin(request)
+    response.headers["Cache-Control"] = "no-store"
     refresh_token = request.cookies.get(REFRESH_COOKIE_KEY)
     if not refresh_token:
+        if request.headers.get("x-session-intent") == "restore":
+            return Response(status_code=204, headers={"Cache-Control": "no-store"})
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token"
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token",
+            headers={"Cache-Control": "no-store"},
         )
-    payload = decode_admin_refresh_token(refresh_token)
-    admin_user = await consume_admin_refresh_token(payload, db)
+    try:
+        payload = decode_admin_refresh_token(refresh_token)
+        admin_user = await consume_admin_refresh_token(payload, db)
+    except HTTPException as exc:
+        if exc.status_code != status.HTTP_401_UNAUTHORIZED:
+            raise
+        raise HTTPException(
+            status_code=exc.status_code, detail=exc.detail,
+            headers={**(exc.headers or {}), "Cache-Control": "no-store"},
+        ) from exc
     (
         token,
         new_refresh_token,
@@ -376,6 +389,8 @@ async def update_password(
     except PasswordPolicyError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc))
+        # The bearer session is already authenticated. A rejected credential
+        # draft must not trigger access-token refresh or session expiration.
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     delete_refresh_cookie(response, request=request)
     return {"status": "ok"}

@@ -1,12 +1,14 @@
 """Exercise browser callbacks and identity changes through their actual routes."""
 
 import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
 import pytest_asyncio
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -15,6 +17,10 @@ from app.core.cache import cache
 from app.core.config import settings
 from app.core.database import Base, get_db
 from app.core.security import create_token
+from app.core.user_web_auth import (
+    delete_user_refresh_cookie,
+    set_user_refresh_cookie,
+)
 from app.models.user_auth import UserAuthIdentity
 from app.models.user_security_event import UserSecurityEvent
 from app.services import (
@@ -22,6 +28,7 @@ from app.services import (
     github_oauth_service,
     identity_service,
     slider_captcha_service,
+    token_service,
     user_auth_service,
 )
 
@@ -52,6 +59,22 @@ def test_step_up_verified_flag_is_replaced_not_duplicated():
     )
 
 
+def test_production_user_cookie_and_its_deletion_share_secure_host_scope(monkeypatch):
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    request = Request({"type": "http", "scheme": "https", "headers": []})
+    response = Response()
+    set_user_refresh_cookie(response, "session-fixture", request)
+    created = response.headers["set-cookie"]
+    logout_response = Response()
+    delete_user_refresh_cookie(logout_response, request)
+    deleted = logout_response.headers["set-cookie"]
+    for cookie in [created, deleted]:
+        for attribute in ["Secure", "HttpOnly", "SameSite=lax", "Path=/api/v1/auth"]:
+            assert attribute in cookie
+        assert "Domain=" not in cookie
+    assert "Max-Age=0" in deleted
+
+
 @pytest_asyncio.fixture()
 async def flow(tmp_path, monkeypatch):
     import app.models  # noqa: F401
@@ -59,6 +82,9 @@ async def flow(tmp_path, monkeypatch):
     monkeypatch.setattr(cache, "_enabled", False)
     monkeypatch.setattr(settings, "APP_ENV", "test")
     monkeypatch.setattr(settings, "USER_WEB_BASE_URL", "http://user.test")
+    # These request fixtures use a fixed agreement version, independent of .env.
+    monkeypatch.setattr(settings, "USER_AGREEMENT_VERSION", "2026-11-20")
+    monkeypatch.setattr(settings, "PRIVACY_POLICY_VERSION", "2026-11-20")
     monkeypatch.setattr(settings, "GITHUB_CLIENT_ID", "test-client")
     monkeypatch.setattr(settings, "GITHUB_CLIENT_SECRET", "test-secret")
     monkeypatch.setattr(
@@ -340,6 +366,133 @@ async def test_binding_a_second_email_requires_the_change_flow(flow):
                 namespace="user",
                 subject="second@example.com",
             )
+
+
+@pytest.mark.asyncio
+async def test_anonymous_restore_is_empty_and_does_not_write_failure(flow, monkeypatch):
+    client, factory, *_ = flow
+    verify = AsyncMock()
+    monkeypatch.setattr(token_service, "verify_refresh_token", verify)
+    before = await security_actions(factory)
+    response = await client.post(
+        "/api/v1/auth/web/refresh", headers={"X-Session-Intent": "restore"},
+    )
+    assert response.status_code == 204
+    assert response.content == b""
+    assert response.headers["cache-control"] == "no-store"
+    assert "set-cookie" not in response.headers
+    verify.assert_not_awaited()
+    assert await security_actions(factory) == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("intent", [None, "renew", "unknown"])
+async def test_regular_refresh_without_cookie_still_records_failure(flow, intent):
+    client, factory, *_ = flow
+    response = await client.post(
+        "/api/v1/auth/web/refresh",
+        headers={"X-Session-Intent": intent} if intent else {},
+    )
+    assert response.status_code == 401
+    async with factory() as db:
+        event = await db.scalar(select(UserSecurityEvent).where(
+            UserSecurityEvent.action == "user.session.refresh_failed",
+        ))
+        assert event.reason_code == "cookie_missing"
+        assert event.status == "failed"
+
+
+@pytest.mark.asyncio
+async def test_restore_intent_does_not_bypass_origin_validation(flow):
+    client, factory, *_ = flow
+    before = await security_actions(factory)
+    response = await client.post(
+        "/api/v1/auth/web/refresh",
+        headers={"X-Session-Intent": "restore", "Origin": "https://untrusted.test"},
+    )
+    assert response.status_code == 403
+    assert await security_actions(factory) == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reason", ["token_invalid", "user_missing", "account_unavailable", "session_invalidated"])
+async def test_restore_with_rejected_cookie_keeps_audit_without_mutating_cookie(flow, monkeypatch, reason):
+    client, factory, user, *_ = flow
+    client.cookies.set("user_refresh_token", "invalid-credential", domain="user.test", path="/api/v1/auth")
+    if reason != "token_invalid":
+        monkeypatch.setattr(token_service, "verify_refresh_token", AsyncMock(
+            return_value=SimpleNamespace(user_id=999999 if reason == "user_missing" else user.id),
+        ))
+    if reason == "account_unavailable":
+        monkeypatch.setattr(identity_service, "validate_identity_user", AsyncMock(
+            side_effect=identity_service.IdentityUnavailableError("账号不可用"),
+        ))
+    if reason == "session_invalidated":
+        monkeypatch.setattr(auth_oauth, "read_user_nbf", AsyncMock(side_effect=[1, 2]))
+        monkeypatch.setattr(token_service, "rotate_refresh_token", AsyncMock(return_value="rotated"))
+    response = await client.post(
+        "/api/v1/auth/web/refresh", headers={"X-Session-Intent": "restore"},
+    )
+    assert response.status_code == 401
+    assert response.headers["cache-control"] == "no-store"
+    assert "set-cookie" not in response.headers
+    assert client.cookies.get("user_refresh_token") == "invalid-credential"
+    async with factory() as db:
+        event = await db.scalar(select(UserSecurityEvent).where(
+            UserSecurityEvent.action == "user.session.refresh_failed",
+        ))
+        assert event.reason_code == reason
+        assert event.status in {"failed", "blocked"}
+
+
+@pytest.mark.asyncio
+async def test_restore_rotates_valid_cookie_and_records_success(flow):
+    client, factory, user, *_ = flow
+    async with factory() as db:
+        raw = await token_service.create_refresh_token(db, user.id)
+    client.cookies.set("user_refresh_token", raw, domain="user.test", path="/api/v1/auth")
+    response = await client.post(
+        "/api/v1/auth/web/refresh", headers={"X-Session-Intent": "restore"},
+    )
+    assert response.status_code == 200
+    assert response.json()["user"]["id"] == user.id
+    assert response.headers["cache-control"] == "no-store"
+    assert client.cookies.get("user_refresh_token") != raw
+    assert "Domain=" not in response.headers["set-cookie"]
+    async with factory() as db:
+        assert await token_service.verify_refresh_token(db, raw) is None
+    actions = await security_actions(factory)
+    assert "user.session.refreshed" in actions
+    assert "user.session.refresh_failed" not in actions
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("intent", [None, "restore"])
+async def test_late_old_refresh_rejection_preserves_rotated_cookie(flow, intent):
+    client, factory, user, *_ = flow
+    async with factory() as db:
+        original = await token_service.create_refresh_token(db, user.id)
+    client.cookies.set("user_refresh_token", original, domain="user.test", path="/api/v1/auth")
+    success = await client.post("/api/v1/auth/web/refresh")
+    assert success.status_code == 200
+    rotated = client.cookies.get("user_refresh_token")
+    assert rotated and rotated != original
+    # A second tab sent the original cookie before the first response arrived.
+    # Deliver its rejection after the browser has installed the rotated cookie.
+    headers = {"Cookie": f"user_refresh_token={original}"}
+    if intent:
+        headers["X-Session-Intent"] = intent
+    late = await client.post("/api/v1/auth/web/refresh", headers=headers)
+    assert late.status_code == 401
+    assert "set-cookie" not in late.headers
+    assert client.cookies.get("user_refresh_token") == rotated
+    async with factory() as db:
+        assert await token_service.verify_refresh_token(db, original) is None
+        assert await token_service.verify_refresh_token(db, rotated) is not None
+    restored = await client.post("/api/v1/auth/web/refresh", headers={"X-Session-Intent": "restore"})
+    assert restored.status_code == 200
+    assert restored.json()["user"]["id"] == user.id
+    assert "user.session.refresh_failed" in await security_actions(factory)
 
 
 @pytest.mark.asyncio

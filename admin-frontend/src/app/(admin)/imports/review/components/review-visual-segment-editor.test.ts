@@ -4,6 +4,19 @@ import { describe, expect, it, vi } from "vitest";
 import type { SegmentData } from "@/lib/segment-utils";
 import { ReviewVisualSegmentEditor } from "./review-visual-segment-editor";
 
+vi.mock("@/components/ui/sortable", () => ({
+  SortableList: ({ children }: { children: ReactNode }) => children,
+  useSortableItem: (id: number) => ({
+    attributes: { role: "button", tabIndex: 0, "data-sortable-id": id },
+    listeners: undefined,
+    setNodeRef: () => undefined,
+    setActivatorNodeRef: () => undefined,
+    transform: null,
+    transition: undefined,
+    isDragging: false,
+  }),
+}));
+
 function props(segments: SegmentData[] | null = [
   { type: "text", text: "hidden", extra: 7 },
   { type: "IMAGE", url: "/preview.png", alt: "", option_key: "B", extra: 9 },
@@ -66,23 +79,19 @@ describe("review visual segment editor", () => {
     expect(buttons.filter((element) => element.props.title === "下移").at(-1)?.props.disabled).toBe(true);
   });
 
-  it("connects file and drag callbacks with original indices and uploading state", () => {
+  it("connects the dnd-kit handle, upload input and uploading state with original indices", () => {
     const data = { ...props(), uploading: 1 };
     const elements = controls(createElement(ReviewVisualSegmentEditor, data));
     const input = elements.find((element) => element.type === "input")!;
     expect(input.props.onChange).toBe(data.onFileChange);
     expect(input.props.ref).toBe(data.inputRef);
     expect(input.props.accept).toBe("image/jpeg,image/png,image/webp");
-    const card = elements.find((element) => element.props.draggable)!;
-    const event = {};
-    for (const name of ["onDragStart", "onDragOver", "onDrop"]) {
-      (card.props[name] as (event: unknown) => void)(event);
-    }
-    expect(data.drag.start).toHaveBeenCalledWith(1, event);
-    expect(data.drag.over).toHaveBeenCalledWith(1, event);
-    expect(data.drag.drop).toHaveBeenCalledWith(1, event);
-    expect(card.props.onDragLeave).toBe(data.drag.leave);
-    expect(card.props.onDragEnd).toBe(data.drag.end);
+    const cards = elements.filter((element) => element.props.className?.toString().includes("seg-card"));
+    expect(cards).toHaveLength(3);
+    expect(cards[0].props.draggable).toBeUndefined();
+    const handle = elements.find((element) => element.props["data-sortable-id"] === 1)!;
+    expect(handle.props.role).toBe("button");
+    expect(handle.props.tabIndex).toBe(0);
     const replace = elements.filter((element) => element.type === "button" && !element.props.title)[0];
     expect(replace.props.disabled).toBe(true);
     (replace.props.onClick as () => void)();

@@ -4,6 +4,16 @@ import { expect, it } from "vitest";
 import type { PracticeRecordItem } from "@/lib/api/learner-types";
 import { PracticeHistory } from "./dashboard-panels";
 
+function visibleText(html: string) {
+  return html
+    .replace(/<template[\s\S]*?<\/template\s*>/g, "")
+    .replace(/<style[\s\S]*?<\/style\s*>/g, "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 it("summarizes answer attempts and deduplicates questions for retry without inventing missing durations", () => {
   const record: PracticeRecordItem = {
     id: 1, question_id: 7, subject_id: 2, subject_code: "operating_system",
@@ -18,14 +28,15 @@ it("summarizes answer attempts and deduplicates questions for retry without inve
   const html = renderToStaticMarkup(createElement(PracticeHistory, {
     records, recordsLoading: false, mistakes: [], mistakesLoading: false,
   }));
-  expect(html).toContain("练习回顾");
-  expect(html).toContain("最近 3 次答题");
-  expect(html).toContain("33.3%");
-  expect(html).toContain("重练 1 道错题");
+  const text = visibleText(html);
+  expect(text).toContain("练习回顾");
+  expect(text).toContain("最近 3 次答题");
+  expect(text).toContain("33.3%");
+  expect(text).toContain("重练 1 道错题");
   expect(html).toContain("question_ids=7");
   expect(html).toContain("count=1");
-  expect(html).toContain("已记录用时 1 分钟");
-  expect(html).toContain("（2 次有记录）");
+  expect(text).toContain("已记录用时 1 分钟");
+  expect(text).toContain("（2 次有记录）");
 });
 
 it("shows missing timing as unavailable when all answers have no duration", () => {
@@ -37,7 +48,8 @@ it("shows missing timing as unavailable when all answers have no duration", () =
     }],
     recordsLoading: false, mistakes: [], mistakesLoading: false,
   }));
-  expect(html).toContain("暂无用时记录");
-  expect(html).toContain("100%");
-  expect(html).not.toContain("已记录用时");
+  const text = visibleText(html);
+  expect(text).toContain("暂无用时记录");
+  expect(text).toContain("100%");
+  expect(text).not.toContain("已记录用时");
 });

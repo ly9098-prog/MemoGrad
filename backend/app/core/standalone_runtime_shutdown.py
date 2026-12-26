@@ -161,6 +161,11 @@ async def shutdown_standalone_render_resources(logger: logging.Logger) -> None:
 
 
 async def close_standalone_runtime_connections(logger: logging.Logger) -> None:
+    from app.core.ai_runtime_guard import ai_runtime_guard
+    from app.services.safe_http_pool import safe_http_pool
+
+    safe_http_pool.close()
+    await ai_runtime_guard.close()
     try:
         from app.services.task_queue_service import task_queue
 

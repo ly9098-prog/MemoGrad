@@ -7,6 +7,7 @@ import time
 from dataclasses import dataclass
 
 from app.services.task_queue_contract import Task, TaskStatus
+from app.services.task_retry_policy import task_retry_delay
 
 
 @dataclass(slots=True)
@@ -66,7 +67,7 @@ def build_v2_retry_plan(task: Task, error: str, base_delay: float) -> V2RetryPla
     return V2RetryPlan(
         retry_count=retry_count,
         max_retries=task.max_retries,
-        delay=base_delay * (2 ** (retry_count - 1)),
+        delay=task_retry_delay(base_delay, retry_count),
         task_json=json.dumps(data, default=str),
         updated_at=updated_at,
     )

@@ -5,6 +5,7 @@ import { ChartLine } from "@/components/charts/chart-line";
 import { DashboardAiOverview } from "./dashboard-ai-overview";
 import { AiStatCards } from "./ai-stat-cards";
 import { AiTrendChart } from "./ai-trend-chart";
+import { AnimatedDigits } from "./animated-digits";
 
 type Element = ReactElement<Record<string, unknown>>;
 const h = vi.hoisted(() => ({
@@ -51,6 +52,9 @@ function elements(node: unknown, predicate: (element: Element) => boolean): Elem
 function text(node: unknown): string {
   if (Array.isArray(node)) return node.map(text).join("");
   if (typeof node === "string" || typeof node === "number") return String(node);
+  if (isValidElement<Record<string, unknown>>(node) && node.type === AnimatedDigits) {
+    return String(node.props.value ?? "");
+  }
   return isValidElement<Record<string, unknown>>(node) ? text(node.props.children) : "";
 }
 

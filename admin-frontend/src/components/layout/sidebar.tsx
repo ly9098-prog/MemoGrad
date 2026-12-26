@@ -8,6 +8,7 @@ import { DASHBOARD_PATH } from "@/lib/home-route";
 import { ChevronRight, LogOut, Search } from "lucide-react";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { canViewRoute } from "@/lib/route-access";
+import { accountAvatar } from "@/lib/account-format";
 import {
   adminNavigation,
   adminRoutes,
@@ -18,6 +19,12 @@ import {
   type AdminRoute,
 } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import {
+  Command,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import styles from "./navigation.module.css";
 
 function filterNavigation(
@@ -78,6 +85,7 @@ export function Sidebar({
   const userName = accessMode === "user"
     ? learnerUser?.nickname || learnerUser?.email || `用户 ${learnerUser?.id ?? ""}`
     : accountUser?.display_name || accountUser?.username || "Admin";
+  const userAvatar = accountAvatar(learnerUser?.avatar_url);
   const roleLabel = accessMode === "user"
     ? "普通用户"
     : role?.display_name ?? role?.name ?? "管理员";
@@ -233,52 +241,57 @@ export function Sidebar({
         </Link>
       </div>
 
-      <div className={styles.searchArea}>
-        {isRail ? (
-          <button type="button" aria-label="搜索导航" title="搜索导航" className={rowClass} onClick={() => {
-            requestAnimationFrame(() => searchRef.current?.focus());
-          }}>
-            <Search className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-          </button>
-        ) : (
-        <label className={styles.searchField}>
-          <Search className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-          <input
-            type="search"
-            ref={searchRef}
-            aria-label="搜索导航"
-            placeholder="搜索导航…"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="h-full w-full min-w-0 bg-transparent text-sm text-foreground caret-primary outline-none placeholder:text-muted-foreground"
-          />
-        </label>
-        )}
-      </div>
+      <Command shouldFilter={false} label="后台主导航搜索" className={styles.command}>
+        <div className={styles.searchArea}>
+          {isRail ? (
+            <button type="button" aria-label="搜索导航" title="搜索导航" className={rowClass} onClick={() => {
+              requestAnimationFrame(() => searchRef.current?.focus());
+            }}>
+              <Search className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+            </button>
+          ) : (
+            <CommandInput
+              ref={searchRef}
+              showIcon
+              aria-label="搜索导航"
+              placeholder="搜索导航…"
+              value={search}
+              onValueChange={setSearch}
+              wrapperClassName={cn(styles.searchField, "gap-[13px] focus-within:ring-0")}
+              className="text-sm text-foreground caret-primary placeholder:text-muted-foreground"
+            />
+          )}
+        </div>
 
-      <nav className={styles.navigation} aria-label="后台主导航">
-        <div className={styles.navigationItems}>
+        <nav className={styles.navigation} aria-label="后台主导航">
+          <CommandList className={cn(styles.navigationItems, styles.commandList)}>
           {searchedNavigation.map((item) => {
             if (item.type === "route") {
               const route = item.route;
               const Icon = route.icon;
               const active = activeRoute === route;
               return (
-                <Link
+                <CommandItem
                   key={route.href}
-                  href={route.href}
-                  prefetch={pathname === DASHBOARD_PATH ? false : null}
-                  onMouseEnter={() => { if (pathname === DASHBOARD_PATH) router.prefetch(route.href); }}
-                  onFocus={() => { if (pathname === DASHBOARD_PATH) router.prefetch(route.href); }}
-                  onClick={navigate}
-                  aria-current={active ? "page" : undefined}
-                  aria-label={route.label}
-                  title={isRail ? route.label : undefined}
+                  value={route.href}
+                  keywords={[route.label, route.description]}
+                  asChild
                   className={cn(rowClass, active ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-sidebar-foreground")}
                 >
-                  <Icon className="h-5 w-5 shrink-0" />
-                  <span className={styles.copy}>{route.label}</span>
-                </Link>
+                  <Link
+                    href={route.href}
+                    prefetch={pathname === DASHBOARD_PATH ? false : null}
+                    onMouseEnter={() => { if (pathname === DASHBOARD_PATH) router.prefetch(route.href); }}
+                    onFocus={() => { if (pathname === DASHBOARD_PATH) router.prefetch(route.href); }}
+                    onClick={navigate}
+                    aria-current={active ? "page" : undefined}
+                    aria-label={route.label}
+                    title={isRail ? route.label : undefined}
+                  >
+                    <Icon className="h-5 w-5 shrink-0" />
+                    <span className={styles.copy}>{route.label}</span>
+                  </Link>
+                </CommandItem>
               );
             }
 
@@ -335,20 +348,26 @@ export function Sidebar({
                       const Icon = route.icon;
                       const active = activeRoute === route;
                       return (
-                        <Link
+                        <CommandItem
                           key={route.href}
-                          href={route.href}
-                          prefetch={pathname === DASHBOARD_PATH ? false : null}
-                          onMouseEnter={() => { if (pathname === DASHBOARD_PATH) router.prefetch(route.href); }}
-                          onFocus={() => { if (pathname === DASHBOARD_PATH) router.prefetch(route.href); }}
-                          onClick={navigate}
-                          aria-current={active ? "page" : undefined}
-                          tabIndex={expanded ? undefined : -1}
+                          value={route.href}
+                          keywords={[route.label, route.description]}
+                          asChild
                           className={cn(rowClass, styles.childRow, active ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-sidebar-foreground")}
                         >
-                          <Icon className="h-4 w-4 shrink-0" />
-                          <span className={cn(styles.labelText, "truncate")}>{route.label}</span>
-                        </Link>
+                          <Link
+                            href={route.href}
+                            prefetch={pathname === DASHBOARD_PATH ? false : null}
+                            onMouseEnter={() => { if (pathname === DASHBOARD_PATH) router.prefetch(route.href); }}
+                            onFocus={() => { if (pathname === DASHBOARD_PATH) router.prefetch(route.href); }}
+                            onClick={navigate}
+                            aria-current={active ? "page" : undefined}
+                            tabIndex={expanded ? undefined : -1}
+                          >
+                            <Icon className="h-4 w-4 shrink-0" />
+                            <span className={cn(styles.labelText, "truncate")}>{route.label}</span>
+                          </Link>
+                        </CommandItem>
                       );
                     })}
                   </div>
@@ -357,9 +376,10 @@ export function Sidebar({
               </div>
             );
           })}
-        </div>
-        {searchedNavigation.length === 0 && <p role="status" className="px-2.5 py-6 text-center text-xs leading-5 text-muted-foreground">未找到匹配的导航</p>}
-      </nav>
+          </CommandList>
+          {searchedNavigation.length === 0 && <p role="status" className="px-2.5 py-6 text-center text-xs leading-5 text-muted-foreground">未找到匹配的导航</p>}
+        </nav>
+      </Command>
 
       <div className={styles.footer}>
         <div
@@ -375,7 +395,9 @@ export function Sidebar({
               title="账号中心"
               className={styles.profileLink}
             >
-              <span className={styles.avatar} aria-hidden="true">{Array.from(userName)[0]}</span>
+              <span className={styles.avatar} aria-hidden="true">
+                <Image src={userAvatar} alt="" width={34} height={34} unoptimized className={styles.avatarImage} />
+              </span>
               <span className={cn(styles.copy, styles.accountCopy)}>
                 <span className={styles.accountName}>{userName}</span>
                 <span className={styles.accountRole}>{roleLabel}</span>

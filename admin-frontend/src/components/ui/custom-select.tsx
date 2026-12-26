@@ -1,17 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import { createPortal } from "react-dom";
 import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { cn } from "@/lib/utils";
 import { Search, X } from "lucide-react";
+import { FloatingLayer } from "@/components/ui/floating-layer";
 
 export interface SelectOption {
   value: string;
@@ -337,32 +336,32 @@ export function CustomSelect({
         </svg>
       </button>
 
-      {open && (
-        <PortalDropdown
-          container={portalContainer}
-          className={menuClassName}
-          id={listboxId}
-          triggerRef={ref}
-          setDropdownEl={setDropdownEl}
-          searchable={searchable}
-          search={search}
-          onSearchChange={setSearch}
-          searchRef={searchRef}
-          filtered={filtered}
-          showIconColumn={showIconColumn}
-          value={value}
-          onChange={selectValue}
-          listRef={listRef}
-          activeIndex={activeIndex}
-          onActiveIndexChange={setActiveIndex}
-          searchPlaceholder={searchPlaceholder}
-        />
-      )}
+      <PortalDropdown
+        open={open}
+        container={portalContainer}
+        className={menuClassName}
+        id={listboxId}
+        triggerRef={ref}
+        setDropdownEl={setDropdownEl}
+        searchable={searchable}
+        search={search}
+        onSearchChange={setSearch}
+        searchRef={searchRef}
+        filtered={filtered}
+        showIconColumn={showIconColumn}
+        value={value}
+        onChange={selectValue}
+        listRef={listRef}
+        activeIndex={activeIndex}
+        onActiveIndexChange={setActiveIndex}
+        searchPlaceholder={searchPlaceholder}
+      />
     </div>
   );
 }
 
 function PortalDropdown({
+  open,
   container,
   className,
   id,
@@ -381,6 +380,7 @@ function PortalDropdown({
   onActiveIndexChange,
   searchPlaceholder,
 }: {
+  open: boolean;
   container?: HTMLElement;
   className?: string;
   id: string;
@@ -399,109 +399,26 @@ function PortalDropdown({
   onActiveIndexChange: (idx: number) => void;
   searchPlaceholder: string;
 }) {
-  const [style, setStyle] = useState<React.CSSProperties>({
-    position: "fixed",
-    zIndex: 9999,
-    visibility: "hidden",
-    minWidth: 200,
-  });
-  const [mounted, setMounted] = useState(false);
-
-  useLayoutEffect(() => {
-    const updatePosition = () => {
-      const btn = triggerRef.current?.querySelector("button");
-      if (!btn) return;
-      const rect = btn.getBoundingClientRect();
-      // Radix Dialog makes body siblings inert. Keep its menu inside the
-      // focus scope, and account for the dialog's transformed/scrolling origin.
-      const bounds = container?.getBoundingClientRect();
-      const visibleTop = Math.max(0, bounds?.top ?? 0);
-      const visibleBottom = Math.min(
-        window.innerHeight,
-        bounds?.bottom ?? window.innerHeight,
-      );
-      const spaceBelow = visibleBottom - rect.bottom - 12;
-      const spaceAbove = rect.top - visibleTop - 12;
-      const dir = spaceBelow >= spaceAbove ? "down" : "up";
-      const maxH =
-        dir === "down" ? Math.min(spaceBelow, 420) : Math.min(spaceAbove, 420);
-
-      const minDropdownWidth = searchable ? 280 : Math.max(rect.width, 180);
-      const dropdownWidth = Math.min(
-        Math.max(rect.width, minDropdownWidth),
-        Math.min(window.innerWidth, bounds?.width ?? window.innerWidth) - 16,
-      );
-
-      let top: number | undefined;
-      let bottom: number | undefined;
-      if (dir === "down") {
-        top = rect.bottom + 4;
-      } else {
-        bottom = window.innerHeight - rect.top + 4;
-      }
-
-      const viewportLeft = Math.max(
-        Math.max(8, (bounds?.left ?? 0) + 8),
-        Math.min(
-          rect.left,
-          Math.min(window.innerWidth, bounds?.right ?? window.innerWidth) -
-            dropdownWidth -
-            8,
-        ),
-      );
-      setStyle({
-        position: container ? "absolute" : "fixed",
-        zIndex: 9999,
-        visibility: "visible",
-        width: dropdownWidth,
-        minWidth: dropdownWidth,
-        maxHeight: Math.max(Math.min(maxH, window.innerHeight - 24), 96),
-        overflow: "hidden",
-        display: "flex",
-        flexDirection: "column",
-        top:
-          container && top !== undefined
-            ? top - bounds!.top + container.scrollTop - container.clientTop
-            : top,
-        bottom:
-          container && bottom !== undefined
-            ? bounds!.bottom -
-              rect.top +
-              4 -
-              container.scrollTop -
-              container.clientTop
-            : bottom,
-        left: container
-          ? viewportLeft -
-            bounds!.left +
-            container.scrollLeft -
-            container.clientLeft
-          : viewportLeft,
-      });
-    };
-
-    updatePosition();
-    requestAnimationFrame(() => setMounted(true));
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
-    return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
-    };
-  }, [triggerRef, searchable, container]);
-
-  return createPortal(
-    <div
-      ref={(el) => setDropdownEl(el)}
+  return (
+    <FloatingLayer
+      open={open}
+      anchorRef={triggerRef}
+      portalContainer={container}
+      onFloatingElementChange={setDropdownEl}
+      placement="bottom-start"
+      offsetValue={4}
+      viewportPadding={8}
+      sizing="anchor"
+      sizingMinWidth={searchable ? 280 : 180}
+      maxHeight={420}
+      minHeight={96}
+      zIndex={9999}
       role="listbox"
       id={id}
-      data-focus-passthrough
       className={cn(
-        "admin-content-theme rounded-xl border border-border/80 bg-card shadow-lg transition-[transform,opacity] duration-150 motion-reduce:transition-none motion-reduce:transform-none",
-        mounted ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0",
+        "flex flex-col overflow-hidden rounded-xl border border-border/80 bg-card shadow-lg",
         className,
       )}
-      style={style}
       onKeyDown={(event) => {
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault();
@@ -530,129 +447,132 @@ function PortalDropdown({
         }
       }}
     >
-      {searchable && (
-        <div className="relative shrink-0 border-b border-border/60 p-2">
-          <Search className="absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/70" />
-          <input
-            ref={searchRef}
-            className="h-8 w-full rounded-lg border border-border bg-card pl-7 pr-2 text-xs text-foreground outline-none hover:border-primary/45 focus:border-primary"
-            placeholder={searchPlaceholder}
-            value={search}
-            onChange={(e) => {
-              onSearchChange(e.target.value);
-              onActiveIndexChange(-1);
-            }}
-          />
-        </div>
-      )}
-      <div
-        ref={listRef}
-        className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden overscroll-contain p-1"
-        style={{
-          maxHeight: searchable ? "280px" : "420px",
-          overscrollBehavior: "contain",
-          touchAction: "pan-y",
-        }}
-        onWheelCapture={(event) => event.stopPropagation()}
-        onTouchMove={(event) => event.stopPropagation()}
-      >
-        {filtered.length === 0 ? (
-          <div className="px-4 py-6 text-center text-xs text-muted-foreground/70">
-            无匹配选项
-          </div>
-        ) : (
-          filtered.map((opt, idx) => {
-            const isSelected = opt.value === value;
-            const isActive = activeIndex === idx;
-            const indent = Math.min(2, Math.max(0, opt.level ?? 0));
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                role="option"
-                aria-selected={isSelected}
-                disabled={opt.disabled}
-                onClick={() => onChange(opt.value)}
-                className={cn(
-                  "flex min-h-9 w-full min-w-0 items-center gap-2.5 overflow-hidden whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
-                  indent > 0 && "min-h-8 py-1.5",
-                  isSelected
-                    ? "bg-accent font-medium text-foreground"
-                    : "text-muted-foreground",
-                  isActive && !isSelected && "bg-accent/60",
-                  !isSelected && !isActive && "hover:bg-accent/40",
-                  opt.disabled && "cursor-not-allowed opacity-40",
-                )}
-                onMouseEnter={() => {
-                  onActiveIndexChange(idx);
+      {() => (
+        <>
+          {searchable && (
+            <div className="relative shrink-0 border-b border-border/60 p-2">
+              <Search className="absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/70" />
+              <input
+                ref={searchRef}
+                className="h-8 w-full rounded-lg border border-border bg-card pl-7 pr-2 text-xs text-foreground outline-none hover:border-primary/45 focus:border-primary"
+                placeholder={searchPlaceholder}
+                value={search}
+                onChange={(e) => {
+                  onSearchChange(e.target.value);
+                  onActiveIndexChange(-1);
                 }}
-              >
-                <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-                  {isSelected && (
-                    <svg
-                      className="h-4 w-4 text-primary"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="3"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M20 6L9 17l-5-5" />
-                    </svg>
-                  )}
-                </span>
-                {showIconColumn ? (
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center">
-                    {opt.icon ? (
-                      <Image
-                        src={opt.icon}
-                        alt=""
-                        width={20}
-                        height={20}
-                        className="h-5 w-5 object-contain"
-                        unoptimized
-                      />
-                    ) : null}
-                  </span>
-                ) : null}
-                <span
-                  className="flex min-w-0 flex-1 items-center gap-2"
-                  style={{ paddingLeft: indent * 18 }}
-                >
-                  {indent > 0 ? (
-                    <span
-                      className="h-3.5 w-3.5 shrink-0 rounded-bl-[4px] border-b border-l border-border/80"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                  <span
+              />
+            </div>
+          )}
+          <div
+            ref={listRef}
+            className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden overscroll-contain p-1"
+            style={{
+              maxHeight: searchable ? "280px" : "420px",
+              overscrollBehavior: "contain",
+              touchAction: "pan-y",
+            }}
+            onWheelCapture={(event) => event.stopPropagation()}
+            onTouchMove={(event) => event.stopPropagation()}
+          >
+            {filtered.length === 0 ? (
+              <div className="px-4 py-6 text-center text-xs text-muted-foreground/70">
+                无匹配选项
+              </div>
+            ) : (
+              filtered.map((opt, idx) => {
+                const isSelected = opt.value === value;
+                const isActive = activeIndex === idx;
+                const indent = Math.min(2, Math.max(0, opt.level ?? 0));
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    disabled={opt.disabled}
+                    onClick={() => onChange(opt.value)}
                     className={cn(
-                      "truncate whitespace-nowrap",
-                      indent > 0
-                        ? isSelected
-                          ? "text-[13px] text-foreground"
-                          : "text-[13px] text-muted-foreground"
-                        : "font-medium text-foreground",
+                      "flex min-h-9 w-full min-w-0 items-center gap-2.5 overflow-hidden whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
+                      indent > 0 && "min-h-8 py-1.5",
+                      isSelected
+                        ? "bg-accent font-medium text-foreground"
+                        : "text-muted-foreground",
+                      isActive && !isSelected && "bg-accent/60",
+                      !isSelected && !isActive && "hover:bg-accent/40",
+                      opt.disabled && "cursor-not-allowed opacity-40",
                     )}
+                    onMouseEnter={() => {
+                      onActiveIndexChange(idx);
+                    }}
                   >
-                    {opt.label}
-                  </span>
-                </span>
-                {opt.suffix && (
-                  <span
-                    className="max-w-[120px] shrink-0 truncate whitespace-nowrap text-[10px] text-muted-foreground/70"
-                    title={opt.suffix}
-                  >
-                    {opt.suffix}
-                  </span>
-                )}
-              </button>
-            );
-          })
-        )}
-      </div>
-    </div>,
-    container ?? document.body,
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                      {isSelected && (
+                        <svg
+                          className="h-4 w-4 text-primary"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M20 6L9 17l-5-5" />
+                        </svg>
+                      )}
+                    </span>
+                    {showIconColumn ? (
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+                        {opt.icon ? (
+                          <Image
+                            src={opt.icon}
+                            alt=""
+                            width={20}
+                            height={20}
+                            className="h-5 w-5 object-contain"
+                            unoptimized
+                          />
+                        ) : null}
+                      </span>
+                    ) : null}
+                    <span
+                      className="flex min-w-0 flex-1 items-center gap-2"
+                      style={{ paddingLeft: indent * 18 }}
+                    >
+                      {indent > 0 ? (
+                        <span
+                          className="h-3.5 w-3.5 shrink-0 rounded-bl-[4px] border-b border-l border-border/80"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      <span
+                        className={cn(
+                          "truncate whitespace-nowrap",
+                          indent > 0
+                            ? isSelected
+                              ? "text-[13px] text-foreground"
+                              : "text-[13px] text-muted-foreground"
+                            : "font-medium text-foreground",
+                        )}
+                      >
+                        {opt.label}
+                      </span>
+                    </span>
+                    {opt.suffix && (
+                      <span
+                        className="max-w-[120px] shrink-0 truncate whitespace-nowrap text-[10px] text-muted-foreground/70"
+                        title={opt.suffix}
+                      >
+                        {opt.suffix}
+                      </span>
+                    )}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </>
+      )}
+    </FloatingLayer>
   );
 }

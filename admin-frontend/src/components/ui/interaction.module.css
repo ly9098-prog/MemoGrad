@@ -1,0 +1,180 @@
+.command {
+  border-radius: 14px;
+}
+
+.commandInput {
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.commandList {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding-block: 8px;
+}
+
+.commandGroup [cmdk-group-heading] {
+  padding: 10px 10px 6px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.commandItem {
+  border: 1px solid transparent;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.commandItem[data-selected="true"] {
+  border-color: color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+.commandItem kbd {
+  font-variant-numeric: tabular-nums;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.commandItem[data-selected="true"] kbd {
+  border-color: color-mix(in srgb, var(--primary) 25%, transparent);
+  color: var(--primary);
+}
+
+.number {
+  display: inline-block;
+  vertical-align: baseline;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  --number-flow-mask-height: 0.12em;
+}
+
+.dropzone {
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.dropzone:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.dropzone[data-drag-state="accept"] {
+  border-color: var(--primary);
+  background-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--primary), 0 8px 24px color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.dropzone[data-drag-state="reject"] {
+  border-color: var(--destructive);
+  background-color: var(--destructive-light);
+  box-shadow: inset 0 0 0 1px var(--destructive);
+}
+
+.dropzone[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.floating[data-side] {
+  --floating-enter-x: 0px;
+  --floating-enter-y: 6px;
+  --floating-exit-x: 0px;
+  --floating-exit-y: 2px;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  translate: var(--floating-enter-x) var(--floating-enter-y);
+  transform-origin: top center;
+  transition:
+    opacity 150ms ease-out,
+    translate 170ms cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0s linear 0s;
+  will-change: opacity, translate;
+}
+
+.floating[data-side="bottom"] {
+  --floating-enter-x: 0px;
+  --floating-enter-y: -6px;
+  --floating-exit-x: 0px;
+  --floating-exit-y: -2px;
+  transform-origin: top center;
+}
+
+.floating[data-side="top"] {
+  --floating-enter-x: 0px;
+  --floating-enter-y: 6px;
+  --floating-exit-x: 0px;
+  --floating-exit-y: 2px;
+  transform-origin: bottom center;
+}
+
+.floating[data-side="left"] {
+  --floating-enter-x: 6px;
+  --floating-enter-y: 0px;
+  --floating-exit-x: 2px;
+  --floating-exit-y: 0px;
+  transform-origin: right center;
+}
+
+.floating[data-side="right"] {
+  --floating-enter-x: -6px;
+  --floating-enter-y: 0px;
+  --floating-exit-x: -2px;
+  --floating-exit-y: 0px;
+  transform-origin: left center;
+}
+
+.floating[data-state="open"][data-positioned] {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  translate: 0 0;
+}
+
+.floating[data-state="closed"] {
+  visibility: hidden;
+  opacity: 0;
+  translate: var(--floating-exit-x) var(--floating-exit-y);
+  transition:
+    opacity 110ms ease-in,
+    translate 110ms ease-in,
+    visibility 0s linear 110ms;
+}
+
+@starting-style {
+  .floating[data-state="open"][data-positioned] {
+    opacity: 0;
+    translate: var(--floating-enter-x) var(--floating-enter-y);
+  }
+}
+
+.sortable {
+  transition: box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease;
+}
+
+.sortable.dragging {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+  background-color: var(--card);
+  box-shadow: 0 16px 32px rgb(21 43 59 / 16%), 0 2px 6px rgb(21 43 59 / 6%);
+}
+
+.sortable [aria-roledescription="sortable"] {
+  touch-action: none;
+  cursor: grab;
+}
+
+.sortable [aria-roledescription="sortable"]:active {
+  cursor: grabbing;
+}
+
+.sortable [aria-roledescription="sortable"][aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .commandInput, .commandItem, .commandItem kbd, .dropzone, .sortable {
+    transition: none;
+  }
+  .sortable { transition-duration: 0s !important; }
+  .floating[data-side] {
+    translate: none !important;
+    transition: none !important;
+  }
+}

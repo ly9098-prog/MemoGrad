@@ -29,7 +29,7 @@ function OtpSlot({ char, isActive, hasFakeCaret }: SlotProps) {
       data-active={isActive || undefined}
       data-filled={char !== null || undefined}
     >
-      <span>{char ?? ""}</span>
+      <span key={char ?? "empty"} className={char ? styles.digit : undefined}>{char ?? ""}</span>
       {hasFakeCaret ? <span className={styles.caret} aria-hidden="true" /> : null}
     </div>
   );
@@ -69,7 +69,7 @@ export function OtpInput({
       aria-describedby={describedBy}
       pushPasswordManagerStrategy="increase-width"
       render={({ slots }) => (
-        <div className={styles.slots} aria-hidden="true">
+        <div className={styles.slots} data-complete={value.length === 6 && !invalid || undefined} aria-hidden="true">
           {slots.map((slot, index) => (
             <OtpSlot key={index} {...slot} />
           ))}

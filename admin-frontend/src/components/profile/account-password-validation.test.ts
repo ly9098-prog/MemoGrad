@@ -11,13 +11,13 @@ describe("account credential policy", () => {
   it("accepts exactly 72 UTF-8 bytes and rejects 73", () => {
     const valid = `Aa1${"学".repeat(23)}`;
     expect(new TextEncoder().encode(valid).length).toBe(72);
-    expect(passwordValidationError(valid, valid)).toBe("");
-    expect(passwordValidationError(`${valid}a`, `${valid}a`)).toContain("72 字节");
+    expect(passwordValidationError(valid)).toBe("");
+    expect(passwordValidationError(`${valid}a`)).toContain("72 字节");
   });
   it.each(["Aa123456789", "abcdefghijk1", "ABCDEFGHIJK1", "Abcdefghijkl"])("rejects weak passwords", (value) => {
-    expect(passwordValidationError(value, value)).not.toBe("");
+    expect(passwordValidationError(value)).not.toBe("");
   });
-  it("requires matching confirmation", () => {
-    expect(passwordValidationError("Abcdefghijk1", "Abcdefghijk2")).toContain("不一致");
+  it("accepts a valid credential entered once", () => {
+    expect(passwordValidationError("Abcdefghijk2")).toBe("");
   });
 });

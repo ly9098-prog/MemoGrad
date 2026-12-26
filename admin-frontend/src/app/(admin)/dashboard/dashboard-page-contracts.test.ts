@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import DashboardPage from "./components/admin-dashboard";
 import DashboardRoute from "./page";
 import { DashboardTrendChart } from "./components/dashboard-trend-chart";
@@ -295,6 +296,57 @@ describe("dashboard page request ownership", () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(h.setters[1].mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("renders dashboard KPI and todo values through NumberFlow", () => {
+    const html = renderToStaticMarkup(renderDashboardWorkbench({
+      dateLabel: "2026-10-30",
+      manualRefreshing: false,
+      refreshAll: async () => {},
+      period: "7d",
+      onPeriodChange: () => {},
+      overview: {
+        data: {
+          users_total: 12480,
+          users_new_today: 32,
+          questions_total: 3403,
+          questions_pending_review: 4,
+          imports_total: 483,
+          imports_pending: 0,
+          audit_critical_today: 0,
+          cache: {},
+        },
+        isLoading: false,
+      },
+      daily: {
+        data: [{
+          date: "2026-10-30", practice_users: 0, practice_answers: 0, practice_correct: 0,
+          users_new: 0, questions_new: 0, imports_new: 0, audits_total: 0,
+        }],
+        isLoading: false,
+      },
+      stats: {
+        data: { by_subject: [], by_review_status: [], by_difficulty: [] },
+        isLoading: false,
+      },
+      readyHealth: { data: undefined, isLoading: false },
+      aiStats: { data: undefined, isLoading: false },
+      aiSettingsStats: { data: undefined, isLoading: false },
+      canReadAiSettings: false,
+      taskDiagnostics: { data: undefined, isLoading: false },
+      activity: { data: [], isLoading: false },
+      activityRange: { from: "2025-10-31", to: "2026-10-30" },
+      canReadSystem: false,
+      canReadImports: true,
+      canReadAudit: false,
+      reviewHint: "无权限查看",
+      importsHint: "进入导入审核",
+      auditHint: "无权限查看",
+    }));
+
+    expect(html).toContain("<number-flow-react");
+    expect(html).toContain('aria-label="12,480"');
+    expect(html).toContain('aria-label="4"');
   });
 
   it("refreshes a still-mounted dashboard across Shanghai midnight with both new date windows", async () => {

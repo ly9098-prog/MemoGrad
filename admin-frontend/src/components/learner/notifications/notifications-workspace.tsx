@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { ArrowLeft, ArrowRight, CheckCheck, Inbox } from "lucide-react";
 import { getErrorMessage } from "@/lib/api/errors";
 import { useAuthStore } from "@/lib/auth/auth-store";
@@ -17,8 +16,8 @@ import { LearnerSegmented } from "@/components/learner/ui/learner-ui";
 import { NotificationArticle } from "./notification-article";
 import {
   firstUnreadNotification,
+  resolveInitialNotificationFilter,
   revealUnreadNotification,
-  shouldAutoOpenUnreadView,
 } from "./notification-auto-reveal";
 import styles from "./notifications.module.css";
 
@@ -143,8 +142,7 @@ function NotificationsFooter({ page, filter, unreadCount, itemCount, listQuery, 
 }
 
 function NotificationsInbox() {
-  const [filter, setFilter] = useState<NotificationFilter>("all");
-  const [filterChosen, setFilterChosen] = useState(false);
+  const [filterOverride, setFilterOverride] = useState<NotificationFilter | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [autoExpandDone, setAutoExpandDone] = useState(false);
   const [page, setPage] = useState(1);
@@ -152,48 +150,38 @@ function NotificationsInbox() {
   const [toast, setToast] = useState<ToastState>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const autoRevealPhase = useRef<"idle" | "finished">("idle");
+  const revealFrameRef = useRef<number | null>(null);
   const allQuery = useLearnerNotificationList("all", page, PAGE_SIZE);
-  const unreadQuery = useLearnerNotificationList("unread", 1, PAGE_SIZE);
   const unreadCountQuery = useLearnerUnreadCount();
   const markAll = useMarkAllLearnerNotificationsRead();
   const allData = allQuery.data;
-  const allFetching = allQuery.isFetching;
-  const unreadData = unreadQuery.data;
-  const unreadFetching = unreadQuery.isFetching;
   const unreadCountData = unreadCountQuery.data;
-  const unreadCountFetching = unreadCountQuery.isFetching;
-  const settledAllItems = allData && !allFetching ? allData.items : null;
-  const settledUnreadCount = unreadCountData && !unreadCountFetching
-    ? unreadCountData.unread_count
+  const initialFilter = (allData || allQuery.isError) && (unreadCountData || unreadCountQuery.isError)
+    ? allData && unreadCountData
+      ? resolveInitialNotificationFilter(allData.items, unreadCountData.unread_count)
+      : "all"
     : null;
-
-  if (!filterChosen && settledAllItems !== null && settledUnreadCount !== null) {
-    setFilterChosen(true);
-    if (shouldAutoOpenUnreadView(settledAllItems, settledUnreadCount)) {
-      setFilter("unread");
-    }
+  // Commit the entry decision once; read receipts and pagination must not
+  // choose a different view while the user is reading.
+  if (filterOverride === null && initialFilter !== null) {
+    setFilterOverride(initialFilter);
   }
-
-  if (!autoExpandDone && filterChosen && settledUnreadCount !== null) {
-    const activeItems = filter === "all"
-      ? settledAllItems
-      : unreadData && !unreadFetching
-        ? unreadData.items
-        : null;
-    if (settledUnreadCount <= 0) {
-      setAutoExpandDone(true);
-    } else if (activeItems !== null) {
-      setAutoExpandDone(true);
-      const firstUnread = firstUnreadNotification(activeItems);
-      if (firstUnread) setExpandedId((current) => current ?? firstUnread.id);
-    }
-  }
-
-  const listQuery = filter === "all" ? allQuery : unreadQuery;
+  const activeFilter = filterOverride ?? initialFilter;
+  const unreadQuery = useLearnerNotificationList("unread", 1, PAGE_SIZE, activeFilter === "unread");
+  const listQuery = activeFilter === "all"
+    ? allQuery
+    : activeFilter === "unread"
+      ? unreadQuery
+      : null;
   const unreadCount = unreadCountData?.unread_count ?? 0;
+  const settledUnreadCount = unreadCountData?.unread_count ?? null;
 
   const cancelAutoReveal = useCallback(() => {
     autoRevealPhase.current = "finished";
+    if (revealFrameRef.current !== null) {
+      window.cancelAnimationFrame(revealFrameRef.current);
+      revealFrameRef.current = null;
+    }
     setAutoExpandDone(true);
   }, []);
 
@@ -206,51 +194,84 @@ function NotificationsInbox() {
     });
   }, []);
 
-  function toggleExpanded(id: number) {
-    cancelAutoReveal();
-    setExpandedId((current) => (current === id ? null : id));
-  }
-
-  const items = filter === "all"
+  const items = activeFilter === "all"
     ? allData?.items ?? []
-    : (unreadData?.items ?? []).filter((item) => !item.is_read || heldUnreadIds.has(item.id));
-  const resolvingUnread = filter === "unread" && items.length === 0 && unreadCount > 0 && unreadFetching;
+    : activeFilter === "unread"
+      ? (unreadQuery.data?.items ?? []).filter((item) => !item.is_read || heldUnreadIds.has(item.id))
+      : [];
+  const activeItems = activeFilter === "all"
+    ? allData?.items ?? null
+    : activeFilter === "unread"
+      ? unreadQuery.data?.items ?? null
+      : null;
+  const autoCandidateId = activeFilter && !autoExpandDone && unreadCount > 0
+    ? firstUnreadNotification(activeItems ?? [])?.id ?? null
+    : null;
+  const visibleExpandedId = autoExpandDone ? expandedId : expandedId ?? autoCandidateId;
+  const resolvingUnread = activeFilter === "unread"
+    && items.length === 0
+    && unreadCount > 0
+    && !unreadQuery.data
+    && unreadQuery.isFetching;
+
+  const keepAutoExpanded = useCallback(() => {
+    autoRevealPhase.current = "finished";
+    if (revealFrameRef.current !== null) {
+      window.cancelAnimationFrame(revealFrameRef.current);
+      revealFrameRef.current = null;
+    }
+    setAutoExpandDone(true);
+    setExpandedId((current) => current ?? autoCandidateId);
+  }, [autoCandidateId]);
+
+  function toggleExpanded(id: number) {
+    autoRevealPhase.current = "finished";
+    if (revealFrameRef.current !== null) {
+      window.cancelAnimationFrame(revealFrameRef.current);
+      revealFrameRef.current = null;
+    }
+    setAutoExpandDone(true);
+    setExpandedId(visibleExpandedId === id ? null : id);
+  }
 
   useEffect(() => {
     if (autoRevealPhase.current === "finished") return;
-    if (!filterChosen || settledUnreadCount === null) return;
+    if (!activeFilter || settledUnreadCount === null) return;
     if (settledUnreadCount <= 0) {
       autoRevealPhase.current = "finished";
       return;
     }
-    const renderedItems = filter === "all"
-      ? settledAllItems
-      : unreadData && !unreadFetching
-        ? unreadData.items
-        : null;
-    if (!renderedItems) return;
-    const firstUnread = firstUnreadNotification(renderedItems);
+    if (!activeItems) return;
+    const firstUnread = firstUnreadNotification(activeItems);
+    autoRevealPhase.current = "finished";
     if (!firstUnread) {
-      if (filter === "unread") autoRevealPhase.current = "finished";
       return;
     }
-    autoRevealPhase.current = "finished";
-    const target = rootRef.current?.querySelector<HTMLElement>(
-      `article[data-notification-id="${firstUnread.id}"]`,
-    );
-    if (target) revealUnreadNotification(target);
+    const frame = window.requestAnimationFrame(() => {
+      revealFrameRef.current = null;
+      setExpandedId((current) => current ?? firstUnread.id);
+      setAutoExpandDone(true);
+      const target = rootRef.current?.querySelector<HTMLElement>(
+        `article[data-notification-id="${firstUnread.id}"]`,
+      );
+      if (target) revealUnreadNotification(target);
+    });
+    revealFrameRef.current = frame;
+    return () => {
+      if (revealFrameRef.current === frame) {
+        window.cancelAnimationFrame(frame);
+        revealFrameRef.current = null;
+      }
+    };
   }, [
-    filter,
-    filterChosen,
-    settledAllItems,
+    activeFilter,
+    activeItems,
     settledUnreadCount,
-    unreadData,
-    unreadFetching,
   ]);
 
   useEffect(() => {
     const cancelOnIntent = () => {
-      if (autoRevealPhase.current !== "finished") cancelAutoReveal();
+      if (autoRevealPhase.current !== "finished") keepAutoExpanded();
     };
     const cancelOnKey = (event: KeyboardEvent) => {
       if ([" ", "ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"].includes(event.key)) {
@@ -265,12 +286,11 @@ function NotificationsInbox() {
       window.removeEventListener("touchstart", cancelOnIntent);
       window.removeEventListener("keydown", cancelOnKey);
     };
-  }, [cancelAutoReveal]);
+  }, [keepAutoExpanded]);
 
   function changeFilter(nextFilter: NotificationFilter) {
-    if (markAll.isPending || nextFilter === filter) return;
+    if (markAll.isPending || nextFilter === activeFilter) return;
     cancelAutoReveal();
-    setFilterChosen(true);
     setHeldUnreadIds(new Set());
     if (nextFilter === "unread" && unreadQuery.data) {
       const visibleUnreadCount = unreadQuery.data.items.filter((item) => !item.is_read).length;
@@ -279,17 +299,17 @@ function NotificationsInbox() {
         void unreadQuery.refetch();
       }
     }
-    setFilter(nextFilter);
+    setFilterOverride(nextFilter);
   }
 
   function markEverythingRead() {
     if (markAll.isPending || unreadCount <= 0) return;
     cancelAutoReveal();
-    setFilterChosen(true);
+    setFilterOverride(activeFilter);
     markAll.mutate(undefined, {
       onSuccess: (result) => {
         setToast({ tone: "success", message: "已将 " + result.updated_count + " 条消息标为已读" });
-        if (filter === "unread") setPage(1);
+        if (activeFilter === "unread") setPage(1);
       },
       onError: (error) => setToast({ tone: "danger", message: getErrorMessage(error) }),
     });
@@ -297,7 +317,6 @@ function NotificationsInbox() {
 
   function changePage(nextPage: number) {
     cancelAutoReveal();
-    setFilterChosen(true);
     setPage(nextPage);
     document.getElementById("notification-inbox")?.scrollIntoView({ block: "start" });
   }
@@ -311,17 +330,12 @@ function NotificationsInbox() {
   return (
     <div ref={rootRef} className={styles.page}>
       <header className={styles.header}>
-        <div className={styles.headerLead}>
-          <Link href="/dashboard" className={styles.homeLink}>
-            <ArrowLeft size={16} aria-hidden="true" />返回首页
-          </Link>
-          <h1>消息通知</h1>
-        </div>
+        <h1>消息通知</h1>
         <LearnerSegmented<NotificationFilter>
           ariaLabel="消息筛选"
-          value={filter}
+          value={activeFilter ?? "all"}
           onChange={changeFilter}
-          disabled={markAll.isPending}
+          disabled={markAll.isPending || activeFilter === null}
           size="md"
           className={styles.filterTabs}
           items={[
@@ -352,18 +366,20 @@ function NotificationsInbox() {
       </header>
       <section id="notification-inbox" className={styles.paper} aria-label="通知收件箱">
         <div className={styles.content}>
-          <NotificationsList
-            listQuery={listQuery}
-            items={items}
-            filter={filter}
-            resolvingUnread={resolvingUnread}
-            expandedId={expandedId}
-            onToggle={toggleExpanded}
-            onShowAll={() => changeFilter("all")}
-            onKeepUnread={keepUnreadInPlace}
-          />
+          {activeFilter && listQuery ? (
+            <NotificationsList
+              listQuery={listQuery}
+              items={items}
+              filter={activeFilter}
+              resolvingUnread={resolvingUnread}
+              expandedId={visibleExpandedId}
+              onToggle={toggleExpanded}
+              onShowAll={() => changeFilter("all")}
+              onKeepUnread={keepUnreadInPlace}
+            />
+          ) : <NotificationsLoading />}
         </div>
-        <NotificationsFooter page={page} filter={filter} unreadCount={unreadCount} itemCount={items.length} listQuery={listQuery} onPageChange={changePage} onNextUnread={() => void nextUnread()} />
+        {activeFilter && listQuery ? <NotificationsFooter page={page} filter={activeFilter} unreadCount={unreadCount} itemCount={items.length} listQuery={listQuery} onPageChange={changePage} onNextUnread={() => void nextUnread()} /> : null}
       </section>
       <MessageToast message={toast?.message ?? null} tone={toast?.tone} onClose={() => setToast(null)} />
     </div>

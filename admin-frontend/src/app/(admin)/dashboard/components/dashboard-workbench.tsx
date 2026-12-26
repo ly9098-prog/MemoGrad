@@ -36,10 +36,12 @@ import {
 import { chinaDateString } from "@/lib/time";
 import { springPressHandlers } from "@/components/motion/spring-press";
 import { BodyPortal } from "@/components/ui/body-portal";
+import { NumberFlowMotionScope } from "@/components/ui/animated-number";
 import { DashboardTrendChart } from "./dashboard-trend-chart";
 import { ActivitySkyline } from "./activity-skyline";
 import { QuestionDistribution } from "./question-distribution";
 import { DashboardAiOverview } from "./dashboard-ai-overview";
+import { AnimatedDigits } from "./animated-digits";
 import styles from "../dashboard-workspace.module.css";
 
 type Period = "7d" | "30d";
@@ -98,7 +100,7 @@ function MetricCell({
       {loading ? (
         <span className={styles.metricSkeleton} aria-label={`正在加载${label}`} />
       ) : (
-        <strong className={styles.metricValue}>{value}</strong>
+        <strong className={styles.metricValue}><AnimatedDigits value={value} /></strong>
       )}
       <p className={styles.metricHint}>{hint}</p>
     </div>
@@ -127,7 +129,7 @@ function TodoRow({
         <strong>{label}</strong>
         <span>{hint}</span>
       </span>
-      <span className={styles.todoValue}>{value}</span>
+      <span className={styles.todoValue}><AnimatedDigits value={value} /></span>
       {href ? <ChevronRight className={styles.todoChevron} size={16} /> : null}
     </>
   );
@@ -218,6 +220,7 @@ export function renderDashboardWorkbench({
     : overview.isError ? "读取失败" : "等待数据";
 
   return (
+    <NumberFlowMotionScope enabled={false}>
     <div className={styles.dashboard}>
       {manualRefreshing ? (
         <BodyPortal>
@@ -246,6 +249,7 @@ export function renderDashboardWorkbench({
           </button>
         </header>
 
+        <NumberFlowMotionScope enabled>
         <section className={styles.metricGrid} aria-label="核心运营指标">
           <MetricCell
             label="累计用户数"
@@ -274,6 +278,7 @@ export function renderDashboardWorkbench({
             loading={!today && overview.isLoading}
           />
         </section>
+        </NumberFlowMotionScope>
       </div>
 
       <div className={styles.workspaceGrid}>
@@ -371,23 +376,27 @@ export function renderDashboardWorkbench({
               <div className={styles.systemGroupTitle}>
                 <Cpu size={16} />
                 AI 运行 · 近 7 天
-                {aiStats.data ? <span>今日 {numberValue(aiCallsToday)} 次</span> : null}
+                {aiStats.data ? (
+                  <span>今日 <AnimatedDigits value={numberValue(aiCallsToday)} /> 次</span>
+                ) : null}
               </div>
               {aiMetrics ? (
                 <div className={styles.systemGroupValues}>
                   <div className={styles.systemGroupValue}>
-                    <strong>{aiMetrics.success_rate.toFixed(1)}%</strong>
+                    <strong><AnimatedDigits value={`${aiMetrics.success_rate.toFixed(1)}%`} /></strong>
                     <span>成功率</span>
                   </div>
                   <div className={styles.systemGroupValue}>
-                    <strong>{(aiMetrics.avg_latency_ms / 1000).toFixed(1)}s</strong>
+                    <strong><AnimatedDigits value={`${(aiMetrics.avg_latency_ms / 1000).toFixed(1)}s`} /></strong>
                     <span>平均响应</span>
                   </div>
                   <div className={styles.systemGroupValue}>
                     <strong>
-                      {aiMetrics.total_tokens >= 1000
-                        ? `${(aiMetrics.total_tokens / 1000).toFixed(1)}k`
-                        : aiMetrics.total_tokens}
+                      <AnimatedDigits
+                        value={aiMetrics.total_tokens >= 1000
+                          ? `${(aiMetrics.total_tokens / 1000).toFixed(1)}k`
+                          : aiMetrics.total_tokens}
+                      />
                     </strong>
                     <span>7 日 Token</span>
                   </div>
@@ -422,15 +431,15 @@ export function renderDashboardWorkbench({
               ) : taskDiagnostics.data && redisConfigured ? (
                 <div className={styles.systemGroupValues}>
                   <div className={styles.systemGroupValue}>
-                    <strong>{queueTotals?.ready ?? 0}</strong>
+                    <strong><AnimatedDigits value={queueTotals?.ready ?? 0} format={{ maximumFractionDigits: 0 }} /></strong>
                     <span>等待</span>
                   </div>
                   <div className={styles.systemGroupValue}>
-                    <strong>{queueTotals?.processing ?? 0}</strong>
+                    <strong><AnimatedDigits value={queueTotals?.processing ?? 0} format={{ maximumFractionDigits: 0 }} /></strong>
                     <span>处理中</span>
                   </div>
                   <div className={styles.systemGroupValue}>
-                    <strong>{queueErrors}</strong>
+                    <strong><AnimatedDigits value={queueErrors} format={{ maximumFractionDigits: 0 }} /></strong>
                     <span>异常</span>
                   </div>
                 </div>
@@ -502,5 +511,6 @@ export function renderDashboardWorkbench({
         </div>
       </section>
     </div>
+    </NumberFlowMotionScope>
   );
 }

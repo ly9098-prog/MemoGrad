@@ -3,10 +3,11 @@
 import { useMemo, useState } from "react";
 import { Box, Grid2X2, RotateCcw } from "lucide-react";
 import { SKYLINE_PALETTE, buildSkylineModel } from "@/lib/skyline";
-import { formatCount, formatPercent, ratioPercent } from "@/lib/learner/dashboard";
+import { ratioPercent } from "@/lib/learner/dashboard";
 import { chinaDateString } from "@/lib/time";
 import type { TrendPoint } from "@/lib/api/learner-types";
 import { SkylineCanvas } from "@/components/dashboard/skyline-canvas";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 import { LearnerCardHeader, LearnerEmpty, LearnerSegmented } from "../ui/learner-ui";
 import styles from "./dashboard.module.css";
 
@@ -63,9 +64,9 @@ export function DashboardHeatmap({
       {hasData ? (
         <>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" title={from + " 至 " + to + "（上海时间）"}>
-            <span>近一年 <strong className="mx-1 text-lg font-medium text-foreground">{formatCount(model.total)}</strong> 题</span>
-            <span>练习 {model.activeDays} 天</span>
-            <span title={model.peakDate ?? undefined}>单日最高 {formatCount(model.peak)} 题</span>
+            <span>近一年 <strong className="mx-1 text-lg font-medium text-foreground"><AnimatedNumber value={model.total} format={{ maximumFractionDigits: 0 }} /></strong> 题</span>
+            <span>练习 <AnimatedNumber value={model.activeDays} format={{ maximumFractionDigits: 0 }} /> 天</span>
+            <span title={model.peakDate ?? undefined}>单日最高 <AnimatedNumber value={model.peak} format={{ maximumFractionDigits: 0 }} /> 题</span>
           </div>
           <div className="relative min-h-[212px] flex-1">
             <SkylineCanvas
@@ -89,8 +90,8 @@ export function DashboardHeatmap({
             <span aria-live="polite">
               {selected ? (
                 <>
-                  {selected.date} · {selected.count == null ? "未返回数据" : formatCount(selected.count) + " 题"}
-                  {selectedPoint && selectedPoint.questions > 0 && " · 正确率 " + formatPercent(ratioPercent(selectedPoint.accuracy))}
+                  {selected.date} · {selected.count == null ? "未返回数据" : <><AnimatedNumber value={selected.count} format={{ maximumFractionDigits: 0 }} /> 题</>}
+                  {selectedPoint && selectedPoint.questions > 0 && <> · 正确率 <AnimatedNumber value={ratioPercent(selectedPoint.accuracy)} suffix="%" format={{ maximumFractionDigits: 1 }} /></>}
                 </>
               ) : view === "3d" ? "拖动旋转，点按查看每日记录" : "点按或用方向键查看每日记录"}
             </span>

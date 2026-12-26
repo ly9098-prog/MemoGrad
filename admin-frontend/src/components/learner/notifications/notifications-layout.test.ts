@@ -28,22 +28,17 @@ describe("learner notifications layout", () => {
     expect(stylesheet).not.toContain("max-width: 720px");
   });
 
-  it("places the return-home link at the top-left of the header only", () => {
+  it("leaves the return-home action to the application shell", () => {
     const header = workspace.slice(
       workspace.indexOf("<header className={styles.header}>"),
       workspace.indexOf("</header>"),
     );
-    const footer = workspace.slice(
-      workspace.indexOf("function NotificationsFooter"),
-      workspace.indexOf("function NotificationsInbox"),
-    );
 
-    expect(header).toContain('href="/dashboard"');
-    expect(header).toContain("返回首页");
-    expect(header.indexOf('href="/dashboard"')).toBeLessThan(header.indexOf("<h1>"));
-    expect(footer).not.toContain('href="/dashboard"');
-    expect(footer).not.toContain("返回首页");
-    expect(workspace.match(/返回首页/g)).toHaveLength(1);
+    expect(header).toContain("<h1>消息通知</h1>");
+    expect(header).not.toContain("/dashboard");
+    expect(header).not.toContain("返回首页");
+    expect(workspace).not.toContain("返回首页");
+    expect(stylesheet).not.toContain(".homeLink");
   });
 
   it("smoothly reveals the first unread notification on entry", () => {
