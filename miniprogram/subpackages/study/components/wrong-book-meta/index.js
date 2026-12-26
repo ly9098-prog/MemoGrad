@@ -4,6 +4,7 @@ Component({
   options: { multipleSlots: true },
   properties: {
     card: Boolean,
+    hasSource: Boolean,
     subject: String,
     subjectCode: String,
     analysis: String,

@@ -31,7 +31,7 @@
       <view class="mastery-track" aria-role="progressbar" aria-label="错题掌握进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{masteryPercent}}"><view class="mastery-fill" style="width: {{masteryPercent}}%"></view></view>
       <view class="mastery-labels"><text>已掌握 {{masteredCount}} / {{stats.total || 0}}</text><text>待巩固 {{primaryStatCount}} · {{masteryPercent}}%</text></view>
     </view>
-    <view class="high-frequency-pill"><text class="high-frequency-dot"></text><text>高频</text><text class="high-frequency-count">{{highFrequencyCount}}</text></view>
+    <view class="high-frequency-pill"><image class="high-frequency-icon" src="/subpackages/study/assets/wrong-book/flame.svg" mode="aspectFit" aria-hidden="true" /><text>高频</text><text class="high-frequency-count">{{highFrequencyCount}}</text></view>
   </view>
 </view>
 <view class="search-bar {{searchPending ? 'is-searching' : ''}}" hidden="{{batchMode}}">
@@ -201,6 +201,7 @@
       <view wx:if="{{batchMode}}" class="question-heading"><text wx:if="{{question._sourceBadge}}" class="source-badge">{{question._sourceLabel}}</text><text class="question-title">{{question._stemText}}</text></view>
       <text wx:if="{{batchMode}}" class="batch-summary">{{question._subjectLabel}} · {{question._taskStatusLabel}}</text>
       <wrong-book-meta wx:else card="{{true}}" data-id="{{question.id}}" bind:open="onQuestionTap" subject="{{question._subjectLabel}}" wrong-count="{{question._wrongCount}}"
+        has-source="{{!!question._sourceBadge}}"
         subject-code="{{question.subject_code}}" analysis="{{question.analysis || ''}}" blind-mode="{{reviewMode === 'blind'}}"
         status="{{question._taskStatusLabel}}" tone="{{question._statusTone}}" mastery="{{question._masteryPercent}}"
         review-count="{{question._reviewCount}}" last-error="{{question._lastErrorLabel}}"

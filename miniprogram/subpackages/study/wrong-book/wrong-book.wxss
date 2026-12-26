@@ -35,7 +35,7 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .mastery-track { height: 6px; overflow: hidden; border-radius: 12px; background: #d6e8df; }
 .mastery-fill { height: 100%; border-radius: inherit; background: #369576; transition: width .35s ease-out; }
 .high-frequency-pill { position: absolute; right: 0; top: 8px; display: flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 11px; border: 1px solid #f2cec4; border-radius: 999px; background: #fff0eb; color: #c74f3c; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.high-frequency-dot { width: 6px; height: 6px; border-radius: 50%; background: #c74f3c; }
+.high-frequency-icon { flex-shrink: 0; width: 14px; height: 16px; }
 .high-frequency-count { font-variant-numeric: tabular-nums; }
 .overview-numbers { gap: 8px 20px; flex-wrap: wrap; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .overview-total, .overview-item { align-items: baseline; gap: 6px; }
