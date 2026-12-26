@@ -8,7 +8,7 @@ import { ProductTour, SubjectPractice } from "./interactive";
 import { bindScore } from "./score";
 import { bindPlayback } from "./playback";
 import type { loadAsset, LoadState } from "./resources";
-import { chapters, chapterTimes, deskFrogUrl, screenTimes, studyUrl } from "./timeline";
+import { chapters, chapterTimes, deskFrogUrl, introEnd, screenTimes, studyUrl } from "./timeline";
 import state from "./welcome.theatre.json";
 import styles from "./welcome.module.css";
 
@@ -156,6 +156,10 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
         world.sampleFrame(now - last);
         last = now;
         controls.tick(now, delta);
+        if (world.prepare(!document.hidden && score.sequence.position >= introEnd, now)) {
+          wake();
+          return;
+        }
         const moving = controls.moving() || world.waving(now) || pointer !== look || focus.amount !== aim.amount
           || focus.horizontal !== aim.horizontal || focus.vertical !== aim.vertical;
         if (previous !== 3 || moving || dirty || process.env.NODE_ENV === "development") wake();
@@ -176,7 +180,7 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
         }
         world.render(pose, now, look, focus, copyEdge.current);
         const active = Math.max(0, Math.min(screenTimes.length - 1, Math.round(device.screen)));
-        if (!world.runnerAsset && (world.poses.state !== "loading" || current >= 2)) world.loadRunner();
+        if (!world.runnerAsset && (current === 2 || (current < 2 && world.poses.state !== "loading"))) world.loadRunner();
         if (current === 1) activeAsset.current = world.poses;
         else if (current === 2) activeAsset.current = world.runnerAsset;
         else activeAsset.current = current === 3 ? world.screen(active) : undefined;
@@ -214,6 +218,7 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
       };
       const observer = new IntersectionObserver(([entry]) => {
         visible = entry.isIntersecting;
+        world.prepare(visible && !document.hidden && score.sequence.position >= introEnd);
         cancelAnimationFrame(frame);
         frame = 0;
         controls.setVisible(visible);
@@ -224,6 +229,9 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
         invalidate();
       });
       observer.observe(element);
+      document.addEventListener("visibilitychange", () => {
+        world.prepare(visible && !document.hidden && score.sequence.position >= introEnd);
+      }, { signal });
       size.observe(target);
       const release = () => {
         pointer = 0;

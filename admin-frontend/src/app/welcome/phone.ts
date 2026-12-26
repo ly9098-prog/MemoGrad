@@ -1,9 +1,10 @@
 import {
   DirectionalLight, ExtrudeGeometry, Group, HemisphereLight, Mesh, MeshBasicMaterial,
-  ImageLoader, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, Shape, SRGBColorSpace, Texture,
+  ImageLoader, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, Shape, SRGBColorSpace, Texture, type WebGLRenderer,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { createReflection } from "./optics";
+import type { Preparation } from "./preparation";
 import { bevel, clay, segments, studio } from "./quality.json";
 import { loadAsset } from "./resources";
 import type { Frame } from "./score";
@@ -17,7 +18,7 @@ export function phoneFrame(aspect: number, portrait: boolean) {
   };
 }
 
-export function createPhone(invalidate: () => void, signal: AbortSignal) {
+export function createPhone(invalidate: () => void, signal: AbortSignal, renderer: WebGLRenderer, preparation: Preparation) {
   const scene = new Scene();
   const camera = new PerspectiveCamera(32, 1, .1, 50);
   const group = new Group();
@@ -59,8 +60,14 @@ export function createPhone(invalidate: () => void, signal: AbortSignal) {
     const asset = loadAsset(async () => {
       const image = await loader.loadAsync(previewUrl(key));
       if (signal.aborted) return;
-      texture.image = image;
+      const bitmap = typeof createImageBitmap === "function"
+        ? await createImageBitmap(image, { imageOrientation: "flipY", premultiplyAlpha: "none" }).catch(() => undefined)
+        : undefined;
+      if (signal.aborted) return bitmap?.close();
+      if (bitmap) texture.addEventListener("dispose", () => bitmap.close());
+      texture.image = bitmap ?? image;
       texture.needsUpdate = true;
+      await preparation.enqueue(() => renderer.initTexture(texture), index === 0 ? 5 : 0);
     }, signal, invalidate);
     texture.colorSpace = SRGBColorSpace;
     texture.anisotropy = 8;
@@ -73,7 +80,7 @@ export function createPhone(invalidate: () => void, signal: AbortSignal) {
     face.position.z = .14;
     face.renderOrder = index;
     group.add(face);
-    return { face, asset };
+    return { face, asset, texture };
   });
 
   function update(pose: Frame["phone"], width: number, height: number, portrait: boolean, look: number) {
@@ -96,8 +103,8 @@ export function createPhone(invalidate: () => void, signal: AbortSignal) {
   }
 
   function dispose() {
-    for (const { face } of displays) {
-      face.material.map?.dispose();
+    for (const { face, texture } of displays) {
+      texture.dispose();
       face.material.dispose();
     }
     body.dispose();

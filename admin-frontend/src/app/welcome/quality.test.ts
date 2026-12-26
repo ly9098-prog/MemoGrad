@@ -65,11 +65,23 @@ describe("welcome model", () => {
     expect(cycle.duration).toBeCloseTo(16 / 30);
     expect(runner.geometry.morphAttributes.normal).toHaveLength(20);
     expect(runner.geometry.morphAttributes.color).toHaveLength(20);
+    expect(runner.geometry.morphTargetsRelative).toBe(true);
+    expect(runner.geometry.attributes.color.itemSize).toBe(4);
+    optimizeFrogSkin(runner);
+    const material = runner.material as MeshStandardMaterial;
+    const shader = { ...ShaderLib.standard, uniforms: {} } as Parameters<typeof material.onBeforeCompile>[0];
+    material.onBeforeCompile(shader, {} as WebGLRenderer);
+    expect(shader.uniforms).not.toHaveProperty("joints");
+    expect(shader.vertexShader).toContain("uniform vec2 activeShapes");
     expect(runner.morphTargetDictionary).toMatchObject({ step02: 1, step08: 7, dip: 15, flail: 16, brace: 17, curl: 18, push: 19 });
     const mixer = new AnimationMixer(scene);
     mixer.clipAction(cycle).play();
     for (const phase of [0, .5, 1]) {
       mixer.setTime(phase * cycle.duration);
+      Reflect.apply(runner.onBeforeRender, runner, []);
+      const active = runner.morphTargetInfluences!.flatMap((weight, index) => weight ? [index, weight] : []);
+      expect(shader.uniforms.shapeCount.value).toBe(active.length / 2);
+      expect(shader.uniforms.activeShapes.value.slice(0, active.length)).toEqual(Float32Array.from(active));
       const [support, raised] = phase === .5 ? [right, left] : [left, right];
       expect(support.position.y).toBeLessThan(.04);
       expect(raised.position.y).toBeGreaterThan(.3);

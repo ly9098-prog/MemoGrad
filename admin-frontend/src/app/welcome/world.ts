@@ -10,6 +10,7 @@ import { optimizeFrogSkin } from "./clay";
 import { handWeights, laughPose, stanceWeights, type PointerFocus } from "./frog";
 import { createDissolve, createKeycaps, createLens, createReflection } from "./optics";
 import { createPhone, phoneFrame } from "./phone";
+import { createPreparation, prepareScene } from "./preparation";
 import { clay, studio } from "./quality.json";
 import { loadAsset } from "./resources";
 import { createRoomCache } from "./room-cache";
@@ -35,6 +36,7 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
 
   const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true, stencil: true });
   renderer.autoClear = false;
+  const preparation = createPreparation(signal);
   let phone: ReturnType<typeof createPhone> | undefined;
   const desk = new Scene();
   const rooms = new Scene();
@@ -43,13 +45,14 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
   const fillLight = new HemisphereLight(studio.sky, studio.bounce, studio.fill);
   fillLight.groundColor.lerp(keyLight.color, clay.wrap);
   rooms.add(keyLight, fillLight);
-  let runner: ReturnType<typeof createRunner> | undefined;
+  let track: ReturnType<typeof createRunner> | undefined;
   let runnerAsset: ReturnType<typeof loadAsset> | undefined;
   function loadRunner() {
     runnerAsset ??= loadAsset(async () => {
+      track ??= createRunner(renderer, keyLight, fillLight, preparation);
       const stride = await loadScene("/models/run.glb", "low");
       if (signal.aborted) return;
-      runner = createRunner(stride, keyLight, fillLight);
+      track.attach(stride);
     }, signal, invalidate);
   }
   const foreground = new Scene();
@@ -291,7 +294,11 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
     const portrait = width <= 740 || aspect <= .94;
     const settled = dive === 1 && floor === 0 && scenery.caption === 1;
     if (!settled) roomCache.release();
-    if (scenery.chapter >= 1.5 && !phone) phone = createPhone(invalidate, signal);
+    if (!phone && (dive > .01 || scenery.chapter >= 1)) {
+      phone = createPhone(invalidate, signal, renderer, preparation);
+      void prepareScene(renderer, phone.scene, phone.camera, preparation).catch(error => console.warn("Phone preparation failed", error));
+      void preparation.enqueue(() => renderer.compileAsync(dissolve.plane, dissolve.camera)).catch(error => console.warn("Transition preparation failed", error));
+    }
     const showingPhone = scenery.chapter >= 2.5;
     if (showingPhone !== preview) {
       preview = showingPhone;
@@ -492,7 +499,8 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
       return;
     }
     const cardOffset = portrait ? Math.min(.35, .168 / aspect) : .195;
-    if (floor > .14 && scenery.room > 0) runner?.render(renderer, frame, width, height, portrait, cardOffset);
+    const runner = runnerAsset?.state === "ready" ? track : undefined;
+    if (floor > .14 && scenery.room > 0) runner?.render(frame, width, height, portrait, cardOffset);
     if (scenery.room > 0 && scenery.room < 1) {
       dissolve.plane.material.uniforms.progress.value = 1 - scenery.room;
       renderer.render(dissolve.plane, dissolve.camera);
@@ -549,13 +557,17 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
     reflection.geometry.dispose();
     reflection.material.dispose();
     dissolve.dispose();
-    runner?.dispose();
+    track?.dispose();
     phone?.dispose();
     renderer.dispose();
   }
 
   return {
     resize, render, dispose, poses, loadRunner, sampleFrame, bounds, keysArea, mouseArea, powerArea, strike, waving,
+    prepare(active: boolean, now?: number) {
+      preparation.setActive(active);
+      return now !== undefined && preparation.shouldYield(now);
+    },
     screen: (index: number) => phone?.screen(index),
     get runnerAsset() { return runnerAsset; },
   };

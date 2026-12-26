@@ -1,12 +1,14 @@
-import { ImageLoader, Mesh, MeshBasicMaterial } from "three";
+import { ImageLoader, Mesh, MeshBasicMaterial, type WebGLRenderer } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPhone } from "./phone";
+import { createPreparation } from "./preparation";
 import { loadAsset } from "./resources";
 import { previewUrl } from "./timeline";
 
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("optional scene assets", () => {
@@ -35,6 +37,32 @@ describe("optional scene assets", () => {
     expect(render).not.toHaveBeenCalled();
   });
 
+  it("finishes queued phone uploads without scene frames and releases each bitmap", async () => {
+    vi.useFakeTimers();
+    const close = vi.fn();
+    vi.spyOn(ImageLoader.prototype, "loadAsync").mockImplementation(async src => ({ src }) as HTMLImageElement);
+    vi.stubGlobal("createImageBitmap", vi.fn(async ({ src }) => ({ src, close })));
+    const initTexture = vi.fn();
+    const renderer = { initTexture } as unknown as WebGLRenderer;
+    vi.stubGlobal("window", {
+      requestIdleCallback: (callback: IdleRequestCallback) => setTimeout(() => callback({ timeRemaining: () => 10 } as IdleDeadline), 1),
+      cancelIdleCallback: clearTimeout,
+    });
+    const signal = new AbortController().signal;
+    const preparation = createPreparation(signal);
+    const phone = createPhone(vi.fn(), signal, renderer, preparation);
+    await vi.runAllTimersAsync();
+    expect(initTexture).not.toHaveBeenCalled();
+    expect(phone.screen(0).state).toBe("loading");
+    preparation.setActive(true);
+    await vi.runAllTimersAsync();
+    expect(initTexture.mock.calls.map(([texture]) => texture.image.src)).toEqual(
+      ["desk", "practice", "exam", "report"].map(previewUrl),
+    );
+    phone.dispose();
+    expect(close).toHaveBeenCalledTimes(4);
+  });
+
   it("hides unrelated images on a missing screen and only reloads that screen once on repeated clicks", async () => {
     vi.useFakeTimers();
     let attempts = 0;
@@ -42,7 +70,10 @@ describe("optional scene assets", () => {
       if (src === previewUrl("practice") && ++attempts <= 2) throw new Error("offline");
       return { src } as HTMLImageElement;
     });
-    const phone = createPhone(vi.fn(), new AbortController().signal);
+    const signal = new AbortController().signal;
+    const phone = createPhone(vi.fn(), signal, { initTexture: vi.fn() } as unknown as WebGLRenderer, {
+      setActive: vi.fn(), shouldYield: () => false, enqueue: async run => { await run(); return true; },
+    });
     function visible(screen: number) {
       phone.update({ screen, rise: 1, turn: 0, tilt: 0, sheen: 0 }, 1280, 800, false, 0);
       const sources: string[] = [];

@@ -1,12 +1,15 @@
-import { FrontSide, Matrix4, type MeshStandardMaterial, type SkinnedMesh } from "three";
+import { FrontSide, Matrix4, type Mesh, type MeshStandardMaterial, SkinnedMesh } from "three";
 
-export function optimizeFrogSkin(mesh: SkinnedMesh) {
+export function optimizeFrogSkin(mesh: Mesh) {
   let activeShapes = new Float32Array(mesh.morphTargetInfluences!.length * 2);
   const shapeCount = { value: 0 };
-  const joints = mesh.skeleton.bones.map(() => new Matrix4());
-  const material = (mesh.material as MeshStandardMaterial).clone();
-  mesh.material = material;
-  material.side = FrontSide;
+  const skin = mesh instanceof SkinnedMesh ? mesh : undefined;
+  const joints = skin?.skeleton.bones.map(() => new Matrix4());
+  if (skin) {
+    skin.material = (skin.material as MeshStandardMaterial).clone();
+    skin.material.side = FrontSide;
+  }
+  const material = mesh.material as MeshStandardMaterial;
   mesh.onBeforeRender = () => {
     const weights = mesh.morphTargetInfluences!;
     if (activeShapes.length !== weights.length * 2) {
@@ -21,20 +24,21 @@ export function optimizeFrogSkin(mesh: SkinnedMesh) {
       count++;
     }
     shapeCount.value = count;
+    if (!skin || !joints) return;
     for (let index = 0; index < joints.length; index++) {
-      joints[index].fromArray(mesh.skeleton.boneMatrices!, index * 16)
-        .multiply(mesh.bindMatrix).premultiply(mesh.bindMatrixInverse);
+      joints[index].fromArray(skin.skeleton.boneMatrices!, index * 16)
+        .multiply(skin.bindMatrix).premultiply(skin.bindMatrixInverse);
     }
   };
   material.onBeforeCompile = shader => {
     shader.uniforms.activeShapes = { value: activeShapes };
     shader.uniforms.shapeCount = shapeCount;
-    shader.uniforms.joints = { value: joints };
+    if (joints) shader.uniforms.joints = { value: joints };
     shader.vertexShader = shader.vertexShader
       .replace("#include <skinning_pars_vertex>", `
         uniform vec2 activeShapes[MORPHTARGETS_COUNT];
         uniform int shapeCount;
-        uniform mat4 joints[${joints.length}];
+        ${joints ? `uniform mat4 joints[${joints.length}];` : ""}
       `)
       .replace("#include <morphcolor_vertex>", "")
       .replace("#include <morphnormal_vertex>", "")
@@ -48,9 +52,11 @@ export function optimizeFrogSkin(mesh: SkinnedMesh) {
           objectNormal += getMorph(gl_VertexID, index, 1).xyz * weight;
           vColor += getMorph(gl_VertexID, index, 2) * weight;
         }
-        mat4 skin = joints[int(skinIndex.x)] * skinWeight.x + joints[int(skinIndex.y)] * skinWeight.y;
-        objectNormal = mat3(skin) * objectNormal;
-        transformed = (skin * vec4(transformed, 1.0)).xyz;
+        #ifdef USE_SKINNING
+          mat4 skin = joints[int(skinIndex.x)] * skinWeight.x + joints[int(skinIndex.y)] * skinWeight.y;
+          objectNormal = mat3(skin) * objectNormal;
+          transformed = (skin * vec4(transformed, 1.0)).xyz;
+        #endif
       `)
       .replace("#include <begin_vertex>", "")
       .replace("#include <morphtarget_vertex>", "")

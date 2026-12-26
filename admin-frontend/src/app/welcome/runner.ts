@@ -4,6 +4,8 @@ import {
   RepeatWrapping, Scene, Sphere, SphereGeometry, SRGBColorSpace, Vector3, type WebGLRenderer,
 } from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { optimizeFrogSkin } from "./clay";
+import { prepareScene, type Preparation } from "./preparation";
 import { clay } from "./quality.json";
 import type { Frame } from "./score";
 
@@ -160,6 +162,7 @@ function strideEffects() {
 
 function tumbleRig(asset: GLTF) {
   const body = asset.scene.getObjectByName("Stride") as Mesh;
+  optimizeFrogSkin(body);
   const channels = body.morphTargetDictionary!;
   const weights = body.morphTargetInfluences!;
   const strideWeights = weights.slice();
@@ -172,6 +175,7 @@ function tumbleRig(asset: GLTF) {
   const pivot = new Vector3();
   const point = new Vector3();
   const palms = [new Vector3(), new Vector3()];
+  const feet = ["FootLeft", "FootRight"].map(name => asset.scene.getObjectByName(name)!);
 
   function update({ run, tumble }: Frame) {
     const { pose, pitch, roll, wobble, slide, lift, squash } = tumble;
@@ -209,15 +213,15 @@ function tumbleRig(asset: GLTF) {
     return running;
   }
 
-  return { group, palms, update, dispose() { mixer.stopAllAction(); mixer.uncacheRoot(asset.scene); } };
+  return { group, feet, palms, update, dispose() { mixer.stopAllAction(); mixer.uncacheRoot(asset.scene); } };
 }
 
-export function createRunner(asset: GLTF, key: DirectionalLight, fill: HemisphereLight) {
+export function createRunner(renderer: WebGLRenderer, key: DirectionalLight, fill: HemisphereLight, preparation: Preparation) {
   const scene = new Scene();
   const mist = new Fog("#ded7a5", 11, 33);
   scene.fog = mist;
   const camera = new PerspectiveCamera(35, 1, .1, 80);
-  const rig = tumbleRig(asset);
+  let rig: ReturnType<typeof tumbleRig> | undefined;
   const effects = strideEffects();
   const sky = paint(2048, 1024, landscape);
   scene.background = sky;
@@ -247,18 +251,26 @@ export function createRunner(asset: GLTF, key: DirectionalLight, fill: Hemispher
   ground(new MeshBasicMaterial({ map: road }), 8.1, roadLength, 0);
   const shadow = ground(new MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false }), 3, 2, .008);
   shadow.position.z = 0;
-  const contacts = ["FootLeft", "FootRight"].map((name) => ({
-    foot: asset.scene.getObjectByName(name)!,
-    spot: ground(shadow.material.clone(), .77, 1.05, .012),
-  }));
+  const contacts = Array.from({ length: 2 }, () => ground(shadow.material.clone(), .77, 1.05, .012));
   const { foliage: trees, cull } = roadside();
   const rim = new DirectionalLight("#ffe4b9", 1.2);
   rim.position.set(2, 3, -5);
-  scene.add(key.clone(), fill.clone(), rim, trees, rig.group, effects.marks);
+  scene.add(key.clone(), fill.clone(), rim, trees, effects.marks);
   const center = new Vector3(0, 2.05, 0);
   const bounds = { left: 0, top: 0, width: 0, height: 0 };
+  void preparation.enqueue(() => renderer.initTexture(sky), 30).catch(error => console.warn("Landscape preparation failed", error));
+  camera.position.set(0, 3, 10);
+  camera.lookAt(center);
+  void prepareScene(renderer, scene, camera, preparation, 10).catch(error => console.warn("Runway preparation failed", error));
 
-  function render(renderer: WebGLRenderer, frame: Frame, width: number, height: number, portrait: boolean, cardOffset: number) {
+  function attach(asset: GLTF) {
+    rig = tumbleRig(asset);
+    scene.add(rig.group);
+    void prepareScene(renderer, scene, camera, preparation, 20).catch(error => console.warn("Runner preparation failed", error));
+  }
+
+  function render(frame: Frame, width: number, height: number, portrait: boolean, cardOffset: number) {
+    if (!rig) return;
     const { stride, bank } = frame.run;
     const { follow, squash, lag, slide } = frame.tumble;
     const running = rig.update(frame);
@@ -295,9 +307,9 @@ export function createRunner(asset: GLTF, key: DirectionalLight, fill: Hemispher
     shadow.material.opacity = .52 + .1 * beat + .46 * follow - frame.tumble.lift;
     effects.update(travel, shadow.position.x, running, squash, frame.boost);
     const bracing = Math.max(0, 1 - Math.abs(frame.tumble.pose - 2), 1 - Math.abs(frame.tumble.pose - 4));
-    for (const [index, { foot, spot }] of contacts.entries()) {
+    for (const [index, spot] of contacts.entries()) {
       if (bracing > 0) spot.position.copy(rig.palms[index]);
-      else foot.getWorldPosition(spot.position);
+      else rig.feet[index].getWorldPosition(spot.position);
       spot.material.opacity = .86 * (bracing || running) * (1 - MathUtils.smoothstep(spot.position.y, .02, .35));
       spot.position.y = .012;
     }
@@ -309,7 +321,7 @@ export function createRunner(asset: GLTF, key: DirectionalLight, fill: Hemispher
   }
 
   function dispose() {
-    rig.dispose();
+    rig?.dispose();
     effects.marks.dispose();
     for (const texture of [sky, road, shade]) texture.dispose();
     trees.dispose();
@@ -320,5 +332,5 @@ export function createRunner(asset: GLTF, key: DirectionalLight, fill: Hemispher
       }
     });
   }
-  return { render, dispose, bounds };
+  return { attach, render, dispose, bounds };
 }
