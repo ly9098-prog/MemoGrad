@@ -20,6 +20,8 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 界面字体使用 `src/app/globals.css` 中的系统字体回退栈，没有加载 Geist 或独立字体包。公式组件使用 KaTeX，根布局引用其样式及配套数学字体；这些字体不是可删除的闲置资源。
 
+生产镜像默认从官方 npm 源安装依赖。服务器网络较慢时，可在构建前设置 `NPM_CONFIG_REGISTRY`，生产 Compose 会将该值传入 Dockerfile 的依赖安装阶段。
+
 ## Theatre.js 动效设计
 
 项目已安装 `@theatre/core@0.7.2` 与 `@theatre/studio@0.7.2`，用于适合的高保真动效设计。

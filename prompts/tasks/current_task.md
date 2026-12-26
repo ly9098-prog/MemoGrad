@@ -1,6 +1,6 @@
 # MemoGrad 官网入口与双前端发布计划
 
-状态：仅完成本地配置和验证，待明确授权后执行。范围为 web、admin 和 nginx。保留现有后端、任务进程、数据库、证书与 DNS。
+状态：已于 2026-12-26 22:44（Asia/Shanghai）完成生产发布，发布版本 `96db84dab`。范围为 web、admin 和 nginx，现有后端、任务进程、数据库、证书与 DNS 未改动。
 
 ## 一、目标环境与入口
 
@@ -56,3 +56,12 @@ dc run --rm --no-deps --entrypoint sh nginx -ec '
 - 逐项核对上表的首跳 Location、最终状态和重复参数。检查 HTTP 升级 HTTPS、www 深链、登录回跳、两端工作台以及 API 域隔离。运行 `python3 deploy/scripts/check-auth-domains.py xzshub.top`。用生产 Host 在内部核验 /health/live 和 /health/ready。
 - 桌面及手机通过主域访问官网。核对 /welcome 的 CSP 允许 WebAssembly、普通业务页策略保持原样，模型与 Next 静态资源正常加载。验证首屏动画、四幕切换、登录注册、开始刷题和静态降级页面。观察 10 分钟，记录 HTTP 5xx、资源 404、浏览器报错和容器重启次数。
 - 出现跳转循环、登录异常、官网无法加载、持续 5xx 或健康检查失败时停止推进。仅网关问题可先恢复原模板并重建 nginx。需要完整回滚时，将备份的前端镜像重新标记为各自原 Compose 镜像名，恢复对应源码及原模板，逐个执行 `dc up -d --no-deps --no-build --force-recreate web` 和同样的 admin 命令，再重建 nginx，复验原入口与健康检查。记录版本、时间、失败原因与恢复结果。全程保留数据卷，不执行数据库迁移、全栈停机或镜像清理。
+
+## 五、本次执行记录
+
+- 生产文件预检确认 `web` 与 `admin` 源码对应 `origin/main` 的 `4bf6b84b8`。本次同步了前端发布文件、Nginx 模板、Dockerfile 和 Compose 配置，并在同步后校验文件哈希。
+- 回滚备份位于服务器 `/root/memograd-deploy-backups/welcome-20261226-222033`，包含原前端镜像标签 `deploy-web:rollback-20261226-222033`、`deploy-admin:rollback-20261226-222033`、原网关配置和覆盖前源码。
+- 首次构建发现服务器历史部署遗留了仓库已删除的 `admin-frontend/src` 旧组件，干净执行 `npm ci` 后因旧组件引用旧依赖而失败。已单独备份原 `src` 到上述目录的 `admin-src-before-cleanup.tar.gz`，仅按当前提交对齐并清理该目录中的 17 项历史残留，未删除上传资源、`.backend_cache`、证书或数据卷。
+- `admin-frontend/Dockerfile` 和 `deploy/docker-compose.prod.yml` 新增可选 `NPM_CONFIG_REGISTRY` 构建参数，默认仍使用官方 `https://registry.npmjs.org`。本次服务器构建显式使用 `https://registry.npmmirror.com`，依赖安装由长时间停滞缩短至约 17 秒。
+- `web` 与 `admin` 均以干净依赖层重新构建并串行替换，网关随后重建加载新模板。`deploy-web-1`、`deploy-admin-1`、`deploy-nginx-1` 重启计数均为 0，其余五个容器保持运行。
+- 公网验收通过：根路径与查询参数保留、`www` 深链跳转、主域官网与学习工作台、管理端根路径进入登录页、API 域隔离、模型与字体资源、通知图片反向代理、`/health/live` 及 `check-auth-domains.py` 全部检查。桌面与 390×844 移动端浏览器验证 3D 首屏加载、切幕和移动端渲染，无页面、控制台或资源请求错误。
