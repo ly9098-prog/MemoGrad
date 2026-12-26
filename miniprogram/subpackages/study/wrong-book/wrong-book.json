@@ -1,7 +1,7 @@
 {
-  "backgroundColor": "#f5f6f3",
+  "backgroundColor": "#ffffff",
   "backgroundColorTop": "#edf8f4",
-  "backgroundColorBottom": "#f5f6f3",
+  "backgroundColorBottom": "#ffffff",
   "usingComponents": {
     "insight-disclosure": "../components/insight-disclosure/index",
     "premium-nav": "/components/premium-nav/premium-nav",
