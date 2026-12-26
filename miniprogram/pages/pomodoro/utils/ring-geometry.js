@@ -2,8 +2,8 @@ const RING_PADDING = 18
 const RING_LINE_WIDTH = 12
 
 function buildRingColors(isBreak, isFreeTimer) {
-  if (isBreak) return { start: '#F43F5E', end: '#F97316', dot: '#F97316' }
-  if (isFreeTimer) return { start: '#34D399', end: '#059669', dot: '#10B981' }
+  if (isBreak) return { start: '#E9A36B', end: '#D97855', dot: '#D97855' }
+  if (isFreeTimer) return { start: '#78C9A8', end: '#279676', dot: '#279676' }
   return { start: '#06B6D4', end: '#3B82F6', dot: '#3B82F6' }
 }
 
@@ -21,16 +21,12 @@ function buildRingCache(ctx, size, isBreak, isFreeTimer) {
   if (!ctx) return null
   const geometry = buildRingGeometry(size)
   const colors = buildRingColors(isBreak, isFreeTimer)
-  const glowGrad = ctx.createLinearGradient(0, 0, geometry.size, geometry.size)
-  glowGrad.addColorStop(0, colors.start)
-  glowGrad.addColorStop(1, colors.end)
   const grad = ctx.createLinearGradient(0, 0, geometry.size, geometry.size)
   grad.addColorStop(0, colors.start)
   grad.addColorStop(1, colors.end)
   return {
     ...geometry,
     colors,
-    glowGrad,
     grad,
   }
 }

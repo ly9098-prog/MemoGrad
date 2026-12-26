@@ -3,6 +3,11 @@
 @import "./graph-card.wxss";
 @import "./index-outline.wxss";
 
+page {
+  --paper: #F5F8F6;
+  background: var(--paper);
+}
+
 .page-reveal{opacity: 0;transform: translate3d(0,18rpx,0);}
 .page-entered .page-reveal {
   opacity: 1;

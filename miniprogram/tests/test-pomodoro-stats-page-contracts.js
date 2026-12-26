@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const vm = require('node:vm')
 const { test } = require('node:test')
 const { fixture } = require('./helpers/pomodoro-stats-page-fixture')
 const plain = value => JSON.parse(JSON.stringify(value))
@@ -233,4 +234,85 @@ test('load view overrides are followed by authoritative current state and late f
   assert.equal(view.dataPatch.todayDurationText, 'min:60')
   assert.deepEqual(plain(view.dataPatch.history), [{ session: 3 }])
   assert.equal(view.dataPatch.cumulativeSessions, 9)
+})
+
+test('stats backdrop layers stay theme-aware, non-interactive and behind content', () => {
+  const wxml = fs.readFileSync(path.join(pageDir, 'index.wxml'), 'utf8')
+  const wxss = fs.readFileSync(path.join(pageDir, 'index.wxss'), 'utf8')
+
+  assert.match(wxml, /^<view class="page theme-\{\{themeMode\}\}">\s*<view class="page-backdrop" aria-hidden="true">/)
+  assert.match(wxml, /stats-atmosphere-top-\{\{themeMode\}\}\.svg/)
+  assert.match(wxml, /stats-atmosphere-bottom-\{\{themeMode\}\}\.svg/)
+  for (const theme of ['light', 'dark']) {
+    for (const layer of ['top', 'bottom']) {
+      const file = path.join(pageDir, 'assets', `stats-atmosphere-${layer}-${theme}.svg`)
+      assert.ok(fs.existsSync(file), `${file} should exist`)
+      assert.ok(fs.statSync(file).size < 20 * 1024, `${file} should stay lightweight`)
+      assert.match(fs.readFileSync(file, 'utf8'), /^<svg[^>]+viewBox="0 0 750 \d+"/)
+    }
+  }
+  assert.match(wxss, /\.page\s*\{[^}]*--desk-top:\s*#fafbfc/)
+  assert.match(wxss, /\.page\.theme-dark\s*\{[^}]*--desk-top:\s*#15191c/)
+  assert.match(wxss, /\.page-backdrop\s*\{[^}]*pointer-events:\s*none/)
+  assert.match(wxss, /\.page-inner\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*1/)
+  assert.match(wxss, /\.backdrop-art-bottom\s*\{[^}]*bottom:\s*0/)
+})
+
+test('date controls are circular and chart mode panes share a stable stage height', () => {
+  const wxml = fs.readFileSync(path.join(pageDir, 'index.wxml'), 'utf8')
+  const wxss = fs.readFileSync(path.join(pageDir, 'index.wxss'), 'utf8')
+
+  assert.match(wxml, /class="chart-mode-panes"/)
+  assert.match(wxml, /chart-mode-pane \{\{chartMode === 'pie' \? 'chart-mode-pane-active' : ''\}\}/)
+  assert.match(wxml, /chart-mode-pane trend"/)
+  assert.match(wxss, /\.daily-date-nav-btn\s*\{[^}]*border-radius:\s*50%/)
+  assert.match(wxss, /\.daily-date-nav-pressed\s*\{[^}]*transform:\s*scale\(\.96\)/)
+  assert.match(wxss, /\.chart-stage\s*\{[^}]*height:\s*448rpx/)
+  assert.match(wxss, /\.trend-stage\s*\{[^}]*height:\s*448rpx/)
+  assert.match(wxss, /\.chart-mode-pane\s*\{[^}]*grid-area:\s*1\s*\/\s*1/)
+  assert.match(wxss, /\.chart-mode-pane-active\s*\{[^}]*transition:\s*opacity/)
+  assert.match(wxss, /\.chart-mode-pane, \.chart-mode-pane-active \{ transition: none/)
+})
+
+test('pomodoro native theme applies dark navigation and window backgrounds', () => {
+  const themeFiles = [
+    '../subpackages/productivity/utils/pomodoro-theme.js',
+    '../pages/pomodoro/utils/pomodoro-theme.js',
+  ]
+
+  for (const relativeFile of themeFiles) {
+    const calls = []
+    const sandbox = {
+      module: { exports: {} },
+      exports: {},
+      require(request) {
+        assert.equal(request, '../../../utils/storage')
+        return {
+          KEYS: { USER: 'user' },
+          get: key => {
+            if (key === 'user') return { id: 7 }
+            if (key === 'pomodoro_theme:7') return 'dark'
+            return null
+          },
+        }
+      },
+      wx: {
+        setNavigationBarColor: options => calls.push(['navigation', options]),
+        setBackgroundColor: options => calls.push(['background', options]),
+        setBackgroundTextStyle: options => calls.push(['textStyle', options]),
+      },
+    }
+    vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, relativeFile), 'utf8'), sandbox)
+    const theme = sandbox.module.exports
+    assert.equal(theme.getTheme(), 'dark')
+    theme.applyNativeTheme(theme.getTheme())
+    assert.equal(calls[0][1].backgroundColor, '#15191C')
+    assert.equal(calls[0][1].frontColor, '#ffffff')
+    assert.deepEqual(plain(calls[1][1]), {
+      backgroundColor: '#15191C',
+      backgroundColorTop: '#15191C',
+      backgroundColorBottom: '#15191C',
+    })
+    assert.deepEqual(plain(calls[2][1]), { textStyle: 'light' })
+  }
 })

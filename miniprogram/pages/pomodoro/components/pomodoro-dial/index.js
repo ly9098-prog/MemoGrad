@@ -1,8 +1,8 @@
 const SIZE = 216
 const TAU = Math.PI * 2
 const PALETTES = {
-  light: { face: '#fafbfc', ink: '#14212b', tick: '#aab8bf', focus: '#0cad8b', hand: '#f18a52', track: '#e4ecee' },
-  dark: { face: '#15191c', ink: '#f1f3f2', tick: '#6f7f85', focus: '#77c7ae', hand: '#e8a579', track: '#303a3c' },
+  light: { face: '#f8fbf9', ink: '#18352e', tick: '#a6b9b1', focus: '#279676', hand: '#e99162', track: '#e2ebe6', rim: '#d4e1da' },
+  dark: { face: '#18211e', ink: '#e6f2ec', tick: '#71857d', focus: '#78c9a8', hand: '#e7a477', track: '#2b3933', rim: '#34463d' },
 }
 
 function normalizeMinutes(value) {
@@ -89,6 +89,11 @@ Component({
       ctx.beginPath()
       ctx.arc(108, 108, 102, 0, TAU)
       ctx.fill()
+      ctx.lineWidth = 1
+      ctx.strokeStyle = colors.rim
+      ctx.beginPath()
+      ctx.arc(108, 108, 101.5, 0, TAU)
+      ctx.stroke()
       ctx.lineWidth = 12
       ctx.lineCap = 'round'
       ctx.strokeStyle = colors.track
@@ -115,14 +120,19 @@ Component({
       }
       ctx.rotate(this._minutes / 60 * TAU)
       ctx.strokeStyle = colors.hand
-      ctx.lineWidth = 5
+      ctx.lineWidth = 4
+      ctx.lineCap = 'round'
       ctx.beginPath()
-      ctx.moveTo(0, 13)
-      ctx.lineTo(0, -69)
+      ctx.moveTo(0, 12)
+      ctx.lineTo(0, -70)
       ctx.stroke()
       ctx.fillStyle = colors.ink
       ctx.beginPath()
-      ctx.arc(0, 0, 7, 0, TAU)
+      ctx.arc(0, 0, 6, 0, TAU)
+      ctx.fill()
+      ctx.fillStyle = colors.hand
+      ctx.beginPath()
+      ctx.arc(0, 0, 2, 0, TAU)
       ctx.fill()
       ctx.restore()
     },

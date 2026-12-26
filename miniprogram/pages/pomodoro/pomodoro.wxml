@@ -1,5 +1,10 @@
 <root-back-guard />
 <view class="page theme-{{themeMode}} page-{{phase === 'break' ? 'break' : 'focus'}} {{isFreeTimer ? 'page-free' : ''}}" bindtouchstart="onTouchStart" bindtouchend="onTouchEnd">
+  <view class="timer-atmosphere atmosphere-{{phase}}" aria-hidden="true">
+    <view class="atmosphere-light"></view>
+    <view class="atmosphere-warmth"></view>
+    <image class="atmosphere-landscape" src="/assets/images/pomodoro/quiet-landscape-{{themeMode}}.svg" mode="widthFix" />
+  </view>
   <view class="page-inner animation-entrance size-{{fontSizeLevel}} {{pageEntered ? 'entered' : ''}}">
 
     <!-- ===== TOP BAR ===== -->
@@ -37,7 +42,7 @@
             <view class="clock-row">
               <view class="clock-copy">
                 <text class="clock-preview" aria-label="{{selectedPreset === 'free' ? '自由计时' : selectedPreset === 'debug' ? '10 秒' : workDuration + ' 分钟'}}">{{selectedPreset === 'debug' ? '00:10' : selectedPreset === 'free' ? '00:00' : (10 > workDuration ? '0' : '') + workDuration + ':00'}}</text>
-                <text class="mode-info">{{selectedPreset === 'debug' ? '测试 · 休息 5 秒' : selectedPreset === 'free' ? '正向计时 · 最长5小时' : '专注后休息 ' + breakDuration + ' 分钟'}}</text>
+                <text class="mode-info">{{selectedPreset === 'debug' ? '测试模式 · 休息 5 秒' : selectedPreset === 'free' ? '正向计时 · 单次最长 5 小时' : '专注 ' + workDuration + ' 分钟 · 休息 ' + breakDuration + ' 分钟'}}</text>
               </view>
               <pomodoro-dial class="dial" minutes="{{workDuration}}" theme="{{themeMode}}" adjusting="{{showCustom}}" aria-hidden="true" />
             </view>
@@ -194,6 +199,7 @@
                 <block wx:else>
                   <text class="ring-time ring-time-timed {{isPaused ? 'time-dim' : ''}} {{phase === 'break' ? 'time-warm' : ''}}">{{displayMin}}:{{displaySec}}</text>
                 </block>
+                <text class="ring-caption">{{isFreeTimer ? '累计专注时长' : phase === 'break' ? '剩余休息时间' : '剩余专注时间'}}</text>
                 <text class="ring-status" wx:if="{{isPaused}}">已暂停</text>
               </view>
             </view>

@@ -4,5 +4,8 @@
   "navigationBarTextStyle": "black",
   "backgroundColor": "#FAFBFC",
   "backgroundColorTop": "#FAFBFC",
-  "backgroundColorBottom": "#FAFBFC"
+  "backgroundColorBottom": "#FAFBFC",
+  "usingComponents": {
+    "history-preview": "./components/history-preview/index"
+  }
 }
