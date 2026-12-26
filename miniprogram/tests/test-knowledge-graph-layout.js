@@ -139,7 +139,9 @@ test('knowledge graph presentation keeps motion fallbacks and accessible control
   assert.doesNotMatch(styles, /#76968B/)
   assert.match(markup, /class="theme-more" bindtap="openThemeSheet"/)
   assert.match(styles, /\.theme-sheet\s*\{[^}]*background:\s*var\(--paper\)/)
-  assert.doesNotMatch(styles, /radial-gradient/)
+  assert.match(styles, /page\s*\{[^}]*background:\s*var\(--paper\)/)
+  assert.doesNotMatch(styles, /radial-gradient|linear-gradient/)
+  assert.match(styles, /--paper:\s*#F5F8F6/)
   assert.match(styles, /\.theme-sheet-close, \.theme-search-clear\s*\{[^}]*width: 44px;\s*height: 44px;/)
 })
 

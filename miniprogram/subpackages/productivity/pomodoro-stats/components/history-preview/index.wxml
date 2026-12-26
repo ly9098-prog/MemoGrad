@@ -1,0 +1,26 @@
+<view class="history-preview theme-{{theme}}">
+  <view class="history-summary">
+    <text>{{expanded ? '已展开' : '最近'}} {{visibleItems.length}} 条</text>
+    <text>当日共 {{recordCount}} 条</text>
+  </view>
+  <view class="history-rows">
+    <view class="history-entry" wx:for="{{visibleItems}}" wx:key="record_key">
+      <view class="entry-copy">
+        <text class="entry-subject">{{item._subjectLabel}}</text>
+        <view class="entry-meta">
+          <text class="entry-time">{{item._time}}</text>
+          <text class="entry-task" wx:if="{{item._taskTypeLabel}}">{{item._taskTypeLabel}}</text>
+          <text wx:if="{{item._iconType !== 'practice'}}" class="entry-status {{item._statusClass}}">{{item._statusLabel}}</text>
+        </view>
+      </view>
+      <text class="entry-duration">{{item._duration}}</text>
+    </view>
+  </view>
+  <text class="history-limit" wx:if="{{truncated}}">当前仅载入最近 {{items.length}} 条记录</text>
+  <button wx:if="{{hiddenCount > 0}}" class="history-toggle" bindtap="toggleExpanded"
+    hover-class="history-toggle-pressed" aria-expanded="{{expanded}}"
+    aria-label="{{expanded ? '收起记录，仅展示最近 3 条' : '展开其余 ' + hiddenCount + ' 条已加载记录'}}">
+    <text>{{expanded ? '收起记录' : '展开其余 ' + hiddenCount + ' 条'}}</text>
+    <view class="toggle-chevron {{expanded ? 'is-expanded' : ''}}" aria-hidden="true"></view>
+  </button>
+</view>

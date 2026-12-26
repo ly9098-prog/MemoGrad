@@ -1,6 +1,9 @@
 @import '../../styles/pomodoro.wxss';
+@import './atmosphere.wxss';
 
 .page-inner {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -456,7 +459,8 @@
   letter-spacing: -2rpx;
 }
 .time-dim { opacity: .58; }
-.ring-status { font-size: 26rpx; color: var(--muted); margin-top: 16rpx; }
+.ring-caption { margin-top: 16rpx; color: var(--muted); font-size: 24rpx; letter-spacing: 1rpx; }
+.ring-status { font-size: 24rpx; color: var(--muted); margin-top: 8rpx; }
 .controls-row { display: flex; gap: 48rpx; align-items: center; margin-top: 80rpx; }
 .ctrl-btn { border-radius: 50%; width: 126rpx; height: 126rpx; }
 .ctrl-secondary { width: 102rpx; height: 102rpx; background: var(--tint); color: var(--ink); }
@@ -465,57 +469,29 @@
 .theme-light .ctrl-secondary .ctrl-icon, .theme-dark.page-focus .ctrl-primary .ctrl-icon { filter: brightness(.15); }
 .ctrl-icon--stop { width: 38rpx; height: 38rpx; }
 
-/* ── HH:MM:SS — gradient shimmer ── */
+/* ── HH:MM:SS — timer numerals ── */
 .ring-time-free {
   font-size: 80rpx;
-  font-weight: 200;
-  letter-spacing: 6rpx;
-  background: linear-gradient(90deg, #6EE7B7 0%, #34D399 25%, #10B981 50%, #059669 75%, #34D399 100%);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  animation: free-shimmer 4s linear infinite;
-  transition: opacity 0.4s ease, filter 0.4s ease;
+  letter-spacing: 2rpx;
+  transition: opacity 0.2s ease;
 }
 
-/* Countdown alone reuses the free timer's motion, not its green palette. */
 .ring-time-timed {
-  background-image: linear-gradient(90deg, currentColor 0%, currentColor 35%, var(--timer-shimmer-highlight, currentColor) 47%, var(--timer-shimmer-highlight, currentColor) 53%, currentColor 65%, currentColor 100%);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  animation: free-shimmer 4s linear infinite;
-}
-
-.ring-time-timed.time-dim {
-  animation: none;
-}
-
-@keyframes free-shimmer {
-  0% { background-position: 0% 50%; }
-  100% { background-position: 200% 50%; }
+  -webkit-text-fill-color: currentColor;
 }
 
 .ring-time-free.time-dim {
   opacity: 0.45;
-  animation: none;
-  background: linear-gradient(135deg, rgba(110, 231, 183, 0.5), rgba(16, 185, 129, 0.35));
-  background-size: 100% 100%;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
 }
 
 .theme-light.page-focus .ring-time {
-  color: #168CB8;
+  color: #3B82F6;
   text-shadow:
     0 0 10rpx rgba(34, 184, 220, .24),
     0 0 30rpx rgba(34, 184, 220, .12);
 }
 .theme-dark.page-focus .ring-time {
-  color: #72DDF2;
+  color: #3B82F6;
   text-shadow:
     0 0 12rpx rgba(74, 208, 235, .34),
     0 0 34rpx rgba(59, 130, 246, .18);
@@ -533,30 +509,16 @@
     0 0 32rpx rgba(249, 115, 22, .16);
 }
 .theme-light.page-free .ring-time-free {
-  color: #10B981;
+  color: #279676;
   text-shadow:
     0 0 12rpx rgba(16, 185, 129, .22),
     0 0 34rpx rgba(16, 185, 129, .12);
 }
 .theme-dark.page-free .ring-time-free {
-  color: #6EE7B7;
+  color: #279676;
   text-shadow:
     0 0 14rpx rgba(52, 211, 153, .34),
     0 0 38rpx rgba(16, 185, 129, .18);
-}
-
-/* Countdown-only highlight palette; existing free-timer rules stay untouched. */
-.theme-light.page-focus .ring-time-timed {
-  --timer-shimmer-highlight: #67D8F1;
-}
-.theme-dark.page-focus .ring-time-timed {
-  --timer-shimmer-highlight: #D0F8FF;
-}
-.theme-light.page-break .ring-time-timed {
-  --timer-shimmer-highlight: #F5BA70;
-}
-.theme-dark.page-break .ring-time-timed {
-  --timer-shimmer-highlight: #FFE6C5;
 }
 
 .confirm-cover-overlay {
