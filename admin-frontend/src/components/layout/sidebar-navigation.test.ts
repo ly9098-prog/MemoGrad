@@ -139,7 +139,7 @@ describe("sidebar reference layout behavior", () => {
   ])("uses the current brand image in $variant navigation with collapsed=$collapsed", (props) => {
     const images: Element[] = [];
     walk(logoLink(renderSidebar(props)), (element) => {
-      if (element.props.src === "/welcome/memograd-mark.svg") images.push(element);
+      if (element.props.src === "/brand/memograd-logo.svg") images.push(element);
     });
     expect(images).toHaveLength(1);
     expect(images[0].props).toMatchObject({ width: 40, height: 40, alt: "" });

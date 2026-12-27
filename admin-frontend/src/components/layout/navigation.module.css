@@ -56,7 +56,9 @@
   width: 40px;
   height: 40px;
   flex-shrink: 0;
-  border-radius: 14px;
+  border-radius: 13px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgb(19 89 95 / 14%));
 }
 
 .copy {

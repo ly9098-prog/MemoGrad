@@ -228,7 +228,7 @@ export function Sidebar({
           className={styles.brandLink}
           title={isRail ? (accessMode === "user" ? "MemoGrad 学习工作台" : "MemoGrad 管理工作台") : undefined}
         >
-          <Image src="/welcome/memograd-mark.svg" width={40} height={40} alt="" unoptimized loading="eager" className={styles.brandMark} />
+          <Image src="/brand/memograd-logo.svg" width={40} height={40} alt="" unoptimized loading="eager" className={styles.brandMark} />
           <span className={styles.copy}>
             <span className="block truncate text-sm font-semibold tracking-tight">MemoGrad</span>
             <span className="mt-1 block truncate text-xs text-muted-foreground">

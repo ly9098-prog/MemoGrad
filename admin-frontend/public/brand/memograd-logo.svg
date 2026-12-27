@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Mountain sunrise path logo">
+  <defs>
+    <!-- Smooth squircle clip path matching the reference icon silhouette -->
+    <clipPath id="squircleClip">
+      <path d="M 256 24
+               C 392 24, 488 24, 488 256
+               C 488 488, 392 488, 256 488
+               C 120 488, 24 488, 24 256
+               C 24 24, 120 24, 256 24 Z" />
+    </clipPath>
+
+    <!-- Web-harmonized sky gradient (ice mist to faint warm horizon) -->
+    <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E7F1F6" />
+      <stop offset="55%" stop-color="#F2F6F8" />
+      <stop offset="100%" stop-color="#FAF3E6" />
+    </linearGradient>
+
+    <!-- Soft ambient sun halo -->
+    <radialGradient id="sunHalo" cx="58.6%" cy="46.5%" r="45%">
+      <stop offset="0%" stop-color="#FEE09D" stop-opacity="0.72" />
+      <stop offset="55%" stop-color="#FCEBC6" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#F2F6F8" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Golden-apricot sun matching the web banner sun -->
+    <linearGradient id="sunGrad" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#FFD075" />
+      <stop offset="55%" stop-color="#F8B056" />
+      <stop offset="100%" stop-color="#EA9043" />
+    </linearGradient>
+
+    <!-- Distant glacier blue mountain peaks -->
+    <linearGradient id="farLeftGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B0D0E0" />
+      <stop offset="100%" stop-color="#8EB7CC" />
+    </linearGradient>
+
+    <linearGradient id="farRightGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#A1C7DA" />
+      <stop offset="100%" stop-color="#76A6BD" />
+    </linearGradient>
+
+    <!-- Mid fjord blue-teal rolling hills -->
+    <linearGradient id="midLeftGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#538D9F" />
+      <stop offset="100%" stop-color="#2D697B" />
+    </linearGradient>
+
+    <linearGradient id="midRightGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#417C8E" />
+      <stop offset="100%" stop-color="#1E5B6B" />
+    </linearGradient>
+
+    <!-- Foreground deep teal hills matching primary button #13595F -->
+    <linearGradient id="foreLeftGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#13595F" />
+      <stop offset="100%" stop-color="#0B3B43" />
+    </linearGradient>
+
+    <linearGradient id="foreRightGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#165C68" />
+      <stop offset="100%" stop-color="#0A3944" />
+    </linearGradient>
+
+    <!-- Winding misty path catching warm horizon light -->
+    <linearGradient id="pathGrad" x1="0.55" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#FAF4E7" />
+      <stop offset="45%" stop-color="#F2F6F8" />
+      <stop offset="100%" stop-color="#E6EFF4" />
+    </linearGradient>
+  </defs>
+
+  <g clip-path="url(#squircleClip)">
+    <!-- Sky background -->
+    <rect x="0" y="0" width="512" height="512" fill="url(#skyGrad)" />
+    <rect x="0" y="0" width="512" height="400" fill="url(#sunHalo)" />
+
+    <!-- Rising golden sun -->
+    <circle cx="300" cy="186" r="78" fill="url(#sunGrad)" />
+
+    <!-- Far left mountain peak -->
+    <path d="M 55 340
+             L 172 206
+             C 183 194, 195 193, 208 202
+             L 335 288
+             L 335 380
+             L 55 380 Z"
+          fill="url(#farLeftGrad)" />
+
+    <!-- Far right mountain peak (higher) -->
+    <path d="M 248 296
+             L 382 158
+             C 393 148, 405 147, 418 156
+             L 512 216
+             L 512 380
+             L 248 380 Z"
+          fill="url(#farRightGrad)" />
+
+    <!-- Mid-layer hill (left sweep) -->
+    <path d="M 0 186
+             C 82 234, 142 276, 224 276
+             C 290 276, 356 244, 512 224
+             L 512 410
+             L 0 410 Z"
+          fill="url(#midLeftGrad)" />
+
+    <!-- Mid-layer hill (right sweep overlapping cleanly) -->
+    <path d="M 110 318
+             C 228 286, 360 226, 512 218
+             L 512 440
+             L 110 440 Z"
+          fill="url(#midRightGrad)" />
+
+    <!-- Foreground deep teal hills -->
+    <path d="M 0 278
+             C 92 292, 168 320, 260 326
+             C 340 331, 414 294, 512 246
+             L 512 512
+             L 0 512 Z"
+          fill="url(#foreLeftGrad)" />
+
+    <path d="M 218 512
+             C 238 418, 318 352, 512 260
+             L 512 512 Z"
+          fill="url(#foreRightGrad)" />
+
+    <!-- Iconic winding S-curve path tapering softly into the valley -->
+    <path d="M 314 252
+             C 278 266, 214 286, 210 302
+             C 207 315, 294 316, 326 330
+             C 356 343, 306 364, 232 390
+             C 148 419, 108 454, 118 512
+             L 292 512
+             C 242 478, 218 446, 254 416
+             C 288 388, 370 364, 376 336
+             C 382 308, 262 303, 266 290
+             C 270 278, 296 264, 314 252 Z"
+          fill="url(#pathGrad)" />
+  </g>
+</svg>

@@ -20,7 +20,7 @@ function SidebarSkeleton() {
   return (
     <aside className={`${styles.sidebar} hidden lg:flex`} data-collapsed="true">
       <div className={styles.brand}>
-        <Image src="/welcome/memograd-mark.svg" width={40} height={40} alt="" unoptimized loading="eager" className={styles.brandMark} />
+        <Image src="/brand/memograd-logo.svg" width={40} height={40} alt="" unoptimized loading="eager" className={styles.brandMark} />
       </div>
       <div className="space-y-2 px-3">
         {Array.from({ length: 6 }).map((_, i) => (
