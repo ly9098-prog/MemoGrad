@@ -42,20 +42,22 @@
 ## Preview & Try It
 
 <p align="center">
-  <img src="assets/miniprogram-preview.webp" alt="MemoGrad Mini Program preview: learning home, 408 practice question, multiple-choice paper library, and practice results" width="100%" />
+  <img src="assets/miniprogram-preview.webp" alt="MemoGrad Mini Program: learning home, topic exercises, mistake review, and 408 exam papers" width="100%" />
 </p>
 
 <p align="center">
-  <sub>WeChat Mini Program · Learning home, 408 practice, multiple-choice papers, and practice results</sub>
+  <sub>WeChat Mini Program · Learning home, topic exercises, mistake review, and exam papers</sub>
 </p>
 
 <p align="center">
-  <img src="assets/admin-dashboard.webp" alt="MemoGrad Admin console with operations trends, review queue, annual activity, AI usage, and system health" width="100%" />
+  <img src="assets/user-web-dashboard.webp" alt="MemoGrad learner dashboard: study trends, 3D activity landscape, subject performance, and weak knowledge points" width="100%" />
 </p>
 
 <p align="center">
-  <sub>Admin console · Operations trends, review queue, annual activity, AI usage, and system health</sub>
+  <sub>Learner dashboard · Study trends, activity landscape, subject performance, and weak knowledge points</sub>
 </p>
+
+> Previews use the current source and illustrative sample data. The Mini Program preview is rendered in a browser from compiled WXML, not captured on a device; the Web preview shows the locally running learner dashboard. No real user data is shown.
 
 <p align="center">
   <img src="assets/qr_code.jpg" alt="MemoGrad Mini Program QR code" width="132" />
