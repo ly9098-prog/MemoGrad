@@ -132,6 +132,19 @@ afterEach(() => {
 });
 
 describe("sidebar reference layout behavior", () => {
+  it.each([
+    { variant: "desktop" as const, collapsed: false },
+    { variant: "desktop" as const, collapsed: true },
+    { variant: "mobile" as const, collapsed: false },
+  ])("uses the current brand image in $variant navigation with collapsed=$collapsed", (props) => {
+    const images: Element[] = [];
+    walk(logoLink(renderSidebar(props)), (element) => {
+      if (element.props.src === "/welcome/memograd-mark.svg") images.push(element);
+    });
+    expect(images).toHaveLength(1);
+    expect(images[0].props).toMatchObject({ width: 40, height: 40, alt: "" });
+  });
+
   function links(tree: unknown) {
     const hrefs: string[] = [];
     walk(tree, (element) => {

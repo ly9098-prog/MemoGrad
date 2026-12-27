@@ -55,6 +55,8 @@ Explore the study room, focused exercises, mistake review, and Mini Program in t
   </a>
 </p>
 
+There is more to discover: [meet the frog's laughter and tumble Easter eggs](#frog-easter-eggs).
+
 ### WeChat Mini Program
 
 <p align="center">
@@ -664,6 +666,31 @@ Bug reports, documentation fixes, and focused code PRs are welcome:
 - Report security issues privately through [`SECURITY.md`](SECURITY.md), not in a public issue.
 
 If MemoGrad helps your CS 408 study or self-hosting work, consider giving the project a star. Issues about documentation, question-bank governance, and cross-surface experience are also welcome.
+
+<a id="frog-easter-eggs"></a>
+## A Little Break with the Frog
+
+Take a short break between exercises. This silent recording shows two real interactive Easter eggs on the `/welcome` page.
+
+<details>
+<summary><strong>Take a peek: a belly laugh and a running tumble</strong></summary>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/frog-easter-eggs-poster.webp" />
+    <source type="image/webp" srcset="assets/frog-easter-eggs.webp" />
+    <img src="assets/frog-easter-eggs.gif" alt="Frog Easter eggs: a belly laugh on the desk, then a tumble and recovery on the running track" width="100%" />
+  </picture>
+</p>
+
+- **Make it laugh:** quickly click the frog twice in scene 2, “专项练习” (topic exercises).
+- **Watch it tumble:** quickly click the frog twice in scene 3, “错题复盘” (mistake review), and watch it get back on its feet.
+
+[Try it yourself on the welcome page →](https://xzshub.top/welcome)
+
+<p align="center"><sub>Real page interactions · Silent recording · Animated WebP with GIF fallback · Static poster for reduced motion</sub></p>
+
+</details>
 
 <a id="docs-and-license"></a>
 ## Docs & License

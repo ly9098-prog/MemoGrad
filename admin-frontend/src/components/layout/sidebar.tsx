@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { DASHBOARD_PATH } from "@/lib/home-route";
 import { ChevronRight, LogOut, Search } from "lucide-react";
@@ -227,7 +228,7 @@ export function Sidebar({
           className={styles.brandLink}
           title={isRail ? (accessMode === "user" ? "MemoGrad 学习工作台" : "MemoGrad 管理工作台") : undefined}
         >
-          <span className={styles.brandMark}>MG</span>
+          <Image src="/welcome/memograd-mark.svg" width={40} height={40} alt="" unoptimized loading="eager" className={styles.brandMark} />
           <span className={styles.copy}>
             <span className="block truncate text-sm font-semibold tracking-tight">MemoGrad</span>
             <span className="mt-1 block truncate text-xs text-muted-foreground">

@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**360**
-- 生成时间：2026-12-28T04:35:08+08:00
+- 生成时间：2026-12-28T04:51:59+08:00
 
 ## 根目录入口（29）
 
@@ -303,7 +303,7 @@
 
 | 文档 | 类型 | 更新 | 摘要 |
 |---|---|---|---|
-| [Admin UI Rules](../frontend/ADMIN_UI_RULES.md) | reference | 2026-12-12 | 版本：v1.37（当前实现一致性修订） \| 更新：2026-12-12 本文件包含现行规则与注明日期的历史记录；新增 §17 为后续 UI 变更的交付要求，不代表全站已完成该基线验收。实现及验收状态见 docs/ui-refactor/migration-report.md。 布局补充：已移除外壳的 1680px、共享 ManagementPage 的 1580px 和仪表盘根容器的 1680px 默认限宽。页面根容器铺满可用空间，不用居中或改成左对齐掩盖遗留限宽；正文、表单… |
+| [Admin UI Rules](../frontend/ADMIN_UI_RULES.md) | reference | 2026-12-28 | 版本：v1.37（当前实现一致性修订） \| 更新：2026-12-12 本文件包含现行规则与注明日期的历史记录；新增 §17 为后续 UI 变更的交付要求，不代表全站已完成该基线验收。实现及验收状态见 docs/ui-refactor/migration-report.md。 布局补充：已移除外壳的 1680px、共享 ManagementPage 的 1580px 和仪表盘根容器的 1680px 默认限宽。页面根容器铺满可用空间，不用居中或改成左对齐掩盖遗留限宽；正文、表单… |
 | [管理员目录界面优化与共享控件验收](../frontend/ADMIN_USERS_UI_REVIEW_2026-11-22.md) | audit | 2026-12-28 | 日期：2026-11-22。范围：参照 /app-users 优化 /admin-users，不更改后端 API、鉴权域或权限策略 |
 | [普通用户目录重构审查与发布](../frontend/APP_USERS_UI_REVIEW_2026-11-22.md) | audit | 2026-12-28 | - 提交：8c0b2bbf7792dad57879099d3f1b2fd07ce61f23。 - 窄屏补充修复：c692ab4143894b5f66cf22373061d18870003df1，为最终发布修订。 - /app-users 使用用户类型切换、组合搜索工具栏、注册日期范围、筛选标签、当前页批量封禁/解封、身份摘要与详情弹窗。 - Web 使用 Lucide Monitor，小程序使用微信标识，双端使用 Lucide Blend；图标提供可访问名称和悬停文案 |
 | [审计日志页面与目录控件统一](../frontend/AUDIT_LOGS_UI_2026-11-23.md) | reference | 2026-12-28 | 范围：参考 /app-users 优化 /audit-logs，仅调整管理端呈现与查询交互，不改后端接口、权限、数据库或审计写入行为 |

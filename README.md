@@ -42,6 +42,8 @@
 
 <p align="center"><sub>真实页面录制 · 四幕连续演示 · 点击进入互动体验</sub></p>
 
+不止有导览，奶蛙还藏了两个小动作：[点开看看大笑与翻滚彩蛋](#frog-easter-eggs)。
+
 ### 微信小程序
 
 从首页的每日目标出发，完成一组专项练习，再把错题带回下一轮复习。
@@ -331,6 +333,31 @@ node tests/render_regression/run.js
 当前持续改进方向是稳定性、题库与知识点关联治理、三端体验一致性，以及可验证的升级与恢复流程；不是未发布功能的交付承诺。
 
 如果 MemoGrad 对你有帮助，欢迎 Star，也欢迎带着真实的使用反馈一起把它做好。
+
+<a id="frog-easter-eggs"></a>
+## 学习之外，逗逗奶蛙
+
+刷题间隙，也可以让奶蛙陪你放松一下。下面是 `/welcome` 页面中两个真实交互彩蛋的无声实录。
+
+<details>
+<summary><strong>点开看看：连点大笑与跑步翻滚</strong></summary>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/frog-easter-eggs-poster.webp" />
+    <source type="image/webp" srcset="assets/frog-easter-eggs.webp" />
+    <img src="assets/frog-easter-eggs.gif" alt="奶蛙彩蛋实录：书桌上捧腹大笑，跑道上跌倒翻滚后继续跑步" width="100%" />
+  </picture>
+</p>
+
+- **逗它大笑**：在第二幕「专项练习」中，快速连点两下奶蛙。
+- **跑步翻滚**：在第三幕「错题复盘」中，快速连点两下奶蛙，看它翻个跟头再出发。
+
+[去官网亲手试试 →](https://xzshub.top/welcome)
+
+<p align="center"><sub>真实页面交互 · 无声演示 · 高清动态 WebP / GIF 回退 · 减少动态效果时显示静态海报</sub></p>
+
+</details>
 
 ## 许可证与内容说明
 

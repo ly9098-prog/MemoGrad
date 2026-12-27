@@ -52,16 +52,11 @@
 }
 
 .brandMark {
-  display: grid;
+  display: block;
   width: 40px;
   height: 40px;
   flex-shrink: 0;
-  place-items: center;
   border-radius: 14px;
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font-size: 13px;
-  font-weight: 650;
 }
 
 .copy {

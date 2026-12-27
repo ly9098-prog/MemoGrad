@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowLeft, Menu } from "lucide-react";
 import { Sidebar } from "./sidebar";
 import { OcrImportSessionProvider } from "./ocr-import-session-provider";
@@ -19,7 +20,7 @@ function SidebarSkeleton() {
   return (
     <aside className={`${styles.sidebar} hidden lg:flex`} data-collapsed="true">
       <div className={styles.brand}>
-        <div className={styles.brandMark}>MG</div>
+        <Image src="/welcome/memograd-mark.svg" width={40} height={40} alt="" unoptimized loading="eager" className={styles.brandMark} />
       </div>
       <div className="space-y-2 px-3">
         {Array.from({ length: 6 }).map((_, i) => (
