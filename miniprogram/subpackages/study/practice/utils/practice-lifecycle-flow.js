@@ -6,7 +6,7 @@ function onLoad(page, options, dependencies) {
 const { fastLaunchPresetView, resetRenderGuard, setRenderGuardPage } = dependencies
 page._pageAlive = true
 page._visible = true
-page.setData({ guestMode: Boolean(options && String(options.guest) === '1') })
+page.setData({ guestMode: Boolean(options && String(options.guest) === '1'), sharedCardKey: options && options._motion ? String(options._motion) : '' })
 setupPreferences.initialize(page)
 if (page.data.guestMode && String(options.fresh) === '1') coldResume.clear(page)
 page._coldResumeRequested = Boolean(options && String(options.resume) === '1')

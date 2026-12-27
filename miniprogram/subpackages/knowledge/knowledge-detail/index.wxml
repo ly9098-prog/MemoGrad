@@ -16,7 +16,7 @@
 </template>
 
 <view class="detail-page">
-  <view wx:if="{{loading}}" aria-label="正在加载知识点">
+  <view class="route-enter-skeleton" wx:if="{{loading}}" aria-label="正在加载知识点">
     <view class="skeleton-line loading-title"></view>
     <view class="skeleton-line loading-path"></view>
     <view class="skeleton-line loading-summary"></view>
@@ -123,7 +123,7 @@
           <image src="/assets/icons/mobile-controls/book-open.svg" mode="aspectFit" aria-hidden="true" />
           <text>{{detail.is_parent_node ? (detail.subtree_trainable_knowledge_points + ' 个知识点可练') : (detail.trainable_question_count + ' 题可练')}}</text>
         </view>
-        <button class="practice-entry" bindtap="startPractice" disabled="{{practiceDisabled || relationSwitching || practiceLaunching}}"
+        <button id="knowledge-detail-practice" class="practice-entry" bindtap="startPractice" disabled="{{practiceDisabled || relationSwitching || practiceLaunching}}"
           hover-class="atlas-pressed" aria-busy="{{practiceLaunching}}">
           <view wx:if="{{practiceLaunching}}" class="practice-launch-spinner" aria-hidden="true"></view>
           <text wx:if="{{practiceLaunching}}">正在准备…</text>

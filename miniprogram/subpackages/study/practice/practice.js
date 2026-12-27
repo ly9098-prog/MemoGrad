@@ -145,6 +145,7 @@ _pageAlive: false,
 _practiceSession: {},
 data: {
   directEntry: false,
+sharedCardKey: '',
 guestMode: false,
 guestNotice: '',
 subjectsLoadFailed: false, subjectsLoading: false, subjectsLoaded: false,

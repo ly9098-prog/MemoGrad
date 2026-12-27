@@ -70,6 +70,7 @@ function launch(memory = new Map(), options = {}) {
   }
   const mocks = {
     '../../utils/user-avatar': require('../utils/user-avatar'),
+    '../../utils/page-navigation': { open() {} },
     './utils/exam-countdown-controller': { getExamCountdownSnapshot: () => ({}), examCountdownMethods: { _refreshExamCountdown() {}, _clearExamCountdown() {} } },
     '../../utils/auth': {
       isLoggedIn: () => authenticated,

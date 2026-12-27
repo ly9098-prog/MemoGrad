@@ -66,6 +66,7 @@ function homeHarness() {
   const timers = new Map()
   const mocks = {
     '../../utils/auth': {}, '../../utils/user-avatar': {},
+    '../../utils/page-navigation': { open() {} },
     '../../utils/exam-countdown': require('../utils/exam-countdown'),
     '../../utils/china-time': require('../utils/china-time'),
     './utils/profile-sheet-controller': {}, './utils/guest-login-guide': {},

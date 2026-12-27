@@ -448,7 +448,7 @@ assert.match(template, /class="fc-formula-line-scroll"[\s\S]*?bindtouchstart="on
   'actual horizontal formula scroll views still isolate card switching')
 assert.match(readerStyles, /\.fr-transition-stage\s*\{[^}]*transform:\s*none\s*!important;/,
   'card changes stay opacity-only to avoid rich-text ghosts')
-assert.doesNotMatch(read('subpackages/formulas/reader/index.wxml'), /route-enter-detail/,
+assert.doesNotMatch(read('subpackages/formulas/reader/index.wxml'), /route-enter-(?:page|task|skeleton)/,
   'reader ancestors must not inherit the global translated entrance animation')
 const opening = componentSource.slice(componentSource.indexOf('    openFormulaReading('), componentSource.indexOf('    closeFormulaReading('))
 assert.doesNotMatch(opening, /renderFormulaNodes|setTimeout/, 'click path never parses math or waits for animation')

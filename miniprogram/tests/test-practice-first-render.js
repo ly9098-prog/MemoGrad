@@ -27,6 +27,27 @@ test('knowledge launch publishes the runner subject and count during onLoad', ()
   assert.equal(page.data.started, false, 'recovery and batch validation precede starting a session')
 })
 
+test('practice consumes a shared-card transition key before the first runner render', () => {
+  const page = {
+    data: { count: 5, selectedMode: 'random', started: false },
+    setData(patch) { Object.assign(this.data, patch) },
+    _parseLaunchPreset: () => ({ source: 'home', autostart: true, subjectId: 7,
+      includeChildren: true, mode: 'random', count: 5 }),
+    _resetSession() {}, _initCustomNavigation() {}, _updateComputedFields() {},
+    _exitGuardController: () => ({ syncVisibility() {} }),
+  }
+  lifecycle.onLoad(page, { _motion: 'card-42' }, {
+    fastLaunchPresetView: preset.fastLaunchPresetView,
+    resetRenderGuard() {},
+    setRenderGuardPage() {},
+  })
+  assert.equal(page.data.sharedCardKey, 'card-42')
+  assert.match(
+    fs.readFileSync(path.resolve(__dirname, '../subpackages/study/practice/practice.wxml'), 'utf8'),
+    /<shared-card-transition transition-key="\{\{sharedCardKey\}\}" \/>/,
+  )
+})
+
 test('fast launch can request questions before the view acknowledges its setup render', async () => {
   const callbacks = []
   const page = {

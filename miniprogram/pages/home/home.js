@@ -1,4 +1,5 @@
 const auth = require('../../utils/auth')
+const pageNavigation = require('../../utils/page-navigation')
 const { DEFAULT_USER_AVATAR, userAvatar } = require('../../utils/user-avatar')
 const { profileSheetMethods } = require('./utils/profile-sheet-controller')
 const {
@@ -606,9 +607,9 @@ Page({
     }, callback)
   },
 
-  startPrimaryTask() {
+  startPrimaryTask(event) {
     if (!this._authed) {
-      this.startGuestTrial()
+      this.startGuestTrial(event)
       return
     }
     // The strategy can promote a different task from the server's first recommendation.
@@ -619,18 +620,18 @@ Page({
         .filter(key => params[key] !== undefined && params[key] !== null && params[key] !== '')
         .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(params[key]))}`)
         .join('&')
-      wx.navigateTo({ url: '/pages/pomodoro/pomodoro' + (query ? '?' + query : '') })
+      pageNavigation.open(this, event, '/pages/pomodoro/pomodoro' + (query ? '?' + query : ''))
       return
     }
     if (primaryTaskRoute) {
-      this._openHubRoute(primaryTaskRoute, primaryTaskParams)
+      this._openHubRoute(primaryTaskRoute, primaryTaskParams, event, this.data.primaryTaskTitle)
       return
     }
     if (primaryTaskType === 'review') {
-      this.goReview()
+      this.goReview(event)
       return
     }
-    this._openHubRoute('practice', {})
+    this._openHubRoute('practice', {}, event, this.data.primaryTaskTitle || '刷题')
   },
 
   openHubTask(e) {
@@ -639,16 +640,16 @@ Page({
       : ''
     if (!key) return
     const task = this.data.hubTasks.find(item => String(item.key) === key)
-    if (task) this._openHubRoute(task.route, task.routeParams)
+    if (task) this._openHubRoute(task.route, task.routeParams, e, task.title)
   },
 
-  _openHubRoute(route, rawParams) {
+  _openHubRoute(route, rawParams, event, title) {
     if (!this._authed) {
-      this.startGuestTrial()
+      this.startGuestTrial(event)
       return
     }
     if (route === 'review_today') {
-      this.goReview()
+      this.goReview(event)
       return
     }
     if (route !== 'practice') return
@@ -659,31 +660,31 @@ Page({
       .filter(key => params[key] !== undefined && params[key] !== null && params[key] !== '')
       .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(params[key]))}`)
       .join('&')
-    wx.navigateTo({
-      url: `/subpackages/study/practice/practice${query ? '?' + query : ''}`,
+    pageNavigation.open(this, event, `/subpackages/study/practice/practice${query ? '?' + query : ''}`, {
+      motionTitle: title || '刷题',
     })
   },
 
-  startRandom() {
+  startRandom(event) {
     if (!this._authed) {
-      this.startGuestTrial()
+      this.startGuestTrial(event)
       return
     }
-    wx.navigateTo({ url: '/subpackages/study/practice/practice' })
+    pageNavigation.open(this, event, '/subpackages/study/practice/practice', { motionTitle: '随机练习' })
   },
-  goWrongBook() {
-    wx.navigateTo({ url: `/subpackages/study/wrong-book/wrong-book${this.data.guestMode ? '?guest=1' : ''}` })
+  goWrongBook(event) {
+    pageNavigation.open(this, event, `/subpackages/study/wrong-book/wrong-book${this.data.guestMode ? '?guest=1' : ''}`)
   },
-  goReview() {
-    wx.navigateTo({ url: `/subpackages/study/review-today/review-today${this.data.guestMode ? '?guest=1' : ''}` })
+  goReview(event) {
+    pageNavigation.open(this, event, `/subpackages/study/review-today/review-today${this.data.guestMode ? '?guest=1' : ''}`)
   },
-  goDashboard() {
-    wx.navigateTo({ url: `/pages/dashboard/dashboard${this.data.guestMode ? '?guest=1' : ''}` })
+  goDashboard(event) {
+    pageNavigation.open(this, event, `/pages/dashboard/dashboard${this.data.guestMode ? '?guest=1' : ''}`)
   },
-  goPomodoro() {
-    wx.navigateTo({ url: `/pages/pomodoro/pomodoro${this.data.guestMode ? '?guest=1' : ''}` })
+  goPomodoro(event) {
+    pageNavigation.open(this, event, `/pages/pomodoro/pomodoro${this.data.guestMode ? '?guest=1' : ''}`)
   },
-  goFormulas() { wx.navigateTo({ url: '/subpackages/formulas/library/index' }) },
+  goFormulas(event) { pageNavigation.open(this, event, '/subpackages/formulas/library/index') },
   goExams() {
     if (this.data.guestMode) return
     if (!this._requireLogin('真题套卷会保存答题记录，登录后即可开始。')) return
@@ -720,8 +721,7 @@ Page({
       return
     }
     this._examNavigated = true
-    wx.navigateTo({
-      url: '/subpackages/exam/paper-list/index',
+    pageNavigation.open(this, null, '/subpackages/exam/paper-list/index', {
       fail: (error) => {
         this._examRoutePending = false
         this._examNavigated = false
@@ -744,7 +744,7 @@ Page({
     if (!this._requireLogin('知识点掌握度来自你的学习记录，登录后即可查看。')) return
     const subjectId = Number(event && event.currentTarget && event.currentTarget.dataset.subjectId)
     if (!subjectId) return
-    wx.navigateTo({ url: `/subpackages/knowledge/knowledge-subject/index?subject_id=${subjectId}` })
+    pageNavigation.open(this, event, `/subpackages/knowledge/knowledge-subject/index?subject_id=${subjectId}`)
   },
 
   onHide() {

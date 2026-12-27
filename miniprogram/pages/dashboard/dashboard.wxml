@@ -11,7 +11,7 @@
 <premium-nav title="学习报告" variant="forest" elevated="{{navElevated}}" bind:back="goBack" />
 <app-dialog id="appDialog" theme="mint"></app-dialog>
 <view class="dashboard-page route-enter-opacity">
-  <view class="dashboard-loading" wx:if="{{initialLoading && !pageReady}}" aria-label="正在加载学习报告" aria-busy="true">
+  <view class="dashboard-loading route-enter-skeleton" wx:if="{{initialLoading && !pageReady}}" aria-label="正在加载学习报告" aria-busy="true">
     <view class="skeleton-summary"></view>
     <view class="skeleton-line"></view>
     <view class="skeleton-chart"></view>
@@ -89,7 +89,7 @@
             <view class="goal-fill" style="width: {{a1.dailyGoal.donePct}}%;"></view>
           </view>
         </view>
-        <button class="practice-action" bindtap="goPractice" hover-class="surface-pressed">{{a1.dailyGoal.ctaLabel}}</button>
+        <button id="dashboard-practice-action" class="practice-action" bindtap="goPractice" hover-class="surface-pressed">{{a1.dailyGoal.ctaLabel}}</button>
       </view>
     </view>
 

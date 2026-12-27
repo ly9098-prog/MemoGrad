@@ -1,4 +1,5 @@
 const api = require('../../../utils/api')
+const pageNavigation = require('../../../utils/page-navigation')
 const { knowledgePracticeSync } = require('../../../utils/storage')
 const STATUS_TEXT = require('../status-text')
 const RELATION_PREFETCH_LIMIT = 8
@@ -265,7 +266,7 @@ this.setData({ loading: false, error: api.getErrorMessage(error) })
 }
 }
 },
-startPractice() {
+startPractice(event) {
 const d = this.data.detail
 const p = d && d.practice_route_params
 if (this._practiceNavigationPending || this.data.practiceLaunching) return
@@ -287,8 +288,9 @@ this._practiceLaunchFeedbackTimer = setTimeout(() => {
 this._practiceLaunchFeedbackTimer = null
 if (!this._unloaded && this._practiceNavigationPending) this.setData({ practiceLaunching: true })
 }, 140)
-wx.navigateTo({
-url,
+pageNavigation.open(this, event, url, {
+motionTitle: d.is_parent_node ? '章节练习' : '专项练习',
+isCurrent: () => !this._unloaded && !this._pageHidden,
 success: () => {
 if (this._practiceLaunchFeedbackTimer) {
 clearTimeout(this._practiceLaunchFeedbackTimer)

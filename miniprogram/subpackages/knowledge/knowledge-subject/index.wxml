@@ -16,7 +16,7 @@
   </button>
 </template>
 <view class="atlas-page {{pageEntered ? 'page-entered' : ''}}">
-  <view class="atlas-loading" wx:if="{{loading}}">
+  <view class="atlas-loading route-enter-skeleton" wx:if="{{loading}}">
     <view class="skeleton-line loading-search"></view>
     <view class="loading-metrics">
       <view wx:for="{{filters}}" wx:key="id" class="skeleton-line loading-filter"></view>
@@ -223,7 +223,7 @@
         <view class="point-actions">
           <button class="point-detail" disabled="{{practiceLaunching || selectionSwitching}}"
             data-id="{{selectedPoint.knowledge_point_id}}" bindtap="openPoint" hover-class="atlas-pressed">查看详情</button>
-          <button class="point-practice {{practiceLaunchingId === selectedPoint.knowledge_point_id ? 'point-practice-launching' : ''}}"
+          <button id="knowledge-point-practice" class="point-practice {{practiceLaunchingId === selectedPoint.knowledge_point_id ? 'point-practice-launching' : ''}}"
             disabled="{{!selectedPoint.hasPractice || practiceLaunching || selectionSwitching}}"
             data-id="{{selectedPoint.knowledge_point_id}}" bindtap="practicePoint" hover-class="atlas-pressed">
             <view wx:if="{{practiceLaunchingId === selectedPoint.knowledge_point_id}}" class="point-practice-spinner" aria-hidden="true"></view>

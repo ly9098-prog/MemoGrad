@@ -626,6 +626,7 @@ test('guest home clears old account data and only checks an existing session', a
     },
     '../../../utils/launch-session-store': { userId: () => owner },
     '../../../utils/number-reveal': require('../utils/number-reveal'),
+    '../../../utils/page-navigation': { open: (_page, _event, url) => { destination = url } },
   }
   vm.runInNewContext(fs.readFileSync(path.join(miniRoot, 'pages/home/utils/growth-page-controller.js'), 'utf8'), {
     module: exported, require: name => mocks[name] || {},

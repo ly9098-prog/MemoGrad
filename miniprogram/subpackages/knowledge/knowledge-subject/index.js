@@ -1,4 +1,5 @@
 const api = require('../../../utils/api')
+const pageNavigation = require('../../../utils/page-navigation')
 const { knowledgePracticeSync } = require('../../../utils/storage')
 const { buildKnowledgeGroups, summarizeGroups } = require('./tree-groups')
 const { POINTS_PER_PAGE, GROUPS_PER_PAGE, buildScene, highlightScene, dotStyle, edgeStyle, fitCamera, cameraLimits, clampCamera, zoomCamera, cameraStyle, labelDisplay } = require('./graph-layout')
@@ -1779,8 +1780,7 @@ const state = this._captureViewState()
 this._pendingReturnState = state
 this._persistViewState(state)
 this._detailNavigationPending = true
-wx.navigateTo({
-url: `/subpackages/knowledge/knowledge-detail/index?knowledge_point_id=${id}`,
+pageNavigation.open(this, event, `/subpackages/knowledge/knowledge-detail/index?knowledge_point_id=${id}`, {
 fail: () => {
 this._detailNavigationPending = false
 if (!this._unloaded) wx.showToast({ title: '知识详情打开失败，请重试', icon: 'none' })
@@ -1813,8 +1813,9 @@ if (!this._unloaded && this._practiceNavigationPending) {
 this.setData({ practiceLaunching: true, practiceLaunchingId: Number(item.knowledge_point_id) })
 }
 }, 140)
-wx.navigateTo({
-url,
+pageNavigation.open(this, event, url, {
+motionTitle: item.name || '开始练习',
+isCurrent: () => !this._unloaded && !this._pageHidden,
 success: () => {
 if (this._practiceLaunchFeedbackTimer) {
 clearTimeout(this._practiceLaunchFeedbackTimer)

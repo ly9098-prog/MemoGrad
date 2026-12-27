@@ -12,11 +12,11 @@ function read(...segments) {
 test('route transition styles provide classified enter animations', () => {
   const styles = read('styles', 'route-transition.wxss')
 
-  assert.match(styles, /\.route-enter-page\s*\{[^}]+animation:\s*route-content-enter-page 250ms[^;]+backwards/)
-  assert.match(styles, /\.route-enter-detail\s*\{[^}]+animation:\s*route-content-enter-detail 240ms[^;]+backwards/)
-  assert.match(styles, /\.route-enter-task\s*\{[^}]+animation:\s*route-content-enter-task 180ms[^;]+backwards/)
-  assert.match(styles, /\.route-enter-opacity\s*\{[^}]+animation:\s*route-content-enter 160ms[^;]+backwards/)
-  assert.match(styles, /cubic-bezier\(\.16, 1, \.3, 1\)/)
+  assert.match(styles, /\.route-enter-page\s*\{[^}]+animation:\s*route-content-enter-page 300ms[^;]+backwards/)
+  assert.match(styles, /\.route-enter-task\s*\{[^}]+animation:\s*route-content-enter-task 240ms[^;]+backwards/)
+  assert.match(styles, /\.route-enter-opacity\s*\{[^}]+animation:\s*route-content-enter 220ms[^;]+backwards/)
+  assert.match(styles, /\.route-enter-skeleton\s*\{[^}]+animation:\s*route-content-enter-skeleton 200ms[^;]+backwards/)
+  assert.match(styles, /cubic-bezier\(\.22, \.82, \.22, 1\)/)
 })
 
 test('route transition styles remain reduced-motion and canvas safe', () => {
@@ -24,9 +24,10 @@ test('route transition styles remain reduced-motion and canvas safe', () => {
   const reducedMotion = styles.match(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*\n\}/)
 
   assert.ok(reducedMotion)
-  for (const className of ['.route-enter', '.route-enter-page', '.route-enter-detail', '.route-enter-task', '.route-enter-opacity']) {
+  for (const className of ['.route-enter', '.route-enter-page', '.route-enter-task', '.route-enter-opacity', '.route-enter-skeleton']) {
     assert.ok(reducedMotion[0].includes(className))
   }
+  assert.doesNotMatch(styles, /route-enter-detail/, 'unused transition class stays removed')
   assert.ok(styles.includes('.route-enter-opacity'))
   const opacityBlock = styles.match(/\.route-enter-opacity\s*\{[^}]+\}/)
   assert.doesNotMatch(opacityBlock[0], /transform/)
@@ -46,7 +47,7 @@ test('formula reader keeps native rich-text on opacity-only layers without retur
   const markup = read('subpackages', 'formulas', 'reader', 'index.wxml')
   const styles = read('subpackages', 'formulas', 'reader', 'index.wxss')
   const source = read('subpackages', 'formulas', 'reader', 'index.js')
-  assert.doesNotMatch(markup, /route-enter(?:-(?:page|detail|task|opacity))?\b/,
+  assert.doesNotMatch(markup, /route-enter(?:-(?:page|task|opacity|skeleton))?\b/,
     'reader ancestors must not replay route animations or translate native rich-text')
   assert.match(markup, /fr-transition-stage \{\{transitionClass\}\}/)
   assert.match(styles, /\.fr-transition-stage\s*\{[^}]*opacity:\s*1;[^}]*transform:\s*none\s*!important;[^}]*transition:\s*opacity\s+[^;]+;/)
@@ -92,6 +93,35 @@ test('remaining pages use a single classified transition system', () => {
   for (const [file, expected] of Object.entries(cases)) {
     const source = read(...file.split('/'))
     for (const className of expected) assert.ok(source.includes(className), `${file} should use ${className}`)
+  }
+})
+
+test('primary practice entries share the card transition and consistent skeleton entrance', () => {
+  const home = read('pages', 'home', 'home.wxml')
+  assert.match(home, /id="home-primary-task"/)
+  assert.match(home, /id="home-hub-task-\{\{item\.key\}\}"/)
+  assert.match(home, /id="home-random-shortcut"/)
+  assert.match(read('pages', 'dashboard', 'dashboard.wxml'), /id="dashboard-practice-action"/)
+  assert.match(read('subpackages', 'knowledge', 'knowledge-detail', 'index.wxml'), /id="knowledge-detail-practice"/)
+  assert.match(read('subpackages', 'knowledge', 'knowledge-subject', 'index.wxml'), /id="knowledge-point-practice"/)
+  assert.match(read('subpackages', 'study', 'practice', 'practice.wxml'),
+    /<shared-card-transition transition-key="\{\{sharedCardKey\}\}" \/>/)
+  for (const file of [
+    ['pages', 'dashboard', 'dashboard.wxml'],
+    ['subpackages', 'knowledge', 'knowledge-detail', 'index.wxml'],
+    ['subpackages', 'knowledge', 'knowledge-subject', 'index.wxml'],
+    ['subpackages', 'study', 'wrong-book', 'wrong-book.wxml'],
+  ]) {
+    assert.ok(read(...file).includes('route-enter-skeleton'), `${file.join('/')} skeleton uses the shared entrance`)
+  }
+})
+
+test('runner state keyframes stay balanced in both quiz-runner copies', () => {
+  for (const scope of ['study', 'exam']) {
+    const styles = read('subpackages', scope, 'components', 'quiz-runner', 'quiz-runner.wxss')
+    assert.equal((styles.match(/\{/g) || []).length, (styles.match(/\}/g) || []).length,
+      `${scope} quiz-runner WXSS braces must balance`)
+    assert.match(styles, /@keyframes runner-state-in\{from\{[^}]+\}\nto\{[^}]+\}\n\}/)
   }
 })
 

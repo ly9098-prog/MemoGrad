@@ -9,6 +9,7 @@ const { studyStrategy } = storage
 const numberReveal = require('../../utils/number-reveal')
 const { getExamCountdownSnapshot } = require('../../utils/exam-countdown')
 const { getNavigationMetrics } = require('../../utils/navigation')
+const pageNavigation = require('../../utils/page-navigation')
 
 const DASHBOARD_AI_HTTP_TIMEOUT_MS = 55000
 const DASHBOARD_AI_SUCCESS_COOLDOWN_MS = 60000
@@ -926,10 +927,9 @@ Page({
   },
 
   // ── Navigation ──
-  goTo(url, opts) {
+  goTo(url, opts, event) {
     var self = this
-    wx.navigateTo({
-      url,
+    pageNavigation.open(this, event, url, {
       fail: function() {
         if (opts && opts.refreshOnReturn) self._forceRefreshOnNextShow = false
         wx.showToast({ title: '跳转失败', icon: 'none' })
@@ -986,21 +986,21 @@ Page({
       this.goSubjectWrongBook(e)
       return
     }
-    this.goWrongBook()
+    this.goWrongBook(e)
   },
 
-  goReview() {
+  goReview(event) {
     this._forceRefreshOnNextShow = true
-    this.goTo('/subpackages/study/review-today/review-today', { refreshOnReturn: true })
+    this.goTo('/subpackages/study/review-today/review-today', { refreshOnReturn: true }, event)
   },
 
-  goPractice() {
+  goPractice(event) {
     if (this._guestMode) {
-      wx.navigateTo({ url: '/subpackages/study/practice/practice?guest=1' })
+      pageNavigation.open(this, event, '/subpackages/study/practice/practice?guest=1', { motionTitle: '继续练习' })
       return
     }
     this._forceRefreshOnNextShow = true
-    this.goTo('/subpackages/study/practice/practice', { refreshOnReturn: true })
+    pageNavigation.open(this, event, '/subpackages/study/practice/practice', { motionTitle: '继续练习' })
   },
 
   goPendingDiagnoses() {
@@ -1008,9 +1008,9 @@ Page({
     this.goTo('/subpackages/study/wrong-book/wrong-book?pending_days=' + this.data.trendDays, { refreshOnReturn: true })
   },
 
-  goWrongBook() {
+  goWrongBook(event) {
     if (this._guestMode) {
-      wx.navigateTo({ url: '/subpackages/study/wrong-book/wrong-book?guest=1' })
+      pageNavigation.open(this, event, '/subpackages/study/wrong-book/wrong-book?guest=1')
       return
     }
     this.goTo('/subpackages/study/wrong-book/wrong-book')
@@ -1038,10 +1038,10 @@ Page({
 
   goAnalysisAction(e) {
     const type = e.currentTarget.dataset.type
-    if (type === 'review') this.goReview()
+    if (type === 'review') this.goReview(e)
     else if (type === 'subject') this.onWeakTap(e)
-    else if (type === 'wrong') this.goWrongBook()
-    else this.goPractice()
+    else if (type === 'wrong') this.goWrongBook(e)
+    else this.goPractice(e)
   },
 
   onRetry() {

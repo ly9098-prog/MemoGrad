@@ -18,6 +18,7 @@ function fixture(options = {}) {
   vm.runInNewContext(fs.readFileSync(path.join(root, 'utils/profile-sheet-controller.js'), 'utf8'), {
     module: controller, require: name => ({
       '../../../utils/auth': auth,
+      '../../../utils/page-navigation': { open: (_page, _event, url) => wx.navigateTo({ url }) },
       '../../../utils/user-avatar': require('../utils/user-avatar'),
       '../../../utils/login-gate': { openLogin: value => logins.push(value) },
       '../../../utils/api': { post: async (url, payload) => {
@@ -35,6 +36,7 @@ function fixture(options = {}) {
     })[name], wx, clearTimeout,
   })
   const mocks = { '../../utils/user-avatar': require('../utils/user-avatar'), '../../utils/auth': auth, './utils/profile-sheet-controller': controller.exports,
+    '../../utils/page-navigation': { open() {} },
     './utils/exam-countdown-controller': { getExamCountdownSnapshot: () => ({}), examCountdownMethods: {} },
     './utils/growth-page-controller': { TODAY_GOAL_TOTAL: 30 }, './utils/guest-login-guide': {},
     './utils/notifications-controller': { notificationBellMethods: {} } }

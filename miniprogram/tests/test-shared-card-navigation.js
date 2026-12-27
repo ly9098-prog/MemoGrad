@@ -21,7 +21,14 @@ test('shared navigation captures geometry once, guards delayed measurement, and 
         boundingClientRect(callback) { measure = callback; return this }, exec() {} }
     },
   }
-  const api = load('utils/shared-card-navigation.js', { wx })
+  const api = load('utils/shared-card-navigation.js', {
+    wx,
+    require: () => ({
+      navigateTo: options => wx.navigateTo({
+        animationType: 'slide-in-right', animationDuration: 280, ...options,
+      }),
+    }),
+  })
   const page = {}
   const event = { currentTarget: { id: 'card-12' } }
   api.open(page, event, '/pages/detail/index', '公式')
@@ -54,7 +61,7 @@ test('shared navigation captures geometry once, guards delayed measurement, and 
   assert.equal(navigations[1].animationType, 'slide-in-right')
   navigations[1].complete()
   api.open(page, {}, '/pages/detail/index', '')
-  assert.equal(navigations[2].animationDuration, 300)
+  assert.equal(navigations[2].animationDuration, 280)
 })
 
 test('shared transition reveals existing loading UI, has finite fallbacks, and cancels stale opening geometry on resize', () => {

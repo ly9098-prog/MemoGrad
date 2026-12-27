@@ -11,6 +11,7 @@ const loginGate = require('../../../utils/login-gate')
 const { createLoginResume } = require('../../../utils/launch-resume')
 const { userId } = require('../../../utils/launch-session-store')
 const { getChinaWallParts } = require('../../../utils/china-time')
+const pageNavigation = require('../../../utils/page-navigation')
 
 const { studyStrategy } = storage
 const TODAY_GOAL_TOTAL = 30
@@ -52,8 +53,8 @@ const growthPageMethods = {
     loginGate.openLogin()
   },
 
-  startGuestTrial() {
-    wx.navigateTo({ url: '/subpackages/study/practice/practice?guest=1&fresh=1' })
+  startGuestTrial(event) {
+    pageNavigation.open(this, event, '/subpackages/study/practice/practice?guest=1&fresh=1', { motionTitle: '游客体验' })
   },
 
   _guestBasePatch() {
@@ -114,8 +115,8 @@ const growthPageMethods = {
     return '晚上好'
   },
 
-  goStudyPlan() {
-    wx.navigateTo({ url: `/subpackages/plan/index${this.data.guestMode ? '?guest=1' : ''}` })
+  goStudyPlan(event) {
+    pageNavigation.open(this, event, `/subpackages/plan/index${this.data.guestMode ? '?guest=1' : ''}`)
   },
 
   getDateStr() {

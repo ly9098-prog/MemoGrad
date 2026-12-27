@@ -1,6 +1,7 @@
 const api = require('../../../utils/api')
 const auth = require('../../../utils/auth')
 const loginGate = require('../../../utils/login-gate')
+const pageNavigation = require('../../../utils/page-navigation')
 const { userAvatar } = require('../../../utils/user-avatar')
 
 function bindingRows(state) {
@@ -16,7 +17,7 @@ const profileSheetMethods = {
   openAdminBinding() {
     if (this.data.profileSaving || this.data.profileBindingBusy) return
     this.closeProfileSheet()
-    wx.navigateTo({ url: '/subpackages/account/admin-binding/index' })
+    pageNavigation.open(this, null, '/subpackages/account/admin-binding/index')
   },
   _prepareProfileSheet(user) {
     this._profileNicknameDirty = false

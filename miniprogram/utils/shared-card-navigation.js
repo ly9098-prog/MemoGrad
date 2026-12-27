@@ -1,4 +1,5 @@
 // (2) One-use, in-memory geometry only. No account data or durable cache.
+const routeTransition = require('./route-transition')
 const transitions = new Map()
 let serial = 0
 
@@ -8,7 +9,7 @@ function take(key) {
   return value && Date.now() - value.createdAt < 5000 ? value : null
 }
 
-function open(page, event, url, title, isCurrent = () => true) {
+function open(page, event, url, title, isCurrent = () => true, callbacks = {}) {
   if (page._sharedCardOpening) return
   const id = event && event.currentTarget && event.currentTarget.id
   page._sharedCardOpening = true
@@ -23,13 +24,25 @@ function open(page, event, url, title, isCurrent = () => true) {
       transitions.clear()
       transitions.set(key, { rect, title: String(title || '速记卡'), createdAt: Date.now() })
     }
-    wx.navigateTo({
+    const request = {
       url: hasRect ? url + (url.includes('?') ? '&' : '?') + '_motion=' + key : url,
-      animationType: hasRect ? 'fade-in' : 'slide-in-right',
-      animationDuration: hasRect ? 0 : 300,
-      complete() { page._sharedCardOpening = false },
-      fail() { transitions.delete(key) },
-    })
+      success() {
+        if (callbacks.success) callbacks.success()
+      },
+      fail(error) {
+        transitions.delete(key)
+        if (callbacks.fail) callbacks.fail(error)
+      },
+      complete() {
+        page._sharedCardOpening = false
+        if (callbacks.complete) callbacks.complete()
+      },
+    }
+    if (hasRect) {
+      request.animationType = 'fade-in'
+      request.animationDuration = 0
+    }
+    routeTransition.navigateTo(request)
   }
   if (!id || !wx.createSelectorQuery) return navigate(null)
   wx.createSelectorQuery().in(page).select('#' + id).boundingClientRect(navigate).exec()

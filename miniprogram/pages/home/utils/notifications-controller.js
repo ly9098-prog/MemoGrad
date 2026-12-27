@@ -1,5 +1,6 @@
 const auth = require('../../../utils/auth')
 const notifications = require('../../../utils/notifications')
+const pageNavigation = require('../../../utils/page-navigation')
 
 const NOTIFICATIONS_ROUTE = '/subpackages/account/notifications/index'
 
@@ -146,8 +147,7 @@ const notificationBellMethods = {
     if (!auth.isLoggedIn()) return this.loginFromNotifications()
     this._notificationNavigating = true
     this.closeNotificationSheet()
-    wx.navigateTo({
-      url: NOTIFICATIONS_ROUTE,
+    pageNavigation.open(this, null, NOTIFICATIONS_ROUTE, {
       fail: () => {
         this._notificationNavigating = false
         wx.showToast({ title: '暂时无法打开，请重试', icon: 'none' })

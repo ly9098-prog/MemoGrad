@@ -80,7 +80,7 @@
     <view wx:else class="trial">
       <text class="trial-title">{{primaryTaskTitle}}</text>
       <text class="trial-desc">{{primaryTaskDesc}}</text>
-      <view class="primary-action" bindtap="startPrimaryTask" hover-class="primary-pressed" aria-role="button">
+      <view id="home-primary-task" class="primary-action" bindtap="startPrimaryTask" hover-class="primary-pressed" aria-role="button">
         <text>{{primaryTaskAction}}</text><view wx:if="{{primaryTaskAction.length <= 4}}" class="action-arrow" aria-hidden="true"></view>
       </view>
     </view>
@@ -88,7 +88,7 @@
 
   <view class="desk route-enter-page">
     <view class="shortcuts">
-      <view class="shortcut" bindtap="startRandom" hover-class="shortcut-pressed" aria-role="button">
+      <view id="home-random-shortcut" class="shortcut" bindtap="startRandom" hover-class="shortcut-pressed" aria-role="button">
         <image class="shortcut-icon" src="/assets/icons/home-study/compass.png" mode="aspectFit" aria-hidden="true" />
         <text>随机练习</text>
       </view>
@@ -117,7 +117,7 @@
         <text>学习报告</text><view class="home-chevron" aria-hidden="true"></view>
       </view>
     </view>
-    <view wx:if="{{!guestMode && (_animDueReviewCount > 0 || (primaryTaskType !== 'review' && primaryTaskRoute !== 'review_today'))}}" class="task primary-task" bindtap="startPrimaryTask" hover-class="task-pressed"
+    <view id="home-primary-task" wx:if="{{!guestMode && (_animDueReviewCount > 0 || (primaryTaskType !== 'review' && primaryTaskRoute !== 'review_today'))}}" class="task primary-task" bindtap="startPrimaryTask" hover-class="task-pressed"
       aria-role="button" aria-label="{{primaryTaskTitle}}，{{primaryTaskKicker}}，{{primaryTaskDesc}} {{primaryTaskAction}}">
       <image class="task-icon" src="{{primaryTaskIcon}}" mode="aspectFit" aria-hidden="true" />
       <view class="task-copy">
@@ -132,7 +132,7 @@
       <view class="home-chevron" aria-hidden="true"></view>
     </view>
     <block wx:if="{{studyHubAvailable}}">
-      <view wx:for="{{hubTasks}}" wx:key="key" wx:if="{{item.route !== 'review_today'}}" class="task" data-task-key="{{item.key}}" bindtap="openHubTask" hover-class="soft-pressed" aria-role="button">
+      <view wx:for="{{hubTasks}}" wx:key="key" wx:if="{{item.route !== 'review_today'}}" id="home-hub-task-{{item.key}}" class="task" data-task-key="{{item.key}}" bindtap="openHubTask" hover-class="soft-pressed" aria-role="button">
         <image class="task-icon" src="{{item.iconSrc}}" mode="aspectFit" aria-hidden="true" />
         <view class="task-copy">
           <text class="task-title">{{item.title}}</text>

@@ -1,43 +1,32 @@
 .route-enter {
-  animation: route-content-enter 180ms cubic-bezier(.16, 1, .3, 1) backwards;
+  animation: route-content-enter 220ms cubic-bezier(.22, .82, .22, 1) backwards;
 }
 
 .route-enter-page {
-  animation: route-content-enter-page 250ms cubic-bezier(.16, 1, .3, 1) backwards;
-}
-
-.route-enter-detail {
-  animation: route-content-enter-detail 240ms cubic-bezier(.16, 1, .3, 1) backwards;
+  animation: route-content-enter-page 300ms cubic-bezier(.22, .82, .22, 1) backwards;
 }
 
 .route-enter-task {
-  animation: route-content-enter-task 180ms cubic-bezier(.16, 1, .3, 1) backwards;
+  animation: route-content-enter-task 240ms cubic-bezier(.22, .82, .22, 1) backwards;
 }
 
 .route-enter-opacity {
-  animation: route-content-enter 160ms cubic-bezier(.16, 1, .3, 1) backwards;
+  animation: route-content-enter 220ms cubic-bezier(.22, .82, .22, 1) backwards;
+}
+
+.route-enter-skeleton {
+  animation: route-content-enter-skeleton 200ms cubic-bezier(.22, .82, .22, 1) backwards;
 }
 
 @keyframes route-content-enter {
-  from { opacity: .92; }
+  from { opacity: .84; }
   to { opacity: 1; }
 }
 
 @keyframes route-content-enter-page {
   from {
-    opacity: 0;
-    transform: translate3d(0, 12rpx, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes route-content-enter-detail {
-  from {
-    opacity: 0;
-    transform: translate3d(16rpx, 0, 0);
+    opacity: .88;
+    transform: translate3d(0, 16rpx, 0);
   }
   to {
     opacity: 1;
@@ -47,8 +36,19 @@
 
 @keyframes route-content-enter-task {
   from {
-    opacity: 0;
-    transform: translate3d(0, 6rpx, 0);
+    opacity: .86;
+    transform: translate3d(0, 12rpx, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes route-content-enter-skeleton {
+  from {
+    opacity: .62;
+    transform: translate3d(0, 8rpx, 0);
   }
   to {
     opacity: 1;
@@ -59,9 +59,9 @@
 @media (prefers-reduced-motion: reduce) {
   .route-enter,
   .route-enter-page,
-  .route-enter-detail,
   .route-enter-task,
-  .route-enter-opacity {
+  .route-enter-opacity,
+  .route-enter-skeleton {
     animation: none;
   }
 }

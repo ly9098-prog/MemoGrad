@@ -1,4 +1,5 @@
 <wxs module="press" src="../../../utils/press-motion.wxs" />
+<shared-card-transition transition-key="{{sharedCardKey}}" />
 <view class="page">
 <submit-confirm id="submitConfirm" theme="mint" />
 <app-dialog id="appDialog" theme="mint"></app-dialog>
