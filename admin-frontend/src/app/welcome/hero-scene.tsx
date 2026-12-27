@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, ChevronsRight, Mouse, MousePointerClick, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { loadTheatre } from "@/components/motion/theatre-studio-dev";
@@ -380,7 +381,7 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
           <a href="/welcome/help">常见问题</a>
           <a href={repository} target="_blank" rel="noreferrer">GitHub <ArrowUpRight size={16} aria-hidden /></a>
         </nav>
-        <a className={styles.login} href={web + "/account/login"}>登录 / 注册 <ArrowUpRight size={18} aria-hidden /></a>
+        <Link className={styles.login} href={web + "/account/login"}>登录 / 注册 <ArrowUpRight size={18} aria-hidden /></Link>
       </header>
       <main>
         <section className={styles.journey} ref={section} data-ready={ready} data-pending={mode === "pending"} data-scene={chapter} aria-label="MemoGrad 产品介绍">

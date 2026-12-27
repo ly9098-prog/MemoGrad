@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const { chromium, webkit } = createRequire(import.meta.url)("playwright");
+const base = process.argv[2] ?? "http://127.0.0.1:3000";
+const welcomeUrl = new URL("/welcome", base).href;
+const browserName = process.argv[3] ?? "chromium";
+assert.ok(["chromium", "webkit"].includes(browserName), "Choose chromium or webkit");
+const engine = browserName === "webkit" ? webkit : chromium;
+
+for (const [device, viewport, hasTouch] of [
+  ["desktop", { width: 1280, height: 800 }, false],
+  ["tablet", { width: 834, height: 1194 }, true],
+]) {
+  const name = browserName + " " + device;
+  const browser = await engine.launch();
+  const context = await browser.newContext({ viewport, hasTouch, reducedMotion: "reduce" });
+  try {
+    const page = await context.newPage();
+    const documents = [];
+    const errors = [];
+    page.on("request", request => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents.push(request.url());
+    });
+    page.on("pageerror", error => errors.push(error.message));
+    const pending = Promise.withResolvers();
+    const requested = Promise.withResolvers();
+    let released = false;
+    await page.route("**/*", async route => {
+      const target = new URL(route.request().url());
+      if (target.pathname === "/account/login" && !released) {
+        requested.resolve();
+        await pending.promise;
+      }
+      await route.continue();
+    });
+    try {
+      await page.goto(welcomeUrl, { waitUntil: "domcontentloaded" });
+      await page.evaluate(() => {
+        window.navigationFrames = [];
+        window.navigationDocument = true;
+        function sample() {
+          window.navigationFrames.push({
+            grid: getComputedStyle(document.body).backgroundImage !== "none",
+            welcome: Boolean(document.querySelector("#intro")),
+            login: Boolean(document.querySelector("#learner-login-title")),
+          });
+          window.navigationFrame = requestAnimationFrame(sample);
+        }
+        window.navigationFrame = requestAnimationFrame(sample);
+      });
+      await page.getByRole("link", { name: "登录 / 注册" }).click();
+      await requested.promise;
+      await page.evaluate(() => new Promise(resolve => {
+        let frames = 0;
+        function wait() { if (++frames >= 12) resolve(); else requestAnimationFrame(wait); }
+        requestAnimationFrame(wait);
+      }));
+      assert.equal(await page.locator("#intro").isVisible(), true, "The welcome page must remain visible while the login route loads");
+      released = true;
+      pending.resolve();
+      await page.locator("#learner-login-title").waitFor();
+      await page.locator("#learner-account").fill("navigation-check");
+      assert.equal(await page.locator("#learner-account").inputValue(), "navigation-check");
+      const frames = await page.evaluate(() => {
+        cancelAnimationFrame(window.navigationFrame);
+        return { document: window.navigationDocument, frames: window.navigationFrames };
+      });
+      assert.equal(frames.document, true, "Login must preserve the current document");
+      assert.equal(frames.frames.some(frame => frame.grid || (!frame.welcome && !frame.login)), false, "Navigation must not expose the global grid or an empty page");
+      assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundImage), "none");
+      await page.goBack();
+      await page.locator("#intro").waitFor();
+      assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(255, 250, 240)");
+      assert.equal(await page.locator("[data-admin-auth-shell]").count(), 0);
+      assert.deepEqual(documents, [welcomeUrl]);
+      assert.deepEqual(errors, []);
+      console.log("PASS", name, "slow login navigation and history", frames.frames.length, "frames");
+    } finally {
+      released = true;
+      pending.resolve();
+    }
+    const noScript = await browser.newContext({ viewport, javaScriptEnabled: false });
+    try {
+      const direct = await noScript.newPage();
+      await direct.goto(new URL("/account/login", base).href);
+      assert.equal(await direct.locator("#learner-login-title").isVisible(), true);
+      assert.equal(await direct.evaluate(() => getComputedStyle(document.body).backgroundImage), "none");
+      console.log("PASS", name, "server-rendered login background");
+    } finally {
+      await noScript.close();
+    }
+  } finally {
+    await browser.close();
+  }
+}

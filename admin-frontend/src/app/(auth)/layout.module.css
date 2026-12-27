@@ -1,0 +1,9 @@
+:global(html):has(.shell),
+:global(body):has(.shell) {
+  background: #090f16;
+}
+
+.shell {
+  min-height: 100dvh;
+  background: #090f16;
+}
