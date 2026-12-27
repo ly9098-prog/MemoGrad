@@ -52,6 +52,7 @@ vi.mock("@tanstack/react-query", () => ({
     return { mutate: vi.fn(), reset: vi.fn(), isPending: false };
   },
 }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "admin.example.com" }) }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: h.replace }),
   useSearchParams: () => new URLSearchParams({ next: h.next }),
@@ -109,8 +110,9 @@ beforeEach(() => {
 });
 
 describe("login and shell ownership", () => {
-  it("sends both identities through the same root entry", () => {
-    expect(() => Home()).toThrow("redirect");
+  it("keeps the admin root pointed at the dashboard", async () => {
+    vi.stubEnv("ADMIN_WEB_HOST", "admin.example.com");
+    await expect(Home({ searchParams: Promise.resolve({}) })).rejects.toThrow("redirect");
     expect(h.redirect).toHaveBeenCalledWith("/dashboard");
   });
 
