@@ -91,11 +91,19 @@ backend/exports/
 # 根级锚定(/)：避免匹配 deploy/scripts 等被跟踪的子目录
 /artifacts/
 /docs/*
-!/docs/deployments/
-/docs/deployments/*
-!/docs/deployments/K3S_SINGLE_NODE_MIGRATION.md
-!/docs/deployments/K3S_GITHUB_ACTIONS.md
-/scripts/
+!/docs/**/
+/docs/**/*
+!/docs/**/
+!/docs/**/*.md
+!/docs/_meta/catalog.json
+!/docs/_meta/search-index.json
+
+# Track documentation tooling only; other root scripts stay local.
+/scripts/*
+!/scripts/docs/
+/scripts/docs/*
+!/scripts/docs/README.md
+!/scripts/docs/kb.py
 /reports/
 /tools/
 /utils/

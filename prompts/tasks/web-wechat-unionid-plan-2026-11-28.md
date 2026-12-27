@@ -100,7 +100,7 @@
 - 身份设计：`wechat` 保存小程序 AppID/openid，`wechat_web` 保存网站 AppID/openid；独立 UnionID 归属表以开放平台账号 namespace 隔离。两个微信通道合并显示为一种登录方式，解绑时一并移除，避免残留映射重新关联。
 - 独立审查：已尝试调用 reviewer，但平台自动安全审核以“可能涉及网络安全风险”拒绝执行；未得到独立模型结论，改以接口/数据库回归验证收敛。
 - 迁移核对纠正：当前分支已有 `v28_practice_answer_timing`，新增迁移改为 `v29_wechat_union_binding` 并依赖该 head。首次扩大回归发现新增迁移误接 v27 导致多 head，已修正依赖；不修改原有 v28 迁移。
-- 工作区隔离：执行期间共享检出被外部操作切回 `main` 并清理任务分支。已以当前 main 为基点创建独立 worktree `/home/lmh/.codex/worktrees/web-wechat-unionid/postgraduate-ai`，重新建立本任务分支；逐文件 SHA256 确认迁移一致，再只移除原检出中的本任务补丁和新文件。原检出保留用户的 `current_task.md`、同步脚本和内存脚本改动。
+- 工作区隔离：执行期间共享检出被外部操作切回 `main` 并清理任务分支。已以当前 main 为基点创建独立 worktree `<workspace>`，重新建立本任务分支；逐文件 SHA256 确认迁移一致，再只移除原检出中的本任务补丁和新文件。原检出保留用户的 `current_task.md`、同步脚本和内存脚本改动。
 - 已完成：身份基础、Web OAuth、UI、迁移、CI 固定测试清单、认证/前端/项目规则文档同步。未添加运行时依赖；未改小程序页面或登录入口。
 - 后端分批验收去重共 155 项通过：扩大回归 152 项，包括身份、OAuth、账号注销、管理端用户分类、历史迁移、微信旧绑定接口不可用、Sentry 脱敏及依赖方向；独立 worktree 内身份/微信/监控 48 项复验通过；增加 2 个非法 state（含 Unicode）用例后的微信路由 20 项通过；最终职责收敛后身份与路由 35 项复验通过。新增提交前撤销会话时回滚绑定的回归亦通过。
 - 迁移：`v29_wechat_union_binding` 为唯一 head；临时 SQLite 从既有 v28 升级、降级回 v28、再次升级通过，既有用户和身份行保持。历史 v24 全量迁移回归通过。
@@ -110,7 +110,7 @@
 - 仓库 `/docs/` 默认忽略，相关正文和浏览器证据为本地交付；按用户要求新建的本任务文档已单独加入 Git intent-to-add，供分支差异审阅。未提交、推送或部署。
 - 环境限制：未运行真实 PostgreSQL/Redis 组合验收；缓存测试使用进程内隔离模式，微信 HTTP 交换使用模拟响应，不能替代生产平台联调。
 - 真实平台验收待完成：开放平台资质与应用关联、网站回调、真实微信扫码/登录、跨端账号及真机验收。
-- 已完成提交和生产部署：提交 `af0039c5`，生产 `v29_wechat_union_binding` 已迁移，`WECHAT_WEB_ENABLED=false`，能力接口返回关闭。八个容器 `restart=0`，公网 API health、Admin 资料页和用户资料/安全页均 200。PostgreSQL 备份 SHA-256 `90fd87ad...a761`、Redis 备份 SHA-256 `8813a39f...124f`；回滚标签 `deploy-{app,worker,scheduler,admin,web}:before-wechat-personal-af0039c5-20261128`。按用户要求未清理 Docker 构建缓存。生产证据 `/data/backups/wechat-personal-af0039c5-20261128/`。
+- 已完成提交和生产部署：提交 `af0039c5`，生产 `v29_wechat_union_binding` 已迁移，`WECHAT_WEB_ENABLED=false`，能力接口返回关闭。八个容器 `restart=0`，公网 API health、Admin 资料页和用户资料/安全页均 200。PostgreSQL 备份 SHA-256 `90fd87ad...a761`、Redis 备份 SHA-256 `8813a39f...124f`；回滚标签 `deploy-{app,worker,scheduler,admin,web}:before-wechat-personal-af0039c5-20261128`。按用户要求未清理 Docker 构建缓存。生产证据 `<backup-dir>/wechat-personal-af0039c5-20261128/`。
 
 ## 新版双端确认实施记录
 
@@ -124,7 +124,7 @@
 - 独立开关 `ADMIN_MINI_BINDING_ENABLED` 和 `ADMIN_MINI_BINDING_CLIENT_READY` 默认均为 false，已接入配置、环境示例与生产 Compose 模板；未改生产配置。`WECHAT_WEB_ENABLED=false` 不影响新流程独立启用。小程序正式版发布验收前不得启用这两个开关。
 - 小程序码实际能力尚未核验，本轮明确返回 `qr_code=null`，交付手动短码路径；不宣称扫码或小程序正式版已可用。真实微信/开发者工具、正式版页面路径、个人主体码 API 和真实 PostgreSQL/Redis 组合仍待外部验收。
 - 已在线复核微信官方小程序登录正文：`wx.login` 的 code 通过 `auth.code2Session` 取得 OpenID；绑定开放平台时才涉及 UnionID；code 仅可使用一次，session_key 不应下发。依据：https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/login.html 。
-- 正式项目规则和认证说明已同步，新文档 `docs/auth/ADMIN_MINI_BINDING_2026-11-28.md` 记录接口、事务边界、分阶段发布、备份及回退顺序。旧网站方案说明保留为历史。新正式文档及原先忽略的认证说明已以 intent-to-add 纳入 Git 差异供审阅，尚未提交。
+- 正式项目规则和认证说明已同步，新文档 `docs/auth/admin-mini-binding_2026-11-28.md` 记录接口、事务边界、分阶段发布、备份及回退顺序。旧网站方案说明保留为历史。新正式文档及原先忽略的认证说明已以 intent-to-add 纳入 Git 差异供审阅，尚未提交。
 - 本轮验证使用项目锁定 FastAPI/Starlette 的隔离 Python 环境 `/tmp/admin-binding-verify`；系统默认框架版本不同，未用其差异替代项目结果。知识图谱仍指向较早的主检出 generation `2026-11-23T07:55:22Z`，新文件/变化范围均读取当前 worktree 源码，不据旧图谱作完整性结论。
 - 浏览器：生产构建 + 模拟 API，1280px/320px 覆盖等待、已确认、关闭能力和错误恢复；16 项检查通过，无 pageerror，验证 Tab 高度保持、请求状态保留、隐藏暂停轮询、一对一目标核对、冲突重试、取消与解绑。截图、fixture 和结构化结果在 `docs/auth/evidence/admin-mini-binding-2026-11-28/`。该证据不代表真实微信联调。
 - 另补一项浏览器功能回归：延迟旧轮询响应后快速隐藏/恢复页面，旧 AbortController 不能覆盖新响应或留下重复重试定时器；观察窗口内请求次数为预期 3 次，未显示旧取消错误。fixture 与结果为同目录 `verify-poll-abort.cjs`、`poll-abort-results.json`。此后生产构建及两个修改组件的 ESLint 复验通过，临时服务已关闭。
@@ -144,7 +144,7 @@
 
 - 已按用户要求提交实现及修复为 `21e78da8`。生产原运行 `31391b83`、数据库 v29。PostgreSQL/Redis 已备份，PostgreSQL 备份完整恢复到隔离库通过；回退镜像标签已保存。
 - 本次 18 个运行/迁移/Compose 文件已同步，两个新开关确认保持 false。后端镜像构建完成；前端编译通过、进入 TypeScript 后 SSH 中断。此后目标 SSH 握手及公网 HTTPS 均超时，通用外网正常，疑似资源压力但未取得主机证据确认。
-- 生产迁移和业务容器替换尚未执行，部署未完成，不能宣称线上已更新。需要云控制台恢复主机访问后继续；详细备份摘要、剩余步骤及本地状态证据见 `docs/auth/ADMIN_MINI_BINDING_2026-11-28.md`。生产证据目录 `/data/backups/admin-mini-21e78da8-20261128/`，独立恢复库 `adminmini_restore_21e78da8` 保留待迁移演练。未清理构建缓存，未发布小程序或启用新功能。
+- 生产迁移和业务容器替换尚未执行，部署未完成，不能宣称线上已更新。需要云控制台恢复主机访问后继续；详细备份摘要、剩余步骤及本地状态证据见 `docs/auth/admin-mini-binding_2026-11-28.md`。生产证据目录 `<backup-dir>/admin-mini-21e78da8-20261128/`，独立恢复库 `adminmini_restore_21e78da8` 保留待迁移演练。未清理构建缓存，未发布小程序或启用新功能。
 
 ### SSH 恢复后的发布完成记录（2026-11-28 16:06，Asia/Shanghai）
 
@@ -152,7 +152,7 @@
 - PostgreSQL 备份恢复库完成 v29 → v30 → v29 → v30，87 张既有表行数与数据摘要不变。显式生产升级至唯一 head `v30_admin_mini_binding`，原 13 个用户、13 个身份和 1 个正式绑定内容摘要保持；请求表 0 行，约束及索引正常。
 - 五个应用服务已从新镜像替换，八个业务容器 restart=0、运行正常；app/PostgreSQL/Redis healthy。Nginx 语法及重载通过，关键启动日志无异常。生产 `.env`、部署脚本及 Nginx 模板摘要保持，现有 `GUNICORN_WORKERS=1` 保持。
 - 公网 API health、Admin 资料/登录页及用户资料/安全/登录页通过。两站各 172 个旧静态文件均 200 且内容摘要一致，新页面引用的 27/26 个静态资源均 200。真实运行服务 live/ready、Admin 绑定状态、关闭时 503、Mini 401 身份域隔离及普通用户网站微信关闭行为通过，未写入绑定请求。
-- 验收后生产 revision 已更新为 `21e78da8`，回退镜像、脚本及备份完整保留。正式验收细节见 `docs/auth/ADMIN_MINI_BINDING_2026-11-28.md`，本地结构化证据见 `docs/auth/evidence/admin-mini-release-2026-11-28/`。
+- 验收后生产 revision 已更新为 `21e78da8`，回退镜像、脚本及备份完整保留。正式验收细节见 `docs/auth/admin-mini-binding_2026-11-28.md`，本地结构化证据见 `docs/auth/evidence/admin-mini-release-2026-11-28/`。
 - Web/后端发布完成，小程序正式版仍未发布验收，两项新开关继续 false，入口显示暂未开放。真实微信双端闭环、真机和真实 PostgreSQL 并发业务验收仍待完成；本轮迁移与就绪验收不替代这些验收。未清理构建缓存。
 
 ### 生产验收入口开放（2026-11-28 16:12，Asia/Shanghai）
@@ -181,12 +181,12 @@
 
 ### 试用修复交付记录（2026-11-28 21:10，Asia/Shanghai）
 
-- 修复提交 `0fec3fcd` 已部署 Web/后端，Windows `D:\workspace\postgraduate-ai\miniprogram` 的五个运行文件已同步并逐一校验 SHA256；开发者工具重新编译或新的预览/体验版可连接生产 API 验收，未代发布小程序正式版。
+- 修复提交 `0fec3fcd` 已部署 Web/后端，Windows `<workspace>/miniprogram` 的五个运行文件已同步并逐一校验 SHA256；开发者工具重新编译或新的预览/体验版可连接生产 API 验收，未代发布小程序正式版。
 - 仅同步十个后端/Web 文件；五个应用服务已替换，八个业务容器运行正常且 restart=0，app/数据库/Redis healthy，Nginx 检查重载通过。真实服务滑块挑战、状态接口、无效票据及只读凭证拒绝行为通过；未用验证脚本创建绑定请求或写入关联。
 - 生产同期有独立学习分析发布 `7a79807e` 及 v31 迁移。本轮最终核验发现与旧 v30 预期不符后停止写标记，再验证另一发布三个后端容器共 24 个文件摘要、两站额外路由均保留。最终 schema 为 `v31_audit_learning_analytics`，本轮无迁移；全局 `.deploy-revision` 保留 `7a79807e`，本轮 `0fec3fcd` 的精确镜像及文件匹配证据单独记录，不能将生产当作只包含本分支。
 - 两站 BUILD_ID `_Km913j1AHZ1RH7wYbzMa`；各 172 个旧静态资源公网 200 且摘要一致，新页面引用的 27/26 个资源均 200。后端六个运行文件与本次提交一致。
 - 生产两个绑定开关保持 true，`.env`、Compose、部署脚本及 Nginx 配置与本轮发布前一致，`GUNICORN_WORKERS=1`。未清理构建缓存，未删除卷或备份。新备份仅验证 dump 目录可读，本轮不声称再次完成全量恢复。
-- 完整备份与证据在 `/data/backups/admin-mini-ux-0fec3fcd-20261128/`；回退脚本语法检查通过，并增加独立发布标记变更时拒绝还原的守卫，避免整组旧镜像覆盖另一项发布。未执行回退。
+- 完整备份与证据在 `<backup-dir>/admin-mini-ux-0fec3fcd-20261128/`；回退脚本语法检查通过，并增加独立发布标记变更时拒绝还原的守卫，避免整组旧镜像覆盖另一项发布。未执行回退。
 - 本地交付证据在 `docs/auth/evidence/admin-mini-ux-2026-11-28/`，详见最终验收 JSON、运行接口日志、公网静态结果及 Windows 同步记录；临时浏览器和验证服务已关闭。真实微信双端确认、自动更新角色和重新登录回首页仍由用户使用新版开发/体验版复测，不用 fixture 或布局截图替代该验收。
 
 ### 首页资料弹层与六格直接关联重构计划（2026-11-28）
@@ -206,7 +206,7 @@
 本轮实现验收：新6位请求通过一次小程序明确确认直接bound；旧请求兼容双端确认。后端绑定专项55项、滑块/路由/Sentry/依赖方向54项分批通过；最初完整路由收集使用生产模式使openapi接口404，APP_ENV=test后4项通过，未开放生产文档。小程序相关173项及共享抽屉表面契约6项通过；额外的学习报告抽屉断言在未修改的基线文件上复现失败（期待“选择学科”抽屉，实际0），记录为既有问题，不修改无关页面。Web 209文件/2393项、typecheck、相关ESLint及webpack build通过；Python Ruff/格式、300/50预算、首页800行预算、diff check通过。设计detector=[]；独立视觉reviewer结论ship，仅覆盖DOM适配视觉；documenter确认局部表面沿用既有产品，无需全局DESIGN文件。Windows18个运行文件/图标已定点同步并逐一校验SHA256，无独立修改冲突、无删除。原生微信昵称推荐、键盘与真实微信授权仍需开发/体验版验收。
 
 
-新版发布完成（2026-11-28 22:04，Asia/Shanghai）：实现提交5ccae6fd，5个后端/Web文件定点发布，三个后端容器中4个文件摘要一致；两站BUILD_ID为UyIck04PKsvXP1QZS4JQD，48条路由及已有学习分析24个后端文件摘要保留。八个业务容器正常、restart=0、无OOM，app/PG/Redis healthy，Nginx检查重载通过；认证滑块/Web状态/Mini真实授权状态200，拒绝无效票据与凭证行为通过。两站各368个旧静态文件全部200且摘要一致，新页面资源27/26个全部200。保持v31，无迁移、不覆盖7a79807e全局标记，实际运行内容单独记于本轮final-verification.json。生产配置保持，绑定开关true，Gunicorn1；未清理构建缓存、删除卷或代发布小程序正式版。最新备份与回退脚本在/data/backups/mini-profile-direct-5ccae6fd-20261128/；回退前检查镜像/源文件摘要防覆盖后续发布，未执行。Windows18文件已同步；用新编译客户端和新生成6位码验收，小程序确认后直接完成、Web自动更新，旧请求仍按旧契约兼容。真实微信闭环未用模拟结果替代。
+新版发布完成（2026-11-28 22:04，Asia/Shanghai）：实现提交5ccae6fd，5个后端/Web文件定点发布，三个后端容器中4个文件摘要一致；两站BUILD_ID为UyIck04PKsvXP1QZS4JQD，48条路由及已有学习分析24个后端文件摘要保留。八个业务容器正常、restart=0、无OOM，app/PG/Redis healthy，Nginx检查重载通过；认证滑块/Web状态/Mini真实授权状态200，拒绝无效票据与凭证行为通过。两站各368个旧静态文件全部200且摘要一致，新页面资源27/26个全部200。保持v31，无迁移、不覆盖7a79807e全局标记，实际运行内容单独记于本轮final-verification.json。生产配置保持，绑定开关true，Gunicorn1；未清理构建缓存、删除卷或代发布小程序正式版。最新备份与回退脚本在<backup-dir>/mini-profile-direct-5ccae6fd-20261128/；回退前检查镜像/源文件摘要防覆盖后续发布，未执行。Windows18文件已同步；用新编译客户端和新生成6位码验收，小程序确认后直接完成、Web自动更新，旧请求仍按旧契约兼容。真实微信闭环未用模拟结果替代。
 
 
 ### 关联页方案 1C 局部重构计划（2026-11-28）
@@ -236,7 +236,7 @@
 
 1645个生产源码/受保护配置摘要核对通过：只有计划10文件变化；独立学习分析运行24文件按本轮4b525475基线及旧镜像核验一致。旧7a79807e验收清单的摘要已被后续4b525475修改，最初旧摘要断言失败后改为正确部署前基线核验，未覆盖学习分析文件。数据库保持v31，无迁移，全局.deploy-revision保持4b525475；恢复绑定内容的精确SHA256写入生产.binding-release-manifest.json和本轮证据，后续发布应将此清单纳入完整性核对，避免旧工作区覆盖已上线绑定功能。
 
-保留构建缓存、数据库/Redis与源码/镜像备份，未删除卷。23MiB dump目录可读，本轮不声称再次完整恢复；回退脚本语法通过并有版本/镜像/文件守卫，未执行。备份/data/backups/binding-route-profile-repair-20261128/。静态合并初次使用隔离buildx读取本地镜像失败，改用default构建器成功；编译仍复用受限pa-rounded-bounded和缓存，无清理。原生弹层修复提交361f4037，Windows两个文件摘要一致；正式小程序未代发布，真实微信原生编译、键盘和绑定闭环仍需用户在新编译版本验收。
+保留构建缓存、数据库/Redis与源码/镜像备份，未删除卷。23MiB dump目录可读，本轮不声称再次完整恢复；回退脚本语法通过并有版本/镜像/文件守卫，未执行。备份<backup-dir>/binding-route-profile-repair-20261128/。静态合并初次使用隔离buildx读取本地镜像失败，改用default构建器成功；编译仍复用受限pa-rounded-bounded和缓存，无清理。原生弹层修复提交361f4037，Windows两个文件摘要一致；正式小程序未代发布，真实微信原生编译、键盘和绑定闭环仍需用户在新编译版本验收。
 
 
 ### 绑定滑块遮罩与失效会话恢复修复计划（2026-11-28）
@@ -251,6 +251,6 @@
 
 本轮生产发布验收完成（2026-11-29，Asia/Shanghai）：代码31591f5c，仅两个Web文件定点同步，admin/web两容器已更新，app/worker/scheduler/nginx/PG/Redis镜像及容器ID不变；八个业务容器正常且restart0，API/PG/Redis healthy。两站BUILD_ID D6ATtpCJk9H43AmusYrYl，48条既有路由保留；各368个旧静态资源公网200且SHA256一致，新引用26/26个资源全200，5个资料/登录/安全页面200。当前登录凭据下current200/no-store、管理状态/滑块200、无效票据400、旧密码体422、无效只读凭证404；未写绑定关系/请求。
 
-1646条部署前源码/受保护配置摘要核对，仅计划两个Web文件变化；此前恢复的绑定后端与独立学习分析保持。数据库v31、全局.deploy-revision=4b525475均保持，无迁移；.binding-release-manifest保留原后端与发布历史并扩展31591f5c的最新Web摘要，避免后续比对过时清单。构建缓存保留，未删除卷、未重启后端，不需新增数据库备份；Web源码/旧镜像/静态与清单备份在/data/backups/binding-dialog-session-20261129/。回退脚本有版本/文件/镜像/绑定清单守卫，语法通过，未执行。
+1646条部署前源码/受保护配置摘要核对，仅计划两个Web文件变化；此前恢复的绑定后端与独立学习分析保持。数据库v31、全局.deploy-revision=4b525475均保持，无迁移；.binding-release-manifest保留原后端与发布历史并扩展31591f5c的最新Web摘要，避免后续比对过时清单。构建缓存保留，未删除卷、未重启后端，不需新增数据库备份；Web源码/旧镜像/静态与清单备份在<backup-dir>/binding-dialog-session-20261129/。回退脚本有版本/文件/镜像/绑定清单守卫，语法通过，未执行。
 
 验收脚本初次把未替换后端容器自启动以来的历史异常纳入本次前端发布，随后更正为前端切换时间以来核对，发布后五个应用服务未见关键异常；未据历史错误修改或覆盖其他业务。静态合并使用default构建器读取本地新镜像，编译使用受限pa-rounded-bounded和缓存，未清理。临时本地浏览器/Next服务已关闭，Windows四运行文件摘要最终一致，真实微信键盘/登录与实际绑定闭环仍待用户新版客户端复测，未代发布小程序正式版。

@@ -2,9 +2,9 @@
 
 适用于现有 4 核 / 约 4 GB 主机的部署与迁移工具。2026-12-27 生产已切换为 K3s v1.37.4+k3s1，单 server / SQLite，八个业务 Deployment 各一个实例。
 
-正式操作步骤、维护窗口与回退条件见[迁移运行手册](../../docs/deployments/K3S_SINGLE_NODE_MIGRATION.md)。
+正式操作步骤、维护窗口与回退条件见[迁移运行手册](../../docs/operations/k3s-single-node-migration.md)。
 
-后续镜像发布见 [GitHub Actions 发布说明](../../docs/deployments/K3S_GITHUB_ACTIONS.md)，包括首次配置与失败处理。
+后续镜像发布见 [GitHub Actions 发布说明](../../docs/operations/k3s-github-actions.md)，包括首次配置与失败处理。
 
 - `render.py`：从生产 Compose 的已解析 JSON 生成 Kubernetes JSON 清单，无第三方 Python 依赖；保留角色配置与现有 Nginx 模板。
 - `package_release.py`：在 CI runner 打包固定 digest 的 OCI 镜像，生成带归档 SHA-256 的私密请求。
@@ -26,13 +26,13 @@
 
 ## 生产目录与同步边界
 
-`/opt/22408-ai` 只保留最小运行时布局：
+`<deploy-root>` 只保留最小运行时布局：
 
 - `deploy/`：K3s 工具、受保护的 `.generated/` 发布/回退记录、回退 Compose 与 Nginx 模板。
 - `backend/.env`：服务器侧生产配置。
 - `cert/`、`certbot/`：Nginx 挂载的 TLS 证书与 ACME webroot。
 - `scripts/postgres_backup.py`：旧回退备份镜像的依赖脚本。
 - `logs/`、`.docker/`：旧 `postgres-backup.service` 的日志与配置目录。
-- 每日备份输出在 `/var/backups/memograd-k3s`，不在仓库同步范围内。
+- 每日备份输出在 `<backup-dir>`，不在仓库同步范围内。
 
-GitHub `Deploy` 工作流只将 `request.json`、`backend.oci.tar`、`frontend.oci.tar`、`release.py` 上传到 `deploy/k3s/.generated/actions-<run_id>-<attempt>/`。上传前会强制校验发布包只包含这四个文件，出现额外文件时直接失败。禁止将仓库根目录 `rsync` 到 `/opt/22408-ai`，禁止对服务器目录使用整树 `--delete`。`.deployignore` 是人工同步工具时的 rsync 白名单过滤器，只允许 `deploy/` 与 `scripts/postgres_backup.py`，不是发布入口；一次性更新运维工具时只上传明确审查的单个文件（如 `deploy/k3s/*`、`deploy/nginx/nginx.conf.template`），不要覆盖服务器侧 `.env`、证书、`.generated/` 或备份。
+GitHub `Deploy` 工作流只将 `request.json`、`backend.oci.tar`、`frontend.oci.tar`、`release.py` 上传到 `deploy/k3s/.generated/actions-<run_id>-<attempt>/`。上传前会强制校验发布包只包含这四个文件，出现额外文件时直接失败。禁止将仓库根目录 `rsync` 到 `<deploy-root>`，禁止对服务器目录使用整树 `--delete`。`.deployignore` 是人工同步工具时的 rsync 白名单过滤器，只允许 `deploy/` 与 `scripts/postgres_backup.py`，不是发布入口；一次性更新运维工具时只上传明确审查的单个文件（如 `deploy/k3s/*`、`deploy/nginx/nginx.conf.template`），不要覆盖服务器侧 `.env`、证书、`.generated/` 或备份。

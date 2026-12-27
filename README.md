@@ -560,7 +560,7 @@ node tests/render_regression/run.js
 
 ### 服务与配置
 
-2026-12-27 生产已迁移到单节点 K3s（单 server / SQLite，内置 containerd）。运维入口见 [`deploy/k3s/`](deploy/k3s/README.md)，迁移与验收记录见[运行手册](docs/deployments/K3S_SINGLE_NODE_MIGRATION.md)。原 Compose 容器和数据卷保留作回退资料，旧部署脚本已通过 ACTIVE 标记拦截。服务包括：
+2026-12-27 生产已迁移到单节点 K3s（单 server / SQLite，内置 containerd）。运维入口见 [`deploy/k3s/`](deploy/k3s/README.md)，迁移与验收记录见[运行手册](docs/operations/k3s-single-node-migration.md)。原 Compose 容器和数据卷保留作回退资料，旧部署脚本已通过 ACTIVE 标记拦截。服务包括：
 
 | 服务 | 说明 |
 | --- | --- |
@@ -578,7 +578,7 @@ node tests/render_regression/run.js
 
 ### 部署流程
 
-Actions → Deploy 支持在 main 上按 release tag 发布 K3s 镜像；首次 Secrets/Variables 配置和失败处理见 [GitHub Actions 发布说明](docs/deployments/K3S_GITHUB_ACTIONS.md)。本地工作流改动需推送后才会在 GitHub 生效。
+Actions → Deploy 支持在 main 上按 release tag 发布 K3s 镜像；首次 Secrets/Variables 配置和失败处理见 [GitHub Actions 发布说明](docs/operations/k3s-github-actions.md)。本地工作流改动需推送后才会在 GitHub 生效。
 
 在生产服务器执行：
 
@@ -589,14 +589,14 @@ sudo systemctl start memograd-backup.service
 sudo systemctl list-timers memograd-backup.timer certbot-renew.timer
 ```
 
-后续发布由 CI 构建固定 digest 镜像，并生成受保护的私密发布包。`Deploy` 工作流只把 `request.json`、`backend.oci.tar`、`frontend.oci.tar`、`release.py` 四个文件上传到 `/opt/22408-ai/deploy/k3s/.generated/actions-<run_id>-<attempt>/`，再由主机侧 `release.py` 暂停维护定时器、停止入口与写入者、备份、导入镜像、按 Recreate 发布并检查就绪。它不会同步仓库根目录，也不会复制源码树。
+后续发布由 CI 构建固定 digest 镜像，并生成受保护的私密发布包。`Deploy` 工作流只把 `request.json`、`backend.oci.tar`、`frontend.oci.tar`、`release.py` 四个文件上传到 `<deploy-root>/deploy/k3s/.generated/actions-<run_id>-<attempt>/`，再由主机侧 `release.py` 暂停维护定时器、停止入口与写入者、备份、导入镜像、按 Recreate 发布并检查就绪。它不会同步仓库根目录，也不会复制源码树。
 
-只有经过审核的配置或 Schema 变更才重新生成 release 并显式执行迁移 Job；普通业务镜像更新不执行数据库迁移，也不要把初始零副本清单直接全量应用到正在运行的实例。旧 Compose 容器、镜像和数据卷仅作为回退资料保留，旧 `deploy/scripts/deploy.sh` 会被 `deploy/k3s/.generated/ACTIVE` 标记拒绝。回退前须先停止新写入并按[迁移运行手册](docs/deployments/K3S_SINGLE_NODE_MIGRATION.md)核对数据一致性。
+只有经过审核的配置或 Schema 变更才重新生成 release 并显式执行迁移 Job；普通业务镜像更新不执行数据库迁移，也不要把初始零副本清单直接全量应用到正在运行的实例。旧 Compose 容器、镜像和数据卷仅作为回退资料保留，旧 `deploy/scripts/deploy.sh` 会被 `deploy/k3s/.generated/ACTIVE` 标记拒绝。回退前须先停止新写入并按[迁移运行手册](docs/operations/k3s-single-node-migration.md)核对数据一致性。
 
-**生产目录同步边界。** `/opt/22408-ai` 只保留最小运行时布局：
+**生产目录同步边界。** `<deploy-root>` 只保留最小运行时布局：
 
 ```text
-/opt/22408-ai/
+<deploy-root>/
 ├── backend/.env                 # 服务器侧维护
 ├── cert/                        # 服务器侧 TLS 证书
 ├── certbot/                     # ACME webroot
@@ -606,7 +606,7 @@ sudo systemctl list-timers memograd-backup.timer certbot-renew.timer
 └── .docker/                     # 旧备份服务配置目录
 ```
 
-禁止执行 `rsync -az ./ server:/opt/22408-ai/`，也不要对 `/opt/22408-ai` 使用带 `--delete` 的整目录同步；不要上传 `backend/`、`admin-frontend/`、`miniprogram/`、`sql/`、`static/`、`assets/`、`docs/`、`tests/`、`tasks/`、`tools/`、`utils/`、本地缓存、`.codebase-memory`、`.admin-runtime-*` 或旧备份。`.deployignore` 是人工同步运维文件时的 rsync 白名单过滤器，仅允许 `deploy/` 与 `scripts/postgres_backup.py`；服务器侧 `.env`、证书、`deploy/k3s/.generated/` 与 `/var/backups/memograd-k3s` 不得被同步覆盖。
+禁止执行 `rsync -az ./ <production-host>:<deploy-root>/`，也不要对 `<deploy-root>` 使用带 `--delete` 的整目录同步；不要上传 `backend/`、`admin-frontend/`、`miniprogram/`、`sql/`、`static/`、`assets/`、`docs/`、`tests/`、`tasks/`、`tools/`、`utils/`、本地缓存、`.codebase-memory`、`.admin-runtime-*` 或旧备份。`.deployignore` 是人工同步运维文件时的 rsync 白名单过滤器，仅允许 `deploy/` 与 `scripts/postgres_backup.py`；服务器侧 `.env`、证书、`deploy/k3s/.generated/` 与 `<backup-dir>` 不得被同步覆盖。
 
 ### 安全边界
 
@@ -654,8 +654,8 @@ MemoGrad 正从完整的学习闭环，继续演进为更稳定、更易自部�
 | 文档 | 内容 |
 | --- | --- |
 | [`docs/project/PROJECT_RULES.md`](docs/project/PROJECT_RULES.md) | 长期项目规则与范围边界 |
-| [`docs/auth/MULTI_IDENTITY_AUTH.md`](docs/auth/MULTI_IDENTITY_AUTH.md) | 多身份、Web 会话与账号关联 |
-| [`docs/auth/USER_MINI_BINDING_2026-11-29.md`](docs/auth/USER_MINI_BINDING_2026-11-29.md) | 用户 Web 与小程序账号统一 |
+| [`docs/auth/multi-identity-auth.md`](docs/auth/multi-identity-auth.md) | 多身份、Web 会话与账号关联 |
+| [`docs/auth/user-mini-binding_2026-11-29.md`](docs/auth/user-mini-binding_2026-11-29.md) | 用户 Web 与小程序账号统一 |
 | [`sql/README.md`](sql/README.md) | PostgreSQL 数据文件、恢复顺序与限制 |
 | [`SECURITY.md`](SECURITY.md) | 安全报告流程 |
 

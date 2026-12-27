@@ -28,4 +28,4 @@
 - [x] 5f77a921 已部署，审计/学情与前端保持，构建缓存未清理。
 - [x] 生产实际补齐 10 行，剩余空昵称 0；备份及逐行复核完成。
 
-交付与证据：docs/auth/APP_USERS_NICKNAMES_2026-11-29.md。
+交付与证据：docs/auth/app-users-nicknames_2026-11-29.md。

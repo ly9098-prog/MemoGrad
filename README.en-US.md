@@ -560,7 +560,7 @@ After changing pages or rendering logic, also compile in WeChat DevTools and val
 
 ### Services and configuration
 
-Production migrated on 2026-12-27 to single-node K3s (one server / SQLite with embedded containerd). See [`deploy/k3s/`](deploy/k3s/README.md) and the [migration runbook](docs/deployments/K3S_SINGLE_NODE_MIGRATION.md). The previous Compose containers and volumes remain as rollback material, and the legacy deploy entrypoint is blocked by the `deploy/k3s/.generated/ACTIVE` marker. Production services are:
+Production migrated on 2026-12-27 to single-node K3s (one server / SQLite with embedded containerd). See [`deploy/k3s/`](deploy/k3s/README.md) and the [migration runbook](docs/operations/k3s-single-node-migration.md). The previous Compose containers and volumes remain as rollback material, and the legacy deploy entrypoint is blocked by the `deploy/k3s/.generated/ACTIVE` marker. Production services are:
 
 | Service | Responsibility |
 | --- | --- |
@@ -586,14 +586,14 @@ sudo bash deploy/k3s/ops.sh health https://api.xzshub.top
 sudo systemctl list-timers memograd-backup.timer certbot-renew.timer
 ```
 
-Releases are built in CI as immutable digest images. The `Deploy` workflow uploads only `request.json`, `backend.oci.tar`, `frontend.oci.tar`, and `release.py` to `/opt/22408-ai/deploy/k3s/.generated/actions-<run_id>-<attempt>/`. On the host, `release.py` pauses maintenance timers, stops the edge and writers, creates a backup, imports the images, rolls out the candidate with Recreate, verifies readiness, and restores the edge. It never rsyncs the repository root or copies source trees.
+Releases are built in CI as immutable digest images. The `Deploy` workflow uploads only `request.json`, `backend.oci.tar`, `frontend.oci.tar`, and `release.py` to `<deploy-root>/deploy/k3s/.generated/actions-<run_id>-<attempt>/`. On the host, `release.py` pauses maintenance timers, stops the edge and writers, creates a backup, imports the images, rolls out the candidate with Recreate, verifies readiness, and restores the edge. It never rsyncs the repository root or copies source trees.
 
-Only reviewed configuration or Schema changes require a new rendered release and an explicit migration Job. Normal image releases do not run database migrations. Do not apply the initial zero-replica bundle to a live namespace without review. The legacy Compose deploy script is blocked by `deploy/k3s/.generated/ACTIVE`; Compose containers, images, and volumes remain rollback material only. Before any rollback, stop new writers and verify data consistency according to the [migration runbook](docs/deployments/K3S_SINGLE_NODE_MIGRATION.md).
+Only reviewed configuration or Schema changes require a new rendered release and an explicit migration Job. Normal image releases do not run database migrations. Do not apply the initial zero-replica bundle to a live namespace without review. The legacy Compose deploy script is blocked by `deploy/k3s/.generated/ACTIVE`; Compose containers, images, and volumes remain rollback material only. Before any rollback, stop new writers and verify data consistency according to the [migration runbook](docs/operations/k3s-single-node-migration.md).
 
-**Production directory sync boundary.** Keep `/opt/22408-ai` limited to the runtime layout:
+**Production directory sync boundary.** Keep `<deploy-root>` limited to the runtime layout:
 
 ```text
-/opt/22408-ai/
+<deploy-root>/
 ├── backend/.env                 # server-managed
 ├── cert/                        # server-managed TLS files
 ├── certbot/                     # ACME webroot
@@ -603,7 +603,7 @@ Only reviewed configuration or Schema changes require a new rendered release and
 └── .docker/                     # legacy backup service config directory
 ```
 
-Never run `rsync -az ./ server:/opt/22408-ai/` or a root sync with `--delete`. Do not copy `backend/`, `admin-frontend/`, `miniprogram/`, `sql/`, `static/`, `assets/`, `docs/`, `tests/`, `tasks/`, `tools/`, `utils/`, local caches, `.codebase-memory`, `.admin-runtime-*`, or old backups to the host. `.deployignore` is an rsync allowlist for reviewed manual tooling syncs; only `deploy/` and `scripts/postgres_backup.py` may pass. Server-managed `.env` files, certificates, `deploy/k3s/.generated/`, and `/var/backups/memograd-k3s` must not be overwritten by a sync.
+Never run `rsync -az ./ <production-host>:<deploy-root>/` or a root sync with `--delete`. Do not copy `backend/`, `admin-frontend/`, `miniprogram/`, `sql/`, `static/`, `assets/`, `docs/`, `tests/`, `tasks/`, `tools/`, `utils/`, local caches, `.codebase-memory`, `.admin-runtime-*`, or old backups to the host. `.deployignore` is an rsync allowlist for reviewed manual tooling syncs; only `deploy/` and `scripts/postgres_backup.py` may pass. Server-managed `.env` files, certificates, `deploy/k3s/.generated/`, and `<backup-dir>` must not be overwritten by a sync.
 
 ### Security boundaries
 
@@ -651,8 +651,8 @@ If MemoGrad helps your CS 408 study or self-hosting work, consider giving the pr
 | Document | Purpose |
 | --- | --- |
 | [`docs/project/PROJECT_RULES.md`](docs/project/PROJECT_RULES.md) | Long-term project rules and scope boundaries |
-| [`docs/auth/MULTI_IDENTITY_AUTH.md`](docs/auth/MULTI_IDENTITY_AUTH.md) | Multiple identities, Web sessions, and account linking |
-| [`docs/auth/USER_MINI_BINDING_2026-11-29.md`](docs/auth/USER_MINI_BINDING_2026-11-29.md) | Web and Mini Program account unification |
+| [`docs/auth/multi-identity-auth.md`](docs/auth/multi-identity-auth.md) | Multiple identities, Web sessions, and account linking |
+| [`docs/auth/user-mini-binding_2026-11-29.md`](docs/auth/user-mini-binding_2026-11-29.md) | Web and Mini Program account unification |
 | [`sql/README.md`](sql/README.md) | PostgreSQL data files, restore order, and limitations |
 | [`SECURITY.md`](SECURITY.md) | Security reporting process |
 

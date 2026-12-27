@@ -1,0 +1,3 @@
+# AI 复盘重新生成
+
+本地调用路径复现：force=true 从前端传入provider，但build_error_analysis与temperature=0.2和首次一致。grounding未通过时persist_repaired_analysis总是生成同一safe文案，仍force_regenerated=true。以mock模型和有效上一版内容进行隔离复现；未使用生产LLM。
