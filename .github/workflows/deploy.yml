@@ -97,8 +97,13 @@ jobs:
           sudo apt-get install -y --no-install-recommends fonts-wqy-zenhei fonts-noto-cjk
       - name: Run tests
         env:
+          APP_ENV: test
+          DEPLOYMENT_PROFILE: local_import
           DATABASE_URL: sqlite+aiosqlite:///./test.db
           APP_SECRET: test-secret
+          REDIS_URL: ""
+          SENTRY_DSN: ""
+          STAGING_STORAGE_DIR: ${{ runner.temp }}/deploy-staging
         run: python -m pytest tests/ --ignore=tests/ocr_eval --ignore=tests/benchmarks --ignore=tests/manual -v --tb=short -rxf
       - name: Check out release tooling from this workflow revision
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
