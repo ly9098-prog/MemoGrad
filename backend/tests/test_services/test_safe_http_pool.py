@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import http.client
 import socket
 import threading
 import time
@@ -87,6 +89,53 @@ def fetch(path="/ok", *, host="public.example", **kwargs):
         reuse_connections=True,
         timeout=1,
         **kwargs,
+    )
+
+
+@pytest.mark.asyncio
+async def test_cancelled_ai_pool_waiter_does_not_send_after_capacity_frees(
+    http_pool, monkeypatch,
+):
+    from app.ai.client import _request_remote_joined
+
+    pool, requests = http_pool
+    key = ("http", "occupied.example", 80, "93.184.216.34", "")
+    held = [
+        pool.acquire(key, lambda: http.client.HTTPConnection("occupied.example"),
+                     time.monotonic() + 2)
+        for _ in range(pool.maximum)
+    ]
+    acquiring = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    acquire = pool.acquire
+
+    def observed_acquire(*args, **kwargs):
+        loop.call_soon_threadsafe(acquiring.set)
+        return acquire(*args, **kwargs)
+
+    monkeypatch.setattr(pool, "acquire", observed_acquire)
+    task = asyncio.create_task(_request_remote_joined(
+        "http://public.example/ok", method="POST", body=b"request",
+        max_bytes=10, allow_http=True, reuse_connections=True,
+        deadline=time.monotonic() + 3,
+    ))
+    try:
+        await asyncio.wait_for(acquiring.wait(), 1)
+        task.cancel()
+        # Let the caller record cancellation before the worker can acquire.
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        assert requests == []
+    finally:
+        for connection, _, generation in held:
+            pool.release(key, connection, generation, reusable=False)
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(task, 2)
+
+    assert requests == []
+    assert pool.snapshot()["open"] == 0
+    assert await asyncio.to_thread(fetch) == remote.RemoteResponse(
+        status=200, data=b"ok", content_type="", final_url="http://public.example/ok",
     )
 
 

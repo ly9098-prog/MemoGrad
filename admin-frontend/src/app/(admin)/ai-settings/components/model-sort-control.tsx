@@ -14,6 +14,7 @@ export function ModelSortControl({
   name,
   first,
   last,
+  isDragging,
   onMove,
   dragHandleRef,
   dragAttributes,
@@ -23,6 +24,7 @@ export function ModelSortControl({
   name: string;
   first: boolean;
   last: boolean;
+  isDragging: boolean;
   onMove: (direction: -1 | 1) => void;
   dragHandleRef: (element: HTMLButtonElement | null) => void;
   dragAttributes: DraggableAttributes;
@@ -80,7 +82,8 @@ export function ModelSortControl({
         }}
         onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
           dragListeners?.onKeyDown?.(event);
-          if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+          // During dragging the sensor owns arrows; only drop may persist order.
+          if (!isDragging && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
             event.preventDefault();
             onMove(event.key === "ArrowUp" ? -1 : 1);
           }

@@ -109,6 +109,10 @@ class ChatCompletionCancelled(asyncio.CancelledError):
         self.result = result
 
 
+class _UndispatchedRequestAbandonedError(Exception):
+    """Stop a worker at the dispatch boundary without sending a request."""
+
+
 class AITransportTimeout(TimeoutError):
     """Timeout with enough state to decide whether it may have been billed."""
 
@@ -140,7 +144,7 @@ async def _join_shared_lease_close(shared_lease: Any) -> bool:
 async def _request_remote_joined(
     url: str, *, deadline: float, **kwargs: Any
 ) -> tuple[RemoteResponse, bool]:
-    """Join an already-started blocking transport even if its caller is cancelled.
+    """Stop undispatched work on cancellation; join requests already dispatched.
 
     The task owns no DB session. Dispatched work is joined before the client
     releases its slot or propagates cancellation to the billing caller.
@@ -155,6 +159,11 @@ async def _request_remote_joined(
     def mark_dispatched() -> None:
         nonlocal dispatched
         with dispatch_lock:
+            # Cancellation may arrive while DNS, connect, or pool acquisition
+            # blocks the worker. Commit dispatch under the same lock so either
+            # cancellation wins or the caller joins the now-dispatched request.
+            if abandoned:
+                raise _UndispatchedRequestAbandonedError()
             dispatched = True
 
     def request() -> RemoteResponse:
@@ -189,13 +198,21 @@ async def _request_remote_joined(
             # transport owns the remaining timeout and must finish for billing.
             async with asyncio.timeout_at(wait_deadline):
                 return await asyncio.shield(transport), cancelled
+        except _UndispatchedRequestAbandonedError:
+            if cancelled:
+                raise asyncio.CancelledError() from None
+            raise AITransportTimeout(dispatched=False, local_overload=True) from None
         except TimeoutError:
             with dispatch_lock:
-                if not started:
+                was_dispatched = dispatched
+                if not dispatched:
                     abandoned = True
+                if not started:
                     transport.cancel()
                     raise AITransportTimeout(dispatched=False, local_overload=True)
             if transport.done():
+                if cancelled and not was_dispatched:
+                    raise asyncio.CancelledError() from None
                 try:
                     return transport.result(), cancelled
                 except AITransportTimeout:
@@ -211,13 +228,17 @@ async def _request_remote_joined(
             if transport.cancelled():
                 raise
             with dispatch_lock:
-                if not started:
+                if not dispatched:
                     abandoned = True
+                if not started:
                     transport.cancel()
                     raise
             cancelled = True
         except Exception as exc:
             if cancelled:
+                with dispatch_lock:
+                    if not dispatched:
+                        raise asyncio.CancelledError() from exc
                 raise ChatCompletionCancelled(None) from exc
             raise
 

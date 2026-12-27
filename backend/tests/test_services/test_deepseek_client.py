@@ -288,6 +288,58 @@ async def test_request_deadline_includes_rate_limit_wait(isolated_guard, bounded
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("outcome", ["dispatch", "pool_timeout", "connect_error"])
+async def test_cancelled_before_dispatch_refunds_quota_without_provider_failure(
+    isolated_guard, outcome,
+):
+    loop = asyncio.get_running_loop()
+    waiting = asyncio.Event()
+    release_worker = threading.Event()
+    sent = []
+    reserve = AsyncMock(return_value="2026-11")
+    refund = AsyncMock()
+
+    def transport(*args, **kwargs):
+        loop.call_soon_threadsafe(waiting.set)
+        assert release_worker.wait(2)
+        if outcome == "pool_timeout":
+            raise client_module.RemoteConnectionPoolTimeoutError("pool timeout")
+        if outcome == "connect_error":
+            raise OSError("connect failed")
+        kwargs["on_dispatch"]()
+        sent.append(True)
+        return _make_remote()
+
+    before = isolated_guard.metrics_snapshot()
+    with (
+        patch.object(client_module, "request_remote_bytes", side_effect=transport),
+        patch.object(client_module, "_reserve_admin_quota_call", reserve),
+        patch.object(client_module, "_release_admin_quota_call", refund),
+    ):
+        task = asyncio.create_task(_make_client().chat(
+            messages=[{"role": "user", "content": "hi"}], model="test-model",
+            admin_quota_scope="admin_import_ai", admin_quota_admin_id=7,
+        ))
+        try:
+            await asyncio.wait_for(waiting.wait(), 1)
+            task.cancel()
+            await asyncio.sleep(0)
+            await asyncio.sleep(0)
+            assert not task.done()
+        finally:
+            release_worker.set()
+        with pytest.raises(asyncio.CancelledError) as caught:
+            await asyncio.wait_for(task, 1)
+
+    assert not isinstance(caught.value, ChatCompletionCancelled)
+    assert sent == []
+    refund.assert_awaited_once_with("admin_import_ai", 7, year_month="2026-11")
+    after = isolated_guard.metrics_snapshot()
+    assert after["failures"] == before["failures"]
+    assert after["in_flight"] == 0
+
+
+@pytest.mark.asyncio
 async def test_default_cancellation_joins_dispatched_transport(isolated_guard):
     loop = asyncio.get_running_loop()
     started = asyncio.Event()
@@ -295,6 +347,7 @@ async def test_default_cancellation_joins_dispatched_transport(isolated_guard):
     release = threading.Event()
 
     def transport(*_args, **_kwargs):
+        _kwargs["on_dispatch"]()
         loop.call_soon_threadsafe(started.set)
         try:
             assert release.wait(2)
@@ -399,6 +452,7 @@ async def test_cancelled_bounded_call_never_negotiates_another_request(
     release = threading.Event()
 
     def transport(*_args, **_kwargs):
+        _kwargs["on_dispatch"]()
         loop.call_soon_threadsafe(started.set)
         assert release.wait(2)
         if status == 200:

@@ -190,6 +190,7 @@ async def test_cancelled_gateway_holds_shared_slot_until_transport_finishes(
     loop = asyncio.get_running_loop()
 
     def transport(*args, **kwargs):
+        kwargs["on_dispatch"]()
         loop.call_soon_threadsafe(started.set)
         assert finish.wait(2)
         return RemoteResponse(

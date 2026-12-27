@@ -271,6 +271,7 @@ function SortableModelRow({
         name={model.display_name}
         first={first}
         last={last}
+        isDragging={isDragging}
         onMove={(direction) => {
           const target = filteredModels[index + direction];
           if (target?.is_enabled === model.is_enabled) onMove(model.id, target.id);
