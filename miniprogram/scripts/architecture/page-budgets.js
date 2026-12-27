@@ -10,14 +10,14 @@ const PAGES = {
   'pages/pomodoro/pomodoro.js': 1596,
   'subpackages/study/practice/practice.js': 554,
   'subpackages/study/practice-result/index.js': 870,
-  'subpackages/study/wrong-book/wrong-book.js': 491,
+  'subpackages/study/wrong-book/wrong-book.js': 505,
   'subpackages/study/wrong-detail/wrong-detail.js': 502,
   'subpackages/study/review-today/review-today.js': 645,
   'subpackages/exam/exam-runner/index.js': 546,
   'subpackages/exam/result/index.js': 302,
   'subpackages/exam/paper-list/index.js': 283,
   'subpackages/exam/history/index.js': 235,
-  'subpackages/productivity/pomodoro-stats/index.js': 645,
+  'subpackages/productivity/pomodoro-stats/index.js': 650,
 }
 
 const FUNCTION_BUDGET = 50

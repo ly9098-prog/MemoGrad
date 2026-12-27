@@ -111,9 +111,9 @@ test('A1 uses the supplied landscape in its subpackage without stretching', () =
   const template = read(`${directory}/wrong-book.wxml`)
   const source = template.match(/class="hero-landscape" src="([^"]+)" mode="([^"]+)"/)
   assert.ok(source)
-  assert.equal(source[1], '/subpackages/study/assets/wrong-book/hero-landscape.jpg')
+  assert.equal(source[1], '/subpackages/study/assets/wrong-book/hero-landscape.webp')
   assert.equal(source[2], 'aspectFill')
-  assert.ok(fs.statSync(path.join(root, source[1])).size < 150 * 1024)
+  assert.ok(fs.statSync(path.join(root, source[1])).size < 32 * 1024)
   assert.doesNotMatch(template, /hero-brush-texture|scaleToFill/)
 })
 

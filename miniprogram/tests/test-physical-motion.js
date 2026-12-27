@@ -94,18 +94,21 @@ test('button compresses to .96 and release overshoots, cancel always restores', 
   assert.equal(h.calls.length, 0)
 })
 
-test('shared transition runs forward and back, interruption cancels queued frames', () => {
+test('shared transition runs forward and cancels queued frames when hidden', () => {
   const h = runtime('components/shared-card-transition/shared-motion.wxs')
   const model = { active: true, width: 390, height: 844, origin: { left: 16, top: 290, width: 358, height: 144 } }
-  h.motion.sync(model,null,h.owner); h.flush()
+  h.motion.sync(model, null, h.owner)
+  h.tick()
+  const interrupted = h.state.p
+  assert.ok(interrupted > 0 && interrupted < 1)
+  h.motion.sync({ active: false }, model, h.owner)
+  h.flush()
+  assert.equal(h.state.p, interrupted)
+  assert.equal(h.frames.length, 0)
+  assert.equal(h.calls.length, 0)
+  h.motion.sync(model, { active: false }, h.owner); h.flush()
   assert.equal(h.state.p,1)
   assert.deepEqual(h.calls.map(c => c.name), ['arrived'])
-  h.motion.sync({ ...model, close: true }, model,h.owner); h.flush()
-  assert.equal(h.state.p,0)
-  assert.deepEqual(h.calls.map(c => c.name), ['arrived','departed'])
-  h.motion.sync(model,{ ...model, close: true },h.owner)
-  h.tick(); h.motion.sync({ active:false },model,h.owner); h.flush()
-  assert.equal(h.calls.length,2)
 })
 
 

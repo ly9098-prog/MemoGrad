@@ -183,6 +183,8 @@ test('module scan covers non-controller helpers and excludes governed page entri
     'subpackages/study/practice-result/utils/review-preview-format.js',
     'subpackages/study/practice-result/utils/review-analysis-view.js',
     'subpackages/exam/utils/answer.js',
+    'subpackages/exam/utils/exam-result-format.js',
+    'subpackages/exam/utils/exam-result-knowledge.js',
     'pages/pomodoro/utils/timer-math.js',
   ]) assert.ok(modules.includes(filename), filename)
   assert.ok(PAGE_ENTRIES.every(entry => !modules.includes(entry)))

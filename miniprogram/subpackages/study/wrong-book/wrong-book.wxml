@@ -21,7 +21,7 @@
 </view>
 <view class="overview-stats" wx:elif="{{!batchMode && !filterCount}}">
   <view class="hero-art" aria-hidden="true">
-    <image class="hero-landscape" src="/subpackages/study/assets/wrong-book/hero-landscape.jpg" mode="aspectFill" />
+    <image class="hero-landscape" src="/subpackages/study/assets/wrong-book/hero-landscape.webp" mode="aspectFill" />
     <image class="hero-accents" src="/subpackages/study/assets/wrong-book/hero-accents.svg" mode="aspectFit" />
   </view>
   <view class="hero-veil" aria-hidden="true"></view>

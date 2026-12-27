@@ -175,11 +175,11 @@ console.log('\n--- 2. WXML mode info text ---')
 
 var wxml = fs.readFileSync(path.join(__dirname, '../pages/pomodoro/pomodoro.wxml'), 'utf8')
 
-t('Free timer mode info says "最长5小时" not "无时长限制"', function () {
+t('Free timer mode info says "最长 5 小时" not "无时长限制"', function () {
   assert.ok(wxml.indexOf('无时长限制') === -1,
     'WXML must not say 无时长限制')
-  assert.ok(wxml.indexOf('最长5小时') >= 0,
-    'WXML must say 最长5小时')
+  assert.ok(/最长\s*5\s*小时/.test(wxml),
+    'WXML must say 最长 5 小时')
 })
 
 t('Mode info text references free preset selection', function () {

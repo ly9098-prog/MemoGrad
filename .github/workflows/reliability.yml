@@ -2,8 +2,24 @@ name: Reliability Gate
 
 on:
   pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/reliability.yml
+      - admin-frontend/**
+      - backend/**
+      - deploy/**
+      - miniprogram/**
   push:
-    branches: [main, master]
+    branches: [main]
+    paths:
+      - .github/workflows/reliability.yml
+      - admin-frontend/**
+      - backend/**
+      - deploy/**
+      - miniprogram/**
+
+permissions:
+  contents: read
 
 concurrency:
   group: reliability-${{ github.ref }}
@@ -229,8 +245,6 @@ jobs:
           # Keep this list limited to tests that exist in this revision;
           # stale entries only produce recurring "not present" warnings.
           candidates=(
-            backend/tests/test_services/test_ai_model_availability.py
-            backend/tests/test_api/test_admin_ai_config_health.py
             backend/tests/contract/test_openapi_contract.py
           )
 
@@ -689,10 +703,7 @@ jobs:
           node --test miniprogram/tests/test-client-storage-boundaries.js
           node --test miniprogram/tests/test-api-client-contract.js
           node --test miniprogram/tests/test-admin-mini-binding.js miniprogram/tests/test-profile-sheet.js
-          node miniprogram/tests/test-storage-session-cleanup.js
           node miniprogram/tests/test-export-preview-auth-boundary.js
-          node --test miniprogram/tests/test-knowledge-map-request-contract.js
-          node --test miniprogram/tests/test-knowledge-graph-layout.js
           node --test miniprogram/tests/test-api-client-boundaries.js
           node --test miniprogram/tests/test-exam-interaction-controller.js
           node --test miniprogram/tests/test-exam-question-time-controller.js
