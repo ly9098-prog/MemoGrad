@@ -26,27 +26,47 @@
 <a id="preview"></a>
 ## 先看看，再开始
 
+### 跟着奶蛙，逛一遍 MemoGrad
+
+从电脑里的学习书房，到专项练习、错题复盘，再到随身的小程序。点击画面，体验完整的 [官网互动导览](https://xzshub.top/welcome)。
+
+<p align="center">
+  <a href="https://xzshub.top/welcome">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="assets/welcome-poster.webp" />
+      <source type="image/webp" srcset="assets/welcome-tour.webp" />
+      <img src="assets/welcome-tour.gif" alt="MemoGrad 官网四幕动画：电脑书房、奶蛙陪练、错题复盘跑道与小程序预览" width="100%" />
+    </picture>
+  </a>
+</p>
+
+<p align="center"><sub>真实页面录制 · 四幕连续演示 · 点击进入互动体验</sub></p>
+
 ### 微信小程序
 
 从首页的每日目标出发，完成一组专项练习，再把错题带回下一轮复习。
 
 <p align="center">
-  <img src="assets/miniprogram-preview.webp" alt="最新版 MemoGrad 小程序：学习首页与每日背诵、专项练习、错题本与盲测闪卡、408 真题套卷" width="100%" />
+  <a href="assets/miniprogram-preview.webp"><img src="assets/miniprogram-preview.webp" alt="MemoGrad 小程序高清预览：学习首页、每日目标、公式背诵与专项练习" width="100%" /></a>
 </p>
 
-<p align="center"><sub>学习首页 · 专项练习 · 错题复盘 · 真题套卷</sub></p>
+<p align="center">
+  <a href="assets/miniprogram-review.webp"><img src="assets/miniprogram-review.webp" alt="MemoGrad 小程序高清预览：错题本、盲测闪卡、到期复习与 408 真题套卷" width="100%" /></a>
+</p>
+
+<p align="center"><sub>学习首页 · 专项练习 · 错题复盘 · 真题套卷；点击图片查看无损高清原图</sub></p>
 
 ### Web 学习端
 
 在大屏上回看学习趋势、练习地形、学科表现和薄弱知识点，让下一次练习更有方向。
 
 <p align="center">
-  <img src="assets/user-web-dashboard.webp" alt="MemoGrad 用户学习工作台：每日学习目标、学习趋势、三维练习地形、学科表现和薄弱知识点" width="100%" />
+  <a href="assets/user-web-dashboard.webp"><img src="assets/user-web-dashboard.webp" alt="MemoGrad 用户学习工作台：消息通知、每日学习目标、学习趋势、三维练习地形、学科表现和薄弱知识点" width="100%" /></a>
 </p>
 
-<p align="center"><sub>用户学习工作台 · 非管理后台</sub></p>
+<p align="center"><sub>用户学习工作台 · 消息通知 · 学习趋势 · 练习地形；点击查看 2880 像素宽原图</sub></p>
 
-> 预览基于当前源码与脱敏示例数据制作：小程序使用原生 WXML 编译后在浏览器渲染，并非真机截图；Web 为本地运行的真实学习端页面。示例数字不代表线上用户或运营数据。
+> 预览更新于 2026-12-28，基于当前工作区源码与脱敏示例数据制作。小程序使用原生 WXML 编译、3 倍分辨率渲染；Web 学习端以 2 倍分辨率从本地页面采集，静态预览采用无损 WebP。官网动画为 `/welcome` 四幕实录，提供高清动态 WebP 与 GIF 回退，并为减少动态效果偏好提供静态海报。小程序预览不是真机截图，示例数字不代表线上用户或运营数据。
 
 <p align="center">
   <img src="assets/qr_code.jpg" alt="MemoGrad 微信小程序码" width="144" />
@@ -86,19 +106,9 @@
 <a id="architecture"></a>
 ## 架构与技术栈
 
-```text
-微信小程序                  Web 学习端 / 管理后台
-原生 WXML / WXSS             Next.js · 独立角色与域名
-          │                          │
-          └──────── Nginx ───────────┘
-                       │
-                 FastAPI API
-             Public / Admin 身份隔离
-                       │
-           ┌───────────┼───────────┐
-       PostgreSQL     Redis      Worker / Scheduler
-        + pgvector   缓存与队列    异步任务与定时调度
-```
+<p align="center">
+  <a href="assets/architecture-overview.png"><img src="assets/architecture-overview.png" alt="MemoGrad 项目架构：Web 学习端与管理后台、Next.js、FastAPI Public/Admin API 与异步任务、PostgreSQL/pgvector、Redis、K3s/Nginx 和 GitHub Actions" width="100%" /></a>
+</p>
 
 | 层级 | 技术 |
 | --- | --- |

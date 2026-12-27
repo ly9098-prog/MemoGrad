@@ -22,7 +22,8 @@ describe("workbench notification entry", () => {
   it("remains a usable bell link when there are no unread notifications", () => {
     const html = renderToStaticMarkup(createElement(NotificationEntry));
     expect(html).toContain('href="/notifications"');
-    expect(html).toContain("🔔");
+    expect(html).toContain('class="lucide lucide-bell');
+    expect(html).not.toContain("🔔");
     expect(html).toContain("消息");
     expect(html).toContain('aria-label="查看消息通知"');
     expect(html).not.toContain("未读消息");

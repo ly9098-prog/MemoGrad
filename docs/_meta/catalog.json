@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T03:36:27+08:00",
+  "generated_at": "2026-12-28T04:35:08+08:00",
   "root": "docs",
   "count": 360,
   "documents": [
@@ -66,7 +66,7 @@
       ],
       "lines": 13,
       "bytes": 419,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -124,7 +124,7 @@
       ],
       "lines": 13,
       "bytes": 439,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -142,7 +142,7 @@
       ],
       "lines": 15,
       "bytes": 552,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -160,7 +160,7 @@
       ],
       "lines": 13,
       "bytes": 436,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -183,7 +183,7 @@
       ],
       "lines": 61,
       "bytes": 1779,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "roadmap-archive"
       ]
@@ -256,7 +256,7 @@
       ],
       "lines": 13,
       "bytes": 436,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -274,7 +274,7 @@
       ],
       "lines": 16,
       "bytes": 737,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "deployment-data"
       ]
@@ -436,7 +436,7 @@
       ],
       "lines": 13,
       "bytes": 551,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "uncategorized"
       ]
@@ -538,7 +538,7 @@
       ],
       "lines": 13,
       "bytes": 470,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "learning"
       ]
@@ -556,7 +556,7 @@
       ],
       "lines": 13,
       "bytes": 467,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "deployment-data"
       ]
@@ -574,7 +574,7 @@
       ],
       "lines": 13,
       "bytes": 415,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "uncategorized"
       ]
@@ -615,7 +615,7 @@
       ],
       "lines": 53,
       "bytes": 2033,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "roadmap-archive"
       ]
@@ -634,7 +634,7 @@
       ],
       "lines": 29,
       "bytes": 1036,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "roadmap-archive"
       ]
@@ -655,7 +655,7 @@
       ],
       "lines": 57,
       "bytes": 1694,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "roadmap-archive"
       ]
@@ -677,7 +677,7 @@
       ],
       "lines": 52,
       "bytes": 1883,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "roadmap-archive"
       ]
@@ -700,7 +700,7 @@
       ],
       "lines": 52,
       "bytes": 1782,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "roadmap-archive"
       ]
@@ -727,7 +727,7 @@
       ],
       "lines": 57,
       "bytes": 1908,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "roadmap-archive"
       ]
@@ -751,7 +751,7 @@
       ],
       "lines": 53,
       "bytes": 1590,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "roadmap-archive"
       ]
@@ -769,7 +769,7 @@
       ],
       "lines": 33,
       "bytes": 1445,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "roadmap-archive"
       ]
@@ -830,7 +830,7 @@
       ],
       "lines": 938,
       "bytes": 63594,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "backend-data",
         "admin"
@@ -863,7 +863,7 @@
       ],
       "lines": 360,
       "bytes": 20556,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "admin"
       ]
@@ -985,7 +985,7 @@
       ],
       "lines": 710,
       "bytes": 33022,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "admin",
         "quality-history"
@@ -1097,7 +1097,7 @@
       ],
       "lines": 427,
       "bytes": 13038,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "admin"
       ]
@@ -1310,7 +1310,7 @@
       ],
       "lines": 377,
       "bytes": 20189,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "learning",
         "admin"
@@ -1339,7 +1339,7 @@
       ],
       "lines": 125,
       "bytes": 5841,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -1365,7 +1365,7 @@
       ],
       "lines": 74,
       "bytes": 1983,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -1399,7 +1399,7 @@
       ],
       "lines": 205,
       "bytes": 11549,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai"
       ]
@@ -1456,7 +1456,7 @@
       ],
       "lines": 191,
       "bytes": 8225,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai"
       ]
@@ -1491,7 +1491,7 @@
       ],
       "lines": 193,
       "bytes": 7273,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai"
       ]
@@ -1518,7 +1518,7 @@
       ],
       "lines": 102,
       "bytes": 5281,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "backend-data",
         "quality-history"
@@ -1550,7 +1550,7 @@
       ],
       "lines": 109,
       "bytes": 5551,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "backend-data"
       ]
@@ -1577,7 +1577,7 @@
       ],
       "lines": 102,
       "bytes": 4354,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "backend-data",
         "import-ai"
@@ -1600,7 +1600,7 @@
       ],
       "lines": 51,
       "bytes": 5384,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "admin"
@@ -1624,7 +1624,7 @@
       ],
       "lines": 68,
       "bytes": 7478,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "admin"
@@ -1646,7 +1646,7 @@
       ],
       "lines": 49,
       "bytes": 5050,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "admin",
@@ -1671,7 +1671,7 @@
       ],
       "lines": 56,
       "bytes": 8296,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "auth",
@@ -1698,7 +1698,7 @@
       ],
       "lines": 81,
       "bytes": 12707,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "import-ai",
@@ -1723,7 +1723,7 @@
       ],
       "lines": 60,
       "bytes": 8663,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "admin"
@@ -1747,7 +1747,7 @@
       ],
       "lines": 60,
       "bytes": 7052,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "admin"
@@ -1773,7 +1773,7 @@
       ],
       "lines": 78,
       "bytes": 9107,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "admin"
@@ -1805,7 +1805,7 @@
       ],
       "lines": 93,
       "bytes": 5647,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -1839,7 +1839,7 @@
       ],
       "lines": 146,
       "bytes": 10734,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -1901,7 +1901,7 @@
       ],
       "lines": 153,
       "bytes": 5568,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -1927,7 +1927,7 @@
       ],
       "lines": 72,
       "bytes": 9790,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -1952,7 +1952,7 @@
       ],
       "lines": 63,
       "bytes": 8377,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "import-ai",
@@ -1976,7 +1976,7 @@
       ],
       "lines": 42,
       "bytes": 5536,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "clients"
@@ -2004,7 +2004,7 @@
       ],
       "lines": 100,
       "bytes": 5057,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "import-ai",
@@ -2060,7 +2060,7 @@
       ],
       "lines": 103,
       "bytes": 6981,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "formula-export"
@@ -2109,7 +2109,7 @@
       ],
       "lines": 80,
       "bytes": 5275,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "formula-export"
@@ -2195,7 +2195,7 @@
       ],
       "lines": 68,
       "bytes": 6664,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -2220,7 +2220,7 @@
       ],
       "lines": 78,
       "bytes": 11694,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -2244,7 +2244,7 @@
       ],
       "lines": 111,
       "bytes": 13341,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "learning"
@@ -2279,7 +2279,7 @@
       ],
       "lines": 576,
       "bytes": 63067,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "learning"
@@ -2313,7 +2313,7 @@
       ],
       "lines": 131,
       "bytes": 18077,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "learning",
@@ -2377,7 +2377,7 @@
       ],
       "lines": 621,
       "bytes": 22221,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "formula-export"
@@ -2405,7 +2405,7 @@
       ],
       "lines": 79,
       "bytes": 5788,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -2429,7 +2429,7 @@
       ],
       "lines": 171,
       "bytes": 16343,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -2451,7 +2451,7 @@
       ],
       "lines": 52,
       "bytes": 5388,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "import-ai"
@@ -2474,7 +2474,7 @@
       ],
       "lines": 49,
       "bytes": 8093,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "import-ai"
@@ -2517,7 +2517,7 @@
       ],
       "lines": 236,
       "bytes": 16580,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "import-ai"
@@ -2542,7 +2542,7 @@
       ],
       "lines": 84,
       "bytes": 5952,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "import-ai"
@@ -2582,7 +2582,7 @@
       ],
       "lines": 356,
       "bytes": 29552,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "import-ai"
@@ -2605,7 +2605,7 @@
       ],
       "lines": 45,
       "bytes": 4119,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "import-ai"
@@ -2652,7 +2652,7 @@
       ],
       "lines": 556,
       "bytes": 43744,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "import-ai"
@@ -2687,7 +2687,7 @@
       ],
       "lines": 185,
       "bytes": 8408,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "import-ai"
@@ -2715,7 +2715,7 @@
       ],
       "lines": 113,
       "bytes": 7916,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -2744,7 +2744,7 @@
       ],
       "lines": 182,
       "bytes": 27321,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -2793,7 +2793,7 @@
       ],
       "lines": 117,
       "bytes": 13945,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "learning"
@@ -2831,7 +2831,7 @@
       ],
       "lines": 330,
       "bytes": 37201,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "learning"
@@ -2922,7 +2922,7 @@
       ],
       "lines": 288,
       "bytes": 108243,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -2946,7 +2946,7 @@
       ],
       "lines": 92,
       "bytes": 3666,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "learning"
@@ -2971,7 +2971,7 @@
       ],
       "lines": 82,
       "bytes": 9601,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "learning"
@@ -2994,7 +2994,7 @@
       ],
       "lines": 52,
       "bytes": 7078,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "learning"
@@ -3046,7 +3046,7 @@
       ],
       "lines": 469,
       "bytes": 26457,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "learning"
@@ -3106,7 +3106,7 @@
       ],
       "lines": 128,
       "bytes": 10350,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "learning"
@@ -3161,7 +3161,7 @@
       ],
       "lines": 88,
       "bytes": 10041,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -3193,7 +3193,7 @@
       ],
       "lines": 438,
       "bytes": 50458,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -3221,7 +3221,7 @@
       ],
       "lines": 98,
       "bytes": 18887,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "learning"
@@ -3244,7 +3244,7 @@
       ],
       "lines": 102,
       "bytes": 7168,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "learning"
@@ -3269,7 +3269,7 @@
       ],
       "lines": 77,
       "bytes": 8993,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "learning"
@@ -3300,7 +3300,7 @@
       ],
       "lines": 153,
       "bytes": 25766,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "learning"
@@ -3327,7 +3327,7 @@
       ],
       "lines": 56,
       "bytes": 2179,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -3353,7 +3353,7 @@
       ],
       "lines": 54,
       "bytes": 1947,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -3379,7 +3379,7 @@
       ],
       "lines": 56,
       "bytes": 1720,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -3405,7 +3405,7 @@
       ],
       "lines": 55,
       "bytes": 1833,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "import-ai"
@@ -3432,7 +3432,7 @@
       ],
       "lines": 54,
       "bytes": 1862,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "quality-history"
@@ -3459,7 +3459,7 @@
       ],
       "lines": 59,
       "bytes": 1935,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -3487,7 +3487,7 @@
       ],
       "lines": 67,
       "bytes": 3091,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "deployment-data"
@@ -3516,7 +3516,7 @@
       ],
       "lines": 70,
       "bytes": 2948,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -3544,7 +3544,7 @@
       ],
       "lines": 72,
       "bytes": 3388,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -3572,7 +3572,7 @@
       ],
       "lines": 69,
       "bytes": 3161,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture",
         "import-ai",
@@ -3602,7 +3602,7 @@
       ],
       "lines": 78,
       "bytes": 3765,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -3624,7 +3624,7 @@
       ],
       "lines": 67,
       "bytes": 4311,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "architecture"
       ]
@@ -3640,7 +3640,7 @@
       "headings": [],
       "lines": 13,
       "bytes": 1595,
-      "updated": "2026-12-28",
+      "updated": "2026-11-30",
       "topics": [
         "architecture",
         "learning"
@@ -3765,7 +3765,7 @@
       ],
       "lines": 182,
       "bytes": 7346,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -3924,7 +3924,7 @@
       ],
       "lines": 1826,
       "bytes": 94681,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -4061,7 +4061,7 @@
       ],
       "lines": 89,
       "bytes": 6779,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai",
         "quality-history"
@@ -4104,7 +4104,7 @@
       ],
       "lines": 385,
       "bytes": 19594,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -4128,7 +4128,7 @@
       ],
       "lines": 80,
       "bytes": 4298,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai",
         "quality-history"
@@ -4166,7 +4166,7 @@
       ],
       "lines": 271,
       "bytes": 15093,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai",
         "quality-history"
@@ -4214,7 +4214,7 @@
       ],
       "lines": 409,
       "bytes": 26601,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai",
         "quality-history"
@@ -4233,7 +4233,7 @@
       ],
       "lines": 20,
       "bytes": 818,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai",
         "quality-history"
@@ -4287,7 +4287,7 @@
       ],
       "lines": 606,
       "bytes": 30370,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai",
         "quality-history"
@@ -4370,7 +4370,7 @@
       ],
       "lines": 230,
       "bytes": 11088,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai",
         "quality-history"
@@ -4488,7 +4488,7 @@
       ],
       "lines": 160,
       "bytes": 41371,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai",
         "quality-history"
@@ -4746,7 +4746,7 @@
       ],
       "lines": 78,
       "bytes": 5555,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai",
         "quality-history"
@@ -4799,7 +4799,7 @@
       ],
       "lines": 686,
       "bytes": 33794,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai",
         "quality-history"
@@ -4839,7 +4839,7 @@
       ],
       "lines": 358,
       "bytes": 12013,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai",
         "quality-history"
@@ -5256,7 +5256,7 @@
       "headings": [],
       "lines": 15,
       "bytes": 1136,
-      "updated": "2026-12-27",
+      "updated": "2026-11-29",
       "topics": [
         "auth",
         "learning"
@@ -5273,7 +5273,7 @@
       "headings": [],
       "lines": 11,
       "bytes": 1216,
-      "updated": "2026-12-27",
+      "updated": "2026-11-29",
       "topics": [
         "auth",
         "learning"
@@ -5290,7 +5290,7 @@
       "headings": [],
       "lines": 11,
       "bytes": 1168,
-      "updated": "2026-12-27",
+      "updated": "2026-11-29",
       "topics": [
         "auth",
         "learning"
@@ -5382,7 +5382,7 @@
       ],
       "lines": 50,
       "bytes": 4880,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "backend-data"
       ]
@@ -5522,7 +5522,7 @@
       ],
       "lines": 170,
       "bytes": 4902,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "backend-data",
         "learning",
@@ -5585,7 +5585,7 @@
       ],
       "lines": 218,
       "bytes": 7525,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "backend-data",
         "deployment-data"
@@ -5616,7 +5616,7 @@
       ],
       "lines": 331,
       "bytes": 13736,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "backend-data",
         "import-ai"
@@ -5840,7 +5840,7 @@
       ],
       "lines": 282,
       "bytes": 12657,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "backend-data",
         "learning",
@@ -5865,7 +5865,7 @@
       ],
       "lines": 168,
       "bytes": 16555,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "backend-data"
       ]
@@ -5893,7 +5893,7 @@
       ],
       "lines": 277,
       "bytes": 10537,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "backend-data",
         "auth"
@@ -5923,7 +5923,7 @@
       ],
       "lines": 320,
       "bytes": 11814,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "backend-data"
       ]
@@ -5948,7 +5948,7 @@
       ],
       "lines": 298,
       "bytes": 11068,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "backend-data",
         "import-ai"
@@ -5981,7 +5981,7 @@
       ],
       "lines": 389,
       "bytes": 14452,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "backend-data",
         "learning"
@@ -6014,7 +6014,7 @@
       ],
       "lines": 277,
       "bytes": 10793,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "backend-data",
         "learning"
@@ -6062,7 +6062,7 @@
       ],
       "lines": 61,
       "bytes": 8442,
-      "updated": "2026-12-28",
+      "updated": "2026-12-03",
       "topics": [
         "backend-data",
         "learning"
@@ -6079,7 +6079,7 @@
       "headings": [],
       "lines": 5,
       "bytes": 813,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -6095,7 +6095,7 @@
       "headings": [],
       "lines": 3,
       "bytes": 234,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients",
         "quality-history"
@@ -6112,7 +6112,7 @@
       "headings": [],
       "lines": 3,
       "bytes": 333,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -6128,7 +6128,7 @@
       "headings": [],
       "lines": 3,
       "bytes": 392,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -6144,7 +6144,7 @@
       "headings": [],
       "lines": 3,
       "bytes": 251,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -6160,7 +6160,7 @@
       "headings": [],
       "lines": 5,
       "bytes": 863,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -6176,7 +6176,7 @@
       "headings": [],
       "lines": 18,
       "bytes": 1554,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -6243,7 +6243,7 @@
       ],
       "lines": 102,
       "bytes": 2655,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -6267,7 +6267,7 @@
       ],
       "lines": 43,
       "bytes": 1474,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]
@@ -6283,7 +6283,7 @@
       "headings": [],
       "lines": 107,
       "bytes": 7112,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "learning",
         "quality-history"
@@ -6496,7 +6496,7 @@
       ],
       "lines": 24,
       "bytes": 2998,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "governance",
         "quality-history"
@@ -6585,7 +6585,7 @@
       ],
       "lines": 25,
       "bytes": 2345,
-      "updated": "2026-12-28",
+      "updated": "2026-11-30",
       "topics": [
         "governance",
         "quality-history"
@@ -6702,7 +6702,7 @@
       ],
       "lines": 576,
       "bytes": 81532,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "admin",
         "clients"
@@ -6811,7 +6811,7 @@
       ],
       "lines": 284,
       "bytes": 18174,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -6831,7 +6831,7 @@
       ],
       "lines": 58,
       "bytes": 2339,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -6862,7 +6862,7 @@
       ],
       "lines": 235,
       "bytes": 20922,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -6914,7 +6914,7 @@
       ],
       "lines": 28,
       "bytes": 4728,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients",
         "formula-export"
@@ -6938,7 +6938,7 @@
       ],
       "lines": 65,
       "bytes": 7167,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -6990,7 +6990,7 @@
       ],
       "lines": 213,
       "bytes": 26419,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7010,7 +7010,7 @@
       ],
       "lines": 26,
       "bytes": 2687,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7030,7 +7030,7 @@
       ],
       "lines": 27,
       "bytes": 3449,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7050,7 +7050,7 @@
       ],
       "lines": 44,
       "bytes": 7536,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7070,7 +7070,7 @@
       ],
       "lines": 39,
       "bytes": 5777,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7092,7 +7092,7 @@
       ],
       "lines": 43,
       "bytes": 3982,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7114,7 +7114,7 @@
       ],
       "lines": 50,
       "bytes": 5972,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7134,7 +7134,7 @@
       ],
       "lines": 37,
       "bytes": 4342,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7150,7 +7150,7 @@
       "headings": [],
       "lines": 21,
       "bytes": 1789,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7170,7 +7170,7 @@
       ],
       "lines": 37,
       "bytes": 5933,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7190,7 +7190,7 @@
       ],
       "lines": 30,
       "bytes": 5257,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7218,7 +7218,7 @@
       ],
       "lines": 154,
       "bytes": 16614,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7239,7 +7239,7 @@
       ],
       "lines": 39,
       "bytes": 4302,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "learning",
         "clients"
@@ -7283,7 +7283,7 @@
       ],
       "lines": 72,
       "bytes": 5662,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7304,7 +7304,7 @@
       ],
       "lines": 62,
       "bytes": 6913,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7325,7 +7325,7 @@
       ],
       "lines": 38,
       "bytes": 5077,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7347,7 +7347,7 @@
       ],
       "lines": 73,
       "bytes": 7697,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7392,7 +7392,7 @@
       ],
       "lines": 80,
       "bytes": 8649,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7413,7 +7413,7 @@
       ],
       "lines": 49,
       "bytes": 6390,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7434,7 +7434,7 @@
       ],
       "lines": 45,
       "bytes": 6913,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "learning",
         "clients"
@@ -7455,7 +7455,7 @@
       ],
       "lines": 31,
       "bytes": 3149,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "learning",
         "clients"
@@ -7478,7 +7478,7 @@
       ],
       "lines": 71,
       "bytes": 5439,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7516,7 +7516,7 @@
       ],
       "lines": 289,
       "bytes": 41442,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7560,7 +7560,7 @@
       ],
       "lines": 21,
       "bytes": 2211,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "learning",
         "clients"
@@ -7579,7 +7579,7 @@
       ],
       "lines": 17,
       "bytes": 2051,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "learning",
         "clients",
@@ -7599,7 +7599,7 @@
       ],
       "lines": 29,
       "bytes": 3546,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7626,7 +7626,7 @@
       ],
       "lines": 110,
       "bytes": 8354,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7653,7 +7653,7 @@
       ],
       "lines": 202,
       "bytes": 16536,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7684,7 +7684,7 @@
       ],
       "lines": 275,
       "bytes": 23422,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7711,7 +7711,7 @@
       ],
       "lines": 202,
       "bytes": 16536,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7727,7 +7727,7 @@
       "headings": [],
       "lines": 13,
       "bytes": 2026,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7743,7 +7743,7 @@
       "headings": [],
       "lines": 7,
       "bytes": 821,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7759,7 +7759,7 @@
       "headings": [],
       "lines": 1,
       "bytes": 346,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -7775,7 +7775,7 @@
       "headings": [],
       "lines": 11,
       "bytes": 1282,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -8001,7 +8001,7 @@
       ],
       "lines": 406,
       "bytes": 27647,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -8060,7 +8060,7 @@
       ],
       "lines": 59,
       "bytes": 8505,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai"
       ]
@@ -8083,7 +8083,7 @@
       ],
       "lines": 43,
       "bytes": 3265,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai"
       ]
@@ -8119,7 +8119,7 @@
       ],
       "lines": 198,
       "bytes": 8876,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai"
       ]
@@ -8143,7 +8143,7 @@
       ],
       "lines": 87,
       "bytes": 12376,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai",
         "learning"
@@ -8168,7 +8168,7 @@
       ],
       "lines": 106,
       "bytes": 3598,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai"
       ]
@@ -8184,7 +8184,7 @@
       "headings": [],
       "lines": 14,
       "bytes": 1492,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai",
         "learning"
@@ -8281,7 +8281,7 @@
       "headings": [],
       "lines": 72,
       "bytes": 2384,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai"
       ]
@@ -8322,7 +8322,7 @@
         "验证与限制"
       ],
       "lines": 74,
-      "bytes": 7871,
+      "bytes": 7922,
       "updated": "2026-12-28",
       "topics": [
         "deployment-data"
@@ -8467,7 +8467,7 @@
       ],
       "lines": 364,
       "bytes": 15421,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "roadmap-archive"
       ]
@@ -8496,7 +8496,7 @@
       ],
       "lines": 202,
       "bytes": 7049,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai",
         "roadmap-archive"
@@ -8539,7 +8539,7 @@
       ],
       "lines": 319,
       "bytes": 8446,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai",
         "roadmap-archive"
@@ -8605,7 +8605,7 @@
       ],
       "lines": 279,
       "bytes": 8304,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai",
         "learning",
@@ -8661,7 +8661,7 @@
       ],
       "lines": 241,
       "bytes": 8446,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "governance",
         "import-ai",
@@ -8737,7 +8737,7 @@
       ],
       "lines": 65,
       "bytes": 4450,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "governance",
         "quality-history"
@@ -8752,6 +8752,8 @@
       "summary": "历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准",
       "tags": [],
       "headings": [
+        "2026-12-28 · Web 工作台消息图标依赖 Emoji 字体导致预览缺字（本地修复）",
+        "2026-12-28 · 官网触屏巡演第二幕等待过长、手机滑动停在两幕之间（本地修复）",
         "2026-12-28 · 官网书房转入跑道时露出桌下模型（本地修复）",
         "2026-11-23 错题 AI 复盘重新生成与额度保护（本地修复；后续发布状态见部署记录）",
         "2026-12-02 — 错题详情已存 AI 分析回看丢失、题库破损公式显示乱码（本地修复，未发布）",
@@ -8800,8 +8802,8 @@
         "2026-05-31 — users.is_banned 缺列导致登录/用户查询失败（已修复）",
         "相关链接"
       ],
-      "lines": 468,
-      "bytes": 88591,
+      "lines": 484,
+      "bytes": 92061,
       "updated": "2026-12-28",
       "topics": [
         "governance",
@@ -9218,7 +9220,7 @@
       ],
       "lines": 47,
       "bytes": 1752,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "governance"
       ]
@@ -9530,7 +9532,7 @@
       ],
       "lines": 13,
       "bytes": 439,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "clients"
       ]
@@ -9546,7 +9548,7 @@
       "headings": [],
       "lines": 16,
       "bytes": 622,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "governance"
       ]
@@ -9589,7 +9591,7 @@
       ],
       "lines": 48,
       "bytes": 2891,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "uncategorized"
       ]
@@ -9677,7 +9679,7 @@
       ],
       "lines": 44,
       "bytes": 2591,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "uncategorized"
       ]
@@ -9719,7 +9721,7 @@
       ],
       "lines": 34,
       "bytes": 2353,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "formula-export"
       ]
@@ -9762,7 +9764,7 @@
       ],
       "lines": 46,
       "bytes": 2582,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "import-ai"
       ]
@@ -9805,7 +9807,7 @@
       ],
       "lines": 51,
       "bytes": 2870,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "uncategorized"
       ]
@@ -9849,7 +9851,7 @@
       ],
       "lines": 90,
       "bytes": 12308,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "uncategorized"
       ]
@@ -9977,7 +9979,7 @@
       ],
       "lines": 19,
       "bytes": 758,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "uncategorized"
       ]
@@ -10001,7 +10003,7 @@
       ],
       "lines": 67,
       "bytes": 3626,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "uncategorized"
       ]
@@ -10030,7 +10032,7 @@
       ],
       "lines": 154,
       "bytes": 16482,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "uncategorized"
       ]
@@ -10261,7 +10263,7 @@
       ],
       "lines": 183,
       "bytes": 27204,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "uncategorized"
       ]
@@ -10283,7 +10285,7 @@
       ],
       "lines": 45,
       "bytes": 4762,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "uncategorized"
       ]
@@ -10312,7 +10314,7 @@
       ],
       "lines": 216,
       "bytes": 21666,
-      "updated": "2026-12-28",
+      "updated": "2026-12-12",
       "topics": [
         "quality-history"
       ]

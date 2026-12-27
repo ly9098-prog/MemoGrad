@@ -41,23 +41,43 @@
 <a id="preview"></a>
 ## Preview & Try It
 
+### Take a tour with MemoGrad
+
+Explore the study room, focused exercises, mistake review, and Mini Program in the [interactive welcome page](https://xzshub.top/welcome).
+
 <p align="center">
-  <img src="assets/miniprogram-preview.webp" alt="MemoGrad Mini Program: learning home, topic exercises, mistake review, and 408 exam papers" width="100%" />
+  <a href="https://xzshub.top/welcome">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="assets/welcome-poster.webp" />
+      <source type="image/webp" srcset="assets/welcome-tour.webp" />
+      <img src="assets/welcome-tour.gif" alt="MemoGrad four-scene welcome animation: study room, topic exercises, mistake review, and Mini Program" width="100%" />
+    </picture>
+  </a>
+</p>
+
+### WeChat Mini Program
+
+<p align="center">
+  <a href="assets/miniprogram-preview.webp"><img src="assets/miniprogram-preview.webp" alt="High-resolution Mini Program preview: learning home, daily goals, formula recall, and topic exercises" width="100%" /></a>
 </p>
 
 <p align="center">
-  <sub>WeChat Mini Program · Learning home, topic exercises, mistake review, and exam papers</sub>
+  <a href="assets/miniprogram-review.webp"><img src="assets/miniprogram-review.webp" alt="High-resolution Mini Program preview: mistake review, blind recall, due reviews, and 408 exam papers" width="100%" /></a>
+</p>
+
+<p align="center"><sub>Learning home · Topic exercises · Mistake review · Exam papers. Click an image for the lossless original.</sub></p>
+
+### Web Learner
+
+<p align="center">
+  <a href="assets/user-web-dashboard.webp"><img src="assets/user-web-dashboard.webp" alt="MemoGrad learner dashboard: notifications, study trends, 3D activity landscape, subject performance, and weak knowledge points" width="100%" /></a>
 </p>
 
 <p align="center">
-  <img src="assets/user-web-dashboard.webp" alt="MemoGrad learner dashboard: study trends, 3D activity landscape, subject performance, and weak knowledge points" width="100%" />
+  <sub>Learner dashboard · Notifications, study trends, activity landscape, and subject performance. Click for the 2880-pixel-wide original.</sub>
 </p>
 
-<p align="center">
-  <sub>Learner dashboard · Study trends, activity landscape, subject performance, and weak knowledge points</sub>
-</p>
-
-> Previews use the current source and illustrative sample data. The Mini Program preview is rendered in a browser from compiled WXML, not captured on a device; the Web preview shows the locally running learner dashboard. No real user data is shown.
+> Updated on 2026-12-28 from the current working tree and illustrative sample data. Mini Program previews use compiled WXML rendered at 3× resolution; the Web dashboard is captured locally at 2× resolution. Static previews use lossless WebP. The welcome tour is recorded from the real `/welcome` page, with animated WebP, GIF fallback, and a still poster for reduced-motion preferences. Mini Program previews are not device screenshots. No real user data is shown.
 
 <p align="center">
   <img src="assets/qr_code.jpg" alt="MemoGrad Mini Program QR code" width="132" />
@@ -114,7 +134,7 @@ The 408 paper flow, the dedicated today's-review page, Pomodoro, and AI diagnosi
 ## Architecture & Tech Stack
 
 <p align="center">
-  <img src="assets/architecture.en.svg?v=20261113" alt="MemoGrad system architecture" width="100%" />
+  <a href="assets/architecture-overview.png"><img src="assets/architecture-overview.png" alt="MemoGrad architecture: Web learner and Admin, Next.js, FastAPI APIs and asynchronous tasks, PostgreSQL/pgvector, Redis, K3s/Nginx, and GitHub Actions" width="100%" /></a>
 </p>
 
 Browsers access the Web learner or Admin console, and the Mini Program uses the same FastAPI API. Nginx handles TLS and host routing, PostgreSQL/pgvector stores business data and vectors, and Redis carries caching and asynchronous queues.
