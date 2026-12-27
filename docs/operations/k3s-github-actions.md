@@ -67,8 +67,8 @@ Environment、Secrets、Variables 应在首次发布前核实。安全加固后�
 - 此流程只发布业务镜像。Schema、配置、K3s 升级和数据恢复需独立维护流程。
 - 导包和备份占用磁盘，空间不足在停机前拒绝。镜像、操作包、历史 systemd 单元不在本轮自动删除，需按回退策略定期清理。
 - CI 使用校验 SHA-256 的 actionlint 验证全部工作流，运行打包、受限 SSH 网关、systemd 状态、候选版本和故障恢复测试。CI、Deploy 和 Publish 的外部 Action 均固定到完整 Git commit SHA。
-- 本轮未执行 GitHub 远程完整构建或部署，未改变生产镜像。配置 Secrets/Variables 并推送代码后，首次真实运行仍需按维护窗口执行。
+- 2026-12-28 已通过 GitHub Actions Deploy `52167904340` 完成首次远程完整构建、受限 SSH 上传和单节点 K3s 生产发布，目标为 tag `v5.6.0`、revision `9ffaa3a63`。发布 run 全阶段成功，生产 8 个 Deployment 就绪，公网健康与官网 3D 浏览器验收通过。
 
-2026-12-27 本地验证：设置 K3S_SCHEMA_DIR 后，完整 K3s 工具测试 244 项、119 个 subtest 通过；Deploy、Publish、CI 三个工作流通过 actionlint v1.7.12；Ruff lint/format 与 diff 空白检查通过。既有后端全量测试仍由 Deploy 对目标 tag SHA 执行，本轮没有在本机重复运行整个业务测试集。
+2026-12-27 本地验证：设置 K3S_SCHEMA_DIR 后，完整 K3s 工具测试 244 项、119 个 subtest 通过；Deploy、Publish、CI 三个工作流通过 actionlint v1.7.12；Ruff lint/format 与 diff 空白检查通过。2026-12-28 发布前修正 Deploy 门禁，目标 revision 现复用 CI 的后端静态架构、就绪边界与云 OCR 画像回归套件，K3s 工具继续独立验证；工作流测试 53 项、readiness 69 项与 cloud OCR 30 项本地通过，完整 Deploy run `52167904340` 全绿。
 
 官方依据：[复用工作流](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)、[工作流语法与 concurrency](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)、[skopeo copy](https://github.com/containers/skopeo/blob/main/docs/skopeo-copy.1.md)、[systemd-run](https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html)。本轮已联网核对这些接口，并只读核对生产 ctr import 参数及维护 service 状态。

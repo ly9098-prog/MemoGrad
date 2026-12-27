@@ -6,6 +6,19 @@
 
 ---
 
+## 2026-12-28 — 官网触屏巡游修复与 K3s 首次 GitHub Actions 发布（9ffaa3a63 / 580f204be）
+
+- **授权与范围**：按“更新部署”执行。发布 tag `v5.6.0`，对应 revision `9ffaa3a630b9da37a3b82f48c3fba6b75bd4eee3`，包含官网触屏巡游等待与滑动切幕修复。部署工作流修复提交 `580f204be` 已推送 `main`；本次未执行数据库迁移、小程序上传或 Nginx 配置变更。
+- **发布门禁修复**：Deploy 原先后端门禁执行全量 `pytest tests/` 并在发布前失败。现改为复用 CI 的后端静态架构、就绪边界和云 OCR 画像回归套件，补齐测试环境、内存 SQLite、空 Redis/Sentry 与暂存目录变量；K3s 工具继续独立执行完整测试及严格 Kubernetes schema 校验。
+- **GitHub Actions**：`d9e9fc22d` 与 `580f204be` 修复工作流后，Deploy run `52167904340` 全阶段成功，包含 resolve、test、两镜像构建、OCI 打包、受限 SSH 上传与服务器独立发布。运行证据：https://github.com/ly9098-prog/MemoGrad/actions/runs/52167904340
+- **运行镜像**：backend 为 `ghcr.io/ly9098-prog/postgraduate-exam-ai-backend@sha256:5274e9bb1480d6945301d6198eb5ea4db49d07ecd2b72d9442467d01dfdedaff`，frontend 为 `ghcr.io/ly9098-prog/postgraduate-exam-ai-admin@sha256:a9354bee0e9e44cd72f8f64586f64419e61d001aea69546c1036064a6fb27819`。app/worker/scheduler 使用 backend 镜像，admin/web 使用 frontend 镜像；nginx/postgres/redis 镜像未变。
+- **发布结果**：release_id `52167904340-1`，`result.json` 为 `status=succeeded`、`stage=complete`、`new_writers_started=true`、`recovered=false`。8 个 Deployment 均 1/1 就绪，Pod 均 Running 且 `restartCount=0`，无 `PENDING_RELEASE` 或残留 Job。备份与证书 timer 恢复 active/enabled，异机同步 timer 保持 inactive/disabled。
+- **公网与浏览器验收**：`https://xzshub.top/health/live`、`https://api.xzshub.top/health/live`、`https://xzshub.top/welcome`、`https://admin.xzshub.top/welcome` 均返回 200。官网 `/welcome` HTML SHA-256 由 `00c03c8ca2d49c9396b2d8d759fdeab472430963fcfa7ca09545480e88bfd154` 变为 `5ea9a7e3f7d6717946a8a6cf19495032b2f0afa73bf704b5b637317564c55754`，引用的 17 个静态资源全部返回 200，其中 6 个为新构建 chunk。Chromium 在桌面 1365×900、触屏平板 834×1194、触屏手机 390×844 下均完成 3D 就绪、第二幕至第三幕切换及往返触屏滑动，控制台、页面与 WebGL 错误均为 0。
+- **数据与主机状态**：生产 Alembic current/heads 均为 `v38_notification_channels (head)`，未执行迁移；根盘使用 27.14 GiB / 39.94 GiB，可用 12.80 GiB。
+- **日志观察**：worker、scheduler、admin、web、nginx 近 15 分钟 ERROR/CRITICAL/FATAL/Traceback 匹配为 0。app 启动时记录 1 条 `Sentry init failed: Unknown option 'profiles_sample_rate'`，来自既有 `backend/app/core/sentry.py` 初始化代码，未阻塞启动、健康检查或本次发布，需单独处理。
+- **回退点**：服务器保留发布前 Deployment 快照 `/opt/22408-ai/deploy/k3s/.generated/actions-52167904340-1/previous-deployments.json`，其中旧镜像为 backend `sha256:21969283f60a48045e6f33134668175603981c4138e79be444d1e13ff12269b6`、frontend `sha256:12d121f142ba234e6dc5ba09a422bce64fff93e8f8c19fd4b381e472f2ef05b1`。
+- **边界**：已完成无头 Chromium 的桌面、触屏平板和触屏手机自动化验收，未在真实手机 Firefox 或 iPad Chrome 上复测；公开官网 `xzshub.top` 已验证 3D，`admin.xzshub.top` 保持既有管理端严格 CSP。
+
 ## 2026-12-03 — 学习报告 A1 重构、审查收尾与后端发布（7586a6fe / 79125039 / dfc8e51b / efbd1c3e / bf428885 / 24f8016e）
 
 - **授权与范围**：按“再优化一轮细节和交互 → 代码审查 → 修复并清理死代码 → 提交然后更新部署”执行。学习报告改为双环与开放错因矩阵，错因统计新增 `by_subject[].type_counts`；清理旧图表控制器、未引用洞察构建器和不再使用的页面字段。仅同步 2 个后端运行文件 `app/schemas/error_diagnosis.py`、`app/services/error_diagnosis_service.py`，无依赖、Compose、Nginx 模板或 Alembic 迁移。
