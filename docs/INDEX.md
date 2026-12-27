@@ -51,7 +51,7 @@
 | 需求 | 文档 |
 |---|---|
 | 系统总体架构 | [architecture/SYSTEM_ARCHITECTURE.md](architecture/SYSTEM_ARCHITECTURE.md) |
-| 生产架构和角色 | [K3s 运行手册](operations/README.md)、[PRODUCTION_ARCH](architecture/PRODUCTION_ARCH.md)、[ROLE_DEPLOYMENT](project/ROLE_DEPLOYMENT.md) |
+| 生产架构和角色 | [K3s 运行手册](operations/README.md)、[PRODUCTION_ARCH 当前摘要与历史边界](architecture/PRODUCTION_ARCH.md)、[ROLE_DEPLOYMENT](project/ROLE_DEPLOYMENT.md) |
 | OCR 流程 / 使用 / 双环境 | [OCR_FLOW](architecture/OCR_FLOW.md)、[OCR_USAGE](architecture/OCR_USAGE.md)、[DUAL_ENV_OCR](architecture/DUAL_ENV_OCR.md) |
 | AI 管线 / 标准化 / OCR 策略 | [AI_PIPELINE](ai/AI_PIPELINE.md)、[STANDARDIZATION_FLOW](ai/STANDARDIZATION_FLOW.md)、[OCR_STRATEGY](ai/OCR_STRATEGY.md) |
 | OCR 案例 / 运维 / 排障 | [OCR_FIX_CASES](ocr/OCR_FIX_CASES.md)、[OPERATIONS](ocr/OPERATIONS.md)、[TROUBLESHOOTING](ocr/TROUBLESHOOTING.md) |
@@ -70,6 +70,7 @@
 | 生产发布记录 | [project/DEPLOY_CHANGELOG.md](project/DEPLOY_CHANGELOG.md) |
 | 部署问题史 | [project/DEPLOY_BUGS_HISTORY.md](project/DEPLOY_BUGS_HISTORY.md) |
 | 当前部署 / 发布证据 | [operations/README.md](operations/README.md)、`operations/releases/`、`auth/evidence/`、`ui-refactor/evidence/` |
+| 2026-06-24 旧 CI Gate / Pipeline 历史 | [PRODUCTION_ARCH 历史段](architecture/PRODUCTION_ARCH.md) |
 | 工程规范 / 过程记录 | [engineering/README.md](engineering/README.md)、`engineering/records/` |
 | Bug 索引和案例 | [project/BUGS.md](project/BUGS.md)、[project/BUGS_HISTORY.md](project/BUGS_HISTORY.md)、[ocr/OCR_FIX_CASES.md](ocr/OCR_FIX_CASES.md) |
 | 调试体系 | [debug/DEBUG_SYSTEM.md](debug/DEBUG_SYSTEM.md) |

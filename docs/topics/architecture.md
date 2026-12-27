@@ -6,7 +6,7 @@
 
 1. [系统总体架构](../architecture/SYSTEM_ARCHITECTURE.md)
 2. [单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md)
-3. [生产架构](../architecture/PRODUCTION_ARCH.md)
+3. [生产架构摘要与历史 CI 边界](../architecture/PRODUCTION_ARCH.md)
 4. [角色部署](../project/ROLE_DEPLOYMENT.md)
 5. [API 路由结构](../architecture/API_ROUTER_STRUCTURE.md)
 
@@ -14,9 +14,10 @@
 
 - 浏览器访问用户 Web 或 Admin；小程序访问同一套 Public API。
 - 2026-12-27 起生产运行在单节点 K3s；Nginx 负责 TLS/域名路由，业务包含 Web/Admin、PostgreSQL 15、Redis 7、备份与后端三角色。旧 Compose 编排仅保留作回退资料，见[部署与运维 MOC](deployment-data.md)。
-- 后端角色：`web`（HTTP）、`worker`（pipeline/reaper/AI prewarm）、`scheduler`（清理/导出/outbox/推荐指标/健康监控）。
-- OCR daemon 独立轮询远程任务并在隔离子进程运行 PaddleOCR；不是 HTTP 入口的替代。
+- K3s 8 个 Deployment：`postgres`、`redis`、`app`、`worker`、`scheduler`、`admin`、`web`、`nginx`。`app` 是 HTTP 后端；内置 SQLite 只作 K3s 控制面 datastore，业务数据仍是 PostgreSQL 15/pgvector 与 Redis 7。
+- 可选 `ocr_worker.daemon` 在独立环境轮询远程任务并在子进程运行 PaddleOCR；不在当前 8 个 Deployment 中，当前 `worker` 的 `OCR_EXECUTION_BACKEND=disabled`。
 - 缓存/队列/限流/幂等/权限缓存使用 Redis；不可用时按功能降级或返回结构化错误。
+- `PRODUCTION_ARCH.md` 前半部分是当前生产摘要；其后原文为 2026-06-24 三层 CI Gate / 四层 Pipeline 历史记录，不再描述现行 CI 或 OCR 状态。
 
 ## 域边界
 

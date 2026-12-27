@@ -227,7 +227,7 @@ python3 scripts/docs/kb.py list --lifecycle reference
 
 ## 13. 版本控制与备份
 
-- `docs/` 曾整体被 `.gitignore` 忽略。2026-12-12 起规则改为跟踪所有 Markdown、`docs/_meta/*.json` 和 `scripts/docs/kb.py`，继续忽略图片、JSON 证据、压缩包等非 Markdown 资产，避免把 161MB 证据目录一次性放入 Git。修改前仍用 `git status` 和 `git check-ignore -v <path>` 确认；实际跟踪状态以 `git status` 为准。
+- `docs/` 曾整体被 `.gitignore` 忽略。当前规则放行 `docs/**/*.md`、`docs/_meta/catalog.json`、`docs/_meta/search-index.json`、`scripts/docs/README.md` 与 `scripts/docs/kb.py`；`.gitignore` 不会自动取消既有跟踪，因此早期纳入的图片、日志和 JSON 证据仍保持跟踪。2026-12-28 核验时 `docs/` 共 520 个已跟踪文件（365 个 Markdown、77 个 PNG、50 个 JSON、17 个日志及其他工具/脚本）；新增非 Markdown 证据仍须先审核是否可提交。修改前用 `git status`、`git ls-files` 与 `git check-ignore -v <path>` 确认。
 - 大批量重构前创建目录级备份；本次重构前的快照为 `/tmp/postgraduate-ai-docs-20261212.tar.gz`（本机临时备份，不作为仓库交付物）。
 - 不提交真实 `.env`、Token、密码、数据库、日志、截图中的敏感信息。
 - 不删除用户文件、证据或历史记录；需要退役时先归档并保留链接。

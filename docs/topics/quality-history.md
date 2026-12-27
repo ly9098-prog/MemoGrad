@@ -1,6 +1,6 @@
 # 质量、审计、Bug 与历史
 
-> 主题导航，更新于 2026-12-12。历史结论是证据，不是当前承诺；先看日期、范围和方法。
+> 主题导航，更新于 2026-12-28。历史结论是证据，不是当前承诺；先看日期、范围和方法。
 
 ## 先读
 
@@ -40,12 +40,13 @@
 
 - 题目导入审计有多个日期/口径版本（568/574 条、27/62/88/89 个不一致等），不能只看文件名判断最新；
 - `question_imports_pdf_audit` 已拆为索引 + 案例分册，原始 89 个案例保留；
-- 生产数据库审计是 2026-11-19 的只读快照，后续 v24–v34 迁移可能改变结构与数据；
+- 生产数据库审计是 2026-11-19 的只读快照；后续已推进到 `v38_notification_channels`，当前源码表与迁移以 [DB_SCHEMA](../backend/DB_SCHEMA.md) 和 Alembic 为准；
 - “未部署/未发布”是历史状态标签，不等于今天仍未上线；查发布记录确认。
 
 ## 测试与 CI
 
-- 后端静态计数：959 个 `test_*.py`、10,995 条 `def test_`（其中 3,024 条 `async def`）；默认 pytest 只跑子集，完整验证按 CI 固定清单。
-- 管理端：225 个 Vitest 文件；`npm run check` = typecheck + lint + test + build。
-- 小程序：371 个独立 Node 测试脚本；没有统一 `npm test`。
+- 后端静态计数：970 个 `test_*.py`、11,076 条 `test_` 函数（其中 3,073 条 async）；默认 pytest 只跑子集，完整验证按 CI 固定清单。
+- 管理端：249 个 Vitest 文件；`npm run check` = typecheck + lint + test + build。
+- 小程序：386 个顶层独立 Node 测试脚本（测试目录合计 402 个 JS）；没有统一 `npm test`。
+- GitHub workflow 当前 4 个：`ci.yml`、`reliability.yml`、`deploy.yml`、`publish-images.yml`；历史文档中的 `run_pipeline_ci.py` 三层 gate 已不再存在。
 - 架构测试清单在 `.github/workflows/ci.yml`；移动/新增测试文件必须同步清单。

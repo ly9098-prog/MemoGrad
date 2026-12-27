@@ -1,6 +1,16 @@
+---
+title: OCR Pipeline 架构文档
+type: reference
+status: reference
+owner: ocr
+updated: 2026-12-28
+tags: [ocr, architecture, audit]
+canonical: true
+---
+
 # OCR Pipeline 架构文档
 
-> 维护时间：2026-08-24（基于当前 `app.zip` 代码审计）
+> 初版：2026-08-24（基于 `app.zip` 的静态代码审计）；2026-12-28 补充生命周期与已修复项说明。
 > 审计参考：`docs/audit/OCR_PIPELINE_AUDIT_RECORDS.md`、`prompts/tasks/done/export-release-audit.md`
 >
 > **表格渲染约定**：表格控制在 2–3 列；长路径/标识符提供软换行点；复杂说明放到表格下方，避免 GitHub、文档站和窄屏预览横向溢出。
@@ -9,9 +19,11 @@
 >
 > **2026-08-24 代码核对**：本地 OCR 仍以 **PP-OCRv4** 为版本指纹；OCR 纠错默认链已变为 `PaddleOCR-VL → OpenAI-compatible LLM → rule fallback`，`DeepSeekFixer` 仅保留为兼容别名。`PIPELINE_COORDINATOR_MODE` 默认仍为 `shadow`，`STRUCTURE_FREEZE_MODE` 默认仍为 `legacy`。
 
+> **2026-12-28 当前实现校正：** 当前“现在到底实现了什么”以 [CURRENT_STATE](../project/CURRENT_STATE.md) 为准；当前生产运行以[部署与运维](../operations/README.md)为准。2026-08-24 审计表中的两项 P1 已在当前源码修复：`ocr_service.get_ocr_cache_stats()` 现从 `ocr_cache_service.get_cache_stats` 读取并保留安全降级；`production_config_validator` 在 `OCR_EXECUTION_BACKEND=paddlex_http` 时要求有效 HTTPS `OCR_REMOTE_URL`，并拒绝凭据、查询参数和片段。下述 2026-08-24 表格保留为当时审计证据，不自动代表当前状态或未决项。
+
 ---
 
-## 0. 2026-08-24 代码审计结论
+## 0. 2026-08-24 历史代码审计结论
 
 本节基于本次提供的 `app.zip` 后端应用代码进行静态审计。`python -m compileall` 已通过。该压缩包不包含完整 `tests/`，因此测试数量、覆盖率和历史 CI 用例数量未在本次审计中重新统计。
 
@@ -46,7 +58,7 @@
 
 ## 目录
 
-0. [2026-08-24 代码审计结论](#0-2026-08-24-代码审计结论)
+0. [2026-08-24 历史代码审计结论](#0-2026-08-24-历史代码审计结论)
 1. [现状架构](#1-现状架构)
 2. [各层 Input/Output 总结](#2-各层-inputoutput-总结)
 3. [推荐目标架构](#3-推荐目标架构)

@@ -3,8 +3,8 @@
 # 知识库健康报告
 
 - 文档数：**360**
-- 总行数：**58,172**
-- 生成时间：2026-12-28T05:22:24+08:00
+- 总行数：**58,354**
+- 生成时间：2026-12-28T06:26:09+08:00
 - 非研究类本地断链：**0**
 - 本地锚点失配：**0**
 - 研究资料相对链接（单独统计）：**157**
@@ -15,12 +15,13 @@
 
 | 类型 | 数量 |
 |---|---:|
-| reference | 235 |
-| audit | 40 |
-| historical | 32 |
+| reference | 234 |
+| audit | 37 |
+| historical | 35 |
 | stub | 19 |
 | plan | 17 |
 | evidence | 17 |
+| active | 1 |
 
 ## 目录分布
 
@@ -52,7 +53,7 @@
 | 行数 | 文档 |
 |---:|---|
 | 1826 | [生产数据库逐字段结构清单（2026-11-19）](../audit/PRODUCTION_DATABASE_FIELDS_2026-11-19.md) |
-| 938 | [Admin API 规范](../admin/ADMIN_API_SPEC.md) |
+| 944 | [Admin API 规范](../admin/ADMIN_API_SPEC.md) |
 | 821 | [Deploy Changelog — 生产发布与部署变更记录](../project/DEPLOY_CHANGELOG.md) |
 
 ## 重复标题（可能是不同轮次或证据文件）

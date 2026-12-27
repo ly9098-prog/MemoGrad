@@ -22,7 +22,7 @@
 | 番茄钟、408、公式、游客、健康 | [06-pomodoro-exam-formula-guest](../backend/api/06-pomodoro-exam-formula-guest.md) |
 | Admin API | [ADMIN_API_SPEC](../admin/ADMIN_API_SPEC.md) |
 
-Public 前缀 `/api/v1`；Admin 前缀 `/api/admin/v1`；内部 OCR worker 前缀 `/api/internal/ocr-worker`。路由装饰器静态计数为 477（含条件 RAG 时 479），不等于运行时 operation 数。
+Public 前缀 `/api/v1`；Admin 前缀 `/api/admin/v1`；内部 OCR worker 前缀 `/api/internal/ocr-worker`。已挂载路由对象计数为 Public 212 + 2 条条件 RAG、Admin 269、内部 OCR worker 9、应用健康检查 4；不含 RAG 合计 494，含 RAG 合计 496，不等于运行时 operation 数。
 
 ## 数据库分册
 
@@ -34,9 +34,10 @@ Public 前缀 `/api/v1`；Admin 前缀 `/api/admin/v1`；内部 OCR worker 前�
 | 导入、pipeline、batch | [03-imports](../backend/db/03-imports.md) |
 | 错题、复习、练习、AI 日志 | [04-learning-ai-logs](../backend/db/04-learning-ai-logs.md) |
 | 番茄钟、水印、绑定、考试 | [05-operations-exams](../backend/db/05-operations-exams.md) |
+| 通知、邮件投递与已读回执 | [通知中心](../backend/notifications.md) |
 | Admin 表与迁移规划 | [DB_SCHEMA_ADMIN](../admin/DB_SCHEMA_ADMIN.md) |
 
-源码有 90 个不同 `__tablename__`，157 个 Alembic 迁移；2026-12-28 核验的 head 为 `v38_notification_channels`。生产物理表数量是日期快照，不能从源码计数直接推断。
+源码有 94 个不同 `__tablename__`，157 个 Alembic 迁移；2026-12-28 核验的 head 为 `v38_notification_channels`。2026-12-27 K3s 切换停写基线曾核对 96 张 public 表、48,212 行；生产物理表数量是日期快照，不能从源码计数直接推断。
 
 ## 存储、同步与备份
 

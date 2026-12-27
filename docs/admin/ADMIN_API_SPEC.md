@@ -1,6 +1,6 @@
 # Admin API 规范
 
-> 版本：v2.14（普通用户读取白名单复用） | 状态：Admin API 基础能力已上线，各批次发布时间见 `project/DEPLOY_CHANGELOG.md`；普通用户读取白名单为 2026-12-12 源码口径，目标环境是否启用以运行时 OpenAPI 和发布记录为准 | 更新：2026-12-12
+> 版本：v2.15（通知管理） | 状态：Admin API 基础能力已上线，各批次发布时间见 `project/DEPLOY_CHANGELOG.md`；普通用户读取白名单为 2026-12-12 源码口径，通知管理按 2026-12-28 源码核对；目标环境是否启用以运行时 OpenAPI 和发布记录为准 | 更新：2026-12-28
 > 2026-12-12 说明：下文变更记录中的“本地实现/未部署”是当时批次状态，不代表示当前环境。当前路由、权限和响应以源码/运行时 OpenAPI 为准，发布状态见 `project/DEPLOY_CHANGELOG.md`。
 > 修订自审计报告 I8（统一 Stripe 风格）、I10（liveness/readiness）、C1（拆分 app-users 与 admin-users）
 >
@@ -15,6 +15,7 @@
 - **变更原因**：2026-11-18 修复原文件手动恢复，新增批量失败图片重传；历史列表包含批量图片任务、失败及零题记录，详情补充分页元数据。本轮为本地实现，未部署。
 - **变更原因**：2026-11-20 新增独立 Admin 主机、邮箱 OTP、已验证邮箱密码恢复、临时密码首登改密与 host-only refresh Cookie。源码、迁移和本地测试已完成，未部署生产。
 - **变更原因**：2026-11-21 普通用户读取不再使用独立只读 JWT/Cookie 与 `/readonly/*` 业务副本。现改为复用原题库/图谱 Admin API，由后端按 Admin/普通用户身份域分别鉴权，并对普通用户限制方法/路径白名单、可见范围和响应投影；不进入 Admin RBAC，不涉及数据库迁移。
+- **变更原因**：2026-12-28 同步通知管理：Admin 端新增 `notification:read` / `notification:send` 权限与 `/api/admin/v1/notifications*` 路由，覆盖收件人搜索、预览、图片上传、立即/定时发布、编辑、删除、撤回及邮件投递状态；完整契约以[通知中心](../backend/notifications.md)为准。
 
 ---
 
@@ -673,6 +674,11 @@ completion_auto_answer_reasoning, completion_auto_knowledge_tags
 - 换题与状态动作的失败不走全局 detail 脱敏。换题校验失败时 `error.code` 为 `EXAM_PAPER_ITEMS_INVALID`（或 `EXAM_PAPER_NOT_FOUND` / `EXAM_PAPER_STATE_ERROR`）。状态动作失败时为 `EXAM_PAPER_ACTION_INVALID` 或上述 not-found / state 码。HTTP 仍是 404 / 409 / 422。
 
 ---
+
+### 3.17 通知管理 `/notifications`（2026-12-28 同步）
+
+- 查看历史/详情需要 `notification:read`；收件人搜索、预览、图片上传、立即/定时发布、编辑、删除与撤回需要 `notification:send`。
+- 发送方式为 `station` / `email` / `both`，迁移为 `v35_station_notifications` 至 `v38_notification_channels`；完整端点、响应和邮件投递语义见[通知中心](../backend/notifications.md)。
 
 ## 四、统一响应结构（I8 修订：Stripe 风格）
 

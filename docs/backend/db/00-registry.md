@@ -6,6 +6,8 @@
 >
 > 2026-11-20生产核实：PostgreSQL15.18 / pgvector0.8.6，当时 Alembic 为 **`v23_database_consistency`**；79张ORM表加`alembic_version`、`question_embeddings`共81张物理表，1,091字段、387索引、139外键，全部外键有效，`alembic check`通过。完整原始字段快照见[全表审查报告](../../audit/PRODUCTION_DATABASE_REVIEW_2026-11-19.md)，本次迁移及修复结果见[生产修复交付](../../audit/PRODUCTION_DATABASE_REPAIR_2026-11-19.md)。
 >
+> 2026-12-28 当前源码基线：`backend/app/models/` 有 54 个模型模块、51 个含 `__tablename__`、94 个不同表名；Alembic 共 157 个迁移文件，head 为 **`v38_notification_channels`**。相较 2026-11-19 的 79 表快照，后续新增了身份、账号边界、AI 策略、通知等结构与数据变更；“完整物理表注册表（2026-11-19）”仍按当时日期保留，不重写为现状。当前生产物理表待独立查询，2026-12-27 切换记录曾核对 96 张 public 表。
+>
 > 2026-11-21 日期快照（非当前 schema 声明）：多身份认证与账号密码登录已发布，生产数据库为 **`v25_user_password_auth`**；普通用户 Web 与 Admin 共用统一前端工程。
 >
 > 2026-11-22生产状态：普通用户端类型与活跃来源治理已发布，生产数据库为 **`v26_user_client_boundary`**；新增 `registration_source`、`last_active_client`、`last_active_at`。空 SQLite 已验证 `v25 → v26 → v25`，生产使用包含 v26 的新镜像执行迁移，`alembic current/heads` 与 `alembic check` 均通过。
@@ -17,6 +19,8 @@
 > 历史阶段记录：2026-11-19 新增 `task_outbox.owner_user_id` 时，本地 SQLite 曾迁至 `v21_task_outbox_owner`，302 条 outbox 中79条回填归属；该修复记录当时标注“生产尚未迁移”，不是上述只读核实后的当前状态。详见[安全修复记录](../../security/MINIPROGRAM_SECURITY_FIXES_2026-11-19.md)。
 >
 > 已上线v23：`answer_behaviors.practice_record_id`增加普通可空唯一索引；daily的NULL variant分组增加四列部分唯一索引；导入`question_id`为Integer + `ON DELETE SET NULL`，保留发布历史；题目科目FK为RESTRICT。版本复用验证实际字段/KP，旧摘要失配单独巡检；向量按当前内容/科目/题型核验。37题与97已有向量已修复，全量实质一致性问题、当前跨科目、导入悬挂、过期导出残留均0；2,615个旧版本摘要兼容项、17条历史跨科目关联及116条缺向量保留，详见[机器结果](../../audit/evidence/production-database-repair-result-2026-11-20.json)。
+>
+> 通知域由 `v35_station_notifications` 新增 3 张表与 2 个权限，`v36_notification_email` 新增 `notification_email_deliveries` 及邮件字段，`v37_notification_management` 增加定时/撤回/富文本状态，`v38_notification_channels` 收敛为 `station` / `email` / `both`。字段与行为契约以[通知中心](../notifications.md)为准。
 
 ---
 
@@ -65,6 +69,10 @@
 | user_pomodoro_settings | 用户番茄钟设置 | user_id (PK), day_start_minute |
 | watermark_rules | PDF 水印过滤规则 | pattern, rule_type, is_active |
 | app_user_admin_bindings | 普通用户-管理员绑定 | user_id (唯一), admin_user_id (唯一) |
+| notifications | 站内/邮件通知主体 | title, body, content_json, audience, status, channel, scheduled_at, revoked_at |
+| notification_recipients | 定向通知收件人映射 | notification_id + user_id（PK） |
+| notification_read_receipts | 用户通知已读回执 | notification_id + user_id（PK）, read_at |
+| notification_email_deliveries | 通知邮件投递队列与状态 | notification_id + user_id（唯一）, email, status, attempts, next_attempt_at |
 
 > 2026-09 新增（408 学习体系与稳定性迁移，均已部署生产）：
 >

@@ -1,6 +1,6 @@
 # 2240AI 系统架构
 
-> 基于代码与运行时索引（Codebase Memory）整理，不含未来设计。全篇核对：2026-09-02；2026-10-19/20 补充分批职责拆分说明；2026-10-23 修正模块清单文件名、services 文件数、grade_batch 端点与时区表述；2026-12-27 生产运行已迁移到单节点 K3s，下表已更新运行方式，不代表全篇重新验收。
+> 基于代码与运行时索引（Codebase Memory）整理，不含未来设计。全篇核对：2026-09-02；2026-10-19/20 补充分批职责拆分说明；2026-10-23 修正模块清单文件名、services 文件数、grade_batch 端点与时区表述；2026-12-27 生产运行已迁移到单节点 K3s；2026-12-28 校正 FastAPI 版本、普通用户多身份口径、服务目录描述与当前生产入口。历史批次明细只证明当时范围，不代表全篇重新完成运行验收。
 
 ---
 
@@ -68,7 +68,7 @@ OCR 架构测试 `backend/tests/architecture/test_architecture_boundaries.py` �
 - **单体后端**，不分微服务，3 层：Route → Service → Model
 - **暂存区模式**：所有导入/AI 生成数据先入 `question_imports`，人工审核后才进 `questions`
 - **AI 降级**：统一 Gateway 负责并发、限流、熔断、Token 预算和 fallback
-- **双身份隔离**：小程序用户使用微信 openid；Admin 使用独立用户名/密码与 JWT 域
+- **双身份隔离**：普通用户学习数据归属 `users.id`，登录身份由 `user_auth_identities` 承载（微信、验证邮箱、GitHub 与可选账号密码）；Admin 使用独立用户名/密码与 JWT 域
 - **导入暂存**：OCR/AI 结果先进入 `question_imports`，人工审核后才发布到 `questions`
 
 ---
@@ -77,7 +77,7 @@ OCR 架构测试 `backend/tests/architecture/test_architecture_boundaries.py` �
 
 | 层级 | 技术 | 版本/说明 |
 |------|------|-----------|
-| 后端框架 | FastAPI | 0.162.7, 异步 |
+| 后端框架 | FastAPI | 0.165.0, 异步 |
 | ORM | SQLAlchemy 2.0 | async 模式 |
 | 数据库(开发) | SQLite | aiosqlite |
 | 数据库(生产) | PostgreSQL 15+ | asyncpg |
@@ -101,7 +101,7 @@ postgraduate-ai/
 │   ├── core/         # 基础设施 (config/database/security)
 │   ├── models/       # SQLAlchemy ORM 模型
 │   ├── schemas/      # Pydantic 模型
-│   ├── services/     # 业务逻辑 (258个.py文件，2026-11-12 统计；另有 practice/export 等子包)
+│   ├── services/     # 业务逻辑、任务编排与 practice/export/notification 等领域子包
 │   ├── features/     # 导入管线 (ImportTextNormalizer 等)
 │   ├── ai/           # AI 集成（OpenAI-compatible 网关，模型由 Admin API 配置）
 │   └── main.py
@@ -138,6 +138,7 @@ postgraduate-ai/
 | 编程题渲染 | ✅ 已接入 | Admin 专用代码渲染；小程序 CODE 渲染路径 |
 | 题目图片预加载 | ✅ 已接入 | `question-image-cache.js` 会话级预解码缓存 |
 | Admin 运维中心 | ✅ 已接入 | 系统健康、任务、队列、追踪、备份权限隔离 |
+| 通知中心 | ✅ 已上线 | 站内、邮件与双通道发送；广播/定向、定时、撤回、已读回执与邮件投递状态 |
 | 408 选择题考试域 | ✅ 已部署 | `models/exam.py`、`/api/v1/exams`、`/api/admin/v1/exams`。试卷有 `public_id` 与软删除；作答绑定 `question_version_id`，可放弃或按时长过期 |
 | 408 学习体系 | ✅ 已部署 | 学习计划（study_plan）、错因诊断（error_diagnosis）、408 大纲（syllabus）、知识地图 |
 | 刷题稳定性 | ✅ 已部署 | 顺序预约（sequential_reservation）、答案投影 outbox（task_outbox）、会话 scope（practice_sessions.syllabus_version_id） |
@@ -236,6 +237,8 @@ PDF → pdf_classifier (逐页判断)
 
 ## 相关链接
 
-- [[docs/architecture/PRODUCTION_ARCH.md|PRODUCTION_ARCH]] — 生产架构
-- [[docs/architecture/API_ROUTER_STRUCTURE.md|API_ROUTER_STRUCTURE]] — 路由结构
-- [[docs/project/PROJECT_RULES.md|PROJECT_RULES]] — 长期项目规则
+- [PRODUCTION_ARCH](PRODUCTION_ARCH.md) — 当前生产架构摘要与历史 CI 边界
+- [部署与运维](../operations/README.md) — 当前 K3s 运行与发布
+- [CURRENT_STATE](../project/CURRENT_STATE.md) — 当前实现快照
+- [API_ROUTER_STRUCTURE](API_ROUTER_STRUCTURE.md) — 路由结构
+- [PROJECT_RULES](../project/PROJECT_RULES.md) — 长期项目规则

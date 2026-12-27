@@ -1,9 +1,11 @@
 # ADR-0012: Markdown 知识库与零依赖检索层
 
-- **Status**: Accepted
+- **Status**: Accepted（2026-12-28 补充 Git 跟踪实施状态）
 - **Date**: 2026-12-12
 - **Scope**: `docs/`、`scripts/docs/`
 - **Related**: [知识库维护规范](../../MAINTENANCE.md)、[当前实现快照](../../project/CURRENT_STATE.md)
+
+> 2026-12-28 实施补充：本 ADR 原始上下文记录的是重构启动时 `docs/` 仍被忽略的状态。后续用户明确要求恢复并跟踪文档；当前 `.gitignore` 已选择性放行 Markdown、两份 `_meta` JSON 与 `scripts/docs` 工具，`docs/` 有 520 个已跟踪文件。ADR 的“持续分层与可校验”决策不变，但“新增 Markdown 默认不进入 Git”的限制已被本次实施更新取代；历史上下文保留用于解释 2026-12-12 的重构基线。
 
 ## Context
 
@@ -55,8 +57,14 @@
 - `docs/_meta/` 是生成文件，修改 Markdown 后必须重新 `build`；
 - 新增文档需要被 `INDEX.md` 或主题 MOC 收录，否则会成为孤儿；
 - 研究资料（Apple HIG 等）的 159 个缺失相对链接单独统计，不作为项目导航门禁；
-- `/docs/` 的 Git 跟踪仍不一致，当前重构文件默认不会进入普通 `git status`；
+- `/docs/` 的 Git 跟踪在 2026-12-12 基线时仍不一致，重构文件默认不会进入普通 `git status`（2026-12-28 规则与状态见“跟踪规则更正”）；
 - “1000 倍”不是可复现指标；本 ADR 以入口缩短、0.2 秒级检索和可检查性作为验收。
+
+## 2026-12-28 跟踪规则更正
+
+- 当前 Git 跟踪目标是项目 Markdown 正文、`_meta/catalog.json`、`_meta/search-index.json` 和文档工具；并非把全部 161MB 原始证据重新加入待提交集合。
+- 早期已跟踪的二进制证据继续由 Git 管理；`.gitignore` 不会因规则变化自动取消跟踪。是否清理这类历史资产须单独评估和授权。
+- 新文档仍遵守标题/链接校验、生命周期与脱敏规则；实际跟踪状态以 `git ls-files docs` 和 `git status` 为准。
 
 ## Maintenance
 

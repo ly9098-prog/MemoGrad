@@ -3,12 +3,13 @@
 > 本文件是 auditor-agent 的审计入口，用于快速确定审计范围、风险重点和应查文档。
 > 审计原则：先定位风险与最小修复点，不做大规模重构，不替代实现 agent 写业务代码。
 
-最新数据库审查：[生产数据库全表结构与冗余审查（2026-11-19）](PRODUCTION_DATABASE_REVIEW_2026-11-19.md)，原始快照覆盖真实生产81表、1,091字段、385索引与138外键；[逐字段清单](PRODUCTION_DATABASE_FIELDS_2026-11-19.md)与[原始机器证据](evidence/production-database-2026-11-19.json)。后续[修复交付](PRODUCTION_DATABASE_REPAIR_2026-11-19.md)已获用户确认，并于2026-11-20完成生产v23、37题修复、97已有向量重建和过期清理；当前387索引/139外键、实质一致性问题0，历史摘要及冗余候选保留，见[修复后机器结果](evidence/production-database-repair-result-2026-11-20.json)。
+最近一次专项生产数据库审查：[生产数据库全表结构与冗余审查（2026-11-19）](PRODUCTION_DATABASE_REVIEW_2026-11-19.md)。这是 2026-11-19 的只读历史快照：原始记录覆盖当时生产 81 表、1,091 字段、385 索引与 138 外键，[逐字段清单](PRODUCTION_DATABASE_FIELDS_2026-11-19.md) 与[原始机器证据](evidence/production-database-2026-11-19.json) 保留当时口径。后续[修复交付](PRODUCTION_DATABASE_REPAIR_2026-11-19.md)于 2026-11-20 完成生产 `v23_database_consistency`、37 题修复、97 已有向量重建和过期清理；当时为 387 索引/139 外键、实质一致性问题 0，见[修复后机器结果](evidence/production-database-repair-result-2026-11-20.json)。这些数字不描述当前生产：迁移链已推进到 `v38_notification_channels`，2026-12-27 单节点 K3s 切换停写基线为 96 张 public 表、48,212 行；当前源码与 head 以 [DB_SCHEMA](../backend/DB_SCHEMA.md) 和 [CURRENT_STATE](../project/CURRENT_STATE.md) 为准。
 
 其他长期入口：
 
 - [题目/PDF 一致性审计（历史快照，已拆分案例）](question_imports_pdf_audit.md)
 - [AI 学习行为建模前置审计（历史只读快照，附录已拆分）](../AI_DATA_AUDIT.md)
+- [OCR Pipeline 历史状态与 2026-07-19 审计矩阵](ocr_pipeline/CURRENT_STATE.md)
 - [OCR 修复案例语料](../ocr/OCR_FIX_CASES.md)
 
 ---
@@ -175,8 +176,8 @@
 
 ## 相关链接
 
-- [[docs/project/BUGS_HISTORY.md|BUGS_HISTORY]] — 缺陷历史归档
-- [[docs/project/PROJECT_RULES.md|PROJECT_RULES]] — 长期项目规则
-- [[docs/admin/ADMIN_ARCHITECTURE.md|ADMIN_ARCHITECTURE]] — 管理端架构
-- [[docs/admin/RBAC_RULES.md|RBAC_RULES]] — RBAC 与身份域
-- [[docs/admin/AUDIT_LOG.md|AUDIT_LOG]] — 审计记录
+- [BUGS_HISTORY](../project/BUGS_HISTORY.md) — 缺陷历史归档
+- [PROJECT_RULES](../project/PROJECT_RULES.md) — 长期项目规则
+- [ADMIN_ARCHITECTURE](../admin/ADMIN_ARCHITECTURE.md) — 管理端架构
+- [RBAC_RULES](../admin/RBAC_RULES.md) — RBAC 与身份域
+- [AUDIT_LOG](../admin/AUDIT_LOG.md) — 审计记录

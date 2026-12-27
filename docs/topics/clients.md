@@ -1,6 +1,6 @@
 # 小程序、用户 Web 与 UI
 
-> 主题导航，更新于 2026-12-12。小程序和 Web 共享后端，但页面/渲染/交互规则不同，不要互相套用。
+> 主题导航，更新于 2026-12-28。小程序和 Web 共享后端，但页面/渲染/交互规则不同，不要互相套用。
 
 ## 先读
 
@@ -11,10 +11,12 @@
 
 ## 客户端形状
 
-- 小程序：原生微信小程序，`app.json` 当前 2 个主包页面 + 12 个分包、26 个注册页面。
+- 小程序：原生微信小程序，`app.json` 当前 2 个主包页面 + 12 个分包内 26 页，共 28 个注册页面；`account` 分包包含通知列表与详情。
 - 用户 Web 与 Admin 共用 `admin-frontend/`；生产按域名/服务拆分，但源码同仓。
 - 小程序主包保持登录/首页；学习、考试、知识、公式、番茄钟、导出在分包。
-- 用户 Web 提供登录、Dashboard、练习、错题、公式、题库、知识图谱、账号设置；部分能力仍以小程序为主。
+- 用户 Web 根路径按 Host 分流：Admin Host 进入 `/dashboard`，其他 Host 进入 `/welcome`。`/welcome` 用 Three.js + Theatre.js 呈现四幕产品官网，并提供静态/降级路径与奶蛙互动彩蛋。
+- 用户 Web 提供登录、Dashboard、练习、错题、公式、题库、知识图谱、通知、账号设置；桌面与小程序共用通知数据和已读状态。
+- 最新品牌以 `miniprogram/assets/icons/memograd-mark.svg`、Web 静态品牌资源与 README 预览为准；截图/旧 Logo 只作为日期证据。
 
 ## 关键规则
 
@@ -28,6 +30,7 @@
 | 冷启动恢复 | [LAUNCH_RESUME](../frontend/LAUNCH_RESUME.md) |
 | 公式阅读器 | [FORMULA_READER_UI](../frontend/FORMULA_READER_UI.md) |
 | 用户 Web 登录 | [USER_WEB_AUTH](../frontend/USER_WEB_AUTH.md) |
+| 站内、邮件与双通道通知 | [通知中心契约](../backend/notifications.md) |
 | Admin 设计系统实施 | [ui-refactor/design-system](../ui-refactor/design-system.md) |
 | 学习统计页历史规划（已拆分） | [DASHBOARD_UI_OPTIMIZATION_PLAN](../frontend/DASHBOARD_UI_OPTIMIZATION_PLAN.md) |
 
@@ -40,5 +43,5 @@
 ## 验证边界
 
 - 小程序没有统一 `npm test`；测试是独立 Node 脚本，修改渲染后还需微信开发者工具编译和真机/模拟器验收。
-- 管理端测试入口是 `npm run typecheck`、`lint`、`test`；构建改动再加 `npm run build` 或 `npm run check`。
+- 当前静态计数为 386 个顶层小程序测试脚本；管理端测试入口是 `npm run typecheck`、`lint`、`test`，构建改动再加 `npm run build` 或 `npm run check`。
 - 设计/截图证据在 `frontend/evidence/`、`ui-refactor/evidence/`；它们是日期证据，不等于当前页面。

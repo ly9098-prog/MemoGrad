@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T05:22:23+08:00",
+  "generated_at": "2026-12-28T06:26:08+08:00",
   "count": 360,
   "documents": [
     {
@@ -677,7 +677,7 @@
       "area": "admin",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "版本：v2.14（普通用户读取白名单复用） | 状态：Admin API 基础能力已上线，各批次发布时间见 project/DEPLOYCHANGELOG.md；普通用户读取白名单为 2026-12-12 源码口径，目标环境是否启用以运行时 OpenAPI 和发布记录为准 | 更新：2026-12-12 2026-12-12 说明：下文变更记录中的“本地实现/未部署”是当时批次状态，不代表示当前环境。当前路由、权限和响应以源码/运行时 OpenAPI 为准，发布状态见 pro…",
+      "summary": "版本：v2.15（通知管理） | 状态：Admin API 基础能力已上线，各批次发布时间见 project/DEPLOYCHANGELOG.md；普通用户读取白名单为 2026-12-12 源码口径，通知管理按 2026-12-28 源码核对；目标环境是否启用以运行时 OpenAPI 和发布记录为准 | 更新：2026-12-28 2026-12-12 说明：下文变更记录中的“本地实现/未部署”是当时批次状态，不代表示当前环境。当前路由、权限和响应以源码/运行时 OpenA…",
       "tags": [],
       "headings": [
         "一、基础规范",
@@ -707,6 +707,7 @@
         "3.14 AI 配置键值对 `/ai-configs`（2026-06-10 新增）",
         "3.15 公式卡 `/formulas`（2026-08-10 同步）",
         "3.16 408 考试 `/exams`（2026-09-23 同步）",
+        "3.17 通知管理 `/notifications`（2026-12-28 同步）",
         "四、统一响应结构（I8 修订：Stripe 风格）",
         "成功响应（HTTP 200）",
         "分页列表响应（HTTP 200）",
@@ -765,7 +766,7 @@
       "area": "admin",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "版本：v2.6（补齐登录成功与单题导入审核审计） | 状态：已同步 | 更新：2026-11-01 修订自审计报告 C5（分级写入策略）、I7（分区与归档） 取代旧文档 OPERATIONLOG.md",
+      "summary": "版本：v2.7（补齐通知管理与邮件派发审计） | 状态：已同步 | 更新：2026-12-28 修订自审计报告 C5（分级写入策略）、I7（分区与归档） 取代旧文档 OPERATIONLOG.md 2026-12-28 补充：通知创建/编辑/删除/撤回分别在 Admin service 同事务写入 notification.send、notification.schedule、notification.update、notification.delete、notificati…",
       "tags": [],
       "headings": [
         "一、命名变更说明",
@@ -1058,7 +1059,7 @@
       "area": "admin",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "版本：v2.5（普通用户读取白名单版） | 状态：已实施 | 更新：2026-11-21 修订自审计报告 C1（移除 normaluser）、C3（superadmin 走 rolepermissions）、C4（删除方案 B）、I5（双维度限流）、I6（role-version）、I9（用户级 nbf） - 变更原因：2026-05-30 同步 Phase 7 新增 aisetting:read / aisetting:write 权限、seed 覆盖与 AI 解析额度绕过…",
+      "summary": "版本：v2.6（通知权限同步版） | 状态：已实施 | 更新：2026-12-28 修订自审计报告 C1（移除 normaluser）、C3（superadmin 走 rolepermissions）、C4（删除方案 B）、I5（双维度限流）、I6（role-version）、I9（用户级 nbf） - 变更原因：2026-05-30 同步 Phase 7 新增 aisetting:read / aisetting:write 权限、seed 覆盖与 AI 解析额度绕过语义",
       "tags": [],
       "headings": [
         "一、角色定义",
@@ -1072,6 +1073,7 @@
         "审计与统计",
         "系统运维",
         "AI 设置",
+        "通知管理",
         "其他已注册能力",
         "三、角色 - 权限初始映射（C3 修订）",
         "Seed 脚本逻辑",
@@ -1109,7 +1111,7 @@
       "area": "admin",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "本目录包含 2240AI 后台管理系统（Admin Dashboard）的所有设计文档。 当前文档版本：v2.10（普通用户读取白名单版，2026-11-21） 当前状态：Admin Backend 已并入现有 FastAPI 后端，在 /api/admin/v1 命名空间实现；实际 route 文件位于 backend/app/api/v1/admin.py，由 backend/app/api/admin/router.py 聚合。ORM 使用 SQLAlchemy，迁移使…",
+      "summary": "本目录包含 2240AI 后台管理系统（Admin Dashboard）的所有设计文档。 当前文档版本：v2.16（通知管理与当前实现口径，2026-12-28） 当前状态：Admin Backend 已并入现有 FastAPI 后端，在 /api/admin/v1 命名空间实现；实际 route 文件位于 backend/app/api/v1/admin.py，由 backend/app/api/admin/router.py 聚合。ORM 使用 SQLAlchemy，迁移…",
       "tags": [],
       "headings": [
         "文档列表",
@@ -2346,10 +2348,14 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "维护时间：2026-08-24（基于当前 app.zip 代码审计） 审计参考：docs/audit/OCRPIPELINEAUDITRECORDS.md、prompts/tasks/done/export-release-audit.md 表格渲染约定：表格控制在 2–3 列；长路径/标识符提供软换行点；复杂说明放到表格下方，避免 GitHub、文档站和窄屏预览横向溢出。 里程碑状态：Sprint 0–3 的主要能力已落地；Gateway/IR/统一安全仍处于收敛阶段",
-      "tags": [],
+      "summary": "初版：2026-08-24（基于 app.zip 的静态代码审计）；2026-12-28 补充生命周期与已修复项说明。 审计参考：docs/audit/OCRPIPELINEAUDITRECORDS.md、prompts/tasks/done/export-release-audit.md 表格渲染约定：表格控制在 2–3 列；长路径/标识符提供软换行点；复杂说明放到表格下方，避免 GitHub、文档站和窄屏预览横向溢出。 里程碑状态：Sprint 0–3 的主要能力已落地…",
+      "tags": [
+        "ocr",
+        "architecture",
+        "audit"
+      ],
       "headings": [
-        "0. 2026-08-24 代码审计结论",
+        "0. 2026-08-24 历史代码审计结论",
         "0.1 本次审计后的优先级",
         "目录",
         "1. 现状架构",
@@ -2547,22 +2553,29 @@
     },
     {
       "path": "architecture/PRODUCTION_ARCH.md",
-      "title": "Production Architecture — 三层 CI Gate + 4-Layer Pipeline",
+      "title": "生产架构：单节点 K3s 与管道历史边界",
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "最后更新: 2026-06-24",
-      "tags": [],
+      "summary": "2026-12-28 校正。本文前半部分给出当前生产入口；后半部分保留 2026-06-24 的三层 CI Gate / 四层 Pipeline 原文，仅用于追溯历史决策",
+      "tags": [
+        "architecture",
+        "deploy",
+        "ci",
+        "ocr",
+        "history"
+      ],
       "headings": [
-        "1. CI 三层 Gate 结构",
+        "当前生产架构（2026-12-28）",
+        "历史记录：CI 三层 Gate 结构",
         "Gate 规则",
         "运行方式",
-        "2. Pipeline Runtime Flow (4-Layer SSOT Architecture)",
-        "3. SSOT 位置与引用关系",
+        "历史记录：Pipeline Runtime Flow (4-Layer SSOT Architecture)",
+        "历史记录：SSOT 位置与引用关系",
         "不变式 (Invariant)",
-        "4. OCR Degraded Dependency",
+        "历史记录：OCR Degraded Dependency（已失效）",
         "隔离机制",
-        "5. 系统最终状态",
+        "历史记录：2026-06-24 系统状态（已失效）",
         "相关链接"
       ],
       "topics": [
@@ -2799,7 +2812,7 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "基于代码与运行时索引（Codebase Memory）整理，不含未来设计。全篇核对：2026-09-02；2026-10-19/20 补充分批职责拆分说明；2026-10-23 修正模块清单文件名、services 文件数、gradebatch 端点与时区表述；2026-12-27 生产运行已迁移到单节点 K3s，下表已更新运行方式，不代表全篇重新验收",
+      "summary": "基于代码与运行时索引（Codebase Memory）整理，不含未来设计。全篇核对：2026-09-02；2026-10-19/20 补充分批职责拆分说明；2026-10-23 修正模块清单文件名、services 文件数、gradebatch 端点与时区表述；2026-12-27 生产运行已迁移到单节点 K3s；2026-12-28 校正 FastAPI 版本、普通用户多身份口径、服务目录描述与当前生产入口。历史批次明细只证明当时范围，不代表全篇重新完成运行验收",
       "tags": [],
       "headings": [
         "总体架构",
@@ -3240,13 +3253,14 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "- Status: Accepted - Date: 2026-12-12 - Scope: docs/、scripts/docs/ - Related: 知识库维护规范、当前实现快照",
+      "summary": "- Status: Accepted（2026-12-28 补充 Git 跟踪实施状态） - Date: 2026-12-12 - Scope: docs/、scripts/docs/ - Related: 知识库维护规范、当前实现快照",
       "tags": [],
       "headings": [
         "Context",
         "Decision",
         "Alternatives considered",
         "Consequences",
+        "2026-12-28 跟踪规则更正",
         "Maintenance"
       ],
       "topics": [
@@ -3936,12 +3950,16 @@
     },
     {
       "path": "audit/ocr_pipeline/CURRENT_STATE.md",
-      "title": "OCR Pipeline — Current State",
+      "title": "OCR Pipeline — 历史状态快照（2026-07-19）",
       "area": "audit",
-      "lifecycle": "audit",
+      "lifecycle": "historical",
       "authority": "supporting",
       "summary": "Last updated: 2026-07-19 Commit: 565277e (dirty) Python: 3.12.3 (WSL2) Phase status: P5-P6-P7 all VERIFIED (except P6-01 DocumentIR PARTIAL, P7-01/P7-02 PARTIAL)",
-      "tags": [],
+      "tags": [
+        "ocr",
+        "audit",
+        "historical"
+      ],
       "headings": [
         "Repository Baseline",
         "Updated Architecture (Post-Sprint 4D)",
@@ -3961,10 +3979,14 @@
       "path": "audit/ocr_pipeline/ISSUE_MATRIX.md",
       "title": "OCR Pipeline — Issue Matrix",
       "area": "audit",
-      "lifecycle": "audit",
+      "lifecycle": "historical",
       "authority": "supporting",
       "summary": "Date: 2026-07-19 Commit: 565277e (dirty) P4 Status: VERIFIED — 265+ tests pass (Sprint 4D regression)",
-      "tags": [],
+      "tags": [
+        "ocr",
+        "audit",
+        "historical"
+      ],
       "headings": [
         "P1 New Issues",
         "S0 Issues from fix_task",
@@ -3992,10 +4014,14 @@
       "path": "audit/ocr_pipeline/RELEASE_EVIDENCE.md",
       "title": "Release Evidence — OCR Pipeline",
       "area": "audit",
-      "lifecycle": "audit",
+      "lifecycle": "historical",
       "authority": "supporting",
       "summary": "Date: 2026-07-19 Code-under-test SHA: 61bd102 (clean — no staged/unstaged changes to source) Evidence-document SHA: (updated by this edit) Python interpreter: ./backend/.venv/bin/python Python version: 3.12.3 Test environment: OCREXECUTIONB…",
-      "tags": [],
+      "tags": [
+        "ocr",
+        "evidence",
+        "historical"
+      ],
       "headings": [
         "P0 — Baseline & Release Gates",
         "P1/P2 — Gateway, Coordinator & Process Isolation",
@@ -4826,7 +4852,7 @@
       "area": "backend",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "Status: Active · Last verified: 2026-12-12 Source of truth: 代码与运行时 OpenAPI 是最终依据；本页与分区文档用于导航和契约说明，若与实际实现不一致，以代码和运行时 OpenAPI 为准。 Scope: 本索引覆盖用户端 /api/v1 的认证与用户、题库、练习、错题、复习、答题行为、AI、统计看板、知识点、题库导入、代码 RAG、番茄钟、408 考试、公式与速记卡、游客体验、408 智能学习中心的掌握度与健康…",
+      "summary": "Status: Active · Last verified: 2026-12-28 Source of truth: 代码与运行时 OpenAPI 是最终依据；本页与分区文档用于导航和契约说明，若与实际实现不一致，以代码和运行时 OpenAPI 为准。 Scope: 本索引覆盖用户端 /api/v1 的认证与用户、题库、练习、错题、复习、答题行为、AI、统计看板、知识点、题库导入、代码 RAG、通知、番茄钟、408 考试、公式与速记卡、游客体验、408 智能学习中心的掌握度…",
       "tags": [],
       "headings": [
         "分区文件",
@@ -7886,6 +7912,7 @@
       "summary": "记录项目重大变更",
       "tags": [],
       "headings": [
+        "2026-12-28：v5.6.0、通知中心、官网与单节点 K3s 发布",
         "2026-12-12：项目知识库重构与检索收敛（本地文档）",
         "2026-12-03：修复 GitHub CI 迁移回归版本断言（1faa28ad）",
         "2026-12-02：复习结果知识点、AI 复盘事实校验与刷题页 LaTeX 修复（本地）",
@@ -7929,12 +7956,20 @@
     },
     {
       "path": "project/CURRENT_STATE.md",
-      "title": "当前实现快照（2026-12-12）",
+      "title": "当前实现快照（2026-12-28）",
       "area": "project",
-      "lifecycle": "reference",
+      "lifecycle": "active",
       "authority": "canonical",
-      "summary": "用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 核验方式：静态扫描 backend/、admin-frontend/、miniprogram/、deploy/；读取 package.json、requirements.txt、pyproject.toml、ORM 模型、路由和配置；离线执行 alembic heads。 未执行：后端 pytest、管理端 typecheck/lint/test/build、小程序开发者工…",
-      "tags": [],
+      "summary": "用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 核验对象：当前工作树，基于 main@f106e294e；release tag v5.6.0 指向 9ffaa3a63。工作树还包含尚未提交的 CodeQL / Secret Scanning 安全整改，不代表已推送、已部署或已完成远端重扫。 核验方式：静态扫描 backend/、admin-frontend/、miniprogram/、deploy/；读取依赖锁文件、O…",
+      "tags": [
+        "current",
+        "architecture",
+        "api",
+        "database",
+        "admin",
+        "miniprogram",
+        "deploy"
+      ],
       "headings": [
         "1. 产品与服务面",
         "2. 技术版本（源码/锁文件）",
@@ -7943,14 +7978,17 @@
         "数据库",
         "4. 身份与认证",
         "5. 学习闭环",
-        "6. OCR、AI 与导入",
-        "7. Admin 与客户端",
+        "6. 通知中心与产品官网",
+        "7. OCR、AI 与导入",
+        "8. Admin 与客户端",
         "Admin",
         "小程序 / 用户 Web",
-        "8. 部署与运行默认值",
-        "9. 本轮已修正的文档漂移",
-        "10. 待确认 / 未验证",
-        "11. 继续阅读"
+        "9. 部署与运行默认值",
+        "10. 文档校正记录",
+        "2026-12-28",
+        "2026-12-12（历史校正记录）",
+        "11. 待确认 / 未验证",
+        "12. 继续阅读"
       ],
       "topics": [
         "governance"
@@ -8484,7 +8522,7 @@
       "area": "project",
       "lifecycle": "plan",
       "authority": "canonical",
-      "summary": "2026-09-23 重写。旧版仍写着「MVP 完成 + 导入管线开发中」，和现行代码不符。 能力细节以仓库根目录 README.md、docs/project/CHANGELOG.md 和代码为准。本文件只说明现在做到哪，以及哪些旧文档不能再当施工单",
+      "summary": "2026-09-23 重写，2026-12-28 按 v5.6.0、通知中心和单节点 K3s 现状校正。旧版仍写着「MVP 完成 + 导入管线开发中」，和现行代码不符。 能力细节以仓库根目录 README.md、docs/project/CHANGELOG.md 和代码为准。本文件只说明现在做到哪，以及哪些旧文档不能再当施工单",
       "tags": [],
       "headings": [
         "当前阶段",
@@ -8577,7 +8615,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-12。Admin 与用户身份域隔离；权限和审计不能由前端自造",
+      "summary": "主题导航，更新于 2026-12-28。Admin 与用户身份域隔离；权限和审计不能由前端自造",
       "tags": [],
       "headings": [
         "先读",
@@ -8652,7 +8690,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-12。小程序和 Web 共享后端，但页面/渲染/交互规则不同，不要互相套用",
+      "summary": "主题导航，更新于 2026-12-28。小程序和 Web 共享后端，但页面/渲染/交互规则不同，不要互相套用",
       "tags": [],
       "headings": [
         "先读",
@@ -8725,7 +8763,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-12。OCR/AI 是辅助能力；不可用时核心刷题必须继续工作",
+      "summary": "主题导航，更新于 2026-12-28。OCR/AI 是辅助能力；不可用时核心刷题必须继续工作",
       "tags": [],
       "headings": [
         "先读",
@@ -8762,7 +8800,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-12。历史结论是证据，不是当前承诺；先看日期、范围和方法",
+      "summary": "主题导航，更新于 2026-12-28。历史结论是证据，不是当前承诺；先看日期、范围和方法",
       "tags": [],
       "headings": [
         "先读",

@@ -69,6 +69,7 @@
 | `admin_ai_model_configs` | 加密保存 AI 模型 key/base/model 的配置表；软删除 |
 | `AI_CONFIG_ENCRYPT_KEY` | 生产解密 AI 配置的密钥；不得写入文档/日志 |
 | RAG | 检索增强；当前有 `/api/v1/rag` 条件路由与向量/代码检索能力 |
+| 通知通道 | `station` 仅站内、`email` 仅邮件、`both` 站内与邮件同时发送；邮件受独立开关和 SMTP 配置约束 |
 
 ## 客户端与 UI
 
@@ -77,14 +78,16 @@
 | 主包 / 分包 | 微信小程序包边界；主包保持登录/首页，功能在分包 |
 | 渲染不变性 | 题干/选项在普通文本、LaTeX、图片、CODE 等路径下保持内容与布局稳定 |
 | Design Token | `tokens.wxss` / `globals.css` 中的颜色、间距、字体、圆角变量 |
+| `/welcome` | 用户 Web 的四幕 Three.js / Theatre.js 产品官网入口，包含触屏巡游和奶蛙彩蛋 |
 | MOC | Map of Content，主题导航页；只链接，不复制正文 |
 | canonical 文档 | 某事实的唯一正文；不是“永远正确”，需按日期和代码复核 |
+| 单节点 K3s | 当前生产运行形态；内置 SQLite 只作 Kubernetes datastore，业务数据库仍是 PostgreSQL |
 
 ## 文档治理
 
 | 术语 | 含义 |
 |---|---|
-| `CURRENT_STATE` | 2026-12-12 的实现快照，用来替代从旧索引/历史文档拼凑现状 |
+| `CURRENT_STATE` | 2026-12-28 核验的当前实现快照，用来替代从旧索引/历史文档拼凑现状 |
 | `reference` | 稳定参考，允许较早，但改代码前须复核 |
 | `historical` | 日期快照，不追改历史事实 |
 | `proposed` | 计划/方案，尚未实现 |

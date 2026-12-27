@@ -1,8 +1,9 @@
 # 审计日志规范（Audit Log）
 
-> 版本：v2.6（补齐登录成功与单题导入审核审计） | 状态：已同步 | 更新：2026-11-01
+> 版本：v2.7（补齐通知管理与邮件派发审计） | 状态：已同步 | 更新：2026-12-28
 > 修订自审计报告 C5（分级写入策略）、I7（分区与归档）
 > **取代旧文档 OPERATION_LOG.md**
+> 2026-12-28 补充：通知创建/编辑/删除/撤回分别在 Admin service 同事务写入 `notification.send`、`notification.schedule`、`notification.update`、`notification.delete`、`notification.revoke`；邮件投递状态属于后台任务事实，不冒充管理员审计动作。
 
 ---
 
@@ -254,6 +255,13 @@ app_user.ai_policy.reset    # important（删除个人覆盖并恢复默认）
 # AI 模型与配置
 ai_model_config.update    # normal（更新 AI 模型配置字段 / API key）
 ai_config.update          # normal（更新 AI 配置键值对）
+
+# 通知管理（2026-12-28 同步）
+notification.send         # normal（立即创建并发送广播/定向通知）
+notification.schedule     # normal（创建定时通知）
+notification.update       # normal（编辑待发送的定时通知）
+notification.delete       # normal（删除待发送的定时通知）
+notification.revoke       # normal（撤回已发送通知）
 
 # 系统（操作者为 null）
 system.init_super_admin             # critical

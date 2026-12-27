@@ -1,9 +1,20 @@
-# OCR Pipeline — Current State
+---
+title: OCR Pipeline — 历史状态快照（2026-07-19）
+type: historical
+status: frozen
+owner: ocr
+updated: 2026-12-28
+tags: [ocr, audit, historical]
+---
+
+# OCR Pipeline — 历史状态快照（2026-07-19）
 
 **Last updated:** 2026-07-19
 **Commit:** `565277e` (dirty)
 **Python:** 3.12.3 (WSL2)
 **Phase status:** P5-P6-P7 all VERIFIED (except P6-01 DocumentIR PARTIAL, P7-01/P7-02 PARTIAL)
+
+> **2026-12-28 生命周期更正：本文是 2026-07-19 在 commit `565277e (dirty)` 上的冻结审计快照，仅证明当时范围与结果，不是当前 OCR 状态。** 文中的 1 个 workflow、4 个 Dockerfile、无 lock file、约 392 个 Python 文件、“OCR deprecated / 11 failures”、Gateway bypass 数量和测试数均不得当作当前事实。当前入口以 [当前实现快照](../../project/CURRENT_STATE.md)、[OCR 流程](../../architecture/OCR_FLOW.md)、[OCR 管线架构](../../architecture/OCR_PIPELINE_ARCHITECTURE.md)、[OCR 策略](../../ai/OCR_STRATEGY.md) 和 [OCR 运维](../../ocr/OPERATIONS.md) 为准。
 
 ---
 
@@ -114,7 +125,10 @@ CoordinatorPipeline (Shadow mode by default)
 
 ## 相关链接
 
-- [[docs/architecture/OCR_FLOW.md|OCR_FLOW]] — OCR 导入流程
-- [[docs/architecture/OCR_USAGE.md|OCR_USAGE]] — OCR 使用说明
-- [[docs/audit/AUDIT_INDEX.md|AUDIT_INDEX]] — 审计索引
-- [[docs/project/BUGS_HISTORY.md|BUGS_HISTORY]] — 缺陷历史归档
+- [CURRENT_STATE](../../project/CURRENT_STATE.md) — 当前实现快照
+- [OCR_FLOW](../../architecture/OCR_FLOW.md) — OCR 导入流程
+- [OCR_PIPELINE_ARCHITECTURE](../../architecture/OCR_PIPELINE_ARCHITECTURE.md) — OCR 管线架构
+- [OCR_STRATEGY](../../ai/OCR_STRATEGY.md) — OCR 策略
+- [OCR_OPERATIONS](../../ocr/OPERATIONS.md) — OCR 运维
+- [AUDIT_INDEX](../AUDIT_INDEX.md) — 审计索引
+- [BUGS_HISTORY](../../project/BUGS_HISTORY.md) — 缺陷历史归档

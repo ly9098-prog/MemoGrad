@@ -1,11 +1,12 @@
 # RBAC 权限系统设计规范
 
-> 版本：v2.5（普通用户读取白名单版） | 状态：已实施 | 更新：2026-11-21
+> 版本：v2.6（通知权限同步版） | 状态：已实施 | 更新：2026-12-28
 > 修订自审计报告 C1（移除 normal_user）、C3（super_admin 走 role_permissions）、C4（删除方案 B）、I5（双维度限流）、I6（role-version）、I9（用户级 nbf）
 >
 > - **变更原因**：2026-05-30 同步 Phase 7 新增 `ai_setting:read` / `ai_setting:write` 权限、seed 覆盖与 AI 解析额度绕过语义。
 > - **变更原因**：2026-08-29 新增 `system:read` / `system:write` / `system:backup`，并将用户/Admin JWT 签名域隔离。
 > - **变更原因**：2026-11-21 明确普通用户读取不属于 Admin RBAC 角色；复用原 Admin 题库/图谱 API，但仅允许方法/路径白名单并返回安全投影。
+> - **变更原因**：2026-12-28 同步通知管理权限 `notification:read` / `notification:send`；`v35_station_notifications` 将其绑定到 `super_admin` 与默认 `admin`，不依赖 `app-user:read`。
 
 ---
 
@@ -101,6 +102,12 @@
 | `ai_setting:read` | 查看后台 AI 控制、月度用量及普通用户 AI 策略 |
 | `ai_setting:write` | 更新后台 AI 控制、月度额度及普通用户 AI 默认/个人覆盖 |
 
+### 通知管理
+| 权限标识 | 说明 |
+|---------|------|
+| `notification:read` | 查看通知发送历史、收件人与邮件投递状态 |
+| `notification:send` | 搜索收件人、预览、上传图片、发布/定时/编辑/删除/撤回通知 |
+
 ### 其他已注册能力
 | 权限标识 | 说明 |
 |---------|------|
@@ -151,6 +158,7 @@ WHERE r.name = 'super_admin';
 ```
 admin = [
   app-user:read, app-user:write, app-user:ban,
+  notification:read, notification:send,
   question:read, question:write, question:review, question:batch_review,
   subject:read, subject:write,
   import:read, import:write,

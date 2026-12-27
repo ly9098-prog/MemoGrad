@@ -1,10 +1,32 @@
-# Production Architecture — 三层 CI Gate + 4-Layer Pipeline
+---
+title: 生产架构：单节点 K3s 与管道历史边界
+type: reference
+status: reference
+owner: deploy
+updated: 2026-12-28
+tags: [architecture, deploy, ci, ocr, history]
+canonical: true
+---
 
-> 最后更新: 2026-06-24
+# 生产架构：单节点 K3s 与管道历史边界
+
+> 2026-12-28 校正。本文前半部分给出当前生产入口；后半部分保留 2026-06-24 的三层 CI Gate / 四层 Pipeline 原文，仅用于追溯历史决策。
+
+## 当前生产架构（2026-12-28）
+
+- **运行入口**：单节点 K3s v1.37.4+k3s1，单 server；K3s 内置 SQLite 只承载集群控制面。业务数据仍使用 PostgreSQL 15/pgvector，缓存/队列使用 Redis 7。旧 Compose 仅作回退资料。
+- **8 个 Deployment**：`postgres`、`redis`、`app`、`worker`、`scheduler`、`admin`、`web`、`nginx`。`admin` 与 `web` 共用前端镜像、按域名入口运行；`app` 是 HTTP API，`worker` 消费异步任务，`scheduler` 负责周期任务、导出与通知派发/邮件投递。
+- **可选 OCR 进程**：`app.ocr_worker.daemon` 可在独立环境轮询远程 OCR 任务；当前 K3s 8 个 Deployment 不包含该进程，`worker` 显式配置 `OCR_EXECUTION_BACKEND=disabled`。OCR 能力受配置控制，核心刷题不依赖 OCR 或外部 AI。
+- **发布链**：GitHub Actions `deploy.yml` 在 release tag 固定 commit 后构建并发布两个固定 digest 镜像，经受限 SSH 网关上传到服务器，由 `release.py` 停写、备份、轮换应用镜像并按顺序恢复；部署不自动执行 Schema 迁移。
+- **CI**：当前仓库只有 4 个 workflow：`ci.yml`、`reliability.yml`、`deploy.yml`、`publish-images.yml`。旧文档中的 `run_pipeline_ci.py`、OPTIONS/STRUCTURE/OCR 三层 gate 和“OCR deprecated / 11 tests fail”已不存在，不能据此运行命令或判断当前门禁。
+- **当前操作入口**：[部署与运维](../operations/README.md)、[K3s 迁移运行手册](../operations/k3s-single-node-migration.md)、[GitHub Actions 发布](../operations/k3s-github-actions.md)、[部署方案](../project/DEPLOY_PLAN.md)、[当前实现快照](../project/CURRENT_STATE.md)。
+- **OCR 当前参考**：[OCR 流程](OCR_FLOW.md)、[OCR 管线架构](OCR_PIPELINE_ARCHITECTURE.md)、[OCR 策略](../ai/OCR_STRATEGY.md)、[OCR 运维](../ocr/OPERATIONS.md)。2026-07-19 的审计快照单独保留为[OCR 历史状态](../audit/ocr_pipeline/CURRENT_STATE.md)。
+
+> **以下为 2026-06-24 历史原文。** 它记录了当时的选项提取、结构冻结与 OCR degraded 方案，不代表 2026-12-28 的 CI、生产部署或 OCR 状态；保留原文用于追溯决策，不得把其中的命令、测试数或状态当成当前验收结果。
 
 ---
 
-## 1. CI 三层 Gate 结构
+## 历史记录：CI 三层 Gate 结构
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -66,7 +88,7 @@ pytest
 
 ---
 
-## 2. Pipeline Runtime Flow (4-Layer SSOT Architecture)
+## 历史记录：Pipeline Runtime Flow (4-Layer SSOT Architecture)
 
 ```
                                 raw_blocks
@@ -165,7 +187,7 @@ pytest
 
 ---
 
-## 3. SSOT 位置与引用关系
+## 历史记录：SSOT 位置与引用关系
 
 ```
 question_type_classifier.py           ← SSOT (唯一真相源)
@@ -193,7 +215,7 @@ detect_options_from_text(raw_text) == True
 
 ---
 
-## 4. OCR Degraded Dependency
+## 历史记录：OCR Degraded Dependency（已失效）
 
 ```
 ┌──────────────────────────────────────────────┐
@@ -223,7 +245,7 @@ detect_options_from_text(raw_text) == True
 
 ---
 
-## 5. 系统最终状态
+## 历史记录：2026-06-24 系统状态（已失效）
 
 | 维度 | 状态 | 说明 |
 |------|------|------|
@@ -237,10 +259,11 @@ detect_options_from_text(raw_text) == True
 
 ## 相关链接
 
-- [[docs/architecture/SYSTEM_ARCHITECTURE.md|SYSTEM_ARCHITECTURE]] — 系统架构
-- [[docs/architecture/API_ROUTER_STRUCTURE.md|API_ROUTER_STRUCTURE]] — 路由结构
-- [[docs/project/PROJECT_RULES.md|PROJECT_RULES]] — 长期项目规则
-- [[docs/project/DEPLOY_PLAN.md|DEPLOY_PLAN]] — 部署与运维
-- [[docs/project/DEPLOY_CHANGELOG.md|DEPLOY_CHANGELOG]] — 生产发布与部署变更记录
-- [[docs/project/DEPLOY_BUGS_HISTORY.md|DEPLOY_BUGS_HISTORY]] — 部署问题与修复记录
-- [[docs/architecture/REDIS_USAGE.md|REDIS_USAGE]] — Redis 使用边界
+- [SYSTEM_ARCHITECTURE](SYSTEM_ARCHITECTURE.md) — 系统架构
+- [API_ROUTER_STRUCTURE](API_ROUTER_STRUCTURE.md) — 路由结构
+- [PROJECT_RULES](../project/PROJECT_RULES.md) — 长期项目规则
+- [部署与运维](../operations/README.md) — 当前 K3s、发布与回退
+- [DEPLOY_PLAN](../project/DEPLOY_PLAN.md) — 部署架构与旧 Compose 回退
+- [DEPLOY_CHANGELOG](../project/DEPLOY_CHANGELOG.md) — 生产发布与部署变更记录
+- [DEPLOY_BUGS_HISTORY](../project/DEPLOY_BUGS_HISTORY.md) — 部署问题与修复记录
+- [REDIS_USAGE](REDIS_USAGE.md) — Redis 使用边界

@@ -17,8 +17,8 @@
 | `project/MVP_SCOPE.md` | 原 MVP 清单（已完成）；不是现行路线图 |
 | `planning/` | 功能规划、设计分析、风险；可能是旧稿 |
 | `prompts/tasks/backlog/` | 历史任务书，文件自身标明不要施工 |
-| `prompts/tasks/project_global_refactor/` | 活动全栈兼容重构入口与有限账本 |
-| `prompts/tasks/next_task.md` | 历史任务书，不自动开工 |
+| `prompts/tasks/project_global_refactor/` | 历史全栈重构入口、有限账本与环境验收证据；最新为 2026-11-02 `ENV-BLOCKED`，未正式关闭 |
+| `prompts/tasks/next_task.md` | 已完成的历史任务书，不自动开工 |
 | `engineering/records/` | 工程过程与依赖治理记录，不是当前施工单 |
 | `docs/achieve/` | 阶段完成归档；不是待办 |
 
@@ -26,7 +26,7 @@
 
 - 项目已上线，主线是稳定性、兼容性、可维护性和生产验收，不是 MVP 功能扩张。
 - 408 是唯一有 canonical 科目树和选择题考试域的范围；数学/英语/政治是学习科目，不是第二套考试产品。
-- 结构治理完成后进行真实环境/生产验收；生产操作仍须单独授权。
+- `v5.6.0` 与单节点 K3s 迁移已经发布；全栈重构账本中的环境缺口仍作为历史记录保留，继续执行前须重新核对现状与授权。
 - 不从 backlog 或旧路线图自行开新功能。
 
 ## 常用入口

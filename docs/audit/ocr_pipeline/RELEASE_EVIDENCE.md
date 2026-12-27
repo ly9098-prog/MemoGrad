@@ -1,3 +1,12 @@
+---
+title: Release Evidence — OCR Pipeline
+type: evidence
+status: frozen
+owner: ocr
+updated: 2026-12-28
+tags: [ocr, evidence, historical]
+---
+
 # Release Evidence — OCR Pipeline
 
 **Date:** 2026-07-19
@@ -6,6 +15,8 @@
 **Python interpreter:** `./backend/.venv/bin/python`
 **Python version:** 3.12.3
 **Test environment:** `OCR_EXECUTION_BACKEND=paddlex_http OCR_USE_GPU=false CUDA_VISIBLE_DEVICES=""`
+
+> **2026-12-28 生命周期更正：** 本文是 2026-07-19 的冻结发布证据，只证明所列 commit/环境与测试范围；不表示当前 OCR、CI 或生产部署状态。当前入口见 [CURRENT_STATE](../../project/CURRENT_STATE.md) 和 [部署与运维](../../operations/README.md)。
 
 ---
 

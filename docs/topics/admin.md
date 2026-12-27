@@ -1,6 +1,6 @@
 # Admin 后台与治理工作区
 
-> 主题导航，更新于 2026-12-12。Admin 与用户身份域隔离；权限和审计不能由前端自造。
+> 主题导航，更新于 2026-12-28。Admin 与用户身份域隔离；权限和审计不能由前端自造。
 
 ## 先读
 
@@ -11,12 +11,12 @@
 
 ## 页面与能力
 
-当前源码有 45 个 `page.tsx`，其中 39 个在 `(admin)` 分组，覆盖：
+当前源码有 50 个 `page.tsx`，其中 42 个在 `(admin)` 分组，覆盖：
 
 - 身份/权限/审计：账号、管理员、用户、角色、审计、安全；
 - 内容/导入：题目、试卷、考纲、知识图谱、公式、公式分类、批量图片、文本导入、审核、历史、维护；
 - 分析/推荐：Dashboard、覆盖率、学习分析、推荐实验/指标/报告/策略；
-- 系统：AI 设置、任务队列；
+- 系统：AI 设置、通知管理、任务队列；
 - 用户态：`/practice`、`/mistakes`（仅在 learner 模式可用）；
 - 登录/协议：登录、注册/登录入口、忘记密码、用户协议、隐私。
 
@@ -41,8 +41,9 @@
 
 ## 当前实现注意
 
-- 42 个权限键，`*` 通配；23 个可导航路由；客户端守卫在 `admin-shell.tsx`，根目录没有 `middleware.ts`。后端 RBAC 仍是最终门禁。
+- 前端定义 44 个 `PermissionKey`，`*` 通配；`adminRoutes` 与 `adminNavigation` 均为 24 项；客户端守卫在 `admin-shell.tsx`，根目录没有 `middleware.ts`。后端 RBAC 仍是最终门禁。
 - API client 统一处理 trace/request ID、credentials、超时和 401 refresh；请求不得绕过。
 - Admin 登录不使用小程序微信；Admin 与普通用户 Token/身份域不能混用。
 - `ADMIN_API_SPEC`/`DB_SCHEMA_ADMIN` 里旧的“未部署/本地”字样已按 2026-12-12 事实更正；历史发布时间仍以 DEPLOY_CHANGELOG 为准。
 - access token 当前持久化在 `sessionStorage`，与旧“只存内存”规则冲突；这是待治理风险，不应扩大。
+- 通知管理位于 `/notification-management`，按 `notification:read` / `notification:send` 控制查看与发送；契约见[通知中心](../backend/notifications.md)。

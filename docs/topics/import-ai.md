@@ -1,6 +1,6 @@
 # OCR、AI 与导入
 
-> 主题导航，更新于 2026-12-12。OCR/AI 是辅助能力；不可用时核心刷题必须继续工作。
+> 主题导航，更新于 2026-12-28。OCR/AI 是辅助能力；不可用时核心刷题必须继续工作。
 
 ## 先读
 
@@ -41,6 +41,7 @@ OCR 纠错：PaddleOCR-VL → OpenAI-compatible LLM → rule fallback
 
 ## 读历史时注意
 
+- `audit/ocr_pipeline/CURRENT_STATE.md` 及其 Issue Matrix / Release Evidence 是 2026-07-19 的冻结快照，不是当前实现状态；当前流程以本页先读入口和 `CURRENT_STATE.md` 为准。
 - `OCR_USAGE` 曾有“冻结/bugfix only”的旧状态；后续仍有导入能力修复。以日期靠后的实现记录和当前代码为准。
 - 多份 `question_imports_*` 审计是不同时间、不同口径的快照，不自动互为替代；先看范围、方法、记录数和日期。
 - 2000 行 OCR 案例已按案例索引/分册整理，原始 payload 仍作为证据保留。

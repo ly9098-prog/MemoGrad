@@ -1,8 +1,19 @@
+---
+title: OCR Pipeline — Issue Matrix
+type: historical
+status: frozen
+owner: ocr
+updated: 2026-12-28
+tags: [ocr, audit, historical]
+---
+
 # OCR Pipeline — Issue Matrix
 
 **Date:** 2026-07-19
 **Commit:** `565277e` (dirty)
 **P4 Status:** VERIFIED — 265+ tests pass (Sprint 4D regression)
+
+> **2026-12-28 生命周期更正：** 本文是 2026-07-19 的冻结审计问题矩阵，不代表当前实现状态；后续代码、测试与迁移已变化。当前状态见 [CURRENT_STATE](../../project/CURRENT_STATE.md)，当前 OCR 契约见 [OCR_FLOW](../../architecture/OCR_FLOW.md) 与 [OCR_PIPELINE_ARCHITECTURE](../../architecture/OCR_PIPELINE_ARCHITECTURE.md)。
 
 Status values: **VERIFIED** | PARTIAL | UNVERIFIED | REGRESSED | BLOCKED
 

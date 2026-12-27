@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-12-28：v5.6.0、通知中心、官网与单节点 K3s 发布
+
+- **正式发布**：发布 `v5.6.0`，tag 指向 `9ffaa3a63`；Deploy run `52167904340` 完成镜像构建、OCI 打包、受限 SSH 上传与服务器侧发布。生产 8 个 Deployment 就绪，迁移 version 为 `v38_notification_channels`，未在本次发布中执行 Schema 升级。完整发布、镜像 digest 与回退证据见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。
+- **运行架构**：生产由旧 Compose 迁移至单节点 K3s v1.37.4+k3s1；K3s 内置 SQLite 仅承载控制面，业务 PostgreSQL 15/pgvector、Redis 7 与持久化卷保持独立。发布入口由 tag 固定 commit、GitHub Actions 构建 digest 镜像并经受限网关交给服务器侧 `release.py`，旧 Compose 发布被 ACTIVE 标记拦截。
+- **通知中心**：新增站内通知、邮件通知与双通道发送，支持广播/定向、定时发布、编辑/删除待发送通知、撤回、已读/未读、富文本块、图片上传、收件人预览与邮件投递状态；迁移为 `v35_station_notifications` 至 `v38_notification_channels`，前端补齐 Web、小程序和 Admin 通知管理入口。
+- **产品官网与品牌**：用户 Web 根路径进入 `/welcome` 四幕 3D 产品官网，采用 Three.js + Theatre.js，支持桌面/触屏巡游、降级路径及奶蛙打招呼/连点逗笑彩蛋；README 预览图、品牌标识和彩蛋动图同步更新。
+- **文档与质量门禁**：补齐 K3s 发布/回退、通知中心、v5.6.0 发布记录；刷新 `CURRENT_STATE`、路线图、主题导航、数据库注册表与历史文档生命周期。干净提交 `f106e294e` 的 CI、Reliability Gate 与 CodeQL 工作流均成功。
+- **本地安全整改（未纳入上述发布）**：已本地处理一批 CodeQL 与 Secret Scanning 发现，包括将文档和项目配置中的微信 AppID 替换为占位符；改动尚未提交、推送或部署，远端重扫结果仍以提交后的 Security 页面为准。
+
 ## 2026-12-12：项目知识库重构与检索收敛（本地文档）
 
 - 将 25KB 旧索引（320 行、覆盖 151/299 篇）改为“任务入口 `docs/README.md` + 高层路由 `docs/INDEX.md` + 12 个主题 MOC + 机器目录”；旧索引归档到 `_meta/history/INDEX_2026-11-04.md`。
