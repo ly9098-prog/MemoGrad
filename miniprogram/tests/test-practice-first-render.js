@@ -178,4 +178,14 @@ test('native-compiled practice mounts one loading runner and fills it when quest
   const failed = render({ ...launch, launchingPreset: false, started: false, errorText: '加载失败' })
   assert.equal(runner(failed), undefined)
   assert.equal(byClass(failed, 'setup').length, 1, 'failed loads retain setup and retry')
+  for (const state of [
+    { launchingPreset: true },
+    { launchingPreset: false, started: false, errorText: '加载失败' },
+    { launchingPreset: false, started: false, errorText: '暂无可练题目' },
+  ]) {
+    const direct = render({ ...launch, directEntry: true, ...state })
+    assert.ok(runner(direct), 'direct entry keeps the runner for loading, errors and empty batches')
+    assert.equal(byClass(direct, 'setup').length, 0)
+    assert.equal(runner(direct).attr.errorText, state.errorText)
+  }
 })

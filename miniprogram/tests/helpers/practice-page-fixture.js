@@ -41,7 +41,7 @@ function fixture(sourcePath = process.env.PRACTICE_PAGE_SOURCE) {
       ownerFingerprint: () => String((context.wx.getStorageSync('user') || {}).id || ''),
     },
     './cold-resume-controller': {
-      userId: () => '', persist() {}, restore: () => false, clear() {}, hasPending: () => false,
+      userId: () => '', persist() {}, schedule() {}, restore: () => false, clear() {}, hasPending: () => false,
     },
     '../../../utils/api': api, '../../../config': config,
     '../../../utils/launch-session-store': { saveGuestResult: () => true },

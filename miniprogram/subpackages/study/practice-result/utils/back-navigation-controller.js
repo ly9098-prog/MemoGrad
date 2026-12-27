@@ -18,12 +18,7 @@ function repeatGuestImpl(options) {
 function backImpl(options, destination) {
   if (options.getNavigationLocked()) return
   options.setNavigationLocked(true)
-  const originalReturnTo = destination || options.getReturnTo() || ''
-  const fromKnowledgeDetail = options.getLaunchSource() === 'knowledge_map' &&
-    /^\/subpackages\/knowledge\/knowledge-detail\/index(?:\?.*)?$/.test(originalReturnTo)
-  const preferredReturnTo = fromKnowledgeDetail && options.getLaunchSubjectId()
-    ? `/subpackages/knowledge/knowledge-subject/index?subject_id=${options.getLaunchSubjectId()}&restore_state=1`
-    : originalReturnTo
+  const preferredReturnTo = destination || options.getReturnTo() || ''
   const targetPath = String(preferredReturnTo || '').split('?')[0].replace(/^\//, '')
   navigateExisting(options, preferredReturnTo, targetPath, 0)
 }

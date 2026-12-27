@@ -1,10 +1,15 @@
 const assert = require('node:assert/strict')
-const { test } = require('node:test')
+const { test, afterEach } = require('node:test')
+const { applyDataPatch } = require('./helpers/set-data-patch')
 const memory = new Map()
 let mono = 10000
 let definition
 const navigations = []
 let pageStack = []
+const livePages = []
+afterEach(() => {
+  livePages.splice(0).forEach(subject => subject.onUnload())
+})
 global.wx = {
   getStorageSync: key => memory.get(key),
   setStorageSync: (key, value) => memory.set(key, structuredClone(value)),
@@ -34,11 +39,7 @@ const questions = [
 function page(options = {}) {
   const subject = { ...definition, data: structuredClone(definition.data) }
   subject.setData = (patch, callback) => {
-    for (const [key, value] of Object.entries(patch)) {
-      const match = /^questions\[(\d+)\]\._answered$/.exec(key)
-      if (match) subject.data.questions[Number(match[1])]._answered = value
-      else subject.data[key] = value
-    }
+    applyDataPatch(subject.data, patch)
     if (callback) callback()
   }
   subject._warmQuestionImages = () => {}
@@ -49,6 +50,7 @@ function page(options = {}) {
     subject.setData({ subjectTree: [{ subject_id: 9, display_name: '科目' }] })
   }
   subject.onLoad(options)
+  livePages.push(subject)
   return subject
 }
 
@@ -65,6 +67,7 @@ function activePage() {
   Object.assign(subject.data, { started: true, selectedSubjectId: 9, questions: structuredClone(questions),
     totalQuestions: 2 })
   subject._showQuestion(0)
+  cold.persist(subject)
   return subject
 }
 
@@ -141,6 +144,7 @@ test('declining pending recovery keeps the existing setup flow without forcing h
 test('real restored Page returns home after confirming exit, including repeated header taps', async () => {
   const previous = activePage()
   previous.selectOption({ detail: { option: 'A' } })
+      previous.onHide()
   const fresh = page({ resume: '1' })
   await fresh.onReady()
   pageStack = [fresh]
@@ -210,6 +214,7 @@ test('scheduled real Page back is ignored after unload', async () => {
 test('restored active practice system back still confirms before discarding answers', async () => {
   const previous = activePage()
   previous.selectOption({ detail: { option: 'A' } })
+      previous.onHide()
   const fresh = page({ resume: '1' })
   await fresh.onReady()
   pageStack = [fresh]
@@ -234,6 +239,7 @@ for (const restored of [false, true]) {
     if (restored) {
       const previous = activePage()
       previous.selectOption({ detail: { option: 'A' } })
+      previous.onHide()
       subject = page({ resume: '1' })
       pageStack = [subject]
       await subject.onReady()
@@ -296,12 +302,14 @@ for (const restored of [false, true]) {
 test('real Page cold resume retains timing; a legacy draft leaves the whole batch untracked', async () => {
   const subject = activePage()
   subject.selectOption({ detail: { option: 'A' } })
+  subject.onHide()
   const first = store.readPractice().answerTimingState.entries[1].first_answered_at
   const restored = page({ resume: '1' })
   await restored.onReady()
   restored.selectOption({ detail: { option: 'B' } })
   assert.equal(restored._practiceSession.answerTimingState.entries[1].first_answered_at, first)
   assert.equal(restored._practiceSession.answerTimingState.entries[1].last_answer_seq, 2)
+  restored.onHide()
   const old = store.readPractice()
   delete old.answerTimingState
   store.savePractice(old)

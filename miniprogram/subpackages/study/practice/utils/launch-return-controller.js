@@ -13,7 +13,9 @@ function createLaunchReturnController(options) {
 }
 
 function findStackIndex(options, pages, returnTo) {
-  if (!Array.isArray(pages) || pages.length < 2 || !returnTo) return -1
+  if (!Array.isArray(pages) || pages.length < 2) return -1
+  if (options.isDirectEntry && options.isDirectEntry()) return pages.length - 2
+  if (!returnTo) return -1
   const identity = parseReturnIdentity(options, returnTo)
   if (!identity) return -1
   const nearest = nearestMatchingIndex(pages, identity)

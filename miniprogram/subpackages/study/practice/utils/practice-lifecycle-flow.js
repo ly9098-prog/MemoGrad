@@ -20,17 +20,17 @@ page._systemBackRearming = false
 page._systemBackRearmTimer = null
 page._returnNavigationLocked = false
 page._launchPreset = page.data.guestMode ? null : page._parseLaunchPreset(options || {})
+page.setData({ directEntry: Boolean(page._launchPreset && options && String(options.direct) === '1') })
 page._fastLaunchEligible = Boolean(
 page._launchPreset &&
-['knowledge_map', 'knowledge_diagnosis'].includes(page._launchPreset.source) &&
 page._launchPreset.autostart &&
 page._launchPreset.subjectId &&
-page._launchPreset.knowledgePointId &&
+(page._launchPreset.includeChildren || page._launchPreset.knowledgePointId) &&
 page._launchPreset.mode !== 'sequential'
 )
 page.setData({
 entryResolved: true,
-launchingPreset: Boolean(page._fastLaunchEligible),
+launchingPreset: Boolean(page.data.directEntry || page._fastLaunchEligible),
 ...(page._fastLaunchEligible ? fastLaunchPresetView(page._launchPreset, page.data.selectedMode, page.data.count) : {}),
 })
 page._launchKnowledgePoint = ''
@@ -40,7 +40,7 @@ page._launchQuestionIds = ''
 page._launchAllowRepeat = false
 page._launchSource = ''
 page._launchPlanToken = ''
-page._launchReturnTo = ''
+page._launchReturnTo = page.data.directEntry ? page._launchPreset.returnTo || '' : ''
 page._resetSession()
 page._pendingResultUrl = ''
 page._submittedResultPayload = null
@@ -133,7 +133,8 @@ if (page._fastLaunchEligible) {
 const applied = await page._applyFastLaunchPreset()
 if (applied && page._pageAlive) {
 if (page._readPendingSubmission()) {
-if (page.data.launchingPreset) page.setData({ launchingPreset: false })
+if (page.data.launchingPreset) page.setData({ launchingPreset: false,
+...(page.data.directEntry ? { errorText: '有待确认的交卷，请先处理后重试' } : {}) })
 page.loadPracticeSubjects({ skipAutostart: true, preserveSelection: true, silent: true }).catch(() => {})
 return
 }
@@ -145,8 +146,11 @@ page.loadPracticeSubjects({ skipAutostart: true, preserveSelection: true, silent
 return
 }
 }
-if (page.data.launchingPreset) page.setData({ launchingPreset: false })
-page.loadPracticeSubjects()
+if (page.data.launchingPreset && !page.data.directEntry) page.setData({ launchingPreset: false })
+await page.loadPracticeSubjects()
+if (page._pageAlive && page.data.directEntry && !page.data.started) {
+page.setData({ launchingPreset: false, errorText: page.data.errorText || '练习暂时无法开始，请重试' })
+}
 }
 
 function _initCustomNavigation(page, dependencies) {
@@ -184,7 +188,7 @@ function _resetPracticeStateAfterExit(page) {
   page._launchAllowRepeat = false
   page._launchSource = ''
   page._launchPlanToken = ''
-  page._launchReturnTo = ''
+  if (!page.data.directEntry) page._launchReturnTo = ''
   page.setData({
     started: false,
     loading: false,

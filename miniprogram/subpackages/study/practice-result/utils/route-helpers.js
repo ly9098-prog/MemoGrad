@@ -5,12 +5,12 @@
 
 /**
  * Validate and normalize a practice return route.
- * Only known knowledge map/study routes are accepted.
+ * Accept only known home and knowledge routes.
  */
 function normalizePracticeReturnRoute(value) {
   var route = String(value || '').trim().slice(0, 512)
   if (!route) return ''
-  if (!/^\/subpackages\/knowledge\/knowledge-(?:detail|subject)\/index(?:\?.*)?$/.test(route)) return ''
+  if (route !== '/pages/home/home' && !/^\/subpackages\/knowledge\/knowledge-(?:detail|subject)\/index(?:\?.*)?$/.test(route)) return ''
   return route
 }
 

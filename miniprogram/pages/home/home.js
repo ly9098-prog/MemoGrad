@@ -630,7 +630,7 @@ Page({
       this.goReview()
       return
     }
-    this.startRandom()
+    this._openHubRoute('practice', {})
   },
 
   openHubTask(e) {
@@ -653,10 +653,8 @@ Page({
     }
     if (route !== 'practice') return
     const routeParams = rawParams && typeof rawParams === 'object' ? rawParams : {}
-    // Home is the configuration entry: recommendation parameters may preselect
-    // subject/mode/count, but the user must still see and confirm the setup page.
-    // Other entry points can keep using autostart when they explicitly request it.
-    const params = { ...routeParams, autostart: 0, source: routeParams.source || 'home' }
+    const params = { ...routeParams, autostart: 1, direct: 1,
+      source: routeParams.source || 'home', return_to: '/pages/home/home' }
     const query = Object.keys(params)
       .filter(key => params[key] !== undefined && params[key] !== null && params[key] !== '')
       .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(params[key]))}`)

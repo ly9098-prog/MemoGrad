@@ -1,5 +1,7 @@
+const questionState = require('./question-session-state')
 const coldResume = require('./cold-resume-controller')
 const answerTiming = require('./answer-timing-collector')
+const { buildAnswerStatePatch } = require('./answer-state-patch')
 
 function _startPracticeController(page, dependencies) {
 const { api, createStartPracticeController } = dependencies
@@ -33,7 +35,7 @@ return page._imageWarmControllerInstance || (
 page._imageWarmControllerInstance = createImageWarmController({
 isPageAlive: () => page._pageAlive,
 getCurrentIndex: () => page.data.currentIndex,
-getQuestions: () => page.data.questions,
+getQuestions: () => questionState.getQuestions(page),
 getQuestionPrefetchUrls: adapter.getQuestionPrefetchUrls,
 preloadMany: (urls, concurrency) => questionImageCache.preloadMany(urls, concurrency),
 buildQuestionViewModel: (question, force) => page._buildQuestionViewModel(question, force),
@@ -51,7 +53,7 @@ return page._questionDisplay || (
 page._questionDisplay = createPracticeQuestionDisplayController({
 getSession: () => page._practiceSession,
 getAnswerMap: () => page._practiceSession.answerMap,
-getQuestions: () => page.data.questions,
+getQuestions: () => questionState.getQuestions(page),
 isMathImageEnabled: () => config.enableMathImage,
 isDev: () => config.DEV,
 setData: (patch, cb) => {
@@ -60,13 +62,13 @@ patch.textAnswer = page._practiceSession.answerMap[String(patch.currentQuestion.
 patch.needsTextAnswer = ['fill_blank', 'subjective'].includes(patch.currentQuestion.question_type)
 }
 page.setData(patch, cb)
-coldResume.persist(page)
+coldResume.schedule(page)
 },
 updateComputedFields: () => page._updateComputedFields(),
 checkRenderInvariant: model => page._checkRenderInvariant(model),
 showToast: options => getPlatform().showToast(options),
 settleQuestionTime: () => page._settleQuestionTime(),
-warmQuestionImages: index => page._warmQuestionImages(page.data.questions, index),
+warmQuestionImages: index => page._warmQuestionImages(questionState.getQuestions(page), index),
 setOptionKeys: keys => { page._practiceSession.optionKeys = keys },
 setCurrentQuestionStartedMono: () => { page._practiceSession.currentQuestionStartedMonoMs = monotonicNow() },
 getTraceId: q => page._practiceSession.traceId || q.trace_id,
@@ -78,6 +80,7 @@ function _computedFieldsController(page, dependencies) {
 const { createComputedFieldsController } = dependencies
 return page._computedFields || (
 page._computedFields = createComputedFieldsController({
+getData: () => page.data,
 getSelectedMode: () => page.data.selectedMode,
 getCount: () => page.data.count,
 getTotalQuestions: () => page.data.totalQuestions,
@@ -115,7 +118,7 @@ const { createQuestionTimerController, monotonicNow } = dependencies
 return page._questionTimer || (
 page._questionTimer = createQuestionTimerController({
 getCurrentIndex: () => page.data.currentIndex,
-getQuestions: () => page.data.questions,
+getQuestions: () => questionState.getQuestions(page),
 getCurrentQuestionStartedMonoMs: () => page._practiceSession.currentQuestionStartedMonoMs,
 getQuestionTimeMap: () => page._practiceSession.questionTimeMap,
 setQuestionTimeMap: map => { page._practiceSession.questionTimeMap = map },
@@ -130,7 +133,7 @@ const { createSelfHealController } = dependencies
 return page._selfHeal || (
 page._selfHeal = createSelfHealController({
 setSafeModeActive: v => { page._practiceSession.safeModeActive = v },
-getQuestions: () => page.data.questions,
+getQuestions: () => questionState.getQuestions(page),
 getCurrentIndex: () => page.data.currentIndex,
 clearRenderCache: () => { page._practiceSession.questionRenderCache = Object.create(null) },
 buildViewModel: (q, force) => page._buildQuestionViewModel(q, force),
@@ -152,13 +155,20 @@ answerTiming.record(page._practiceSession.answerTimingState, page._practiceSessi
 page._practiceSession.answerMap = map
 },
 getAnsweredFlags: () => page._practiceSession.answeredFlags,
-setAnsweredFlags: flags => { page._practiceSession.answeredFlags = flags; coldResume.persist(page) },
-getQuestions: () => page.data.questions,
+setAnsweredFlags: flags => { page._practiceSession.answeredFlags = flags },
+getQuestions: () => questionState.getQuestions(page),
 getCurrentIndex: () => page.data.currentIndex,
 getTotalQuestions: () => page.data.totalQuestions,
 getQuestionRenderView: q => page._getQuestionRenderView(q),
 buildQuestionAnswerState: (renderView, answer) => page._buildQuestionAnswerState(renderView, answer),
-setData: (patch, cb) => page.setData(patch, cb),
+setData: (patch, cb) => {
+if (patch.currentAnswerState) {
+const { currentAnswerState, ...rest } = patch
+patch = { ...rest, ...buildAnswerStatePatch(page.data.currentAnswerState, currentAnswerState) }
+}
+page.setData(patch, cb)
+coldResume.schedule(page)
+},
 updateComputedFields: () => page._updateComputedFields(),
 debugStateChange: (q, prev, next, count) => {
 if (shouldDebugQuestion(q.id)) {

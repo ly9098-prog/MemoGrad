@@ -6,7 +6,9 @@ function appendAnswerPatch(data, q, answerState, questionId, questionAdapter) {
   var blankOptionGroups = answerStateMatches && Array.isArray(answerState.blankOptionGroups)
     ? answerState.blankOptionGroups
     : (Array.isArray(q._blankOptionGroups) ? q._blankOptionGroups : [])
-  blankOptionGroups = enrichBlankGroups(q, blankOptionGroups, questionAdapter)
+  if (!(answerStateMatches && answerState.renderKey === q._renderKey && q._renderKey)) {
+    blankOptionGroups = enrichBlankGroups(q, blankOptionGroups, questionAdapter)
+  }
   data._blankOptionGroups = blankOptionGroups
   data._hasBlankOptionGroups = blankOptionGroups.length > 0
   data._isMultiBlankMultiple = q.question_type === 'multi_blank_multiple_choice'
@@ -64,4 +66,36 @@ function resolveOptionList(q, answerState, answerStateMatches, blankOptionGroups
   return optionList
 }
 
+function appendSelections(data, previous, next) {
+  appendOptionSelections(data, '_optionList', previous._optionList, next._optionList)
+  next._blankOptionGroups.forEach(function (group, index) {
+    appendOptionSelections(data, '_blankOptionGroups[' + index + '].options',
+      previous._blankOptionGroups[index].options, group.options)
+  })
+}
+
+function appendOptionSelections(data, path, previous, next) {
+  next.forEach(function (option, index) {
+    if (!!previous[index]._selected !== !!option._selected) {
+      data[path + '[' + index + ']._selected'] = !!option._selected
+    }
+  })
+}
+
+// Property path updates can mutate arrays shared with component.data before
+// the observer runs. Keep detached booleans to compare with the last paint.
+function captureSelections(data) {
+  var flags = function (options) {
+    return options.map(function (option) { return { _selected: !!option._selected } })
+  }
+  return {
+    _optionList: flags(data._optionList),
+    _blankOptionGroups: data._blankOptionGroups.map(function (group) {
+      return { options: flags(group.options) }
+    }),
+  }
+}
+
 module.exports = appendAnswerPatch
+module.exports.appendSelections = appendSelections
+module.exports.captureSelections = captureSelections

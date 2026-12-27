@@ -98,6 +98,7 @@ test('stop clears only a live timer and resets the page timer id', () => {
 test('page adapter binds page state, formatting and timer storage', () => {
   const calls = []
   const page = {
+    data: { elapsedText: '00:00' },
     _pageAlive: true,
     _practiceSession: {
       activeStartedMonoMs: 100,
@@ -133,6 +134,13 @@ test('page adapter binds page state, formatting and timer storage', () => {
     ['format', 1],
     ['setData', { elapsedText: 'page:1' }],
   ])
+  page._visible = false
+  scheduled[0].callback()
+  assert.equal(calls.filter(call => call[0] === 'setData').length, 1, 'hidden pages do not update the view')
+  page._visible = true
+  page.data.elapsedText = 'page:1'
+  scheduled[0].callback()
+  assert.equal(calls.filter(call => call[0] === 'setData').length, 1, 'unchanged seconds are not resent')
   controller.stop()
   assert.deepEqual(calls.at(-1), ['clear', 'page-timer'])
   assert.equal(page._timer, null)

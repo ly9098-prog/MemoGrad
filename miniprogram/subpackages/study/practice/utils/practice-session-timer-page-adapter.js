@@ -17,7 +17,10 @@ function createPracticeSessionTimerPageController(page, monotonicNow, timers = {
     setInterval: (callback, delay) => setIntervalFn(callback, delay),
     clearInterval: timer => clearIntervalFn(timer),
     formatElapsed: seconds => page._fmt(seconds),
-    setData: patch => page.setData(patch),
+    setData: patch => {
+      if (page._visible === false || page.data.elapsedText === patch.elapsedText) return
+      page.setData(patch)
+    },
   })
 }
 

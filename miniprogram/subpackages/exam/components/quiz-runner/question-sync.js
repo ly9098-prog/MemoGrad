@@ -8,6 +8,7 @@ function syncQuestion(q, answerState, questionAdapter) {
     this._lastRenderModel = null
     this._lastQuestionId = null
     this._hasRenderedQuestion = false
+    this._lastSelectionState = null
     return
   }
   var questionId = q.id == null ? '' : String(q.id)
@@ -22,12 +23,20 @@ function syncQuestion(q, answerState, questionAdapter) {
   var shouldResetViewport = wasRendered && questionChanged
   this._hasRenderedQuestion = true
   this._lastRenderModel = model
-  var data = { _displayQuestion: q }
+  var selectionOnly = this._lastSelectionState && !questionChanged && !renderModelChanged && answerState &&
+    String(answerState.questionId) === questionId &&
+    answerState.renderKey && answerState.renderKey === q._renderKey
+  var data = selectionOnly ? {} : { _displayQuestion: q }
   if (renderModelChanged) {
     appendRenderPatch(this, q, model, data)
   }
-  appendAnswerPatch(data, q, answerState, questionId, questionAdapter)
-  commitQuestionView(this, data, shouldResetViewport, questionChanged)
+  var answerPatch = {}
+  appendAnswerPatch(answerPatch, q, answerState, questionId, questionAdapter)
+  if (selectionOnly) appendAnswerPatch.appendSelections(data, this._lastSelectionState, answerPatch)
+  else Object.assign(data, answerPatch)
+  this._lastSelectionState = answerState && answerState.renderKey && answerState.renderKey === q._renderKey
+    ? appendAnswerPatch.captureSelections(answerPatch) : null
+  if (Object.keys(data).length) commitQuestionView(this, data, shouldResetViewport, questionChanged)
 }
 
 module.exports = syncQuestion

@@ -5,6 +5,7 @@ page._launchReturnControllerInstance = createLaunchReturnController({
 safeDecodeURIComponent,
 isPageAlive: () => page._pageAlive,
 getCurrentPages: () => (getPagesFunction() ? getPagesFunction()() : []),
+isDirectEntry: () => page.data.directEntry,
 setNavigationLocked: value => { page._returnNavigationLocked = value },
 isNavigationLocked: () => page._returnNavigationLocked,
 redirectTo: options => getPlatform().redirectTo(options),
@@ -78,6 +79,9 @@ const { createExitRequestController, getClearTimeout, getPlatform } = dependenci
         }
       },
       resetPracticeState: () => page._resetPracticeStateAfterExit(),
+      isDirectEntry: () => page.data.directEntry,
+      isStarted: () => page.data.started,
+      returnToOrigin: () => page._returnToLaunchOrigin(),
       setLastExitSource: value => { page._lastExitSource = value || '' },
       scrollToSetupTop: () => {
         if (typeof getPlatform().pageScrollTo === 'function') getPlatform().pageScrollTo({ scrollTop: 0, duration: 0 })

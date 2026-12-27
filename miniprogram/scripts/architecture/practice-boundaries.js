@@ -88,9 +88,15 @@ function moduleViolations(source, name) {
         parent.expression === node && parent.arguments.length === 1 &&
         ts.isStringLiteral(parent.arguments[0]) && parent.arguments[0].text === './setup-preferences' &&
         ['practice-lifecycle-flow', 'practice-launch-flow', 'practice-subject-page-adapter'].includes(name)
+      const questionStateImport = node.text === 'require' && ts.isCallExpression(parent) &&
+        parent.expression === node && parent.arguments.length === 1 &&
+        ts.isStringLiteral(parent.arguments[0]) &&
+        (parent.arguments[0].text === './question-session-state' ||
+          (parent.arguments[0].text === './answer-state-patch' && name === 'practice-question-page-adapter')) &&
+        ['practice-question-page-adapter', 'practice-submit-page-adapter'].includes(name)
       const propertyName = (ts.isPropertyAccessExpression(parent) && parent.name === node) ||
         (ts.isPropertyAssignment(parent) && parent.name === node)
-      if (!propertyName && !resumeImport && !preferencesImport) errors.push('module global dependency: ' + node.text)
+      if (!propertyName && !resumeImport && !preferencesImport && !questionStateImport) errors.push('module global dependency: ' + node.text)
     }
     ts.forEachChild(node, walk)
   }

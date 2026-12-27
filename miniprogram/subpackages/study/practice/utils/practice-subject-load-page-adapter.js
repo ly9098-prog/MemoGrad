@@ -30,7 +30,7 @@ function createPracticeSubjectLoadPageController(page, dependencies) {
         Number(item.subject_id) === Number(page.data.selectedSubjectId)
       ))
       if (!target) {
-        if (!page.data.started) page.initDefaultSubject(subjectTree)
+        if (!page.data.started && !page.data.directEntry) page.initDefaultSubject(subjectTree)
         return
       }
       page.setData({

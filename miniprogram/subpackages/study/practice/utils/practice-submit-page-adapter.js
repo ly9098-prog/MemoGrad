@@ -1,3 +1,4 @@
+const questionState = require('./question-session-state')
 const coldResume = require('./cold-resume-controller')
 const answerTiming = require('./answer-timing-collector')
 
@@ -70,7 +71,7 @@ isSubmitted: () => page.data.submitted,
 getPendingResultUrl: () => page._pendingResultUrl,
 openSubmittedResult: (resultUrl, submission) => page._openSubmittedResult(resultUrl, submission),
 showConfirm: options => page._showSubmitConfirm(options),
-getQuestions: () => page.data.questions || [],
+getQuestions: () => questionState.getQuestions(page) || [],
 prepareSubmission: skipConfirm => page._submitEntryController().prepare(skipConfirm),
 clearTimer: () => page._clearTimer(),
 persistPendingSubmission: (submission, status, resultUrl) => page._persistPendingSubmission(submission, status, resultUrl),
@@ -136,7 +137,7 @@ function _submitEntryController(page, dependencies) {
 const { adapter, api, buildRecoveryQuestions, buildSubmissionSnapshot, buildSubmitAnswers, buildSubmitSession, classifyAnswers, createSubmitEntryController, getDate, getMath, getPlatform, monotonicNow } = dependencies
 return page._submitEntry || (
 page._submitEntry = createSubmitEntryController({
-getQuestions: () => page.data.questions || [],
+getQuestions: () => questionState.getQuestions(page) || [],
 getSelectedSubjectId: () => page.data.selectedSubjectId,
 getSelectedSubjectName: () => page.data.selectedSubjectName,
 getAnswerMap: () => page._practiceSession.answerMap,
@@ -179,7 +180,7 @@ setUnloadGuard: (enabled, message) => page._setPracticeUnloadGuard(enabled, mess
 }
 
 async function evaluateGuest(page, api, platform, saveGuestResult) {
-  if (page.data.submitting || !page.data.questions.length) return
+  if (page.data.submitting || !questionState.getQuestions(page).length) return
   if (page.data.submitted) return openGuestResult(page, platform)
   const session = page._practiceSession
   if (Date.now() >= session.expiresAt) return resetGuest(page, '本次体验已过期，请重新取题')
@@ -198,12 +199,12 @@ async function evaluateGuest(page, api, platform, saveGuestResult) {
         : (!item.user_answer ? 'skipped' : (item.is_correct === true ? 'correct' : 'wrong')),
     }))
     const payload = {
-      questions: page.data.questions,
+      questions: questionState.getQuestions(page),
       results: items,
       subject_name: page.data.selectedSubjectName,
       subject_id: page.data.selectedSubjectId,
       used_time: page._practiceSession.elapsedSec,
-      total: page.data.questions.length,
+      total: questionState.getQuestions(page).length,
       total_correct: result.objective_correct,
       total_wrong: result.objective_incorrect,
       total_skipped: result.skipped_total,

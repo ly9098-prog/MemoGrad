@@ -36,7 +36,9 @@ function createComputedFieldsController(options) {
         lastCount = count
       }
       if (extras) Object.assign(data, extras)
-      options.setData(data)
+      const current = options.getData ? options.getData() : {}
+      const patch = Object.fromEntries(Object.entries(data).filter(([key, value]) => current[key] !== value))
+      if (Object.keys(patch).length) options.setData(patch)
     },
   }
 }

@@ -15,13 +15,14 @@ function createPracticeAnswerInteractionController(options) {
       if (!question || !['fill_blank', 'subjective'].includes(question.question_type)) return
       const value = String(e.detail.value || '').slice(0, 4096)
       const map = { ...options.getAnswerMap(), [question.id]: value }
-      const flags = adapter.buildAnsweredFlags(options.getQuestions(), map, 'id')
+      const flags = updateAnsweredFlags(options, question, value)
       options.setAnswerMap(map)
       options.setAnsweredFlags(flags)
       options.setData({
         textAnswer: value,
         [`questions[${options.getCurrentIndex()}]._answered`]: Boolean(flags[question.id]),
         answeredCount: adapter.countAnswered(flags),
+        progressPercent: progressPercent(options, adapter.countAnswered(flags)),
       })
       options.updateComputedFields()
     },
@@ -57,14 +58,14 @@ function selectOptionImpl(options, e) {
     delete answerMap[key]
   }
 
-  const answeredFlags = adapter.buildAnsweredFlags(options.getQuestions(), answerMap, 'id')
+  const renderView = options.getQuestionRenderView(q)
+  const answeredFlags = updateAnsweredFlags(options, q, newAnswer, renderView)
   const answeredCount = adapter.countAnswered(answeredFlags)
   const currentIdx = options.getCurrentIndex()
   const answered = !!answeredFlags[key]
 
   options.debugStateChange(q, prev, newAnswer, answeredCount)
 
-  const renderView = options.getQuestionRenderView(q)
   const answerState = options.buildQuestionAnswerState(renderView, newAnswer)
 
   options.setAnswerMap(answerMap)
@@ -72,6 +73,7 @@ function selectOptionImpl(options, e) {
   options.setData({
     [`questions[${currentIdx}]._answered`]: answered,
     answeredCount,
+    progressPercent: progressPercent(options, answeredCount),
     currentAnswerState: answerState,
   }, () => {
     options.updateComputedFields()
@@ -107,7 +109,7 @@ function selectBlankOptionImpl(options, e) {
     delete answerMap[key]
   }
 
-  const answeredFlags = adapter.buildAnsweredFlags(options.getQuestions(), answerMap, 'id')
+  const answeredFlags = updateAnsweredFlags(options, q, newAnswer, renderView)
   const answeredCount = adapter.countAnswered(answeredFlags)
   const answerState = options.buildQuestionAnswerState(renderView, newAnswer)
 
@@ -125,6 +127,20 @@ function selectBlankOptionImpl(options, e) {
     progressPercent: totalQuestions > 0 ? Math.round(answeredCount / totalQuestions * 100) : 0,
     currentAnswerState: answerState,
   })
+}
+
+function updateAnsweredFlags(options, question, answer, renderView) {
+  const groups = renderView && renderView.rawBlankOptionGroups
+  const blankAnswers = groups && groups.length ? adapter.normalizeBlankAnswer(answer) : null
+  const answered = groups
+    ? (groups.length ? groups.every(group => Boolean(blankAnswers[group.id])) : Boolean(answer))
+    : adapter.isQuestionAnswered(question, { [question.id]: answer }, 'id')
+  return { ...options.getAnsweredFlags(), [question.id]: answered }
+}
+
+function progressPercent(options, answeredCount) {
+  const total = options.getTotalQuestions() || 0
+  return total > 0 ? Math.round(answeredCount / total * 100) : 0
 }
 
 function toggleBlankMultipleChoice(blankAnswers, blankId, opt) {

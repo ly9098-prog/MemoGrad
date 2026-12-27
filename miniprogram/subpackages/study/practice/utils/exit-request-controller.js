@@ -13,6 +13,9 @@ async function requestImpl(options, source) {
   const exitSource = source && source.source ? source.source : ''
   options.setLastExitSource(exitSource)
   if (options.isExitConfirmInFlight()) return
+  if (options.isDirectEntry && options.isDirectEntry() && !options.isStarted()) {
+    return leaveDirectEntry(options)
+  }
   if (options.isSubmitting()) {
     options.setExitConfirmInFlight(true)
     try {
@@ -49,13 +52,23 @@ async function requestImpl(options, source) {
   }
   if (!confirmed) return
   if (!options.isPageAlive()) return
+  completeExit(options, retryBlocked, submission)
+}
+
+function completeExit(options, retryBlocked, submission) {
   if (retryBlocked && submission) options.clearPendingSubmission(submission.requestId)
   options.setUnloadGuard(false)
   options.incrementQuestionRequestSeq()
   options.clearTimer()
   options.clearFeedbackTimer()
   options.resetPracticeState()
-  options.scrollToSetupTop()
+  if (options.isDirectEntry && options.isDirectEntry()) options.returnToOrigin()
+  else options.scrollToSetupTop()
+}
+
+function leaveDirectEntry(options) {
+  options.incrementQuestionRequestSeq()
+  options.returnToOrigin()
 }
 
 module.exports = {

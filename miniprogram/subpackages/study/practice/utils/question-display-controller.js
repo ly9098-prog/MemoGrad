@@ -52,6 +52,7 @@ function getRenderViewImpl(options, q, forceRebuild) {
   const renderCfg = { enableMathImage: options.isMathImageEnabled() || false, DEV: options.isDev() }
   if (session.safeModeActive) renderCfg.SAFE_MODE = true
   const renderModel = buildRenderModel(q, opts, renderCfg)
+  const renderKey = `${cacheKey}:${session.traceId || ''}:${session.questionRenderRevision = (session.questionRenderRevision || 0) + 1}`
 
   const result = {
     question: Object.assign({}, q, {
@@ -59,9 +60,12 @@ function getRenderViewImpl(options, q, forceRebuild) {
       _opts: opts,
       _optionKeys: optionKeys,
       _hasBlankOptionGroups: rawBlankOptionGroups.length > 0,
+      _renderKey: renderKey,
     }),
     optionKeys,
     rawBlankOptionGroups,
+    optionList: rawBlankOptionGroups.length ? [] : adapter.buildOptionListFromFlags(opts, optionKeys, {}),
+    blankOptionGroups: adapter.enrichBlankOptionGroups(rawBlankOptionGroups, ''),
   }
   session.questionRenderCache[cacheKey] = result
   return result
@@ -71,9 +75,11 @@ function buildAnswerStateImpl(renderView, answer) {
   if (!renderView || !renderView.question) return null
   const q = renderView.question
   const normalizedAnswer = answer || ''
-  const blankOptionGroups = renderView.rawBlankOptionGroups.length > 0
-    ? adapter.enrichBlankOptionGroups(renderView.rawBlankOptionGroups, normalizedAnswer)
-    : []
+  const blankAnswers = adapter.normalizeBlankAnswer(normalizedAnswer)
+  const blankOptionGroups = renderView.blankOptionGroups.map(group => ({
+    id: group.id,
+    options: projectSelections(group.options, String(blankAnswers[group.id] || '').split(',')),
+  }))
   const isMulti = q.question_type === 'multiple_choice'
   const selectedFlags = {}
   for (let optionIndex = 0; optionIndex < renderView.optionKeys.length; optionIndex++) {
@@ -84,12 +90,17 @@ function buildAnswerStateImpl(renderView, answer) {
   }
   return {
     questionId: String(q.id == null ? '' : q.id),
+    renderKey: q._renderKey,
     optionList: blankOptionGroups.length > 0
       ? []
-      : adapter.buildOptionListFromFlags(q._opts, renderView.optionKeys, selectedFlags),
+      : renderView.optionList.map(option => ({ ...option, _selected: Boolean(selectedFlags[option.key]) })),
     blankOptionGroups,
     hasBlankOptionGroups: blankOptionGroups.length > 0,
   }
+}
+
+function projectSelections(options, selected) {
+  return options.map(option => ({ ...option, _selected: selected.includes(option.key) }))
 }
 
 function buildViewModelImpl(options, q, forceRebuild) {

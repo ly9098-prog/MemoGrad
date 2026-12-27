@@ -1,6 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
+const { applyDataPatch } = require('./helpers/set-data-patch')
 
 const MINI = path.resolve(__dirname, '..')
 
@@ -93,7 +94,7 @@ function runner(pkg, options = {}) {
     data,
     setData(patch, callback) {
       writes.push({ patch, snapshot: JSON.parse(JSON.stringify(patch)) })
-      Object.assign(data, patch)
+      applyDataPatch(data, patch)
       if (callback) {
         if (options.deferCommit) callbacks.push(callback)
         else callback()

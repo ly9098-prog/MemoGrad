@@ -20,14 +20,22 @@ async function _applyLaunchPreset(page, subjectTree, dependencies) {
 const { applyLaunchOverrides, getConsole, getPlatform, launchPresetOverrides, resolvedLaunchPresetView } = dependencies
 const preset = page._launchPreset
 const available = page._flattenSelectableSubjects(subjectTree || [])
+if (preset && page.data.directEntry && preset.autostart && !preset.subjectId && !preset.subjectCode &&
+!preset.knowledgePoint && !preset.knowledgePointId && !preset.questionIds) {
+preset.subjectId = Number(page.data.selectedSubjectId) || null
+}
 if (preset && preset.subjectCode && !preset.subjectId) {
 const byCode = available.find(item => String(item.subject_code || '') === String(preset.subjectCode || ''))
 if (byCode) preset.subjectId = Number(byCode.subject_id)
 }
-if (!preset || !preset.subjectId) return false
+if (!preset || !preset.subjectId) {
+if (page.data.directEntry) page.setData({ selectedSubjectId: null, errorText: '练习科目暂不可用，请返回或重试' })
+return false
+}
 const target = available.find(item => Number(item.subject_id) === Number(preset.subjectId))
 if (!target) {
 getConsole().warn('[PRACTICE_LAUNCH_PRESET] subject unavailable', preset.subjectId)
+if (page.data.directEntry) page.setData({ selectedSubjectId: null, errorText: '推荐科目已不可用，请返回或重试' })
 if (preset.autostart) getPlatform().showToast({ title: '推荐科目已不可用，请重新选择', icon: 'none' })
 return false
 }

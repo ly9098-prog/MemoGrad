@@ -144,6 +144,7 @@ Page({
 _pageAlive: false,
 _practiceSession: {},
 data: {
+  directEntry: false,
 guestMode: false,
 guestNotice: '',
 subjectsLoadFailed: false, subjectsLoading: false, subjectsLoaded: false,
@@ -347,6 +348,7 @@ setCount(e) {
 this._subjectSelectionController().setCount(e)
 },
 async startPractice() {
+  if (this.data.directEntry && !this.data.selectedSubjectId) return this.loadPracticeSubjects()
 if (this.data.guestMode && this.data.subjectsLoadFailed) return this.loadPracticeSubjects()
 return this._startPracticeController().start()
 },

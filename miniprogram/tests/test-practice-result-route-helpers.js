@@ -28,8 +28,9 @@ test('launch and result validators preserve registered knowledge return targets 
   }
 })
 
-test('normalizePracticeReturnRoute: rejects invalid route', () => {
-  assert.equal(normalizePracticeReturnRoute('/pages/home/home'), '')
+test('normalizePracticeReturnRoute: accepts home and rejects arbitrary routes', () => {
+  assert.equal(normalizePracticeReturnRoute('/pages/home/home'), '/pages/home/home')
+  assert.equal(normalizePracticeReturnRoute('/pages/unknown'), '')
 })
 
 test('normalizePracticeReturnRoute: rejects empty', () => {

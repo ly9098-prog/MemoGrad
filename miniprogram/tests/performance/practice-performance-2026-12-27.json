@@ -1,0 +1,330 @@
+{
+  "baseline": "482d16034039ba5cef4b0eae40a24186586664f0",
+  "runs": 5,
+  "samples": [
+    {
+      "before": {
+        "node": "v22.22.2",
+        "batchSize": 30,
+        "selections": 300,
+        "entry": {
+          "pageWrites": 13,
+          "pageBytes": 137836,
+          "runnerWrites": 1,
+          "runnerBytes": 11306,
+          "storageReads": 11,
+          "storageWrites": 4
+        },
+        "hotPath": {
+          "pageWrites": 600,
+          "pageBytes": 1192500,
+          "runnerWrites": 300,
+          "runnerBytes": 3351600,
+          "storageReads": 2100,
+          "storageWrites": 600
+        },
+        "meanHandlerMs": 1.8960480800000001,
+        "p50HandlerMs": 1.7090460000000007,
+        "p95HandlerMs": 2.7886889999999767,
+        "flushMs": 1.767255000000091,
+        "flushStorageWrites": 2
+      },
+      "after": {
+        "node": "v22.22.2",
+        "batchSize": 30,
+        "selections": 300,
+        "entry": {
+          "pageWrites": 12,
+          "pageBytes": 14886,
+          "runnerWrites": 1,
+          "runnerBytes": 11372,
+          "storageReads": 11,
+          "storageWrites": 4
+        },
+        "hotPath": {
+          "pageWrites": 300,
+          "pageBytes": 51000,
+          "runnerWrites": 300,
+          "runnerBytes": 19800,
+          "storageReads": 0,
+          "storageWrites": 0
+        },
+        "meanHandlerMs": 0.06436935333333342,
+        "p50HandlerMs": 0.054404000000005226,
+        "p95HandlerMs": 0.0951819999999941,
+        "flushMs": 1.8987769999999955,
+        "flushStorageWrites": 2
+      }
+    },
+    {
+      "before": {
+        "node": "v22.22.2",
+        "batchSize": 30,
+        "selections": 300,
+        "entry": {
+          "pageWrites": 13,
+          "pageBytes": 137836,
+          "runnerWrites": 1,
+          "runnerBytes": 11306,
+          "storageReads": 11,
+          "storageWrites": 4
+        },
+        "hotPath": {
+          "pageWrites": 600,
+          "pageBytes": 1192500,
+          "runnerWrites": 300,
+          "runnerBytes": 3351600,
+          "storageReads": 2100,
+          "storageWrites": 600
+        },
+        "meanHandlerMs": 2.09962969333333,
+        "p50HandlerMs": 1.8866279999999733,
+        "p95HandlerMs": 3.292486999999994,
+        "flushMs": 1.601611000000048,
+        "flushStorageWrites": 2
+      },
+      "after": {
+        "node": "v22.22.2",
+        "batchSize": 30,
+        "selections": 300,
+        "entry": {
+          "pageWrites": 12,
+          "pageBytes": 14886,
+          "runnerWrites": 1,
+          "runnerBytes": 11372,
+          "storageReads": 11,
+          "storageWrites": 4
+        },
+        "hotPath": {
+          "pageWrites": 300,
+          "pageBytes": 51000,
+          "runnerWrites": 300,
+          "runnerBytes": 19800,
+          "storageReads": 0,
+          "storageWrites": 0
+        },
+        "meanHandlerMs": 0.06700723000000063,
+        "p50HandlerMs": 0.05356000000000449,
+        "p95HandlerMs": 0.10056900000000724,
+        "flushMs": 1.9192700000000116,
+        "flushStorageWrites": 2
+      }
+    },
+    {
+      "before": {
+        "node": "v22.22.2",
+        "batchSize": 30,
+        "selections": 300,
+        "entry": {
+          "pageWrites": 13,
+          "pageBytes": 137836,
+          "runnerWrites": 1,
+          "runnerBytes": 11306,
+          "storageReads": 11,
+          "storageWrites": 4
+        },
+        "hotPath": {
+          "pageWrites": 600,
+          "pageBytes": 1192500,
+          "runnerWrites": 300,
+          "runnerBytes": 3351600,
+          "storageReads": 2100,
+          "storageWrites": 600
+        },
+        "meanHandlerMs": 1.8993950366666665,
+        "p50HandlerMs": 1.6828480000000354,
+        "p95HandlerMs": 2.885667000000012,
+        "flushMs": 1.6236900000000105,
+        "flushStorageWrites": 2
+      },
+      "after": {
+        "node": "v22.22.2",
+        "batchSize": 30,
+        "selections": 300,
+        "entry": {
+          "pageWrites": 12,
+          "pageBytes": 14886,
+          "runnerWrites": 1,
+          "runnerBytes": 11372,
+          "storageReads": 11,
+          "storageWrites": 4
+        },
+        "hotPath": {
+          "pageWrites": 300,
+          "pageBytes": 51000,
+          "runnerWrites": 300,
+          "runnerBytes": 19800,
+          "storageReads": 0,
+          "storageWrites": 0
+        },
+        "meanHandlerMs": 0.06244104333333325,
+        "p50HandlerMs": 0.05060100000000034,
+        "p95HandlerMs": 0.0925409999999971,
+        "flushMs": 1.6429159999999996,
+        "flushStorageWrites": 2
+      }
+    },
+    {
+      "before": {
+        "node": "v22.22.2",
+        "batchSize": 30,
+        "selections": 300,
+        "entry": {
+          "pageWrites": 13,
+          "pageBytes": 137836,
+          "runnerWrites": 1,
+          "runnerBytes": 11306,
+          "storageReads": 11,
+          "storageWrites": 4
+        },
+        "hotPath": {
+          "pageWrites": 600,
+          "pageBytes": 1192500,
+          "runnerWrites": 300,
+          "runnerBytes": 3351600,
+          "storageReads": 2100,
+          "storageWrites": 600
+        },
+        "meanHandlerMs": 1.7442318466666689,
+        "p50HandlerMs": 1.605201999999963,
+        "p95HandlerMs": 2.588077999999996,
+        "flushMs": 1.76567,
+        "flushStorageWrites": 2
+      },
+      "after": {
+        "node": "v22.22.2",
+        "batchSize": 30,
+        "selections": 300,
+        "entry": {
+          "pageWrites": 12,
+          "pageBytes": 14886,
+          "runnerWrites": 1,
+          "runnerBytes": 11372,
+          "storageReads": 11,
+          "storageWrites": 4
+        },
+        "hotPath": {
+          "pageWrites": 300,
+          "pageBytes": 51000,
+          "runnerWrites": 300,
+          "runnerBytes": 19800,
+          "storageReads": 0,
+          "storageWrites": 0
+        },
+        "meanHandlerMs": 0.06114207333333293,
+        "p50HandlerMs": 0.04954600000000653,
+        "p95HandlerMs": 0.09032200000000046,
+        "flushMs": 1.8095099999999888,
+        "flushStorageWrites": 2
+      }
+    },
+    {
+      "before": {
+        "node": "v22.22.2",
+        "batchSize": 30,
+        "selections": 300,
+        "entry": {
+          "pageWrites": 13,
+          "pageBytes": 137836,
+          "runnerWrites": 1,
+          "runnerBytes": 11306,
+          "storageReads": 11,
+          "storageWrites": 4
+        },
+        "hotPath": {
+          "pageWrites": 600,
+          "pageBytes": 1192500,
+          "runnerWrites": 300,
+          "runnerBytes": 3351600,
+          "storageReads": 2100,
+          "storageWrites": 600
+        },
+        "meanHandlerMs": 1.879687956666667,
+        "p50HandlerMs": 1.6984830000000102,
+        "p95HandlerMs": 2.755412999999976,
+        "flushMs": 1.4674469999999928,
+        "flushStorageWrites": 2
+      },
+      "after": {
+        "node": "v22.22.2",
+        "batchSize": 30,
+        "selections": 300,
+        "entry": {
+          "pageWrites": 12,
+          "pageBytes": 14886,
+          "runnerWrites": 1,
+          "runnerBytes": 11372,
+          "storageReads": 11,
+          "storageWrites": 4
+        },
+        "hotPath": {
+          "pageWrites": 300,
+          "pageBytes": 51000,
+          "runnerWrites": 300,
+          "runnerBytes": 19800,
+          "storageReads": 0,
+          "storageWrites": 0
+        },
+        "meanHandlerMs": 0.05982259999999954,
+        "p50HandlerMs": 0.0498619999999903,
+        "p95HandlerMs": 0.08208199999999977,
+        "flushMs": 1.672495000000012,
+        "flushStorageWrites": 2
+      }
+    }
+  ],
+  "median": {
+    "before": {
+      "node": "v22.22.2",
+      "batchSize": 30,
+      "selections": 300,
+      "entry": {
+        "pageWrites": 13,
+        "pageBytes": 137836,
+        "runnerWrites": 1,
+        "runnerBytes": 11306,
+        "storageReads": 11,
+        "storageWrites": 4
+      },
+      "hotPath": {
+        "pageWrites": 600,
+        "pageBytes": 1192500,
+        "runnerWrites": 300,
+        "runnerBytes": 3351600,
+        "storageReads": 2100,
+        "storageWrites": 600
+      },
+      "meanHandlerMs": 1.8960480800000001,
+      "p50HandlerMs": 1.6984830000000102,
+      "p95HandlerMs": 2.7886889999999767,
+      "flushMs": 1.6236900000000105,
+      "flushStorageWrites": 2
+    },
+    "after": {
+      "node": "v22.22.2",
+      "batchSize": 30,
+      "selections": 300,
+      "entry": {
+        "pageWrites": 12,
+        "pageBytes": 14886,
+        "runnerWrites": 1,
+        "runnerBytes": 11372,
+        "storageReads": 11,
+        "storageWrites": 4
+      },
+      "hotPath": {
+        "pageWrites": 300,
+        "pageBytes": 51000,
+        "runnerWrites": 300,
+        "runnerBytes": 19800,
+        "storageReads": 0,
+        "storageWrites": 0
+      },
+      "meanHandlerMs": 0.06244104333333325,
+      "p50HandlerMs": 0.05060100000000034,
+      "p95HandlerMs": 0.0925409999999971,
+      "flushMs": 1.8095099999999888,
+      "flushStorageWrites": 2
+    }
+  }
+}

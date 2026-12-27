@@ -1803,7 +1803,7 @@ knowledgePracticeSync.setBaseline(
   item.knowledge_point_id,
   pendingBaselineReceipt ? pendingBaselineReceipt.expectedMinAttemptCount : item.attempt_count,
 )
-const url = `/subpackages/study/practice/practice?subject_id=${this.subjectId}&subject_name=${subjectName}&mode=random&count=${count}&knowledge_point_id=${item.knowledge_point_id}&include_children=1&allow_repeat=1&autostart=1&source=knowledge_map&return_to=${returnTo}`
+const url = `/subpackages/study/practice/practice?subject_id=${this.subjectId}&subject_name=${subjectName}&mode=random&count=${count}&knowledge_point_id=${item.knowledge_point_id}&include_children=1&allow_repeat=1&autostart=1&direct=1&source=knowledge_map&return_to=${returnTo}`
 this._practiceNavigationPending = true
 this._refreshAfterReturn = true
 if (this._practiceLaunchFeedbackTimer) clearTimeout(this._practiceLaunchFeedbackTimer)

@@ -46,7 +46,8 @@ test('parses and normalizes route launch options', () => {
     returnTo: '/subpackages/knowledge/knowledge-detail/index?id=1',
   })
 
-  assert.equal(parseLaunchPreset({ return_to: '/pages/home/home' }, decode).returnTo, '')
+  assert.equal(parseLaunchPreset({ return_to: '/pages/home/home' }, decode).returnTo, '/pages/home/home')
+  assert.equal(parseLaunchPreset({ return_to: 'https://example.com' }, decode).returnTo, '')
   assert.equal(parseLaunchPreset(null, decode).subjectId, null)
 })
 

@@ -5,6 +5,7 @@ const { buildRecoveryQuestions } = require('./recovery-questions-builder')
 const { monotonicNow } = require('./monotonic-clock')
 const adapter = require('../../utils/question-runner-adapter')
 const { recordResumeEvent } = require('../../../../utils/launch-resume-diagnostics')
+const questionState = require('./question-session-state')
 
 const SESSION_FIELDS = [
   'traceId', 'requestId', 'recommendationRequestId', 'batchToken', 'batchMode',
@@ -14,6 +15,7 @@ const SESSION_FIELDS = [
 const VIEW_FIELDS = [
   'selectedSubjectId', 'selectedSubjectName', 'selectedSubjectHasChildren', 'expandedSubjectId',
   'selectedMode', 'selectedModeLabel', 'count', 'countDisplay',
+  'directEntry',
 ]
 const LAUNCH_FIELDS = [
   '_launchPreset', '_launchKnowledgePoint', '_launchKnowledgePointId', '_launchIncludeDescendants',
@@ -36,12 +38,14 @@ function elapsedSnapshot(session, clock) {
 }
 
 function persist(page, clock = monotonicNow) {
+  cancelScheduled(page)
   const session = page._practiceSession
   if (!session || !page.data.started || page.data.loading || page.data.submitting ||
     page.data.submitted || session.submissionSnapshot || !session.batchToken || !session.requestId) return
   if (!page.data.guestMode && !ownsPage(page)) return
   const timing = elapsedSnapshot(session, clock)
-  const current = page.data.questions[page.data.currentIndex]
+  const questions = questionState.getQuestions(page)
+  const current = questions[page.data.currentIndex]
   if (current && session.currentQuestionStartedMonoMs && !session._timingPauseActive &&
     session._backgroundStartedMonoMs == null) {
     const seconds = Math.floor(Math.max(0, timing.end - session.currentQuestionStartedMonoMs) / 1000)
@@ -52,7 +56,7 @@ function persist(page, clock = monotonicNow) {
     ...pick(page.data, VIEW_FIELDS),
     launch: pick(page, LAUNCH_FIELDS),
     createdAt: page._coldResumeCreatedAt,
-    questions: buildRecoveryQuestions(page.data.questions),
+    questions: session.recoveryQuestions || (session.recoveryQuestions = buildRecoveryQuestions(questions)),
     currentIndex: page.data.currentIndex,
     elapsedMs: timing.elapsedMs,
     questionTimeMap: timing.questionTimeMap,
@@ -66,6 +70,21 @@ function persist(page, clock = monotonicNow) {
       page.setData({ guestNotice: '无法保存体验进度，离开后可能需要重新取题' })
     }
   } else store.savePractice(snapshot)
+}
+
+function schedule(page) {
+  if (page._coldResumeSaveTimer) return
+  const session = page._practiceSession
+  page._coldResumeSaveTimer = setTimeout(() => {
+    page._coldResumeSaveTimer = null
+    if (page._pageAlive && page._practiceSession === session) persist(page)
+  }, 150)
+}
+
+function cancelScheduled(page) {
+  if (!page || !page._coldResumeSaveTimer) return
+  clearTimeout(page._coldResumeSaveTimer)
+  page._coldResumeSaveTimer = null
 }
 
 function restore(page, clock = monotonicNow) {
@@ -130,8 +149,8 @@ function applySnapshot(page, snapshot, clock) {
   page._coldResumeCreatedAt = snapshot.createdAt
   page.setData({
     ...pick(snapshot, VIEW_FIELDS), started: true, submitted: false, submitting: false,
-    loading: false, launchingPreset: false, questions: adapter.applyAnsweredFlags(
-      snapshot.questions, session.answeredFlags, 'id'),
+    loading: false, launchingPreset: false, questions: questionState.setQuestions(page, adapter.applyAnsweredFlags(
+      snapshot.questions, session.answeredFlags, 'id')),
     totalQuestions: snapshot.questions.length,
     answeredCount: adapter.countAnswered(session.answeredFlags),
     elapsedText: page._fmt(session.elapsedSec),
@@ -157,11 +176,12 @@ function ownsPage(page) {
 }
 
 function clear(page) {
+  cancelScheduled(page)
   if (page && page.data.guestMode) return store.clearGuest()
   if (!page || ownsPage(page)) store.clearPractice()
 }
 
 module.exports = {
-  persist, restore, clear, userId: store.userId,
+  persist, schedule, restore, clear, userId: store.userId,
   hasPending: () => Boolean(store.readPending()),
 }

@@ -1,4 +1,5 @@
 const coldResume = require('./cold-resume-controller')
+const questionState = require('./question-session-state')
 const { requestChapterPractice } = require('./chapter-practice-request')
 
 function createQuestionLoadWiring(page, deps) {
@@ -118,7 +119,8 @@ function createSessionPorts(page, deps) {
     },
     warmQuestionImages: (questions, index) => page._warmQuestionImages(questions, index),
     buildFirstViewModel: question => page._buildQuestionViewModel(question),
-    buildLoadedView: (questions, viewModel) => deps.buildLoadedView(questions, viewModel),
+    buildLoadedView: (questions, viewModel) => deps.buildLoadedView(
+      questionState.setQuestions(page, questions), viewModel),
     startLoadedSession: viewModel => {
       if (!page._practiceSession.activeStartedMonoMs) {
         page._practiceSession.activeStartedMonoMs = deps.monotonicNow()
@@ -151,6 +153,10 @@ function createRecoveryPorts(page, deps) {
     showNoQuestions: subjectId => {
       page._clearTimer()
       page._setPracticeUnloadGuard(false)
+      if (page.data.directEntry) {
+        page.setData(deps.buildResetView('当前专项暂无可练题目，请返回或重试'))
+        return
+      }
       const name = page.data.selectedSubjectName || String(subjectId)
       page.setData(deps.buildResetView())
       page._showSubmitConfirm({

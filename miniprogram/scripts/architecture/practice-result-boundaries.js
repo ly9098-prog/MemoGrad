@@ -38,7 +38,7 @@ const MODULES = {
   'trend-load-controller.js': [],
 }
 const MODULE_BUDGETS = {
-  'back-navigation-controller.js': 90,
+  'back-navigation-controller.js': 85,
   'batch-diagnosis-controller.js': 102,
   'cache-validation.js': 31,
   'format-helpers.js': 21,

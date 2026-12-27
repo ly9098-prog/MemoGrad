@@ -517,7 +517,9 @@ test('primary and supporting tasks follow the displayed routes after strategy an
     const practice = new URL(routes.pop(), 'https://example.test')
     assert.equal(practice.pathname, '/subpackages/study/practice/practice')
     assert.equal(practice.searchParams.get('chapter_id'), '12')
-    assert.equal(practice.searchParams.get('autostart'), '0')
+    assert.equal(practice.searchParams.get('autostart'), '1')
+    assert.equal(practice.searchParams.get('direct'), '1')
+    assert.equal(practice.searchParams.get('return_to'), '/pages/home/home')
     page.openHubTask({ currentTarget: { dataset: { taskKey: 'review' } } })
     assert.equal(routes.pop(), '/subpackages/study/review-today/review-today')
 
@@ -528,7 +530,10 @@ test('primary and supporting tasks follow the displayed routes after strategy an
     assert.equal(routes.pop(), practice.pathname + practice.search)
 
     showTask(null, null)
-    assert.equal(routes.pop(), '/subpackages/study/practice/practice')
+    const fallback = new URL(routes.pop(), 'https://example.test')
+    assert.equal(fallback.pathname, '/subpackages/study/practice/practice')
+    assert.equal(fallback.searchParams.get('direct'), '1')
+    assert.equal(fallback.searchParams.get('autostart'), '1')
     page.openHubTask(chapterTap)
     assert.deepEqual(routes, [])
   })
