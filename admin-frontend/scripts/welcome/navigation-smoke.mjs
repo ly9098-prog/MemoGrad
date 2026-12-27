@@ -49,7 +49,7 @@ for (const [device, viewport, hasTouch] of [
         }
         window.navigationFrame = requestAnimationFrame(sample);
       });
-      await page.getByRole("link", { name: "登录 / 注册" }).click();
+      await page.getByRole("link", { name: "登录 / 注册" }).click({ noWaitAfter: true });
       await requested.promise;
       await page.evaluate(() => new Promise(resolve => {
         let frames = 0;
