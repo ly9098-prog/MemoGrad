@@ -31,6 +31,7 @@ const h = vi.hoisted(() => ({
 vi.mock("react", async (original) => ({
   ...await original<typeof import("react")>(),
   useMemo: (compute: () => unknown) => compute(),
+  useCallback: (callback: unknown) => callback,
   useState: (initial: unknown) => {
     const index = h.index++;
     const setter = vi.fn();

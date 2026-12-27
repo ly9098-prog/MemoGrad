@@ -165,22 +165,6 @@ export function AnimatedNumber({
   const inheritedAnimated = useContext(NumberFlowMotionContext);
   const motionEnabled = animated ?? inheritedAnimated;
   const parsed = parseNumericValue(value);
-  const targetValue = parsed?.value ?? null;
-  const hydrated = useSyncExternalStore(subscribeHydration, getClientHydration, getServerHydration);
-  const reducedMotion = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, getServerReducedMotion);
-  const [mountAnimationComplete, setMountAnimationComplete] = useState(false);
-  const settlingMount = hydrated
-    && motionEnabled
-    && !reducedMotion
-    && !mountAnimationComplete
-    && targetValue !== null
-    && targetValue !== 0;
-
-  useLayoutEffect(() => {
-    if (!settlingMount) return;
-    return scheduleMountAnimation(() => setMountAnimationComplete(true));
-  }, [settlingMount]);
-
   if (parsed === null) {
     return (
       <span className={cn("tabular-nums", className)} style={style} aria-label={ariaLabel}>
@@ -195,25 +179,66 @@ export function AnimatedNumber({
       ? { minimumFractionDigits: parsed.fractionDigits, maximumFractionDigits: parsed.fractionDigits }
       : undefined
   );
+  const formattedValue = formatAccessibleValue(parsed.value, locale, resolvedFormat);
   const accessibleValue = ariaLabel ?? (
-    `${prefix ?? ""}${formatAccessibleValue(parsed.value, locale, resolvedFormat)}${resolvedSuffix ?? ""}`
+    `${prefix ?? ""}${formattedValue}${resolvedSuffix ?? ""}`
   );
+
+  if (!motionEnabled) {
+    // Static readouts need neither shadow DOM nor animation subscriptions.
+    return (
+      <span className={cn(styles.number, "tabular-nums", className)} style={style} aria-label={accessibleValue}>
+        {prefix}{formattedValue}{resolvedSuffix}
+      </span>
+    );
+  }
+
+  return (
+    <RollingNumber
+      value={parsed.value} locale={locale} format={resolvedFormat}
+      prefix={prefix} suffix={resolvedSuffix} className={className}
+      style={style} ariaLabel={accessibleValue}
+    />
+  );
+}
+
+function RollingNumber({
+  value, locale, format, prefix, suffix, className, style, ariaLabel,
+}: {
+  value: number;
+  locale: Intl.LocalesArgument;
+  format?: Format;
+  prefix?: string;
+  suffix?: string;
+  className?: string;
+  style?: CSSProperties;
+  ariaLabel: string;
+}) {
+  const hydrated = useSyncExternalStore(subscribeHydration, getClientHydration, getServerHydration);
+  const reducedMotion = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, getServerReducedMotion);
+  const [mountAnimationComplete, setMountAnimationComplete] = useState(false);
+  const settlingMount = hydrated && !reducedMotion && !mountAnimationComplete && value !== 0;
+
+  useLayoutEffect(() => {
+    if (!settlingMount) return;
+    return scheduleMountAnimation(() => setMountAnimationComplete(true));
+  }, [settlingMount]);
 
   return (
     <NumberFlow
-      value={settlingMount ? 0 : parsed.value}
+      value={settlingMount ? 0 : value}
       locales={locale}
-      format={resolvedFormat}
+      format={format}
       prefix={prefix}
-      suffix={resolvedSuffix}
-      animated={motionEnabled && !settlingMount}
+      suffix={suffix}
+      animated={!settlingMount}
       respectMotionPreference
       transformTiming={transformTiming}
       spinTiming={transformTiming}
       opacityTiming={opacityTiming}
       className={cn(styles.number, className)}
       style={style}
-      aria-label={accessibleValue}
+      aria-label={ariaLabel}
     />
   );
 }

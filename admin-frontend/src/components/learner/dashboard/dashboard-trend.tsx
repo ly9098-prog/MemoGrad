@@ -1,5 +1,7 @@
 "use client";
 
+import { memo } from "react";
+
 import { ArrowDownRight, ArrowUpRight, CalendarRange } from "lucide-react";
 import type { DashboardTrendsV2 } from "@/lib/api/learner-types";
 import { formatMonthDay, formatPercent, ratioPercent, trendDelta } from "@/lib/learner/dashboard";
@@ -10,7 +12,7 @@ import styles from "./dashboard.module.css";
 
 type TrendPeriod = 7 | 30;
 
-export function DashboardTrend({
+export const DashboardTrend = memo(function DashboardTrend({
   trends,
   days,
   loading,
@@ -106,7 +108,7 @@ export function DashboardTrend({
       )}
     </section>
   );
-}
+});
 
 function TrendChange({ label, current, previous }: { label: string; current: number; previous: number }) {
   if (previous === 0) return <span>上期{label}为 0%</span>;

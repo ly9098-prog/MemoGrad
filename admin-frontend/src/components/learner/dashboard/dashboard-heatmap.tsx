@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Box, Grid2X2, RotateCcw } from "lucide-react";
 import { SKYLINE_PALETTE, buildSkylineModel } from "@/lib/skyline";
 import { ratioPercent } from "@/lib/learner/dashboard";
@@ -18,7 +18,7 @@ type SkylineView = "2d" | "3d";
  * engine (same geometry, palette, drag/keyboard behaviour) with practice
  * volume as the counted unit.
  */
-export function DashboardHeatmap({
+export const DashboardHeatmap = memo(function DashboardHeatmap({
   points,
   loading,
   error,
@@ -129,4 +129,4 @@ export function DashboardHeatmap({
       )}
     </section>
   );
-}
+});

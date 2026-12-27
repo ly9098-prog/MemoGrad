@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { LayoutGrid } from "lucide-react";
 import type { DashboardQuestionStats } from "@/lib/api/types";
 import { springPressHandlers } from "@/components/motion/spring-press";
@@ -25,7 +25,7 @@ function label(name: string, dimension: Dimension) {
   return /^\d+$/.test(name) ? "未知科目" : name;
 }
 
-export function QuestionDistribution({ data, loading, error }: { data?: DashboardQuestionStats; loading: boolean; error?: boolean }) {
+export const QuestionDistribution = memo(function QuestionDistribution({ data, loading, error }: { data?: DashboardQuestionStats; loading: boolean; error?: boolean }) {
   const [dimension, setDimension] = useState<Dimension>("by_subject");
   const [active, setActive] = useState<string | null>(null);
   const items = useMemo(() => dimension === "by_review_status" ? toPieData(data?.by_review_status) : data?.[dimension] ?? [], [data, dimension]);
@@ -90,4 +90,4 @@ export function QuestionDistribution({ data, loading, error }: { data?: Dashboar
       {error && tiles.length > 0 ? <p className={styles.inlineWarning}>更新失败，当前显示上次读取的分布</p> : null}
     </section>
   );
-}
+});

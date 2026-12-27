@@ -109,10 +109,16 @@ export function SkylineCanvas({
     let previewTimer: ReturnType<typeof setTimeout> | undefined;
     let previewIndex: number | null = null;
     let drag: { id: number; x: number; y: number; yaw: number; elevation: number; moved: boolean } | null = null;
+    // Hover/selection only changes the outline. Cache the projected terrain
+    // until its geometry or backing size changes.
+    const terrain = document.createElement("canvas");
+    const terrainContext = terrain.getContext("2d");
+    let geometryKey = "";
+    let facesByCell = new Map<number, Face[]>();
 
     const selectedIndex = () => cells.findIndex((cell) => cell.date === selectedRef.current);
 
-    const draw = () => {
+    const drawTerrain = () => {
       if (!width || !height) return;
       const morph = ease(progress);
       const angle = (Math.PI / 5.5 + yaw) * morph;
@@ -168,8 +174,11 @@ export function SkylineCanvas({
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       context.clearRect(0, 0, width, height);
       faces = raw.map((face) => ({ ...face, points: face.points.map(toScreen) }));
-      const pinned = selectedIndex();
+      facesByCell = new Map();
       for (const face of faces) {
+        const cellFaces = facesByCell.get(face.cell);
+        if (cellFaces) cellFaces.push(face);
+        else facesByCell.set(face.cell, [face]);
         const cell = cells[face.cell];
         context.beginPath();
         face.points.forEach(([horizontal, vertical], index) => index === 0 ? context.moveTo(horizontal, vertical) : context.lineTo(horizontal, vertical));
@@ -179,11 +188,6 @@ export function SkylineCanvas({
         if (face.shade > 0) {
           context.fillStyle = `rgba(18, 48, 64, ${face.shade})`;
           context.fill();
-        }
-        if (face.cell === (hoverIndex ?? pinned)) {
-          context.strokeStyle = "#173f56";
-          context.lineWidth = 1.5;
-          context.stroke();
         }
       }
       context.fillStyle = "#536b7b";
@@ -203,10 +207,38 @@ export function SkylineCanvas({
       }
     };
 
+    const draw = () => {
+      if (!width || !height) return;
+      const nextKey = [width, height, pixelRatio, progress, yaw, elevation].join(":");
+      if (!terrainContext || nextKey !== geometryKey) {
+        drawTerrain();
+        if (terrainContext) {
+          if (terrain.width !== canvas.width) terrain.width = canvas.width;
+          if (terrain.height !== canvas.height) terrain.height = canvas.height;
+          terrainContext.clearRect(0, 0, terrain.width, terrain.height);
+          terrainContext.drawImage(canvas, 0, 0);
+          geometryKey = nextKey;
+        }
+      } else {
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(terrain, 0, 0);
+      }
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      const highlighted = hoverIndex ?? selectedIndex();
+      for (const face of facesByCell.get(highlighted) ?? []) {
+        context.beginPath();
+        face.points.forEach(([x, y], index) => index === 0 ? context.moveTo(x, y) : context.lineTo(x, y));
+        context.closePath();
+        context.strokeStyle = "#173f56";
+        context.lineWidth = 1.5;
+        context.stroke();
+      }
+    };
+
     const tick = (now: number) => {
       frame = 0;
-      const morphing = progress !== target;
-      if (!drag && morphing && lastDrawAt && now - lastDrawAt < MORPH_FRAME_MS) {
+      if (lastDrawAt && now - lastDrawAt < MORPH_FRAME_MS) {
         frame = requestAnimationFrame(tick);
         return;
       }
@@ -282,13 +314,19 @@ export function SkylineCanvas({
     const clearPreview = () => {
       clearTimeout(previewTimer);
       previewIndex = null;
+      const hadHover = hoverIndex !== null;
       hoverIndex = null;
       callbacksRef.current.onPreview?.(null);
-      draw();
+      if (hadHover) draw();
     };
     const hit = (event: PointerEvent) => {
       const bounds = canvas.getBoundingClientRect();
-      return [...faces].reverse().find((face) => contains(face.points, event.clientX - bounds.left, event.clientY - bounds.top))?.cell ?? null;
+      const x = event.clientX - bounds.left;
+      const y = event.clientY - bounds.top;
+      for (let index = faces.length - 1; index >= 0; index -= 1) {
+        if (contains(faces[index].points, x, y)) return faces[index].cell;
+      }
+      return null;
     };
     const pointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
@@ -394,6 +432,8 @@ export function SkylineCanvas({
       canvas.removeEventListener("blur", pointerLeave);
       canvas.removeEventListener("dblclick", reset);
       engineRef.current = null;
+      terrain.width = 0;
+      terrain.height = 0;
     };
   }, [cells, weeks, peak, hasData]);
 

@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldAlert } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { apiRequest, toQuery } from "@/lib/api/client";
 import { shouldRetryQuery } from "@/lib/api/errors";
 import type {
@@ -42,6 +42,10 @@ export default function AdminDashboard() {
     to: dateLabel,
   }), [period, referenceTime, dateLabel]);
   const activityRange = useMemo(() => ({ from: chinaDateString(-364, referenceTime), to: dateLabel }), [referenceTime, dateLabel]);
+  const selectDaily = useCallback(
+    (rows: DashboardDailyPoint[]) => rows.filter((row) => row.date >= dailyQuery.from && row.date <= dailyQuery.to),
+    [dailyQuery.from, dailyQuery.to],
+  );
 
   const overview = useQuery({
     queryKey: ["dashboard", "overview"],
@@ -52,7 +56,7 @@ export default function AdminDashboard() {
   const daily = useQuery({
     queryKey: ["dashboard", "activity", activityRange],
     queryFn: () => apiRequest<DashboardDailyPoint[]>(`/dashboard/daily${toQuery(activityRange)}`),
-    select: (rows) => rows.filter((row) => row.date >= dailyQuery.from && row.date <= dailyQuery.to),
+    select: selectDaily,
     enabled: canRequestDashboard,
     staleTime: 300_000,
     refetchOnWindowFocus: false,

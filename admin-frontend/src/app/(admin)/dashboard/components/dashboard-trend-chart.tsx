@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { ChartNoAxesCombined } from "lucide-react";
 import type { DashboardDailyPoint } from "@/lib/api/types";
 import { springPressHandlers } from "@/components/motion/spring-press";
@@ -19,7 +19,7 @@ function percent(value: number) {
   return value.toFixed(1) + "%";
 }
 
-export function DashboardTrendChart({
+export const DashboardTrendChart = memo(function DashboardTrendChart({
   data,
   loading,
   error,
@@ -139,4 +139,4 @@ export function DashboardTrendChart({
       )}
     </section>
   );
-}
+});

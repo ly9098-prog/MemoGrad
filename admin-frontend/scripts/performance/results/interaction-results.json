@@ -1,0 +1,33 @@
+{
+  "samples": [
+    {
+      "mode": "admin",
+      "core": 4,
+      "rolled": 4,
+      "mobile": {
+        "overflow": false,
+        "canvasWidth": 326
+      },
+      "reduced": {
+        "visible": "1",
+        "animations": 0
+      },
+      "rollEvents": 6
+    },
+    {
+      "mode": "user",
+      "core": 4,
+      "rolled": 4,
+      "mobile": {
+        "overflow": false,
+        "canvasWidth": 308
+      },
+      "reduced": {
+        "visible": "1",
+        "animations": 0
+      },
+      "rollEvents": 4
+    }
+  ],
+  "errors": []
+}

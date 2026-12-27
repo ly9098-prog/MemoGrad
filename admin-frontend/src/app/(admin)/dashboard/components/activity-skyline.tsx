@@ -1,7 +1,7 @@
 "use client";
 
 import { Box, Grid2X2, RotateCcw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { DashboardDailyPoint } from "@/lib/api/types";
 import { SKYLINE_PALETTE } from "@/lib/skyline";
 import { SkylineCanvas } from "@/components/dashboard/skyline-canvas";
@@ -19,7 +19,7 @@ function subscribePointer(callback: () => void) {
   return () => query.removeEventListener("change", callback);
 }
 
-export function ActivitySkyline({
+export const ActivitySkyline = memo(function ActivitySkyline({
   data, today, from, to, loading, error,
 }: {
   data?: DashboardDailyPoint[];
@@ -196,4 +196,4 @@ export function ActivitySkyline({
     </RecordDialog>}
     </section>
   );
-}
+});
