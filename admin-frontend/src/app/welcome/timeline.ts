@@ -2,7 +2,7 @@ import state from "./welcome.theatre.json";
 
 export const chapters = ["考研 408", "专项练习", "错题复盘", "小程序一览"];
 export const studyUrl = "/welcome/study.glb";
-export const deskFrogUrl = "/models/frog-desk.glb";
+export const deskFrogUrl = "/models/frog-desk.glb?v=3";
 export const previewSize = { width: 1137, height: 2184 };
 export const previewUrl = (key: string) => "/welcome/" + key + ".webp?v=9a3f3b408";
 export const screens = [
@@ -19,15 +19,26 @@ export const introEnd = chapterTimes[0];
 export const endTime = state.sheetsById.Welcome.sequence.length;
 export const duration = endTime - introEnd;
 
+export function sceneDestination(time: number) {
+  if (time >= (chapterTimes[2] + chapterTimes[3]) / 2) return "phone";
+  if (time >= (chapterTimes[1] + chapterTimes[2]) / 2) return "runner";
+  return time >= (chapterTimes[0] + chapterTimes[1]) / 2 ? "poses" : "desk";
+}
+
 export function scrollPosition(offset: number, travel: number) {
   if (travel <= 0) return null;
   return introEnd + duration * Math.min(1, Math.max(0, offset / travel));
 }
 
 export function nextStop(time: number, direction: number) {
+  const position = snapTime(time);
   return direction > 0
-    ? stops.find((stop) => stop > time + .015)
-    : stops.findLast((stop) => stop < time - .015);
+    ? stops.find((stop) => stop > position)
+    : stops.findLast((stop) => stop < position);
+}
+
+export function snapTime(time: number) {
+  return stops.find(stop => Math.abs(stop - time) <= .015) ?? time;
 }
 
 export function playbackRange(from: number, to: number, tour: boolean) {

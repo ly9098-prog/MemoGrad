@@ -1,6 +1,6 @@
-import { Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector4, type WebGLRenderer } from "three";
+import { Group, Mesh, PerspectiveCamera, Scene, Texture, Vector4, type WebGLRenderer } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createPreparation, prepareScene } from "./preparation";
+import { createPreparation, prepareRunway } from "./preparation";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -16,25 +16,124 @@ function setup() {
     cancelIdleCallback: (id: number) => callbacks.delete(id),
   });
   const controller = new AbortController();
-  const preparation = createPreparation(controller.signal);
-  async function idle(budget = 10) {
+  const invalidate = vi.fn();
+  const preparation = createPreparation(controller.signal, invalidate);
+  async function idle() {
     const [id, callback] = callbacks.entries().next().value!;
     callbacks.delete(id);
-    callback({ timeRemaining: () => budget } as IdleDeadline);
+    callback({ timeRemaining: () => 10 } as IdleDeadline);
+    await preparation.beforeRender();
     await vi.advanceTimersByTimeAsync(251);
   }
-  return { preparation, controller, callbacks, idle };
+  return { preparation, controller, callbacks, idle, invalidate };
 }
 
 describe("optional GPU preparation", () => {
-  it("waits through the intro and busy frames, runs one job per idle slot and stops after completion", async () => {
+  it("finishes visible study work while waiting for the runner and parks it again on manual return", async () => {
+    const { preparation, idle, controller } = setup();
+    const upload = vi.fn();
+    const done = preparation.enqueue(upload, 15, "poses");
+    preparation.sync("runner", true, "poses");
+    await idle();
+    expect(await done).toBe(true);
+    expect(upload).toHaveBeenCalledOnce();
+    const paused = preparation.enqueue(upload, 15, "poses");
+    preparation.sync("desk");
+    await preparation.beforeRender();
+    expect(upload).toHaveBeenCalledOnce();
+    controller.abort();
+    expect(await paused).toBe(false);
+  });
+  it("promotes background runway work to the next paint without waiting for idle", async () => {
+    const { preparation, callbacks, invalidate } = setup();
+    preparation.sync("phone");
+    const upload = vi.fn();
+    const done = preparation.enqueue(upload, 20, "runner");
+    expect(callbacks.size).toBe(1);
+    preparation.sync("runner");
+    expect(callbacks.size).toBe(0);
+    expect(invalidate).toHaveBeenCalledOnce();
+    expect(upload).not.toHaveBeenCalled();
+    await preparation.beforeRender();
+    expect(await done).toBe(true);
+    expect(upload).toHaveBeenCalledOnce();
+  });
+
+  it("parks a pending pose upload on return to the desk and resumes only in the study", async () => {
+    const { preparation, callbacks, idle } = setup();
+    const upload = vi.fn();
+    preparation.sync("poses");
+    const done = preparation.enqueue(upload, 15, "poses");
+    const [id, request] = callbacks.entries().next().value!;
+    callbacks.delete(id);
+    request({ didTimeout: true } as IdleDeadline);
+    preparation.sync("desk");
+    await preparation.beforeRender();
+    expect(upload).not.toHaveBeenCalled();
+    preparation.sync("phone");
+    expect(callbacks.size).toBe(0);
+    preparation.sync("poses");
+    await idle();
+    expect(await done).toBe(true);
+    expect(upload).toHaveBeenCalledOnce();
+  });
+
+  it("does not wake the desk for late work and releases parked jobs on disposal", async () => {
+    const { preparation, callbacks, controller } = setup();
+    preparation.sync("desk");
+    const tasks = (["poses", "runner", "phone"] as const).map(scene => preparation.enqueue(vi.fn(), 10, scene));
+    expect(callbacks.size).toBe(0);
+    controller.abort();
+    expect(await Promise.all(tasks)).toEqual([false, false, false]);
+  });
+
+  it("prepares the adjacent runner from the phone and waits for its clipped draw", async () => {
+    const { preparation, idle } = setup();
+    const scene = new Scene();
+    const runner = new Group();
+    scene.add(runner);
+    const ready = vi.fn();
+    const renderer = {
+      compileAsync: vi.fn().mockResolvedValue(scene), render: vi.fn(),
+      getScissor: () => new Vector4(), getScissorTest: () => false,
+      setScissor: vi.fn(), setScissorTest: vi.fn(),
+    } as unknown as WebGLRenderer;
+    preparation.sync("phone");
+    const done = prepareRunway(renderer, scene, new PerspectiveCamera(), preparation, runner).then(ready);
+    await idle();
+    expect(ready).not.toHaveBeenCalled();
+    await idle();
+    await done;
+    expect(renderer.setScissor).toHaveBeenCalledWith(0, 0, 0, 0);
+    expect(renderer.render).toHaveBeenCalledOnce();
+    expect(ready).toHaveBeenCalledOnce();
+  });
+
+  it("reprioritizes queued uploads on a destination change before the next paint", async () => {
+    const { preparation, idle } = setup();
+    const order: string[] = [];
+    const done = Promise.all([
+      preparation.enqueue(() => { order.push("sky"); }, 30, "runner"),
+      preparation.enqueue(() => { order.push("screen"); }, 5, "phone"),
+      preparation.enqueue(() => { order.push("poses"); }, 15, "poses"),
+    ]);
+    preparation.sync("phone");
+    await idle();
+    preparation.sync("poses");
+    await idle();
+    await idle();
+    await done;
+    expect(order).toEqual(["screen", "poses", "sky"]);
+  });
+
+  it("waits through the intro, runs one job per paint and stops after completion", async () => {
     const { preparation, callbacks, idle } = setup();
     const first = vi.fn();
     const second = vi.fn();
     const done = Promise.all([preparation.enqueue(first), preparation.enqueue(second)]);
     expect(callbacks.size).toBe(0);
-    preparation.setActive(true);
-    await idle(1);
+    preparation.sync("desk");
+    await preparation.beforeRender();
     expect(first).not.toHaveBeenCalled();
     await idle();
     expect(first).toHaveBeenCalledOnce();
@@ -48,8 +147,8 @@ describe("optional GPU preparation", () => {
     const { preparation, callbacks, controller } = setup();
     const render = vi.fn();
     const done = preparation.enqueue(render);
-    preparation.setActive(true);
-    preparation.setActive(false);
+    preparation.sync("desk");
+    preparation.sync(null);
     expect(callbacks.size).toBe(0);
     controller.abort();
     expect(await done).toBe(false);
@@ -57,76 +156,83 @@ describe("optional GPU preparation", () => {
     expect(render).not.toHaveBeenCalled();
   });
 
-  it("reserves at most one frame per interval and prepares the upcoming scene before later previews", async () => {
-    const { preparation, idle, callbacks } = setup();
+  it("only requests a paint in the idle callback and prepares the upcoming scene before later previews", async () => {
+    const { preparation, idle, callbacks, invalidate } = setup();
     const order: string[] = [];
     const later = preparation.enqueue(() => { order.push("phone"); });
     const upcoming = preparation.enqueue(() => { order.push("runner"); }, 20);
-    expect(preparation.shouldYield(300)).toBe(false);
-    preparation.setActive(true);
-    expect(preparation.shouldYield(300)).toBe(true);
-    expect(preparation.shouldYield(316)).toBe(false);
-    await idle();
+    preparation.sync("desk");
+    const [id, callback] = callbacks.entries().next().value!;
+    callbacks.delete(id);
+    callback({ didTimeout: true, timeRemaining: () => 0 });
+    expect(invalidate).toHaveBeenCalledOnce();
+    expect(order).toEqual([]);
+    const work = preparation.beforeRender();
     expect(order).toEqual(["runner"]);
+    await work;
+    await vi.advanceTimersByTimeAsync(101);
     await idle();
     await Promise.all([later, upcoming]);
     expect(callbacks.size).toBe(0);
-    expect(preparation.shouldYield(1000)).toBe(false);
     expect(order).toEqual(["runner", "phone"]);
   });
 
-  it("uses the frame budget on browsers without requestIdleCallback", async () => {
+  it("waits for an active visible draw on browsers without requestIdleCallback", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("window", {});
-    let callback: FrameRequestCallback;
-    vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => { callback = next; return 1; });
-    vi.stubGlobal("cancelAnimationFrame", vi.fn());
-    const preparation = createPreparation(new AbortController().signal);
+    const invalidate = vi.fn();
+    const preparation = createPreparation(new AbortController().signal, invalidate);
     const run = vi.fn();
     const done = preparation.enqueue(run);
-    preparation.setActive(true);
-    callback!(performance.now() - 20);
-    await vi.advanceTimersByTimeAsync(0);
+    preparation.sync("desk");
+    expect(invalidate).toHaveBeenCalledOnce();
+    preparation.sync(null);
+    await preparation.beforeRender();
     expect(run).not.toHaveBeenCalled();
-    callback!(performance.now());
-    await vi.advanceTimersByTimeAsync(251);
+    preparation.sync("desk");
+    await preparation.beforeRender();
     expect(await done).toBe(true);
     expect(run).toHaveBeenCalledOnce();
   });
 
-  it("prepares one mesh at a time without writing pixels or changing scene and renderer state", async () => {
+  it.each([false, true])("prepares the runway on the visible shader path and restores clipping (throws: %s)", async fail => {
     const { preparation, idle, callbacks } = setup();
     const scene = new Scene();
-    const first = new Mesh(new PlaneGeometry(), new MeshBasicMaterial());
-    const second = first.clone();
-    second.visible = false;
-    scene.add(first, second);
-    const viewport = new Vector4(0, 0, 960, 600);
-    const scissor = new Vector4(200, 0, 760, 600);
-    let clipped = true;
+    const camera = new PerspectiveCamera();
+    const road = new Mesh();
+    const runner = new Group();
+    const sky = new Texture();
+    scene.background = sky;
+    scene.add(road);
+    const scissor = new Vector4(120, 0, 840, 600);
+    let clipped = false;
     const render = vi.fn(() => {
       expect(scissor.toArray()).toEqual([0, 0, 0, 0]);
       expect(clipped).toBe(true);
-      expect([first, second].filter(mesh => mesh.visible).length).toBeLessThanOrEqual(1);
+      expect(runner.visible).toBe(false);
+      expect(road.visible).toBe(scene.background === null);
+      if (fail && road.visible) throw new Error("GPU error");
     });
     const renderer = {
       compileAsync: vi.fn().mockResolvedValue(scene), render,
-      getViewport: (value: Vector4) => value.copy(viewport),
-      getScissor: (value: Vector4) => value.copy(scissor), getScissorTest: () => clipped,
-      setViewport: (...values: [Vector4] | [number, number, number, number]) => values.length === 1 ? viewport.copy(values[0]) : viewport.set(...values),
-      setScissor: (...values: [Vector4] | [number, number, number, number]) => values.length === 1 ? scissor.copy(values[0]) : scissor.set(...values),
+      getScissor: (value: Vector4) => value.copy(scissor),
+      getScissorTest: () => clipped,
+      setScissor: (...values: [Vector4] | [number, number, number, number]) =>
+        values.length === 1 ? scissor.copy(values[0]) : scissor.set(...values),
       setScissorTest: (value: boolean) => { clipped = value; },
     } as unknown as WebGLRenderer;
-    const done = prepareScene(renderer, scene, new PerspectiveCamera(), preparation);
-    preparation.setActive(true);
+    const done = prepareRunway(renderer, scene, camera, preparation);
+    scene.add(runner);
+    const outcome = fail ? expect(done).rejects.toThrow("GPU error") : done;
+    preparation.sync("phone");
     while (callbacks.size) await idle();
-    await done;
-    expect(render).toHaveBeenCalledTimes(3);
-    expect(first.visible).toBe(true);
-    expect(second.visible).toBe(false);
-    expect(viewport.toArray()).toEqual([0, 0, 960, 600]);
-    expect(scissor.toArray()).toEqual([200, 0, 760, 600]);
-    first.geometry.dispose();
-    first.material.dispose();
+    await outcome;
+    expect(renderer.compileAsync).toHaveBeenCalledWith(scene, camera, scene);
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(runner.visible).toBe(true);
+    expect(road.visible).toBe(true);
+    expect(scene.background).toBe(sky);
+    expect(scissor.toArray()).toEqual([120, 0, 840, 600]);
+    expect(clipped).toBe(false);
   });
 });

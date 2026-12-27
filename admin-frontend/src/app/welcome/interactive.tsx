@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, Check, MessageCircle, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { previewSize, previewUrl, screens } from "./timeline";
@@ -115,22 +115,32 @@ function StaticPreview({ view }: { view: typeof screens[number] }) {
     onError={() => setFailed(true)} />;
 }
 
-export function ProductTour({ web, screen, onSelect, pending = false }: {
+export function ProductTour({ web, screen, onSelect, staticPreview = false }: {
   web: string;
   screen: number;
-  onSelect?: (index: number) => void;
-  pending?: boolean;
+  onSelect: (index: number) => void;
+  staticPreview?: boolean;
 }) {
-  const [selected, setSelected] = useState(0);
-  const active = onSelect ? screen : selected;
-  const view = screens[active];
+  const view = screens[screen];
+  const section = useRef<HTMLElement>(null);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    if (!staticPreview || !section.current) return;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      setInView(true);
+      observer.disconnect();
+    });
+    observer.observe(section.current);
+    return () => observer.disconnect();
+  }, [staticPreview]);
   return (
-    <section id="features" className={styles.tour} aria-labelledby="tour-title">
+    <section ref={section} id="features" className={styles.tour} aria-labelledby="tour-title">
       <div className={styles.copy}>
         <h2 id="tour-title">把复习装进<br />你的口袋。</h2>
         <div className={styles.selectors}>
           {screens.map(({ key, label }, index) => (
-            <button key={key} aria-pressed={index === active} onClick={() => (onSelect ?? setSelected)(index)}>
+            <button key={key} aria-pressed={index === screen} onClick={() => onSelect(index)}>
               {label}
             </button>
           ))}
@@ -141,12 +151,12 @@ export function ProductTour({ web, screen, onSelect, pending = false }: {
           <a className={styles.primary} href={web + "/practice"}>网页版刷题 <ArrowRight size={19} aria-hidden /></a>
         </div>
       </div>
-      {onSelect ? (
-        <span className="sr-only" role="img" aria-label={view.label + "界面示例"} />
-      ) : pending ? (
+      {staticPreview && inView && <StaticPreview key={view.key} view={view} />}
+      {staticPreview && !inView && (
         <noscript><Image src={previewUrl(view.key)} unoptimized alt={view.label + "界面示例"} {...previewSize} /></noscript>
-      ) : (
-        <StaticPreview key={view.key} view={view} />
+      )}
+      {!staticPreview && (
+        <span className="sr-only" role="img" aria-label={view.label + "界面示例"} />
       )}
     </section>
   );

@@ -10,34 +10,34 @@ import { optimizeFrogSkin } from "./clay";
 import { handWeights, laughPose, stanceWeights, type PointerFocus } from "./frog";
 import { createDissolve, createKeycaps, createLens, createReflection } from "./optics";
 import { createPhone, phoneFrame } from "./phone";
-import { createPreparation, prepareScene } from "./preparation";
+import { createPreparation, drawClipped } from "./preparation";
 import { clay, studio } from "./quality.json";
-import { loadAsset } from "./resources";
+import { fetchModel, loadAsset } from "./resources";
 import { createRoomCache } from "./room-cache";
 import { createRunner } from "./runner";
+import { chapterTimes, sceneDestination, screenTimes } from "./timeline";
 import type { Frame } from "./score";
-import { deskFrogUrl, studyUrl } from "./timeline";
 
-export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal, invalidate: () => void) {
-  const context = canvas.getContext("webgl2", { alpha: true, antialias: true, stencil: true });
-  if (!context?.getContextAttributes()?.stencil) return;
+type Model = Awaited<ReturnType<typeof fetchModel>>;
+
+export async function createWorld(
+  canvas: HTMLCanvasElement, context: WebGL2RenderingContext, signal: AbortSignal, invalidate: () => void,
+  study: Model, deskFrog: Model,
+) {
   const manager = new LoadingManager();
   signal.addEventListener("abort", () => manager.abort(), { once: true });
   const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
-  async function loadScene(path: string, priority: RequestPriority = "auto") {
-    const response = await fetch(path, { signal, priority });
-    if (!response.ok) throw new Error(`Could not load ${path}`);
-    return loader.parseAsync(await response.arrayBuffer(), path.slice(0, path.lastIndexOf("/") + 1));
-  }
+  const parse = ({ bytes, directory }: Model) => loader.parseAsync(bytes, directory);
   const [{ scene: model }, { scene: character, parser }] = await Promise.all([
-    loadScene(studyUrl), loadScene(deskFrogUrl),
+    parse(study), parse(deskFrog),
   ]);
   if (signal.aborted) return;
 
   const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true, stencil: true });
   renderer.autoClear = false;
-  const preparation = createPreparation(signal);
+  const preparation = createPreparation(signal, invalidate);
   let phone: ReturnType<typeof createPhone> | undefined;
+  let targetScreen = 0;
   const desk = new Scene();
   const rooms = new Scene();
   const keyLight = new DirectionalLight(studio.key.color, studio.key.intensity / (1 + clay.wrap));
@@ -47,13 +47,19 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
   rooms.add(keyLight, fillLight);
   let track: ReturnType<typeof createRunner> | undefined;
   let runnerAsset: ReturnType<typeof loadAsset> | undefined;
-  function loadRunner() {
+  function loadRunner(priority: RequestPriority) {
     runnerAsset ??= loadAsset(async () => {
-      track ??= createRunner(renderer, keyLight, fillLight, preparation);
-      const stride = await loadScene("/models/run.glb", "low");
-      if (signal.aborted) return;
-      track.attach(stride);
-    }, signal, invalidate);
+      const [stride] = await Promise.all([
+        fetchModel("/models/run.glb", signal, priority).then(async model => {
+          if (await preparation.waitForScene("runner")) return parse(model);
+        }),
+        preparation.enqueue(() => {
+          track ??= createRunner(renderer, keyLight, fillLight, preparation);
+        }, 30, "runner"),
+      ]);
+      if (signal.aborted || !track || !stride) return;
+      await track.attach(stride);
+    }, signal, invalidate, { waitForScene: retrying => preparation.waitForScene("runner", retrying) });
   }
   const foreground = new Scene();
   const dissolve = createDissolve();
@@ -128,7 +134,7 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
   const studyProps = place("Study", rooms, backdrop, 0, 0, 0);
   const books = place("Books", rooms, backdrop, 0, 0, 0);
   const roomCache = createRoomCache(renderer, rooms, camera, [studyProps, books]);
-  const frogMesh = character.getObjectByName("Frog") as SkinnedMesh;
+  let frogMesh = character.getObjectByName("Frog") as SkinnedMesh;
   optimizeFrogSkin(frogMesh);
   const frog = placeFrog("Frog", .1, 3.17, -5.22);
   frogMesh.frustumCulled = false;
@@ -146,18 +152,51 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
   const poses = loadAsset(async () => {
     const usePoseBuffer = firstAttempt;
     firstAttempt = false;
-    const full = usePoseBuffer
-      ? await parser.loadMesh(frogMesh.userData.fullMesh)
-      : (await loadScene("/models/frog.glb")).scene.getObjectByName("Frog");
+    let full;
+    if (usePoseBuffer) {
+      const buffer = parser.json.buffers.findIndex(({ uri }: { uri?: string }) => uri?.startsWith("frog-poses.bin"));
+      if (buffer < 0) throw new Error("Missing frog pose buffer");
+      const loadBuffer = parser.loadBuffer.bind(parser);
+      parser.loadBuffer = index => index === buffer
+        ? fetchModel(deskFrog.directory + parser.json.buffers[index].uri, signal).then(model => model.bytes)
+        : loadBuffer(index);
+      await parser.getDependency("buffer", buffer);
+      if (!await preparation.waitForScene("poses")) return;
+      full = await parser.loadMesh(frogMesh.userData.fullMesh);
+    } else {
+      const fallback = await fetchModel("/models/frog.glb", signal);
+      if (!await preparation.waitForScene("poses")) return;
+      full = (await parse(fallback)).scene.getObjectByName("Frog");
+    }
     if (signal.aborted) return;
     if (!(full instanceof Mesh) || !full.morphTargetDictionary || !full.morphTargetInfluences) {
       throw new Error("Missing frog poses");
     }
-    frogMesh.geometry.dispose();
-    frogMesh.geometry = full.geometry;
-    frogMesh.morphTargetDictionary = full.morphTargetDictionary;
-    frogMesh.morphTargetInfluences = full.morphTargetInfluences;
-  }, signal, invalidate);
+    const next = frogMesh.clone(false);
+    next.geometry = full.geometry;
+    next.morphTargetDictionary = full.morphTargetDictionary;
+    next.morphTargetInfluences = full.morphTargetInfluences;
+    optimizeFrogSkin(next);
+    const staging = new Scene();
+    staging.add(next, keyLight.clone(), fillLight.clone());
+    try {
+      if (!await preparation.enqueue(() => renderer.compileAsync(staging, camera), 15, "poses")) return;
+      if (!await preparation.enqueue(() => drawClipped(renderer, staging, camera), 15, "poses") || signal.aborted) return;
+      next.add(...frogMesh.children);
+      frog.remove(frogMesh);
+      frog.add(next);
+      characterMaterials.delete(frogMesh.material as Material);
+      characterMaterials.add(next.material as Material);
+      frogMesh.geometry.dispose();
+      (frogMesh.material as Material).dispose();
+      frogMesh = next;
+    } finally {
+      if (frogMesh !== next) {
+        next.geometry.dispose();
+        (next.material as Material).dispose();
+      }
+    }
+  }, signal, invalidate, { deferred: true, waitForScene: () => preparation.waitForScene("poses") });
   const jaw = (mouth.children[0] as Mesh).morphTargetInfluences!;
   const frown = (smile.children[0] as Mesh).morphTargetInfluences!;
   const face = new Group();
@@ -216,7 +255,13 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
   let ratioLimit = 2.25;
   let slowFrames = 0;
   let fastFrames = 0;
+  let sizeDirty = true;
   function resize() {
+    sizeDirty = true;
+    invalidate();
+  }
+  function applySize() {
+    sizeDirty = false;
     width = Math.max(1, canvas.clientWidth);
     height = Math.max(1, canvas.clientHeight);
     const ratio = preview
@@ -226,7 +271,6 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
       renderer.setDrawingBufferSize(width, height, ratio);
     }
   }
-  resize();
 
   function sampleFrame(interval: number) {
     if (preview || window.devicePixelRatio <= 1 || interval <= 0) return;
@@ -245,7 +289,6 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
     } else return;
     slowFrames = fastFrames = 0;
     resize();
-    invalidate();
   }
 
   function projectArea(view: PerspectiveCamera, center: Vector3, span: number, tall: number) {
@@ -285,27 +328,41 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
   }
 
   function render(frame: Frame, now: number, look: number, focus: PointerFocus, copyEdge: number) {
+    const destination = preparation.destination;
+    if (!destination) return;
+    if (destination === "poses") poses.start();
+    void preparation.beforeRender();
     const { camera: pose, scenery, idle, review, greeting, chuckle, comet, pout } = frame;
     const { horizontal, vertical, amount } = focus;
     const localX = (horizontal - .5) * amount;
     const localY = (vertical - .5) * amount;
     const { yaw, pitch, distance, bank, floor, dive } = pose;
-    const aspect = width / height;
-    const portrait = width <= 740 || aspect <= .94;
-    const settled = dive === 1 && floor === 0 && scenery.caption === 1;
-    if (!settled) roomCache.release();
-    if (!phone && (dive > .01 || scenery.chapter >= 1)) {
-      phone = createPhone(invalidate, signal, renderer, preparation);
-      void prepareScene(renderer, phone.scene, phone.camera, preparation).catch(error => console.warn("Phone preparation failed", error));
-      void preparation.enqueue(() => renderer.compileAsync(dissolve.plane, dissolve.camera)).catch(error => console.warn("Transition preparation failed", error));
-    }
     const showingPhone = scenery.chapter >= 2.5;
     if (showingPhone !== preview) {
       preview = showingPhone;
       slowFrames = fastFrames = 0;
-      resize();
+      sizeDirty = true;
     }
+    if (sizeDirty) applySize();
+    const aspect = width / height;
+    const portrait = width <= 740 || aspect <= .94;
+    const settled = dive === 1 && floor === 0 && scenery.caption === 1;
+    if (!settled) roomCache.release();
+    const fromStudy = destination === "poses" && (poses.state !== "loading" || dive === 1);
+    const fromPhone = destination === "phone" && phone?.screen(Math.round(frame.phone.screen)).state === "ready";
+    if (!runnerAsset && (destination === "runner" || fromStudy || fromPhone)) {
+      loadRunner(destination === "runner" ? "high" : "low");
+    }
+    if (!phone && (destination === "phone" || destination === "runner" && runnerAsset?.state === "ready")) {
+      phone = createPhone(invalidate, signal, renderer, preparation);
+      const { scene, camera: phoneCamera } = phone;
+      void preparation.enqueue(() => renderer.compileAsync(scene, phoneCamera), 0, "phone").catch(error => console.warn("Phone preparation failed", error));
+      void preparation.enqueue(() => renderer.compileAsync(dissolve.plane, dissolve.camera), 0, "phone").catch(error => console.warn("Transition preparation failed", error));
+    }
+    if (destination === "runner") phone?.prepare(0);
+    if (destination === "phone") phone?.prepare(targetScreen);
     if (preview && phone) {
+      phone.prepare(Math.round(frame.phone.screen));
       phone.update(frame.phone, width, height, portrait, look);
       renderer.clear();
       phone.reflection.material.uniforms.pointer.value.set(horizontal, vertical, amount * .26);
@@ -563,10 +620,16 @@ export async function createWorld(canvas: HTMLCanvasElement, signal: AbortSignal
   }
 
   return {
-    resize, render, dispose, poses, loadRunner, sampleFrame, bounds, keysArea, mouseArea, powerArea, strike, waving,
-    prepare(active: boolean, now?: number) {
-      preparation.setActive(active);
-      return now !== undefined && preparation.shouldYield(now);
+    resize, render, dispose, poses, sampleFrame, bounds, keysArea, mouseArea, powerArea, strike, waving,
+    prepare(targetTime: number | null, gpuReady = true, currentTime?: number) {
+      if (targetTime !== null) targetScreen = Math.max(0, screenTimes.findLastIndex(time => time <= targetTime));
+      preparation.sync(targetTime === null ? null : sceneDestination(targetTime), gpuReady,
+        currentTime === undefined ? undefined : sceneDestination(currentTime));
+    },
+    readiness(time: number) {
+      if (time === chapterTimes[2]) return runnerAsset?.state ?? "loading";
+      const index = screenTimes.indexOf(time);
+      return index < 0 ? "ready" : phone?.screen(index).state ?? "loading";
     },
     screen: (index: number) => phone?.screen(index),
     get runnerAsset() { return runnerAsset; },

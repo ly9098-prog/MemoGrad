@@ -6,7 +6,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { createReflection } from "./optics";
 import type { Preparation } from "./preparation";
 import { bevel, clay, segments, studio } from "./quality.json";
-import { loadAsset } from "./resources";
+import { fetchAsset, loadAsset, requestAsset } from "./resources";
 import type { Frame } from "./score";
 import { previewSize, previewUrl, screens } from "./timeline";
 
@@ -18,7 +18,7 @@ export function phoneFrame(aspect: number, portrait: boolean) {
   };
 }
 
-export function createPhone(invalidate: () => void, signal: AbortSignal, renderer: WebGLRenderer, preparation: Preparation) {
+export function createPhone(invalidate: () => void, signal: AbortSignal, renderer: WebGLRenderer, preparation: Pick<Preparation, "enqueue" | "waitForScene">) {
   const scene = new Scene();
   const camera = new PerspectiveCamera(32, 1, .1, 50);
   const group = new Group();
@@ -58,8 +58,14 @@ export function createPhone(invalidate: () => void, signal: AbortSignal, rendere
   const displays = screens.map(({ key }, index) => {
     const texture = new Texture();
     const asset = loadAsset(async () => {
-      const image = await loader.loadAsync(previewUrl(key));
-      if (signal.aborted) return;
+      const url = URL.createObjectURL(await fetchAsset(previewUrl(key), signal));
+      let image: HTMLImageElement;
+      try {
+        image = await requestAsset(() => loader.loadAsync(url), signal);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      if (!await preparation.waitForScene("phone")) return;
       const bitmap = typeof createImageBitmap === "function"
         ? await createImageBitmap(image, { imageOrientation: "flipY", premultiplyAlpha: "none" }).catch(() => undefined)
         : undefined;
@@ -67,8 +73,8 @@ export function createPhone(invalidate: () => void, signal: AbortSignal, rendere
       if (bitmap) texture.addEventListener("dispose", () => bitmap.close());
       texture.image = bitmap ?? image;
       texture.needsUpdate = true;
-      await preparation.enqueue(() => renderer.initTexture(texture), index === 0 ? 5 : 0);
-    }, signal, invalidate);
+      await preparation.enqueue(() => renderer.initTexture(texture), index === 0 ? 5 : 0, "phone");
+    }, signal, invalidate, { deferred: true, waitForScene: retrying => preparation.waitForScene("phone", retrying) });
     texture.colorSpace = SRGBColorSpace;
     texture.anisotropy = 8;
     const material = new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false });
@@ -82,6 +88,12 @@ export function createPhone(invalidate: () => void, signal: AbortSignal, rendere
     group.add(face);
     return { face, asset, texture };
   });
+
+  function prepare(index: number) {
+    displays[index].asset.start();
+    displays[index + 1]?.asset.start();
+    displays[index - 1]?.asset.start();
+  }
 
   function update(pose: Frame["phone"], width: number, height: number, portrait: boolean, look: number) {
     const aspect = width / height;
@@ -115,5 +127,5 @@ export function createPhone(invalidate: () => void, signal: AbortSignal, rendere
     casing.dispose();
   }
 
-  return { scene, camera, update, dispose, reflection, screen: (index: number) => displays[index].asset };
+  return { scene, camera, prepare, update, dispose, reflection, screen: (index: number) => displays[index].asset };
 }

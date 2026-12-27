@@ -7,12 +7,13 @@ import { loadTheatre } from "@/components/motion/theatre-studio-dev";
 import { ProductTour, SubjectPractice } from "./interactive";
 import { bindScore } from "./score";
 import { bindPlayback } from "./playback";
-import type { loadAsset, LoadState } from "./resources";
+import { fetchModel, type loadAsset, type LoadState } from "./resources";
 import { chapters, chapterTimes, deskFrogUrl, introEnd, screenTimes, studyUrl } from "./timeline";
 import state from "./welcome.theatre.json";
 import styles from "./welcome.module.css";
 
 const motionMedia = "(prefers-reduced-motion: no-preference) and (min-height: 511px)";
+const startupTimeout = 10000;
 
 export function HeroScene({ children, web, repository }: { children: ReactNode; web: string; repository: string }) {
   const section = useRef<HTMLElement>(null);
@@ -27,6 +28,8 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
   const [muted, setMuted] = useState(false);
   const playback = useRef<ReturnType<typeof bindPlayback> | null>(null);
   const [screen, setScreen] = useState(0);
+  const pendingPosition = useRef<number | undefined>(undefined);
+  const scrollIntent = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [chapter, setChapter] = useState(0);
   const [runnerHint, setRunnerHint] = useState<"new" | "seen" | "found">("new");
@@ -90,6 +93,11 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
 
     async function start(element: HTMLElement, target: HTMLCanvasElement, button: HTMLButtonElement, signal: AbortSignal) {
       if (!keys || !deviceMouse || !powerSwitch || !voice) return;
+      const context = target.getContext("webgl2", { alpha: true, antialias: true, stencil: true });
+      if (!context?.getContextAttributes()?.stencil) {
+        setMode("static");
+        return;
+      }
       let dirty = true;
       let frame = 0;
       let visible = false;
@@ -106,18 +114,18 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
           await project.ready;
           return { project, createRafDriver, types };
         }),
-        import("./world").then(async ({ createWorld }) => {
+        Promise.all([
+          import("./world"),
+          fetchModel(studyUrl, signal),
+          fetchModel(deskFrogUrl, signal),
+        ]).then(async ([{ createWorld }, study, frog]) => {
           if (signal.aborted) return;
-          const scene = await createWorld(target, signal, invalidate);
+          const scene = await createWorld(target, context, signal, invalidate, study, frog);
           if (scene) signal.addEventListener("abort", scene.dispose, { once: true });
           return scene;
         }),
       ]);
-      if (signal.aborted) return;
-      if (!world) {
-        setMode("static");
-        return;
-      }
+      if (signal.aborted || !world) return;
       let previousState: LoadState | undefined;
       keys.addEventListener("click", (event) => {
         const rect = keys.getBoundingClientRect();
@@ -127,7 +135,10 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
       }, { signal });
       const score = bindScore(project, types);
       const driver = createRafDriver({ name: "MemoGrad" });
-      const controls = bindPlayback(element, target, score, driver, voice, setPlaying, signal, wake, world.poses);
+      const initial = pendingPosition.current;
+      pendingPosition.current = undefined;
+      const controls = bindPlayback(element, target, score, driver, voice, setPlaying, signal, wake, world.poses,
+        world.readiness, initial);
       playback.current = controls;
       let pointer = 0;
       let look = 0;
@@ -151,15 +162,12 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
       }
       const draw = (now: number) => {
         frame = 0;
-        if (!visible || signal.aborted) return;
+        if (!visible || document.hidden || signal.aborted) return;
         const delta = Math.min(Math.max(0, now - last) / 1000, .14);
         world.sampleFrame(now - last);
         last = now;
         controls.tick(now, delta);
-        if (world.prepare(!document.hidden && score.sequence.position >= introEnd, now)) {
-          wake();
-          return;
-        }
+        world.prepare(controls.destination(), score.sequence.position >= introEnd, controls.current());
         const moving = controls.moving() || world.waving(now) || pointer !== look || focus.amount !== aim.amount
           || focus.horizontal !== aim.horizontal || focus.vertical !== aim.vertical;
         if (previous !== 3 || moving || dirty || process.env.NODE_ENV === "development") wake();
@@ -180,7 +188,6 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
         }
         world.render(pose, now, look, focus, copyEdge.current);
         const active = Math.max(0, Math.min(screenTimes.length - 1, Math.round(device.screen)));
-        if (!world.runnerAsset && (current === 2 || (current < 2 && world.poses.state !== "loading"))) world.loadRunner();
         if (current === 1) activeAsset.current = world.poses;
         else if (current === 2) activeAsset.current = world.runnerAsset;
         else activeAsset.current = current === 3 ? world.screen(active) : undefined;
@@ -216,22 +223,21 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
           element.style.setProperty("--haze", String(scene.haze));
         }
       };
-      const observer = new IntersectionObserver(([entry]) => {
-        visible = entry.isIntersecting;
-        world.prepare(visible && !document.hidden && score.sequence.position >= introEnd);
+      const syncVisibility = () => {
         cancelAnimationFrame(frame);
         frame = 0;
+        if (!visible || document.hidden) world.prepare(null);
+        else invalidate();
+      };
+      const observer = new IntersectionObserver((entries) => {
+        const entry = entries.reduce((latest, next) => next.time >= latest.time ? next : latest);
+        visible = entry.isIntersecting;
         controls.setVisible(visible);
-        if (visible) invalidate();
+        syncVisibility();
       });
-      const size = new ResizeObserver(() => {
-        world.resize();
-        invalidate();
-      });
+      const size = new ResizeObserver(world.resize);
       observer.observe(element);
-      document.addEventListener("visibilitychange", () => {
-        world.prepare(visible && !document.hidden && score.sequence.position >= introEnd);
-      }, { signal });
+      document.addEventListener("visibilitychange", syncVisibility, { signal });
       size.observe(target);
       const release = () => {
         pointer = 0;
@@ -277,6 +283,11 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
       setChapter(0);
       if (!preference.matches || !stage || !surface || !touchpoint) return;
       const { signal } = controller;
+      const timeout = setTimeout(() => {
+        controller.abort();
+        setMode("static");
+      }, startupTimeout);
+      signal.addEventListener("abort", () => clearTimeout(timeout), { once: true });
       surface.addEventListener("webglcontextlost", () => {
         controller.abort();
         setMode("static");
@@ -288,13 +299,46 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
         setMode("static");
         setChapter(0);
         console.error("MemoGrad 3D preview unavailable", error);
-      });
+      }).finally(() => clearTimeout(timeout));
     }
 
+    const navigateHistory = (event: Event) => {
+      if (playback.current) return;
+      if (event.type === "hashchange" && location.hash === "#features"
+        && pendingPosition.current !== undefined && pendingPosition.current >= chapterTimes[3]) return;
+      pendingPosition.current = location.hash === "#features" ? chapterTimes[3]
+        : location.hash === "#subjects" ? chapterTimes[1] : chapterTimes[0];
+    };
+    const scrollBeforeReady = () => {
+      if (scrollIntent.current && !playback.current && stage && stage.getBoundingClientRect().bottom > 0) {
+        pendingPosition.current = chapterTimes[0];
+      }
+    };
+    const scrollInput = (event: Event) => {
+      if (event instanceof KeyboardEvent && !["Home", "End", "ArrowUp", "ArrowDown", "PageUp", "PageDown", " "].includes(event.key)) return;
+      scrollIntent.current = true;
+    };
     sync();
+    const navigate = (event: MouseEvent) => {
+      if (!(event.target instanceof Element)) return;
+      const anchor = event.target.closest<HTMLAnchorElement>('a[href="#top"], a[href="#subjects"], a[href="#features"]');
+      if (!anchor || event.defaultPrevented) return;
+      pendingPosition.current = anchor.hash === "#features" ? chapterTimes[3]
+        : anchor.hash === "#subjects" ? chapterTimes[1] : chapterTimes[0];
+    };
+    document.addEventListener("click", navigate);
+    window.addEventListener("popstate", navigateHistory);
+    window.addEventListener("hashchange", navigateHistory);
+    window.addEventListener("scroll", scrollBeforeReady, { passive: true });
+    for (const type of ["wheel", "touchmove", "keydown"]) window.addEventListener(type, scrollInput, { passive: true });
     preference.addEventListener("change", sync);
     return () => {
       controller.abort();
+      document.removeEventListener("click", navigate);
+      window.removeEventListener("popstate", navigateHistory);
+      window.removeEventListener("hashchange", navigateHistory);
+      window.removeEventListener("scroll", scrollBeforeReady);
+      for (const type of ["wheel", "touchmove", "keydown"]) window.removeEventListener(type, scrollInput);
       preference.removeEventListener("change", sync);
     };
   }, []);
@@ -326,14 +370,12 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
   return (
     <>
       <link rel="preload" as="image" href="/welcome/desk-preview.webp" fetchPriority="high" media={motionMedia} />
-      <link rel="preload" as="fetch" href={studyUrl} crossOrigin="anonymous" media={motionMedia} />
-      <link rel="preload" as="fetch" href={deskFrogUrl} crossOrigin="anonymous" media={motionMedia} />
       <header className={styles.header}>
-        <a className={styles.brand} href="#top" aria-label="MemoGrad 首页">
+        <a className={styles.brand} href="#top" aria-label="MemoGrad 首页" onClick={() => { pendingPosition.current = chapterTimes[0]; }}>
           <Image src="/welcome/memograd-mark.svg" width={40} height={40} unoptimized alt="" />MemoGrad
         </a>
         <nav aria-label="页面导航" className={styles.navigation}>
-          <a href="#subjects" onClick={(event) => { if (ready) { event.preventDefault(); goTo(1); } }}>四科试练</a>
+          <a href="#subjects" onClick={(event) => { pendingPosition.current = chapterTimes[1]; if (ready) { event.preventDefault(); goTo(1); } }}>四科试练</a>
           <a href="#features" onClick={(event) => { if (ready) { event.preventDefault(); goTo(3); } }}>产品功能</a>
           <a href="/welcome/help">常见问题</a>
           <a href={repository} target="_blank" rel="noreferrer">GitHub <ArrowUpRight size={16} aria-hidden /></a>
@@ -345,12 +387,17 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
           <div className={styles.stage}>
             <div className={styles.landscape} aria-hidden="true"><div className={styles.sun} /></div>
             <canvas ref={canvas} aria-hidden="true" />
+            {chapter === 2 && assetState !== "ready" && (
+              <Image className={styles.runPoster} src="/welcome/run-poster.webp" alt="" width={880} height={960} unoptimized />
+            )}
             <audio ref={audio} preload="none" muted={muted} src="/welcome/laugh.mp3" />
             <button ref={keyboard} data-controls className={styles.prop} aria-label="敲键盘，点亮键帽"
               disabled={!ready || playing || chapter !== 0}><span>敲敲键盘</span></button>
             <button ref={mouse} data-controls className={styles.prop} aria-label="点鼠标，发射星星"
               onClick={() => playback.current?.launch()} disabled={!ready || playing || chapter !== 0}><span>发射星星</span></button>
             <button ref={hotspot} className={styles.hotspot} data-controls disabled={!ready || playing}
+              style={phoneStatus ? { "--preview-offset": screen * 100 / (screenTimes.length - 1) + "%" } as CSSProperties : undefined}
+              data-preview-poster={phoneStatus ? "" : undefined}
               aria-label={chapter === 2 ? "单击打开小程序预览，连点两下奶蛙试试" : phoneStatus ?? action} onClick={interact}
               aria-disabled={phoneStatus && assetState === "loading" ? true : undefined}
               data-run-hint={chapter === 2 && runnerHint === "new" ? "" : undefined}>
@@ -444,7 +491,11 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
         {!ready && (
           <div className={styles.staticTour}>
             {practice}
-            <ProductTour web={web} screen={0} pending={mode === "pending"} />
+            <ProductTour web={web} screen={screen} staticPreview onSelect={index => {
+              scrollIntent.current = false;
+              pendingPosition.current = screenTimes[index];
+              setScreen(index);
+            }} />
           </div>
         )}
       </main>

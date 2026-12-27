@@ -2,6 +2,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  async headers() {
+    return [{
+      source: "/models/frog-poses.bin",
+      headers: [{ key: "Content-Encoding", value: "gzip" }],
+    }];
+  },
 };
 
 if (process.env.NODE_ENV === "production") {

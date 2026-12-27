@@ -5,7 +5,7 @@ import {
 } from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { optimizeFrogSkin } from "./clay";
-import { prepareScene, type Preparation } from "./preparation";
+import { prepareRunway, type Preparation } from "./preparation";
 import { clay } from "./quality.json";
 import type { Frame } from "./score";
 
@@ -258,15 +258,28 @@ export function createRunner(renderer: WebGLRenderer, key: DirectionalLight, fil
   scene.add(key.clone(), fill.clone(), rim, trees, effects.marks);
   const center = new Vector3(0, 2.05, 0);
   const bounds = { left: 0, top: 0, width: 0, height: 0 };
-  void preparation.enqueue(() => renderer.initTexture(sky), 30).catch(error => console.warn("Landscape preparation failed", error));
+  void preparation.enqueue(() => renderer.initTexture(sky), 30, "runner").catch(error => console.warn("Landscape preparation failed", error));
   camera.position.set(0, 3, 10);
   camera.lookAt(center);
-  void prepareScene(renderer, scene, camera, preparation, 10).catch(error => console.warn("Runway preparation failed", error));
+  let runwayReady = prepareRunway(renderer, scene, camera, preparation);
+  void runwayReady.catch(() => {});
 
-  function attach(asset: GLTF) {
-    rig = tumbleRig(asset);
-    scene.add(rig.group);
-    void prepareScene(renderer, scene, camera, preparation, 20).catch(error => console.warn("Runner preparation failed", error));
+  async function attach(asset: GLTF) {
+    const candidate = tumbleRig(asset);
+    rig = candidate;
+    scene.add(candidate.group);
+    try {
+      await runwayReady;
+      await prepareRunway(renderer, scene, camera, preparation, candidate.group);
+    } catch (error) {
+      scene.remove(candidate.group);
+      candidate.dispose();
+      candidate.group.traverse(disposeMesh);
+      rig = undefined;
+      runwayReady = prepareRunway(renderer, scene, camera, preparation);
+      void runwayReady.catch(() => {});
+      throw error;
+    }
   }
 
   function render(frame: Frame, width: number, height: number, portrait: boolean, cardOffset: number) {
@@ -320,17 +333,19 @@ export function createRunner(renderer: WebGLRenderer, key: DirectionalLight, fil
     renderer.setViewport(0, 0, width, height);
   }
 
+  function disposeMesh(object: Object3D) {
+    if (object instanceof Mesh) {
+      object.geometry.dispose();
+      object.material.dispose();
+    }
+  }
+
   function dispose() {
     rig?.dispose();
     effects.marks.dispose();
     for (const texture of [sky, road, shade]) texture.dispose();
     trees.dispose();
-    scene.traverse((object) => {
-      if (object instanceof Mesh) {
-        object.geometry.dispose();
-        object.material.dispose();
-      }
-    });
+    scene.traverse(disposeMesh);
   }
   return { attach, render, dispose, bounds };
 }

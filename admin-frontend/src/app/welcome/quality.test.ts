@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { AnimationMixer, Mesh, MeshStandardMaterial, ShaderLib, SkinnedMesh, type WebGLRenderer } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -12,9 +13,9 @@ const frogBytes = readFileSync(new URL("../../../public/models/frog.glb", import
 const frog = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(frogBytes).buffer, "");
 
 describe("welcome model", () => {
-  it("starts with three original poses and restores the complete morph data without reloading the body", async () => {
+  it("boots with three compact poses and restores the original body, skin and every morph", async () => {
     const starter = readFileSync(new URL("../../../public" + deskFrogUrl, import.meta.url));
-    expect(starter.length).toBeLessThan(frogBytes.length * .4);
+    expect(starter.length).toBeLessThan(750_000);
     const { scene, parser } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
       .parseAsync(Uint8Array.from(starter).buffer, "/models/");
     const desk = scene.getObjectByName("Frog") as SkinnedMesh;
@@ -23,12 +24,16 @@ describe("welcome model", () => {
     parser.fileLoader.load = (url, onLoad) => {
       requests.push(url);
       const bytes = readFileSync(new URL("../../../public" + url, import.meta.url));
-      onLoad?.(Uint8Array.from(bytes).buffer);
+      expect(bytes.length).toBeLessThan(2_700_000);
+      onLoad?.(Uint8Array.from(gunzipSync(bytes)).buffer);
     };
     const full = await parser.loadMesh(desk.userData.fullMesh) as Mesh;
-    expect(requests).toEqual(["/models/frog-poses.bin"]);
+    expect(requests).toEqual(["/models/frog-poses.bin?v=3"]);
     const original = (await frog).scene.getObjectByName("Frog") as SkinnedMesh;
-    expect(full.geometry.attributes.position).toBe(desk.geometry.attributes.position);
+    expect(Buffer.from(full.geometry.index!.array.buffer).equals(Buffer.from(original.geometry.index!.array.buffer))).toBe(true);
+    for (const [name, attribute] of Object.entries(original.geometry.attributes)) {
+      expect(Buffer.from(full.geometry.attributes[name].array.buffer).equals(Buffer.from(attribute.array.buffer))).toBe(true);
+    }
     expect(full.morphTargetDictionary).toEqual(original.morphTargetDictionary);
     for (const key of ["position", "normal", "color"] as const) {
       const attributes = full.geometry.morphAttributes[key]!;
@@ -37,9 +42,8 @@ describe("welcome model", () => {
       for (const [index, attribute] of attributes.entries()) {
         expect(Buffer.from(attribute.array.buffer).equals(Buffer.from(expected[index].array.buffer))).toBe(true);
       }
-      for (const [name, index] of Object.entries(desk.morphTargetDictionary!)) {
-        expect(desk.geometry.morphAttributes[key]![index]).toBe(attributes[full.morphTargetDictionary![name]]);
-      }
+      expect(desk.geometry.morphAttributes[key]).toHaveLength(3);
+      expect(desk.geometry.morphAttributes[key]!.every(attribute => attribute.count === desk.geometry.attributes.position.count)).toBe(true);
     }
   });
 
@@ -148,8 +152,9 @@ describe("welcome model", () => {
     material.dispose();
   });
 
-  it("keeps the frog's belly and legs on one closed skin", async () => {
-    const { scene } = await frog;
+  it.each([deskFrogUrl, "/models/frog.glb"])("keeps a closed belly and leg surface in %s", async url => {
+    const data = readFileSync(new URL("../../../public" + url, import.meta.url));
+    const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(data).buffer, "");
     const body = scene.getObjectByName("Frog") as SkinnedMesh;
     expect(body).toBeInstanceOf(SkinnedMesh);
     expect(body.skeleton.bones.map(bone => bone.name)).toEqual(["Torso", "Soles"]);

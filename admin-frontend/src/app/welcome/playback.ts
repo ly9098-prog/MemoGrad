@@ -1,7 +1,10 @@
 import type { IRafDriver, ISequence } from "@theatre/core";
 import { bindReactions, type Reactions } from "./reactions";
 import type { LoadState } from "./resources";
-import { chapterTimes, duration, endTime, introEnd, nextStop, playbackRange, scrollPosition } from "./timeline";
+import { chapterTimes, duration, endTime, introEnd, nextStop, playbackRange, screenTimes, scrollPosition, snapTime } from "./timeline";
+
+const tourStops = [chapterTimes[1], chapterTimes[2], ...screenTimes];
+const maxWait = 8000;
 
 export function createRunPace() {
   const stridesPerTile = 4;
@@ -66,12 +69,16 @@ export function bindPlayback(
   score: Reactions & { sequence: ISequence; ambient: ISequence; showcase: ISequence }, rafDriver: IRafDriver, voice: HTMLAudioElement,
   onPlaying: (playing: boolean) => void, signal: AbortSignal, wake: () => void,
   poses: { readonly state: LoadState },
+  readiness: (time: number) => LoadState = () => "ready", initialPosition?: number,
 ) {
   const { sequence, ambient, showcase } = score;
   const reactions = bindReactions(score, rafDriver, voice);
   const pace = createRunPace();
   const ipad = /iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  let run: { end: number; tour: boolean } | null = null;
+  type Run = { end: number; stop: number; tour: boolean; waiting?: { target: number; since: number } };
+  let run: Run | null = null;
+  let hiddenAt = document.hidden ? performance.now() : undefined;
+  let inView = true;
   let idle = false;
   let posing = false;
   let frozen = false;
@@ -79,15 +86,23 @@ export function bindPlayback(
   let direction = 0;
   let expectedScroll = -Infinity;
   let seek: number | null = null;
+  let waitTimer: ReturnType<typeof setTimeout> | undefined;
   const travel = () => element.offsetHeight - surface.clientHeight;
   const entering = () => run?.tour && run.end === introEnd;
   const scrollTime = () => scrollPosition(-element.getBoundingClientRect().top, travel());
 
   function pause() {
+    clearTimeout(waitTimer);
     if (!run) return;
     run = null;
     sequence.pause();
     onPlaying(false);
+  }
+
+  function waitFor(current: Run, target: number) {
+    current.waiting = { target, since: performance.now() };
+    clearTimeout(waitTimer);
+    waitTimer = setTimeout(wake, maxWait);
   }
 
   function setPosing(enabled: boolean) {
@@ -109,11 +124,12 @@ export function bindPlayback(
   }
 
   function setVisible(visible: boolean) {
+    inView = visible;
     if (!visible) {
       pause();
       reactions.stop();
     }
-    setIdle(visible && !frozen);
+    setIdle(visible && hiddenAt === undefined && !frozen);
   }
 
   function syncScroll() {
@@ -124,25 +140,48 @@ export function bindPlayback(
     expectedScroll = ipad ? top : scrollY;
   }
 
+  function playSegment(current: Run) {
+    if (hiddenAt !== undefined) return;
+    const { end, tour, stop } = current;
+    const options = playbackRange(sequence.position, stop, tour);
+    if (!options) {
+      run = null;
+      onPlaying(false);
+      return syncScroll();
+    }
+    void sequence.play({ ...options, rafDriver }).then((complete) => {
+      if (signal.aborted || run !== current) return;
+      if (complete) syncScroll();
+      if (complete && stop < end) {
+        current.stop = nextStop(stop, 1) ?? end;
+        waitFor(current, current.stop);
+        wake();
+        return;
+      }
+      run = null;
+      onPlaying(false);
+    });
+  }
+
   function goTo(end: number, tour = false) {
     pause();
     pace.stop();
     reactions.stop();
     frozen = false;
-    setIdle(true);
+    setIdle(hiddenAt === undefined);
     seek = null;
-    const options = playbackRange(sequence.position, end, tour);
-    if (!options) return syncScroll();
-    const current = { end, tour };
+    if (tour) sequence.position = snapTime(sequence.position);
+    if (Math.abs(sequence.position - end) < .001) return syncScroll();
+    const stop = tour && end === endTime ? nextStop(sequence.position, 1) ?? end : end;
+    const current = { end, stop, tour };
     run = current;
     onPlaying(!entering());
     wake();
-    void sequence.play({ ...options, rafDriver }).then((complete) => {
-      if (signal.aborted || run !== current) return;
-      if (complete) syncScroll();
-      run = null;
-      onPlaying(false);
-    });
+    if (tour && end === endTime && tourStops.includes(sequence.position)) {
+      waitFor(current, stop);
+      return;
+    }
+    playSegment(current);
   }
 
   function toggle() {
@@ -180,7 +219,27 @@ export function bindPlayback(
   }
 
   function tick(now: number, delta: number) {
+    if (document.hidden) return;
+    if (hiddenAt !== undefined) {
+      const elapsed = now - hiddenAt;
+      hiddenAt = undefined;
+      setIdle(inView && !frozen);
+      if (run?.waiting) run.waiting.since += elapsed;
+      else if (run) playSegment(run);
+    }
+    if (run) setIdle(!run.waiting || sequence.position < screenTimes[0] - .015);
     rafDriver.tick(now);
+    if (run?.waiting) {
+      const { target, since } = run.waiting;
+      if (readiness(target) !== "loading" || now - since >= maxWait) {
+        clearTimeout(waitTimer);
+        run.waiting = undefined;
+        playSegment(run);
+      } else {
+        clearTimeout(waitTimer);
+        waitTimer = setTimeout(wake, Math.max(1, maxWait - (now - since)));
+      }
+    }
     setPosing(poses.state === "ready" && idle && !run && Math.abs(sequence.position - chapterTimes[1]) < .4 && !reactions.busy());
     if (showcase.position && (sequence.position <= chapterTimes[0] || sequence.position >= chapterTimes[2])) showcase.position = 0;
     if (idle && !run && !reactions.busy() && Math.abs(sequence.position - chapterTimes[2]) < .5) pace.advance(delta);
@@ -224,22 +283,34 @@ export function bindPlayback(
   }
   window.addEventListener("blur", pace.stop, { signal });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      pace.stop();
-      reactions.stop();
+    if (!document.hidden || hiddenAt !== undefined) return;
+    hiddenAt = performance.now();
+    clearTimeout(waitTimer);
+    setIdle(false);
+    reactions.stop();
+    if (run && !run.waiting) {
+      run = { ...run };
+      sequence.pause();
     }
   }, { signal });
   signal.addEventListener("abort", () => setVisible(false));
   const anchor = location.hash === "#subjects" ? chapterTimes[1] : location.hash === "#features" ? chapterTimes[3] : undefined;
-  sequence.position = anchor ?? 0;
+  sequence.position = initialPosition ?? anchor ?? 0;
   rafDriver.tick(performance.now());
   if (!sequence.position) goTo(introEnd, true);
   return {
     tick, toggle, goTo, setVisible, syncScroll, pace,
+    destination() {
+      if (!run) return seek ?? sequence.position;
+      if (run.waiting) return run.waiting.target;
+      if (!run.tour) return run.end;
+      return sequence.position > introEnd ? run.stop : sequence.position;
+    },
+    current() { return run?.waiting ? sequence.position : undefined; },
     tapRunner: () => !run && seek === null && reactions.tapRunner(() => goTo(chapterTimes[3])),
     greet: () => { if (!run) reactions.greet(performance.now(), poses.state === "ready"); },
     launch: () => { if (!run) reactions.launch(); },
     pressPower: () => { if (!run) reactions.pressPower(); },
-    moving: () => Boolean(run || seek !== null || reactions.busy()),
+    moving: () => Boolean(run && !run.waiting || seek !== null || reactions.busy()),
   };
 }

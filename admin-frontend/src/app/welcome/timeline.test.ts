@@ -4,10 +4,154 @@ import { handWeights, laughPose, stanceWeights } from "./frog";
 import { bindPlayback, createRunPace } from "./playback";
 import { bindReactions } from "./reactions";
 import { bindScore } from "./score";
-import { chapterTimes, endTime, nextStop, playbackRange, screens, screenTimes, scrollPosition } from "./timeline";
+import { chapterTimes, endTime, nextStop, playbackRange, sceneDestination, screens, screenTimes, scrollPosition } from "./timeline";
 import state from "./welcome.theatre.json";
 
 describe("welcome timeline", () => {
+  it("excludes hidden time, waits for the runner, and lets manual navigation interrupt a wait", async () => {
+    const project = getProject("MemoGrad Resource Gates", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const controller = new AbortController();
+    const stage = Object.assign(new EventTarget(), {
+      offsetHeight: 5500, getBoundingClientRect: () => ({ top: 0 }),
+    }) as HTMLElement;
+    const page = Object.assign(new EventTarget(), { hidden: false });
+    vi.stubGlobal("window", Object.assign(new EventTarget(), { scrollTo: vi.fn() }));
+    vi.stubGlobal("document", page);
+    vi.stubGlobal("navigator", { platform: "Linux", userAgent: "Chromium" });
+    vi.stubGlobal("location", { hash: "" });
+    vi.stubGlobal("scrollY", 0);
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+    try {
+      let runnerReady = false;
+      const controls = bindPlayback(stage, { clientHeight: 1000 } as HTMLCanvasElement, score,
+        createRafDriver({ name: "Resource test" }), {} as HTMLAudioElement, vi.fn(), controller.signal, vi.fn(),
+        { state: "ready" }, time => time === chapterTimes[2] && runnerReady ? "ready" : "loading", chapterTimes[0]);
+      controls.toggle();
+      const tick = (now: number) => {
+        clock.mockReturnValue(now);
+        controls.tick(now, .1);
+      };
+      tick(2800);
+      const before = score.sequence.position;
+      page.hidden = true;
+      page.dispatchEvent(new Event("visibilitychange"));
+      tick(7000);
+      page.hidden = false;
+      page.dispatchEvent(new Event("visibilitychange"));
+      tick(11600);
+      expect(score.sequence.position).toBe(before);
+      tick(13000);
+      await vi.waitFor(() => expect(controls.destination()).toBe(chapterTimes[2]));
+      page.hidden = true;
+      page.dispatchEvent(new Event("visibilitychange"));
+      page.hidden = false;
+      page.dispatchEvent(new Event("visibilitychange"));
+      tick(23000);
+      tick(24500);
+      expect(score.sequence.position).toBe(chapterTimes[1]);
+      runnerReady = true;
+      tick(24600);
+      tick(24700);
+      expect(score.sequence.position).toBeCloseTo(6.1);
+      tick(28700);
+      await vi.waitFor(() => expect(controls.destination()).toBe(chapterTimes[3]));
+      tick(37000);
+      tick(37500);
+      expect(score.sequence.position).toBeGreaterThan(chapterTimes[2]);
+      tick(41500);
+      await vi.waitFor(() => expect(controls.destination()).toBe(screenTimes[1]));
+      controls.goTo(chapterTimes[0]);
+      expect(controls.destination()).toBe(chapterTimes[0]);
+      tick(41600);
+      expect(score.sequence.position).toBeLessThan(chapterTimes[3]);
+    } finally {
+      controller.abort();
+      clock.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([[5.9933, 6, 10], [6.0067, 6, 10], [9.9933, 10, 14], [10.0067, 10, 14],
+    [13.9933, 14, 16], [14.0067, 14, 16], [15.9933, 16, 18], [16.0067, 16, 18]])(
+    "uses one wait budget near position %s and proceeds from %s to %s", async (position, settled, target) => {
+    const project = getProject("MemoGrad Fractional " + String(position), { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const controller = new AbortController();
+    vi.stubGlobal("window", Object.assign(new EventTarget(), { scrollTo: vi.fn() }));
+    vi.stubGlobal("document", Object.assign(new EventTarget(), { hidden: false }));
+    vi.stubGlobal("navigator", { userAgent: "Chromium", platform: "Linux" });
+    vi.stubGlobal("location", { hash: "" });
+    vi.stubGlobal("scrollY", 0);
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+    try {
+      const controls = bindPlayback(Object.assign(new EventTarget(), {
+        offsetHeight: 5500, getBoundingClientRect: () => ({ top: 0 }),
+      }) as HTMLElement, { clientHeight: 1000 } as HTMLCanvasElement, score,
+      createRafDriver(), {} as HTMLAudioElement, vi.fn(), controller.signal, vi.fn(), { state: "ready" }, () => "loading", position);
+      controls.toggle();
+      const tick = (now: number) => {
+        clock.mockReturnValue(now);
+        controls.tick(now, .1);
+      };
+      tick(2000);
+      expect(score.sequence.position).toBe(settled);
+      expect(controls.destination()).toBe(target);
+      expect(controls.current()).toBe(settled);
+      expect(controls.moving()).toBe(false);
+      tick(8100);
+      tick(8300);
+      expect(score.sequence.position).toBeGreaterThan(settled);
+      tick(13000);
+      await vi.waitFor(() => expect(controls.current()).toBe(target));
+      expect(score.read().scenery.caption).toBe(1);
+    } finally {
+      controller.abort();
+      clock.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([[6.02, 10], [7.1, 10], [8, 10], [12, 14], [15, 16], [17, 18]])(
+    "finishes a transition from %s before waiting at the complete frame %s", async (position, target) => {
+      const project = getProject("MemoGrad Midflight " + String(position), { state });
+      await project.ready;
+      const score = bindScore(project, types);
+      const controller = new AbortController();
+      vi.stubGlobal("window", Object.assign(new EventTarget(), { scrollTo: vi.fn() }));
+      vi.stubGlobal("document", Object.assign(new EventTarget(), { hidden: false }));
+      vi.stubGlobal("navigator", { userAgent: "Chromium", platform: "Linux" });
+      vi.stubGlobal("location", { hash: "" });
+      vi.stubGlobal("scrollY", 0);
+      try {
+        const controls = bindPlayback(Object.assign(new EventTarget(), {
+          offsetHeight: 5500, getBoundingClientRect: () => ({ top: 0 }),
+        }) as HTMLElement, { clientHeight: 1000 } as HTMLCanvasElement, score,
+        createRafDriver(), {} as HTMLAudioElement, vi.fn(), controller.signal, vi.fn(), { state: "ready" }, () => "loading", position);
+        controls.toggle();
+        expect(controls.moving()).toBe(true);
+        expect(controls.destination()).toBe(target);
+        controls.tick(performance.now() + 4100, .1);
+        await vi.waitFor(() => expect(controls.current()).toBe(target));
+        expect(score.sequence.position).toBe(target);
+        expect(score.read().scenery.caption).toBe(1);
+        expect(controls.moving()).toBe(false);
+      } finally {
+        controller.abort();
+        vi.unstubAllGlobals();
+      }
+    });
+
+  it("keeps small native scroll offsets on the desk until the first chapter midpoint", () => {
+    for (const offset of [0, 8, 40, 399]) {
+      expect(sceneDestination(scrollPosition(offset, 3600)!)).toBe("desk");
+    }
+    expect(sceneDestination(scrollPosition(400, 3600)!)).toBe("poses");
+    expect(sceneDestination(chapterTimes[1])).toBe("poses");
+  });
+
   it("keeps iPad playback running through delayed scroll events and steps once per swipe", async () => {
     const project = getProject("MemoGrad Tablet Test", { state });
     await project.ready;
@@ -28,6 +172,7 @@ describe("welcome timeline", () => {
       const controls = bindPlayback(stage, { clientHeight: 1000 } as HTMLCanvasElement, score,
         createRafDriver({ name: "Tablet" }), {} as HTMLAudioElement, onPlaying, controller.signal, vi.fn(), { state: "ready" });
       controls.toggle();
+      expect(sceneDestination(controls.destination())).toBe("runner");
       vi.stubGlobal("scrollY", 1030);
       viewport.dispatchEvent(new Event("scroll"));
       expect(onPlaying).toHaveBeenLastCalledWith(true);
@@ -44,10 +189,15 @@ describe("welcome timeline", () => {
       expect(touch("touchmove", 360)).toBe(false);
       touch("touchmove", 240);
       touch("touchend", 240);
+      expect(sceneDestination(controls.destination())).toBe("runner");
       viewport.dispatchEvent(new Event("scroll"));
       expect(onPlaying).toHaveBeenLastCalledWith(true);
       controls.tick(performance.now() + 2000, .1);
       expect(score.sequence.position).toBe(chapterTimes[2]);
+      controls.goTo(chapterTimes[3]);
+      expect(sceneDestination(controls.destination())).toBe("phone");
+      controls.goTo(chapterTimes[0]);
+      expect(sceneDestination(controls.destination())).toBe("desk");
     } finally {
       controller.abort();
       vi.unstubAllGlobals();

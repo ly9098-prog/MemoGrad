@@ -1,68 +1,113 @@
-import { Mesh, type PerspectiveCamera, type Scene, Texture, Vector4, type WebGLRenderer } from "three";
+import { Group, Mesh, type Object3D, type PerspectiveCamera, type Scene, Vector4, type WebGLRenderer } from "three";
 
-export function createPreparation(signal: AbortSignal) {
-  const tasks: { run: () => void | Promise<unknown>; priority: number; resolve: (completed: boolean) => void; reject: (error: unknown) => void }[] = [];
-  let active = false;
+type Destination = "desk" | "poses" | "runner" | "phone";
+
+export function createPreparation(signal: AbortSignal, invalidate: () => void) {
+  const waiting = new Set<{ scene: Destination; targeted: boolean; resolve: (allowed: boolean) => void }>();
+  const tasks: { run: () => void | Promise<unknown>; priority: number; scene?: Destination; resolve: (completed: boolean) => void; reject: (error: unknown) => void }[] = [];
+  let destination: Destination | null = null;
+  let current: Destination | undefined;
+  let gpuReady = false;
   let running = false;
-  let nextYield = 0;
+  let pending = false;
   let cancel: (() => void) | undefined;
 
+  function allowed(scene: Destination, targeted = false) {
+    if (scene === destination || scene === current) return true;
+    if (targeted || !destination || destination === "desk") return false;
+    return scene === "runner" || (scene === "phone" && destination === "runner");
+  }
+
+  function nextTask() {
+    const visible = tasks.findIndex(task => task.scene === current);
+    if (visible >= 0) return visible;
+    const preferred = tasks.findIndex(task => task.scene === destination);
+    if (preferred >= 0) return preferred;
+    return tasks.findIndex(({ scene }) => !scene || allowed(scene));
+  }
+
   function schedule() {
-    if (!active || running || cancel || signal.aborted || !tasks.length) return;
-    const execute = async (remaining: number) => {
+    if (!gpuReady || signal.aborted || running || pending) return;
+    const index = nextTask();
+    if (index < 0) return;
+    const urgent = destination === "runner" && tasks[index].scene === "runner";
+    if (cancel && !urgent) return;
+    cancel?.();
+    const requestFrame = () => {
       cancel = undefined;
-      if (!active || signal.aborted) return;
-      if (remaining < 5) return schedule();
-      const task = tasks.shift()!;
-      running = true;
-      const start = performance.now();
-      nextYield = start + 100;
-      try {
-        await task.run();
-        task.resolve(!signal.aborted);
-      } catch (error) {
-        task.reject(error);
-      } finally {
-        running = false;
-        const timer = setTimeout(() => { cancel = undefined; schedule(); }, Math.min(100, Math.max(16, performance.now() - start)));
-        cancel = () => clearTimeout(timer);
-        if (signal.aborted) { cancel(); cancel = undefined; }
-      }
+      if (!gpuReady || signal.aborted) return;
+      pending = true;
+      invalidate();
     };
-    if (typeof window.requestIdleCallback === "function") {
-      const idle = window.requestIdleCallback(deadline => { void execute(deadline.timeRemaining()); });
+    if (!urgent && typeof window.requestIdleCallback === "function") {
+      const idle = window.requestIdleCallback(requestFrame, { timeout: 100 });
       cancel = () => window.cancelIdleCallback(idle);
     } else {
-      let timer: ReturnType<typeof setTimeout>;
-      const frame = requestAnimationFrame(now => {
-        timer = setTimeout(() => { void execute(16.7 - (performance.now() - now)); }, 0);
-      });
-      cancel = () => { cancelAnimationFrame(frame); clearTimeout(timer); };
+      requestFrame();
     }
   }
 
-  function setActive(enabled: boolean) {
-    active = enabled;
-    if (!active) { cancel?.(); cancel = undefined; }
-    else schedule();
+  async function beforeRender() {
+    if (!pending || !gpuReady || signal.aborted) return;
+    pending = false;
+    const index = nextTask();
+    if (index < 0) return;
+    running = true;
+    const [task] = tasks.splice(index, 1);
+    const start = performance.now();
+    try {
+      await task.run();
+      task.resolve(!signal.aborted);
+    } catch (error) {
+      task.reject(error);
+    } finally {
+      running = false;
+      if (gpuReady && !signal.aborted) {
+        const delay = Math.min(100, Math.max(16, performance.now() - start));
+        const timer = setTimeout(() => { cancel = undefined; schedule(); }, delay);
+        cancel = () => clearTimeout(timer);
+      }
+    }
+  }
+
+  function sync(scene: Destination | null, ready = true, visible?: Destination) {
+    destination = scene;
+    current = scene ? visible : undefined;
+    gpuReady = scene !== null && ready;
+    if (!gpuReady) {
+      cancel?.();
+      cancel = undefined;
+      pending = false;
+    }
+    if (!scene || signal.aborted) return;
+    for (const request of waiting) {
+      if (!allowed(request.scene, request.targeted)) continue;
+      waiting.delete(request);
+      request.resolve(true);
+    }
+    schedule();
   }
 
   signal.addEventListener("abort", () => {
-    setActive(false);
+    sync(null);
+    for (const request of waiting) request.resolve(false);
+    waiting.clear();
     for (const task of tasks.splice(0)) task.resolve(false);
   }, { once: true });
 
   return {
-    setActive,
-    shouldYield(now: number) {
-      if (!active || signal.aborted || running || !tasks.length || now < nextYield) return false;
-      nextYield = now + 100;
-      return true;
+    sync,
+    get destination() { return destination; },
+    waitForScene(scene: Destination, targeted = false) {
+      if (signal.aborted) return Promise.resolve(false);
+      if (allowed(scene, targeted)) return Promise.resolve(true);
+      return new Promise<boolean>(resolve => waiting.add({ scene, targeted, resolve }));
     },
-    enqueue(run: () => void | Promise<unknown>, priority = 0) {
+    beforeRender,
+    enqueue(run: () => void | Promise<unknown>, priority = 0, scene?: Destination) {
       if (signal.aborted) return Promise.resolve(false);
       return new Promise<boolean>((resolve, reject) => {
-        tasks.push({ run, priority, resolve, reject });
+        tasks.push({ run, priority, scene, resolve, reject });
         tasks.sort((first, second) => second.priority - first.priority);
         schedule();
       });
@@ -72,36 +117,37 @@ export function createPreparation(signal: AbortSignal) {
 
 export type Preparation = ReturnType<typeof createPreparation>;
 
-export async function prepareScene(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, preparation: Preparation, priority = 0) {
-  if (!await preparation.enqueue(() => renderer.compileAsync(scene, camera), priority)) return;
-  const meshes: Mesh[] = [];
-  scene.traverse(object => { if (object instanceof Mesh) meshes.push(object); });
-  meshes.sort((first, second) => Number(Boolean(second.morphTargetInfluences)) - Number(Boolean(first.morphTargetInfluences)));
-  for (const mesh of [undefined, ...meshes]) {
+export function drawClipped(renderer: WebGLRenderer, object: Object3D, camera: PerspectiveCamera) {
+  const scissor = renderer.getScissor(new Vector4());
+  const clipped = renderer.getScissorTest();
+  try {
+    renderer.setScissor(0, 0, 0, 0);
+    renderer.setScissorTest(true);
+    renderer.render(object, camera);
+  } finally {
+    renderer.setScissor(scissor);
+    renderer.setScissorTest(clipped);
+  }
+}
+
+export async function prepareRunway(
+  renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, preparation: Preparation, runner?: Group,
+) {
+  const priority = runner ? 20 : 10;
+  const passes = runner ? [runner] : [null, ...scene.children.filter(child => child instanceof Mesh)];
+  if (!await preparation.enqueue(() => renderer.compileAsync(runner ?? scene, camera, scene), priority, "runner")) return;
+  for (const pass of passes) {
     if (!await preparation.enqueue(() => {
-      const map = mesh && !Array.isArray(mesh.material) && "map" in mesh.material ? mesh.material.map : undefined;
-      if (map instanceof Texture && !map.image) return;
-      const visible = meshes.map(object => object.visible);
       const background = scene.background;
-      const viewport = renderer.getViewport(new Vector4());
-      const scissor = renderer.getScissor(new Vector4());
-      const scissorTest = renderer.getScissorTest();
-      const culled = mesh?.frustumCulled;
+      const hidden = scene.children.filter(child => child !== pass && child.visible && (child instanceof Mesh || child instanceof Group));
       try {
-        for (const object of meshes) object.visible = object === mesh;
-        if (mesh) { mesh.frustumCulled = false; scene.background = null; }
-        renderer.setViewport(0, 0, 1, 1);
-        renderer.setScissor(0, 0, 0, 0);
-        renderer.setScissorTest(true);
-        renderer.render(scene, camera);
+        for (const child of hidden) child.visible = false;
+        if (pass) scene.background = null;
+        drawClipped(renderer, scene, camera);
       } finally {
-        meshes.forEach((object, index) => { object.visible = visible[index]; });
-        if (mesh) mesh.frustumCulled = culled!;
+        for (const child of hidden) child.visible = true;
         scene.background = background;
-        renderer.setViewport(viewport);
-        renderer.setScissor(scissor);
-        renderer.setScissorTest(scissorTest);
       }
-    }, priority)) return;
+    }, priority, "runner")) return;
   }
 }
