@@ -1,6 +1,6 @@
 # MemoGrad 官网入口与双前端发布计划
 
-状态：已于 2026-12-26 22:44（Asia/Shanghai）完成生产发布，发布版本 `96db84dab`。范围为 web、admin 和 nginx，现有后端、任务进程、数据库、证书与 DNS 未改动。
+状态：已于 2026-12-27 16:24（Asia/Shanghai）完成官网弱网与切幕稳定性修复发布，发布版本 `456c5f6c5`。本次仅更新 web 和 admin，现有后端、任务进程、数据库、Nginx 配置、证书与 DNS 未改动。
 
 ## 一、目标环境与入口
 
@@ -65,3 +65,12 @@ dc run --rm --no-deps --entrypoint sh nginx -ec '
 - `admin-frontend/Dockerfile` 和 `deploy/docker-compose.prod.yml` 新增可选 `NPM_CONFIG_REGISTRY` 构建参数，默认仍使用官方 `https://registry.npmjs.org`。本次服务器构建显式使用 `https://registry.npmmirror.com`，依赖安装由长时间停滞缩短至约 17 秒。
 - `web` 与 `admin` 均以干净依赖层重新构建并串行替换，网关随后重建加载新模板。`deploy-web-1`、`deploy-admin-1`、`deploy-nginx-1` 重启计数均为 0，其余五个容器保持运行。
 - 公网验收通过：根路径与查询参数保留、`www` 深链跳转、主域官网与学习工作台、管理端根路径进入登录页、API 域隔离、模型与字体资源、通知图片反向代理、`/health/live` 及 `check-auth-domains.py` 全部检查。桌面与 390×844 移动端浏览器验证 3D 首屏加载、切幕和移动端渲染，无页面、控制台或资源请求错误。
+
+## 六、2026-12-27 官网弱网与切幕稳定性修复记录
+
+- 发布版本为 `456c5f6c5af4d6acc60168d05b31626389775d57`，提交前通过 79 项官网单元测试、`bake:welcome --check`、官网 ESLint 和差异格式检查。本次只同步 `admin-frontend/next.config.ts`、`src/app/welcome`、`public/models`、`public/welcome` 与 `scripts/welcome`，并在服务器逐项校验关键文件 SHA-256。
+- 线上服务器当时另有较新的 Compose、Dockerfile 与 Nginx 配置，覆盖运行时可靠性、协议版本和 AI 代理超时；本次完整保留这些文件，没有同步或回滚，也没有重建 Nginx。部署只构建并串行替换了 `web` 与 `admin`。
+- 回滚备份位于 `/root/memograd-deploy-backups/welcome-20261227-162018`，包含发布前的 `deploy-web:rollback-20261227-162018`、`deploy-admin:rollback-20261227-162018`、原 Nginx 模板与渲染配置、覆盖前源码和容器/镜像状态。发布前镜像 ID 为 web `sha256:a21d3d1479d1fdce21e9c6dac25936c5d9ae576e13faa15db32588ba71da83c5`、admin `sha256:8e803b9d6af82de0a2e0fefd1c71cd222f9a4a43c5e817b260cc450dde2e14f9`。
+- `web` 镜像成功完成 Next.js 16.4.6 生产构建，`deploy-web-1` 于 16:21:59 启动，镜像 ID 为 `sha256:11d0e6c0ca0bdb7c7d8be1e7c173348b41c8fedbf0df81753489ed2e55a56a45`；`admin` 复用同一新前端构建层，`deploy-admin-1` 于 16:22:26 启动，镜像 ID 为 `sha256:faa6cbd8d85e241a048a7bc610f4e4443a37d3c0631ac11c16849db76852d27c`。两个容器均可响应，重启计数均为 0，其余服务保持运行。
+- 公网验收通过：根路径 307 到 `/welcome` 并保留查询参数、HTTP 与 `www` 301 到主域、登录回跳、管理端根路径到 `/dashboard`、API 域 404 隔离、`/welcome/help` 与管理端登录页 200、18 项 `check-auth-domains.py` 检查全部通过。CSP 全路由允许 WebAssembly；`frog-poses.bin?v=3` 返回 `Content-Encoding: gzip`，线上传输 2,636,029 字节并正确解压为 3,781,124 字节；模型与三张预览/兜底图均为 200。
+- Chromium 1280×800 验证线上首幕 3D 就绪、第二幕动作包就绪、第三幕“按住加速”、第四幕切换并翻页到“专项刷题”，控制台错误与失败网络请求均为 0。iPad 真机频闪仍待设备复测。
