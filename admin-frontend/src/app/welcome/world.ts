@@ -15,7 +15,7 @@ import { clay, studio } from "./quality.json";
 import { fetchModel, loadAsset } from "./resources";
 import { createRoomCache } from "./room-cache";
 import { createRunner } from "./runner";
-import { chapterTimes, sceneDestination, screenTimes } from "./timeline";
+import { chapterTimes, sceneDestination, screenTimes, usesTouchNavigation } from "./timeline";
 import type { Frame } from "./score";
 
 type Model = Awaited<ReturnType<typeof fetchModel>>;
@@ -36,6 +36,7 @@ export async function createWorld(
   const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true, stencil: true });
   renderer.autoClear = false;
   const preparation = createPreparation(signal, invalidate);
+  const touch = usesTouchNavigation();
   let phone: ReturnType<typeof createPhone> | undefined;
   let targetScreen = 0;
   const desk = new Scene();
@@ -255,6 +256,7 @@ export async function createWorld(
   let width = 1;
   let height = 1;
   let preview = false;
+  const maxSceneRatio = () => touch && width <= 740 ? 1.5 : 2.25;
   let ratioLimit = 2.25;
   let slowFrames = 0;
   let fastFrames = 0;
@@ -269,7 +271,8 @@ export async function createWorld(
     height = Math.max(1, canvas.clientHeight);
     const ratio = preview
       ? Math.min(Math.max(1.6, window.devicePixelRatio), 3, Math.sqrt(5_000_000 / (width * height)))
-      : Math.min(window.devicePixelRatio, ratioLimit, Math.sqrt(3_400_000 / (width * height)), 2880 / width);
+      : Math.min(window.devicePixelRatio, ratioLimit, maxSceneRatio(),
+        Math.sqrt(3_400_000 / (width * height)), 2880 / width);
     if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio) || renderer.getPixelRatio() !== ratio) {
       renderer.setDrawingBufferSize(width, height, ratio);
     }
@@ -282,8 +285,8 @@ export async function createWorld(
     const ratio = renderer.getPixelRatio();
     if (slowFrames >= 10 && ratio > 1.15) {
       ratioLimit = Math.max(1.15, ratio * .8);
-    } else if (fastFrames >= 120 && ratioLimit < 2.25) {
-      const nextLimit = Math.min(2.25, ratioLimit + .2);
+    } else if (fastFrames >= 120 && ratioLimit < maxSceneRatio()) {
+      const nextLimit = Math.min(maxSceneRatio(), ratioLimit + .2);
       if (!roomCache.allowsRatio(width, height, Math.min(window.devicePixelRatio, nextLimit))) {
         fastFrames = 0;
         return;
@@ -333,7 +336,6 @@ export async function createWorld(
   function render(frame: Frame, now: number, look: number, focus: PointerFocus, copyEdge: number) {
     const destination = preparation.destination;
     if (!destination) return;
-    if (destination === "poses") poses.start();
     void preparation.beforeRender();
     const { camera: pose, scenery, idle, review, greeting, chuckle, comet, pout } = frame;
     const { horizontal, vertical, amount } = focus;
@@ -542,7 +544,16 @@ export async function createWorld(
       rightPupil.rotation.set(pitch, yaw + (1 - dive) * .93 * (1 - pout.closeup), 0, "YXZ");
     }
     const runner = runnerAsset?.state === "ready" ? track : undefined;
-    if (scenery.room > 0 && runnerHeight < height) roomCache.render(settled, start);
+    if (scenery.room > 0 && runnerHeight < height) {
+      const clipRoom = touch && runnerHeight > 0;
+      if (clipRoom) {
+        // Overlap the moving viewport by one CSS pixel for fractional pixel ratios.
+        renderer.setScissor(0, runnerHeight - 1, width, height);
+        renderer.setScissorTest(true);
+      }
+      roomCache.render(settled, start);
+      if (clipRoom) renderer.setScissorTest(false);
+    }
     if (!through) {
       reflection.material.uniforms.offset.value = scenery.glare + idle.drift * .032;
       const strength = amount * Math.max(0, 1 - dive * 5) * (1 - pout.closeup);
@@ -629,10 +640,16 @@ export async function createWorld(
 
   return {
     resize, render, dispose, poses, sampleFrame, bounds, keysArea, mouseArea, powerArea, strike, waving,
-    prepare(targetTime: number | null, gpuReady = true, currentTime?: number) {
+    prepare(targetTime: number | null, gpuReady = true, currentTime?: number, touring = false) {
       if (targetTime !== null) targetScreen = Math.max(0, screenTimes.findLastIndex(time => time <= targetTime));
-      preparation.sync(targetTime === null ? null : sceneDestination(targetTime), gpuReady,
+      const destination = targetTime === null ? null : sceneDestination(targetTime);
+      preparation.sync(destination, gpuReady,
         currentTime === undefined ? undefined : sceneDestination(currentTime));
+      if (destination === "poses") {
+        // The lightweight frog already has the pose used during continuous playback.
+        if (touch && touring) loadRunner("high");
+        else poses.start();
+      }
     },
     readiness(time: number) {
       if (time === chapterTimes[2]) return runnerAsset?.state ?? "loading";

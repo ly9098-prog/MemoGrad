@@ -152,19 +152,25 @@ describe("welcome timeline", () => {
     expect(sceneDestination(chapterTimes[1])).toBe("poses");
   });
 
-  it("keeps iPad playback running through delayed scroll events and steps once per swipe", async () => {
-    const project = getProject("MemoGrad Tablet Test", { state });
+  it.each(["iPad", "Firefox Android"].flatMap(device =>
+    ["stage", "link", "control"].map(origin => ({ device, origin })),
+  ))("completes swipes from $origin despite delayed scroll events on $device", async ({ device, origin }) => {
+    const project = getProject("Swipe " + device + origin, { state });
     await project.ready;
     const score = bindScore(project, types);
     const controller = new AbortController();
     const stage = Object.assign(new EventTarget(), {
       offsetHeight: 5500, getBoundingClientRect: () => ({ top: -scrollY }),
     }) as HTMLElement;
-    const viewport = Object.assign(new EventTarget(), { scrollTo: vi.fn() });
+    const viewport = Object.assign(new EventTarget(), {
+      scrollTo: vi.fn(), matchMedia: () => ({ matches: device === "Firefox Android" }),
+    });
     vi.stubGlobal("window", viewport);
     vi.stubGlobal("document", new EventTarget());
     vi.stubGlobal("Element", class {});
-    vi.stubGlobal("navigator", { platform: "MacIntel", maxTouchPoints: 5, userAgent: "Macintosh" });
+    vi.stubGlobal("navigator", device === "iPad"
+      ? { platform: "MacIntel", maxTouchPoints: 5, userAgent: "Macintosh" }
+      : { platform: "Linux", maxTouchPoints: 0, userAgent: "Android Firefox" });
     vi.stubGlobal("location", { hash: "#subjects" });
     vi.stubGlobal("scrollY", 1000);
     try {
@@ -178,28 +184,100 @@ describe("welcome timeline", () => {
       expect(onPlaying).toHaveBeenLastCalledWith(true);
       controls.toggle();
       expect(onPlaying).toHaveBeenLastCalledWith(false);
-      const touch = (type: string, clientY: number) => stage.dispatchEvent(Object.assign(
-        new Event(type, { cancelable: true }), { touches: [{ clientX: 100, clientY }] },
-      ));
+      const touchTarget = origin === "stage" ? stage : Object.assign(new Element(), {
+        closest: (selector: string) => selector.split(",").map(part => part.trim())
+          .includes(origin === "link" ? "a" : "[data-controls] button") ? stage : null,
+      });
+      const touch = (type: string, clientY: number, clientX = 100) => {
+        const event = Object.assign(new Event(type, { cancelable: true }), { touches: [{ clientX, clientY }] });
+        Object.defineProperty(event, "target", { value: touchTarget });
+        return stage.dispatchEvent(event);
+      };
       touch("touchstart", 400);
       touch("touchmove", 390);
       touch("touchend", 390);
       expect(onPlaying).toHaveBeenCalledTimes(2);
       touch("touchstart", 400);
-      expect(touch("touchmove", 360)).toBe(false);
-      touch("touchmove", 240);
-      touch("touchend", 240);
+      touch("touchmove", 391, 118);
+      expect(touch("touchmove", 360, 118)).toBe(false);
+      touch("touchmove", 240, 118);
+      touch("touchend", 240, 118);
       expect(sceneDestination(controls.destination())).toBe("runner");
+      viewport.dispatchEvent(Object.assign(new Event("pointerdown"), { pointerType: "touch" }));
+      viewport.dispatchEvent(new Event("touchstart"));
       viewport.dispatchEvent(new Event("scroll"));
       expect(onPlaying).toHaveBeenLastCalledWith(true);
       controls.tick(performance.now() + 2000, .1);
       expect(score.sequence.position).toBe(chapterTimes[2]);
+      touch("touchstart", 240);
+      expect(touch("touchmove", 320)).toBe(false);
+      touch("touchend", 320);
+      viewport.dispatchEvent(new Event("scroll"));
+      controls.tick(performance.now() + 4000, .1);
+      expect(score.sequence.position).toBe(chapterTimes[1]);
+      touch("touchstart", 400);
+      touch("touchmove", 240);
+      touch("touchend", 240);
+      touch("touchstart", 400);
+      touch("touchmove", 240);
+      touch("touchend", 240);
+      expect(controls.destination()).toBe(chapterTimes[3]);
+      touch("touchstart", 240);
+      touch("touchmove", 400);
+      touch("touchend", 400);
+      expect(controls.destination()).toBe(chapterTimes[2]);
       controls.goTo(chapterTimes[3]);
       expect(sceneDestination(controls.destination())).toBe("phone");
       controls.goTo(chapterTimes[0]);
       expect(sceneDestination(controls.destination())).toBe("desk");
     } finally {
       controller.abort();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("bounds the touch tour's runway wait and keeps manual swipes immediate", async () => {
+    const project = getProject("MemoGrad Touch Runway", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const controller = new AbortController();
+    const stage = Object.assign(new EventTarget(), {
+      offsetHeight: 5500, getBoundingClientRect: () => ({ top: -scrollY }),
+    }) as HTMLElement;
+    vi.stubGlobal("window", Object.assign(new EventTarget(), { scrollTo: vi.fn(), matchMedia: () => ({ matches: true }) }));
+    vi.stubGlobal("document", new EventTarget());
+    vi.stubGlobal("navigator", { platform: "Linux", maxTouchPoints: 5, userAgent: "Android Firefox" });
+    vi.stubGlobal("location", { hash: "#subjects" });
+    vi.stubGlobal("scrollY", 1000);
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+    try {
+      const controls = bindPlayback(stage, { clientHeight: 1000 } as HTMLCanvasElement, score,
+        createRafDriver(), {} as HTMLAudioElement, vi.fn(), controller.signal, vi.fn(), { state: "loading" }, () => "loading");
+      const tick = (now: number) => {
+        clock.mockReturnValue(now);
+        controls.tick(now, .1);
+      };
+      controls.toggle();
+      expect(controls.touring()).toBe(true);
+      tick(1100);
+      Object.assign(document, { hidden: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      Object.assign(document, { hidden: false });
+      tick(6100);
+      expect(controls.current()).toBe(chapterTimes[1]);
+      tick(6200);
+      tick(6400);
+      expect(score.sequence.position).toBeCloseTo(6.2);
+      controls.goTo(chapterTimes[1]);
+      expect(controls.touring()).toBe(false);
+      tick(7000);
+      controls.goTo(chapterTimes[2]);
+      expect(controls.moving()).toBe(true);
+      tick(8800);
+      expect(score.sequence.position).toBe(chapterTimes[2]);
+    } finally {
+      controller.abort();
+      clock.mockRestore();
       vi.unstubAllGlobals();
     }
   });

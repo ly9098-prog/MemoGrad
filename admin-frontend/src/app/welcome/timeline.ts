@@ -19,6 +19,11 @@ export const introEnd = chapterTimes[0];
 export const endTime = state.sheetsById.Welcome.sequence.length;
 export const duration = endTime - introEnd;
 
+export function usesTouchNavigation() {
+  return window.matchMedia?.("(pointer: coarse)").matches === true || /iPad/.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
 export function sceneDestination(time: number) {
   if (time >= (chapterTimes[2] + chapterTimes[3]) / 2) return "phone";
   if (time >= (chapterTimes[1] + chapterTimes[2]) / 2) return "runner";

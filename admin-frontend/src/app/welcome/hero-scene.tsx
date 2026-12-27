@@ -168,7 +168,7 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
         world.sampleFrame(now - last);
         last = now;
         controls.tick(now, delta);
-        world.prepare(controls.destination(), score.sequence.position >= introEnd, controls.current());
+        world.prepare(controls.destination(), score.sequence.position >= introEnd, controls.current(), controls.touring());
         const moving = controls.moving() || world.waving(now) || pointer !== look || focus.amount !== aim.amount
           || focus.horizontal !== aim.horizontal || focus.vertical !== aim.vertical;
         if (previous !== 3 || moving || dirty || process.env.NODE_ENV === "development") wake();

@@ -1,10 +1,13 @@
 import type { IRafDriver, ISequence } from "@theatre/core";
 import { bindReactions, type Reactions } from "./reactions";
 import type { LoadState } from "./resources";
-import { chapterTimes, duration, endTime, introEnd, nextStop, playbackRange, screenTimes, scrollPosition, snapTime } from "./timeline";
+import {
+  chapterTimes, duration, endTime, introEnd, nextStop, playbackRange, screenTimes, scrollPosition, snapTime, usesTouchNavigation,
+} from "./timeline";
 
 const tourStops = [chapterTimes[1], chapterTimes[2], ...screenTimes];
-const maxWait = 8000;
+const touchRunwayWait = 1200;
+const assetWait = 8000;
 
 export function createRunPace() {
   const stridesPerTile = 4;
@@ -38,12 +41,13 @@ function bindSwipe(
 ) {
   let start: Touch | undefined;
   let target: number | undefined;
-  const reset = () => { start = undefined; target = undefined; };
+  let verticalLocked = false;
+  const reset = () => { start = undefined; target = undefined; verticalLocked = false; };
 
   element.addEventListener("touchstart", (event) => {
     reset();
     if (event.touches.length !== 1 || (window.visualViewport?.scale ?? 1) > 1) return;
-    if (event.target instanceof Element && event.target.closest("a, [data-controls] button, [data-boost]")) return;
+    if (event.target instanceof Element && event.target.closest("[data-boost], input, textarea, select, [contenteditable]")) return;
     start = event.touches[0];
   }, { passive: true, signal });
   element.addEventListener("touchmove", (event) => {
@@ -51,16 +55,21 @@ function bindSwipe(
     if (!event.cancelable || event.touches.length !== 1) return reset();
     const touch = event.touches[0];
     const vertical = start.clientY - touch.clientY;
-    if (Math.abs(vertical) <= Math.abs(start.clientX - touch.clientX)) return reset();
-    const end = destination(Math.sign(vertical));
+    const horizontal = Math.abs(start.clientX - touch.clientX);
+    if (!verticalLocked && horizontal >= 28 && horizontal >= Math.abs(vertical)) return reset();
+    const end = destination(Math.sign(vertical) || 1);
     if (end === undefined) return reset();
     event.preventDefault();
+    if (Math.abs(vertical) >= 28) verticalLocked = true;
     target = Math.abs(vertical) >= 28 ? end : undefined;
   }, { passive: false, signal });
-  element.addEventListener("touchend", () => {
-    if (target !== undefined) goTo(target);
+  element.addEventListener("touchend", (event) => {
+    if (target !== undefined) {
+      event.preventDefault();
+      goTo(target);
+    }
     reset();
-  }, { signal });
+  }, { passive: false, signal });
   element.addEventListener("touchcancel", reset, { signal });
 }
 
@@ -74,8 +83,8 @@ export function bindPlayback(
   const { sequence, ambient, showcase } = score;
   const reactions = bindReactions(score, rafDriver, voice);
   const pace = createRunPace();
-  const ipad = /iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  type Run = { end: number; stop: number; tour: boolean; waiting?: { target: number; since: number } };
+  const touch = usesTouchNavigation();
+  type Run = { end: number; stop: number; tour: boolean; waiting?: { target: number; deadline: number } };
   let run: Run | null = null;
   let hiddenAt = document.hidden ? performance.now() : undefined;
   let inView = true;
@@ -100,9 +109,10 @@ export function bindPlayback(
   }
 
   function waitFor(current: Run, target: number) {
-    current.waiting = { target, since: performance.now() };
+    const budget = touch && target === chapterTimes[2] ? touchRunwayWait : assetWait;
+    current.waiting = { target, deadline: performance.now() + budget };
     clearTimeout(waitTimer);
-    waitTimer = setTimeout(wake, maxWait);
+    waitTimer = setTimeout(wake, budget);
   }
 
   function setPosing(enabled: boolean) {
@@ -137,7 +147,7 @@ export function bindPlayback(
     const top = scrollY + element.getBoundingClientRect().top + travel() * progress;
     if (Math.abs(scrollY - top) < .5) return;
     window.scrollTo({ top, behavior: "instant" });
-    expectedScroll = ipad ? top : scrollY;
+    expectedScroll = touch ? top : scrollY;
   }
 
   function playSegment(current: Run) {
@@ -224,20 +234,20 @@ export function bindPlayback(
       const elapsed = now - hiddenAt;
       hiddenAt = undefined;
       setIdle(inView && !frozen);
-      if (run?.waiting) run.waiting.since += elapsed;
+      if (run?.waiting) run.waiting.deadline += elapsed;
       else if (run) playSegment(run);
     }
     if (run) setIdle(!run.waiting || sequence.position < screenTimes[0] - .015);
     rafDriver.tick(now);
     if (run?.waiting) {
-      const { target, since } = run.waiting;
-      if (readiness(target) !== "loading" || now - since >= maxWait) {
+      const { target, deadline } = run.waiting;
+      if (readiness(target) !== "loading" || now >= deadline) {
         clearTimeout(waitTimer);
         run.waiting = undefined;
         playSegment(run);
       } else {
         clearTimeout(waitTimer);
-        waitTimer = setTimeout(wake, Math.max(1, maxWait - (now - since)));
+        waitTimer = setTimeout(wake, Math.max(1, deadline - now));
       }
     }
     setPosing(poses.state === "ready" && idle && !run && Math.abs(sequence.position - chapterTimes[1]) < .4 && !reactions.busy());
@@ -256,16 +266,17 @@ export function bindPlayback(
     }
   }
 
-  if (ipad) {
+  if (touch) {
     bindSwipe(element, signal, (direction) => {
       const { top } = element.getBoundingClientRect();
       if (top > 1 || top < -travel() - 1) return;
-      return nextStop(Math.max(introEnd, sequence.position), direction);
+      const position = run && !run.tour ? run.end : Math.max(introEnd, sequence.position);
+      return nextStop(position, direction) ?? (run && !run.tour ? run.end : undefined);
     }, goTo);
   }
   window.addEventListener("scroll", () => {
-    if (ipad && run && !entering()) return;
-    if (Math.abs(scrollY - expectedScroll) < (ipad ? 1.5 : .5)) return;
+    if (touch && run && !entering()) return;
+    if (Math.abs(scrollY - expectedScroll) < (touch ? 1.5 : .5)) return;
     const position = scrollTime();
     if (position === null) return;
     expectedScroll = -Infinity;
@@ -278,6 +289,7 @@ export function bindPlayback(
   for (const type of ["touchstart", "keydown", "pointerdown"]) {
     window.addEventListener(type, (event) => {
       if (entering() || (event.target instanceof Element && event.target.closest("[data-controls]"))) return;
+      if (touch && run && !run.tour && (event.type === "touchstart" || (event as PointerEvent).pointerType === "touch")) return;
       pause();
     }, { passive: true, signal });
   }
@@ -300,6 +312,7 @@ export function bindPlayback(
   if (!sequence.position) goTo(introEnd, true);
   return {
     tick, toggle, goTo, setVisible, syncScroll, pace,
+    touring: () => run?.tour === true && run.end === endTime,
     destination() {
       if (!run) return seek ?? sequence.position;
       if (run.waiting) return run.waiting.target;

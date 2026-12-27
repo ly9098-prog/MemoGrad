@@ -6,8 +6,8 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const url = process.argv[2] ?? "http://127.0.0.1:3000/welcome";
 const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 
-async function check(name, pattern, verify, initialize) {
-  const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+async function check(name, pattern, verify, initialize, options) {
+  const page = await browser.newPage({ viewport: { width: 960, height: 600 }, ...options });
   const errors = [];
   page.on("pageerror", error => {
     errors.push(error.message);
@@ -192,6 +192,99 @@ try {
     await page.waitForSelector('[data-playback][aria-label="播放动画"]');
     assert.equal(await page.locator('#features [aria-pressed="true"]').innerText(), "错题复盘");
   });
+
+  await check("touch tour prioritizes the runway and a reverse swipe settles on study", "**/run.glb", async (page, requested, release) => {
+    const poses = [];
+    page.on("request", request => {
+      if (request.url().includes("/frog-poses.bin")) poses.push(request.url());
+    });
+    await page.locator("[data-playback]").click();
+    await requested;
+    await page.waitForSelector('section[data-scene="1"]');
+    await page.waitForFunction(() => {
+      const poster = document.querySelector('img[src="/welcome/run-poster.webp"]');
+      return poster?.naturalWidth > 0 && Number(getComputedStyle(poster).opacity) > .1;
+    }, undefined, { timeout: 9000 });
+    assert.deepEqual(poses, []);
+    await page.locator("[data-playback]").click();
+    release();
+    await page.waitForSelector('section[data-scene="2"] [data-boost]:enabled');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 190, y: 420 }] });
+    for (const y of [440, 470, 500, 530]) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 190, y }] });
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForFunction(() => {
+      const stage = document.querySelector('[data-scene="1"]');
+      if (!stage || stage.querySelector("[data-playback]").ariaLabel !== "播放动画") return false;
+      const travel = stage.offsetHeight - stage.querySelector("canvas").clientHeight;
+      return Math.abs(-stage.getBoundingClientRect().top - travel * 4 / 18) < 2;
+    }, undefined, { timeout: 6000 });
+    assert.equal(poses.length, 1);
+  }, undefined, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  await check("touch swipes tolerate jitter, controls and rapid repeated gestures", "**/frog-desk.glb*", async (page, requested, release) => {
+    await requested;
+    release();
+    await page.waitForSelector('section[data-ready="true"]');
+    const cdp = await page.context().newCDPSession(page);
+    const swipe = async points => {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [points[0]] });
+      for (const point of points.slice(1)) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point] });
+        await delay(32);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    const settled = async position => {
+      await page.waitForFunction(expected => {
+        const stage = document.querySelector("[data-scene]");
+        const travel = stage.offsetHeight - stage.querySelector("canvas").clientHeight;
+        const current = 2 - 18 * stage.getBoundingClientRect().top / travel;
+        return Math.abs(current - expected) < .015
+          && document.querySelector("[data-playback]").ariaLabel === "播放动画"
+          && stage.style.getPropertyValue("--caption") === "1";
+      }, position, { timeout: 10000 });
+    };
+    const home = async () => {
+      await page.getByRole("button", { name: "考研 408", exact: true }).tap();
+      await settled(2);
+    };
+    await settled(2);
+    await swipe([{ x: 190, y: 475 }, { x: 208, y: 466 }, { x: 208, y: 420 }, { x: 208, y: 365 }, { x: 208, y: 315 }]);
+    await settled(6);
+    for (const selector of ['section a', '[data-playback]']) {
+      await home();
+      const bounds = await page.locator(selector).first().boundingBox();
+      assert.ok(bounds);
+      const x = bounds.x + bounds.width / 2;
+      const y = bounds.y + bounds.height / 2;
+      await swipe([0, 35, 80, 125, 160].map(distance => ({ x, y: y - distance })));
+      await settled(6);
+      assert.equal(page.url(), url);
+    }
+    await home();
+    const upward = [475, 435, 395, 355, 315].map(y => ({ x: 200, y }));
+    await swipe(upward);
+    await swipe(upward);
+    await settled(10);
+    const downward = [315, 355, 395, 435, 475].map(y => ({ x: 200, y }));
+    await swipe(downward);
+    await swipe(downward);
+    await settled(2);
+    await page.getByRole("button", { name: "错题复盘", exact: true }).tap();
+    await settled(10);
+    await page.waitForSelector("[data-boost]:enabled");
+    const boost = await page.locator("[data-boost]").boundingBox();
+    assert.ok(boost);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart", touchPoints: [{ x: boost.x + boost.width / 2, y: boost.y + boost.height / 2 }],
+    });
+    await page.waitForFunction(() => Number(document.querySelector("[data-boost]").style.getPropertyValue("--boost")) > .3);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await settled(10);
+  }, undefined, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   await check("manual navigation bypasses missing assets and permits retry", "**/run.glb", async (page, requested, release) => {
     const preview = "**/desk.webp*";
