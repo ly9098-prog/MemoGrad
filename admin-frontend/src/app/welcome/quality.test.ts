@@ -1,11 +1,18 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { AnimationMixer, Mesh, MeshStandardMaterial, ShaderLib, SkinnedMesh, type WebGLRenderer } from "three";
+import { getProject, types } from "@theatre/core";
+import {
+  AnimationMixer, MathUtils, Mesh, MeshStandardMaterial, PerspectiveCamera, ShaderLib, SkinnedMesh,
+  Vector3, type WebGLRenderer,
+} from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { describe, expect, it } from "vitest";
 import { optimizeFrogSkin } from "./clay";
+import { createDeskWipe } from "./optics";
+import { bindScore } from "./score";
 import { deskFrogUrl, previewSize, previewUrl, screens } from "./timeline";
+import state from "./welcome.theatre.json";
 
 const bytes = readFileSync(new URL("../../../public/welcome/study.glb", import.meta.url));
 const model = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(bytes).buffer, "");
@@ -202,6 +209,60 @@ describe("welcome model", () => {
     }
     expect(triangles).toBeLessThan(105_000);
   });
+
+  it.each([[1490, 605], [2350, 520], [820, 840], [1024, 768], [390, 844], [320, 1100]])(
+    "follows the Theatre desk edge in both directions without moving the camera at %i×%i", async (width, height) => {
+      const project = getProject(`Desk wipe ${width}x${height}`, { state });
+      await project.ready;
+      const score = bindScore(project, types);
+      const wipe = createDeskWipe();
+      const samples = Array.from({ length: 201 }, (_, index) => 6 + index * .02);
+      const forward = new Map<number, number[]>();
+      for (const time of [...samples, ...samples.toReversed()]) {
+        score.sequence.position = time;
+        const { camera: pose } = score.read();
+        const { floor, focus, pan, bank } = pose;
+        const aspect = width / height;
+        const portrait = width <= 740 || aspect <= .94;
+        const study = portrait ? 0 : 1 - floor;
+        const roomScale = portrait ? Math.max(1.91, .9 / aspect) : Math.max(1.055, (1.36 + .64 * study) / aspect);
+        const range = (9.75 + floor * .63 - focus) * roomScale;
+        const target = 3.35 - floor * 7.21;
+        const offset = portrait ? -.017 : .198;
+        const rise = portrait ? .157 : -.026;
+        const camera = new PerspectiveCamera(38, 1, .05, 100);
+        camera.position.set(Math.sin(pan) * range, target + .07 * range, Math.cos(pan) * range - 5.2);
+        camera.lookAt(.1 + floor * .24, target, -5.2);
+        camera.rotateZ(bank);
+        camera.setViewOffset(width, height, -(offset * .992 - .017 * study) * width,
+          -rise * (portrait ? 1.2 : .24) * height, width, height);
+        camera.updateMatrixWorld();
+        const originalPosition = camera.position.clone();
+        const originalRotation = camera.quaternion.clone();
+        const originalProjection = camera.projectionMatrix.clone();
+        const frogBefore = new Vector3(.04, 3.94, -4.91).project(camera);
+        const visibleHeight = Math.round(height * MathUtils.smoothstep(floor, .14, .97));
+        const visible = wipe.update(camera, floor, visibleHeight, height);
+        expect(visible).toBe(floor > 0 && visibleHeight < height);
+        const uniforms = wipe.plane.material.uniforms;
+        if (floor === 0) expect(uniforms.amount.value).toBe(0);
+        if (floor >= .01) expect(uniforms.amount.value).toBe(1);
+        for (const horizontal of [-12, 0, 12]) {
+          const edge = new Vector3(horizontal, -.23, -.25).project(camera);
+          const boundary = MathUtils.lerp(uniforms.edge.value.x, uniforms.edge.value.y, (1 + edge.x) / 2);
+          expect(boundary).toBeCloseTo((1 + edge.y) / 2, 8);
+        }
+        expect(camera.position).toEqual(originalPosition);
+        expect(camera.quaternion.toArray()).toEqual(originalRotation.toArray());
+        expect(camera.projectionMatrix).toEqual(originalProjection);
+        camera.updateMatrixWorld();
+        expect(new Vector3(.04, 3.94, -4.91).project(camera)).toEqual(frogBefore);
+        const result = [...uniforms.edge.value.toArray(), uniforms.amount.value, uniforms.reveal.value];
+        if (forward.has(time)) expect(result).toEqual(forward.get(time));
+        else forward.set(time, result);
+      }
+      wipe.dispose();
+    });
 
   it("keeps every keycap on one wave coordinate and the screen mask in front of its rim", async () => {
     const { scene } = await model;

@@ -8,7 +8,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
 import { optimizeFrogSkin } from "./clay";
 import { handWeights, laughPose, stanceWeights, type PointerFocus } from "./frog";
-import { createDissolve, createKeycaps, createLens, createReflection } from "./optics";
+import { createDeskWipe, createDissolve, createKeycaps, createLens, createReflection } from "./optics";
 import { createPhone, phoneFrame } from "./phone";
 import { createPreparation, drawClipped } from "./preparation";
 import { clay, studio } from "./quality.json";
@@ -63,6 +63,9 @@ export async function createWorld(
   }
   const foreground = new Scene();
   const dissolve = createDissolve();
+  const deskWipe = createDeskWipe();
+  void preparation.enqueue(() => renderer.compileAsync(deskWipe.plane, deskWipe.camera), 30, "runner")
+    .catch(error => console.warn("Desk transition preparation failed", error));
   const lens = createLens();
   const reflection = new Mesh(new PlaneGeometry(6, 4.45), createReflection(studio.glass, 6 / 4.45, lens));
   const deskCamera = new PerspectiveCamera();
@@ -530,6 +533,7 @@ export async function createWorld(
     camera.rotateZ(bank);
     camera.setViewOffset(width, height, -(screen.x * .5 + shift * offset * .992 - .017 * study) * width,
       (screen.y * .5 - shift * rise * (portrait ? 1.2 : .24)) * height, width, height);
+    const runnerHeight = Math.round(height * MathUtils.smoothstep(floor, .14, .97));
     camera.updateMatrixWorld();
     if (eyes.visible && scenery.room > 0 && floor < .97) {
       const pitch = .31 * pout.droop + thinking * (.028 - .024 * idle.glimmer);
@@ -537,7 +541,8 @@ export async function createWorld(
       leftPupil.rotation.set(pitch, yaw, 0, "YXZ");
       rightPupil.rotation.set(pitch, yaw + (1 - dive) * .93 * (1 - pout.closeup), 0, "YXZ");
     }
-    if (scenery.room > 0 && floor < .97) roomCache.render(settled, start);
+    const runner = runnerAsset?.state === "ready" ? track : undefined;
+    if (scenery.room > 0 && runnerHeight < height) roomCache.render(settled, start);
     if (!through) {
       reflection.material.uniforms.offset.value = scenery.glare + idle.drift * .032;
       const strength = amount * Math.max(0, 1 - dive * 5) * (1 - pout.closeup);
@@ -551,13 +556,15 @@ export async function createWorld(
     } else if (floor < .01) {
       projectArea(camera, landing.set(.04, 3.94, -4.91), 2.93, 3.95);
     }
+    if (through && scenery.room > 0 && deskWipe.update(camera, floor, runnerHeight, height)) {
+      renderer.render(deskWipe.plane, deskWipe.camera);
+    }
     if (floor <= .01) {
       if (hideCopyArea) renderer.setScissorTest(false);
       return;
     }
     const cardOffset = portrait ? Math.min(.35, .168 / aspect) : .195;
-    const runner = runnerAsset?.state === "ready" ? track : undefined;
-    if (floor > .14 && scenery.room > 0) runner?.render(frame, width, height, portrait, cardOffset);
+    if (runnerHeight > 0 && scenery.room > 0) runner?.render(frame, width, height, portrait, cardOffset, runnerHeight);
     if (scenery.room > 0 && scenery.room < 1) {
       dissolve.plane.material.uniforms.progress.value = 1 - scenery.room;
       renderer.render(dissolve.plane, dissolve.camera);
@@ -614,6 +621,7 @@ export async function createWorld(
     reflection.geometry.dispose();
     reflection.material.dispose();
     dissolve.dispose();
+    deskWipe.dispose();
     track?.dispose();
     phone?.dispose();
     renderer.dispose();

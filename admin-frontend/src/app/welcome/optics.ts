@@ -1,13 +1,57 @@
 import {
-  CustomBlending, FramebufferTexture, LinearFilter, Mesh, MeshBasicMaterial, OneMinusSrcAlphaFactor, OrthographicCamera,
-  PlaneGeometry, ShaderMaterial, Vector2, Vector3, type WebGLRenderer, ZeroFactor,
+  Color, CustomBlending, FramebufferTexture, LinearFilter, MathUtils, Mesh, MeshBasicMaterial, OneMinusSrcAlphaFactor, OrthographicCamera,
+  type PerspectiveCamera, PlaneGeometry, ShaderMaterial, Vector2, Vector3, type WebGLRenderer, ZeroFactor,
 } from "three";
+import { runSky } from "./quality.json";
 
 const surfaceVertex = `varying vec2 surface;
   void main() {
     surface = uv;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }`;
+
+export function createDeskWipe() {
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 2);
+  const left = new Vector3();
+  const right = new Vector3();
+  const plane = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
+    uniforms: {
+      edge: { value: new Vector2() },
+      reveal: { value: 0 },
+      amount: { value: 0 },
+      sky: { value: new Color(runSky) },
+    },
+    vertexShader: surfaceVertex,
+    fragmentShader: `varying vec2 surface;
+      uniform vec2 edge;
+      uniform float reveal;
+      uniform float amount;
+      uniform vec3 sky;
+      void main() {
+        float boundary = max(reveal, mix(edge.x, edge.y, surface.x));
+        float coverage = 1.0 - smoothstep(boundary - fwidth(surface.y), boundary, surface.y);
+        gl_FragColor = vec4(sky, amount * coverage);
+        #include <colorspace_fragment>
+      }`,
+    depthWrite: false, depthTest: false, transparent: true,
+  }));
+  plane.position.z = -1;
+  return {
+    camera, plane,
+    update(view: PerspectiveCamera, floor: number, visibleHeight: number, height: number) {
+      const uniforms = plane.material.uniforms;
+      uniforms.amount.value = MathUtils.smoothstep(floor, 0, .01);
+      uniforms.reveal.value = visibleHeight / height;
+      left.set(-1, -.23, -.25).project(view);
+      right.set(1, -.23, -.25).project(view);
+      const slope = (right.y - left.y) / (right.x - left.x);
+      const intercept = left.y - left.x * slope;
+      uniforms.edge.value.set((1 + intercept - slope) / 2, (1 + intercept + slope) / 2);
+      return floor > 0 && visibleHeight < height;
+    },
+    dispose() { plane.geometry.dispose(); plane.material.dispose(); },
+  };
+}
 
 export function createKeycaps(scale: number, material: MeshBasicMaterial) {
   const wave = new Vector3(0, 0, 10);

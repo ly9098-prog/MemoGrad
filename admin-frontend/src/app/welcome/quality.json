@@ -23,6 +23,7 @@
     "wrap": 0.42,
     "contact": 0.26
   },
+  "runSky": "#ffbc88",
   "studio": {
     "key": { "position": [-4, 6, 4], "color": "#fff0d9", "intensity": 2.45 },
     "sky": "#fffff5",

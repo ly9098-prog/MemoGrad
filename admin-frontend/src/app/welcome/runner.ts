@@ -6,7 +6,7 @@ import {
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { optimizeFrogSkin } from "./clay";
 import { prepareRunway, type Preparation } from "./preparation";
-import { clay } from "./quality.json";
+import { clay, runSky } from "./quality.json";
 import type { Frame } from "./score";
 
 function paint(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
@@ -21,7 +21,7 @@ function paint(width: number, height: number, draw: (ctx: CanvasRenderingContext
 
 function landscape(ctx: CanvasRenderingContext2D) {
   const sky = ctx.createLinearGradient(0, 0, 0, 700);
-  sky.addColorStop(0, "#ffbc88");
+  sky.addColorStop(0, runSky);
   sky.addColorStop(.52, "#ffe2ac");
   sky.addColorStop(1, "#fff3ce");
   ctx.fillStyle = sky;
@@ -282,7 +282,7 @@ export function createRunner(renderer: WebGLRenderer, key: DirectionalLight, fil
     }
   }
 
-  function render(frame: Frame, width: number, height: number, portrait: boolean, cardOffset: number) {
+  function render(frame: Frame, width: number, height: number, portrait: boolean, cardOffset: number, visibleHeight: number) {
     if (!rig) return;
     const { stride, bank } = frame.run;
     const { follow, squash, lag, slide } = frame.tumble;
@@ -326,8 +326,7 @@ export function createRunner(renderer: WebGLRenderer, key: DirectionalLight, fil
       spot.material.opacity = .86 * (bracing || running) * (1 - MathUtils.smoothstep(spot.position.y, .02, .35));
       spot.position.y = .012;
     }
-    const reveal = MathUtils.smoothstep(frame.camera.floor, .14, .97);
-    renderer.setViewport(0, Math.round(height * (reveal - 1)), width, height);
+    renderer.setViewport(0, visibleHeight - height, width, height);
     renderer.clearDepth();
     renderer.render(scene, camera);
     renderer.setViewport(0, 0, width, height);
