@@ -95,16 +95,49 @@ jobs:
           pip install PyYAML pytest-subtests jsonschema
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends fonts-wqy-zenhei fonts-noto-cjk
-      - name: Run tests
+      - name: Run backend regression tests
         env:
           APP_ENV: test
           DEPLOYMENT_PROFILE: local_import
-          DATABASE_URL: sqlite+aiosqlite:///./test.db
-          APP_SECRET: test-secret
+          DATABASE_URL: "sqlite+aiosqlite:///:memory:"
           REDIS_URL: ""
           SENTRY_DSN: ""
           STAGING_STORAGE_DIR: ${{ runner.temp }}/deploy-staging
-        run: python -m pytest tests/ --ignore=tests/ocr_eval --ignore=tests/benchmarks --ignore=tests/manual -v --tb=short -rxf
+        run: |
+          python -m compileall -q app
+          python - <<'PY'
+          import os
+          import subprocess
+          from pathlib import Path
+          import yaml
+
+          workflow = yaml.safe_load(
+              Path("../.github/workflows/ci.yml").read_text(encoding="utf-8")
+          )
+          steps = {
+              step.get("name"): step
+              for step in workflow["jobs"]["lint-and-audit"]["steps"]
+          }
+          names = [
+              "Static architecture & non-GPU regression tests",
+              "Mocked readiness boundary regression",
+              "Cloud OCR profile boundary regression",
+          ]
+          for name in names:
+              step = steps.get(name)
+              if not step or not step.get("run"):
+                  raise SystemExit(f"Missing CI backend regression step: {name}")
+              env = {
+                  **os.environ,
+                  **{key: str(value) for key, value in step.get("env", {}).items()},
+              }
+              runner_temp_expression = "$" + "{{ runner.temp }}"
+              for key, value in env.items():
+                  env[key] = value.replace(
+                      runner_temp_expression, os.environ["RUNNER_TEMP"]
+                  )
+              subprocess.run(["bash", "-e", "-c", step["run"]], env=env, check=True)
+          PY
       - name: Check out release tooling from this workflow revision
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

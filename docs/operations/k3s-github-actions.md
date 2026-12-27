@@ -32,7 +32,7 @@ Environment、Secrets、Variables 应在首次发布前核实。安全加固后�
 
 1. 将经过审查的代码及工作流合并到 main，在 main 历史中的目标提交创建语义化版本 tag，例如 `v3.6.7`。
 2. Actions → Deploy → Run workflow，选择 main、填写 tag，必要时填写两个构建 origin。
-3. 流程预检配置，固定 tag 的完整 commit SHA，确认它属于 origin/main 历史；对该 SHA 运行既有后端测试。本次工作流版本的 K3s 工具另行运行测试及严格 Kubernetes schema 验证。
+3. 流程预检配置，固定 tag 的完整 commit SHA，确认它属于 origin/main 历史；对该 SHA 复用 CI 的后端静态架构、就绪边界和云 OCR 画像回归套件。本次工作流版本的 K3s 工具另行运行测试及严格 Kubernetes schema 验证。
 4. 复用 Publish Container Images，checkout 固定 SHA 构建两个 linux/amd64 镜像；tag 在测试后移动则拒绝继续。后端三个角色共用一个镜像，Web/Admin 共用另一个，origin 在构建时写入。
 5. 收集构建实际 digest 并核对 revision。在 GitHub runner 用 skopeo 导出 OCI 包，保留 digest、镜像索引与附属证明，计算归档 SHA-256。
 6. 严格验证 SSH 主机，经网关上传 request 和两个 OCI 包三个数据文件。网关限定文件名、类型、大小、磁盘余量及新建目录，收到完整包才允许启动发布。目录为 0700，文件为 0600，发布程序由服务器独立维护。

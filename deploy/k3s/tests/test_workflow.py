@@ -77,16 +77,22 @@ def test_manual_only_main_and_tested_revision_dependency_chain():
     assert call["with"]["source_revision"] == "${{ needs.resolve.outputs.revision }}"
     assert call["with"]["require_origins"] == "true"
     assert jobs["deploy"]["environment"] == "production"
-    assert "--ignore=tests/ocr_eval" in step(DEPLOY, "test", "Run tests")["run"]
-    assert step(DEPLOY, "test", "Run tests")["env"] == {
+    run_tests = step(DEPLOY, "test", "Run backend regression tests")
+    assert run_tests["env"] == {
         "APP_ENV": "test",
         "DEPLOYMENT_PROFILE": "local_import",
-        "DATABASE_URL": "sqlite+aiosqlite:///./test.db",
-        "APP_SECRET": "test-secret",
+        "DATABASE_URL": "sqlite+aiosqlite:///:memory:",
         "REDIS_URL": "",
         "SENTRY_DSN": "",
         "STAGING_STORAGE_DIR": "${{ runner.temp }}/deploy-staging",
     }
+    for name in (
+        "Static architecture & non-GPU regression tests",
+        "Mocked readiness boundary regression",
+        "Cloud OCR profile boundary regression",
+    ):
+        assert name in run_tests["run"]
+    assert "../.github/workflows/ci.yml" in run_tests["run"]
     assert "deploy/k3s/tests" in step(DEPLOY, "test", "Test K3s tools")["run"]
     assert jobs["deploy"]["steps"][0]["with"]["ref"] == "${{ github.sha }}"
     assert DEPLOY["permissions"] == PUBLISH["permissions"] == {}
