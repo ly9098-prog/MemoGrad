@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 860" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="meadow" x2="0" y2="1">
+      <stop stop-color="#73b39a"/>
+      <stop offset="1" stop-color="#d3dfbc"/>
+    </linearGradient>
+    <linearGradient id="river" x2="0" y2="1">
+      <stop stop-color="#fff5d9"/>
+      <stop offset="1" stop-color="#b9dac4"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#meadow)" opacity=".85" d="M0 676C218 761 393 772 595 657S1126 624 1400 475V860H0Z"/>
+  <path fill="#3e9482" opacity=".58" d="M0 692C119 736 182 722 317 735S517 729 724 736Q436 731 397 761C324 818 586 789 647 860H0Z"/>
+  <path fill="url(#river)" d="M702 735C486 742 360 776 586 787S837 828 692 860H438C701 824 658 815 489 799S393 739 702 735Z"/>
+  <path fill="#206c5e" d="M0 717Q128 755 268 771T527 860H0Z"/>
+  <path fill="#0c4940" d="M0 749Q152 757 311 809L457 860H0Z"/>
+  <path fill="#398978" opacity=".68" d="M674 812Q770 834 946 801T1400 721V860H675Q799 828 674 812Z"/>
+  <path fill="#165e55" d="M903 860Q1034 820 1210 806T1400 763V860Z"/>
+</svg>

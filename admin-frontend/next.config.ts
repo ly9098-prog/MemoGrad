@@ -2,6 +2,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  async headers() {
+    return [{
+      source: "/models/frog-poses.bin",
+      headers: [{ key: "Content-Encoding", value: "gzip" }],
+    }];
+  },
 };
 
 if (process.env.NODE_ENV === "production") {
@@ -9,6 +15,11 @@ if (process.env.NODE_ENV === "production") {
     NEXT_PUBLIC_ADMIN_API_BASE_URL: "/api/admin/v1",
     NEXT_PUBLIC_USER_API_BASE_URL: "/api/v1",
     NEXT_PUBLIC_API_BASE: "",
+  };
+  nextConfig.turbopack = {
+    resolveAlias: {
+      "@theatre/studio": "./src/components/motion/theatre-studio-noop.ts",
+    },
   };
 }
 
