@@ -176,8 +176,9 @@ k3s kubectl top pods -n memograd
 
 ## 8. 切换后的运维
 
-- 用 deploy/k3s/backup.sh memograd <backup-dir> 备份 PostgreSQL 与 Redis；脚本检查备份格式，不执行恢复，也不删除历史文件。两份备份是独立时间点，不是跨系统原子快照。配置磁盘告警、保留策略与异机复制，并定期做恢复演练。
-- 已安装 `memograd-backup.timer`，每日宿主机本地时间 03:30 后随机延迟最多五分钟运行。service 先执行数据库/Redis 备份，再执行 `snapshot_host.py` 在线备份 K3s SQLite、server token、Secret 加密配置、业务配置、证书与六个文件卷。快照生成 SHA-256 manifest；各类完整备份保留 14 天且至少三份，不处理含额外文件、符号链接或没有 COMPLETE 的目录。
+- `deploy/k3s/backup.sh memograd <backup-dir>` 生成 PostgreSQL 业务库、`postgres-globals.sql` 全局角色与 Redis 原生备份并校验格式；脚本不恢复、不加密、不清理历史文件。数据库与 Redis 是独立时间点，不是跨系统原子快照。仍需配置磁盘告警并定期做恢复演练。
+- 已安装 `memograd-backup.timer`，每日宿主机本地时间 03:30 后随机延迟最多五分钟运行。service 依次执行数据库/Redis 备份、`snapshot_host.py` 主机快照和 `seal_backup.py --remove-plaintext` 加密。主机快照覆盖 K3s SQLite、server token、Secret 加密配置、业务配置、证书与六个文件卷，并生成 SHA-256 manifest；原生集和 `sealed-*` 加密集均清理超过 14 天的旧备份且至少保留最近三份完整集，不处理含额外文件、符号链接或没有 COMPLETE 的目录。
+- `sync_backups.py` 与 `memograd-backup-offsite.service/timer` 已提供，目标由 `/etc/memograd-backup/offsite.json` 配置并需先手动验证 service；生产尚未配置目标，因此当前不能视为已启用自动异机灾备。
 - SQLite 目标使用 DELETE journal 并显式关闭源/目标连接后才生成 manifest；不能依靠 sqlite3 连接的上下文管理器来关闭句柄，也不能将稍后会消失的 WAL/SHM 文件写入完整备份清单。源 K3s 仍使用其原有 WAL，不修改源 journal 模式。
 - 文件卷需要独立备份；要求与业务库严格一致时，在维护停写状态备份。K3s SQLite 数据目录与 server token、Secret 加密配置也必须按官方方案保护，不由业务数据库脚本代替。
 - 替换旧 Docker 专用备份 timer/cron、健康检查与证书续期后的 reload 动作。Nginx 模板/证书更新后受控重建或 reload 新 Pod；ConfigMap 与 Secret 更新不能代替完整发布。
@@ -255,7 +256,7 @@ GitHub 直连下载发生超时和限流，本次转为从同一官方 release �
 
 本次未使用真实用户账号执行登录、刷题提交、微信 OAuth、付费 OCR 或完整导出任务，不能把基础设施和连通性检查当作这些业务全流程验收。未进行宿主机重启或主机故障演练；单节点仍不提供主机故障容错。
 
-本机每日自动备份与长期异机同步是两件事。本次已将停写数据库备份与迁移前文件备份复制到操作者本机并核对摘要；后续定期异机同步需要连接选定的可靠存储位置，当前 timer 仅负责服务器本地备份。
+本机每日自动备份与长期异机同步是两件事。本次已将停写数据库备份与迁移前文件备份复制到操作者本机并核对摘要；后续定期异机同步仍需连接选定的可靠存储位置并启用对应 timer。当前 `memograd-backup.timer` 负责本机备份、快照与 age 加密，自动异机同步目标尚待配置。
 
 最终通过的主机备份生成于 UTC 10:59:44（UTC+8 18:59:44）。该快照的八个数据/配置文件共约 73.7 MB，随后完整复制到操作者本机，全部 SHA-256 匹配，state.db 可独立打开并通过 quick_check，journal 为 DELETE，含 1,477 条当时的 Kine 记录。两端均无 state.db WAL/SHM 依赖。首轮有缺陷的主机快照不计入通过结果。
 

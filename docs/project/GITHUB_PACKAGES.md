@@ -10,8 +10,8 @@
 | `ghcr.io/ly9098-prog/postgraduate-exam-ai-backend` | `backend/docker/Dockerfile` | FastAPI Web、worker、scheduler 共用运行时 |
 | `ghcr.io/ly9098-prog/postgraduate-exam-ai-admin` | `admin-frontend/Dockerfile` | Next.js 管理后台 |
 
-后端三个进程使用同一镜像，通过 Docker Compose 的 `command` 和环境变量区分角色，
-不分别发布 worker 或 scheduler 镜像。GHCR 镜像仅包含应用代码和运行依赖，不包含
+后端三个进程使用同一镜像，由 K3s Deployment（旧 Compose 回退使用 `command`）和
+环境变量区分角色，不分别发布 worker 或 scheduler 镜像。GHCR 镜像仅包含应用代码和运行依赖，不包含
 `.env`、生产凭据、数据库、上传文件、导出文件或备份。
 
 ## 触发方式
@@ -52,9 +52,10 @@ docker pull ghcr.io/ly9098-prog/postgraduate-exam-ai-backend:v3.6.6
 docker pull ghcr.io/ly9098-prog/postgraduate-exam-ai-admin:v3.6.6
 ```
 
-私有 Package 需要先使用具备 `read:packages` 权限的凭据登录 GHCR。生产部署当前仍由
-`deploy/docker-compose.prod.yml` 在服务器本地构建镜像；切换为拉取 GHCR 镜像属于
-单独的部署变更，必须经过回滚和服务器凭据方案评审后再实施。
+私有 Package 需要先使用具备 `read:packages` 权限的凭据登录 GHCR。当前生产不在服务器本地构建，也不向服务器下发
+registry 凭据或 kubeconfig：GitHub `Deploy` 工作流在 Runner 中用单次 `GITHUB_TOKEN` 获取固定 digest 的镜像，
+导出 OCI 包后经受限 SSH 网关上传，再由 K3s/containerd 导入并按 digest 固定运行。正常配置与触发方式见
+[GitHub Actions 发布单节点 K3s](../operations/k3s-github-actions.md)；旧 Compose 回退仍保留在本机构建镜像的历史资料中。
 
 ## 权限与安全
 

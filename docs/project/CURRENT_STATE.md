@@ -5,7 +5,7 @@
 > **未执行**：后端 pytest、管理端 typecheck/lint/test/build、小程序开发者工具/真机、生产数据库查询、生产发布操作。
 > 因此本文中的“已实现”指源码可见；“已验证”仅指本轮静态核验。真实环境状态需另行验收。
 
-> 2026-12-28 增补核验：Alembic 链现有 157 个迁移文件，head 为 `v38_notification_channels`；生产已于 2026-12-27 迁至单节点 K3s，见[迁移运行手册](../operations/k3s-single-node-migration.md)。除增补项外，下文仍为 2026-12-12 静态快照。
+> 2026-12-28 增补核验：Alembic 链现有 157 个迁移文件，head 为 `v38_notification_channels`；生产已于 2026-12-27 迁至单节点 K3s，相关部署描述已按当前入口更正，其余实现统计仍为 2026-12-12 静态快照，迁移与运行边界见[迁移运行手册](../operations/k3s-single-node-migration.md)。
 
 ## 1. 产品与服务面
 
@@ -14,8 +14,8 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 - `backend/`：Python 3.11+、FastAPI、SQLAlchemy 2.0 Async、Alembic；App API、Admin API、异步任务、OCR/AI/导入、导出、复习与统计。
 - `admin-frontend/`：Next.js 16.4.6、React 19.3.1、TypeScript 5、Tailwind CSS 4；同时承载用户 Web 与管理后台。
 - `miniprogram/`：原生微信小程序；主包 2 页 + 12 个分包、26 个注册页面。
-- `deploy/`：Docker Compose、Nginx、部署/备份/健康检查脚本。
-- 运行角色：HTTP `web`、异步 `worker`、定时 `scheduler`、独立 OCR daemon；生产 Compose 还包含 Admin/Web、Nginx、PostgreSQL、Redis 和备份服务。
+- `deploy/`：单节点 K3s 工具、受限发布网关、Nginx、旧 Compose 回退资料及备份/健康检查脚本。
+- 运行角色：HTTP `web`、异步 `worker`、定时 `scheduler`、独立 OCR daemon；当前 K3s 还运行 Admin/Web、Nginx、PostgreSQL 和 Redis，数据库/文件备份由宿主机 systemd timer 执行。
 
 ## 2. 技术版本（源码/锁文件）
 
@@ -112,14 +112,15 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 
 ## 8. 部署与运行默认值
 
-- 生产入口：`deploy/docker-compose.prod.yml` + `deploy/scripts/deploy.sh`；生产必须 `APP_ENV=production` 且 `DEPLOYMENT_PROFILE=cloud_api`。
+- 生产入口：单节点 K3s（单 server / SQLite）；GitHub Actions 经受限网关发布固定 digest 镜像，由服务器侧 `release.py` 导入并更新，见[迁移运行手册](../operations/k3s-single-node-migration.md)和 [GitHub Actions 发布](../operations/k3s-github-actions.md)。旧 `deploy/scripts/deploy.sh` 受 `deploy/k3s/.generated/ACTIVE` 标记拦截，仅保留作回退资料。
+- 生产配置必须满足 `APP_ENV=production` 且 `DEPLOYMENT_PROFILE=cloud_api`。
 - 角色：`web`（HTTP）、`worker`（pipeline/reaper/AI prewarm）、`scheduler`（清理/导出/outbox/推荐指标/健康监控）、`ocr_worker.daemon`（远程 OCR 轮询与 PaddleOCR 子进程）。
 - 本地默认 `APP_ENV` 是 `production`，`DATABASE_URL` 默认 SQLite；这只适用于本地兼容，不代表生产配置。
 - 常用能力默认：`OCR_ENABLED=False`、`VECTOR_ENABLED=False`、`VECTOR_MODE=off`、`WECHAT_WEB_ENABLED=False`、`AUTH_EMAIL_ENABLED=False`、`USER_MINI_BINDING_ENABLED=False`、`ADMIN_MINI_BINDING_ENABLED=False`。
 - 导出/自适应：`EXPORT_DOCX_ENABLED=True`、`EXPORT_WEBSOCKET_ENABLED=True`；自适应学习相关标志默认开启。
 - 质量/安全：`UNIFIED_SAFETY_MODE=shadow`、`DOMAIN_QUALITY_GATE_MODE=off`、`QUALITY_GATE_ENFORCE_ENABLED=False`、`STRUCTURE_FREEZE_MODE=legacy`；生产是否覆盖需查环境，不能从代码默认值推断。
 
-证据：`backend/app/core/config.py`、`deployment_profile.py`、`production_config_validator.py`、`deploy/docker-compose.prod.yml`、`deploy/scripts/deploy.sh`。
+证据：`backend/app/core/config.py`、`deployment_profile.py`、`production_config_validator.py`、`.github/workflows/deploy.yml`、`deploy/k3s/render.py`、`deploy/k3s/release.py`。
 
 ## 9. 本轮已修正的文档漂移
 

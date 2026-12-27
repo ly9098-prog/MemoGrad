@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-28T01:50:13+08:00",
-  "count": 359,
+  "generated_at": "2026-12-28T03:36:27+08:00",
+  "count": 360,
   "documents": [
     {
       "path": "AI_DATA_AUDIT.md",
@@ -1916,6 +1916,36 @@
       ]
     },
     {
+      "path": "architecture/K3S_K8S_DEPLOYMENT_ASSESSMENT_2026-12-27.md",
+      "title": "K3s / Kubernetes 部署架构评估",
+      "area": "architecture",
+      "lifecycle": "historical",
+      "authority": "supporting",
+      "summary": "状态：已被 2026-12-27 的实际迁移取代（historical）。 本文是迁移前的可行性、成本与必要性评估，原文结论为继续使用 Docker Compose。单节点 K3s 迁移已于评估当天完成，当前生产事实以单节点 K3s 迁移运行手册、部署与运维入口和 GitHub Actions 发布说明为准。下文保留当时的测量、约束与建议作为决策证据，不得据此建议继续停留在 Compose 或重复执行迁移",
+      "tags": [
+        "deploy",
+        "k3s",
+        "kubernetes"
+      ],
+      "headings": [
+        "结论",
+        "依据与适用范围",
+        "服务器资源实测",
+        "当前架构与可复用基础",
+        "官方要求与可行性",
+        "必要性判断",
+        "建议执行顺序",
+        "第一阶段：保留 Compose，先解决已证实的资源与交付问题",
+        "第二阶段：在隔离环境验证 K3s",
+        "第三阶段：在需求和收益得到验证后建设高可用",
+        "现行规范与未决事项"
+      ],
+      "topics": [
+        "architecture",
+        "deployment-data"
+      ]
+    },
+    {
       "path": "architecture/KNOWLEDGE_DIAGNOSIS_COMPATIBILITY.md",
       "title": "小程序章节知识诊断请求链路兼容边界",
       "area": "architecture",
@@ -2769,7 +2799,7 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "基于代码与运行时索引（Codebase Memory）整理，不含未来设计。全篇核对：2026-09-02；2026-10-19/20 补充分批职责拆分说明；2026-10-23 修正模块清单文件名、services 文件数、gradebatch 端点与时区表述，不代表全篇重新验收",
+      "summary": "基于代码与运行时索引（Codebase Memory）整理，不含未来设计。全篇核对：2026-09-02；2026-10-19/20 补充分批职责拆分说明；2026-10-23 修正模块清单文件名、services 文件数、gradebatch 端点与时区表述；2026-12-27 生产运行已迁移到单节点 K3s，下表已更新运行方式，不代表全篇重新验收",
       "tags": [],
       "headings": [
         "总体架构",
@@ -4831,7 +4861,7 @@
       "area": "backend",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "适用范围：当前生产机，部署目录 <deploy-root。旧服务器已停用，不要再按历史 IP 或旧部署目录操作。服务器身份见 docs/project/DEPLOYPLAN.md",
+      "summary": "原适用范围：旧 Compose 生产机，部署目录 <deploy-root。旧服务器已停用，不要再按历史 IP 或旧部署目录操作。服务器身份见 docs/project/DEPLOYPLAN.md",
       "tags": [],
       "headings": [
         "发布检查清单",
@@ -4940,7 +4970,7 @@
       "area": "backend",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "2240AI 存储架构设计说明。本文已按当前 backend/app/services/storagebackend.py 与生产 Compose 配置同步（2026-09-02）。 2026-12-12 身份存储更正：普通用户身份由 userauthidentities 承载，可选账号密码凭据在 userpasswords；users.openid 仅为迁移兼容。Admin 密码仍使用独立身份域。下文“用户唯一标识仅微信、系统不保存密码”是旧口径，已按当前实现更新",
+      "summary": "2240AI 存储架构设计说明。存储抽象按 backend/app/services/storagebackend.py 核对（2026-09-02）；2026-12-28 已将生产运行与持久化描述更新为单节点 K3s，旧 Compose 命名卷仅作回退资料。 2026-12-12 身份存储更正：普通用户身份由 userauthidentities 承载，可选账号密码凭据在 userpasswords；users.openid 仅为迁移兼容。Admin 密码仍使用独立身份域…",
       "tags": [],
       "headings": [
         "数据库",
@@ -7126,7 +7156,7 @@
       "area": "ocr",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "AI 模型凭据（API Key / Base URL / model name）不使用环境变量，统一存于数据库 adminaimodelconfigs，经管理端 AI Settings 配置",
+      "summary": "适用范围：OCR 开发、导入前准备与能力回归。 下文“旧裸机/本地开发部署步骤”包含 git pull、pip install、直接执行 Alembic 和 supervisorctl，仅用于历史裸机环境，不是当前 K3s 生产发布流程。当前生产发布见 GitHub Actions 发布；生产配置、Schema 或回退操作见单节点 K3s 迁移运行手册",
       "tags": [],
       "headings": [
         "发布前检查",
@@ -7136,7 +7166,7 @@
         "4. 运行验收测试",
         "5. 清理 Dry-Run",
         "6. 验证 unique image sources",
-        "发布步骤",
+        "旧裸机/本地开发部署步骤（非当前 K3s 生产发布）",
         "1. 代码部署",
         "2. 安装依赖",
         "3. 数据库迁移",
@@ -7719,7 +7749,7 @@
       "area": "root",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "当前生产说明（2026-12-28）：生产已迁移到单节点 K3s。当前自动备份由 deploy/k3s/backup.sh memograd <backup-dir 与 memograd-backup.timer 执行，并配套 snapshothost.py 主机快照；完整运行与恢复边界见单节点 K3s 迁移运行手册。 本文使用 <production-host、<deploy-root、<backup-dir、<backup-file 表示环境相关值，均不是可直接执行的示例…",
+      "summary": "当前生产说明（2026-12-28）：生产已迁移到单节点 K3s。当前自动备份由 memograd-backup.timer 触发，依次执行数据库/Redis 备份、主机快照和 age 加密；完整运行与恢复边界见单节点 K3s 迁移运行手册。 本文使用 <production-host、<deploy-root、<backup-dir、<backup-file 表示环境相关值，均不是可直接执行的示例值。第 1 节描述当前 K3s 生产流程；第 2 节起为 scripts/po…",
       "tags": [],
       "headings": [
         "1. 当前 K3s 生产自动备份",
@@ -7791,6 +7821,7 @@
       "summary": "历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准",
       "tags": [],
       "headings": [
+        "2026-12-28 · 官网书房转入跑道时露出桌下模型（本地修复）",
         "2026-11-23 错题 AI 复盘重新生成与额度保护（本地修复；后续发布状态见部署记录）",
         "2026-12-02 — 错题详情已存 AI 分析回看丢失、题库破损公式显示乱码（本地修复，未发布）",
         "2026-12-02 — 刷题选项裸下标残留、不等号显示缺字（本地修复，未发布）",
@@ -8047,7 +8078,7 @@
         "目标域名边界",
         "当前生产服务器",
         "2. 部署流程",
-        "2.1 同步代码到服务器",
+        "2.1 工具同步边界（禁止整仓库同步）",
         "2.2 日常更新（app + admin + web）",
         "2.3 查看状态",
         "2.4 显式迁移",

@@ -47,7 +47,7 @@ Web 学习端、小程序读取同一站内通知；管理员从管理后台立�
 - 管理端以“仅站内通知”“仅邮件”“站内通知 + 邮件”三种发送方式单选呈现；邮件通道不可用时仅可选择站内通知。站内与双通道模式下，未绑定或未验证邮箱的用户仍接收站内通知，预览确认同时显示站内收件人数和可发送邮箱人数。仅邮件模式只面向已绑定并验证邮箱的用户，不会出现在用户端站内消息列表、未读数和详情接口中，不计入未读，发布后注册或绑定邮箱的用户不会补发；当前没有邮件收件人时拒绝发送。仅使用普通账号的 `email/user` 已验证身份，不能把 GitHub 公共邮箱、管理员邮箱或用户输入的任意地址作为收件邮箱。定时通知在创建时不排队邮件，实际派发时按当时有效收件人与所选发送方式排队；到期前可切换发送方式。
 - 立即发送事务将通知与邮件队列一起持久化；事务回滚不留下可发送邮件。广播邮件仅快照发送当时符合条件的收件人，后来注册或绑定邮箱的用户不会补发；定时通知在到期派发时解析实际定向收件人，移除其间失效账号并更新人数。邮件投递地址不通过用户端接口暴露；管理端详情展示 `notification_email_deliveries` 中的地址快照与发送状态，`current_identifier` 用于区分账号当前标识。
 - `notification_email_deliveries` 每条通知／用户唯一，保存邮箱快照、尝试次数、下次执行时间、发送时间与脱敏错误。发送前再次检查账号正常、邮箱仍已验证且未变化；不符时跳过。账号合并保留原邮件历史，不迁移或重放邮件任务；原账号已合并后，待发邮件会跳过。
-- 复用 SMTP 连接配置，但使用独立开关 `NOTIFICATION_EMAIL_ENABLED=false`，不随邮箱验证码功能自动启用。开启前需提供 `SMTP_HOST`、`SMTP_FROM_EMAIL` 与 SSL 或 STARTTLS 配置，并核实发信域名认证、额度和用途合规。生产 Compose 为 HTTP app 与 scheduler 均传入该开关和 SMTP 配置。
+- 复用 SMTP 连接配置，但使用独立开关 `NOTIFICATION_EMAIL_ENABLED=false`，不随邮箱验证码功能自动启用。开启前需提供 `SMTP_HOST`、`SMTP_FROM_EMAIL` 与 SSL 或 STARTTLS 配置，并核实发信域名认证、额度和用途合规。当前 K3s 为 HTTP app 与 scheduler 均通过受保护配置传入该开关和 SMTP 配置；旧 Compose 模板保留相同环境变量契约。
 - 执行复用现有 scheduler 周期任务、分布式锁和运行观测。每轮完成后间隔 30 秒，最多处理 10 封、各封间隔至少 1 秒；失败不会回滚或隐藏已发布的站内通知。管理员在通知历史详情中查看并手动刷新邮件状态，无后台浏览器轮询。
 - 明确的临时 SMTP 拒绝最多尝试 3 次，退避为 2／4 分钟；永久拒绝记录失败。连接中断、超时、退出阶段异常或执行中断可能已被 SMTP 接收，记录为 `uncertain`，不自动重发以免重复。执行中任务超过 15 分钟未结束会归为结果待核实。该机制不能承诺 SMTP 端到端恰好一次投递。
 - 状态包括 `pending`、`sending`、`sent`、`failed`、`skipped`、`uncertain`；`sent` 只代表 SMTP 服务器接收，不代表收件箱送达或用户阅读，绝不改变站内已读状态。邮件 HTML 由结构化块安全渲染并在文本层统一转义，不执行通知中的任意 HTML，不新增追踪像素、邮件已读回执或营销系统。
@@ -62,7 +62,7 @@ Web 学习端、小程序读取同一站内通知；管理员从管理后台立�
 ## 数据与生命周期
 
 - `notifications` 保存内容、状态与发送元数据：`content_json` 存结构化块，`status` 为 `scheduled`／`sent`／`revoked`，`channel` 为 `station`／`email`／`both` 并带检查约束，并记录 `scheduled_at`、`updated_at`、`revoked_at`；`(created_by, request_id)` 唯一，`(status, scheduled_at)` 建索引供到期派发。旧通知迁移后默认 `status=sent`、`content_json=null`，客户端回退纯文本 `body`。
-- 通知图片上传经现有压缩流程后存入通知图片存储（本地为 `static/notification-images/`，可走对象存储），通过带缓存头的静态路径访问；生产使用独立命名卷挂载，容器镜像预建目录并在 nginx 三个 server 块反代该静态路径。
+- 通知图片上传经现有压缩流程后存入通知图片存储（本地为 `static/notification-images/`，可走对象存储），通过带缓存头的静态路径访问；当前 K3s 使用静态 local PV/PVC 挂载 `notification_images_data`，旧 Compose 回退使用独立命名卷。容器镜像预建目录，并在 nginx 三个 server 块反代该静态路径。
 - `notification_recipients` 只保存定向发送的账号映射；广播不展开为全体收件人行。
 - `notification_read_receipts` 按 `(notification_id, user_id)` 唯一保存已读时间。
 - 广播可见性由通知受众类型决定，不使用历史上的已读记录合集；因此全部已读不会隐藏新发布的广播。账号合并后收件人与已读状态需按账号归属迁移/合并，避免丢失历史。

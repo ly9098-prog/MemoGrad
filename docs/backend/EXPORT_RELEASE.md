@@ -1,6 +1,8 @@
 # 错题导出功能 — 发布与回滚手册
 
-> 适用范围：当前生产机，部署目录 `<deploy-root>`。旧服务器已停用，不要再按历史 IP 或旧部署目录操作。服务器身份见 `docs/project/DEPLOY_PLAN.md`。
+> 原适用范围：旧 Compose 生产机，部署目录 `<deploy-root>`。旧服务器已停用，不要再按历史 IP 或旧部署目录操作。服务器身份见 `docs/project/DEPLOY_PLAN.md`。
+
+> **状态（2026-12-28）：旧 Compose 回退操作手册。** 本文保留错题导出功能的历史发布步骤，其中 `deploy.sh migrate/update` 仅适用于旧 Compose 回退，不能用于当前 K3s 生产。当前生产由 [GitHub Actions 发布](../operations/k3s-github-actions.md)管理；功能开关或环境变量变更须通过受保护的 K3s release 与维护窗口执行，并重新渲染清单，不能直接改写 Pod 环境变量。
 
 ---
 

@@ -140,24 +140,13 @@ worker + scheduler（无 HTTP）→ postgres + redis（后台任务、导出与�
 
 > 以下流程只用于旧 Compose 回退；当前镜像发布与回退由 GitHub Actions 和 K3s 运行手册管理。
 
-### 2.1 同步代码到服务器
+### 2.1 工具同步边界（禁止整仓库同步）
 
-使用 `.deployignore` 排除敏感文件和本地产物：
+`.deployignore` 当前是白名单，只允许人工同步经过审查的 `deploy/` 与 `scripts/postgres_backup.py`；正常业务发布只走 GitHub Actions 的受限网关，上传 `request.json`、`backend.oci.tar`、`frontend.oci.tar` 三个数据文件。
 
-```bash
-rsync -az --exclude-from=".deployignore" \
-  -e "ssh -i <ssh-key-file> -o BatchMode=yes" \
-  ./ <production-host>:<deploy-root>/
-```
-
-排除范围：`.git/`、`.claude/`、`.venv/`、`node_modules/`、`__pycache__/`、`*.db`、`.env`、`*.pem`、`*.key`、`docs/`、`prompts/`、测试文件、日志、上传目录等。
-
-> 当本地删除了前端页面文件时，需加 `--delete` 参数同步删除服务器上的对应文件，否则 Next.js build 会因死代码引用报错。示例：
-> ```bash
-> rsync -az --delete --exclude-from=".deployignore" \
->   -e "ssh -i <ssh-key-file> -o BatchMode=yes" \
->   ./ <production-host>:<deploy-root>/
-> ```
+- 禁止从仓库根执行 `rsync ./ <production-host>:<deploy-root>/`，也不要使用 `--delete`。白名单不会复制 `backend/`、`admin-frontend/` 等源码，整树同步无法恢复旧 Compose 运行环境，还可能破坏服务器侧配置和发布状态。
+- 服务器侧 `backend/.env`、证书、`deploy/k3s/.generated/`、日志与备份必须按各自维护流程更新，不得由工作树覆盖。
+- 若确需启用旧 Compose 回退，须先在维护窗口单独审查并列出需要恢复的精确文件清单、来源提交、数据快照与验收步骤；不能以本节早期示例作为回退命令。当前生产发布、数据备份和回退以 [K3s 迁移运行手册](../operations/k3s-single-node-migration.md)为准。
 
 ### 2.2 日常更新（app + admin + web）
 
@@ -323,7 +312,7 @@ OCR_EXECUTION_BACKEND: "disabled"  # worker；web 使用外部 OCR 配置
 > ⚠️ **必须带前导 `/`（锚定根级）**。若写成 `app/`（未锚定）会同时排除 `src/app/`，报 `Couldn't find any pages or app directory`，构建同样失败。
 
 **预防与排查：**
-- 部署 rsync 目标**必须**是 `<deploy-root>/`（仓库根）。**禁止**把仓库根目录 rsync 进 `admin-frontend/`（正确命令见 §2.1，目标路径不带子目录）。
+- 该问题发生在旧 Compose/源码构建阶段。当前生产不把仓库根目录同步到服务器；排查旧回退环境时仍禁止把仓库根目录 rsync 进 `<deploy-root>/admin-frontend/`。
 - admin 构建异常（"no app directory" / 只生成 /404 / ChunkLoadError）→ **先检查** `<deploy-root>/admin-frontend/` 是否被仓库根目录污染，再考虑其他原因。
 - 服务器 40G 磁盘易被 Docker 镜像/构建缓存占满。构建前 `df -h /` 检查；缓存过大时 `docker builder prune -af` 清理（曾一次释放 12.6G，安全，不影响运行中容器/镜像）。
 - 新机 admin `NODE_OPTIONS` 已按 3.6G 内存由 1536 调整为 2048（`admin-frontend/Dockerfile`），在干净上下文下构建正常。

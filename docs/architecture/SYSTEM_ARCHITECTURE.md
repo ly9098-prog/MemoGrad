@@ -1,6 +1,6 @@
 # 2240AI 系统架构
 
-> 基于代码与运行时索引（Codebase Memory）整理，不含未来设计。全篇核对：2026-09-02；2026-10-19/20 补充分批职责拆分说明；2026-10-23 修正模块清单文件名、services 文件数、grade_batch 端点与时区表述，不代表全篇重新验收。
+> 基于代码与运行时索引（Codebase Memory）整理，不含未来设计。全篇核对：2026-09-02；2026-10-19/20 补充分批职责拆分说明；2026-10-23 修正模块清单文件名、services 文件数、grade_batch 端点与时区表述；2026-12-27 生产运行已迁移到单节点 K3s，下表已更新运行方式，不代表全篇重新验收。
 
 ---
 
@@ -87,7 +87,7 @@ OCR 架构测试 `backend/tests/architecture/test_architecture_boundaries.py` �
 | Excel | openpyxl | 3.1.5 |
 | 前端（学员） | 微信小程序 | 原生框架 |
 | 管理端 | Next.js 16.4.6 + React 19.3.1 | TypeScript, React Query, Zustand, Tailwind 4 |
-| 容器 | Docker Compose | 多阶段构建 |
+| 容器与编排 | Docker 多阶段构建；生产运行于单节点 K3s + containerd | 旧 Compose 仅保留作回退 |
 | 反向代理 | Nginx | 1.25-alpine, HTTPS |
 
 ---

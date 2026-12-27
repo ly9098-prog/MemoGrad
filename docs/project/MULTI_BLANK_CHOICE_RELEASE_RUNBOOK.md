@@ -2,6 +2,8 @@
 
 > **不要按本文中的旧服务器地址操作。** 文中历史生产地址 `<production-host>` 与旧部署目录属于已停用环境。当前生产见 `docs/project/DEPLOY_PLAN.md`（`<deploy-root>`）。
 
+> **状态（2026-12-28）：历史执行记录。** 本文保留多空选择题上线时的操作证据，包含仓库根 rsync、原始 `pg_dump`、Docker Compose 与旧 `deploy.sh` 命令；不得按这些命令操作当前生产。当前发布、备份与回退见[部署与运维入口](../operations/README.md)、[单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md)和 [GitHub Actions 发布说明](../operations/k3s-github-actions.md)。
+
 > 多空选择题（`multi_blank_choice`）功能上线指导。
 
 ---

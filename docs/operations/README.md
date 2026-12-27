@@ -10,6 +10,7 @@
 
 ## 发布证据
 
+- [K3s / Kubernetes 迁移前评估（历史）](../architecture/K3S_K8S_DEPLOYMENT_ASSESSMENT_2026-12-27.md)：保留迁移前的容量、成本和方案比较；其“继续使用 Compose”结论已被 2026-12-27 当天完成的单节点 K3s 迁移取代。
 - [个人中心关联发布记录](releases/profile-binding-layout-avatar-2026-11-29.md)
 - `releases/` 下的 JSON 摘要按日期保存，只证明当时发布环境；不得用历史记录覆盖当前实现。
 - 旧 Compose 配置、脚本和数据卷仅保留作回退资料，旧入口受 `deploy/k3s/.generated/ACTIVE` 拦截。

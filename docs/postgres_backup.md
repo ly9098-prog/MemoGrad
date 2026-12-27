@@ -1,6 +1,6 @@
 # PostgreSQL 生产数据库备份与恢复
 
-> 当前生产说明（2026-12-28）：生产已迁移到单节点 K3s。当前自动备份由 `deploy/k3s/backup.sh memograd <backup-dir>` 与 `memograd-backup.timer` 执行，并配套 `snapshot_host.py` 主机快照；完整运行与恢复边界见[单节点 K3s 迁移运行手册](operations/k3s-single-node-migration.md)。
+> 当前生产说明（2026-12-28）：生产已迁移到单节点 K3s。当前自动备份由 `memograd-backup.timer` 触发，依次执行数据库/Redis 备份、主机快照和 age 加密；完整运行与恢复边界见[单节点 K3s 迁移运行手册](operations/k3s-single-node-migration.md)。
 > 本文使用 `<production-host>`、`<deploy-root>`、`<backup-dir>`、`<backup-file>` 表示环境相关值，均不是可直接执行的示例值。第 1 节描述当前 K3s 生产流程；第 2 节起为 `scripts/postgres_backup.py` 和旧 Compose/宿主机回退资料，不代表当前生产。
 
 ## 1. 当前 K3s 生产自动备份
@@ -9,37 +9,41 @@
 
 | 组件 | 当前职责 |
 |---|---|
-| `deploy/k3s/backup.sh` | 备份 PostgreSQL 与 Redis，校验格式并发布 `COMPLETE`；不恢复、不清理旧备份。 |
-| `memograd-backup.service` | 先执行 `backup.sh`，再执行 `/usr/bin/python3 <deploy-root>/deploy/k3s/snapshot_host.py <backup-dir>`。 |
+| `deploy/k3s/backup.sh` | 备份 PostgreSQL 业务库、PostgreSQL 全局角色与 Redis，校验格式并发布 `COMPLETE`；不恢复、不加密、不清理旧备份。 |
+| `memograd-backup.service` | 依次执行 `backup.sh`、`snapshot_host.py` 与 `seal_backup.py --remove-plaintext`。 |
 | `memograd-backup.timer` | 每日本机时间 03:30 触发，随机延迟最多 5 分钟，`Persistent=true`。 |
 | `deploy/k3s/snapshot_host.py` | 需以 root 运行；生成主机快照及 SHA-256 manifest，并清理过期的完整备份集。 |
+| `deploy/k3s/seal_backup.py` | 使用服务器外保存私钥对应的 age 公钥加密每个完整备份集，校验后发布 `sealed-*`；日常任务成功后删除本次明文。 |
+| `deploy/k3s/sync_backups.py`、`memograd-backup-offsite.service/timer` | 已提供固定 SSH 主机身份的加密备份异机同步工具与每日 04:30 定时单元；生产目标尚未配置，验证成功后再启用 timer。 |
 
 ### 自动备份内容
 
 - `backup.sh memograd <backup-dir>` 要求 `<backup-dir>` 为绝对路径并创建 UTC 时间戳命名的私有目录；`snapshot_host.py` 还要求 `<backup-dir>` 本身为仅 root 可访问的 `0700` 目录：
-  - 数据库集：`<backup-dir>/<YYYYmmddTHHMMSSZ>-XXXXXX/`，包含 `postgres.dump`、`redis.rdb`、`COMPLETE`。
-  - PostgreSQL 使用 `pg_dump -Fc`，随后在 PostgreSQL Pod 内以 `pg_restore --file=/dev/null` 做格式校验；Redis 使用 `redis-cli -h 127.0.0.1 --rdb` 并以 `redis-check-rdb` 校验。
+  - 数据库集：`<backup-dir>/<YYYYmmddTHHMMSSZ>-XXXXXX/`，包含 `postgres.dump`、`postgres-globals.sql`、`redis.rdb` 与 `COMPLETE`。
+  - PostgreSQL 使用 `pg_dump -Fc`，随后在 PostgreSQL Pod 内以 `pg_restore --file=/dev/null` 做格式校验；全局角色使用 `pg_dumpall --globals-only` 导出。Redis 使用现有 ACL 用户执行 `redis-cli --rdb`，并以 `redis-check-rdb` 校验。
   - 任一步失败都不会发布 `COMPLETE`。单独执行 `backup.sh` 不会清理旧备份。
-- `memograd-backup.service` 的 `ExecStartPost` 调用 `snapshot_host.py`，生成 `<backup-dir>/host-<YYYYmmddTHHMMSSZ>-XXXXXX/` 主机集，包含在线 SQLite 快照 `state.db`、`files.tar.gz`、`manifest.json`、`COMPLETE` 及配置副本。
+- `memograd-backup.service` 随后调用 `snapshot_host.py`，生成 `<backup-dir>/host-<YYYYmmddTHHMMSSZ>-XXXXXX/` 主机集，包含在线 SQLite 快照 `state.db`、`files.tar.gz`、`manifest.json`、`COMPLETE` 及配置副本。
   - 主机数据覆盖 K3s SQLite、K3s 配置/server token/Secret 加密配置、后端环境文件、旧 Compose 与 Nginx 模板、证书；`files.tar.gz` 覆盖六个媒体卷。
   - SQLite 在线快照执行 `quick_check` 并固化为独立 DELETE journal 文件；`manifest.json` 记录各文件 SHA-256。
-  - 定时任务链路会清理超过 14 天且至少保留 3 份完整集的数据库集与主机集；含额外文件、符号链接或缺少 `COMPLETE` 的目录不会被清理。
+- 最后一个 `ExecStartPost` 调用 `seal_backup.py`：把每个完整原生备份集打包为 `sealed-<原目录名>/backup.tar.age`，附带加密归档的 `manifest.json` 与 `COMPLETE`，校验成功后删除本次明文。任一步失败时不会把不完整目录当作成功加密集。
+- 原生集与 `sealed-*` 集均按类别清理超过 14 天的旧备份，并至少保留最近 3 份完整集；含额外文件、符号链接或缺少 `COMPLETE` 的目录不会被清理。
 
 ### 一致性、保留与恢复边界
 
 - PostgreSQL、Redis 与主机文件是各自独立时间点，不是跨系统原子快照；文件卷需严格一致时，应在维护停写状态单独备份。
-- `deploy/k3s/` 未实现自动恢复、自动卸载或集群资源 prune（`snapshot_host.py` 仅清理自身过期备份集）。当前 timer 只负责服务器本地备份；还需配置磁盘告警、异机复制和定期恢复演练。
+- `deploy/k3s/` 未实现自动恢复、自动卸载或集群资源 prune。当前 `memograd-backup.timer` 只负责服务器本地的原生备份、主机快照和加密；异机同步工具已提供，但生产尚未配置目标，因此不能视为已启用自动异机灾备。仍需配置磁盘告警和定期恢复演练。
 - 恢复必须按[单节点 K3s 迁移运行手册](operations/k3s-single-node-migration.md)审核，并在维护停写窗口执行；不得把普通 `pg_restore` 示例直接视为 K3s 自动恢复方案。
+- 解密后应先按 `manifest.json` 核对内容，再恢复 PostgreSQL 全局角色、业务库、Redis 与主机文件。私钥保存在服务器外，恢复暂存明文仅允许位于受保护环境并在完成后清理。
 
 ### 常用只读检查与手工备份命令
 
 ```bash
 # 在 K3s 主机以 root 执行
 systemctl status memograd-backup.timer
-systemctl list-timers --all 'memograd-backup.timer'
+systemctl list-timers --all 'memograd-backup*.timer'
 journalctl -u memograd-backup.service -n 100 --no-pager
 
-# 经授权后手工备份 PostgreSQL + Redis；不会调用 snapshot_host.py 或自动清理
+# 经授权后只生成未加密的原生备份；不会生成主机快照、自动加密、清理或上传异机
 bash <deploy-root>/deploy/k3s/backup.sh memograd <backup-dir>
 ```
 

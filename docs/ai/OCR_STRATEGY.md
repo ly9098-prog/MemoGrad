@@ -25,7 +25,7 @@ OCR 是**可选增强模块**，不是核心功能。通过 `OCR_ENABLED` 配置
 
 > 2026-06-01 更新原因：同步图片 OCR 导入诊断字段与失败分类，便于定位 OCR 环境、空文本、切题失败和选项缺失。
 
-生产 Docker Compose 默认注入 `REDIS_URL=redis://redis:6379/0`。
+当前生产通过 K3s Secret 注入受保护 Redis ACL 连接；默认用户关闭。旧 Compose 回退的本地 `redis://redis:6379/0` 默认值仅属于历史配置。
 
 ---
 

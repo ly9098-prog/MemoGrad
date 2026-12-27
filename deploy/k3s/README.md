@@ -7,10 +7,8 @@
 后续镜像发布见 [GitHub Actions 发布说明](../../docs/operations/k3s-github-actions.md)，包括首次配置与失败处理。
 
 - `render.py`：从生产 Compose 的已解析 JSON 生成 Kubernetes JSON 清单，无第三方 Python 依赖；保留角色配置与现有 Nginx 模板。
-- `package_release.py`：在 CI runner 打包固定 digest 的 OCI 镜像，生成带归档 SHA-256 的私密请求。
-- `release.py`：本机发布状态机，预检查、候选 Schema 核验、停写备份、分阶段启动，不自动迁移数据库。
 - `package_release.py`：从 GHCR 拉取固定 digest 镜像并生成本地私有 OCI 发布包（`backend.oci.tar`、`frontend.oci.tar`、`request.json`）。
-- `release.py`：在主机侧校验私有包，暂停维护定时器、停写并备份，导入镜像后按 Recreate 更新 Deployment，失败时按写入状态恢复或保持入口关闭。
+- `release.py`：在主机侧校验私有包、候选 Schema 与预检结果，暂停维护定时器、停写并备份，导入镜像后按 Recreate 更新 Deployment；失败时按写入状态恢复或保持入口关闭，不自动迁移数据库。
 - `migrate_data.py inventory`：只读记录实际 Docker 卷和基础镜像 digest。
 - `migrate_data.py copy`：拒绝运行中的源卷、已有目标和空间不足；离线复制并验证文件内容、权限和属主。
 - `backup.sh`：通过本机 K3s 备份 PostgreSQL 与 Redis，生成受保护的文件并验证格式。

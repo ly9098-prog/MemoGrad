@@ -1,5 +1,7 @@
 # OCR 导入发布检查清单
 
+> **适用范围：OCR 开发、导入前准备与能力回归。** 下文“旧裸机/本地开发部署步骤”包含 `git pull`、`pip install`、直接执行 Alembic 和 `supervisorctl`，仅用于历史裸机环境，不是当前 K3s 生产发布流程。当前生产发布见 [GitHub Actions 发布](../operations/k3s-github-actions.md)；生产配置、Schema 或回退操作见[单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md)。
+
 ## 发布前检查
 
 ### 1. 环境变量确认
@@ -80,7 +82,7 @@ curl -X POST https://admin-api.example.com/api/admin/v1/imports/maintenance/clea
 
 ---
 
-## 发布步骤
+## 旧裸机/本地开发部署步骤（非当前 K3s 生产发布）
 
 ### 1. 代码部署
 

@@ -223,17 +223,24 @@ Admin 已实现的完整键空间（与代码同步）：
 
 ```bash
 # Redis 状态（只读）
-k3s kubectl -n memograd exec deployment/redis -- redis-cli INFO memory
-k3s kubectl -n memograd exec deployment/redis -- redis-cli INFO persistence
-k3s kubectl -n memograd exec deployment/redis -- redis-cli CONFIG GET appendonly maxmemory maxmemory-policy
-k3s kubectl -n memograd exec deployment/redis -- redis-cli DBSIZE
+# 在 Pod 内继承 REDIS_USERNAME 与 REDISCLI_AUTH；不要用 -a 或打印密码
+k3s kubectl -n memograd exec deployment/redis -- \
+  sh -ec 'redis-cli --user "$REDIS_USERNAME" INFO memory'
+k3s kubectl -n memograd exec deployment/redis -- \
+  sh -ec 'redis-cli --user "$REDIS_USERNAME" INFO persistence'
+k3s kubectl -n memograd exec deployment/redis -- \
+  sh -ec 'redis-cli --user "$REDIS_USERNAME" CONFIG GET appendonly maxmemory maxmemory-policy'
+k3s kubectl -n memograd exec deployment/redis -- \
+  sh -ec 'redis-cli --user "$REDIS_USERNAME" DBSIZE'
 
 # PostgreSQL + Redis 备份；<backup-dir> 必须是绝对路径，生产目录应保持私有权限
 bash <deploy-root>/deploy/k3s/backup.sh memograd <backup-dir>
 ```
 
-- `backup.sh` 创建时间戳命名的私有目录，内含 `postgres.dump`、`redis.rdb`、`COMPLETE`；分别用 `pg_restore --file=/dev/null` 与 `redis-check-rdb` 验证格式。脚本本身不恢复，也不清理旧备份。
-- `memograd-backup.service` 先执行 `backup.sh`，再运行 `snapshot_host.py`；后者生成独立主机快照，并按“超过 14 天且至少保留 3 份完整集”的规则清理数据库与主机两类完整备份。
+- 当前 Redis 启用 ACL：业务用户为 `app`，维护用户为 `maintenance`，默认用户关闭。上述 Pod 内命令使用部署已有环境变量完成认证；不要在命令行、日志或文档中输出实际密码。
+- 手工执行 `backup.sh` 只创建时间戳命名的私有原生目录，内含 `postgres.dump`、`postgres-globals.sql`、`redis.rdb` 与 `COMPLETE`；分别校验 PostgreSQL 归档与 Redis RDB。脚本本身不恢复、不加密、不清理，也不上传异机。
+- 定时 `memograd-backup.service` 依次执行 `backup.sh`、`snapshot_host.py` 和 `seal_backup.py --remove-plaintext`；日常完整集以 `sealed-*` 形式保存，包含 `backup.tar.age`、`manifest.json` 与 `COMPLETE`，加密成功后删除本次明文。原生集和加密集均按“超过 14 天且至少保留 3 份完整集”清理。
+- 异机同步脚本与 `memograd-backup-offsite.service/timer` 已提供；生产目标 `/etc/memograd-backup/offsite.json` 尚未配置，验证成功后才会启用自动同步。
 - `deploy/k3s/` 未实现自动恢复。当前生产恢复须按[单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md)审核执行，不能把上述备份命令当作恢复流程。
 
 ## 9. 运维命令速查（旧 Compose 回退）
@@ -286,7 +293,8 @@ bash deploy/scripts/deploy.sh update      # 如仅 Redis 配置变更，可单�
 | OCR 并发 | `backend/app/services/ocr_distributed_concurrency.py`、`backend/app/features/ocr_vl/paddleocr_vl_client.py` |
 | Staging 引用计数 | `backend/app/services/staging_storage.py` |
 | 科目树缓存 | `backend/app/services/subject_tree_cache.py`、`miniprogram/pages/pomodoro/utils/subject-cache.js` |
-| 当前 K3s 运维 | `deploy/k3s/ops.sh`、`deploy/k3s/backup.sh`、[迁移运行手册](../operations/k3s-single-node-migration.md) |
+| 当前 K3s 运维 | `deploy/k3s/ops.sh`、`deploy/k3s/backup.sh`、`deploy/k3s/snapshot_host.py`、`deploy/k3s/seal_backup.py`、[迁移运行手册](../operations/k3s-single-node-migration.md) |
+| 异机加密备份同步 | `deploy/k3s/sync_backups.py`、`deploy/k3s/memograd-backup-offsite.service`、`deploy/k3s/memograd-backup-offsite.timer`（目标待配置） |
 | 旧 Compose 回退 | `deploy/docker-compose.prod.yml` |
 | Redis 备份脚本 | `deploy/scripts/redis_backup.sh` |
 

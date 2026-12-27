@@ -13,7 +13,7 @@
 ## 生产形状
 
 - 当前生产入口：`deploy/k3s/` 的单 server K3s 与内置 SQLite；镜像由 GitHub Actions 按 release tag 发布，运行与回退见[迁移运行手册](../operations/k3s-single-node-migration.md)。
-- 生产仍运行 Web/Admin、Nginx、PostgreSQL 15 + pgvector、Redis 7、`app`/`worker`/`scheduler` 与备份角色；K3s 使用内置 SQLite 作为集群 datastore，不以 SQLite 替代业务 PostgreSQL。
+- 生产 K3s 运行 Web/Admin、Nginx、PostgreSQL 15 + pgvector、Redis 7 与 `app`/`worker`/`scheduler`；备份由宿主机 systemd timer 执行。K3s 使用内置 SQLite 作为集群 datastore，不以 SQLite 替代业务 PostgreSQL。
 - 生产必须 `APP_ENV=production`、`DEPLOYMENT_PROFILE=cloud_api`，真实凭据由运维提供。
 - 旧 Compose 容器、镜像与数据卷仅保留作回退资料；`deploy/k3s/.generated/ACTIVE` 会拦截旧发布入口。
 
