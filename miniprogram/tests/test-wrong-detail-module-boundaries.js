@@ -23,7 +23,10 @@ test('wrong-detail page and twenty modules preserve budgets and teacher ports', 
 test('page wrappers and lazy teacher assembly cannot drift', () => {
   for (const [name, expected] of Object.entries(DELEGATES)) {
     assert.ok(page.includes(expected), name)
-    assert.ok(pageViolations(page.replace(expected, expected.replace('{', '{ throw new Error("drift");')))
+    const brace = expected.indexOf('{')
+    assert.notEqual(brace, -1, name)
+    const drifted = expected.slice(0, brace + 1) + ' throw new Error("drift");' + expected.slice(brace + 1)
+    assert.ok(pageViolations(page.replace(expected, drifted))
       .includes(`delegate drift: ${name}`), name)
   }
 })

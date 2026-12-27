@@ -1,6 +1,12 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
 const { loadRenderer, exportedNames, plain, codePorts } = require('./exam-stem-render-support')
+const { _deduplicateRepeatedText } = require('../subpackages/exam/utils/stem-render-text')
+
+test('canonical deduplication decodes nested entities once and ignores markup', () => {
+  assert.equal(_deduplicateRepeatedText('&amp;lt;\n\n&lt;'), '&amp;lt;\n\n&lt;')
+  assert.equal(_deduplicateRepeatedText('<p>A</p>\n\nA'), '<p>A</p>')
+})
 
 test('exports, function arity, mode identity and per-load state remain stable', () => {
   const first = loadRenderer().renderer

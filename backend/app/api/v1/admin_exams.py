@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +18,7 @@ from app.schemas.admin_exam import (
 from app.services import admin_exam_service
 
 router = APIRouter(prefix=f"{API_ADMIN_V1_PREFIX}/exams", tags=["admin-exams"])
+logger = logging.getLogger(__name__)
 
 
 def _raise_exam_error(exc: ValueError) -> None:
@@ -29,26 +32,42 @@ def _raise_exam_error(exc: ValueError) -> None:
 
 
 def _exam_action_error_response(exc: ValueError, *, action: str) -> JSONResponse:
-    """Return administrator-safe details for paper state transitions.
-
-    ``HTTPException`` details are sanitized globally, which is appropriate for
-    arbitrary endpoints but too vague for controlled exam workflow errors.
-    The messages emitted by ``admin_exam_service`` are curated admin-facing
-    validation/state diagnostics, so state-action endpoints can opt in to
-    returning them directly.
-    """
+    """Return fixed, administrator-safe diagnostics for paper transitions."""
     if isinstance(exc, admin_exam_service.ExamPaperNotFoundError):
         status_code = status.HTTP_404_NOT_FOUND
         code = "EXAM_PAPER_NOT_FOUND"
+        message = "试卷不存在"
+    elif isinstance(exc, admin_exam_service.ExamPaperConflictError):
+        status_code = status.HTTP_409_CONFLICT
+        code = "EXAM_PAPER_STATE_ERROR"
+        message = "同一年份存在冲突的真题试卷，请先处理冲突试卷后再重试"
+    elif isinstance(exc, admin_exam_service.ExamPaperPublishStateError):
+        status_code = status.HTTP_409_CONFLICT
+        code = "EXAM_PAPER_STATE_ERROR"
+        message = "只有草稿试卷可以发布"
+    elif isinstance(exc, admin_exam_service.ExamPaperRestoreStateError):
+        status_code = status.HTTP_409_CONFLICT
+        code = "EXAM_PAPER_STATE_ERROR"
+        message = "只有已归档试卷可以还原并重新发布，请刷新后确认最新状态"
+    elif isinstance(exc, admin_exam_service.ExamPaperValidationError):
+        status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
+        code = "EXAM_PAPER_ACTION_INVALID"
+        message = "试卷未通过发布校验，请刷新后检查题目、分值和试卷结构"
     elif isinstance(exc, admin_exam_service.ExamPaperStateError):
         status_code = status.HTTP_409_CONFLICT
         code = "EXAM_PAPER_STATE_ERROR"
+        message = f"{action}失败，请检查试卷状态后重试"
     else:
         status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
         code = "EXAM_PAPER_ACTION_INVALID"
+        message = f"{action}失败，请检查试卷状态后重试"
 
-    fallback = f"{action}失败，请检查试卷状态后重试"
-    message = (str(exc) or fallback).strip()[:4000]
+    logger.warning(
+        "Exam paper action failed: action=%s error_type=%s error=%s",
+        action,
+        type(exc).__name__,
+        exc,
+    )
     return JSONResponse(
         status_code=status_code,
         content={
@@ -63,23 +82,50 @@ def _exam_action_error_response(exc: ValueError, *, action: str) -> JSONResponse
 
 
 def _exam_items_error_response(exc: ValueError) -> JSONResponse:
-    """Return safe, actionable diagnostics for the admin paper-items editor.
-
-    The global exception handler intentionally sanitizes arbitrary 4xx details.
-    This endpoint only emits paper/question validation messages created by the
-    exam service, so administrators can see the offending question IDs instead
-    of the generic ``HTTP_422`` text.
-    """
+    """Return fixed, administrator-safe diagnostics for paper item updates."""
     if isinstance(exc, admin_exam_service.ExamPaperNotFoundError):
         status_code = status.HTTP_404_NOT_FOUND
         code = "EXAM_PAPER_NOT_FOUND"
+        message = "试卷不存在"
+    elif isinstance(exc, admin_exam_service.ExamPaperLockedError):
+        status_code = status.HTTP_409_CONFLICT
+        code = "EXAM_PAPER_STATE_ERROR"
+        message = "已发布/归档试卷题目不可修改，请新建版本"
+    elif isinstance(exc, admin_exam_service.ExamPaperQuickFillUnsupportedError):
+        status_code = status.HTTP_409_CONFLICT
+        code = "EXAM_PAPER_STATE_ERROR"
+        message = "仅历年真题选择题卷支持快速填入或刷新题目"
+    elif isinstance(exc, admin_exam_service.ExamPaperQuickFillNotEmptyError):
+        status_code = status.HTTP_409_CONFLICT
+        code = "EXAM_PAPER_STATE_ERROR"
+        message = "当前试卷已存在题目；快速填入仅支持空试卷，请使用“刷新题目”更新整卷"
+    elif isinstance(exc, admin_exam_service.ExamPaperQuickFillPrerequisiteError):
+        status_code = status.HTTP_409_CONFLICT
+        code = "EXAM_PAPER_STATE_ERROR"
+        message = "真题选择题卷必须先填写年份"
+    elif isinstance(exc, admin_exam_service.ExamPaperQuickFillValidationError):
+        status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
+        code = "EXAM_PAPER_ITEMS_INVALID"
+        message = (
+            "快速匹配的真题题目不完整或发生冲突，已取消操作并保留原试卷，请刷新后重试"
+        )
+    elif isinstance(exc, admin_exam_service.ExamPaperValidationError):
+        status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
+        code = "EXAM_PAPER_ITEMS_INVALID"
+        message = "试卷题目校验未通过，请检查题目 ID、题型、分值、审核与启用状态"
     elif isinstance(exc, admin_exam_service.ExamPaperStateError):
         status_code = status.HTTP_409_CONFLICT
         code = "EXAM_PAPER_STATE_ERROR"
+        message = "当前试卷状态不允许修改题目"
     else:
         status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
         code = "EXAM_PAPER_ITEMS_INVALID"
-    message = (str(exc) or "试卷题目校验未通过").strip()[:4000]
+        message = "试卷题目校验未通过，请检查题目 ID、题型、分值和试卷结构"
+    logger.warning(
+        "Exam paper items update failed: error_type=%s error=%s",
+        type(exc).__name__,
+        exc,
+    )
     return JSONResponse(
         status_code=status_code,
         content={

@@ -28,6 +28,14 @@ class TestNativeTextProbe:
         assert result.printable_ratio > 0.85
         assert result.confidence > 0.5
 
+    def test_ascii_digits_and_letters_remain_printable(self):
+        result = self.probe.analyze_page(
+            "ABCabc0123456789",
+            page_index=0,
+            font_count=3,
+        )
+        assert result.printable_ratio == 1.0
+
     def test_garbled_text_returns_local_ocr(self):
         # Text with high ratio of control characters
         text = "Normal\x00text\x01with\x02control\x07chars\x1fAAAA"

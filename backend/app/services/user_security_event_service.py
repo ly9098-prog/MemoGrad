@@ -123,9 +123,7 @@ async def record_user_security_event_safely(
     else:
         if session_source.bind is None:
             logger.error(
-                "user security event write skipped action=%s status=%s: no session bind",
-                action,
-                status,
+                "user security event write skipped: no session bind",
             )
             return
         async_session = async_sessionmaker(
@@ -152,11 +150,7 @@ async def record_user_security_event_safely(
                 request=request,
             )
     except Exception:
-        logger.exception(
-            "user security event write failed action=%s status=%s",
-            action,
-            status,
-        )
+        logger.exception("user security event write failed")
 
 
 async def record_user_security_event_once(

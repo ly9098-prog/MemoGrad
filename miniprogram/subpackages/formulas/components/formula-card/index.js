@@ -401,8 +401,28 @@ function parseRichNodes(html) {
     return cleanFormulaErrorNodes(nodes)
   } catch (err) {
     console.warn('Formula prose render failed, falling back to plain text', err)
-    return [{ type: 'text', text: source.replace(/<[^>]+>/g, '') }]
+    return [{ type: 'text', text: stripHtmlFallbackTags(source) }]
   }
+}
+
+function stripHtmlFallbackTags(value) {
+  var source = String(value || '')
+  var output = ''
+  var cursor = 0
+  while (cursor < source.length) {
+    var start = source.indexOf('<', cursor)
+    if (start === -1) return output + source.slice(cursor)
+    var end = source.indexOf('>', start + 1)
+    if (end === -1) return output + source.slice(cursor)
+    if (end === start + 1) {
+      output += source.slice(cursor, end)
+      cursor = end
+      continue
+    }
+    output += source.slice(cursor, start)
+    cursor = end + 1
+  }
+  return output
 }
 
 function prepareFormulaBlocks(card) {

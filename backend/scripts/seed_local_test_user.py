@@ -134,7 +134,7 @@ async def _main(reset_password: bool) -> int:
         )
         print(
             f"ok: user_id={user.id} account={TEST_USERNAME} "
-            f"password={TEST_PASSWORD} ({'created' if created else 'existing'})"
+            f"({'created' if created else 'existing'})"
         )
     return 0
 

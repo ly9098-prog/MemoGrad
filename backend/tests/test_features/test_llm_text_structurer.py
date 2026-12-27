@@ -1,6 +1,7 @@
 """LLM 文本结构化层测试 — features/llm_text_structurer.py"""
 from __future__ import annotations
 
+import time
 from unittest.mock import MagicMock
 
 import pytest
@@ -302,6 +303,33 @@ class TestHallucinationGuard:
         }
         cleaned, _ = mod._validate_no_hallucination(structured, original)
         assert cleaned["answer"] == "正确"
+
+    def test_answer_signals_with_long_whitespace_are_linear(self):
+        original = "题干\n答案" + "\t" * 20_000 + "：A、C"
+        tf_original = "判断题\n答案" + "\t" * 20_000 + "：正确"
+        started = time.perf_counter()
+        assert mod._has_answer_label(original)
+        assert mod._extract_source_answer_letters(original) == {"A", "C"}
+        assert mod._source_has_tf_signal(tf_original)
+        assert time.perf_counter() - started < 1.0
+
+    @pytest.mark.parametrize(
+        ("original", "answer"),
+        [
+            ("判断题\n答案：正确 解析内容", "正确"),
+            ("判断题\n答案：对\n解析", "对"),
+            ("判断题\n答案：T 解析", "T"),
+            ("判断题\n答案： 正确 解析内容", "正确"),
+            ("判断题\n答案: T 解析", "T"),
+            ("判断题\n答案：\t错误\n解析", "错误"),
+        ],
+    )
+    def test_true_false_signals_keep_trailing_word_boundary(
+        self, original, answer
+    ):
+        assert mod._source_has_tf_signal(original)
+        cleaned, _ = mod._validate_no_hallucination({"answer": answer}, original)
+        assert cleaned["answer"] == answer
 
     def test_invalid_question_type_dropped(self):
         original = "题干？"

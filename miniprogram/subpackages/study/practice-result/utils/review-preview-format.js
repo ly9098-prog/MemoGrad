@@ -20,22 +20,39 @@ function pad2(n) {
 return String(Math.max(0, Number(n) || 0)).padStart(2, '0');
 }
 
+function stripHtmlTags(value) {
+const source = String(value || '')
+let output = ''
+let cursor = 0
+while (cursor < source.length) {
+const start = source.indexOf('<', cursor)
+if (start === -1) return output + source.slice(cursor)
+const end = source.indexOf('>', start + 1)
+if (end === -1) return output + source.slice(cursor)
+output += source.slice(cursor, start) + ' '
+cursor = end + 1
+}
+return output
+}
+
+function decodeBasicEntities(value) {
+const entities = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", apos: "'" };
+return String(value || '').replace(/&(nbsp|amp|lt|gt|quot|#39|apos);/gi, (_, name) => {
+return entities[name.toLowerCase()];
+});
+}
+
 function formatMathPreviewText(value) {
 if (value === undefined || value === null) return '';
-const source = String(value)
-.replace(/<br\s*\/?>/gi, ' ')
-.replace(/<[^>]+>/g, ' ')
-.replace(/&nbsp;/gi, ' ')
-.replace(/&amp;/gi, '&')
-.replace(/&lt;/gi, '<')
-.replace(/&gt;/gi, '>')
+const source = stripHtmlTags(String(value).replace(/<br\s*\/?>/gi, ' '))
+const decoded = decodeBasicEntities(source)
 .replace(/\r?\n/g, ' ')
 .replace(/\s+/g, ' ')
 .trim();
-if (!source) return '';
-const plain = toPlainInlineMathText(source);
-const rendered = plain !== null ? plain : formatInlineMathText(source);
-return String(rendered || source).replace(/\s+/g, ' ').trim();
+if (!decoded) return '';
+const plain = toPlainInlineMathText(decoded);
+const rendered = plain !== null ? plain : formatInlineMathText(decoded);
+return String(rendered || decoded).replace(/\s+/g, ' ').trim();
 }
 
 function formatAnswerPreview(value) {

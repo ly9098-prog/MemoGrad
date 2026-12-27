@@ -61,13 +61,6 @@ results: dict[str, Any] = {
 }
 
 
-def _mask_key(key: str) -> str:
-    """遮蔽 API Key，只保留前4位和后4位。"""
-    if not key or len(key) < 12:
-        return "***"
-    return f"{key[:4]}...{key[-4:]}"
-
-
 # ═══════════════════════════════════════════════════════════════════
 # 任务一：PostgreSQL 与 pgvector 检查
 # ═══════════════════════════════════════════════════════════════════
@@ -312,11 +305,9 @@ async def task3_embedding_check() -> dict:
     check["model_configured"] = bool(settings.EMBEDDING_MODEL)
     check["model_name"] = settings.EMBEDDING_MODEL
     check["expected_dim"] = settings.EMBEDDING_DIM
-    check["api_key_masked"] = _mask_key(settings.EMBEDDING_API_KEY)
 
     logger.info("EMBEDDING_MODEL: %s", settings.EMBEDDING_MODEL)
     logger.info("EMBEDDING_BASE_URL: %s", settings.EMBEDDING_BASE_URL)
-    logger.info("EMBEDDING_API_KEY: %s", _mask_key(settings.EMBEDDING_API_KEY))
     logger.info("EMBEDDING_DIM: %d", settings.EMBEDDING_DIM)
 
     if not settings.EMBEDDING_API_KEY:

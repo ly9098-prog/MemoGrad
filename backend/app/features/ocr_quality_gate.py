@@ -154,7 +154,18 @@ _RE_SHORT_GARBLED_LINE = re.compile(r"^[!-~]{1,20}$", re.MULTILINE)
 # ---------------------------------------------------------------------------
 # 选项结构破损检测
 # ---------------------------------------------------------------------------
-_RE_OPTION_MARKER = re.compile(r"(?:^|\n)\s*([A-D])\s*[.、:：)）]", re.MULTILINE)
+def _extract_option_markers(raw_text: str) -> list[str]:
+    markers: list[str] = []
+    for line in raw_text.splitlines():
+        stripped = line.lstrip()
+        if not stripped or stripped[0] not in "ABCD":
+            continue
+        index = 1
+        while index < len(stripped) and stripped[index].isspace():
+            index += 1
+        if index < len(stripped) and stripped[index] in ".、:：)）":
+            markers.append(stripped[0])
+    return markers
 
 # ---------------------------------------------------------------------------
 # next 指针语义断裂检测
@@ -250,7 +261,7 @@ def detect_ocr_contamination(raw_text: str) -> dict:
         details.append(f"检测到 {len(short_ascii_lines)} 行疑似水印/噪声短文本")
 
     # ---- 4. 选项结构破损检测 ----
-    option_markers = _RE_OPTION_MARKER.findall(raw_text)
+    option_markers = _extract_option_markers(raw_text)
     present_options = set(option_markers)
     if present_options:
         # 有选项但缺关键选项
@@ -302,7 +313,7 @@ def extract_options_from_raw(raw_text: str) -> set[str]:
     """
     if not raw_text:
         return set()
-    markers = _RE_OPTION_MARKER.findall(raw_text)
+    markers = _extract_option_markers(raw_text)
     return set(markers)
 
 

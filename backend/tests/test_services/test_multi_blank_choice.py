@@ -6,6 +6,10 @@ for shared-option multi-blank choice questions.
 
 from __future__ import annotations
 
+import time
+
+import pytest
+
 from app.features.multi_blank_choice import (
     build_blank_option_groups,
     detect_shared_option_multi_blank,
@@ -203,6 +207,40 @@ class TestParseMultiBlankAnswer:
         assert errors == []
         assert parsed == {"①": "B", "②": "D"}
 
+    def test_comma_and_multi_letter_values(self):
+        parsed, errors = parse_multi_blank_answer("①:B,②:A,C")
+        assert errors == []
+        assert parsed == {"①": "B", "②": "A,C"}
+
+    @pytest.mark.parametrize(
+        ("answer", "expected"),
+        [
+            ("slotA:A,slotB:B", {"slotA": "A", "slotB": "B"}),
+            ("blankA:A,blankB:B", {"blankA": "A", "blankB": "B"}),
+            ("a:A,b:B", {"a": "A", "b": "B"}),
+        ],
+    )
+    def test_comma_separated_named_slots(self, answer, expected):
+        parsed, errors = parse_multi_blank_answer(answer)
+        assert errors == []
+        assert parsed == expected
+
+    def test_long_tab_suffix_is_rejected_linearly(self):
+        payload = "9" + "\t" * 20_000
+        started = time.perf_counter()
+        parsed, errors = parse_multi_blank_answer(payload)
+        assert parsed == {}
+        assert errors and errors[0].startswith("unparseable_answer:")
+        assert time.perf_counter() - started < 1.0
+
+    def test_many_colon_pairs_with_non_ascii_prefix_stay_linear(self):
+        payload = "甲" + "a:A;" * 80_000
+        started = time.perf_counter()
+        parsed, errors = parse_multi_blank_answer(payload)
+        assert parsed == {"甲a": "A", "a": "A"}
+        assert errors == []
+        assert time.perf_counter() - started < 2.0
+
 
 # ── serialize_multi_blank_answer ─────────────────────────────────
 
@@ -323,6 +361,19 @@ class TestValidateMultiBlankQuestion:
         is_valid, errors = validate_multi_blank_question(groups, "①:X;②:Y")
         assert not is_valid
         assert any("not_in_group_options" in e for e in errors)
+
+    def test_long_invalid_slot_is_mapped_back_to_group(self):
+        long_slot = "a" * 5000
+        groups = [
+            self.make_group(long_slot, ["A", "B"]),
+            self.make_group("②", ["A", "B"]),
+        ]
+        is_valid, errors = validate_multi_blank_question(
+            groups, f"{long_slot}:X;②:Y"
+        )
+        assert not is_valid
+        assert any(e.startswith(f"answer_{long_slot}=") for e in errors)
+        assert any(e.startswith("answer_②=") for e in errors)
 
     def test_duplicate_group_id(self):
         groups = [self.make_group("①", ["A", "B"]),

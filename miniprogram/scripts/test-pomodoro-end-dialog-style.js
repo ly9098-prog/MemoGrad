@@ -260,7 +260,9 @@ if (testsFailed > 0) process.exit(1)
 
 // ── Helper: extract a CSS rule block by selector ───────────────
 function extractBlock(css, selector) {
-  var escaped = selector.replace(/\./g, '\\.').replace(/\s+/g, '\\s+')
+  var escaped = String(selector).trim().split(/\s+/).map(function (part) {
+    return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  }).join('\\s+')
   var re = new RegExp(escaped + '\\s*{([^}]*)}', 'i')
   var match = css.match(re)
   if (!match) return ''

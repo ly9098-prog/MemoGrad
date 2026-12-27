@@ -30,6 +30,33 @@ if (!text) return false
 var source = String(text)
 return /\\\([\s\S]*?\\\)/.test(source) || /\\\[[\s\S]*?\\\]/.test(source)
 }
+function _stripHtmlTags(text) {
+var source = String(text || '')
+var output = ''
+var cursor = 0
+while (cursor < source.length) {
+var start = source.indexOf('<', cursor)
+if (start === -1) return output + source.slice(cursor)
+var end = source.indexOf('>', start + 1)
+if (end === -1) return output + source.slice(cursor)
+if (end === start + 1) {
+output += source.slice(cursor, end)
+cursor = end
+continue
+}
+output += source.slice(cursor, start)
+cursor = end + 1
+}
+return output
+}
+function _decodeCanonicalEntity(name) {
+var key = String(name || '').toLowerCase()
+if (key === 'nbsp') return ' '
+if (key === 'amp') return '&'
+if (key === 'lt') return '<'
+if (key === 'gt') return '>'
+return ' '
+}
 function _textToHtml(text) {
 if (!text) return ''
 var parts = _normalizeLatexDelimiters(text).split(/(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)/)
@@ -41,15 +68,13 @@ return '<p>' + out.join('') + '</p>'
 }
 function _toCanonicalForm(text) {
 if (!text) return ''
-var s = String(text)
+var s = _stripHtmlTags(String(text)
 .replace(/\r\n/g, '\n').replace(/\r/g, '\n')
-.replace(/<[^>]+>/g, '')
+)
 .replace(/<br\s*\/?>/gi, '\n')
-.replace(/&nbsp;/gi, ' ')
-.replace(/&amp;/g, '&')
-.replace(/&lt;/g, '<')
-.replace(/&gt;/g, '>')
-.replace(/&[#a-zA-Z0-9]+;/g, ' ')
+.replace(/&(nbsp|amp|lt|gt|#[a-zA-Z0-9]+|[a-zA-Z0-9]+);/gi, function (_, name) {
+return _decodeCanonicalEntity(name)
+})
 .replace(/\$([^$\n]+?)\$/g, function(_, inner) {
 var plain = formatInlineMathText(inner)
 return /\\[a-zA-Z]+/.test(plain) ? '' : plain

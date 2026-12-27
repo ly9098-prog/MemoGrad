@@ -14,11 +14,26 @@ function templates(directory) {
   })
 }
 
+function stripHtmlComments(markup) {
+  const source = String(markup || '')
+  let output = ''
+  let cursor = 0
+  while (cursor < source.length) {
+    const start = source.indexOf('<!--', cursor)
+    if (start === -1) return output + source.slice(cursor)
+    output += source.slice(cursor, start)
+    const end = source.indexOf('-->', start + 4)
+    if (end === -1) throw new Error('Unterminated HTML comment in template')
+    cursor = end + 3
+  }
+  return output
+}
+
 // Discover consumers instead of freezing a list: new drawers must obey the same
 // contract, including consumers in isolated component style scopes.
 function sheetHosts() {
   return ['pages', 'subpackages', 'components'].flatMap(templates).flatMap(file => {
-    const markup = read(file).replace(/<!--[\s\S]*?-->/g, '')
+    const markup = stripHtmlComments(read(file))
     return [...markup.matchAll(/<motion-sheet\b[^>]*>([\s\S]*?)<\/motion-sheet>/g)]
       .map((match, index) => ({ file, index, markup: match[0], content: match[1] }))
   })

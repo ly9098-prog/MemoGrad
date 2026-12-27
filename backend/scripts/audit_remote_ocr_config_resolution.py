@@ -7,16 +7,18 @@ Output:
 
 from __future__ import annotations
 
-import ast
 import json
 import os
-import sys
+import re
 from pathlib import Path
 
 REPORTS_DIR = "reports/sprint4d"
 os.makedirs(REPORTS_DIR, exist_ok=True)
 
 BACKEND = Path(__file__).resolve().parent.parent / "app"
+_PADDLEOCR_ENDPOINT_RE = re.compile(
+    r"https?://paddleocr\.aistudio-app\.com(?![A-Za-z0-9_.-])"
+)
 
 
 def trace_config_flow() -> dict:
@@ -42,7 +44,7 @@ def trace_config_flow() -> dict:
             stripped = line.strip()
 
             # Hardcoded PaddleOCR-VL endpoint
-            if "paddleocr.aistudio-app.com" in stripped:
+            if _PADDLEOCR_ENDPOINT_RE.search(stripped):
                 findings["hardcoded_endpoints"].append({
                     "file": rel,
                     "line": i,

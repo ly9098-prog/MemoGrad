@@ -15,6 +15,7 @@ import re
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
+from urllib.parse import urlsplit
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -111,14 +112,25 @@ def url_to_storage_key(url: str) -> str:
         https://bucket.cos.region.myqcloud.com/static/question-assets/...
             → question-assets/...
     """
-    # Strip public base URL
-    if STATIC_PREFIX in url:
-        key = url.split(STATIC_PREFIX, 1)[1]
-    elif ".myqcloud.com/" in url:
-        key = url.split(".myqcloud.com/", 1)[1]
-    else:
-        key = url
-    return key.lstrip("/")
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return url.lstrip("/")
+    path = parsed.path
+
+    # Strip the public static prefix from the parsed path, never from the
+    # hostname or query string.
+    if STATIC_PREFIX in path:
+        return path.split(STATIC_PREFIX, 1)[1].lstrip("/")
+
+    # Only treat a URL as a COS key when its parsed hostname is under the
+    # Tencent Cloud COS domain. Substring checks let arbitrary paths or query
+    # parameters spoof the storage hostname.
+    hostname = (parsed.hostname or "").lower()
+    if hostname.endswith(".myqcloud.com"):
+        return path.lstrip("/")
+
+    return url.lstrip("/")
 
 
 def extract_asset_urls(obj: Any, field_name: str = "") -> list[dict]:

@@ -161,18 +161,16 @@ class TestTask3EmbeddingCheck:
     """任务三：Embedding 配置检查与 API 连通性验证。"""
 
     def test_api_key_not_logged(self):
-        """测试 API Key 不会完整输出到日志。"""
-        from scripts.phase_5_2_1_deploy import _mask_key
-        masked = _mask_key("sk-1234567890abcdef")
-        assert "sk-1" in masked
-        assert "cdef" in masked
-        assert "234567890abc" not in masked
+        """测试部署检查不会输出或保存 API Key 片段。"""
+        from pathlib import Path
 
-    def test_api_key_short_key_masked(self):
-        """测试短 Key 完全遮蔽。"""
-        from scripts.phase_5_2_1_deploy import _mask_key
-        assert _mask_key("") == "***"
-        assert _mask_key("short") == "***"
+        script_path = (
+            Path(__file__).parent.parent.parent / "scripts" / "phase_5_2_1_deploy.py"
+        )
+        content = script_path.read_text(encoding="utf-8")
+        assert "_mask_key" not in content
+        assert "api_key_masked" not in content
+        assert 'logger.info("EMBEDDING_API_KEY: %s"' not in content
 
     def test_embedding_config_completeness_check(self):
         """测试配置完整性检查逻辑。"""
@@ -643,11 +641,12 @@ class TestDeploymentScript:
         assert "phase_5_2_1_deployment_report.md" in content
 
     def test_deploy_script_api_key_masking(self):
-        """测试部署脚本中 API Key 遮蔽。"""
+        """测试部署脚本仅记录 API Key 是否配置。"""
         from pathlib import Path
         script_path = Path(__file__).parent.parent.parent / "scripts" / "phase_5_2_1_deploy.py"
         content = script_path.read_text(encoding="utf-8")
-        assert "_mask_key" in content
+        assert 'check["api_key_configured"] = bool(settings.EMBEDDING_API_KEY)' in content
+        assert "api_key_masked" not in content
         assert "API Key 必须通过 Secret 注入" not in content or True  # 文档性检查
 
 

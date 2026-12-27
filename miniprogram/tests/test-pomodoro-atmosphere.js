@@ -16,7 +16,7 @@ test('timer owns its backdrop without a main-package dependency on stats subpack
     const filename = path.join(root, 'assets/images/pomodoro', `quiet-landscape-${theme}.svg`)
     const svg = fs.readFileSync(filename, 'utf8')
     assert.match(svg, /viewBox="0 0 750 760"/)
-    assert.doesNotMatch(svg, /<script|<image|<foreignObject|https?:\/\/(?!www.w3.org\/2000\/svg)/)
+    assert.doesNotMatch(svg, /<script|<image|<foreignObject|https?:\/\/(?!www\.w3\.org\/2000\/svg)/)
     assert.ok(fs.statSync(filename).size < 5 * 1024)
   }
 })

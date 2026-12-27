@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from app.features.text_question_parser import (
+    _break_inline_text,
     _normalize_text,
     _split_batch,
     parse_text_questions,
@@ -297,3 +300,29 @@ class TestCodeBlockInStem:
         assert "j++)    printf" not in stem
         assert q["answer"] == "B"
         assert q["is_valid"]
+
+
+class TestLinearParsingRegressions:
+    def test_crlf_separator_lines_split(self):
+        text = (
+            "第一题\r\n题干1\r\nA. a\r\nB. b\r\n---\r\n"
+            "第二题\r\n题干2\r\nA. c\r\nB. d"
+        )
+        parts = _split_batch(_normalize_text(text))
+        assert len(parts) == 2
+        assert "题干1" in parts[0]
+        assert "题干2" in parts[1]
+
+    def test_long_blank_run_is_linear(self):
+        text = "\n" * 20_000
+        started = time.perf_counter()
+        parts = _split_batch(text)
+        assert parts == [text]
+        assert time.perf_counter() - started < 1.0
+
+    def test_inline_options_and_subquestions_break_at_expected_positions(self):
+        assert _break_inline_text("题干 A. 甲 B. 乙") == "题干\nA. 甲\nB. 乙"
+        assert (
+            _break_inline_text("题干 ① A. 甲 ② B. 乙")
+            == "题干\n①\nA. 甲\n②\nB. 乙"
+        )

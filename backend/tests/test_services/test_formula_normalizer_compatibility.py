@@ -5,19 +5,25 @@
 - is_math_subject：数学学科判断
 - safe_fix_ocr_formula：安全公式修复（非数学学科透传）
 - normalize_text_import_math：文本导入数学归一化
+- wrap_inline_math：行内数学公式包裹
 - parse_latex_table：LaTeX 表格解析
 - extract_tables_from_text：表格提取替换
 """
 
 from __future__ import annotations
 
+import time
+
 from app.services.formula_normalizer import (
+    _split_inline_math_spans,
     extract_tables_from_text,
     fix_ocr_formula,
     is_math_subject,
+    normalize_text_import_delimiters,
     normalize_text_import_math,
     parse_latex_table,
     safe_fix_ocr_formula,
+    wrap_inline_math,
 )
 
 
@@ -102,6 +108,37 @@ class TestNormalizeTextImportMath:
 
     def test_preserves_display_math(self) -> None:
         assert normalize_text_import_math("$$x^2$$") == "$$x^2$$"
+
+    def test_tolerates_mixed_dollar_artifacts(self) -> None:
+        assert (
+            normalize_text_import_delimiters(r"\($x$\) / \[$$y$$\]")
+            == "$x$ / $$y$$"
+        )
+
+    def test_long_unclosed_latex_delimiters_are_linear(self) -> None:
+        payload = r"\(" * 20_000
+        started = time.perf_counter()
+        assert normalize_text_import_delimiters(payload) == payload
+        assert time.perf_counter() - started < 1.0
+
+
+class TestWrapInlineMath:
+    """wrap_inline_math 在保持既有定界符的同时包裹裸 LaTeX。"""
+
+    def test_preserves_existing_math_spans(self) -> None:
+        text = r"公式 $a$、$$b$$、\(c\) 与 \[d\]"
+        assert wrap_inline_math(text) == text
+
+    def test_unmatched_display_dollar_allows_later_inline_span(self) -> None:
+        assert _split_inline_math_spans("a$$b$c") == ["a$", "$b$", "c"]
+        assert _split_inline_math_spans("$a$$b$") == ["", "$a$", "", "$b$", ""]
+
+    def test_long_unclosed_delimiters_are_linear(self) -> None:
+        payload = r"\($x$" * 3000
+        started = time.perf_counter()
+        parts = _split_inline_math_spans(payload)
+        assert len(parts) > 1
+        assert time.perf_counter() - started < 1.0
 
 
 class TestParseLatexTable:

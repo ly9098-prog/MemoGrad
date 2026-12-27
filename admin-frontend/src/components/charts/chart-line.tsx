@@ -99,7 +99,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 function estimatedTextWidth(label: string, fontSize: number): number {
   let width = 0;
   for (const character of label) {
-    width += /[⺀-鿿　-〿＀-￯]/.test(character)
+    width += /[\u2E80-\u9FFF\uFF00-\uFFEF]/.test(character)
       ? fontSize
       : fontSize * 0.6;
   }

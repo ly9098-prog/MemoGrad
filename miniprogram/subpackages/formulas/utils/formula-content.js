@@ -9,13 +9,10 @@
  */
 
 function decodeBasicEntities(value) {
-  return String(value == null ? '' : value)
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
+  var entities = { nbsp: ' ', lt: '<', gt: '>', amp: '&', quot: '"', '#39': "'", apos: "'" }
+  return String(value == null ? '' : value).replace(/&(nbsp|lt|gt|amp|quot|#39|apos);/gi, function (_, name) {
+    return entities[name.toLowerCase()]
+  })
 }
 
 function escapeHtml(value) {
@@ -23,6 +20,26 @@ function escapeHtml(value) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
+}
+
+function stripHtmlTags(value) {
+  var source = String(value == null ? '' : value)
+  var output = ''
+  var cursor = 0
+  while (cursor < source.length) {
+    var start = source.indexOf('<', cursor)
+    if (start === -1) return output + source.slice(cursor)
+    var end = source.indexOf('>', start + 1)
+    if (end === -1) return output + source.slice(cursor)
+    if (end === start + 1) {
+      output += source.slice(cursor, end)
+      cursor = end
+      continue
+    }
+    output += source.slice(cursor, start)
+    cursor = end + 1
+  }
+  return output
 }
 
 function stripOuterMathDelimiters(value) {
@@ -373,10 +390,9 @@ function normalizeFractions(value) {
 }
 
 function normalizeLatexSource(value) {
-  var source = decodeBasicEntities(value)
+  var source = stripHtmlTags(decodeBasicEntities(value)
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/?(?:p|div|li)[^>]*>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
+    .replace(/<\/?(?:p|div|li)[^>]*>/gi, '\n'))
     .replace(/\r\n?/g, '\n')
     .trim()
 

@@ -24,6 +24,33 @@ class TestUrlToStorageKey:
             "https://bucket.cos.region.myqcloud.com/static/question-assets/202607/q.png"
         ) == "question-assets/202607/q.png"
 
+    def test_cos_hostname_must_not_come_from_path_or_query(self):
+        path_spoof = (
+            "https://cdn.example.com/path/.myqcloud.com/"
+            "question-assets/q.png"
+        )
+        query_spoof = (
+            "https://cdn.example.com/download?next="
+            "https://bucket.cos.ap-shanghai.myqcloud.com/question-assets/q.png"
+        )
+        assert url_to_storage_key(path_spoof) == path_spoof.lstrip("/")
+        assert url_to_storage_key(query_spoof) == query_spoof.lstrip("/")
+
+    def test_cos_hostname_must_match_domain_boundary(self):
+        lookalike = (
+            "https://bucket.cos.region.myqcloud.com.evil.test/"
+            "question-assets/q.png"
+        )
+        assert url_to_storage_key(lookalike) == lookalike
+
+    def test_static_prefix_in_query_is_not_stripped(self):
+        url = "https://cdn.example.com/download?next=/static/question-assets/q.png"
+        assert url_to_storage_key(url) == url
+
+    def test_malformed_ipv6_url_falls_back_to_original_key(self):
+        url = "http://[malformed/question-assets/q.png"
+        assert url_to_storage_key(url) == url
+
 
 class TestExtractAssetUrls:
     def test_extract_from_content_segments(self):

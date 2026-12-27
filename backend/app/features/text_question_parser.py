@@ -29,11 +29,14 @@ logger = logging.getLogger(__name__)
 # 分隔线模式
 # ============================================================
 
-# 批量题分隔：3+ 个 = 或 3+ 个 *
-_BATCH_SEPARATOR_RE = re.compile(r"\n\s*(?:={3,}|\*{3,}|\-{3,})\s*\n")
+# 批量题分隔：3+ 个 = / * / -
+_BATCH_SEPARATOR_RE = re.compile(
+    r"^[ \t]*(?:={3,}|\*{3,}|-{3,})[ \t]*\r?$",
+    re.MULTILINE,
+)
 
 # 题内分隔（自测版上下分栏）：3+ 个 -
-_SECTION_SEPARATOR_RE = re.compile(r"\n\s*\-{3,}\s*\n")
+_SECTION_SEPARATOR_RE = re.compile(r"^[ \t]*-{3,}[ \t]*\r?$", re.MULTILINE)
 
 # ============================================================
 # 标签模式（兼容中英文、全角半角括号）
@@ -107,10 +110,54 @@ _BATCH_Q_NUMBER_RE = re.compile(r"^\s*(\d+)\s*[.．、]\s*")
 _QUESTION_LABEL_SPLIT_RE = re.compile(r"(?=(?:【|\[)\s*(?:题目|题干)\s*(?:】|\]))")
 
 # 回退分题：内联 --- 分隔（格式化破坏时可能不在独立行）
-_INLINE_BATCH_SEP_RE = re.compile(r"\s{2,}-{3,}\s{2,}|[。！？.!?]\s*-{3,}\s*")
+def _split_inline_batch_separators(text: str) -> list[str]:
+    parts: list[str] = []
+    previous = 0
+    index = 0
+    length = len(text)
+    while index < length:
+        if text[index].isspace():
+            whitespace_end = index + 1
+            while whitespace_end < length and text[whitespace_end].isspace():
+                whitespace_end += 1
+            if (
+                whitespace_end - index >= 2
+                and text.startswith("---", whitespace_end)
+            ):
+                hyphen_end = whitespace_end + 3
+                while hyphen_end < length and text[hyphen_end] == "-":
+                    hyphen_end += 1
+                match_end = hyphen_end
+                while match_end < length and text[match_end].isspace():
+                    match_end += 1
+                if match_end - hyphen_end >= 2:
+                    parts.append(text[previous:index])
+                    previous = match_end
+                    index = match_end
+                    continue
+            index = whitespace_end
+            continue
 
-# 子题标记（如 ①、②、(①)、\(①\) 等，常见于 AI 复制格式的多小题题干）
-_SUBQ_MARKER_RE = re.compile(r"^\s*(?:\\?[\(\\]?\s*)?[①②③④⑤⑥⑦⑧⑨⑩](?:\s*\\?[\)]?)?\s*")
+        if text[index] in "。！？.!?":
+            hyphen_start = index + 1
+            while hyphen_start < length and text[hyphen_start].isspace():
+                hyphen_start += 1
+            if text.startswith("---", hyphen_start):
+                hyphen_end = hyphen_start + 3
+                while hyphen_end < length and text[hyphen_end] == "-":
+                    hyphen_end += 1
+                match_end = hyphen_end
+                while match_end < length and text[match_end].isspace():
+                    match_end += 1
+                parts.append(text[previous:index])
+                previous = match_end
+                index = match_end
+                continue
+        index += 1
+
+    parts.append(text[previous:])
+    return parts
+
 
 # 题号前缀（如 "29．"、"30. "、"1) "）
 _Q_NUMBER_PREFIX_RE = re.compile(r"^\s*\d+\s*[.．、)）]\s*")
@@ -190,7 +237,7 @@ def _split_batch(text: str) -> list[str]:
         return parts
 
     # 回退：内联 --- 拆分（格式化破坏时可能不在独立行）
-    parts = _INLINE_BATCH_SEP_RE.split(text)
+    parts = _split_inline_batch_separators(text)
     parts = [p.strip() for p in parts if p.strip()]
     if len(parts) > 1:
         return parts
@@ -216,10 +263,111 @@ def _clean_bracket_residue(text: str) -> str:
     """清除标签解析后残留的括号字符。"""
     text = text.strip()
     # 去除行首孤立的 ] 或 】 残留（后跟非字母数字字符或空白才安全删除）
-    text = re.sub(r"^\s*[\]】>](?:\s+)", "", text)
+    if text and text[0] in "]】>" and len(text) > 1 and text[1].isspace():
+        text = text[1:].lstrip()
     # 去除行尾孤立的 [ 或 【 残留
-    text = re.sub(r"(?:\s+)[\[【<]\s*$", "", text)
+    if len(text) >= 2 and text[-1] in "[【<" and text[-2].isspace():
+        text = text[:-1].rstrip()
     return text.strip()
+
+
+def _insert_newlines_at_boundaries(text: str, boundaries: list[int]) -> str:
+    if not boundaries:
+        return text
+    pieces: list[str] = []
+    cursor = 0
+    for boundary in sorted(set(boundaries)):
+        if boundary < cursor:
+            continue
+        pieces.append(text[cursor:boundary])
+        pieces.append("\n")
+        cursor = boundary
+        while cursor < len(text) and text[cursor].isspace():
+            cursor += 1
+    pieces.append(text[cursor:])
+    return "".join(pieces)
+
+
+def _insert_inline_option_breaks(text: str) -> str:
+    boundaries: list[int] = []
+    index = 0
+    length = len(text)
+    delimiter_chars = ".．、:：)）"
+    while index < length:
+        if text[index] not in "ABCDabcd":
+            index += 1
+            continue
+        marker_end = index + 1
+        while marker_end < length and text[marker_end].isspace():
+            marker_end += 1
+        if marker_end >= length or text[marker_end] not in delimiter_chars:
+            index += 1
+            continue
+        after_delimiter = marker_end + 1
+        if after_delimiter >= length or not text[after_delimiter].isspace():
+            index += 1
+            continue
+        if index == 0:
+            index += 1
+            continue
+
+        boundary = index
+        if text[index - 1].isspace():
+            while boundary > 0 and text[boundary - 1].isspace():
+                boundary -= 1
+        if boundary > 0:
+            boundaries.append(boundary)
+        index += 1
+
+    return _insert_newlines_at_boundaries(text, boundaries)
+
+
+def _insert_subq_inline_option_breaks(text: str) -> str:
+    boundaries: list[int] = []
+    circled = "①②③④⑤⑥⑦⑧⑨⑩"
+    index = 0
+    length = len(text)
+    while index < length:
+        if text[index] not in circled:
+            index += 1
+            continue
+
+        forward = index + 1
+        while forward < length and text[forward].isspace():
+            forward += 1
+        if forward < length and text[forward] == ")":
+            forward += 1
+        while forward < length and text[forward].isspace():
+            forward += 1
+        if forward >= length or text[forward] not in "ABCDabcd":
+            index += 1
+            continue
+        forward += 1
+        while forward < length and text[forward].isspace():
+            forward += 1
+        if forward >= length or text[forward] not in ".．、:：)）":
+            index += 1
+            continue
+
+        marker_whitespace_start = index
+        while (
+            marker_whitespace_start > 0
+            and text[marker_whitespace_start - 1].isspace()
+        ):
+            marker_whitespace_start -= 1
+        if marker_whitespace_start < index:
+            boundaries.append(marker_whitespace_start)
+
+        prefix_index = marker_whitespace_start - 1
+        if prefix_index >= 0 and text[prefix_index] in "(\\":
+            boundary = prefix_index
+            while boundary > 0 and text[boundary - 1].isspace():
+                boundary -= 1
+            if boundary < prefix_index:
+                boundaries.append(boundary)
+        index += 1
+
+    return _insert_newlines_at_boundaries(text, boundaries)
 
 
 def _break_inline_text(text: str) -> str:
@@ -233,12 +381,75 @@ def _break_inline_text(text: str) -> str:
         r"\*{0,2}\s*第\s*[一二三四五六七八九十\d]+\s*题\s*\*{0,2}\s*[：:]?\s*", "", text
     )
     # 在选项标记前插入换行（A.xxx B.xxx 等，要求选项后跟空格以确保是真实选项）
-    text = re.sub(r"(?<=[^\s])\s*(?=[A-Da-d]\s*[.．、:：)）]\s)", "\n", text)
+    text = _insert_inline_option_breaks(text)
     # 在子题标记（如 \(①\)、\(②\)）前插入换行，确保其独立成行后被跳过
-    text = re.sub(
-        r"\s+(?=[\(\\]?\s*[①②③④⑤⑥⑦⑧⑨⑩]\s*\)?\s*[A-Da-d]\s*[.．、:：)）])", "\n", text
-    )
+    text = _insert_subq_inline_option_breaks(text)
     return text
+
+
+def _strip_subq_marker(text: str) -> str:
+    value = text.lstrip()
+    index = 0
+    if index < len(value) and value[index] == "\\":
+        index += 1
+    if index < len(value) and value[index] in "(\\":
+        index += 1
+    while index < len(value) and value[index].isspace():
+        index += 1
+    if index >= len(value) or value[index] not in "①②③④⑤⑥⑦⑧⑨⑩":
+        return text
+    index += 1
+    while index < len(value) and value[index].isspace():
+        index += 1
+    if index < len(value) and value[index] == "\\":
+        index += 1
+    if index < len(value) and value[index] == ")":
+        index += 1
+    while index < len(value) and value[index].isspace():
+        index += 1
+    return value[index:]
+
+
+def _split_option_answer_analysis(text: str) -> tuple[str, str, str] | None:
+    length = len(text)
+    for index in range(1, length - 1):
+        if text[index] not in "ABCDabcd":
+            continue
+        if not text[index - 1].isspace() or not text[index + 1].isspace():
+            continue
+        left_end = index
+        while left_end > 0 and text[left_end - 1].isspace():
+            left_end -= 1
+        if left_end == 0:
+            continue
+        right_start = index + 1
+        while right_start < length and text[right_start].isspace():
+            right_start += 1
+        if right_start >= length:
+            continue
+        return text[:left_end].strip(), text[index].upper(), text[right_start:].strip()
+    return None
+
+
+def _has_analysis_signal(text: str) -> bool:
+    if any(
+        signal in text
+        for signal in (
+            "→",
+            "=",
+            "故答",
+            "故案",
+            "故为",
+            "因此",
+            "所以",
+            "故选",
+            "综上",
+            "根据",
+        )
+    ):
+        return True
+    from_index = text.find("由")
+    return from_index >= 0 and "可知" in text[from_index + 1 :]
 
 
 def _clean_stem_number(stem: str) -> str:
@@ -283,11 +494,48 @@ def _normalize_option_math(text: str) -> str:
     # delimiters for the client renderer.
     value = re.sub(r"\$\$([\s\S]*?)\$\$", r"\1", value)
     value = re.sub(r"(?<!\$)\$([^$\n]+?)\$(?!\$)", r"\1", value)
-    value = re.sub(r"^\$\s*(.*?)\s*\$$", r"\1", value, flags=re.S)
+    has_trailing_newline = value.endswith("\n")
+    closing_index = len(value) - 1 if has_trailing_newline else len(value)
+    if (
+        closing_index >= 2
+        and value.startswith("$")
+        and value[closing_index - 1] == "$"
+    ):
+        value = (
+            value[1 : closing_index - 1].strip()
+            + ("\n" if has_trailing_newline else "")
+        )
     return value
 
 
-_INLINE_OPTION_SPLIT_RE = re.compile(r"\s+(?=[A-Da-d]\s*[.．、:：)）])")
+def _split_inline_option_candidates(text: str) -> list[str]:
+    boundaries: list[int] = []
+    delimiter_chars = ".．、:：)）"
+    index = 0
+    length = len(text)
+    while index < length:
+        if text[index] in "ABCDabcd" and index > 0 and text[index - 1].isspace():
+            marker_end = index + 1
+            while marker_end < length and text[marker_end].isspace():
+                marker_end += 1
+            if marker_end < length and text[marker_end] in delimiter_chars:
+                boundary = index
+                while boundary > 0 and text[boundary - 1].isspace():
+                    boundary -= 1
+                if boundary > 0 and (not boundaries or boundaries[-1] != boundary):
+                    boundaries.append(boundary)
+        index += 1
+
+    if not boundaries:
+        return [text]
+
+    parts: list[str] = []
+    previous = 0
+    for boundary in boundaries:
+        parts.append(text[previous:boundary].strip())
+        previous = boundary
+    parts.append(text[previous:].strip())
+    return parts
 
 
 def _parse_options_from_text(text: str) -> list[dict[str, str]]:
@@ -329,7 +577,7 @@ def _parse_options_from_text(text: str) -> list[dict[str, str]]:
             continue
 
         # 一行中可能同时出现 A. ... B. ... C. ...
-        parts = _INLINE_OPTION_SPLIT_RE.split(stripped)
+        parts = _split_inline_option_candidates(stripped)
         candidates = parts if len(parts) > 1 else [stripped]
 
         if len(candidates) > 1:
@@ -369,7 +617,9 @@ def _parse_unlabeled_block(text: str) -> dict[str, Any]:
 
     # 检测内联选项：任何行包含多个选项标记（如 "A. xxx B. xxx"）
     has_inline_options = any(
-        len(_INLINE_OPTION_SPLIT_RE.split(ln.strip())) > 1 for ln in lines if ln.strip()
+        len(_split_inline_option_candidates(ln.strip())) > 1
+        for ln in lines
+        if ln.strip()
     )
     if has_inline_options or len(lines) <= 2:
         text = _break_inline_text(text)
@@ -466,7 +716,7 @@ def _parse_unlabeled_block(text: str) -> dict[str, Any]:
                 continue
 
         # 选项行检测（先去除子题标记如 ①、② 等，再匹配选项）
-        stripped_for_opt = _SUBQ_MARKER_RE.sub("", stripped).strip()
+        stripped_for_opt = _strip_subq_marker(stripped).strip()
         if not stripped_for_opt:
             continue
         if section in ("stem", "options"):
@@ -498,11 +748,9 @@ def _parse_unlabeled_block(text: str) -> dict[str, Any]:
                         section = "analysis"
                 # 值中嵌入单个答案字母（如 "指令系统 C 虚拟存储器"）
                 else:
-                    m2 = re.match(r"(.+?)\s+([A-Da-d])\s+(.+)", opt_val)
-                    if m2:
-                        clean_val = m2.group(1).strip()
-                        ans_letter = m2.group(2).upper()
-                        ana_text = m2.group(3).strip()
+                    split_option = _split_option_answer_analysis(opt_val)
+                    if split_option:
+                        clean_val, ans_letter, ana_text = split_option
                         if (
                             len(clean_val) > 3
                         ):  # 选项值必须足够长，避免 "选 A 或 B" 误匹配
@@ -562,9 +810,7 @@ def _parse_unlabeled_block(text: str) -> dict[str, Any]:
             # 答案通常为短文本（1-2行），后续长文本/分析特征 → 自动切换为解析
             if answer_lines and (
                 len(stripped) > 60
-                or re.search(
-                    r"[→=]|故[答案为]|因此|所以|故选|综上|根据|由.*可知", stripped
-                )
+                or _has_analysis_signal(stripped)
             ):
                 analysis_lines.append(stripped)
                 section = "analysis"
@@ -741,11 +987,15 @@ def _prepare_blocks(text: str) -> tuple[list[str], dict[str, Any] | None]:
     return cleaned, None
 
 
-_INLINE_ANSWER_LABEL_RE = re.compile(
-    r"(?:【|\[)?\s*(?:参考|正确)?\s*(?:答案|Answer|Ans|Key)\s*(?:】|\])?\s*[：:]",
-    re.IGNORECASE,
+_INLINE_ANSWER_LABEL_COMPACT_RE = re.compile(
+    r"(?:【|\[)?(?:参考|正确)?(?:答案|answer|ans|key)(?:】|\])?:"
 )
 _INLINE_OPTION_MARKER_RE = re.compile(r"\s[A-Da-d]\s*[.．、:：)）]\s*\S")
+
+
+def _contains_inline_answer_label(text: str) -> bool:
+    compact = "".join(text.split()).lower().replace("：", ":")
+    return bool(_INLINE_ANSWER_LABEL_COMPACT_RE.search(compact))
 
 
 def _rule_options_look_broken(options: list[dict[str, Any]]) -> bool:
@@ -769,7 +1019,7 @@ def _rule_options_look_broken(options: list[dict[str, Any]]) -> bool:
             continue
         if "\n" in text:
             return True
-        if _INLINE_ANSWER_LABEL_RE.search(text):
+        if _contains_inline_answer_label(text):
             return True
         if _INLINE_OPTION_MARKER_RE.search(text):
             return True

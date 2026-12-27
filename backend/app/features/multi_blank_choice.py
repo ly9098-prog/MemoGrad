@@ -36,16 +36,8 @@ _UNDERSCORE_BLANK_RE = re.compile(r"_{3,}")
 # (circled digit / digit / （N）) is a pair separator.
 _ANSWER_LETTER = r"[A-Ha-h]"
 _ANSWER_LETTERS_ONE_OR_MORE = r"[A-Ha-h]+(?:\s*[，,、]\s*(?=[A-Ha-h])\s*[A-Ha-h]+)*"
-# Value group used with explicit slot:value pairs; a following "letters:colon"
-# run means the separator starts the next pair (e.g. "1:B,2:D").
-_ANSWER_LETTERS_PAIR = (
-    r"[A-Ha-h]+(?:\s*[，,、]\s*(?=\s*[A-Ha-h])(?!\s*[A-Ha-h]+\s*[:：])\s*[A-Ha-h]+)*"
-)
 
 # Answer patterns (in priority order)
-_RE_CANONICAL = re.compile(
-    r"([^:：;；]+?)\s*[:：]\s*(" + _ANSWER_LETTERS_PAIR + r")\s*(?:[;；]|$)"
-)
 _RE_CIRCLED_ANSWER = re.compile(r"([①-⑳])\s*(" + _ANSWER_LETTERS_ONE_OR_MORE + ")")
 _RE_PAREN_ANSWER = re.compile(
     r"[（(]\s*(\d+)\s*[）)]\s*(" + _ANSWER_LETTERS_ONE_OR_MORE + ")"
@@ -60,6 +52,7 @@ _RE_CHINESE_SLOT_PREFIX = re.compile(
     + _ANSWER_LETTERS_ONE_OR_MORE
     + r")"
 )
+_COLON_RE = re.compile(r"[:：]")
 
 
 def extract_blank_slots(stem: str) -> list[str]:
@@ -124,6 +117,73 @@ def normalize_answer_value(raw_value: str) -> str:
         return ""
     upper_sorted = sorted({ch.upper() for ch in letters})
     return ",".join(upper_sorted)
+
+
+def _extract_colon_pairs(text: str) -> list[tuple[str, str]]:
+    pairs: list[tuple[str, str]] = []
+    position = 0
+    length = len(text)
+    value_separators = ",，、"
+
+    while position < length:
+        colon_match = _COLON_RE.search(text, position)
+        if colon_match is None:
+            break
+        colon = colon_match.start()
+        slot = text[position:colon].strip().strip(";；,，、")
+        if not slot:
+            position = colon + 1
+            continue
+
+        value_start = colon + 1
+        while value_start < length and text[value_start].isspace():
+            value_start += 1
+        if value_start >= length or not (
+            text[value_start].isascii() and text[value_start].isalpha()
+        ):
+            position = colon + 1
+            continue
+
+        value_end = value_start
+        while value_end < length:
+            char = text[value_end]
+            if char in value_separators and _comma_starts_colon_pair(text, value_end):
+                break
+            if (
+                (char.isascii() and char.isalpha())
+                or char.isspace()
+                or char in value_separators
+            ):
+                value_end += 1
+                continue
+            break
+
+        raw_value = text[value_start:value_end].rstrip().rstrip(value_separators)
+        if raw_value:
+            pairs.append((slot, raw_value))
+        position = value_end
+
+    return pairs
+
+
+def _comma_starts_colon_pair(text: str, comma_index: int) -> bool:
+    """Return whether a comma-like separator begins a following ``slot:value``."""
+    position = comma_index + 1
+    length = len(text)
+    while position < length and text[position].isspace():
+        position += 1
+    slot_start = position
+    while (
+        position < length
+        and not text[position].isspace()
+        and text[position] not in ":：,，、;；"
+    ):
+        position += 1
+    if position == slot_start:
+        return False
+    while position < length and text[position].isspace():
+        position += 1
+    return position < length and text[position] in ":："
 
 
 # ── Answer parsing ───────────────────────────────────────────────
@@ -213,45 +273,15 @@ def parse_multi_blank_answer(
             # instead of failing the whole answer as unparseable.
             errors.append(f"invalid_value_for_slot_{slot}: {raw_val.strip()}")
 
-    # -- Strategy 1: Canonical "slot:value; slot:value" OR "slot:value,slot:value" --
-    # Split by semicolons or commas that appear between "letter" and "digit/circled" boundaries
-    # Use a regex that handles both semicolons and commas as pair separators
-    #
-    # Match: "slot:value" pairs — slot is any non-empty text up to :, value is
-    # one or more letters (comma/顿号 separated allowed within a value)
-    # Pairs can be separated by ; or ,
-    all_pairs = list(
-        re.finditer(
-            r"([^:：;；]+?)\s*[:：]\s*([A-Za-z][A-Za-z\s，,、]*)\s*(?:[;；]|$)",
-            text,
-        )
-    )
-    if len(all_pairs) >= 2:
-        for m in all_pairs:
-            _add_pair(m.group(1), m.group(2))
+    # -- Strategy 1: Canonical "slot:value; slot:value" or "slot:value,slot:value" --
+    # Parse linearly instead of using nested lazy matches with overlapping whitespace.
+    all_pairs = _extract_colon_pairs(text)
+    if all_pairs:
+        for slot, raw_value in all_pairs:
+            _add_pair(slot, raw_value)
+        result.pop("", None)
         if result:
             return result, errors
-
-    # Single canonical pair with more than one colon/equals - try broader match
-    if ":" in text or "：" in text:
-        for m in re.finditer(r"(.+?)\s*[:：]\s*([A-Za-z][A-Za-z\s，,、]*)\s*", text):
-            _add_pair(m.group(1), m.group(2))
-        if result:
-            result.pop("", None)
-            # If we got only 1 result but text clearly has multiple slots separated
-            # by comma, try comma-split per pair
-            if len(result) == 1 and ("," in text or "，" in text):
-                parts = re.split(r"[，,]", text)
-                for part in parts:
-                    m2 = re.match(
-                        r"(.+?)\s*[:：]\s*([A-Za-z][A-Za-z\s，,、]*)\s*",
-                        part.strip(),
-                    )
-                    if m2:
-                        _add_pair(m2.group(1), m2.group(2))
-                result.pop("", None)
-            if result:
-                return result, errors
 
     # -- Strategy 2: Circled answer "①B、②D" / "①AC、②D" --
     circled_matches = list(_RE_CIRCLED_ANSWER.finditer(text))
@@ -519,9 +549,12 @@ def validate_multi_blank_question(
         # invalid_value_for_slot_<slot> errors; name the offending slot's
         # option set so reviewers see which group is wrong.
         for error in list(errors):
-            m = re.match(r"invalid_value_for_slot_(.+?):", error)
-            if m:
-                slot = m.group(1)
+            prefix = "invalid_value_for_slot_"
+            if error.startswith(prefix):
+                slot, separator, _ = error[len(prefix) :].partition(":")
+            else:
+                slot, separator = "", ""
+            if slot and separator:
                 valid_keys = _group_option_keys(groups, slot)
                 if valid_keys:
                     errors.append(

@@ -32,6 +32,42 @@ class ExamPaperStateError(ValueError):
     pass
 
 
+class ExamPaperLockedError(ExamPaperStateError):
+    pass
+
+
+class ExamPaperPublishStateError(ExamPaperStateError):
+    pass
+
+
+class ExamPaperRestoreStateError(ExamPaperStateError):
+    pass
+
+
+class ExamPaperConflictError(ExamPaperStateError):
+    pass
+
+
+class ExamPaperQuickFillUnsupportedError(ExamPaperStateError):
+    pass
+
+
+class ExamPaperQuickFillNotEmptyError(ExamPaperStateError):
+    pass
+
+
+class ExamPaperQuickFillPrerequisiteError(ExamPaperStateError):
+    pass
+
+
+class ExamPaperValidationError(ValueError):
+    pass
+
+
+class ExamPaperQuickFillValidationError(ExamPaperValidationError):
+    pass
+
+
 # 408 统考计算机综合选择题固定结构：40 题 × 2 分 = 80 分。
 # 前 40 题必须严格按下列科目区间编排；当候选题超过 40 道时，
 # 额外题目再按目标占比、剩余题量和连续科目惩罚做稳定均衡排序。
@@ -1199,7 +1235,7 @@ async def create_exam_paper(
 ) -> ExamPaper:
     title = data.title.strip()
     if not title:
-        raise ValueError("试卷名称不能为空")
+        raise ExamPaperValidationError("试卷名称不能为空")
     paper = ExamPaper(
         public_id=uuid4().hex,
         title=title,
@@ -1239,7 +1275,7 @@ async def update_exam_paper(
 ) -> ExamPaper:
     paper = await _get_paper(db, paper_id, lock=True)
     if paper.status != "draft":
-        raise ExamPaperStateError("已发布/归档试卷元数据不可直接修改，请新建版本")
+        raise ExamPaperLockedError("已发布/归档试卷元数据不可直接修改，请新建版本")
     before = {
         "title": paper.title,
         "paper_type": paper.paper_type,
@@ -1252,13 +1288,13 @@ async def update_exam_paper(
     if "title" in values:
         values["title"] = values["title"].strip()
         if not values["title"]:
-            raise ValueError("试卷名称不能为空")
+            raise ExamPaperValidationError("试卷名称不能为空")
     if "source" in values:
         values["source"] = (values["source"] or "").strip() or None
     future_type = values.get("paper_type", paper.paper_type)
     future_year = values.get("year", paper.year)
     if future_type == "past_exam_choice" and future_year is None:
-        raise ValueError("真题选择题卷必须填写年份")
+        raise ExamPaperValidationError("真题选择题卷必须填写年份")
     for key, value in values.items():
         setattr(paper, key, value)
     paper.updated_by = operator.id
@@ -1283,7 +1319,7 @@ async def replace_exam_paper_items(
 ) -> None:
     paper = await _get_paper(db, paper_id, lock=True)
     if paper.status != "draft":
-        raise ExamPaperStateError("已发布/归档试卷题目不可修改，请新建版本")
+        raise ExamPaperLockedError("已发布/归档试卷题目不可修改，请新建版本")
 
     ids = [item.question_id for item in data.items]
     rows = await db.execute(
@@ -1295,7 +1331,9 @@ async def replace_exam_paper_items(
     by_id = {int(q.id): (q, rev, subject) for q, rev, subject in rows.all()}
     if len(by_id) != len(ids):
         missing = sorted(set(ids) - set(by_id))
-        raise ValueError(f"部分题目不存在或缺少 current revision: {missing}")
+        raise ExamPaperValidationError(
+            f"部分题目不存在或缺少 current revision: {missing}"
+        )
 
     validation_errors: list[tuple[int, str]] = []
     for input_item in data.items:
@@ -1304,7 +1342,7 @@ async def replace_exam_paper_items(
         if reason is not None:
             validation_errors.append((int(question.id), reason))
     if validation_errors:
-        raise ValueError(_summarize_exam_item_errors(validation_errors))
+        raise ExamPaperValidationError(_summarize_exam_item_errors(validation_errors))
 
     ordered_items = list(data.items)
     if paper.paper_type == "past_exam_choice":
@@ -1386,11 +1424,13 @@ async def _fill_past_exam_paper_items(
     """
     paper = await _get_paper(db, paper_id, lock=True)
     if paper.status != "draft":
-        raise ExamPaperStateError("已发布/归档试卷题目不可修改，请新建版本")
+        raise ExamPaperLockedError("已发布/归档试卷题目不可修改，请新建版本")
     if paper.paper_type != "past_exam_choice":
-        raise ExamPaperStateError("仅历年真题选择题卷支持快速填入/刷新题目")
+        raise ExamPaperQuickFillUnsupportedError(
+            "仅历年真题选择题卷支持快速填入/刷新题目"
+        )
     if paper.year is None:
-        raise ValueError("真题选择题卷必须先填写年份")
+        raise ExamPaperQuickFillPrerequisiteError("真题选择题卷必须先填写年份")
 
     existing_count = int(
         (
@@ -1403,7 +1443,7 @@ async def _fill_past_exam_paper_items(
         or 0
     )
     if existing_count and not replace_existing:
-        raise ExamPaperStateError(
+        raise ExamPaperQuickFillNotEmptyError(
             "当前试卷已存在题目，快速添加仅允许空试卷使用；请使用“刷新题目”更新整卷。"
         )
 
@@ -1429,14 +1469,16 @@ async def _fill_past_exam_paper_items(
         detail = "；".join(candidate_diagnostics[:4])
         if detail:
             detail = f"（{detail}）"
-        raise ValueError(
+        raise ExamPaperQuickFillValidationError(
             f"{int(paper.year)} 年真题仅可靠匹配到 {len(candidate_items)}/"
             f"{EXAM408_CHOICE_TOTAL} 道，已取消写入并完整保留当前试卷。{detail}"
         )
 
     candidate_ids = [int(item["question_id"]) for item in candidate_items]
     if len(candidate_ids) != len(set(candidate_ids)):
-        raise ValueError("快速匹配结果存在重复题目，已取消写入并保留原试卷。")
+        raise ExamPaperQuickFillValidationError(
+            "快速匹配结果存在重复题目，已取消写入并保留原试卷。"
+        )
 
     # Re-load current revisions immediately before persistence.  Deliberately do
     # not join by Question.subject_id: official source position is the canonical
@@ -1450,7 +1492,9 @@ async def _fill_past_exam_paper_items(
         int(question.id): (question, revision) for question, revision in rows.all()
     }
     if len(by_id) != len(candidate_ids):
-        raise ValueError("快速匹配题目在写入前发生变化，已取消操作并保留原试卷。")
+        raise ExamPaperQuickFillValidationError(
+            "快速匹配题目在写入前发生变化，已取消操作并保留原试卷。"
+        )
 
     subject_ids = sorted({int(item["subject_id"]) for item in candidate_items})
     subject_rows = list(
@@ -1467,14 +1511,16 @@ async def _fill_past_exam_paper_items(
     )
     subjects_by_id = {int(subject.id): subject for subject in subject_rows}
     if len(subjects_by_id) != len(subject_ids):
-        raise ValueError("408 固定科目配置缺失或已停用，已取消操作并保留原试卷。")
+        raise ExamPaperQuickFillValidationError(
+            "408 固定科目配置缺失或已停用，已取消操作并保留原试卷。"
+        )
 
     new_rows: list[ExamPaperQuestion] = []
     for position, candidate in enumerate(candidate_items, start=1):
         question, revision = by_id[int(candidate["question_id"])]
         reason = _past_exam_item_validation_error(question, revision)
         if reason is not None:
-            raise ValueError(
+            raise ExamPaperQuickFillValidationError(
                 f"快速匹配题目 Q#{int(question.id)} 当前不可写入：{reason}；"
                 "已保留原试卷。"
             )
@@ -1485,17 +1531,17 @@ async def _fill_past_exam_paper_items(
         subject = subjects_by_id.get(int(candidate["subject_id"]))
 
         if expected_code is None or candidate_code != expected_code:
-            raise ValueError(
+            raise ExamPaperQuickFillValidationError(
                 f"快速匹配第 {position} 题科目不符合 408 固定题号结构，"
                 "已取消操作并保留原试卷。"
             )
         if source_no is not None and int(source_no) != position:
-            raise ValueError(
+            raise ExamPaperQuickFillValidationError(
                 f"快速匹配第 {position} 题原题号冲突（source={source_no}），"
                 "已取消操作并保留原试卷。"
             )
         if subject is None or canonical_408_code(subject.code) != expected_code:
-            raise ValueError(
+            raise ExamPaperQuickFillValidationError(
                 f"快速匹配第 {position} 题 canonical 科目配置异常，"
                 "已取消操作并保留原试卷。"
             )
@@ -1526,7 +1572,9 @@ async def _fill_past_exam_paper_items(
         shown = "；".join(validation_errors[:4])
         if len(validation_errors) > 4:
             shown += f"；另有 {len(validation_errors) - 4} 项"
-        raise ValueError(f"自动组卷结果未通过发布校验，操作已回滚并保留原试卷：{shown}")
+        raise ExamPaperQuickFillValidationError(
+            f"自动组卷结果未通过发布校验，操作已回滚并保留原试卷：{shown}"
+        )
 
     action = (
         "exam.paper.items.refresh_past_exam"
@@ -1592,7 +1640,7 @@ async def clear_exam_paper_items(
     """Delete every pinned question from a draft paper before rebuilding it."""
     paper = await _get_paper(db, paper_id, lock=True)
     if paper.status != "draft":
-        raise ExamPaperStateError("已发布/归档试卷题目不可修改，请新建版本")
+        raise ExamPaperLockedError("已发布/归档试卷题目不可修改，请新建版本")
 
     question_count = int(
         (
@@ -1711,7 +1759,7 @@ async def restore_and_publish_exam_paper(
             "published": "已发布",
             "archived": "已归档",
         }.get(paper.status, paper.status or "未知")
-        raise ExamPaperStateError(
+        raise ExamPaperRestoreStateError(
             f"当前试卷状态为「{status_label}」，只有已归档试卷可以还原并重新发布。"
             "页面可能已被其他操作更新，请刷新后确认最新状态。"
         )
@@ -1721,14 +1769,14 @@ async def restore_and_publish_exam_paper(
     )
     if conflict is not None:
         conflict_status = "已发布" if conflict.status == "published" else "草稿"
-        raise ExamPaperStateError(
+        raise ExamPaperConflictError(
             f"无法还原：{paper.year} 年已存在{conflict_status}真题《{conflict.title}》。"
             "同一年不能同时存在其他草稿或已发布真题，请先归档、删除或调整冲突试卷后再重试。"
         )
 
     errors = await validate_exam_paper(db, paper_id)
     if errors:
-        raise ValueError(
+        raise ExamPaperValidationError(
             "当前归档试卷未通过发布校验："
             + "；".join(errors)
             + "。请处理后再尝试还原发布。"
@@ -1775,15 +1823,15 @@ async def publish_exam_paper(
     if paper.status == "published":
         return paper
     if paper.status != "draft":
-        raise ExamPaperStateError("只有草稿试卷可以发布")
+        raise ExamPaperPublishStateError("只有草稿试卷可以发布")
     conflict = await _same_year_past_exam_conflict(db, paper, statuses=("published",))
     if conflict is not None:
-        raise ExamPaperStateError(
+        raise ExamPaperConflictError(
             f"{paper.year} 年已有已发布真题试卷《{conflict.title}》，请先归档后再发布当前试卷。"
         )
     errors = await validate_exam_paper(db, paper_id)
     if errors:
-        raise ValueError("发布校验失败：" + "；".join(errors))
+        raise ExamPaperValidationError("发布校验失败：" + "；".join(errors))
     paper.status = "published"
     paper.is_active = True
     paper.published_at = utcnow()

@@ -192,7 +192,7 @@ _RUNNING_TTL = 604800  # 7d for running (keep while active)
 _RESUMABLE_ARTIFACTS: dict[str, str] = dict(_PipelineDefinition.resumable_artifacts())
 
 # Safe pipeline ID pattern — prevents path traversal via user-supplied IDs
-_SAFE_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+_SAFE_ID_RE = re.compile(r"^[A-Za-z0-9_-]+\Z")
 
 
 def _validate_pipeline_id(pipeline_id: str) -> str:
@@ -212,8 +212,15 @@ def _safe_artifact_dir(pipeline_id: str) -> str:
     Resolves the full path and verifies it is within the artifact root.
     """
     root = os.path.realpath(_get_artifact_root())
+    if os.path.dirname(root) == root:
+        raise ValueError(f"Artifact root {root} must not be a filesystem root")
     candidate = os.path.realpath(os.path.join(root, _validate_pipeline_id(pipeline_id)))
-    if not candidate.startswith(root + os.sep) and candidate != root:
+    root_prefix = root + os.sep
+    if candidate == root:
+        raise ValueError(
+            f"Resolved pipeline path {candidate} is outside artifact root {root}"
+        )
+    if not candidate.startswith(root_prefix):
         raise ValueError(
             f"Resolved pipeline path {candidate} is outside artifact root {root}"
         )

@@ -42,18 +42,22 @@ try {
 }
 
 function matchesIgnore(filePath) {
-  const relative = path.relative(MINIPROGRAM_DIR, filePath)
+  const relative = path.relative(MINIPROGRAM_DIR, filePath).split(path.sep).join('/')
   for (const rule of packIgnore) {
+    const value = String(rule.value || '').replace(/\\/g, '/').replace(/^\.\//, '')
     if (rule.type === 'folder' && rule.value) {
-      if (relative.startsWith(rule.value + path.sep) || relative === rule.value) return true
+      if (relative.startsWith(value + '/') || relative === value) return true
     }
     if (rule.type === 'suffix' && rule.value) {
-      if (relative.endsWith(rule.value)) return true
+      if (relative.endsWith(value)) return true
     }
     if (rule.type === 'glob' && rule.value) {
-      const pattern = rule.value.replace('**/', '(.+/)?').replace('*', '[^/]*')
+      const escaped = value.replace(/[.+^${}()|[\]\\]/g, '\\$&')
+      const pattern = escaped.replace(/\*\*\//g, '\u0001').replace(/\*\*/g, '\u0002')
+        .replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]')
+        .replace(/\u0001/g, '(?:.*/)?').replace(/\u0002/g, '.*')
       try {
-        const re = new RegExp('^' + pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&') + '$')
+        const re = new RegExp('^' + pattern + '$')
         if (re.test(relative)) return true
       } catch (_) {}
     }

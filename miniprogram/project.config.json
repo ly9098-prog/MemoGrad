@@ -185,7 +185,7 @@
   },
   "compileType": "miniprogram",
   "libVersion": "3.6.6",
-  "appid": "wx013724bc2f592940",
+  "appid": "YOUR_WECHAT_APP_ID",
   "projectname": "MemoGrad",
   "condition": {},
   "editorSetting": {

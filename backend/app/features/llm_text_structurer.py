@@ -45,11 +45,6 @@ _VALID_QUESTION_TYPES = {
 
 # 选项行检测（与 text_question_parser 一致）
 _OPTION_LINE_RE = re.compile(r"^\s*([A-Da-d])\s*[.．、:：)）]\s*(.+)")
-# 答案标签
-_ANSWER_LABEL_RE = re.compile(
-    r"(?:【|\[)?\s*(?:参考|正确)?\s*(?:答案|Answer|Ans|Key)\s*(?:】|\])?\s*[：:]",
-    re.IGNORECASE,
-)
 # 多空标记
 _BLANK_MARK_RE = re.compile(r"[①②③④⑤⑥⑦⑧⑨⑩]|\(\s*\)|（\s*）|_{2,}")
 
@@ -95,7 +90,7 @@ def should_call_llm(block_text: str, parsed: dict[str, Any]) -> tuple[bool, str]
 
     # 触发 3: 答案缺失但原文有答案标签
     answer_empty = not answer or (isinstance(answer, str) and not answer.strip())
-    if answer_empty and _ANSWER_LABEL_RE.search(block_text):
+    if answer_empty and _has_answer_label(block_text):
         return True, "answer_label_unparsed"
 
     # 触发 4: 单行长文本（Word/PDF 压平）— 极有可能选项题干答案全在一行
@@ -206,30 +201,53 @@ def _appears_in(
     return False
 
 
-# 答案信号：精确提取原文里"作为答案出现的字母集合"，做白名单匹配
-# 答案标签后紧跟 1-4 个 A-D 字母（容许逗号 / 顿号 / 空格 / 直连）
-_ANSWER_LABEL_LETTERS_RE = re.compile(
-    r"(?:【|\[)?\s*(?:参考|正确)?\s*(?:答案|Answer|Ans|Key)\s*(?:】|\])?\s*[：:]\s*"
-    r"([A-Da-d](?:\s*[,，、\s]?\s*[A-Da-d]){0,3})",
-    re.IGNORECASE,
+# 答案信号：精确提取原文里"作为答案出现的字母集合"，做白名单匹配。
+# 在去空白/转小写后的文本上匹配，避免用多个可重叠空白量词构造正则。
+_ANSWER_LABEL_COMPACT_RE = re.compile(
+    r"(?:【|\[)?(?:参考|正确)?(?:答案|answer|ans|key)(?:】|\])?:"
 )
-# 答案标签后紧跟判断题答案
-_ANSWER_LABEL_TF_RE = re.compile(
-    r"(?:【|\[)?\s*(?:参考|正确)?\s*(?:答案|Answer|Ans|Key)\s*(?:】|\])?\s*[：:]\s*"
-    r"(?:正确|错误|对|错|True|False|√|×|T|F)\b",
-    re.IGNORECASE,
+_ANSWER_LABEL_BOUNDARY_RE = re.compile(
+    r"(?:【 ?|\[ ?)?(?:参考 ?|正确 ?)?(?:答案|answer|ans|key) ?(?:】|\])? ?:"
 )
-# 末行独立 1-4 字母（自测版试卷常见尾部答案行）
-_TRAILING_LETTER_LINE_RE = re.compile(r"(?:^|\n)\s*([A-Da-d]{1,4})\s*(?:\n|$)")
-# 独立成行的判断答案
-_TRUE_FALSE_LINE_RE = re.compile(
-    r"(?:^|\n)\s*(?:正确|错误|对|错|True|False|√|×|T|F)\s*(?:\n|$)",
-    re.IGNORECASE,
-)
+_TF_TOKENS = ("正确", "错误", "对", "错", "true", "false", "√", "×", "t", "f")
 
 _LETTER_ONLY_RE = re.compile(r"^[A-Da-d]+$")
 _TF_TRUE_TOKENS = {"正确", "对", "true", "t", "√"}
 _TF_FALSE_TOKENS = {"错误", "错", "false", "f", "×"}
+
+
+def _has_answer_label(text: str) -> bool:
+    return bool(_ANSWER_LABEL_COMPACT_RE.search(_normalize_for_match(text)))
+
+
+def _normalize_for_boundary_match(text: str) -> str:
+    """Normalize text while preserving a single whitespace word boundary."""
+    if not text:
+        return ""
+    text = re.sub(r"\s+", " ", text)
+    text = text.replace("：", ":").replace("，", ",")
+    return text.lower()
+
+
+def _extract_label_answer_letters(normalized: str, start: int) -> list[str]:
+    letters: list[str] = []
+    position = start
+    while position < len(normalized) and len(letters) < 4:
+        char = normalized[position]
+        if "a" <= char <= "d":
+            letters.append(char.upper())
+            position += 1
+            continue
+        if letters and char in ",、":
+            next_position = position + 1
+            if (
+                next_position < len(normalized)
+                and "a" <= normalized[next_position] <= "d"
+            ):
+                position = next_position
+                continue
+        break
+    return letters
 
 
 def _extract_source_answer_letters(original: str) -> set[str]:
@@ -240,23 +258,36 @@ def _extract_source_answer_letters(original: str) -> set[str]:
     - 末行独立 1-4 字母行
     """
     letters: set[str] = set()
-    for m in _ANSWER_LABEL_LETTERS_RE.finditer(original):
-        for ch in m.group(1).upper():
-            if "A" <= ch <= "D":
-                letters.add(ch)
-    for m in _TRAILING_LETTER_LINE_RE.finditer(original):
-        for ch in m.group(1).upper():
-            if "A" <= ch <= "D":
-                letters.add(ch)
+    normalized = _normalize_for_match(original)
+    for match in _ANSWER_LABEL_COMPACT_RE.finditer(normalized):
+        letters.update(_extract_label_answer_letters(normalized, match.end()))
+    for line in original.splitlines():
+        stripped = line.strip()
+        if 1 <= len(stripped) <= 4 and all(
+            "a" <= char.lower() <= "d" for char in stripped
+        ):
+            letters.update(char.upper() for char in stripped)
     return letters
 
 
 def _source_has_tf_signal(original: str) -> bool:
     """原文是否含判断题答案信号（答案标签后跟 T/F 或独立 T/F 行）。"""
-    if _ANSWER_LABEL_TF_RE.search(original):
-        return True
-    if _TRUE_FALSE_LINE_RE.search(original):
-        return True
+    normalized = _normalize_for_boundary_match(original)
+    for match in _ANSWER_LABEL_BOUNDARY_RE.finditer(normalized):
+        answer_start = match.end()
+        while answer_start < len(normalized) and normalized[answer_start].isspace():
+            answer_start += 1
+        for token in _TF_TOKENS:
+            if normalized.startswith(token, answer_start):
+                trailing_position = answer_start + len(token)
+                if trailing_position >= len(normalized) or not (
+                    normalized[trailing_position].isalnum()
+                    or normalized[trailing_position] == "_"
+                ):
+                    return True
+    for line in original.splitlines():
+        if line.strip().lower() in _TF_TRUE_TOKENS | _TF_FALSE_TOKENS:
+            return True
     return False
 
 

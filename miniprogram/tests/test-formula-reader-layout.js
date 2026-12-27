@@ -9,6 +9,10 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 const prepare = latex => content.prepareFormulaBlocks({ formula_blocks: [{ label: '根式积分', latex }] })[0]
 const longIntegral = String.raw`\int \sqrt{a^2-x^2}\,dx=\frac{a^2}{2}\arcsin\frac{x}{a}+\frac{x}{2}\sqrt{a^2-x^2}+C`
 const fixture = prepare(longIntegral)
+assert.equal(content.normalizeLatexSource('a&amp;lt;b'), 'a&lt;b',
+  'basic entities must decode in one pass without double-unescaping')
+assert.equal(content.normalizeLatexSource('<p>x</p>'), 'x',
+  'markup is removed before formula normalization')
 assert.equal(fixture.readingRows.length, 1)
 assert.equal(fixture.readingRows[0].lines.length, 2, 'long equality breaks at its equals sign')
 assert.equal(fixture.readingRows[0].lines.join('').replace(/\s/g, ''), fixture.latex.replace(/\s/g, ''),

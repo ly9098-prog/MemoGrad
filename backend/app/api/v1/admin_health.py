@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends
@@ -9,6 +10,7 @@ from app.core.database import async_session
 from app.core.runtime_paths import API_ADMIN_V1_PREFIX
 
 router = APIRouter(prefix=f"{API_ADMIN_V1_PREFIX}/health", tags=["admin-health"])
+logger = logging.getLogger(__name__)
 
 
 @router.get("/live")
@@ -104,8 +106,9 @@ async def export_health(_=Depends(require_permissions("dashboard:read"))):
                 "zombie": zombie_count,
             }
 
-    except Exception as e:
-        result["database"] = str(e)[:100]
+    except Exception:
+        logger.exception("Admin export health database check failed")
+        result["database"] = "unavailable"
 
     # Redis / PubSub
     try:

@@ -33,6 +33,176 @@ from app.utils.trace.debug import debug_log, save_debug_snapshot
 logger = logging.getLogger(__name__)
 
 
+def _strip_latex_wrapper(text: str, command: str) -> str:
+    prefix = f"\\{command}{{"
+    pieces: list[str] = []
+    position = 0
+    while True:
+        start = text.find(prefix, position)
+        if start < 0:
+            pieces.append(text[position:])
+            break
+        closing = text.find("}", start + len(prefix))
+        if closing < 0:
+            pieces.append(text[position:])
+            break
+        pieces.append(text[position:start])
+        pieces.append(text[start + len(prefix) : closing])
+        position = closing + 1
+    return "".join(pieces)
+
+
+def _insert_before_boundaries(text: str, boundaries: list[int]) -> str:
+    if not boundaries:
+        return text
+    pieces: list[str] = []
+    cursor = 0
+    for boundary in sorted(set(boundaries)):
+        if boundary < cursor:
+            continue
+        pieces.append(text[cursor:boundary])
+        pieces.append("\n")
+        cursor = boundary
+        while cursor < len(text) and text[cursor].isspace():
+            cursor += 1
+    pieces.append(text[cursor:])
+    return "".join(pieces)
+
+
+def _break_before_parenthesized_numbers(line: str) -> str:
+    boundaries: list[int] = []
+    index = 0
+    while index < len(line):
+        if line[index] != "（":
+            index += 1
+            continue
+        digits_end = index + 1
+        while digits_end < len(line) and "0" <= line[digits_end] <= "9":
+            digits_end += 1
+        if (
+            digits_end == index + 1
+            or digits_end >= len(line)
+            or line[digits_end] != "）"
+        ):
+            index += 1
+            continue
+        run_start = index
+        while run_start > 0 and line[run_start - 1] in "　 ":
+            run_start -= 1
+        if run_start > 0:
+            previous = line[run_start - 1]
+            if not previous.isspace() and not (
+                previous.isascii() and (previous.isalnum() or previous == "_")
+            ):
+                boundaries.append(run_start)
+        index = digits_end + 1
+    return _insert_before_boundaries(line, boundaries)
+
+
+def _is_cjk_or_word(char: str) -> bool:
+    return char == "_" or char.isalnum() or "\u4e00" <= char <= "\u9fdf"
+
+
+def _break_before_digit_parentheses(line: str) -> str:
+    boundaries: list[int] = []
+    index = 0
+    while index < len(line):
+        if not line[index].isdecimal():
+            index += 1
+            continue
+        digits_end = index + 1
+        while digits_end < len(line) and line[digits_end].isdecimal():
+            digits_end += 1
+        if digits_end >= len(line) or line[digits_end] not in ")）":
+            index = digits_end
+            continue
+        run_start = index
+        while run_start > 0 and line[run_start - 1] in "　 ":
+            run_start -= 1
+        valid = run_start > 0
+        if valid:
+            previous = line[run_start - 1]
+            valid = (
+                not previous.isspace()
+                and not previous.isdecimal()
+                and not (previous.isascii() and (previous.isalnum() or previous == "_"))
+                and previous not in ",（("
+            )
+        if valid:
+            after = digits_end + 1
+            while after < len(line) and line[after].isspace():
+                after += 1
+            valid = after < len(line) and _is_cjk_or_word(line[after])
+        if valid:
+            boundaries.append(run_start)
+        index = digits_end + 1
+    return _insert_before_boundaries(line, boundaries)
+
+
+def _ends_with_code_terminator(line: str) -> bool:
+    stripped = line.rstrip()
+    if not stripped:
+        return False
+    if stripped[-1] in "{};":
+        return True
+    previous_non_whitespace = ""
+    for index in range(len(stripped) - 1):
+        if (
+            stripped.startswith("//", index)
+            and previous_non_whitespace
+            and previous_non_whitespace in "{};"
+        ):
+            return True
+        if not stripped[index].isspace():
+            previous_non_whitespace = stripped[index]
+    return False
+
+
+def _is_page_number_line(line: str) -> bool:
+    index = 1 if line.startswith("第") else 0
+    while index < len(line) and line[index].isspace():
+        index += 1
+
+    digits_start = index
+    while index < len(line) and line[index].isdecimal():
+        index += 1
+    if index == digits_start:
+        return False
+
+    while index < len(line) and line[index].isspace():
+        index += 1
+    if index >= len(line) or line[index] != "页":
+        return False
+    index += 1
+
+    while index < len(line) and line[index].isspace():
+        index += 1
+    if index == len(line):
+        return True
+    if line[index] != "/":
+        return False
+    index += 1
+
+    while index < len(line) and line[index].isspace():
+        index += 1
+    if index < len(line) and line[index] == "共":
+        index += 1
+    while index < len(line) and line[index].isspace():
+        index += 1
+
+    digits_start = index
+    while index < len(line) and line[index].isdecimal():
+        index += 1
+    if index == digits_start:
+        return False
+
+    while index < len(line) and line[index].isspace():
+        index += 1
+    if index < len(line) and line[index] == "页":
+        index += 1
+    return index == len(line)
+
+
 # ============================================================
 # 一、QuestionNormalizer（标准化核心）
 # ============================================================
@@ -486,10 +656,8 @@ class QuestionNormalizer:
         text = text.replace("\xa0", " ").replace("　", " ")
         text = re.sub(r"[​﻿]", "", text)
         text = re.sub(r"[□■●◆◇]+", "", text)
-        text = re.sub(r"\\mathrm\{([^}]*)\}", r"\1", text)
-        text = re.sub(r"\\textbf\{([^}]*)\}", r"\1", text)
-        text = re.sub(r"\\textit\{([^}]*)\}", r"\1", text)
-        text = re.sub(r"\\mathtt\{([^}]*)\}", r"\1", text)
+        for command in ("mathrm", "textbf", "textit", "mathtt"):
+            text = _strip_latex_wrapper(text, command)
         lines: list[str] = []
         prev_empty = False
         for raw_line in text.splitlines():
@@ -535,14 +703,10 @@ class QuestionNormalizer:
             line = re.sub(r"(?<![（(\n])([①-⑳])", r"\n\1", line)
             # （1）（2）全角括号数字：仅在前一个字符不是 ASCII 标识符时换行。
             # 例如图论/离散数学中 x（2）、v（3）属于变量/顶点标识，不能当作子项序号。
-            line = re.sub(r"(?<=[^\sA-Za-z0-9_])[　 ]*([（][0-9]+[）])", r"\n\1", line)
+            line = _break_before_parenthesized_numbers(line)
             # 1) 2) 数字+括号：同样禁止从 ASCII 标识符内部切开。
             # 旧规则会把 "(v1,v2)10" 误处理成 "(v1,v\n2)10"，导致刷题页异常换行。
-            line = re.sub(
-                r"(?<=[^\s\dA-Za-z_,（(])[　 ]*(\d+[)）])(?=\s*[一-鿟\w])",
-                r"\n\1",
-                line,
-            )
+            line = _break_before_digit_parentheses(line)
             result.append(line)
         return "\n".join(result)
 
@@ -834,13 +998,36 @@ class QuestionNormalizer:
 
     def _parse_options_text(self, text: str) -> list[tuple[str | None, str]]:
         text = text.replace("\\n", "\n")
-        pattern = re.compile(
-            r"(?:^|\s|\n)([A-H])\s*[.、:：）]\s*(.*?)(?=(?:\s|\n)[A-H]\s*[.、:：）]|$)",
-            re.S,
-        )
-        found = pattern.findall(text)
-        if found:
-            return [(key, value.strip()) for key, value in found]
+        markers: list[tuple[int, int, str]] = []
+        index = 0
+        while index < len(text):
+            if text[index] in "ABCDEFGH" and (
+                index == 0 or text[index - 1].isspace()
+            ):
+                delimiter_index = index + 1
+                while (
+                    delimiter_index < len(text)
+                    and text[delimiter_index].isspace()
+                ):
+                    delimiter_index += 1
+                if (
+                    delimiter_index < len(text)
+                    and text[delimiter_index] in ".、:：）"
+                ):
+                    markers.append((index, delimiter_index + 1, text[index]))
+                    index = delimiter_index + 1
+                    continue
+            index += 1
+        if markers:
+            found: list[tuple[str | None, str]] = []
+            for marker_index, (_, value_start, key) in enumerate(markers):
+                value_end = (
+                    markers[marker_index + 1][0]
+                    if marker_index + 1 < len(markers)
+                    else len(text)
+                )
+                found.append((key, text[value_start:value_end].strip()))
+            return found
         lines = [line.strip() for line in text.splitlines() if line.strip()]
         return [(None, line) for line in lines]
 
@@ -880,7 +1067,7 @@ class QuestionNormalizer:
         if re.match(r"^[ \t]{2,}\S", curr) or re.match(r"^[ \t]{2,}\S", prev):
             return False
         # Don't merge code-block lines (braces alone on a line, or lines with C/Java-like syntax)
-        if re.search(r"[{};]\s*(?://.*)?$", prev) or re.search(r"^\s*[{}]", curr):
+        if _ends_with_code_terminator(prev) or re.search(r"^\s*[{}]", curr):
             return False
         # Don't merge when previous line ends with `)` belonging to a control-flow header
         # (e.g. `if (...)`, `while (...)`, `for (...)`, `switch (...)`) followed by a code line
@@ -975,7 +1162,7 @@ class QuestionNormalizer:
         return "\n".join(result)
 
     def _is_noise_line(self, line: str) -> bool:
-        if re.fullmatch(r"第?\s*\d+\s*页\s*(?:/\s*共?\s*\d+\s*页?)?", line):
+        if _is_page_number_line(line):
             return True
         if re.fullmatch(r"[-—_=]{3,}", line):
             return True

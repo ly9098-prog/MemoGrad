@@ -1,6 +1,7 @@
 """question_pipeline 单元测试 — 只测 pipeline 输入输出。"""
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -8,6 +9,9 @@ from app.features.question_normalizer import (  # noqa: E402
     normalize_question as path_a_normalize,
 )
 from app.features.question_pipeline import (  # noqa: E402
+    _ends_with_code_terminator,
+    _is_page_number_line,
+    _strip_latex_wrapper,
     normalizer,
     process_question_pipeline,
 )
@@ -254,6 +258,34 @@ def test_cross_path_consistency() -> None:
     b_opts = {(o["key"], o["text"]) for o in path_b_result.get("options", [])}
     check("options 语义一致", a_opts == b_opts,
           f"A={a_opts} B={b_opts}")
+
+
+def test_question_pipeline_linear_helpers() -> None:
+    assert normalizer._parse_options_text("A.\t甲\nB.\t乙") == [
+        ("A", "甲"),
+        ("B", "乙"),
+    ]
+    assert normalizer._break_before_number_markers("题干（1）甲（2）乙") == (
+        "题干\n（1）甲\n（2）乙"
+    )
+    assert normalizer._break_before_number_markers("x（2）与v（3）") == "x（2）与v（3）"
+    assert normalizer._break_before_number_markers("。1)甲") == "。\n1)甲"
+    assert normalizer._break_before_number_markers("(v1,v2)10") == "(v1,v2)10"
+    assert _ends_with_code_terminator('url = "http://example.com";')
+    assert _ends_with_code_terminator("x; // trailing comment")
+    assert not _ends_with_code_terminator("// just a comment")
+    assert _is_page_number_line("第 1 页")
+    assert _is_page_number_line("2页/共 3 页")
+    assert normalizer.clean_text("\\mathrm{x}+\\textbf{y}") == "x+y"
+
+
+def test_question_pipeline_long_inputs_are_linear() -> None:
+    page_like = "0页/" + "\t" * 20_000
+    latex_wrapper = "\\mathrm{" * 20_000
+    started = time.perf_counter()
+    assert _is_page_number_line(page_like) is False
+    assert _strip_latex_wrapper(latex_wrapper, "mathrm") == latex_wrapper
+    assert time.perf_counter() - started < 1.0
 
 
 def main() -> int:

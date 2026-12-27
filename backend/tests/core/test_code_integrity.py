@@ -7,11 +7,13 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.features.code_integrity import (
     _extract_fenced_blocks,
+    _is_single_brace_line,
     contains_code,
     detect_code_block_integrity,
     detect_code_regression,
@@ -393,3 +395,17 @@ class TestAcceptanceCriteria:
         # 至少包含代码相关的 flag
         code_flags = {f for f in result["flags"] if f.startswith("code_")}
         assert len(code_flags) > 0, f"应有 code_ 前缀的 flag, 实际={result['flags']}"
+
+
+class TestSingleBraceLine:
+    def test_whitespace_and_semicolon_variants(self):
+        assert _is_single_brace_line("\t{\t;")
+        assert _is_single_brace_line("\t}\t")
+        assert not _is_single_brace_line("{\t;;")
+        assert not _is_single_brace_line("prefix {")
+
+    def test_long_whitespace_input_is_linear(self):
+        payload = "{" + "\t" * 20_000 + "x"
+        started = time.perf_counter()
+        assert _is_single_brace_line(payload) is False
+        assert time.perf_counter() - started < 1.0

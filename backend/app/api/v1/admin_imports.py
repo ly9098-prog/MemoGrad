@@ -168,10 +168,9 @@ def _question_csv_error_response(
 
     The application-level HTTPException handler intentionally replaces arbitrary
     backend details with a generic message. CSV import validation errors are a
-    special case: they contain only file row/field diagnostics and are useful to
-    the administrator. Keep both ``detail`` and the standard ``error.message``
-    envelope so old/new admin clients and reverse proxies can surface the same
-    concrete reason.
+    special case: return controlled, administrator-readable diagnostics. Keep
+    both ``detail`` and the standard ``error.message`` envelope so old/new admin
+    clients and reverse proxies can surface the same concrete reason.
     """
 
     safe_message = (message or "CSV 导入失败").strip()[:4000]
@@ -186,6 +185,26 @@ def _question_csv_error_response(
             },
         },
     )
+
+
+def _safe_question_csv_error_message(exc: QuestionCsvValidationError) -> str:
+    """Map CSV validation failures to fixed, administrator-safe text."""
+    message = str(exc)
+    if message.startswith("CSV 必须使用 UTF-8 编码"):
+        return "CSV 必须使用 UTF-8 编码"
+    if message.startswith("CSV 缺少表头"):
+        return "CSV 缺少表头"
+    if message.startswith("CSV 缺少必需列"):
+        return "CSV 缺少必需列，请检查表头字段"
+    if message.startswith("CSV 行数超过限制"):
+        return "CSV 行数超过限制"
+    if message.startswith("CSV 格式错误"):
+        return "CSV 格式错误，请检查引号与列分隔"
+    if message.startswith("以下 subject_id"):
+        return "CSV 引用的 subject_id 在目标数据库中不存在"
+    if message == "CSV 中没有可导入的数据行":
+        return "CSV 中没有可导入的数据行"
+    return "CSV 校验失败，请检查表头、必填字段、数据类型和各行格式"
 
 
 def _raise_import_error(exc: ValueError) -> None:
@@ -261,12 +280,12 @@ async def import_questions_csv_file(
             max_size=MAX_QUESTIONS_CSV_BYTES,
             suffix=".csv",
         )
-    except ValueError as exc:
-        # This endpoint opts into returning user-safe import validation details.
-        # The global HTTPException handler intentionally strips ``detail``.
+    except ValueError:
+        # stream_to_temp raises ValueError only when the configured size limit
+        # is exceeded. Keep the response independent of exception text.
         return _question_csv_error_response(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            message=str(exc),
+            message=f"CSV 文件超过大小限制（{MAX_QUESTIONS_CSV_BYTES // (1024 * 1024)}MB）",
             code="QUESTION_CSV_TOO_LARGE",
         )
 
@@ -286,13 +305,10 @@ async def import_questions_csv_file(
         )
     except QuestionCsvValidationError as exc:
         await db.rollback()
-        # CSV validation messages contain only row/field diagnostics and are
-        # safe to show to the administrator. Return directly so the global
-        # sanitized HTTPException handler does not replace them with a generic
-        # "请求参数有误" message.
+        logger.warning("questions CSV validation failed: %s", exc)
         return _question_csv_error_response(
             status_code=status.HTTP_400_BAD_REQUEST,
-            message=str(exc),
+            message=_safe_question_csv_error_message(exc),
             code="QUESTION_CSV_VALIDATION_ERROR",
         )
     except Exception:
@@ -1014,11 +1030,14 @@ async def batch_answer_preview(
         logger.warning(
             "batch_answer_preview invalid input: batch_id=%s error=%s",
             batch_id,
-            str(exc),
+            exc,
         )
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"error_code": "INVALID_INPUT", "detail": str(exc)},
+            detail={
+                "error_code": "INVALID_INPUT",
+                "detail": "答案预览输入校验失败，请检查答案文本后重试",
+            },
         )
 
 
@@ -1052,9 +1071,17 @@ async def batch_answer_apply(
             detail={"error_code": exc.code, "detail": exc.message},
         )
     except ValueError as exc:
+        logger.warning(
+            "batch_answer_apply invalid input: batch_id=%s error=%s",
+            batch_id,
+            exc,
+        )
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"error_code": "INVALID_INPUT", "detail": str(exc)},
+            detail={
+                "error_code": "INVALID_INPUT",
+                "detail": "答案写入输入校验失败，请检查预览结果后重试",
+            },
         )
     except Exception as exc:
         logger.exception("Batch answer apply failed: %s", exc)
@@ -1157,8 +1184,10 @@ async def batch_answer_image_preview(
                 max_size=_get_image_max_bytes(),
                 suffix=suffix,
             )
-        except ValueError as exc:
-            rejected.append(f"{filename}: {exc}")
+        except ValueError:
+            rejected.append(
+                f"{filename}: 文件超过大小限制（{_get_image_max_bytes() // (1024 * 1024)}MB）"
+            )
             continue
         except Exception:
             rejected.append(f"{filename}: 读取失败")
@@ -1220,11 +1249,14 @@ async def batch_answer_image_preview(
         logger.warning(
             "batch_answer_image_preview invalid input: batch_id=%s error=%s",
             batch_id,
-            str(exc),
+            exc,
         )
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"error_code": "INVALID_INPUT", "detail": str(exc)},
+            detail={
+                "error_code": "INVALID_INPUT",
+                "detail": "图片预览输入校验失败，请检查图片和参数后重试",
+            },
         )
 
 
@@ -1265,9 +1297,17 @@ async def batch_answer_image_apply(
             detail={"error_code": exc.code, "detail": exc.message},
         )
     except ValueError as exc:
+        logger.warning(
+            "batch_answer_image_apply invalid input: batch_id=%s error=%s",
+            batch_id,
+            exc,
+        )
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"error_code": "INVALID_INPUT", "detail": str(exc)},
+            detail={
+                "error_code": "INVALID_INPUT",
+                "detail": "图片写入输入校验失败，请检查预览结果后重试",
+            },
         )
     except Exception as exc:
         logger.exception("Batch answer image apply failed: %s", exc)
@@ -1980,8 +2020,12 @@ async def admin_maintenance_cleanup(
                 "freed_bytes": art_result.get("freed_bytes", 0),
                 "skipped_running_count": art_result.get("skipped_running_count", 0),
             }
-        except Exception as exc:
-            results["artifacts"] = {"error": str(exc)}
+        except Exception:
+            logger.exception("maintenance cleanup failed for pipeline artifacts")
+            results["artifacts"] = {
+                "status": "failed",
+                "error": "流水线产物清理失败，请查看服务日志",
+            }
 
     if target in ("all", "ocr_cache"):
         try:
@@ -1992,8 +2036,12 @@ async def admin_maintenance_cleanup(
                 "freed_bytes": cache_result.get("freed_bytes", 0),
                 "skipped_count": cache_result.get("skipped_count", 0),
             }
-        except Exception as exc:
-            results["ocr_cache"] = {"error": str(exc)}
+        except Exception:
+            logger.exception("maintenance cleanup failed for OCR cache")
+            results["ocr_cache"] = {
+                "status": "failed",
+                "error": "OCR 缓存清理失败，请查看服务日志",
+            }
 
     if target in ("all", "db_rows"):
         # P7 第一版不实现 DB rows 物理删除

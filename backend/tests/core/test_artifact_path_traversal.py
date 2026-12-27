@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -13,6 +14,7 @@ from app.features.pipeline_artifacts import (
     _artifact_path,
     _safe_artifact_dir,
     _validate_pipeline_id,
+    cleanup_artifacts,
 )
 
 
@@ -30,6 +32,7 @@ class TestPipelineIdValidation:
         "/etc/passwd",
         "foo\\bar",
         "a\nb",
+        "abc\n",
     ]
 
     _VALID_IDS = [
@@ -83,6 +86,57 @@ class TestSafeArtifactDir:
     def test_slash_id_rejected(self):
         with pytest.raises(ValueError, match="Unsafe pipeline_id"):
             _safe_artifact_dir("a/b")
+
+    def test_symlink_to_root_is_rejected(self, monkeypatch, tmp_path: Path):
+        root = tmp_path / "artifacts"
+        root.mkdir()
+        try:
+            (root / "loop").symlink_to(root, target_is_directory=True)
+        except OSError as exc:
+            pytest.skip(f"symlink unavailable: {exc}")
+        monkeypatch.setenv("PIPELINE_ARTIFACT_DIR", str(root))
+
+        with pytest.raises(ValueError, match="outside artifact root"):
+            _safe_artifact_dir("loop")
+
+    def test_symlink_to_sibling_prefix_is_rejected(
+        self, monkeypatch, tmp_path: Path
+    ):
+        root = tmp_path / "artifacts"
+        sibling = tmp_path / "artifacts-evil"
+        root.mkdir()
+        sibling.mkdir()
+        try:
+            (root / "escape").symlink_to(sibling, target_is_directory=True)
+        except OSError as exc:
+            pytest.skip(f"symlink unavailable: {exc}")
+        monkeypatch.setenv("PIPELINE_ARTIFACT_DIR", str(root))
+
+        with pytest.raises(ValueError, match="outside artifact root"):
+            _safe_artifact_dir("escape")
+
+    def test_cleanup_does_not_remove_root_through_symlink(
+        self, monkeypatch, tmp_path: Path
+    ):
+        root = tmp_path / "artifacts"
+        root.mkdir()
+        marker = root / "keep.json"
+        marker.write_text("keep", encoding="utf-8")
+        try:
+            (root / "loop").symlink_to(root, target_is_directory=True)
+        except OSError as exc:
+            pytest.skip(f"symlink unavailable: {exc}")
+        monkeypatch.setenv("PIPELINE_ARTIFACT_DIR", str(root))
+
+        with pytest.raises(ValueError, match="outside artifact root"):
+            cleanup_artifacts("loop", force=True)
+        assert marker.read_text(encoding="utf-8") == "keep"
+
+    def test_filesystem_root_is_rejected(self, monkeypatch):
+        monkeypatch.setenv("PIPELINE_ARTIFACT_DIR", os.path.abspath(os.sep))
+
+        with pytest.raises(ValueError, match="must not be a filesystem root"):
+            _safe_artifact_dir("safe-id")
 
 
 class TestArtifactPathFilename:

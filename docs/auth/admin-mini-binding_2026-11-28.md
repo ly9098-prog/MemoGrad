@@ -89,7 +89,7 @@ Web 控制器位于 `admin-frontend/src/components/profile/use-admin-mini-bindin
 - 用户指出入口关闭无法在生产验收，现修正发布顺序：先用新版小程序开发版/体验版验收生产后端，验收通过后再发布正式版。上节 16:06 的关闭状态及对应验证是历史，不是当前状态。
 - 已将生产 `.env` 的 `ADMIN_MINI_BINDING_ENABLED`、`ADMIN_MINI_BINDING_CLIENT_READY` 定点设为 true。修改前私有备份仅保存在服务器 `<backup-dir>/admin-mini-21e78da8-20261128/production-acceptance/env-before`，未下载或入库；完整 Compose 配置比较确认只有 app 的这两个变量改变，其他配置保持。只用已有镜像重新创建 app 并重载 Nginx，未重新构建镜像或清理缓存。
 - 使用仅进程内的 90 秒 Admin token 访问真实公网 `https://admin.xzshub.top/api/admin/v1/auth/wechat-binding`，返回 200、enabled=true、Cache-Control=no-store。live/ready、公网 health 及 Admin profile 均 200；普通用户网站微信能力仍 false，八个业务容器运行正常、restart=0。未代替用户生成绑定请求、输入密码或写入正式关系。
-- 验收入口：刷新管理端 `/profile` →「登录与安全」→「微信小程序账号」→「绑定微信」，输入当前管理员密码生成 5 分钟短码。微信开发者工具导入当前 worktree 的 `miniprogram/`（AppID `wx013724bc2f592940`），保持 `LOCAL_DEBUG=false`；当前配置开发/体验/正式均走 `https://api.xzshub.top/api/v1`。打开新版小程序首页头像面板 →「关联 Web 管理账号」，输入短码并明确同意，返回原 Web 页面核对学习账号并最终确认。真机使用此代码的预览/体验版；旧正式版没有新确认页。
+- 验收入口：刷新管理端 `/profile` →「登录与安全」→「微信小程序账号」→「绑定微信」，输入当前管理员密码生成 5 分钟短码。微信开发者工具导入当前 worktree 的 `miniprogram/`（AppID `YOUR_WECHAT_APP_ID`），保持 `LOCAL_DEBUG=false`；当前配置开发/体验/正式均走 `https://api.xzshub.top/api/v1`。打开新版小程序首页头像面板 →「关联 Web 管理账号」，输入短码并明确同意，返回原 Web 页面核对学习账号并最终确认。真机使用此代码的预览/体验版；旧正式版没有新确认页。
 - 开关开放不等于真实微信流程已验收，也不等于小程序正式版已发布。后续仍需真实微信确认、角色更新、取消/到期/解绑及并发业务验收。结构化证据为同目录 `gate-change.json`、`verification.json`；初次发布的 `final-verification.json` 中旧 `.env` 摘要仍保留为历史，最新两项配置变更摘要见 `gate-change.json`。
 
 ## 生产试用反馈修复（2026-11-28）

@@ -13,6 +13,23 @@ import type { QuestionImmediateMutationOwner } from "@/app/(admin)/questions/hoo
 const ACCEPT = "image/png,image/jpeg,image/webp";
 const ACCEPTED_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 const MAX_SIZE = 10 * 1024 * 1024;
+const IMAGE_URL_BASE = "https://memograd.invalid";
+
+export function sanitizeQuestionImageSrc(value: string | null): string {
+  if (!value) return "";
+  try {
+    const parsed = new URL(value, IMAGE_URL_BASE);
+    const safeProtocol =
+      parsed.protocol === "http:" || parsed.protocol === "https:" || parsed.protocol === "blob:";
+    if (!safeProtocol) return "";
+    if (parsed.origin === IMAGE_URL_BASE) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+    return parsed.href;
+  } catch {
+    return "";
+  }
+}
 
 type QuestionImageFieldProps = {
   questionId: number;
@@ -61,7 +78,7 @@ export function QuestionImageField({
 
   const isRow = variant === "row";
   const resolved = valueUrl ? resolveAssetUrl(valueUrl) : null;
-  const showImage = previewUrl ?? resolved;
+  const showImage = sanitizeQuestionImageSrc(previewUrl ?? resolved);
   const alt = target === "stem" ? "题干图片" : `选项 ${target.slice("option:".length)} 图片`;
 
   const triggerPicker = () => inputRef.current?.click();

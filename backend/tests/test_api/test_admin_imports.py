@@ -1,8 +1,10 @@
 from datetime import datetime
 from io import BytesIO
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -16,6 +18,9 @@ from app.schemas.admin_imports import (
     AdminImportCompleteResponse,
     AdminImportEnrichResponse,
     AdminImportQuestionItem,
+    BatchAnswerApplyRequest,
+    BatchAnswerImageApplyRequest,
+    BatchAnswerPreviewRequest,
 )
 
 
@@ -275,6 +280,210 @@ def test_import_errors(monkeypatch):
 
     assert detail_resp.status_code == 404
     assert status_resp.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_batch_answer_value_errors_are_sanitized(monkeypatch):
+    from app.services import batch_answer_service
+
+    sensitive_detail = "internal traceback marker /srv/private data"
+    monkeypatch.setattr(
+        batch_answer_service,
+        "generate_preview",
+        AsyncMock(side_effect=ValueError(sensitive_detail)),
+    )
+    monkeypatch.setattr(
+        batch_answer_service,
+        "apply_preview",
+        AsyncMock(side_effect=ValueError(sensitive_detail)),
+    )
+
+    with pytest.raises(HTTPException) as preview_error:
+        await admin_imports.batch_answer_preview(
+            "batch-1",
+            BatchAnswerPreviewRequest(raw_text="1.A"),
+            _principal(),
+            _Db(),
+        )
+    with pytest.raises(HTTPException) as apply_error:
+        await admin_imports.batch_answer_apply(
+            "batch-1",
+            BatchAnswerApplyRequest(preview_token="token"),
+            MagicMock(),
+            _principal(),
+            _Db(),
+        )
+
+    assert preview_error.value.status_code == 422
+    assert apply_error.value.status_code == 422
+    assert sensitive_detail not in str(preview_error.value.detail)
+    assert sensitive_detail not in str(apply_error.value.detail)
+    assert preview_error.value.detail["error_code"] == "INVALID_INPUT"
+    assert apply_error.value.detail["error_code"] == "INVALID_INPUT"
+
+
+@pytest.mark.asyncio
+async def test_batch_answer_image_value_errors_are_sanitized(
+    monkeypatch, tmp_path
+):
+    from app.services import batch_answer_image_service
+
+    sensitive_detail = "internal traceback marker /srv/private data"
+    image_path = tmp_path / "answer.png"
+    image = _minimal_png_bytes()
+    image_path.write_bytes(image)
+    tmp = SimpleNamespace(path=str(image_path), size=len(image), close=MagicMock())
+    monkeypatch.setattr(
+        admin_imports, "stream_to_temp", AsyncMock(return_value=tmp)
+    )
+    monkeypatch.setattr(
+        batch_answer_image_service,
+        "generate_image_preview",
+        AsyncMock(side_effect=ValueError(sensitive_detail)),
+    )
+    monkeypatch.setattr(
+        batch_answer_image_service,
+        "apply_image_preview",
+        AsyncMock(side_effect=ValueError(sensitive_detail)),
+    )
+    upload = SimpleNamespace(filename="answer.png", content_type="image/png")
+
+    with pytest.raises(HTTPException) as preview_error:
+        await admin_imports.batch_answer_image_preview(
+            "batch-1",
+            files=[upload],
+            mode="answer_only",
+            current_admin=_principal(),
+            db=_Db(),
+        )
+    with pytest.raises(HTTPException) as apply_error:
+        await admin_imports.batch_answer_image_apply(
+            "batch-1",
+            BatchAnswerImageApplyRequest(preview_token="token"),
+            MagicMock(),
+            _principal(),
+            _Db(),
+        )
+
+    assert preview_error.value.status_code == 422
+    assert apply_error.value.status_code == 422
+    assert sensitive_detail not in str(preview_error.value.detail)
+    assert sensitive_detail not in str(apply_error.value.detail)
+    assert preview_error.value.detail["error_code"] == "INVALID_INPUT"
+    assert apply_error.value.detail["error_code"] == "INVALID_INPUT"
+
+
+def test_batch_answer_image_preview_sanitizes_rejected_file_reason(
+    monkeypatch, tmp_path
+):
+    from app.services import batch_answer_image_service
+
+    sensitive_detail = "internal traceback marker /srv/private data"
+    image = _minimal_png_bytes()
+    image_path = tmp_path / "answer.png"
+    image_path.write_bytes(image)
+    tmp = SimpleNamespace(path=str(image_path), size=len(image), close=MagicMock())
+
+    async def fake_stream_to_temp(file, *, max_size, suffix):
+        if file.filename == "bad.png":
+            raise ValueError(sensitive_detail)
+        return tmp
+
+    preview = AsyncMock(return_value={"items": []})
+    monkeypatch.setattr(
+        admin_imports, "stream_to_temp", AsyncMock(side_effect=fake_stream_to_temp)
+    )
+    monkeypatch.setattr(
+        batch_answer_image_service, "generate_image_preview", preview
+    )
+    app.dependency_overrides[get_current_admin] = _allow
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        resp = client.post(
+            "/api/admin/v1/imports/batch-1/answers/image/preview",
+            data={"mode": "answer_only"},
+            files=[
+                ("files", ("bad.png", b"bad", "image/png")),
+                ("files", ("answer.png", image, "image/png")),
+            ],
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert resp.status_code == 200
+    assert sensitive_detail not in resp.text
+    assert "文件超过大小限制" in resp.json()["warnings"][0]
+    assert preview.await_args.args[2][0]["filename"] == "answer.png"
+
+
+def test_question_csv_validation_error_response_is_sanitized(monkeypatch):
+    from app.services.question_csv_import_service import QuestionCsvValidationError
+
+    sensitive_detail = "internal traceback marker /srv/private data"
+    tmp = SimpleNamespace(path="/tmp/questions.csv", close=MagicMock())
+    db = _Db()
+
+    async def override_db():
+        yield db
+
+    monkeypatch.setattr(
+        admin_imports, "stream_to_temp", AsyncMock(return_value=tmp)
+    )
+    monkeypatch.setattr(
+        admin_imports,
+        "import_questions_csv",
+        AsyncMock(side_effect=QuestionCsvValidationError(sensitive_detail)),
+    )
+    app.dependency_overrides[get_current_admin] = _allow
+    app.dependency_overrides[get_db] = override_db
+    try:
+        resp = client.post(
+            "/api/admin/v1/imports/questions-csv",
+            files={"file": ("questions.csv", b"content,answer,subject_id\n", "text/csv")},
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert resp.status_code == 400
+    assert sensitive_detail not in resp.text
+    assert resp.json()["detail"] == (
+        "CSV 校验失败，请检查表头、必填字段、数据类型和各行格式"
+    )
+    assert resp.json()["error"]["code"] == "QUESTION_CSV_VALIDATION_ERROR"
+    db.rollback.assert_awaited_once()
+    tmp.close.assert_called_once()
+
+
+def test_maintenance_cleanup_hides_exception_details(monkeypatch):
+    from app.features import pipeline_artifacts
+    from app.services import ocr_cache_service
+
+    sensitive_detail = "internal traceback marker /srv/private data"
+    monkeypatch.setattr(
+        pipeline_artifacts,
+        "cleanup_expired",
+        MagicMock(side_effect=RuntimeError(sensitive_detail)),
+    )
+    monkeypatch.setattr(
+        ocr_cache_service,
+        "cleanup_expired_entries",
+        MagicMock(side_effect=RuntimeError(sensitive_detail)),
+    )
+    app.dependency_overrides[get_current_admin] = _allow
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        resp = client.post(
+            "/api/admin/v1/imports/maintenance/cleanup",
+            json={"target": "all", "dry_run": True},
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert resp.status_code == 200
+    assert sensitive_detail not in resp.text
+    targets = resp.json()["targets"]
+    assert targets["artifacts"]["status"] == "failed"
+    assert targets["ocr_cache"]["status"] == "failed"
 
 
 def test_list_imports_requires_permission():

@@ -97,8 +97,6 @@ def main():
     with open(out, "w") as f:
         json.dump(audit, f, indent=2, ensure_ascii=False)
     print(f"Wrote {out}")
-    print(f"Files with potential exposure: {audit['files_with_exposure_count']}")
-    print(f"Safe files: {audit['safe_files_count']}")
 
 
 if __name__ == "__main__":

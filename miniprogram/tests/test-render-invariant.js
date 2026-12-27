@@ -3,6 +3,7 @@
  * Run: cd miniprogram && node tests/test-render-invariant.js
  */
 var { RENDER_MODE, buildRenderModel, resetRenderGuard, setRenderGuardPage, buildRichTextNodes } = require('../subpackages/study/utils/stem-render')
+var { _deduplicateRepeatedText } = require('../subpackages/study/utils/stem-render-text')
 
 var passed = 0
 var failed = 0
@@ -237,6 +238,13 @@ group('buildRichTextNodes helper', function () {
   assertEq(nodes[0].children.length, 1, 'single text child')
   assertEq(nodes[0].children[0].type, 'text', 'child is text type')
   assertEq(nodes[0].children[0].text, 'hello', 'text preserved')
+})
+
+group('Canonical deduplication', function () {
+  assertEq(_deduplicateRepeatedText('&amp;lt;\n\n&lt;'), '&amp;lt;\n\n&lt;',
+    'nested entities are not decoded twice')
+  assertEq(_deduplicateRepeatedText('<p>A</p>\n\nA'), '<p>A</p>',
+    'complete markup is still ignored during comparison')
 })
 
 // ── Summary ──

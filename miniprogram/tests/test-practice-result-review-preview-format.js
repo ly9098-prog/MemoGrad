@@ -13,6 +13,7 @@ const {
 test('formatMathPreviewText strips markup and decodes entities', () => {
   assert.equal(formatMathPreviewText('<p>a<br/>b</p>'), 'a b')
   assert.equal(formatMathPreviewText(' x&nbsp;&amp;&lt;y&gt; '), 'x &<y>')
+  assert.equal(formatMathPreviewText('left &amp;lt; right'), 'left &lt; right')
   assert.equal(formatMathPreviewText('a  b\tc'), 'a b c')
 })
 

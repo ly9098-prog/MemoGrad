@@ -7,6 +7,25 @@ import {
   type ExportGraphInput,
 } from "./knowledge-graph-export";
 
+function stripHtmlTags(value: string): string {
+  let output = "";
+  let cursor = 0;
+  while (cursor < value.length) {
+    const start = value.indexOf("<", cursor);
+    if (start === -1) return output + value.slice(cursor);
+    const end = value.indexOf(">", start + 1);
+    if (end === -1) return output + value.slice(cursor);
+    if (end === start + 1) {
+      output += value.slice(cursor, end);
+      cursor = end;
+      continue;
+    }
+    output += value.slice(cursor, start);
+    cursor = end + 1;
+  }
+  return output;
+}
+
 function makeInput(overrides: Partial<ExportGraphInput> = {}): ExportGraphInput {
   return {
     title: "数据结构知识图谱",
@@ -74,7 +93,7 @@ describe("buildKnowledgeGraphSvg", () => {
     })) ?? "";
     const label = /data-node-id="1"[\s\S]*?<text[^>]*>([\s\S]*?)<\/text>/.exec(svg)?.[1] ?? "";
     expect(label.match(/<tspan /g)?.length).toBeGreaterThan(1);
-    expect(label.replace(/<[^>]*>/g, "")).toBe(name);
+    expect(stripHtmlTags(label)).toBe(name);
     expect(svg).toContain('font-size="13"');
     expect(svg).toContain('font-size="15"');
     expect(Number(/width="([\d.]+)" height="[\d.]+" font-family/.exec(svg)?.[1])).toBeLessThan(1900);
@@ -108,10 +127,10 @@ describe("buildKnowledgeGraphHtml", () => {
     expect(html).toContain("<svg></svg>");
     expect(html).toContain("&lt;b&gt;标题&lt;/b&gt;");
     expect(html).toContain("2 个知识点");
-    const script = /<script>([\s\S]*)<\/script>/.exec(html)?.[1] ?? "";
+    const script = /<script>([\s\S]*)<\/script>/i.exec(html)?.[1] ?? "";
     expect(script).not.toContain("<b>标题</b>");
     expect(() => new Function(script)).not.toThrow();
-    expect(html).not.toMatch(/<script[^>]+src=|<link[^>]+href=/);
+    expect(html).not.toMatch(/<script[^>]+src=|<link[^>]+href=/i);
   });
 });
 

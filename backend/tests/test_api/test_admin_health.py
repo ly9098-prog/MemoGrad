@@ -100,3 +100,30 @@ def test_admin_ready_health_degrades_when_db_unavailable(
         "db": "unavailable",
         "redis": "degraded",
     }
+
+
+def test_admin_export_health_hides_database_exception(
+    monkeypatch, admin_permissions_db
+):
+    sensitive_detail = "database connection failed: internal-db-host detail"
+
+    class BrokenSessionContext:
+        async def __aenter__(self):
+            raise RuntimeError(sensitive_detail)
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+    app.dependency_overrides[get_current_admin] = lambda: _make_admin_principal()
+    monkeypatch.setattr(admin_health, "async_session", lambda: BrokenSessionContext())
+
+    try:
+        resp = client.get("/api/admin/v1/health/export")
+    finally:
+        app.dependency_overrides.pop(get_current_admin, None)
+
+    assert resp.status_code == 200
+    assert resp.json()["database"] == "unavailable"
+    assert resp.json()["status"] == "degraded"
+    assert sensitive_detail not in resp.text
+    assert "RuntimeError" not in resp.text

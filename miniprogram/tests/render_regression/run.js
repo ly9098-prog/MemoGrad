@@ -20,9 +20,29 @@ function _extractRichTextText(nodes) {
   return r
 }
 
+function _stripHtmlTags(value) {
+  var source = String(value || '')
+  var output = ''
+  var cursor = 0
+  while (cursor < source.length) {
+    var start = source.indexOf('<', cursor)
+    if (start === -1) return output + source.slice(cursor)
+    var end = source.indexOf('>', start + 1)
+    if (end === -1) return output + source.slice(cursor)
+    if (end === start + 1) {
+      output += source.slice(cursor, end)
+      cursor = end
+      continue
+    }
+    output += source.slice(cursor, start)
+    cursor = end + 1
+  }
+  return output
+}
+
 function _getVisibleText(result) {
   if (result.mode === 'RICH_TEXT') return _extractRichTextText(result.richTextNodes)
-  if (result.mode === 'LATEX') return result.html.replace(/<[^>]+>/g, '')
+  if (result.mode === 'LATEX') return _stripHtmlTags(result.html)
   if (result.mode === 'CODE') return result.rawText
   if (result.mode === 'SEGMENTS') {
     return result.segments.map(function (segment) {
@@ -32,7 +52,7 @@ function _getVisibleText(result) {
   if (result.mode === 'MIXED' && Array.isArray(result.blocks)) {
     return result.blocks.map(function (b) {
       if (b.type === 'RICH_TEXT') return _extractRichTextText(b.richTextNodes)
-      if (b.type === 'LATEX') return b.html ? b.html.replace(/<[^>]+>/g, '') : ''
+      if (b.type === 'LATEX') return b.html ? _stripHtmlTags(b.html) : ''
       if (b.type === 'CODE') return b.rawText
       return ''
     }).join(' ')

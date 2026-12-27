@@ -62,7 +62,13 @@ _RE_LINE_END_OPERATOR = re.compile(r"(?:<=|>=|!=|==|&&|\|\||[+\-*/%]|->|[=,;])\s
 _RE_LINE_START_OPERATOR = re.compile(r"^\s*(?:<=|>=|!=|==|&&|\|\||[+\-*/%]|[)\]}])")
 
 # 单独一行只有 `{` 或 `}`（常见于代码格式化，不视为异常）
-_RE_SINGLE_BRACE_LINE = re.compile(r"^\s*[{}]\s*;?\s*$")
+
+
+def _is_single_brace_line(line: str) -> bool:
+    stripped = line.strip()
+    if stripped.endswith(";"):
+        stripped = stripped[:-1].rstrip()
+    return stripped in ("{", "}")
 
 # ---------------------------------------------------------------------------
 # 截断检测 — 不完整的结构体/函数/控制流
@@ -345,17 +351,17 @@ def detect_code_block_integrity(text: str) -> dict:
             if not stripped:
                 continue
             # 跳过单 brace 行（代码格式化的正常现象）
-            if _RE_SINGLE_BRACE_LINE.match(stripped):
+            if _is_single_brace_line(stripped):
                 continue
             # 行尾是操作符/分隔符但下一行存在且非空
             if i + 1 < len(lines) and _RE_LINE_END_OPERATOR.search(stripped):
                 next_line = lines[i + 1].strip()
-                if next_line and not _RE_SINGLE_BRACE_LINE.match(next_line):
+                if next_line and not _is_single_brace_line(next_line):
                     suspicious_break_count += 1
             # 行首以操作符开始且上一行非空
             if i > 0 and _RE_LINE_START_OPERATOR.match(stripped):
                 prev_line = lines[i - 1].strip()
-                if prev_line and not _RE_SINGLE_BRACE_LINE.match(prev_line):
+                if prev_line and not _is_single_brace_line(prev_line):
                     suspicious_break_count += 1
     if suspicious_break_count >= break_threshold:
         flags.append("code_line_break_suspicious")

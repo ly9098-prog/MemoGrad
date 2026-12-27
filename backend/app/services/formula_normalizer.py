@@ -180,6 +180,31 @@ def _strip_outside_code_fence_boundaries(text: str) -> str:
     return "```".join(chunks)
 
 
+def _replace_latex_delimiter_spans(
+    text: str,
+    opener: str,
+    closer: str,
+    wrapper: str,
+) -> str:
+    parts: list[str] = []
+    position = 0
+    opener_length = len(opener)
+    closer_length = len(closer)
+    while True:
+        start = text.find(opener, position)
+        if start < 0:
+            parts.append(text[position:])
+            break
+        closing = text.find(closer, start + opener_length)
+        if closing < 0:
+            parts.append(text[position:])
+            break
+        parts.append(text[position:start])
+        parts.append(f"{wrapper}{text[start + opener_length : closing]}{wrapper}")
+        position = closing + closer_length
+    return "".join(parts)
+
+
 def normalize_text_import_delimiters(text: str) -> str:
     r"""Canonicalize supported text-import math delimiters without touching code.
 
@@ -193,12 +218,12 @@ def normalize_text_import_delimiters(text: str) -> str:
 
     def _normalize(segment: str) -> str:
         # Tolerate copy/paste artifacts such as \($x\) / \[$$x\].
-        segment = re.sub(r"\\\(\$", r"\\(", segment)
-        segment = re.sub(r"\$\\\)", r"\\)", segment)
-        segment = re.sub(r"\\\[\$\$", r"\\[", segment)
-        segment = re.sub(r"\$\$\\\]", r"\\]", segment)
-        segment = re.sub(r"\\\(([\s\S]*?)\\\)", lambda m: f"${m.group(1)}$", segment)
-        segment = re.sub(r"\\\[([\s\S]*?)\\\]", lambda m: f"$${m.group(1)}$$", segment)
+        segment = segment.replace(r"\($", r"\(")
+        segment = segment.replace(r"$\)", r"\)")
+        segment = segment.replace(r"\[$$", r"\[")
+        segment = segment.replace(r"$$\]", r"\]")
+        segment = _replace_latex_delimiter_spans(segment, r"\(", r"\)", "$")
+        segment = _replace_latex_delimiter_spans(segment, r"\[", r"\]", "$$")
         return segment
 
     return _map_outside_code_fences(text, _normalize)
@@ -339,9 +364,7 @@ def wrap_inline_math(text: str) -> str:
     """
     if not text:
         return text
-    parts = re.split(
-        r"(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\])", text
-    )
+    parts = _split_inline_math_spans(text)
     result = []
     for i, part in enumerate(parts):
         if i % 2 == 1:
@@ -349,6 +372,68 @@ def wrap_inline_math(text: str) -> str:
         else:
             result.append(_wrap_bare_latex(part))
     return "".join(result)
+
+
+def _find_inline_math_span(
+    text: str,
+    start_at: int,
+    exhausted: set[str] | None = None,
+) -> tuple[int, int] | None:
+    position = start_at
+    text_length = len(text)
+    if exhausted is None:
+        exhausted = set()
+
+    while position < text_length:
+        start = position
+        if text.startswith("$$", start):
+            opener, closer = "$$", "$$"
+        elif text[start] == "$":
+            opener, closer = "$", "$"
+        elif text.startswith(r"\(", start):
+            opener, closer = r"\(", r"\)"
+        elif text.startswith(r"\[", start):
+            opener, closer = r"\[", r"\]"
+        else:
+            position += 1
+            continue
+
+        if closer in exhausted:
+            position += 1
+            continue
+
+        closing = text.find(closer, start + len(opener))
+        if closing < 0:
+            exhausted.add(closer)
+            position = start + 1 if opener == "$$" else start + len(opener)
+            continue
+
+        if opener == "$":
+            inner = text[start + 1 : closing]
+            if not inner or "\n" in inner:
+                position = start + 1
+                continue
+
+        return start, closing + len(closer)
+
+    return None
+
+
+def _split_inline_math_spans(text: str) -> list[str]:
+    parts: list[str] = []
+    previous_end = 0
+    search_from = 0
+    exhausted: set[str] = set()
+    while search_from < len(text):
+        span = _find_inline_math_span(text, search_from, exhausted)
+        if span is None:
+            break
+        start, end = span
+        parts.extend((text[previous_end:start], text[start:end]))
+        previous_end = end
+        search_from = end
+    parts.append(text[previous_end:])
+    return parts
 
 
 _LATEX_CMD_RE = re.compile(r"\\[a-zA-Z]{2,}")

@@ -1,6 +1,9 @@
 """OCR Quality Gate 单元测试 — 污染检测 & 上下文感知 LaTeX 判断。"""
+import time
+
 from app.features.ocr_quality_gate import (
     _assess_context,
+    _extract_option_markers,
     detect_ocr_contamination,
 )
 
@@ -202,3 +205,15 @@ class TestEdgeCases:
         )
         result = detect_ocr_contamination(text)
         assert 0.0 <= result["score"] <= 1.0
+
+
+class TestOptionMarkerExtraction:
+    def test_marker_and_delimiter_must_be_on_same_line(self):
+        assert _extract_option_markers("A. 1\nB. 2") == ["A", "B"]
+        assert _extract_option_markers("A\n：") == []
+
+    def test_long_blank_lines_are_linear(self):
+        payload = "\n" * 20_000 + "A. 选项"
+        started = time.perf_counter()
+        assert _extract_option_markers(payload) == ["A"]
+        assert time.perf_counter() - started < 1.0

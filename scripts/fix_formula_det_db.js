@@ -12,7 +12,7 @@
  */
 
 const path = require('path')
-const { execSync } = require('child_process')
+const { execFileSync } = require('child_process')
 const crypto = require('crypto')
 
 const fc = require(path.resolve(__dirname, '..', 'miniprogram', 'subpackages', 'formulas', 'utils', 'formula-content'))
@@ -20,7 +20,7 @@ const fc = require(path.resolve(__dirname, '..', 'miniprogram', 'subpackages', '
 const DB = path.resolve(__dirname, '..', 'backend', 'postgraduate.db')
 
 function sql(query) {
-  return execSync(`sqlite3 "${DB}" "${query.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim()
+  return execFileSync('sqlite3', [DB, query], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).trim()
 }
 
 // Load all formula_cards
