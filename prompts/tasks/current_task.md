@@ -1,6 +1,6 @@
 # MemoGrad 官网入口与双前端发布计划
 
-状态：已于 2026-12-27 16:24（Asia/Shanghai）完成官网弱网与切幕稳定性修复发布，发布版本 `456c5f6c5`。本次仅更新 web 和 admin，现有后端、任务进程、数据库、Nginx 配置、证书与 DNS 未改动。
+状态：已于 2026-12-27 16:56（Asia/Shanghai）完成官网登录页闪屏修复发布，发布版本 `2b6ae1f28`（测试脚本修正 `d3b869c61`）。本次仅更新 web 和 admin，现有后端、任务进程、数据库、Nginx 配置、证书与 DNS 未改动。
 
 ## 一、目标环境与入口
 
@@ -74,3 +74,11 @@ dc run --rm --no-deps --entrypoint sh nginx -ec '
 - `web` 镜像成功完成 Next.js 16.4.6 生产构建，`deploy-web-1` 于 16:21:59 启动，镜像 ID 为 `sha256:11d0e6c0ca0bdb7c7d8be1e7c173348b41c8fedbf0df81753489ed2e55a56a45`；`admin` 复用同一新前端构建层，`deploy-admin-1` 于 16:22:26 启动，镜像 ID 为 `sha256:faa6cbd8d85e241a048a7bc610f4e4443a37d3c0631ac11c16849db76852d27c`。两个容器均可响应，重启计数均为 0，其余服务保持运行。
 - 公网验收通过：根路径 307 到 `/welcome` 并保留查询参数、HTTP 与 `www` 301 到主域、登录回跳、管理端根路径到 `/dashboard`、API 域 404 隔离、`/welcome/help` 与管理端登录页 200、18 项 `check-auth-domains.py` 检查全部通过。CSP 全路由允许 WebAssembly；`frog-poses.bin?v=3` 返回 `Content-Encoding: gzip`，线上传输 2,636,029 字节并正确解压为 3,781,124 字节；模型与三张预览/兜底图均为 200。
 - Chromium 1280×800 验证线上首幕 3D 就绪、第二幕动作包就绪、第三幕“按住加速”、第四幕切换并翻页到“专项刷题”，控制台错误与失败网络请求均为 0。iPad 真机频闪仍待设备复测。
+
+## 七、2026-12-27 官网跳转登录页闪屏修复记录
+
+- 发布版本为 `2b6ae1f28bfbc5e28e9db5a4ad620be3b43a2cc0`，测试脚本修正为 `d3b869c611a40d3d6ebd0d8f853d070a81dcda20`。提交前通过 41 项登录与认证单元测试、生产构建、相关 ESLint 和差异格式检查；修正后的浏览器脚本使用 `noWaitAfter` 兼容生产环境绝对登录地址。
+- 修复将官网登录入口改为 Next.js Link，等待登录路由时保留当前官网画面；认证背景迁入随认证布局加载的 CSS Module，返回官网后不残留深色背景。本次只同步 `BUGS_HISTORY.md`、`admin-frontend/README.md`、认证布局、官网首屏组件和导航回归脚本，并校验 SHA-256。
+- 线上在本次发布前 16:47 已有其他分支更新的 `web`/`admin` 镜像，本次先确认相关文件无冲突再发布，并完整保留其 Compose、Dockerfile 与 Nginx 配置。回滚备份位于 `/root/memograd-deploy-backups/welcome-20261227-165255`，原镜像标签为 `deploy-web:rollback-20261227-165255`（`sha256:5c50b449cdfd73b9785c4a3dedce6c6082996b690bfa7c7ff26ed6401ee39c2a`）和 `deploy-admin:rollback-20261227-165255`（`sha256:e2efe5a0f26e07d1a342b312b02e881a26397bde36d221a209a67bd7a244229c`）。
+- `deploy-web-1` 于 16:54:24 启动，镜像 ID 为 `sha256:a24bfb5f2dd82a89df95f42d2d65b55b9b28b11cfb1911b4158c70be63d109c8`；`deploy-admin-1` 于 16:54:32 启动，镜像 ID 为 `sha256:0c3dc180a0ba7cbde9bb85c620d83c1113dbd38bced1ed1c2c40a0a950174466`。两个容器及 Nginx 重启计数均为 0，健康检查和 18 项认证域检查通过，Nginx 模板哈希保持发布前的 `0d88c3ac64c5b50da616b91573d209516771357de8c90cddc79f88637b82bdc9`。
+- 公网验收通过：根路径跳官网、`www` 深链、管理端入口、官网与登录页 200、动作包 gzip 响应头均正常。Chromium 桌面与触屏平板延迟登录请求时分别采样 66、67 帧，未出现网格或空白，全程仅一次主文档请求；覆盖历史返回、无 JavaScript 登录首屏及 3D 就绪后的登录切换，无页面脚本错误。WebKit 因本机运行库问题未完成，iPad 真机仍需复测。
