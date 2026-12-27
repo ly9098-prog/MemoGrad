@@ -645,7 +645,7 @@ class TestDeploymentScript:
         from pathlib import Path
         script_path = Path(__file__).parent.parent.parent / "scripts" / "phase_5_2_1_deploy.py"
         content = script_path.read_text(encoding="utf-8")
-        assert 'check["api_key_configured"] = bool(settings.EMBEDDING_API_KEY)' in content
+        assert 'check["embedding_auth_ready"] = bool(settings.EMBEDDING_API_KEY)' in content
         assert "api_key_masked" not in content
         assert "API Key 必须通过 Secret 注入" not in content or True  # 文档性检查
 

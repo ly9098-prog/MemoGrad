@@ -24,12 +24,11 @@ function stripHtmlTags(value) {
 const source = String(value || '')
 let output = ''
 let cursor = 0
-while (cursor < source.length) {
-const start = source.indexOf('<', cursor)
-if (start === -1) return output + source.slice(cursor)
-const end = source.indexOf('>', start + 1)
-if (end === -1) return output + source.slice(cursor)
-output += source.slice(cursor, start) + ' '
+for (let start, end; cursor < source.length;) {
+start = source.indexOf('<', cursor)
+end = start < 0 ? -1 : source.indexOf('>', start + 1)
+if (end < 0) return output + source.slice(cursor)
+output += `${source.slice(cursor, start)} `
 cursor = end + 1
 }
 return output
@@ -37,9 +36,7 @@ return output
 
 function decodeBasicEntities(value) {
 const entities = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", apos: "'" };
-return String(value || '').replace(/&(nbsp|amp|lt|gt|quot|#39|apos);/gi, (_, name) => {
-return entities[name.toLowerCase()];
-});
+return String(value || '').replace(/&(nbsp|amp|lt|gt|quot|#39|apos);/gi, (_, name) => entities[name.toLowerCase()]);
 }
 
 function formatMathPreviewText(value) {
@@ -65,9 +62,8 @@ return parts.map(item => {
 const match = item.match(/^([^:：;]+)[:：](.+)$/);
 if (!match) return item;
 const slot = match[1].trim();
-const answer = match[2].trim();
 const label = /^[①-⑳]$/.test(slot) ? slot : `第${slot}空`;
-return `${label}：${answer}`;
+return `${label}：${match[2].trim()}`;
 }).join('；');
 }
 return formatMathPreviewText(text);
@@ -76,32 +72,19 @@ return formatMathPreviewText(text);
 function getQuestionTitle(question) {
 if (!question) return '';
 const content = question.content || {};
-return formatMathPreviewText(
-content.text ||
-content.stem ||
-question.stem ||
-question.text ||
-question.title ||
-''
-);
+return formatMathPreviewText(content.text || content.stem || question.stem || question.text || question.title || '');
 }
 
 function normalizeKpList(value) {
 if (!value) return [];
 if (Array.isArray(value)) {
-return value
-.map(item => {
+return value.map(item => {
 if (typeof item === 'string') return item;
-if (item && typeof item === 'object') {
+if (!item || typeof item !== 'object') return '';
 return item.name || item.title || item.knowledge_point_name || item.label || '';
+}).filter(Boolean);
 }
-return '';
-})
-.filter(Boolean);
-}
-if (typeof value === 'string') {
-return value.split(/[,，、]/).map(v => v.trim()).filter(Boolean);
-}
+if (typeof value === 'string') return value.split(/[,，、]/).map(v => v.trim()).filter(Boolean);
 return [];
 }
 

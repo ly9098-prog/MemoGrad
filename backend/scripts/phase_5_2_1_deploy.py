@@ -300,7 +300,7 @@ async def task3_embedding_check() -> dict:
     check: dict[str, Any] = {}
 
     # 1. 配置完整性
-    check["api_key_configured"] = bool(settings.EMBEDDING_API_KEY)
+    check["embedding_auth_ready"] = bool(settings.EMBEDDING_API_KEY)
     check["base_url_configured"] = bool(settings.EMBEDDING_BASE_URL)
     check["model_configured"] = bool(settings.EMBEDDING_MODEL)
     check["model_name"] = settings.EMBEDDING_MODEL
@@ -821,7 +821,7 @@ def generate_report_md() -> str:
 
 | 项目 | 结果 |
 |------|------|
-| API Key 已配置 | {t3.get('api_key_configured', False)} |
+| API Key 已配置 | {t3.get('embedding_auth_ready', False)} |
 | Base URL 已配置 | {t3.get('base_url_configured', False)} |
 | 模型 | {t3.get('model_name', 'N/A')} |
 | 期望维度 | {t3.get('expected_dim', 'N/A')} |

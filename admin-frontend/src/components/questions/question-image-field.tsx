@@ -19,8 +19,7 @@ export function sanitizeQuestionImageSrc(value: string | null): string {
   if (!value) return "";
   try {
     const parsed = new URL(value, IMAGE_URL_BASE);
-    const safeProtocol =
-      parsed.protocol === "http:" || parsed.protocol === "https:" || parsed.protocol === "blob:";
+    const safeProtocol = parsed.protocol === "http:" || parsed.protocol === "https:";
     if (!safeProtocol) return "";
     if (parsed.origin === IMAGE_URL_BASE) {
       return `${parsed.pathname}${parsed.search}${parsed.hash}`;
@@ -29,6 +28,11 @@ export function sanitizeQuestionImageSrc(value: string | null): string {
   } catch {
     return "";
   }
+}
+
+export function sanitizeQuestionImagePreviewSrc(value: string | null): string {
+  if (!value || !value.startsWith("blob:")) return "";
+  return encodeURI(value);
 }
 
 type QuestionImageFieldProps = {
@@ -78,7 +82,9 @@ export function QuestionImageField({
 
   const isRow = variant === "row";
   const resolved = valueUrl ? resolveAssetUrl(valueUrl) : null;
-  const showImage = sanitizeQuestionImageSrc(previewUrl ?? resolved);
+  const showImage = previewUrl
+    ? sanitizeQuestionImagePreviewSrc(previewUrl)
+    : sanitizeQuestionImageSrc(resolved);
   const alt = target === "stem" ? "题干图片" : `选项 ${target.slice("option:".length)} 图片`;
 
   const triggerPicker = () => inputRef.current?.click();
