@@ -175,6 +175,33 @@ test('direct loading can be exited and its late response cannot start another se
   assert.equal(store.readPractice(), null)
 })
 
+test('direct exit invalidates a late subject catalog response before navigation completes', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let finishCatalog
+  const requests = []
+  api.get = async path => {
+    requests.push(path)
+    if (path === '/practice/subjects') {
+      return new Promise(resolve => { finishCatalog = resolve })
+    }
+    return { questions: questions(), batch_token: 'batch', submission_request_id: 'late-catalog' }
+  }
+  const subject = page({ include_children: undefined })
+  stack = [{ route: 'pages/home/home' }, subject]
+  const ready = subject.onReady()
+  while (!finishCatalog) await Promise.resolve()
+  await subject.requestExitPractice()
+  finishCatalog([{ subject_id: 7, product_code: 'exam408', display_name: '科目' }])
+  await ready
+  assert.equal(requests.filter(path => path === '/practice/questions').length, 0)
+  assert.equal(subject.data.started, false)
+  assert.equal(store.readPractice(), null)
+  t.mock.timers.tick(20)
+  assert.deepEqual(navigations, [{ delta: 1 }])
+  assert.equal(subject.data.started, false)
+  assert.equal(store.readPractice(), null)
+})
+
 test('failed direct loads retry with the original knowledge scope and stay in the runner', async t => {
   t.mock.method(console, 'error', () => {})
   let attempt = 0

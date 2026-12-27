@@ -71,6 +71,7 @@ const { createExitRequestController, getClearTimeout, getPlatform } = dependenci
       clearPendingSubmission: requestId => page._clearPendingSubmission(requestId),
       setUnloadGuard: enabled => page._setPracticeUnloadGuard(enabled),
       incrementQuestionRequestSeq: () => { page._questionsRequestSeq++ },
+      incrementSubjectRequestSeq: () => { page._subjectsRequestSeq++ },
       clearTimer: () => page._clearTimer(),
       clearFeedbackTimer: () => {
         if (page._feedbackTimer) {

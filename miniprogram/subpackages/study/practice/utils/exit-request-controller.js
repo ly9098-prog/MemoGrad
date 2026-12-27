@@ -68,6 +68,7 @@ function completeExit(options, retryBlocked, submission) {
 
 function leaveDirectEntry(options) {
   options.incrementQuestionRequestSeq()
+  options.incrementSubjectRequestSeq()
   options.returnToOrigin()
 }
 

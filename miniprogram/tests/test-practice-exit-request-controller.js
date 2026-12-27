@@ -18,10 +18,14 @@ function createHarness(overrides = {}) {
     guards: [],
     clearedPending: [],
     requestSeq: 0,
+    subjectRequestSeq: 0,
     timerCleared: false,
     feedbackTimer: { id: 1 },
     resetCount: 0,
     scrollCount: 0,
+    returnCount: 0,
+    directEntry: false,
+    started: false,
   }
   const controller = createExitRequestController({
     isExitConfirmInFlight: () => state.exitInFlight,
@@ -37,10 +41,14 @@ function createHarness(overrides = {}) {
     clearPendingSubmission: requestId => state.clearedPending.push(requestId),
     setUnloadGuard: enabled => state.guards.push(enabled),
     incrementQuestionRequestSeq: () => { state.requestSeq += 1 },
+    incrementSubjectRequestSeq: () => { state.subjectRequestSeq += 1 },
     clearTimer: () => { state.timerCleared = true },
     clearFeedbackTimer: () => { state.feedbackTimer = null },
     resetPracticeState: () => { state.resetCount += 1 },
     scrollToSetupTop: () => { state.scrollCount += 1 },
+    isDirectEntry: () => state.directEntry,
+    isStarted: () => state.started,
+    returnToOrigin: () => { state.returnCount += 1 },
     setLastExitSource: value => { state.lastExitSource = value },
     ...overrides,
   })
@@ -205,6 +213,19 @@ test('does not reset after cancellation or page death', async () => {
   assert.equal(dead.state.timerCleared, false)
   assert.equal(dead.state.scrollCount, 0)
   assert.deepEqual(dead.state.clearedPending, [])
+})
+
+test('leaving a direct entry before it starts invalidates pending subject and question requests', async () => {
+  const { controller, state } = createHarness()
+  state.directEntry = true
+
+  await controller.request()
+
+  assert.equal(state.subjectRequestSeq, 1)
+  assert.equal(state.requestSeq, 1)
+  assert.equal(state.returnCount, 1)
+  assert.equal(state.resetCount, 0)
+  assert.equal(state.scrollCount, 0)
 })
 
 test('keeps the exit source available for future diagnostics', async () => {
