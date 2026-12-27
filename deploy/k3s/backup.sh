@@ -48,12 +48,19 @@ redis_candidate="$(kubectl_local exec deployment/redis -- mktemp /tmp/memograd-b
 # Register ownership only after both mktemp's exit status and its path passed.
 redis_temp="$redis_candidate"
 stage='Redis export'
-kubectl_local exec deployment/redis -- redis-cli -h 127.0.0.1 --rdb "$redis_temp" >/dev/null
+kubectl_local exec deployment/redis -- sh -ec \
+  'exec redis-cli --user "${REDIS_USERNAME:-default}" -h 127.0.0.1 --rdb "$1"' sh "$redis_temp" >/dev/null
 stage='Redis format check'
 kubectl_local exec deployment/redis -- redis-check-rdb "$redis_temp" >/dev/null
 stage='Redis transfer'
 kubectl_local exec deployment/redis -- cat "$redis_temp" > "$target/redis.rdb.partial"
 mv "$target/redis.rdb.partial" "$target/redis.rdb"
+stage='PostgreSQL role export'
+kubectl_local exec deployment/postgres -- sh -ec \
+  'export PGPASSWORD="$POSTGRES_PASSWORD"; exec pg_dumpall -U "$POSTGRES_USER" --globals-only' \
+  > "$target/postgres-globals.sql.partial"
+test -s "$target/postgres-globals.sql.partial"
+mv "$target/postgres-globals.sql.partial" "$target/postgres-globals.sql"
 stage='completion marker publication'
 printf '%s\n' 'Database backups completed; copy them off-host and verify restoration.' > "$target/COMPLETE.partial"
 mv "$target/COMPLETE.partial" "$target/COMPLETE"

@@ -48,7 +48,7 @@ jobs:
               exit 1
             fi
           done
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
       - name: Resolve tested release on main
@@ -81,11 +81,11 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ needs.resolve.outputs.revision }}
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.11"
       - name: Install dependencies
@@ -101,7 +101,7 @@ jobs:
           APP_SECRET: test-secret
         run: python -m pytest tests/ --ignore=tests/ocr_eval --ignore=tests/benchmarks --ignore=tests/manual -v --tb=short -rxf
       - name: Check out release tooling from this workflow revision
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
           path: release-tools
@@ -139,7 +139,7 @@ jobs:
       packages: read
     steps:
       - name: Check out current release tooling
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -174,7 +174,6 @@ jobs:
           python3 deploy/k3s/package_release.py --backend-image "$BACKEND_IMAGE" \
             --frontend-image "$FRONTEND_IMAGE" --revision "$REVISION" \
             --release-id "$RELEASE_ID" --output "$package"
-          install -m 0600 deploy/k3s/release.py "$package/release.py"
 
       - name: Upload private package and monitor detached release
         env:
@@ -188,7 +187,7 @@ jobs:
           umask 077
           # Only DNS/IPv4 hosts and portable login names are accepted as SSH operands.
           [[ "$DEPLOY_HOST" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || exit 1
-          [[ "$DEPLOY_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]] || exit 1
+          [[ "$DEPLOY_USER" == memograd-deploy ]] || exit 1
           [[ "$RELEASE_ID" =~ ^[0-9]+-[0-9]+$ ]] || exit 1
           ssh_dir="$(mktemp -d "$RUNNER_TEMP/k3s-ssh.XXXXXX")"
           trap 'rm -rf -- "$ssh_dir"' EXIT
@@ -206,67 +205,17 @@ jobs:
             -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
           target="$DEPLOY_USER@$DEPLOY_HOST"
           package="$RUNNER_TEMP/actions-$RELEASE_ID"
-          remote_dir="/opt/22408-ai/deploy/k3s/.generated/actions-$RELEASE_ID"
           package_files="$(find "$package" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort | tr '\n' ' ')"
-          if [[ "$package_files" != "backend.oci.tar frontend.oci.tar release.py request.json " ]]; then
+          if [[ "$package_files" != "backend.oci.tar frontend.oci.tar request.json " ]]; then
             echo '::error::Release package contains unexpected files'
             exit 1
           fi
-          # Only these four private release files are uploaded. Never replace
-          # this with a repository checkout or working-tree sync.
-          # A new root-owned directory, under the existing protected parent. No mkdir -p.
-          if ! ssh "${ssh_options[@]}" "$target" "sudo -n bash -s -- '$RELEASE_ID'" \
-            >/dev/null 2>&1 <<'REMOTE'
-          set -euo pipefail
-          umask 077
-          release_id="$1"
-          [[ "$release_id" =~ ^[0-9]+-[0-9]+$ ]]
-          parent=/opt/22408-ai/deploy/k3s/.generated
-          [[ -d "$parent" && ! -L "$parent" ]]
-          mkdir -m 0700 -- "$parent/actions-$release_id"
-          REMOTE
-          then
-            echo '::error::Cannot reserve a new private release directory'
-            exit 1
-          fi
-          # Legacy SCP over the same pinned SSH transport; sudo supports non-root logins
-          # without opening up the protected .generated parent for traversal.
-          cat > "$ssh_dir/scp-ssh" <<'WRAPPER'
-          #!/usr/bin/env bash
-          set -euo pipefail
-          args=("$@")
-          last=$(($# - 1))
-          [[ "${args[$last]}" == "scp "* ]] || exit 1
-          args[$last]="sudo -n ${args[$last]}"
-          exec ssh "${args[@]}"
-          WRAPPER
-          chmod 0700 "$ssh_dir/scp-ssh"
-          if ! scp -O -p -S "$ssh_dir/scp-ssh" "${ssh_options[@]}" \
-            "$package/request.json" "$package/backend.oci.tar" "$package/frontend.oci.tar" \
-            "$package/release.py" "$target:$remote_dir/" >/dev/null 2>&1; then
+          if ! tar -C "$package" -cf - request.json backend.oci.tar frontend.oci.tar \
+            | ssh "${ssh_options[@]}" "$target" "upload $RELEASE_ID" >/dev/null 2>&1; then
             echo '::error::Release upload failed'
             exit 1
           fi
-          if ! ssh "${ssh_options[@]}" "$target" "sudo -n bash -s -- '$RELEASE_ID'" \
-            >/dev/null 2>&1 <<'REMOTE'
-          set -euo pipefail
-          release_id="$1"
-          [[ "$release_id" =~ ^[0-9]+-[0-9]+$ ]]
-          remote_dir="/opt/22408-ai/deploy/k3s/.generated/actions-$release_id"
-          chown root:root -- "$remote_dir" "$remote_dir/request.json" "$remote_dir/backend.oci.tar" \
-            "$remote_dir/frontend.oci.tar" "$remote_dir/release.py"
-          chmod 0700 -- "$remote_dir"
-          chmod 0600 -- "$remote_dir/request.json" "$remote_dir/backend.oci.tar" \
-            "$remote_dir/frontend.oci.tar" "$remote_dir/release.py"
-          # Retain successful units for inspection until the next host cleanup.
-          # TimeoutStartSec bounds oneshot execution as well as RuntimeMaxSec.
-          sudo -n systemd-run --no-block --unit="memograd-release-$release_id" \
-            --property=Type=oneshot --property=RuntimeMaxSec=1800 \
-            --property=TimeoutStartSec=1800 --property=TimeoutStopSec=180 \
-            --property=RemainAfterExit=yes \
-            /usr/bin/python3 "$remote_dir/release.py" --request "$remote_dir/request.json" --execute \
-            >/dev/null 2>&1
-          REMOTE
+          if ! ssh "${ssh_options[@]}" "$target" "start $RELEASE_ID" >/dev/null 2>&1
           then
             echo '::error::Release service could not be queued'
             exit 1
@@ -277,41 +226,8 @@ jobs:
             poll_timeout=$((deadline - SECONDS))
             if (( poll_timeout > 30 )); then poll_timeout=30; fi
             timeout --signal=KILL "$poll_timeout" \
-              ssh "${ssh_options[@]}" "$target" "sudo -n bash -s -- '$RELEASE_ID'" \
-              > "$ssh_dir/result.json" 2>/dev/null <<'REMOTE' || poll_status=$?
-          set -euo pipefail
-          release_id="$1"
-          [[ "$release_id" =~ ^[0-9]+-[0-9]+$ ]]
-          unit="memograd-release-$release_id.service"
-          remote_dir="/opt/22408-ai/deploy/k3s/.generated/actions-$release_id"
-          state="$(systemctl show "$unit" --property=LoadState --property=ActiveState \
-            --property=SubState --property=Result --property=ExecMainCode \
-            --property=ExecMainStatus --property=ExecMainStartTimestampMonotonic 2>/dev/null)" || exit 20
-          load='' active='' sub='' result='' code='' status='' started=''
-          while IFS='=' read -r key value; do
-            case "$key" in
-              LoadState) load="$value" ;;
-              ActiveState) active="$value" ;;
-              SubState) sub="$value" ;;
-              Result) result="$value" ;;
-              ExecMainCode) code="$value" ;;
-              ExecMainStatus) status="$value" ;;
-              ExecMainStartTimestampMonotonic) started="$value" ;;
-            esac
-          done <<< "$state"
-          [[ "$active" != failed ]] || exit 20
-          # Missing/queued/not-started units must never be treated as success.
-          [[ "$load" == loaded && "$started" =~ ^[1-9][0-9]*$ ]] || exit 0
-          case "$active/$sub" in
-            active/exited|inactive/dead)
-              [[ "$result" == success && "$code" == 1 && "$status" == 0 ]] || exit 20
-              cat -- "$remote_dir/result.json" || exit 20
-              exit 10
-              ;;
-            activating/*|active/*|deactivating/*) exit 0 ;;
-            *) exit 20 ;;
-          esac
-          REMOTE
+              ssh "${ssh_options[@]}" "$target" "status $RELEASE_ID" \
+              > "$ssh_dir/result.json" 2>/dev/null || poll_status=$?
             if (( poll_status == 10 )); then
               if ! python3 - "$ssh_dir/result.json" "$RELEASE_ID" <<'PY'
           import json

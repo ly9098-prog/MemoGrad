@@ -1,5 +1,17 @@
 # Bug 修复记录
 
+## 2026-12-27 · K3s 安全复审修复
+
+- 原因：备份加密在正式 `sealed-*` 目录内直接写半成品，一次失败或中断会阻塞后续加密和发布；主机加固未捕获 SIGTERM/SIGHUP 且回滚漏掉 `backend/.env`；迁移 Job 在加固前从 app Pod 复制模板并以 root 携带管理员凭据；异机同步通过 `Requires=` 额外触发备份且未纳入发布维护列表；失败的网关上传会遗留半成品目录。
+- 修复：加密改在私有临时目录完成并原子重命名为正式目录，支持失败重试、旧 partial 恢复和完整性校验；主机加固捕获终止信号并原子恢复 `backend/.env`；迁移 Job 从已加固的 app 模板生成并使用独立迁移 Secret；异机同步只排序到现有备份而不重复触发，发布与加固维护均暂停对应 timer，发布还会等待同步 service 结束；网关失败时删除本次新建目录。
+- 验证：新增加密失败重试、旧 partial 恢复、已完成加密幂等、迁移 Job 安全上下文、信号回滚与 `.env` 恢复、异机同步维护集成及上传清理测试。完整 K3s 工具回归 244 项、119 个 subtest 通过；Ruff、actionlint 和 diff 空白检查通过。生产已同步并核对 7 个文件 SHA-256，异机同步 unit 重载后仅保留排序和 network-online 依赖；当前无 `schema-migration` Job，后续由新渲染器生成非 root 模板。服务器 `<deploy-root>`、`deploy`、`backend`、`scripts` 属主已恢复 root。`seal_backup.py --remove-plaintext` 实机退出 0，限制网关 `status` 正常，8 个 Deployment 就绪且 HTTPS `/health/live` 返回 200，备份与证书 timer 保持 active。
+
+## 2026-12-27 · K3s 凭据、网络与发布权限加固
+
+- 原因：Compose 迁移沿用了无认证 Redis 和 PostgreSQL 管理员连接；生成器缺少 NetworkPolicy，预检 Pod 继承完整应用 Secret，Actions 上传并以 root 运行发布程序。备份只设置文件权限，缺少独立恢复密钥的归档加密。
+- 修复：Redis 独立业务/维护 ACL；PostgreSQL 独立运行和只读预检角色；新增入站隔离及所需来源规则；应用容器固定非 root UID 并 drop ALL；网关仅接受三个发布数据文件，使用服务器预装发布程序；CI 外部 Action 固定 SHA；age 公钥加密、异机同步入口及精确数据库清理保护。
+- 验证：238 项工具回归与 119 个 subtest、严格 Kubernetes schema、Ruff 与 actionlint 通过。线上 8 个 Deployment 就绪；Redis 无认证连接被拒绝，Web 到数据库和 Redis 的连接被隔离；三个后端使用非超级用户。加密数据库/角色与主机快照共 15 个文件异机解密、摘要和 SQLite quick_check 通过；在限 CPU/内存、隔离网络的临时 PostgreSQL 实例中成功恢复 96 张表并验证角色权限，临时资源已清理。15 个服务器运维文件摘要与工作区一致。自动异机同步目标和 SELinux 重启维护仍待配置。
+
 ## 2026-12-27 · SQLite 快照清单引用已消失的 WAL/SHM 文件
 
 - 现象：主机备份进程成功并生成 COMPLETE，异机 SHA-256 校验时却发现 manifest 引用了不存在的 state.db-shm。SQLite 主库可读取，但备份清单不完整。

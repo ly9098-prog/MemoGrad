@@ -16,17 +16,17 @@ def test_workflow_uploads_only_the_private_release_package() -> None:
     workflow = WORKFLOW.read_text(encoding="utf-8")
 
     package_refs = set(re.findall(r"\$package/([A-Za-z0-9_.-]+)", workflow))
-    assert package_refs == {
-        "backend.oci.tar",
-        "frontend.oci.tar",
-        "release.py",
-        "request.json",
-    }
+    assert package_refs == set()
+    assert (
+        'tar -C "$package" -cf - request.json backend.oci.tar frontend.oci.tar'
+        in workflow
+    )
     assert "$package/*" not in workflow
     assert "rsync" not in workflow
     assert "--delete" not in workflow
     assert "Release package contains unexpected files" in workflow
-    assert "/opt/22408-ai/deploy/k3s/.generated/actions-" in workflow
+    assert '"upload $RELEASE_ID"' in workflow
+    assert "$package/release.py" not in workflow
 
 
 def test_deployignore_is_an_allowlist_for_runtime_tooling_only() -> None:

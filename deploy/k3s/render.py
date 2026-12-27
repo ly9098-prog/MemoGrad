@@ -15,6 +15,8 @@ import re
 import sys
 from urllib.parse import urlsplit
 
+from hardening import hardened_objects, network_policies
+
 SERVICES = ("postgres", "redis", "app", "worker", "scheduler", "admin", "web", "nginx")
 VOLUMES = {
     "pgdata_prod": "8Gi",
@@ -94,6 +96,7 @@ def render(
     data_root,
     namespace="memograd",
     pull_secret=None,
+    security=None,
 ):
     expected = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
     if inventory.get("compose_sha256") != expected:
@@ -506,12 +509,28 @@ def render(
         "40-apps.json": resource_list(stages["apps"]),
         "50-edge.json": resource_list(stages["edge"]),
     }
+    deployments = {
+        obj["metadata"]["name"]: obj
+        for stage in stages.values()
+        for obj in stage
+        if obj["kind"] == "Deployment"
+    }
+    secured, secrets = hardened_objects(deployments, envs, security, namespace)
+    for stage in stages.values():
+        for obj in stage:
+            if obj["kind"] == "Deployment":
+                obj.update(secured[obj["metadata"]["name"]])
+    result["20-config.json"]["items"] = [*secrets, cm]
+    result["25-network.json"] = resource_list(network_policies(namespace))
     # Explicit, suspended schema job: render/apply never runs migrations itself.
-    app_pod = copy.deepcopy(stages["apps"][0]["spec"]["template"]["spec"])
+    # Copy the hardened app template so the privileged migration credential also
+    # runs with the same non-root UID, dropped capabilities and seccomp profile.
+    app_pod = copy.deepcopy(secured["app"]["spec"]["template"]["spec"])
     app_container = app_pod["containers"][0]
     app_container["command"] = ["alembic", "upgrade", "head"]
     for key in ("startupProbe", "readinessProbe", "livenessProbe"):
         app_container.pop(key, None)
+    app_container["envFrom"] = [{"secretRef": {"name": "schema-migration-env"}}]
     app_pod["restartPolicy"] = "Never"
     result["60-migrate.json"] = object_for(
         "Job",
@@ -521,7 +540,10 @@ def render(
             "suspend": True,
             "backoffLimit": 0,
             "activeDeadlineSeconds": 600,
-            "template": {"spec": app_pod},
+            "template": {
+                "metadata": {"labels": {"app.kubernetes.io/name": "schema-migration"}},
+                "spec": app_pod,
+            },
         },
         api="batch/v1",
     )
@@ -538,6 +560,7 @@ def main():
     parser.add_argument("--data-root", default="/var/lib/memograd-k3s")
     parser.add_argument("--namespace", default="memograd")
     parser.add_argument("--pull-secret")
+    parser.add_argument("--security-config", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     try:
@@ -550,6 +573,7 @@ def main():
             args.data_root,
             args.namespace,
             args.pull_secret,
+            json.loads(args.security_config.read_text()),
         )
         args.output.mkdir(mode=0o700, parents=True, exist_ok=False)
         for name, value in bundle.items():

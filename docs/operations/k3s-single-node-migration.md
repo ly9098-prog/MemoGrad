@@ -38,6 +38,8 @@ ss -lntup
 
 配置示例容忍宿主机 Swap，但不依赖 Pod 使用 Swap；不能把 Swap 当作额外可调度物理内存。验证峰值负载时同时观察换出速率与磁盘等待。
 
+以下命令记录初始迁移过程。当前渲染需要额外传入 `--security-config`，配置和恢复步骤见[安全维护与恢复](../../deploy/k3s/README.md#安全维护与恢复)。
+
 ## 1. 在 CI 准备镜像
 
 本次首次切换实际采用当前运行镜像的离线导出/导入，没有同时升级业务。下述 CI 流程用于准备后续候选镜像。`registry.local/memograd/*` 是此次离线镜像在 containerd 中的名称，不代表存在可供远程拉取的仓库。
@@ -261,9 +263,9 @@ GitHub 直连下载发生超时和限流，本次转为从同一官方 release �
 
 ### 后续仅更新业务镜像
 
-首次配置和逐阶段失败处理见 [GitHub Actions 发布说明](k3s-github-actions.md)。本轮工作流代码尚未推送，未执行完整 GitHub 远程发布。
+首次配置和逐阶段失败处理见 [GitHub Actions 发布说明](k3s-github-actions.md)。发布网关调用服务器预装的 `release.py`。
 
-当前 GitHub `Deploy` 工作流已切换到 K3s：测试与固定 digest 镜像发布通过后，只把 `request.json`、`backend.oci.tar`、`frontend.oci.tar`、`release.py` 四个文件上传到 `<deploy-root>/deploy/k3s/.generated/actions-<run_id>-<attempt>/`，再通过受保护 systemd-run 执行 `release.py`。脚本会暂停维护定时器，停止 Nginx 与业务写入，执行停写备份，导入并校验镜像，按 Recreate 应用候选 Deployment，检查就绪并恢复入口；失败时根据是否已有新写入执行恢复或保持入口关闭。工作流不会复制源码、文档、测试或本地缓存。
+当前 GitHub `Deploy` 工作流已切换到 K3s：测试与固定 digest 镜像发布通过后，只把 `request.json`、`backend.oci.tar`、`frontend.oci.tar` 三个数据文件上传到 `<deploy-root>/deploy/k3s/.generated/actions-<run_id>-<attempt>/`，再通过受保护 systemd-run 执行 `release.py`。脚本会暂停维护定时器，停止 Nginx 与业务写入，执行停写备份，导入并校验镜像，按 Recreate 应用候选 Deployment，检查就绪并恢复入口；失败时根据是否已有新写入执行恢复或保持入口关闭。工作流不会复制源码、文档、测试或本地缓存。
 
 涉及配置、清单或 Schema 变更时，使用 ACTIVE 指向目录中的 compose-manual.json 和 inventory-k3s.json 作为配置基线，调用 `render.py` 生成新的私密 release 并执行 server dry-run；不能篡改旧快照。经过审核的 Schema 变更才显式执行迁移 Job，普通镜像更新不执行数据库迁移。初始应用清单为零副本，不要无检查地对在线环境全量 apply。备份和证书续期已按 K3s 运行；旧 Compose `deploy/scripts/deploy.sh` 仍由 ACTIVE 标记拒绝，Compose 镜像、容器与卷只作为回退资料保留。
 
@@ -271,4 +273,4 @@ GitHub 直连下载发生超时和限流，本次转为从同一官方 release �
 
 19:53（UTC+8）完成 `<deploy-root>` 最小化清理：移出并删除 110 项非部署文件，释放约 1.10 GB（1,096,408,281 字节）。清理后根目录只保留 `deploy/`、`backend/.env`、`cert/`、`certbot/`、`scripts/postgres_backup.py`、`logs/` 与 `.docker/`；Docker 回退卷、镜像、K3s 状态目录及 `<backup-dir>` 未改动。删除隔离期间及删除后复验：8 个 Deployment 均为 Running、重启次数未增加，9 个 PVC 为 Bound，`ops.sh health` 返回成功，`memograd-backup.timer` 保持 enabled/active。
 
-禁止把仓库根目录 `rsync` 到 `<deploy-root>`，不要使用整树 `--delete`，也不要把 `backend/`、`admin-frontend/`、`miniprogram/`、`sql/`、`static/`、`assets/`、`docs/`、`tests/`、`tasks/`、`tools/`、`utils/`、本地缓存、`.codebase-memory`、`.admin-runtime-*` 或旧备份重新同步到服务器。`.deployignore` 是人工同步运维工具时的 rsync 白名单过滤器，只允许 `deploy/` 与 `scripts/postgres_backup.py`；正常发布只走 GitHub Deploy 的四文件上传。服务器侧 `.env`、证书、`deploy/k3s/.generated/` 和 `<backup-dir>` 必须由服务器侧维护，不得被同步覆盖。
+禁止把仓库根目录 `rsync` 到 `<deploy-root>`，不要使用整树 `--delete`，也不要把 `backend/`、`admin-frontend/`、`miniprogram/`、`sql/`、`static/`、`assets/`、`docs/`、`tests/`、`tasks/`、`tools/`、`utils/`、本地缓存、`.codebase-memory`、`.admin-runtime-*` 或旧备份重新同步到服务器。`.deployignore` 是人工同步运维工具时的 rsync 白名单过滤器，只允许 `deploy/` 与 `scripts/postgres_backup.py`；正常发布只走 GitHub Deploy 的三文件网关上传。服务器侧 `.env`、证书、`deploy/k3s/.generated/` 和 `<backup-dir>` 必须由服务器侧维护，不得被同步覆盖。

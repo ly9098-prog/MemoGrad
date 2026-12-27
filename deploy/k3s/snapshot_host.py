@@ -23,6 +23,7 @@ CONFIG_FILES = {
     "server-token": K3S_SERVER / "token",
     "encryption-config.json": K3S_SERVER / "cred/encryption-config.json",
     "backend.env": Path("/opt/22408-ai/backend/.env"),
+    "security.json": Path("/opt/22408-ai/deploy/k3s/.generated/security.json"),
     "docker-compose.prod.yml": Path("/opt/22408-ai/deploy/docker-compose.prod.yml"),
     "nginx.conf.template": Path("/opt/22408-ai/deploy/nginx/nginx.conf.template"),
 }
@@ -63,7 +64,12 @@ def prune_completed(backup_root, now=None):
         )
         # Leave incomplete sets, foreign files and symlink entries untouched.
         entries = list(path.iterdir())
-        if {entry.name for entry in entries} != expected or any(
+        accepted = (
+            [expected]
+            if kind == "host"
+            else [expected, expected | {"postgres-globals.sql"}]
+        )
+        if {entry.name for entry in entries} not in accepted or any(
             not stat.S_ISREG(entry.lstat().st_mode) for entry in entries
         ):
             continue

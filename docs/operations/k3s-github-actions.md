@@ -11,11 +11,11 @@
 | Secret | 内容 |
 | --- | --- |
 | `DEPLOY_HOST` | 已核验的生产 DNS 名称或 IPv4 地址，SSH 使用 22 端口 |
-| `DEPLOY_USER` | root，或能免密 sudo 执行本流程命令的维护账号 |
+| `DEPLOY_USER` | 固定为 `memograd-deploy`，SSH key 绑定强制命令 |
 | `DEPLOY_KEY` | 专用无口令 SSH 私钥，禁止提交仓库 |
 | `DEPLOY_KNOWN_HOSTS` | 从可信管理渠道取得并核对的服务器 OpenSSH known_hosts 记录，包含与 DEPLOY_HOST 匹配的主机标识 |
 
-不要把流水线临时 ssh-keyscan 的输出直接作为信任依据。SSH/SCP 开启 StrictHostKeyChecking，只使用上述 known_hosts 与专用私钥，不转发 agent。非 root 账号的免密 sudo 权限需涵盖包目录创建、SCP 接收、权限设置、systemd-run 和状态查询；不满足时流程失败，不放宽生产目录权限。
+SSH 开启 StrictHostKeyChecking，使用可信渠道确认的 known_hosts 与专用私钥。以 root 所有、0755 权限安装 `deploy-ssh.sh`。部署用户的 authorized_keys 使用 `restrict,command="<deploy-root>/deploy/k3s/deploy-ssh.sh"`。sudoers 仅允许 `/usr/bin/python3 -I <deploy-root>/deploy/k3s/deploy_gateway.py *`。wrapper、gateway、release.py 及其父目录由 root 管理，部署用户无写权限。网关仅接受 `upload RUNID-ATTEMPT`、`start RUNID-ATTEMPT` 和 `status RUNID-ATTEMPT`，拒绝 shell、端口转发、源码和可执行文件上传。
 
 在仓库 Actions Variables 配置两个前端构建 origin：
 
@@ -26,7 +26,7 @@
 
 两个 origin 也可以在运行 Deploy 时同时填写，覆盖仓库变量。普通 Publish 仍允许不填；通过 Deploy 调用时必须提供两个合法 HTTPS origin，并与服务器当前 app-env 中的生产 origin 一致。GHCR 使用每次运行的 GITHUB_TOKEN，服务器不会收到 token、registry authfile 或 kubeconfig。
 
-2026-12-27 本轮只读查询显示仓库 Actions Secrets、Variables 均为零，尚无 environment。账户侧配置没有在本轮自动创建；仓库代码尚未推送，不能将本地测试当作 GitHub 上成功发布。
+Environment、Secrets、Variables 应在首次发布前核实。安全加固后的工作流需要与服务器预装的网关一起更新。GitHub 完整构建与生产发布分别验收。
 
 ## 使用方法
 
@@ -35,7 +35,7 @@
 3. 流程预检配置，固定 tag 的完整 commit SHA，确认它属于 origin/main 历史；对该 SHA 运行既有后端测试。本次工作流版本的 K3s 工具另行运行测试及严格 Kubernetes schema 验证。
 4. 复用 Publish Container Images，checkout 固定 SHA 构建两个 linux/amd64 镜像；tag 在测试后移动则拒绝继续。后端三个角色共用一个镜像，Web/Admin 共用另一个，origin 在构建时写入。
 5. 收集构建实际 digest 并核对 revision。在 GitHub runner 用 skopeo 导出 OCI 包，保留 digest、镜像索引与附属证明，计算归档 SHA-256。
-6. 严格验证 SSH 主机，只上传 request、两个 OCI 包及本次 release.py，新的操作目录为 0700、文件 root 所有且为 0600。不会同步整个仓库或覆盖生产配置。
+6. 严格验证 SSH 主机，经网关上传 request 和两个 OCI 包三个数据文件。网关限定文件名、类型、大小、磁盘余量及新建目录，收到完整包才允许启动发布。目录为 0700，文件为 0600，发布程序由服务器独立维护。
 7. 独立 systemd oneshot 服务执行发布，Actions 最多轮询 35 分钟。只有服务成功退出，且匹配 release_id 的 result.json 为 succeeded，Actions 才成功。SSH 断线或 Actions 取消不直接杀死服务器发布进程。
 
 `concurrency: production-k3s`、cancel-in-progress=false，服务器另有排他 flock。未取得锁的进程不能修改发布结果。排队仍遵循 GitHub concurrency 语义，不能把它当作不限长的部署队列。
@@ -44,7 +44,7 @@
 
 `release.py` 保留当前在线 Deployment 的配置、角色命令、资源和 PVC 绑定，仅替换应用及其数据检查 initContainer 的镜像。不更新 PostgreSQL/Redis Deployment、Secret 或持久化存储定义。
 
-停机前完成包权限/摘要、磁盘余量、当前健康、CRI digest、源码 revision、前端 origin 和 server dry-run 核验。候选后端以限内存 Pod 只读查询 alembic_version，要求等于镜像 migration heads；只读挂载文件卷核对候选 UID/目录权限。Schema 需前进或运行 UID 变化时直接失败，不停站。
+停机前完成包权限/摘要、磁盘余量、当前健康、CRI digest、源码 revision、前端 origin 和 server dry-run 核验。预检 Pod 使用独立 `schema-probe-env` Secret，其中只有 PostgreSQL 只读角色的连接串。它读取 alembic_version，要求等于镜像 migration heads，并只读挂载文件卷核对候选 UID/目录权限。Schema 变更仍使用单独维护的 `schema-migration-env` 与维护窗口。
 
 暂停并记录备份与证书 timer，等待维护 service 的 ActiveState/Job（包括 activating 的 oneshot）结束。依次停止 Nginx、五个应用角色，并等旧 Pod 全退出；执行一次停写完整备份。成功才应用零副本的候选 Deployment，恢复应用，等待全部就绪后恢复入口。八个 Deployment 和 HTTPS 健康通过、原活跃 timer 已恢复，才更新 CURRENT_IMAGE_RELEASE 并报告成功。
 
@@ -66,9 +66,9 @@
 
 - 此流程只发布业务镜像。Schema、配置、K3s 升级和数据恢复需独立维护流程。
 - 导包和备份占用磁盘，空间不足在停机前拒绝。镜像、操作包、历史 systemd 单元不在本轮自动删除，需按回退策略定期清理。
-- CI 使用固定版本并校验 SHA-256 的 actionlint 验证三个工作流，运行打包、SSH/SCP/systemd 状态、候选版本和故障恢复测试。
+- CI 使用校验 SHA-256 的 actionlint 验证全部工作流，运行打包、受限 SSH 网关、systemd 状态、候选版本和故障恢复测试。CI、Deploy 和 Publish 的外部 Action 均固定到完整 Git commit SHA。
 - 本轮未执行 GitHub 远程完整构建或部署，未改变生产镜像。配置 Secrets/Variables 并推送代码后，首次真实运行仍需按维护窗口执行。
 
-2026-12-27 本地验证：设置 K3S_SCHEMA_DIR 后，完整 K3s 工具测试 209 项、119 个 subtest 通过；Deploy、Publish、CI 三个工作流通过 actionlint v1.7.12；Ruff lint/format 与 diff 空白检查通过。既有后端全量测试仍由 Deploy 对目标 tag SHA 执行，本轮没有在本机重复运行整个业务测试集。
+2026-12-27 本地验证：设置 K3S_SCHEMA_DIR 后，完整 K3s 工具测试 244 项、119 个 subtest 通过；Deploy、Publish、CI 三个工作流通过 actionlint v1.7.12；Ruff lint/format 与 diff 空白检查通过。既有后端全量测试仍由 Deploy 对目标 tag SHA 执行，本轮没有在本机重复运行整个业务测试集。
 
 官方依据：[复用工作流](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)、[工作流语法与 concurrency](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)、[skopeo copy](https://github.com/containers/skopeo/blob/main/docs/skopeo-copy.1.md)、[systemd-run](https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html)。本轮已联网核对这些接口，并只读核对生产 ctr import 参数及维护 service 状态。

@@ -26,8 +26,16 @@ import time
 ROOT = Path("/opt/22408-ai/deploy/k3s")
 GENERATED = ROOT / ".generated"
 LOCK = GENERATED / "release.lock"
-TIMERS = ("memograd-backup.timer", "certbot-renew.timer")
-SERVICES = ("memograd-backup.service", "certbot-renew.service")
+TIMERS = (
+    "memograd-backup.timer",
+    "memograd-backup-offsite.timer",
+    "certbot-renew.timer",
+)
+SERVICES = (
+    "memograd-backup.service",
+    "memograd-backup-offsite.service",
+    "certbot-renew.service",
+)
 ROLES = ("app", "worker", "scheduler", "admin", "web")
 ALL_ROLES = ("postgres", "redis", *ROLES, "nginx")
 IMAGE = re.compile(r"ghcr\.io/[a-z0-9][a-z0-9._/-]*@sha256:[0-9a-f]{64}")
@@ -164,6 +172,9 @@ def deployment_document(source, image=None, revision=None):
                 raise ValueError("unknown init container requires review")
             init["image"] = image
             init["imagePullPolicy"] = "IfNotPresent"
+            init["securityContext"] = copy.deepcopy(
+                pod["containers"][0].get("securityContext", {})
+            )
         document["spec"]["template"]["metadata"].setdefault("annotations", {})[
             "memograd.io/source-revision"
         ] = revision
@@ -404,7 +415,11 @@ class Release:
         pod = {
             "apiVersion": "v1",
             "kind": "Pod",
-            "metadata": {"name": self.probe_name, "namespace": "memograd"},
+            "metadata": {
+                "name": self.probe_name,
+                "namespace": "memograd",
+                "labels": {"app.kubernetes.io/name": "schema-probe"},
+            },
             "spec": {
                 "restartPolicy": "Never",
                 "activeDeadlineSeconds": 120,
@@ -422,7 +437,7 @@ class Release:
                         "image": self.request["images"]["backend"],
                         "imagePullPolicy": "Never",
                         "command": ["python", "-c", SCHEMA_PROBE],
-                        "envFrom": copy.deepcopy(source["containers"][0]["envFrom"]),
+                        "envFrom": [{"secretRef": {"name": "schema-probe-env"}}],
                         "env": [
                             {
                                 "name": "MEMOGRAD_VERIFY_MOUNTS",
@@ -439,6 +454,10 @@ class Release:
                         "securityContext": {
                             "allowPrivilegeEscalation": False,
                             "capabilities": {"drop": ["ALL"]},
+                            "runAsNonRoot": True,
+                            "runAsUser": source["containers"][0]
+                            .get("securityContext", {})
+                            .get("runAsUser", 999),
                         },
                     }
                 ],

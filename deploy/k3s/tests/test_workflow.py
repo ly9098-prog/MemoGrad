@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 import pytest
 import yaml
@@ -17,6 +18,8 @@ PUBLISH = yaml.load(
     (ROOT / ".github/workflows/publish-images.yml").read_text(), Loader=yaml.BaseLoader
 )
 REVISION = "c" * 40
+sys.path.insert(0, str(ROOT / "deploy/k3s"))
+import deploy_gateway  # noqa: E402
 
 
 def step(workflow, job, name):
@@ -116,7 +119,7 @@ def test_reusable_publish_compatibility_and_digest_outputs():
     upload = next(
         s
         for s in jobs["publish"]["steps"]
-        if s.get("uses") == "actions/upload-artifact@v4"
+        if s.get("uses", "").startswith("actions/upload-artifact@")
     )
     assert upload["with"]["name"] == "image-digest-${{ matrix.role }}"
     assert upload["with"]["if-no-files-found"] == "error"
@@ -262,21 +265,17 @@ def test_transport_and_auth_are_bounded_and_do_not_forward_registry_auth():
     assert "DEPLOY_KNOWN_HOSTS" in script and "StrictHostKeyChecking=yes" in script
     assert "ssh-keygen -F" in script and "-F /dev/null" in script
     assert "ssh-keyscan" not in script and "StrictHostKeyChecking=no" not in script
-    assert "sudo -n systemd-run --no-block" in script and "--collect" not in script
-    assert (
-        "--property=Type=oneshot" in script
-        and "--property=RuntimeMaxSec=1800" in script
-    )
-    assert "--property=RemainAfterExit=yes" in script
+    assert "sudo" not in script and "scp" not in script
+    assert '"upload $RELEASE_ID"' in script
+    assert '"start $RELEASE_ID"' in script
+    assert '"status $RELEASE_ID"' in script
     assert "SECONDS + 2100" in script and 'sleep "$pause"' in script
-    assert "mkdir -m 0700" in script and "mkdir -p" not in remote_scripts()[0]
-    assert 'cat -- "$remote_dir/result.json"' in script
     assert (
         "journalctl" not in script
         and "docker compose" not in script
         and "kubectl" not in script
     )
-    assert "$package/release.py" in script and "ops.sh" not in script
+    assert "$package/release.py" not in script and "ops.sh" not in script
 
 
 @pytest.mark.parametrize(
@@ -292,7 +291,7 @@ def test_transport_and_auth_are_bounded_and_do_not_forward_registry_auth():
     ],
 )
 def test_systemd_state_machine_never_accepts_unstarted_unit(
-    tmp_path, load, active, sub, result, code, status, started, expected
+    tmp_path, monkeypatch, load, active, sub, result, code, status, started, expected
 ):
     state = dict(
         LoadState=load,
@@ -303,24 +302,25 @@ def test_systemd_state_machine_never_accepts_unstarted_unit(
         ExecMainStatus=status,
         ExecMainStartTimestampMonotonic=started,
     )
-    executable(tmp_path / "systemctl", "import os\nprint(os.environ['STATE'])\n")
-    executable(
-        tmp_path / "cat",
-        "import sys\n"
-        "assert sys.argv[1:] == ['--', '/opt/22408-ai/deploy/k3s/.generated/actions-123-2/result.json']\n"
-        'print(\'{"status": "succeeded"}\')\n',
+    monkeypatch.setattr(
+        deploy_gateway.subprocess,
+        "run",
+        lambda *a, **k: subprocess.CompletedProcess(
+            a, 0, "\n".join(f"{key}={value}" for key, value in state.items())
+        ),
     )
-    checked = run(
-        remote_scripts()[2],
-        tmp_path,
-        {
-            "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
-            "STATE": "\n".join(f"{key}={value}" for key, value in state.items()),
-        },
-        ("123-2",),
+    (tmp_path / "result.json").write_text(
+        json.dumps(
+            {
+                "status": "succeeded",
+                "release_id": "123-2",
+                "stage": "complete",
+                "new_writers_started": True,
+                "recovered": False,
+            }
+        )
     )
-    assert checked.returncode == expected
-    assert bool(checked.stdout) is (expected == 10)
+    assert deploy_gateway.status(tmp_path, "123-2") == expected
 
 
 @pytest.mark.parametrize(
@@ -344,7 +344,7 @@ def test_ssh_secret_operands_reject_injection_before_connect(tmp_path, host, use
 
 def test_all_shell_and_embedded_remote_scripts_parse(tmp_path):
     scripts = remote_scripts()
-    assert len(scripts) == 3
+    assert scripts == []
     scripts += re.findall(r"<<'WRAPPER'\n(.*?)^WRAPPER$", transport(), re.M | re.S)
     for workflow in (DEPLOY, PUBLISH):
         for job in workflow["jobs"].values():
@@ -407,7 +407,7 @@ def test_transport_requires_both_successful_unit_and_successful_matching_result(
 ):
     package_dir = tmp_path / "actions-123-2"
     package_dir.mkdir()
-    for name in ("request.json", "backend.oci.tar", "frontend.oci.tar", "release.py"):
+    for name in ("request.json", "backend.oci.tar", "frontend.oci.tar"):
         (package_dir / name).write_text("synthetic upload")
     executable(tmp_path / "ssh-keygen", "pass\n")
     executable(tmp_path / "sleep", "pass\n")
@@ -417,10 +417,10 @@ def test_transport_requires_both_successful_unit_and_successful_matching_result(
 from pathlib import Path
 with open(os.environ['CALLS'], 'a') as log:
     log.write(json.dumps(sys.argv[1:]) + '\n')
-if sys.argv[-1].startswith('sudo -n scp '):
+if sys.argv[-1].startswith('upload '):
+    sys.stdin.buffer.read()
     raise SystemExit(0)
-script = sys.stdin.read()
-if 'systemctl show' in script:
+if sys.argv[-1].startswith('status '):
     marker = Path(os.environ['CALLS'] + '.polled')
     if not marker.exists():
         marker.touch()
@@ -452,7 +452,7 @@ raise SystemExit(subprocess.run([
             "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
             "RUNNER_TEMP": str(tmp_path),
             "DEPLOY_HOST": "host.test",
-            "DEPLOY_USER": "sudo-user",
+            "DEPLOY_USER": "memograd-deploy",
             "DEPLOY_KEY": "synthetic-key",
             "DEPLOY_KNOWN_HOSTS": "synthetic-pinned-host",
             "RELEASE_ID": "123-2",
@@ -472,10 +472,11 @@ raise SystemExit(subprocess.run([
     assert checked.returncode == expected, checked.stdout + checked.stderr
     assert "private-value-must-not-be-printed" not in checked.stdout + checked.stderr
     invocations = [json.loads(line) for line in calls.read_text().splitlines()]
-    assert len(invocations) == 5  # reserve, SCP, queue, disconnected poll, final poll
-    assert invocations[1][-1].startswith("sudo -n scp -p -t ")
+    assert len(invocations) == 4
+    assert invocations[0][-1] == "upload 123-2"
+    assert invocations[1][-1] == "start 123-2"
     for args in invocations:
-        assert args[-2] == "sudo-user@host.test"
+        assert args[-2] == "memograd-deploy@host.test"
         assert "StrictHostKeyChecking=yes" in args
         assert "GlobalKnownHostsFile=/dev/null" in args
         assert "ForwardAgent=no" in args

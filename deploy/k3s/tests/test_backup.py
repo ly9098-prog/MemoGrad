@@ -37,11 +37,15 @@ if interactive:
 resource, separator, *command = command
 if separator != "--":
     sys.exit(91)
-if resource == "deployment/postgres" and command[:2] == ["sh", "-ec"] and "pg_dump" in command[-1]:
+if resource == "deployment/postgres" and command[:2] == ["sh", "-ec"] and "pg_dumpall" in command[-1]:
+    stage = "pg_globals"
+elif resource == "deployment/postgres" and command[:2] == ["sh", "-ec"] and "pg_dump" in command[-1]:
     stage = "pg_dump"
 elif resource == "deployment/postgres" and command[:2] == ["sh", "-ec"] and "pg_restore --file=/dev/null" in command[-1]:
     stage = "pg_restore"
 elif resource == "deployment/redis":
+    if command[:2] == ["sh", "-ec"] and "redis-cli" in command[2]:
+        command = ["redis-cli", "-h", "127.0.0.1", "--rdb", command[-1]]
     stage = {"mktemp": "mktemp", "redis-cli": "redis",
              "redis-check-rdb": "redis_check", "cat": "redis_copy",
              "rm": "cleanup"}.get(command[0])
@@ -54,7 +58,9 @@ sys.stderr.buffer.write(config["secret"].encode() + b"\n" + dump + rdb)
 failed = config.get("failure") == stage or (
     stage == "cleanup" and config.get("cleanup_failure") == "1")
 remote = state / "remote"
-if stage == "pg_dump":
+if stage == "pg_globals":
+    sys.stdout.buffer.write(b"-- PostgreSQL database cluster dump\n-- synthetic roles\n")
+elif stage == "pg_dump":
     sys.stdout.buffer.write(dump[:5] if failed else dump)
 elif stage == "pg_restore":
     if not interactive or sys.stdin.buffer.read() != dump:
@@ -194,6 +200,7 @@ def test_success_checks_formats_and_keeps_outputs_private(
     target = backup.target()
     assert sorted(path.name for path in target.iterdir()) == [
         "COMPLETE",
+        "postgres-globals.sql",
         "postgres.dump",
         "redis.rdb",
     ]
@@ -228,8 +235,17 @@ def test_success_checks_formats_and_keeps_outputs_private(
     ]
     assert calls[4][4:] == ["deployment/redis", "--", "redis-check-rdb", TEMP]
     assert calls[5][4:] == ["deployment/redis", "--", "cat", TEMP]
-    assert len(calls) == 7
+    assert len(calls) == 8
     assert all(SECRET.decode() not in argument for call in calls for argument in call)
+
+
+def test_global_role_backup_failure_keeps_set_incomplete(backup: BackupHarness) -> None:
+    result = backup.run(failure="pg_globals")
+    assert result.returncode == 42
+    assert not (backup.target() / "COMPLETE").exists()
+    assert (backup.target() / "postgres-globals.sql.partial").is_file()
+    assert_no_leak(result)
+    assert_cleanup(backup)
 
 
 @pytest.mark.parametrize(

@@ -22,6 +22,12 @@ import migrate_data  # noqa: E402
 
 BACKEND = "ghcr.io/test/backend@sha256:" + "a" * 64
 FRONTEND = "ghcr.io/test/frontend@sha256:" + "b" * 64
+SECURITY = {
+    "redis_app_password": "app-fixture-credential-" + "a" * 32,
+    "redis_admin_password": "admin-fixture-credential-" + "b" * 32,
+    "database_url": "postgresql+asyncpg://memograd_app:fixture@postgres:5432/postgraduate",
+    "schema_probe_url": "postgresql+asyncpg://memograd_probe:fixture@postgres:5432/postgraduate",
+}
 
 
 @pytest.fixture
@@ -81,7 +87,12 @@ def source():
 
 def bundle(source):
     return render.render(
-        *source, BACKEND, FRONTEND, "memograd-1", "/var/lib/memograd-k3s"
+        *source,
+        BACKEND,
+        FRONTEND,
+        "memograd-1",
+        "/var/lib/memograd-k3s",
+        security=SECURITY,
     )
 
 
@@ -247,6 +258,7 @@ def test_cli_creates_private_bundle_and_refuses_overwrite(source, tmp_path):
     config, inventory = source
     render.private_json(tmp_path / "compose.json", config)
     render.private_json(tmp_path / "inventory.json", inventory)
+    render.private_json(tmp_path / "security.json", SECURITY)
     destination = tmp_path / "release"
     command = [
         sys.executable,
@@ -263,12 +275,14 @@ def test_cli_creates_private_bundle_and_refuses_overwrite(source, tmp_path):
         "memograd-1",
         "--output",
         str(destination),
+        "--security-config",
+        str(tmp_path / "security.json"),
     ]
     first = subprocess.run(command, capture_output=True, check=True)
     assert b"synthetic-app-secret" not in first.stdout + first.stderr
     assert stat.S_IMODE(destination.stat().st_mode) == 0o700
     contents = {p.name: p.read_bytes() for p in destination.iterdir()}
-    assert len(contents) == 7
+    assert len(contents) == 8
     assert all(stat.S_IMODE(p.stat().st_mode) == 0o600 for p in destination.iterdir())
     second = subprocess.run(command, capture_output=True)
     assert second.returncode != 0

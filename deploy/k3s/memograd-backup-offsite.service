@@ -1,0 +1,12 @@
+[Unit]
+Description=Copy encrypted MemoGrad backups off-site
+Wants=network-online.target
+After=memograd-backup.service network-online.target
+
+[Service]
+Type=oneshot
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=1800
+ExecStart=/usr/bin/python3 /opt/22408-ai/deploy/k3s/sync_backups.py

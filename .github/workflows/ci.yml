@@ -17,14 +17,16 @@ jobs:
   k3s-deployment:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.11"
       - name: Validate single-node migration tooling
         env:
           K3S_SCHEMA_DIR: ${{ runner.temp }}/k3s-schemas
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age
           python -m pip install pytest pytest-subtests PyYAML jsonschema
           python deploy/k3s/tests/fetch_schemas.py "$K3S_SCHEMA_DIR"
           python -m pytest deploy/k3s/tests -q
@@ -52,13 +54,13 @@ jobs:
         working-directory: backend
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           # Required for the changed-file lint ratchet below.
           fetch-depth: 2
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
 
@@ -944,7 +946,7 @@ jobs:
         continue-on-error: true  # benchmark is advisory — tracks regression trends
 
       - name: Save lock file artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: requirements-lock
           path: backend/requirements-lock.txt
@@ -957,7 +959,7 @@ jobs:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Install pinned Gitleaks
         env:
@@ -989,7 +991,7 @@ jobs:
   docker-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Create CI env file for docker compose
         run: |
@@ -1029,10 +1031,10 @@ jobs:
         working-directory: backend
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
 

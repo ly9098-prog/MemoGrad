@@ -11,3 +11,4 @@ IOSchedulingClass=idle
 TimeoutStartSec=1800
 ExecStart=/usr/bin/bash /opt/22408-ai/deploy/k3s/backup.sh memograd /var/backups/memograd-k3s
 ExecStartPost=/usr/bin/python3 /opt/22408-ai/deploy/k3s/snapshot_host.py /var/backups/memograd-k3s
+ExecStartPost=/usr/bin/python3 /opt/22408-ai/deploy/k3s/seal_backup.py /var/backups/memograd-k3s --remove-plaintext

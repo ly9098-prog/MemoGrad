@@ -497,7 +497,7 @@ def test_schema_probe_reads_live_database_and_mounts_read_only(
     assert container["imagePullPolicy"] == "Never"
     assert all(mount["readOnly"] for mount in container["volumeMounts"])
     assert not pod["automountServiceAccountToken"]
-    assert container["envFrom"] == [{"secretRef": {"name": "app-env"}}]
+    assert container["envFrom"] == [{"secretRef": {"name": "schema-probe-env"}}]
     assert "SELECT version_num FROM alembic_version" in container["command"][-1]
     assert "upgrade" not in container["command"][-1]
     assert container["resources"]["limits"]["memory"] == "256Mi"
@@ -505,7 +505,7 @@ def test_schema_probe_reads_live_database_and_mounts_read_only(
 
 def test_activating_oneshot_is_waited_before_new_backup(request_file, monkeypatch):
     candidate = release.Release(request_file, json.loads(request_file.read_text()))
-    states = iter(["activating", "activating", "inactive", "inactive"])
+    states = iter(["activating", "activating", "inactive", "inactive", "inactive"])
     sleeps = []
     calls = []
 
@@ -524,7 +524,7 @@ def test_activating_oneshot_is_waited_before_new_backup(request_file, monkeypatc
     candidate.pause_timers()
     assert sleeps == [2, 2]
     assert candidate.paused_timers == list(release.TIMERS)
-    assert len([c for c in calls if c[1] == "show"]) == 4
+    assert len([c for c in calls if c[1] == "show"]) == 5
 
 
 def test_cleanup_timeout_still_restores_timers(request_file, monkeypatch):

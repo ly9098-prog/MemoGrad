@@ -1,0 +1,11 @@
+[Unit]
+Description=Copy encrypted MemoGrad backups off-site daily
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+RandomizedDelaySec=300
+Persistent=true
+Unit=memograd-backup-offsite.service
+
+[Install]
+WantedBy=timers.target

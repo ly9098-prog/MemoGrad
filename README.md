@@ -589,7 +589,7 @@ sudo systemctl start memograd-backup.service
 sudo systemctl list-timers memograd-backup.timer certbot-renew.timer
 ```
 
-后续发布由 CI 构建固定 digest 镜像，并生成受保护的私密发布包。`Deploy` 工作流只把 `request.json`、`backend.oci.tar`、`frontend.oci.tar`、`release.py` 四个文件上传到 `<deploy-root>/deploy/k3s/.generated/actions-<run_id>-<attempt>/`，再由主机侧 `release.py` 暂停维护定时器、停止入口与写入者、备份、导入镜像、按 Recreate 发布并检查就绪。它不会同步仓库根目录，也不会复制源码树。
+后续发布由 CI 构建固定 digest 镜像，并生成受保护的私密发布包。`Deploy` 通过受限 SSH 网关上传 `request.json`、`backend.oci.tar`、`frontend.oci.tar` 三个数据文件，由服务器预装的 `release.py` 暂停维护定时器、停止入口与写入者、备份、导入镜像、按 Recreate 发布并检查就绪。专用部署账号只能上传、启动和查询发布状态。
 
 只有经过审核的配置或 Schema 变更才重新生成 release 并显式执行迁移 Job；普通业务镜像更新不执行数据库迁移，也不要把初始零副本清单直接全量应用到正在运行的实例。旧 Compose 容器、镜像和数据卷仅作为回退资料保留，旧 `deploy/scripts/deploy.sh` 会被 `deploy/k3s/.generated/ACTIVE` 标记拒绝。回退前须先停止新写入并按[迁移运行手册](docs/operations/k3s-single-node-migration.md)核对数据一致性。
 

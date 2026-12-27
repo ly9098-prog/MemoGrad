@@ -16,6 +16,7 @@ SCHEMAS = {
     "Deployment": "deployment-apps-v1",
     "Service": "service-v1",
     "Job": "job-batch-v1",
+    "NetworkPolicy": "networkpolicy-networking-v1",
 }
 
 
