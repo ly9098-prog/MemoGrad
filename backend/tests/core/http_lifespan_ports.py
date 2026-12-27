@@ -101,6 +101,8 @@ async def runtime(monkeypatch, tmp_path):
     for attr, label in {
         "run_export_processor_loop": "export", "run_token_cleanup": "token",
         "run_staging_cleanup": "staging", "run_export_cleanup": "export_cleanup",
+        "run_notification_dispatch": "notification_dispatch",
+        "run_notification_email": "notification_email",
     }.items():
         if attr == "run_export_processor_loop":
             monkeypatch.setattr(main, attr, lambda *args, label=label: loop(label))

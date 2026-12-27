@@ -15,7 +15,7 @@ COMMON_STOP = [
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("failed", [0, 1, 2, 3])
+@pytest.mark.parametrize("failed", [0, 1, 2, 3, 4])
 @pytest.mark.parametrize("error_type", [PermissionError, asyncio.CancelledError])
 async def test_runtime_directory_failure_precedes_database_and_tasks(runtime, monkeypatch, failed, error_type):
     paths = []
@@ -32,7 +32,10 @@ async def test_runtime_directory_failure_precedes_database_and_tasks(runtime, mo
             async with main.lifespan(main.app):
                 pytest.fail("failed directory preparation must not yield")
     assert caught.value is error
-    expected = ["static/formulas", "static/question-assets", "static/avatars", main.settings.EXPORT_DIR]
+    expected = [
+        "static/formulas", "static/question-assets", "static/avatars",
+        "static/notification-images", main.settings.EXPORT_DIR,
+    ]
     assert paths == [(path, {"exist_ok": True}) for path in expected[:failed + 1]]
     assert "export.config" in runtime.events
     assert "db.init" not in runtime.events and not runtime.tasks

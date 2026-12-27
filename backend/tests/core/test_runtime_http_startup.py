@@ -208,7 +208,7 @@ def test_export_status_log_error_is_not_swallowed_as_capability_failure(ports, r
     assert len(ports.logger.method_calls) == 1 and ports.reads == ["REDIS_URL"]
 
 
-@pytest.mark.parametrize("failed", [0, 1, 2, 3])
+@pytest.mark.parametrize("failed", [0, 1, 2, 3, 4])
 @pytest.mark.parametrize("error_type", [PermissionError, asyncio.CancelledError])
 def test_directory_failure_preserves_creation_order_and_delayed_export_read(ports, failed, error_type):
     error = error_type("synthetic directory failure")
@@ -216,18 +216,21 @@ def test_directory_failure_preserves_creation_order_and_delayed_export_read(port
     with pytest.raises(error_type) as caught:
         ports.operations.directories(ports.config)
     assert caught.value is error
-    paths = ["static/formulas", "static/question-assets", "static/avatars", "/synthetic/export"]
+    paths = [
+        "static/formulas", "static/question-assets", "static/avatars",
+        "static/notification-images", "/synthetic/export",
+    ]
     assert ports.mkdir.call_args_list == [call(path, exist_ok=True) for path in paths[:failed + 1]]
-    assert ports.reads == (["EXPORT_DIR"] if failed == 3 else [])
+    assert ports.reads == (["EXPORT_DIR"] if failed == 4 else [])
 
 
-def test_export_directory_read_failure_occurs_after_three_static_directories(ports):
+def test_export_directory_read_failure_occurs_after_four_static_directories(ports):
     error = RuntimeError("synthetic export directory attribute failure")
     ports.config.failure = "EXPORT_DIR", error
     with pytest.raises(RuntimeError) as caught:
         ports.operations.directories(ports.config)
     assert caught.value is error
-    assert ports.mkdir.call_count == 3
+    assert ports.mkdir.call_count == 4
 
 
 def test_real_directory_preparation_keeps_cwd_relative_paths_and_existing_data(monkeypatch, tmp_path):
@@ -241,5 +244,6 @@ def test_real_directory_preparation_keeps_cwd_relative_paths_and_existing_data(m
     assert operations.directories(config) is None
     assert marker.read_text() == "synthetic existing data"
     assert all((tmp_path / path).is_dir() for path in [
-        "static/formulas", "static/question-assets", "static/avatars", "custom/exports",
+        "static/formulas", "static/question-assets", "static/avatars",
+        "static/notification-images", "custom/exports",
     ])

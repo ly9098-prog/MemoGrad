@@ -100,6 +100,16 @@ async def _init_worker_dependencies(
     )
 
 
+def _register_periodic_tasks(registry: TaskRegistry) -> None:
+    registry.create(run_token_cleanup(), "token-cleanup")
+    registry.create(run_staging_cleanup(), "staging-cleanup")
+    registry.create(run_export_processor_loop(logger), "export-processor")
+    registry.create(run_export_cleanup(), "export-cleanup")
+    registry.create(run_notification_dispatch(), "notification-dispatch")
+    if settings.NOTIFICATION_EMAIL_ENABLED:
+        registry.create(run_notification_email(), "notification-email")
+
+
 async def _init_scheduler_dependencies(registry: TaskRegistry) -> None:
     """Initialize scheduler-specific: periodic tasks, cleanup loops."""
     from app.core.deployment_profile import detect_deployment_profile
@@ -128,18 +138,7 @@ async def _init_scheduler_dependencies(registry: TaskRegistry) -> None:
     except Exception as e:
         _report("Recommendation metrics scheduler", e)
 
-    # Periodic token cleanup (with distributed lock)
-    registry.create(run_token_cleanup(), "token-cleanup")
-
-    # Periodic staging cleanup
-    registry.create(run_staging_cleanup(), "staging-cleanup")
-
-    # Export processor + cleanup
-    registry.create(run_export_processor_loop(logger), "export-processor")
-    registry.create(run_export_cleanup(), "export-cleanup")
-    registry.create(run_notification_dispatch(), "notification-dispatch")
-    if settings.NOTIFICATION_EMAIL_ENABLED:
-        registry.create(run_notification_email(), "notification-email")
+    _register_periodic_tasks(registry)
 
     # Outbox dispatcher + DB/Redis reconciler
     start_scheduler_outbox_tasks(registry, logger)

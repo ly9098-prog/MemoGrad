@@ -11,7 +11,7 @@ COMMON_STOP = ["formula.stop", "executors.stop", "executors.clear", "pdf.stop", 
 WORKER_TASKS = ["pipeline-dispatcher-v2", "task-reaper-v2"]
 SCHEDULER_TASKS = [
     "scheduler-heartbeat", "token-cleanup", "staging-cleanup", "export-processor",
-    "export-cleanup", "outbox-dispatcher", "outbox-reconciler",
+    "export-cleanup", "notification-dispatch", "outbox-dispatcher", "outbox-reconciler",
     "answer-projection-reconciler", "async-task-health-monitor",
 ]
 

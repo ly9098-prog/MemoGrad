@@ -39,7 +39,7 @@ async def list_wrong(
         pending_days=pending_days,
         knowledge_point_id=knowledge_point_id,
         unmastered_only=unmastered_only,
-        **({"keyword": keyword} if keyword else {}),
+        keyword=keyword,
     )
     for item in items:
         item["content"] = ports("_sanitize_content")(item.get("content"))
@@ -62,7 +62,7 @@ async def get_navigation_ids(
         date_from=date_from, date_to=date_to,
         pending_days=pending_days, knowledge_point_id=knowledge_point_id,
         unmastered_only=unmastered_only,
-        **({"keyword": keyword} if keyword else {}),
+        keyword=keyword,
     )
 
 
@@ -98,7 +98,7 @@ async def get_task_flow(
         date_to=date_to,
         pending_days=pending_days, knowledge_point_id=knowledge_point_id,
         unmastered_only=unmastered_only,
-        **({"keyword": keyword} if keyword else {}),
+        keyword=keyword,
     )
     for group in result.get("groups", []):
         for item in group.get("items", []):
