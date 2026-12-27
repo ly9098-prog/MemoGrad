@@ -1,139 +1,47 @@
-# Version control and local agent state
-.git/
-.claude/
-.codex/
-.firecrawl/
-.playwright-cli/
+# Production K3s sync boundary (rsync filter file).
+#
+# GitHub Deploy never rsyncs the repository. It uploads only request.json,
+# backend.oci.tar, frontend.oci.tar and release.py into
+# deploy/k3s/.generated/actions-<run_id>-<attempt>/.
+#
+# For a reviewed manual update, pass this file to rsync --exclude-from.
+# It is an allowlist: only deploy/ and scripts/postgres_backup.py may be
+# transferred; every other repository path is excluded, including source
+# trees, docs, tests, caches and server-managed state. Never use a root sync
+# with --delete. Server-managed files (backend/.env, cert/, certbot/, logs/,
+# .docker/, deploy/k3s/.generated/ and /var/backups/memograd-k3s) are not
+# copied from the working tree.
 
-# Local environments and dependencies
-.venv/
-venv/
-backend/.venv/
-node_modules/
-miniprogram/miniprogram_npm/
+# Exclusions must precede includes (first matching rsync rule wins).
+- /.git
+- /deploy/k3s/.generated
+- /deploy/nginx/ssl
+- node_modules
+- .venv
+- venv
+- __pycache__
+- *.pyc
+- *.pyo
+- *.pyd
+- *.log
+- *.db
+- *.sqlite
+- *.sqlite3
+- *.pem
+- *.key
+- *.crt
+- .env
+- .env.*
+- *.env
+- .DS_Store
+- Thumbs.db
+- *:Zone.Identifier
 
-# Python cache/test artifacts
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.coverage
-htmlcov/
+# Runtime deployment tooling and the legacy backup-image dependency.
++ /deploy/
++ /deploy/**
++ /scripts/
++ /scripts/postgres_backup.py
 
-# Local databases and backups
-*.db
-*.sqlite
-*.sqlite3
-*.db.backup-*
-backend/*.db
-backend/*.sqlite
-backend/*.sqlite3
-backend/*.db.backup-*
-
-# Secrets and local env files
-.env
-.env.*
-*.pem
-*.key
-*.crt
-loginkey.pem
-
-# Runtime/generated files
-logs/
-*.log
-tmp/
-cache/
-uploads/
-static/uploads/
-backend/logs/
-backend/tmp/
-backend/cache/
-backend/uploads/
-backend/static/uploads/
-backend/static/
-backend/debug_snapshots/
-
-# Server-only runtime state and credentials
-/cert/
-/certbot/
-/redis_backups/
-/backups/
-/.deploy-revision
-/backend/service_compatibility.py
-*:Zone.Identifier
-
-# Build outputs
-dist/
-build/
-.next/
-admin-frontend/.next/
-admin-frontend/tsconfig.tsbuildinfo
-
-# IDE/OS noise
-.idea/
-.vscode/
-*.swp
-.DS_Store
-Thumbs.db
-
-# Test files and fixtures
-backend/test_*.py
-backend/tests/
-miniprogram/__mocks__/
-
-# Docs and local-only project notes
-README.md
-docs/
-prompts/
-
-# Dev/OCR artifacts not needed on the production server
-# 锚定到根级(/)：bare pattern 会匹配任意层级，曾把 admin-frontend/src/app/(admin)/recommendation/reports 排除导致 404
-# backend/reports 是 dev 分析产物，仍需排除；admin 的 reports 路由必须保留
-/artifacts/
-/ocr_test/
-/fix/
-/reports/
-
-# backend 开发/本地产物（缓存/脚本/报表/DB备份/GPU wheels/空目录），不上生产
-backend/.backend_cache/
-backend/.staging/
-backend/.work/
-backend/scripts/
-backend/tools/
-backend/var/
-backend/backups/
-backend/reports/
-backend/artifacts/
-backend/backend/
-backend/requirements/
-backend/wheelhouse/
-backend/*.db.*
-backend/code-review-findings.json
-backend/consistency_report.json
-backend/false_positive_report.json
-backend/stress_test_results.json
-backend/run_pipeline_ci.py
-backend/regenerate_images.py
-backend/prod_superscripts_backup_20260803.csv
-backend/routing_recommendation.md
-backend/Sprint3F*.md
-/miniprogram/
-/static/
-logs_1.txt
-run.sh
-run.bat
-run-admin-linux.sh
-sync-to-windows.sh
-RELEASE_FREEZE.md
-RELEASE_NOTES.md
-CLAUDE.md
-/.github/
-/.backend_cache/
-/.staging/
-
-# 备份镜像需要此脚本；根 scripts 是已跟踪源码，仅排除本地缓存。
-/scripts/__pycache__/
-log.txt
+# Deny everything not explicitly allowed above.
+- *

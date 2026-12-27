@@ -560,7 +560,7 @@ After changing pages or rendering logic, also compile in WeChat DevTools and val
 
 ### Services and configuration
 
-The production entry point is [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml), with these services:
+Production migrated on 2026-12-27 to single-node K3s (one server / SQLite with embedded containerd). See [`deploy/k3s/`](deploy/k3s/README.md) and the [migration runbook](docs/deployments/K3S_SINGLE_NODE_MIGRATION.md). The previous Compose containers and volumes remain as rollback material, and the legacy deploy entrypoint is blocked by the `deploy/k3s/.generated/ACTIVE` marker. Production services are:
 
 | Service | Responsibility |
 | --- | --- |
@@ -572,31 +572,38 @@ The production entry point is [`deploy/docker-compose.prod.yml`](deploy/docker-c
 | `nginx` | TLS, host routing, and reverse proxy |
 | `postgres` | PostgreSQL 15 + pgvector |
 | `redis` | Redis 7 cache and queue |
-| `backup` | PostgreSQL backup under a manual profile; Redis is backed up by a separate script |
+| `memograd-backup` | systemd daily backup of PostgreSQL, Redis, files, certificates, K3s state, and restore keys |
 
 Production must at least configure `APP_ENV=production`, `DEPLOYMENT_PROFILE=cloud_api`, `PRODUCTION_DOMAIN`, `PRODUCTION_CERT_NAME`, `HEALTH_HOST`, `AI_CONFIG_ENCRYPT_KEY`, `PUBLIC_BASE_URL`, the learner/Admin origins, and WeChat credentials. When OCR is enabled, use a remote HTTPS service and keep `OCR_USE_GPU=false`.
 
 ### Deployment flow
 
-```bash
-rsync -az --exclude-from=.deployignore ./ server:/opt/memograd/
-cd /opt/memograd
-set -a; source backend/.env; set +a
-bash deploy/scripts/deploy.sh update
-bash deploy/scripts/deploy.sh status
-```
-
-`deploy.sh update` updates the backend services; it does not run database migrations and is not a full frontend release. Use `update-all` to replace app, Admin, Web, and scheduler together, or `update-web` / `update-admin` for an individual frontend.
-
-For a new migration, build the new image first and apply the migration explicitly:
+On the production host:
 
 ```bash
-bash deploy/scripts/deploy.sh build
-docker compose -f deploy/docker-compose.prod.yml --env-file backend/.env \
-  run --rm app alembic upgrade head
+sudo bash deploy/k3s/ops.sh status
+sudo bash deploy/k3s/ops.sh health https://api.xzshub.top
+sudo systemctl list-timers memograd-backup.timer certbot-renew.timer
 ```
 
-Before deployment, confirm that backups are usable, the TLS certificate is valid, and `worker` and `scheduler` are running. Check `/health/live` and `/health/ready` after the update.
+Releases are built in CI as immutable digest images. The `Deploy` workflow uploads only `request.json`, `backend.oci.tar`, `frontend.oci.tar`, and `release.py` to `/opt/22408-ai/deploy/k3s/.generated/actions-<run_id>-<attempt>/`. On the host, `release.py` pauses maintenance timers, stops the edge and writers, creates a backup, imports the images, rolls out the candidate with Recreate, verifies readiness, and restores the edge. It never rsyncs the repository root or copies source trees.
+
+Only reviewed configuration or Schema changes require a new rendered release and an explicit migration Job. Normal image releases do not run database migrations. Do not apply the initial zero-replica bundle to a live namespace without review. The legacy Compose deploy script is blocked by `deploy/k3s/.generated/ACTIVE`; Compose containers, images, and volumes remain rollback material only. Before any rollback, stop new writers and verify data consistency according to the [migration runbook](docs/deployments/K3S_SINGLE_NODE_MIGRATION.md).
+
+**Production directory sync boundary.** Keep `/opt/22408-ai` limited to the runtime layout:
+
+```text
+/opt/22408-ai/
+├── backend/.env                 # server-managed
+├── cert/                        # server-managed TLS files
+├── certbot/                     # ACME webroot
+├── deploy/                      # K3s tooling, release state, rollback Compose and Nginx template
+├── scripts/postgres_backup.py   # legacy rollback backup image dependency
+├── logs/                        # legacy backup service log directory
+└── .docker/                     # legacy backup service config directory
+```
+
+Never run `rsync -az ./ server:/opt/22408-ai/` or a root sync with `--delete`. Do not copy `backend/`, `admin-frontend/`, `miniprogram/`, `sql/`, `static/`, `assets/`, `docs/`, `tests/`, `tasks/`, `tools/`, `utils/`, local caches, `.codebase-memory`, `.admin-runtime-*`, or old backups to the host. `.deployignore` is an rsync allowlist for reviewed manual tooling syncs; only `deploy/` and `scripts/postgres_backup.py` may pass. Server-managed `.env` files, certificates, `deploy/k3s/.generated/`, and `/var/backups/memograd-k3s` must not be overwritten by a sync.
 
 ### Security boundaries
 

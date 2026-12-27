@@ -1,0 +1,13 @@
+[Unit]
+Description=Restrict inbound K3s control plane and overlay ports
+Before=k3s.service
+After=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/bash /opt/22408-ai/deploy/k3s/firewall.sh eth0
+
+[Install]
+WantedBy=multi-user.target

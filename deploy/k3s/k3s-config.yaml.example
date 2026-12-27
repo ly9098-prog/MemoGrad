@@ -1,0 +1,20 @@
+# Single-node profile. Review firewall/SELinux and pin the installer version
+# before copying to /etc/rancher/k3s/config.yaml during the approved window.
+node-name: memograd-1
+write-kubeconfig-mode: "0600"
+secrets-encryption: true
+# SQLite is the single-server default; do not set cluster-init.
+disable:
+  - traefik
+  - servicelb
+  - local-storage
+# Existing Nginx keeps 80/443. PVs are static local volumes with Retain policy.
+kubelet-arg:
+  - "system-reserved=cpu=100m,memory=384Mi"
+  - "kube-reserved=cpu=100m,memory=384Mi"
+  - "eviction-hard=memory.available<200Mi,nodefs.available<10%,imagefs.available<15%"
+  - "container-log-max-size=10Mi"
+  - "container-log-max-files=3"
+  - "fail-swap-on=false"
+# Tolerating host Swap does not enable Pod Swap. Validate the chosen version's
+# memorySwap configuration separately; this profile does not depend on Pod Swap.

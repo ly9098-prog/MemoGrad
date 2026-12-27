@@ -10,6 +10,11 @@
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
+if [[ -e "$PROJECT_DIR/deploy/k3s/.generated/ACTIVE" || -L "$PROJECT_DIR/deploy/k3s/.generated/ACTIVE" ]]; then
+  printf '%s\n' '错误：检测到 K3s ACTIVE 标记，禁止运行旧 Docker Compose 部署。' \
+    '如需回退，请先停止 K3s 新写入，再由操作者显式移走 deploy/k3s/.generated/ACTIVE。' >&2
+  exit 1
+fi
 cd "$PROJECT_DIR"
 
 COMPOSE_FILE="deploy/docker-compose.prod.yml"

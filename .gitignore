@@ -90,7 +90,11 @@ backend/exports/
 # Dev/import artifacts & one-off scripts（本地 dev 产物，不提交；已跟踪文件不受 gitignore 影响）
 # 根级锚定(/)：避免匹配 deploy/scripts 等被跟踪的子目录
 /artifacts/
-/docs/
+/docs/*
+!/docs/deployments/
+/docs/deployments/*
+!/docs/deployments/K3S_SINGLE_NODE_MIGRATION.md
+!/docs/deployments/K3S_GITHUB_ACTIONS.md
 /scripts/
 /reports/
 /tools/
@@ -153,3 +157,6 @@ backend/backend/.venv-ocr-gpu/
 # Agent collaboration files (local only)
 /AGENTS.md
 /CLAUDE.md
+
+# K3s rendered Secrets and resolved production Compose configuration
+/deploy/k3s/.generated/

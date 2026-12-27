@@ -15,10 +15,46 @@ on:
         required: true
         default: true
         type: boolean
+      user_web_base_url:
+        description: "User Web HTTPS origin (or repository variable USER_WEB_BASE_URL)"
+        required: false
+        type: string
+      admin_web_base_url:
+        description: "Admin HTTPS origin (or repository variable ADMIN_WEB_BASE_URL)"
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      source_revision:
+        description: "Expected tag commit, already tested by the caller"
+        required: true
+        type: string
+      publish_latest:
+        required: false
+        default: false
+        type: boolean
+      user_web_base_url:
+        required: false
+        type: string
+      admin_web_base_url:
+        required: false
+        type: string
+      require_origins:
+        required: false
+        default: false
+        type: boolean
+    outputs:
+      backend_image:
+        value: ${{ jobs.images.outputs.backend_image }}
+      frontend_image:
+        value: ${{ jobs.images.outputs.frontend_image }}
+      revision:
+        value: ${{ jobs.images.outputs.revision }}
 
-permissions:
-  contents: read
-  packages: write
+permissions: {}
 
 concurrency:
   group: publish-images-${{ github.event.release.tag_name || inputs.tag }}
@@ -31,10 +67,18 @@ jobs:
   prepare:
     name: Resolve release
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       tag: ${{ steps.release.outputs.tag }}
+      revision: ${{ steps.source.outputs.revision }}
       publish_latest: ${{ steps.release.outputs.publish_latest }}
+      user_web_base_url: ${{ steps.origins.outputs.user_web_base_url }}
+      admin_web_base_url: ${{ steps.origins.outputs.admin_web_base_url }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Resolve release metadata
         id: release
         shell: bash
@@ -46,7 +90,6 @@ jobs:
           INPUT_PUBLISH_LATEST: ${{ inputs.publish_latest }}
         run: |
           set -euo pipefail
-
           if [[ "$EVENT_NAME" == "release" ]]; then
             tag="$RELEASE_TAG"
             if [[ "$RELEASE_PRERELEASE" == "false" ]]; then
@@ -58,62 +101,118 @@ jobs:
             tag="$INPUT_TAG"
             publish_latest="$INPUT_PUBLISH_LATEST"
           fi
-
-          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Tag must use semantic versioning with a v prefix, for example v3.6.6"
+          semver='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+          if [[ ! "$tag" =~ $semver ]]; then
+            echo '::error::Tag must use semantic versioning with a v prefix'
             exit 1
           fi
+          printf 'tag=%s\npublish_latest=%s\n' "$tag" "$publish_latest" >> "$GITHUB_OUTPUT"
 
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "publish_latest=$publish_latest" >> "$GITHUB_OUTPUT"
+      - name: Resolve immutable tag commit
+        id: source
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          EXPECTED_REVISION: ${{ inputs.source_revision }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"
+          revision="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          if [[ -n "$EXPECTED_REVISION" ]]; then
+            [[ "$EXPECTED_REVISION" =~ ^[0-9a-f]{40}$ ]]
+            if [[ "$revision" != "$EXPECTED_REVISION" ]]; then
+              echo '::error::Release tag moved after caller validation'
+              exit 1
+            fi
+          fi
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Validate frontend build origins
+        id: origins
+        env:
+          REQUIRE_ORIGINS: ${{ inputs.require_origins || false }}
+          USER_ORIGIN: ${{ inputs.user_web_base_url || vars.USER_WEB_BASE_URL }}
+          ADMIN_ORIGIN: ${{ inputs.admin_web_base_url || vars.ADMIN_WEB_BASE_URL }}
+        run: |
+          python - <<'PY'
+          import os
+          from urllib.parse import urlsplit
+          values = [os.environ["USER_ORIGIN"], os.environ["ADMIN_ORIGIN"]]
+          if os.environ.get("REQUIRE_ORIGINS", "false") == "true" and not all(values):
+              raise SystemExit("Deploy requires both frontend HTTPS origins")
+          if any(values) and not all(values):
+              raise SystemExit("Configure both frontend origins together")
+          for value in values:
+              if not value:
+                  continue
+              try:
+                  url = urlsplit(value)
+                  port = url.port
+              except ValueError:
+                  raise SystemExit("Frontend origins must be HTTPS origins")
+              if (url.scheme != "https" or not url.hostname or url.username or url.password
+                      or (port is not None and not 1 <= port <= 65535)
+                      or url.path not in ("", "/") or url.query or url.fragment
+                      or any(ord(c) < 33 or ord(c) > 126 for c in value)
+                      or any(c in value for c in (chr(92), chr(34), chr(39), chr(96), "$"))):
+                  raise SystemExit("Frontend origins must be HTTPS origins")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              for name, value in zip(("user_web_base_url", "admin_web_base_url"), values):
+                  output.write(f"{name}={value.rstrip('/')}\n")
+          PY
 
   publish:
     name: Publish ${{ matrix.package }}
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
         include:
-          - package: postgraduate-exam-ai-backend
+          - role: backend
+            package: postgraduate-exam-ai-backend
             title: MemoGrad Backend
             description: MemoGrad FastAPI API, worker, and scheduler runtime
             context: ./backend
             dockerfile: ./backend/docker/Dockerfile
             build_args: |
               INSTALL_OCR=false
-          - package: postgraduate-exam-ai-admin
+          - role: frontend
+            package: postgraduate-exam-ai-admin
             title: MemoGrad Admin
             description: MemoGrad Next.js administration frontend
             context: ./admin-frontend
             dockerfile: ./admin-frontend/Dockerfile
             build_args: |
               NEXT_PUBLIC_ADMIN_API_BASE_URL=/api/admin/v1
-
+              NEXT_PUBLIC_USER_WEB_BASE_URL=${{ needs.prepare.outputs.user_web_base_url }}
+              NEXT_PUBLIC_ADMIN_WEB_BASE_URL=${{ needs.prepare.outputs.admin_web_base_url }}
     steps:
       - name: Check out release source
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.prepare.outputs.tag }}
-
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
       - name: Resolve source revision
         id: source
-        shell: bash
+        env:
+          EXPECTED_REVISION: ${{ needs.prepare.outputs.revision }}
         run: |
-          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "short_revision=$(git rev-parse --short=8 HEAD)" >> "$GITHUB_OUTPUT"
-
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$EXPECTED_REVISION" ]]
+          printf 'short_revision=%.8s\n' "$EXPECTED_REVISION" >> "$GITHUB_OUTPUT"
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
-
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Generate image metadata
         id: metadata
         uses: docker/metadata-action@v6
@@ -129,13 +228,15 @@ jobs:
             type=raw,value=sha-${{ steps.source.outputs.short_revision }}
             type=raw,value=latest,enable=${{ needs.prepare.outputs.publish_latest }}
           labels: |
+            io.memograd.user-web-origin=${{ needs.prepare.outputs.user_web_base_url }}
+            io.memograd.admin-web-origin=${{ needs.prepare.outputs.admin_web_base_url }}
             org.opencontainers.image.title=${{ matrix.title }}
             org.opencontainers.image.description=${{ matrix.description }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ steps.source.outputs.revision }}
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.revision }}
             org.opencontainers.image.version=${{ needs.prepare.outputs.tag }}
-
       - name: Build and push image
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
@@ -149,3 +250,71 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.package }}
           provenance: mode=max
           sbom: true
+      - name: Write immutable image metadata
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          OWNER: ${{ github.repository_owner }}
+          PACKAGE: ${{ matrix.package }}
+          ROLE: ${{ matrix.role }}
+          REVISION: ${{ needs.prepare.outputs.revision }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import re
+          digest = os.environ["DIGEST"]
+          if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+              raise SystemExit("Build did not return an immutable image digest")
+          role = os.environ["ROLE"]
+          if role not in ("backend", "frontend"):
+              raise SystemExit("Unknown image role")
+          image = f"ghcr.io/{os.environ['OWNER'].lower()}/{os.environ['PACKAGE']}@{digest}"
+          Path("image-metadata").mkdir()
+          Path(f"image-metadata/{role}.json").write_text(json.dumps({
+              "image": image, "revision": os.environ["REVISION"],
+          }))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-digest-${{ matrix.role }}
+          path: image-metadata/${{ matrix.role }}.json
+          if-no-files-found: error
+          retention-days: 7
+
+  images:
+    name: Collect immutable image references
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      backend_image: ${{ steps.images.outputs.backend_image }}
+      frontend_image: ${{ steps.images.outputs.frontend_image }}
+      revision: ${{ needs.prepare.outputs.revision }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: image-digest-*
+          path: image-metadata
+          merge-multiple: true
+      - name: Verify image metadata
+        id: images
+        env:
+          EXPECTED_REVISION: ${{ needs.prepare.outputs.revision }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import re
+          packages = {"backend": "postgraduate-exam-ai-backend", "frontend": "postgraduate-exam-ai-admin"}
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              for role, package in packages.items():
+                  data = json.loads(Path(f"image-metadata/{role}.json").read_text())
+                  prefix = f"ghcr.io/{os.environ['OWNER'].lower()}/{package}@sha256:"
+                  if (data["revision"] != os.environ["EXPECTED_REVISION"]
+                          or not re.fullmatch(re.escape(prefix) + r"[0-9a-f]{64}", data["image"])):
+                      raise SystemExit("Image metadata does not match the resolved release")
+                  output.write(f"{role}_image={data['image']}\n")
+          PY

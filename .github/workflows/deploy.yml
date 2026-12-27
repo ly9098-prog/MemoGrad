@@ -2,24 +2,97 @@ name: Deploy
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Semver release tag on main (for example v3.6.6)"
+        required: true
+        type: string
+      user_web_base_url:
+        description: "User Web HTTPS origin (or USER_WEB_BASE_URL repository variable)"
+        required: false
+        type: string
+      admin_web_base_url:
+        description: "Admin HTTPS origin (or ADMIN_WEB_BASE_URL repository variable)"
+        required: false
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: production-k3s
+  cancel-in-progress: false
 
 jobs:
-  test:
+  resolve:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    outputs:
+      revision: ${{ steps.source.outputs.revision }}
+    steps:
+      - name: Preflight production configuration
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          USER_ORIGIN: ${{ inputs.user_web_base_url || vars.USER_WEB_BASE_URL }}
+          ADMIN_ORIGIN: ${{ inputs.admin_web_base_url || vars.ADMIN_WEB_BASE_URL }}
+        run: |
+          set -euo pipefail
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_KEY DEPLOY_KNOWN_HOSTS USER_ORIGIN ADMIN_ORIGIN; do
+            if [[ -z "${!name}" ]]; then
+              printf '::error::Missing required production configuration: %s\n' "$name"
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Resolve tested release on main
+        id: source
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          semver='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+          if [[ ! "$INPUT_TAG" =~ $semver ]]; then
+            echo '::error::Tag must use semantic versioning with a v prefix'
+            exit 1
+          fi
+          git fetch --no-tags origin "refs/tags/$INPUT_TAG:refs/tags/$INPUT_TAG" \
+            '+refs/heads/main:refs/remotes/origin/main'
+          revision="$(git rev-parse --verify "refs/tags/$INPUT_TAG^{commit}")"
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          if ! git merge-base --is-ancestor "$revision" refs/remotes/origin/main; then
+            echo '::error::Release tag must belong to origin/main history'
+            exit 1
+          fi
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: resolve
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.revision }}
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
-          # Full test runs use pytest-only dependencies such as fakeredis.
           pip install -e ".[test]"
-          # Export tests verify CJK font loading on the runner.
+          pip install PyYAML pytest-subtests jsonschema
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends fonts-wqy-zenhei fonts-noto-cjk
       - name: Run tests
@@ -27,18 +100,246 @@ jobs:
           DATABASE_URL: sqlite+aiosqlite:///./test.db
           APP_SECRET: test-secret
         run: python -m pytest tests/ --ignore=tests/ocr_eval --ignore=tests/benchmarks --ignore=tests/manual -v --tb=short -rxf
+      - name: Check out release tooling from this workflow revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: release-tools
+          persist-credentials: false
+      - name: Test K3s tools
+        working-directory: release-tools
+        env:
+          K3S_SCHEMA_DIR: ${{ runner.temp }}/k3s-schemas
+        run: |
+          python deploy/k3s/tests/fetch_schemas.py "$K3S_SCHEMA_DIR"
+          python -m pytest deploy/k3s/tests -v --tb=short
+
+  publish:
+    needs: [resolve, test]
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish-images.yml
+    with:
+      tag: ${{ inputs.tag }}
+      source_revision: ${{ needs.resolve.outputs.revision }}
+      publish_latest: false
+      require_origins: true
+      user_web_base_url: ${{ inputs.user_web_base_url || vars.USER_WEB_BASE_URL }}
+      admin_web_base_url: ${{ inputs.admin_web_base_url || vars.ADMIN_WEB_BASE_URL }}
 
   deploy:
-    needs: test
-    runs-on: ubuntu-latest
+    needs: [resolve, test, publish]
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: production
+    permissions:
+      contents: read
+      packages: read
     steps:
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.0.3
+      - name: Check out current release tooling
+        uses: actions/checkout@v4
         with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_KEY }}
-          script: |
-            cd /opt/22408-ai
-            bash deploy/scripts/deploy.sh update
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Package immutable OCI images on the runner
+        env:
+          BACKEND_IMAGE: ${{ needs.publish.outputs.backend_image }}
+          FRONTEND_IMAGE: ${{ needs.publish.outputs.frontend_image }}
+          REVISION: ${{ needs.publish.outputs.revision }}
+          TESTED_REVISION: ${{ needs.resolve.outputs.revision }}
+          RELEASE_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$RELEASE_ID" =~ ^[0-9]+-[0-9]+$ ]]
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ && "$REVISION" == "$TESTED_REVISION" ]]
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends skopeo
+          auth_dir="$(mktemp -d "$RUNNER_TEMP/k3s-auth.XXXXXX")"
+          trap 'rm -rf -- "$auth_dir"' EXIT
+          export REGISTRY_AUTH_FILE="$auth_dir/auth.json"
+          printf '{"auths":{}}\n' > "$REGISTRY_AUTH_FILE"
+          chmod 0600 "$REGISTRY_AUTH_FILE"
+          if ! printf '%s' "$REGISTRY_TOKEN" | skopeo login --authfile "$REGISTRY_AUTH_FILE" \
+            --username "$REGISTRY_USER" --password-stdin ghcr.io >/dev/null 2>&1; then
+            echo '::error::Registry login failed'
+            exit 1
+          fi
+          unset REGISTRY_TOKEN
+          package="$RUNNER_TEMP/actions-$RELEASE_ID"
+          python3 deploy/k3s/package_release.py --backend-image "$BACKEND_IMAGE" \
+            --frontend-image "$FRONTEND_IMAGE" --revision "$REVISION" \
+            --release-id "$RELEASE_ID" --output "$package"
+          install -m 0600 deploy/k3s/release.py "$package/release.py"
+
+      - name: Upload private package and monitor detached release
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          RELEASE_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          umask 077
+          # Only DNS/IPv4 hosts and portable login names are accepted as SSH operands.
+          [[ "$DEPLOY_HOST" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || exit 1
+          [[ "$DEPLOY_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]] || exit 1
+          [[ "$RELEASE_ID" =~ ^[0-9]+-[0-9]+$ ]] || exit 1
+          ssh_dir="$(mktemp -d "$RUNNER_TEMP/k3s-ssh.XXXXXX")"
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          chmod 0600 "$ssh_dir/key" "$ssh_dir/known_hosts"
+          ssh-keygen -y -P '' -f "$ssh_dir/key" >/dev/null 2>&1
+          ssh-keygen -l -f "$ssh_dir/known_hosts" >/dev/null 2>&1
+          ssh-keygen -F "$DEPLOY_HOST" -f "$ssh_dir/known_hosts" >/dev/null 2>&1
+          unset DEPLOY_KEY DEPLOY_KNOWN_HOSTS
+          ssh_options=(-F /dev/null -i "$ssh_dir/key" -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null -o IdentitiesOnly=yes -o IdentityAgent=none \
+            -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=10 \
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
+          target="$DEPLOY_USER@$DEPLOY_HOST"
+          package="$RUNNER_TEMP/actions-$RELEASE_ID"
+          remote_dir="/opt/22408-ai/deploy/k3s/.generated/actions-$RELEASE_ID"
+          package_files="$(find "$package" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort | tr '\n' ' ')"
+          if [[ "$package_files" != "backend.oci.tar frontend.oci.tar release.py request.json " ]]; then
+            echo '::error::Release package contains unexpected files'
+            exit 1
+          fi
+          # Only these four private release files are uploaded. Never replace
+          # this with a repository checkout or working-tree sync.
+          # A new root-owned directory, under the existing protected parent. No mkdir -p.
+          if ! ssh "${ssh_options[@]}" "$target" "sudo -n bash -s -- '$RELEASE_ID'" \
+            >/dev/null 2>&1 <<'REMOTE'
+          set -euo pipefail
+          umask 077
+          release_id="$1"
+          [[ "$release_id" =~ ^[0-9]+-[0-9]+$ ]]
+          parent=/opt/22408-ai/deploy/k3s/.generated
+          [[ -d "$parent" && ! -L "$parent" ]]
+          mkdir -m 0700 -- "$parent/actions-$release_id"
+          REMOTE
+          then
+            echo '::error::Cannot reserve a new private release directory'
+            exit 1
+          fi
+          # Legacy SCP over the same pinned SSH transport; sudo supports non-root logins
+          # without opening up the protected .generated parent for traversal.
+          cat > "$ssh_dir/scp-ssh" <<'WRAPPER'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          args=("$@")
+          last=$(($# - 1))
+          [[ "${args[$last]}" == "scp "* ]] || exit 1
+          args[$last]="sudo -n ${args[$last]}"
+          exec ssh "${args[@]}"
+          WRAPPER
+          chmod 0700 "$ssh_dir/scp-ssh"
+          if ! scp -O -p -S "$ssh_dir/scp-ssh" "${ssh_options[@]}" \
+            "$package/request.json" "$package/backend.oci.tar" "$package/frontend.oci.tar" \
+            "$package/release.py" "$target:$remote_dir/" >/dev/null 2>&1; then
+            echo '::error::Release upload failed'
+            exit 1
+          fi
+          if ! ssh "${ssh_options[@]}" "$target" "sudo -n bash -s -- '$RELEASE_ID'" \
+            >/dev/null 2>&1 <<'REMOTE'
+          set -euo pipefail
+          release_id="$1"
+          [[ "$release_id" =~ ^[0-9]+-[0-9]+$ ]]
+          remote_dir="/opt/22408-ai/deploy/k3s/.generated/actions-$release_id"
+          chown root:root -- "$remote_dir" "$remote_dir/request.json" "$remote_dir/backend.oci.tar" \
+            "$remote_dir/frontend.oci.tar" "$remote_dir/release.py"
+          chmod 0700 -- "$remote_dir"
+          chmod 0600 -- "$remote_dir/request.json" "$remote_dir/backend.oci.tar" \
+            "$remote_dir/frontend.oci.tar" "$remote_dir/release.py"
+          # Retain successful units for inspection until the next host cleanup.
+          # TimeoutStartSec bounds oneshot execution as well as RuntimeMaxSec.
+          sudo -n systemd-run --no-block --unit="memograd-release-$release_id" \
+            --property=Type=oneshot --property=RuntimeMaxSec=1800 \
+            --property=TimeoutStartSec=1800 --property=TimeoutStopSec=180 \
+            --property=RemainAfterExit=yes \
+            /usr/bin/python3 "$remote_dir/release.py" --request "$remote_dir/request.json" --execute \
+            >/dev/null 2>&1
+          REMOTE
+          then
+            echo '::error::Release service could not be queued'
+            exit 1
+          fi
+          deadline=$((SECONDS + 2100))
+          while (( SECONDS < deadline )); do
+            poll_status=0
+            poll_timeout=$((deadline - SECONDS))
+            if (( poll_timeout > 30 )); then poll_timeout=30; fi
+            timeout --signal=KILL "$poll_timeout" \
+              ssh "${ssh_options[@]}" "$target" "sudo -n bash -s -- '$RELEASE_ID'" \
+              > "$ssh_dir/result.json" 2>/dev/null <<'REMOTE' || poll_status=$?
+          set -euo pipefail
+          release_id="$1"
+          [[ "$release_id" =~ ^[0-9]+-[0-9]+$ ]]
+          unit="memograd-release-$release_id.service"
+          remote_dir="/opt/22408-ai/deploy/k3s/.generated/actions-$release_id"
+          state="$(systemctl show "$unit" --property=LoadState --property=ActiveState \
+            --property=SubState --property=Result --property=ExecMainCode \
+            --property=ExecMainStatus --property=ExecMainStartTimestampMonotonic 2>/dev/null)" || exit 20
+          load='' active='' sub='' result='' code='' status='' started=''
+          while IFS='=' read -r key value; do
+            case "$key" in
+              LoadState) load="$value" ;;
+              ActiveState) active="$value" ;;
+              SubState) sub="$value" ;;
+              Result) result="$value" ;;
+              ExecMainCode) code="$value" ;;
+              ExecMainStatus) status="$value" ;;
+              ExecMainStartTimestampMonotonic) started="$value" ;;
+            esac
+          done <<< "$state"
+          [[ "$active" != failed ]] || exit 20
+          # Missing/queued/not-started units must never be treated as success.
+          [[ "$load" == loaded && "$started" =~ ^[1-9][0-9]*$ ]] || exit 0
+          case "$active/$sub" in
+            active/exited|inactive/dead)
+              [[ "$result" == success && "$code" == 1 && "$status" == 0 ]] || exit 20
+              cat -- "$remote_dir/result.json" || exit 20
+              exit 10
+              ;;
+            activating/*|active/*|deactivating/*) exit 0 ;;
+            *) exit 20 ;;
+          esac
+          REMOTE
+            if (( poll_status == 10 )); then
+              if ! python3 - "$ssh_dir/result.json" "$RELEASE_ID" <<'PY'
+          import json
+          from pathlib import Path
+          import sys
+          try:
+              data = json.loads(Path(sys.argv[1]).read_text())
+              if (data["status"] != "succeeded" or data["release_id"] != sys.argv[2]
+                      or not isinstance(data["stage"], str)
+                      or type(data["new_writers_started"]) is not bool
+                      or type(data["recovered"]) is not bool):
+                  raise ValueError("Invalid public release result")
+          except (OSError, ValueError, KeyError, TypeError):
+              raise SystemExit(1)
+          PY
+              then
+                echo '::error::Release did not report a valid successful result'
+                exit 1
+              fi
+              echo 'K3s release succeeded'
+              exit 0
+            elif (( poll_status != 0 && poll_status != 255 && poll_status != 137 )); then
+              echo '::error::Release service failed; inspect protected state on the host'
+              exit 1
+            fi
+            pause=$((deadline - SECONDS))
+            if (( pause > 10 )); then pause=10; fi
+            if (( pause > 0 )); then sleep "$pause"; fi
+          done
+          echo '::error::Timed out waiting for release; service continues independently'
+          exit 1

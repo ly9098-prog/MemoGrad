@@ -126,7 +126,7 @@ Web 与 Admin 共用 `admin-frontend/` 代码，但生产环境使用独立的 `
 | `scheduler` | 定时任务、清理、提醒和导出处理 |
 | `all` | 单进程整合模式，仅限本地开发 |
 
-本地开发常用 `3000` 端口运行用户 Web、`3002` 端口运行 Admin。生产环境由 Compose 启动独立的 `web` 和 `admin` 服务，再由 Nginx 按域名转发。
+本地开发常用 `3000` 端口运行用户 Web、`3002` 端口运行 Admin。生产环境由单节点 K3s 启动独立的 `web` 和 `admin` Deployment，再由 Nginx 按域名转发。
 
 ### 技术栈
 
@@ -560,7 +560,7 @@ node tests/render_regression/run.js
 
 ### 服务与配置
 
-生产入口是 [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml)，包含：
+2026-12-27 生产已迁移到单节点 K3s（单 server / SQLite，内置 containerd）。运维入口见 [`deploy/k3s/`](deploy/k3s/README.md)，迁移与验收记录见[运行手册](docs/deployments/K3S_SINGLE_NODE_MIGRATION.md)。原 Compose 容器和数据卷保留作回退资料，旧部署脚本已通过 ACTIVE 标记拦截。服务包括：
 
 | 服务 | 说明 |
 | --- | --- |
@@ -572,31 +572,41 @@ node tests/render_regression/run.js
 | `nginx` | TLS、域名路由与反向代理 |
 | `postgres` | PostgreSQL 15 + pgvector |
 | `redis` | Redis 7 缓存与队列 |
-| `backup` | PostgreSQL 备份，手动 profile 运行；Redis 由独立脚本备份 |
+| `memograd-backup` | systemd 每日备份 PostgreSQL、Redis、文件、证书与 K3s 状态及恢复密钥 |
 
 生产配置至少需要设置 `APP_ENV=production`、`DEPLOYMENT_PROFILE=cloud_api`、`PRODUCTION_DOMAIN`、`PRODUCTION_CERT_NAME`、`HEALTH_HOST`、`AI_CONFIG_ENCRYPT_KEY`、`PUBLIC_BASE_URL`、用户/管理端 Origin 和微信凭据；启用 OCR 时必须使用 HTTPS 远程服务并保持 `OCR_USE_GPU=false`。
 
 ### 部署流程
 
-```bash
-rsync -az --exclude-from=.deployignore ./ server:/opt/memograd/
-cd /opt/memograd
-set -a; source backend/.env; set +a
-bash deploy/scripts/deploy.sh update
-bash deploy/scripts/deploy.sh status
-```
+Actions → Deploy 支持在 main 上按 release tag 发布 K3s 镜像；首次 Secrets/Variables 配置和失败处理见 [GitHub Actions 发布说明](docs/deployments/K3S_GITHUB_ACTIONS.md)。本地工作流改动需推送后才会在 GitHub 生效。
 
-`deploy.sh update` 更新后端服务，不执行数据库迁移，也不等于全量前端发布；`update-all` 可同时替换 app、admin、web 和 scheduler，`update-web` / `update-admin` 用于单独发布前端。
-
-新增迁移时，先构建新镜像，再显式执行：
+在生产服务器执行：
 
 ```bash
-bash deploy/scripts/deploy.sh build
-docker compose -f deploy/docker-compose.prod.yml --env-file backend/.env \
-  run --rm app alembic upgrade head
+sudo bash deploy/k3s/ops.sh status
+sudo bash deploy/k3s/ops.sh health https://api.xzshub.top
+sudo systemctl start memograd-backup.service
+sudo systemctl list-timers memograd-backup.timer certbot-renew.timer
 ```
 
-部署前应确认备份可用、HTTPS 证书有效、`worker` 与 `scheduler` 已启动，并检查 `/health/live` 与 `/health/ready`。
+后续发布由 CI 构建固定 digest 镜像，并生成受保护的私密发布包。`Deploy` 工作流只把 `request.json`、`backend.oci.tar`、`frontend.oci.tar`、`release.py` 四个文件上传到 `/opt/22408-ai/deploy/k3s/.generated/actions-<run_id>-<attempt>/`，再由主机侧 `release.py` 暂停维护定时器、停止入口与写入者、备份、导入镜像、按 Recreate 发布并检查就绪。它不会同步仓库根目录，也不会复制源码树。
+
+只有经过审核的配置或 Schema 变更才重新生成 release 并显式执行迁移 Job；普通业务镜像更新不执行数据库迁移，也不要把初始零副本清单直接全量应用到正在运行的实例。旧 Compose 容器、镜像和数据卷仅作为回退资料保留，旧 `deploy/scripts/deploy.sh` 会被 `deploy/k3s/.generated/ACTIVE` 标记拒绝。回退前须先停止新写入并按[迁移运行手册](docs/deployments/K3S_SINGLE_NODE_MIGRATION.md)核对数据一致性。
+
+**生产目录同步边界。** `/opt/22408-ai` 只保留最小运行时布局：
+
+```text
+/opt/22408-ai/
+├── backend/.env                 # 服务器侧维护
+├── cert/                        # 服务器侧 TLS 证书
+├── certbot/                     # ACME webroot
+├── deploy/                      # K3s 工具、发布包、回退 Compose 与 Nginx 模板
+├── scripts/postgres_backup.py   # 回退备份镜像依赖
+├── logs/                        # 旧备份服务日志目录
+└── .docker/                     # 旧备份服务配置目录
+```
+
+禁止执行 `rsync -az ./ server:/opt/22408-ai/`，也不要对 `/opt/22408-ai` 使用带 `--delete` 的整目录同步；不要上传 `backend/`、`admin-frontend/`、`miniprogram/`、`sql/`、`static/`、`assets/`、`docs/`、`tests/`、`tasks/`、`tools/`、`utils/`、本地缓存、`.codebase-memory`、`.admin-runtime-*` 或旧备份。`.deployignore` 是人工同步运维文件时的 rsync 白名单过滤器，仅允许 `deploy/` 与 `scripts/postgres_backup.py`；服务器侧 `.env`、证书、`deploy/k3s/.generated/` 与 `/var/backups/memograd-k3s` 不得被同步覆盖。
 
 ### 安全边界
 

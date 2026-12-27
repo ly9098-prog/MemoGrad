@@ -47,18 +47,18 @@
 - [ ] 域名已购买并 DNS 解析到服务器 IP
 - [ ] apex、`www`、`admin`、`api` 四个主机名指向服务器
 - [ ] HTTPS 证书 SAN 覆盖四个主机名，且 `PRODUCTION_CERT_NAME` 与挂载到 nginx `/etc/nginx/ssl/` 的 `.pem` / `.key` 文件名一致
-- [ ] Docker + Docker Compose 已安装
-- [ ] 生产环境 `backend/.env` 文件已在服务器侧配置，且不会由本地同步覆盖
-- [ ] 使用 `.deployignore` 同步代码，不上传本地 `.env`、密钥、数据库、`.claude/`、虚拟环境和缓存
-- [ ] 日常后端更新使用 `bash deploy/scripts/deploy.sh update`
-- [ ] 用户 Web 单独更新使用 `bash deploy/scripts/deploy.sh update-web`
-- [ ] Admin 单独更新使用 `bash deploy/scripts/deploy.sh update-admin`
-- [ ] 三端全量更新使用 `bash deploy/scripts/deploy.sh update-all`
-- [ ] `bash deploy/scripts/deploy.sh status` 状态和健康检查正常
-- [ ] 仅在 schema 变更确认后执行 `bash deploy/scripts/deploy.sh migrate`
+- [ ] 生产已使用固定版本的单节点 K3s（单 server / SQLite / 内置 containerd），`k3s kubectl get nodes` 为 Ready
+- [ ] 生产环境 `backend/.env`、`cert/`、`certbot/www/` 由服务器侧维护，不会被本地同步覆盖
+- [ ] `/opt/22408-ai` 仅保留最小运行时布局（`deploy/`、`backend/.env`、`cert/`、`certbot/`、`scripts/postgres_backup.py`、`logs/`、`.docker/`），没有源码树、旧备份、测试或本地缓存
+- [ ] 禁止将仓库根目录 rsync 到 `/opt/22408-ai` 或使用 `--delete`；GitHub Deploy 只上传 `request.json`、`backend.oci.tar`、`frontend.oci.tar`、`release.py` 到 `deploy/k3s/.generated/actions-*`
+- [ ] 更新前已有完整备份，`memograd-backup.timer` 启用且 `/var/backups/memograd-k3s` 有完整备份
+- [ ] `sudo bash deploy/k3s/ops.sh status` 与 `sudo bash deploy/k3s/ops.sh health https://api.xzshub.top` 正常
+- [ ] 8 个业务 Deployment 就绪、9 个 PVC 为 Bound，业务 Pod 无异常重启
+- [ ] 仅在 Schema 变更经审核后显式执行迁移 Job，普通镜像更新不自动迁移
+- [ ] 旧 Compose 入口 `deploy/scripts/deploy.sh` 在 `deploy/k3s/.generated/ACTIVE` 存在时被拒绝
 - [ ] `/health` 端点返回 `{"status":"ok","env":"production"}`
 - [ ] Nginx 反向代理正常工作
-- [ ] 日常部署未使用 `docker compose down`、`--no-cache`、默认 `--pull`、`docker system prune -a` 或删除 volume
+- [ ] 日常部署未使用 `docker compose down`、`docker system prune -a` 或清理 Docker/K3s 持久卷
 
 ## 小程序端检查
 

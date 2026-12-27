@@ -1,5 +1,20 @@
 # Bug 修复记录
 
+## 2026-12-27 · SQLite 快照清单引用已消失的 WAL/SHM 文件
+
+- 现象：主机备份进程成功并生成 COMPLETE，异机 SHA-256 校验时却发现 manifest 引用了不存在的 state.db-shm。SQLite 主库可读取，但备份清单不完整。
+- 原因：sqlite3.connect 的上下文管理器只提交/回滚，不关闭连接；快照目标保留 WAL 模式，在句柄关闭前扫描文件目录会将临时 WAL/SHM 加入 manifest，进程退出后这些辅助文件消失。原测试先打开恢复库，再检查 manifest，重新创建了辅助文件并掩盖问题。
+- 修复：使用 contextlib.closing 显式关闭两端连接；仅将备份目标转换为 DELETE journal，完成 quick_check、关闭句柄后再生成摘要和 COMPLETE，保持运行中 K3s 源库 WAL 模式。
+- 验证：回归先检查刚生成目录和全部摘要，再打开恢复库；确认没有 WAL/SHM 条目，源仍为 WAL、目标为 DELETE，且仅包含已提交数据。重新执行生产备份 service 后，八个文件的摘要在服务器与本机两端全部匹配，SQLite quick_check 为 ok、journal 为 DELETE，可独立读取 1,477 条当时的 Kine 记录。失败快照不计入通过记录，已在保留诊断清单并确认新备份后移除。
+
+## 2026-12-27 · K3s 备份归档校验在 exec 输入流超时
+
+- 现象：PostgreSQL 导出成功且归档具有正确 PGDMP 头；通过 Kubernetes exec 的 stdin 执行 pg_restore --list 已输出完整目录，客户端最终仍以 error stream i/o timeout 退出，备份没有发布 COMPLETE。
+- 原因：目录列举只读取归档 TOC，不能验证完整数据；大归档的输入流尚未传完时远端解析进程就退出，当前 K3s/kubectl 的 exec 流未正常收尾。mock 格式测试未覆盖真实大文件流。
+- 修复：在 PostgreSQL 容器内以 mktemp 创建私密临时文件，完整消费 stdin 后使用 pg_restore --file=/dev/null 解码全部归档，并通过 EXIT trap 清理本次临时文件。错误仅报告固定阶段，继续保护备份内容与凭据。
+- 验证：原流式命令在实机复现非零退出；相同约 35 MB 归档改用完整输入和本地解析后约 0.92 秒成功。修正后的 systemd 完整备份实机成功，数据库、Redis、媒体/证书、K3s SQLite 和恢复密钥均已生成完整标记；部署工具共 95 项测试、119 个 subtest 通过。
+- 依据：[PostgreSQL 15 pg_restore](https://www.postgresql.org/docs/15/app-pgrestore.html) 对 --list 与 --file 的语义。此记录不把一次真实主机复现扩展为所有 Kubernetes 版本的通用缺陷。
+
 ## 2026-12-27 · 组件 WXSS 不兼容选择器警告
 
 - 原因：共享筛选面板与错题元信息组件使用了 button、image、text、picker 等标签选择器；减少动效媒体查询中也有同类写法。普通 WXSS 编译成功并不能证明符合自定义组件的选择器限制，同一共享组件还会在多个引用页面重复报告警告。

@@ -1,0 +1,13 @@
+[Unit]
+Description=MemoGrad K3s database, files and control plane backup
+Requires=k3s.service
+After=k3s.service
+
+[Service]
+Type=oneshot
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=1800
+ExecStart=/usr/bin/bash /opt/22408-ai/deploy/k3s/backup.sh memograd /var/backups/memograd-k3s
+ExecStartPost=/usr/bin/python3 /opt/22408-ai/deploy/k3s/snapshot_host.py /var/backups/memograd-k3s

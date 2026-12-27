@@ -1,0 +1,11 @@
+[Unit]
+Description=MemoGrad daily K3s backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=300
+Persistent=true
+Unit=memograd-backup.service
+
+[Install]
+WantedBy=timers.target
