@@ -57,14 +57,8 @@ for (const pkg of ['study', 'exam']) {
 
 test('six component sources stay synchronized without cross-package runtime imports', () => {
   for (const name of NAMES) {
-    const read = pkg => {
-      const source = fs.readFileSync(path.join(MINI,
-        `subpackages/${pkg}/components/quiz-runner`, name), 'utf8')
-      // The exam timer has a package-specific expired state. Shared rendering
-      // helpers and every other part of the component must stay identical.
-      return name === 'quiz-runner.js' && pkg === 'exam'
-        ? source.replace('timerExpired: { type: Boolean, value: false },\n', '') : source
-    }
+    const read = pkg => fs.readFileSync(path.join(MINI,
+      `subpackages/${pkg}/components/quiz-runner`, name), 'utf8')
     assert.equal(read('study'), read('exam'), name)
   }
 })

@@ -6,23 +6,8 @@ const vm = require('vm')
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 const dirs = ['study', 'exam'].map(pkg => `subpackages/${pkg}/components/quiz-runner/`)
-// Normalize only the exact, already-existing exam overrides. New drift in any
-// of these declarations still fails the shared-source comparison.
-const examOverrides = [
-  ['timerExpired: { type: Boolean, value: false },\n', ''],
-  [" {{timerExpired ? 'runner-timer-expired' : ''}}", ''],
-  ['<image class="runner-sheet-close-icon" src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" aria-hidden="true" />', '×'],
-  ['.runner-sheet-close{width:54rpx;height:54rpx;border-radius:50%;background:#F2F4F1;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-sizing:border-box;}\n.runner-sheet-close-icon{display:block;width:32rpx;height:32rpx;flex-shrink:0;}',
-    '.runner-sheet-close{width:54rpx;height:54rpx;border-radius:50%;background:#F2F4F1;font-size:36rpx;line-height:50rpx;text-align:center;flex-shrink:0;}'],
-  ['.runner-reference .runner-timer-pill{transition:background-color .16s ease,box-shadow .16s ease,color .16s ease}\n', ''],
-  ['.runner-reference .runner-timer-pill.runner-timer-expired{background:#FFF1ED;box-shadow:0 0 0 1rpx #E7B0A3;color:#A94735}\n', ''],
-  ['.runner-reference .runner-timer-pill.runner-timer-expired .runner-timer{color:#A94735;font-weight:600}\n', ''],
-  ['.runner-reference .runner-sheet-close{width:88rpx;min-width:44px;height:88rpx;min-height:44px;line-height:1}',
-    '.runner-reference .runner-sheet-close{min-width:88rpx;min-height:88rpx}'],
-]
 for (const file of ['quiz-runner.js', 'quiz-runner.wxml', 'quiz-runner.wxss', 'practice-theme.wxss', 'mist-review.wxss']) {
-  const exam = examOverrides.reduce((source, [before, after]) => source.replace(before, after), read(dirs[1] + file))
-  assert.strictEqual(read(dirs[0] + file), exam, file + ' remains in sync')
+  assert.strictEqual(read(dirs[0] + file), read(dirs[1] + file), file + ' remains in sync')
 }
 for (const pkg of ['study', 'exam']) {
   const dir = `subpackages/${pkg}/components/quiz-runner/`
