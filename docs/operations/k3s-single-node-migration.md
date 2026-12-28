@@ -185,6 +185,42 @@ k3s kubectl top pods -n memograd
 - 仅更新业务镜像时，由 GitHub Deploy 上传固定 digest 的 OCI 包，再由 `release.py` 完成停写备份、导入镜像和 Recreate 发布；配置或清单变更仍需重新渲染受保护的新 release。Recreate 会带来维护停机，新清单默认零应用副本，不直接向运行中命名空间无检查地全量 apply。
 - 备份/迁移 Job 额外占用内存，应安排错峰；旧 Docker 与 BuildKit 的停用和保留镜像策略在完成回退验证后另行处理，不在安装 K3s 时顺便清理。
 
+### 日常日志与只读快捷指令（2026-12-28）
+
+root 运维 shell 已安装 Stern `v1.35.0`（linux/amd64）至 `/usr/local/bin/stern`。安装时核验了官方 [v1.35.0 发布包](https://github.com/stern/stern/releases/tag/v1.35.0) 的 `checksums.txt`（SHA-256 `e538f558bf0ed36f2fa9ec7d42edee1cbb00e8a7004fb460ed0c8701df58b68d`）和 `stern_1.35.0_linux_amd64.tar.gz`（SHA-256 `03729b01a8fcfab25f6ea53389bd38bc37400ff86d90cd2dcda541f248cf843e`）；安装后的二进制 SHA-256 为 `b90f069d7e084d7355114f38a7eaac7f1f592ac5da3f95d8b81226b34ee74bcc`。
+
+`/root/.kube/config` 是指向 `/etc/rancher/k3s/k3s.yaml` 的软链接，沿用以 root 所有的 `0600` 文件，不复制或扩展凭据。捷径定义在 root 所有、权限 `0600` 的 `/root/.k3s-shortcuts.sh`，由 `/root/.bashrc` 中的标记块加载；重新登录或执行 `source ~/.bashrc` 后生效。首次配置前的 `.bashrc` 备份为 `/root/.bashrc.pre-k3s-shortcuts-20261228T200539Z`。这些命令只对 root 配置，命名空间可由 `MEMOGRAD_K3S_NAMESPACE` 覆盖，默认 `memograd`。
+
+| 快捷指令 | 用途 |
+| --- | --- |
+| `kp` | 查看所有命名空间的 Pod、节点与重启次数。 |
+| `kpn [namespace]` | 查看指定命名空间 Pod，省略时使用默认命名空间。 |
+| `kdn [namespace]` | 查看指定命名空间 Deployment。 |
+| `kall [namespace]` | 汇总 Deployment、Pod、Service、PVC 与 Job。 |
+| `kevents [namespace] [行数]` | 按时间查看事件，默认最近 40 条。 |
+| `kdesc <pod> [namespace]` | 查看 Pod 详情。 |
+| `kshell <pod> [namespace] [container]` | 进入 Pod 的 `sh`。 |
+| `klog [Pod 正则] [Stern 参数...]` | 跟随默认命名空间日志；无参数时跟随全部 Pod。 |
+| `klogsn <namespace> [Pod 正则] [Stern 参数...]` | 跟随任意命名空间日志。 |
+| `kerr [Pod 正则] [Stern 参数...]` | 仅显示 `ERROR`、`CRITICAL`、`FATAL`、`Traceback` 或 `Exception` 行。 |
+| `kns`、`knodes`、`k`、`kg` | 分别查看命名空间、节点，或直接调用 `k3s kubectl` / `get`。 |
+
+`klog`、`klogsn`（以及 `klogs` 别名和继承 `klog` 的 `kerr`）默认使用 raw 输出，带北京时间戳，不显示 Stern 的 Pod 与容器名前缀；默认跟随全部 Pod、最近 15 分钟且最多 100 行。Pod 正则必须放在首位，附加 Stern 参数放在其后。需要区分来源 Pod 或自定义模板时，直接运行 `stern`。
+
+```bash
+kp
+kpn kube-system
+kd
+kdesc <pod-name>
+klog app
+klog 'app|worker'
+klog . --since=1h --tail=200 --no-follow
+klogsn kube-system coredns
+kerr app
+```
+
+2026-12-28 UTC（2026-12-29 UTC+8）生产验证通过：官方校验和、`stern --version`、默认 kubeconfig 直连，以及 `kp`、`kpn`、`kall`、`kdesc`、`klog`、`klogsn`、`kerr` 均有实际运行证据；raw 输出已确认移除 Pod/容器前缀。验证期间 8 个业务 Deployment 保持 `1/1` 就绪，业务 Pod 重启次数均为 0，未重启 K3s 或业务 Pod。`k`、`kg` 与 `kshell` 仍可执行写入或交互操作，不属于只读命令，生产变更继续遵守既有授权、发布和审计边界。
+
 ## 验证记录与官方依据
 
 安装前本地验证覆盖渲染与配置一致性、固定镜像、角色/卷/探针契约、私密文件权限、运行中源卷拒绝、离线复制内容与权限、备份脚本语法。实际主机安装、server dry-run、恢复演练与运维验收结果见文末；本次未使用私有远程仓库拉取，SELinux 沿用宿主机原有 Disabled 状态，未为迁移修改它。

@@ -15,6 +15,7 @@ canonical: true
 > 核验方式：静态扫描 `backend/`、`admin-frontend/`、`miniprogram/`、`deploy/`；读取依赖锁文件、ORM 模型、路由、配置与工作流；离线执行 `alembic heads`；通过 GitHub API 与公网探针核对版本门禁和生产发布结果。
 > **本轮边界**：本轮执行了 GitHub Actions 生产发布与公网验收；未直接查询生产数据库，未执行真实账号登录态全流程或小程序真机验收。因此“已实现”指源码可见；“已验证”只指版本化 CI、发布运行或本轮公网检查确认的事实。
 > 远端版本边界：`b6c2e3aaf` 的 CI `52355424644`、Reliability Gate `52355424648`、CodeQL `52355423614` 均成功；Deploy `52355473130` 已发布 `v5.6.2`。`v5.6.1` 与 Deploy `52205116984` 作为上一版回退基线保留；工作流成功不等于所有安全告警已由 GitHub 重扫关闭。
+> 生产工具补充核验：2026-12-29 已经独立安装 `b6c2e3aaf` 的新版 `release.py` 与 `deploy_gateway.py`，完成源码摘要、只读预检、网关状态及真实 systemd notify 冒烟检查。八个 Deployment 的 UID/generation/spec、定时器和业务发布标记保持不变；详见[发布工具升级记录](DEPLOY_CHANGELOG.md#2026-12-29--生产-k3s-发布工具独立升级b6c2e3aaf)。新工具的完整生产发布与 registry 拉取仍待后续验收。
 
 ## 1. 产品与服务面
 

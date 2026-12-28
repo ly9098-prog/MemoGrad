@@ -1,8 +1,12 @@
 # 部署方案：K3s 当前入口与旧 Compose 回退参考
 
-> 更新时间：2026-12-28（当前生产入口与迁移 head；历史发布条目保留原日期）
-> 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 [operations/README.md](../operations/README.md) 和[单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md)。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／`deploy.sh` 命令仅在明确回退时使用。
+> 更新时间：2026-12-29（当前生产入口与迁移 head；历史发布条目保留原日期）
+> 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 [operations/README.md](../operations/README.md)、[GitHub Actions 发布单节点 K3s](../operations/k3s-github-actions.md) 和[单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md)。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／`deploy.sh` 命令仅在明确回退时使用。
 > 当前迁移事实（2026-12-28 离线核验）：Alembic head 为 `v38_notification_channels`，迁移源文件 157 个。下文顶部滚动发布条目是历史记录，完整发布/回滚标签见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)；旧条目中的 `v33` 是当时状态，不代表当前 head。
+>
+> **当前状态（2026-12-29）：** 生产运行 `v5.6.2`，tag revision 为 `b6c2e3aaf`，release_id 为 `52355473130-1`；GitHub Release `v5.6.2` 已设为 Latest，Release 自动触发的双镜像发布 `52373586532` 成功，生产部署未因创建 Release 再次执行。生产发布入口是 `.github/workflows/deploy.yml` 的手动 Deploy，默认 `offline` 传输，`registry` 模式仍为可选且尚未做生产验收。服务器侧新版 `release.py` 与 `deploy_gateway.py` 已于 2026-12-29 安装并通过只读与 systemd notify 验证，但尚未由新一轮生产 Deploy 跑完整停写、备份和恢复链路。
+>
+> **以下为旧 Compose 时期滚动发布记录，仅供历史追溯；当前生产状态以本节摘要、[DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和 K3s 发布手册为准。**
 > 2026-12-03 15:21（Asia/Shanghai）：按“提交并部署”发布首页四科掌握度可靠证据聚合 `e2ae0199`。整科分数与置信度改为只聚合达到 `0.3` 门槛的知识点，并要求至少 3 个可靠知识点；计组生产投影由“样本积累中”恢复为 `44% / 持续巩固`。标准 `deploy.sh update` 替换 app/worker/scheduler 并重建 reload Nginx，三容器 running、`restart=0`、app healthy；运行源码哈希一致，内部 readiness 未降级，三个公网 health 入口 200，Alembic 无迁移，近段日志无错误。证据 `<backup-dir>/study-hub-mastery-e2ae0199-20261203-151921/`，回滚标签 `deploy-{app,worker,scheduler}:before-study-hub-e2ae0199-20261203-151921`；`.deploy-backend-revision=e2ae0199`。
 > 2026-12-01 03:19（Asia/Shanghai）：按“提交然后更新部署”发布练习结果与详情预览后端边界。功能修订 `86d1e1cb` 为题目详情接口增加可选作答版本校验；部署验收同时发现 Gunicorn 26 未使用的控制套接字在非 root 容器启动时报权限错误，提交 `b9542f08` 显式关闭该套接字。标准 `deploy.sh update` 缓存构建并替换 app／worker／scheduler，三容器 running、`restart=0`、app healthy，源码与配置哈希一致；内部 live／ready 200 且 `degraded=false`，三个公网 health 入口 200，OpenAPI 参数契约通过，近段日志无 ERROR／Traceback。Alembic current/heads 均为 `v33_detached_wechat (head)`，无迁移；受保护配置哈希未变。证据 `<backup-dir>/practice-result-review-86d1e1cb-20261201-031452/`，回滚标签 `deploy-{app,worker,scheduler}:before-practice-result-review-86d1e1cb-20261201-031452`；`.deploy-backend-revision=b9542f08`。小程序未上传或发布。详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。
 > 2026-11-30：按用户要求发布错题完整题组导航后端 `177f9159`（含 `33e40bae`），复用任务流 SQL 分组并清理重复死代码；标准 `deploy.sh update` 完成 app／worker／scheduler 和 Nginx 更新，三角色 running、restart=0，readiness 未降级，四文件运行哈希一致，受保护配置未变，无数据库迁移。本地后端 152 项、小程序 418 项通过。备份证据 `<backup-dir>/wrong-navigation-20261130/`；后端标记 `.deploy-backend-revision=177f9159`。未发布小程序。详见 [审查与发布记录](../architecture/wrong-book-navigation-deploy_2026-11-30.md)。
@@ -66,9 +70,22 @@
 
 迁移期间完成的事项：应用代码与镜像、PostgreSQL 数据、Redis 数据、Nginx 配置与 SSL 证书、服务器环境配置迁移，以及生产自检和核心链路验证（SSE / 导入 / OCR / 刷题）。
 
+### 0.1 当前 K3s 生产快照（2026-12-29）
+
+| 项目 | 当前事实 |
+|------|----------|
+| 运行版本 | `v5.6.2` / `b6c2e3aaf36c689143f159e3777beb8f5d3e7734` |
+| 生产 release | `52355473130-1`；Deploy `52355473130` 使用 `offline` 传输完成 |
+| 生产工作负载 | 单节点 K3s，共 8 个 Deployment；数据库结构与迁移 head 未变化 |
+| 数据库 | Alembic `v38_notification_channels`；本轮无 Schema 迁移 |
+| 发布入口 | `.github/workflows/deploy.yml` 手动选择 main 与语义化 tag；按完整 commit SHA 固定源码和镜像 |
+| 镜像发布 | GitHub Release `v5.6.2` 已触发 Publish `52373586532`，成功发布 `5.6.2`、`5.6`、`5`、`v5.6.2`、`sha-b6c2e3aa` 与 `latest` 标签 |
+| 服务器工具 | 新版 `release.py`、`deploy_gateway.py` 已独立安装并完成只读预检与 notify 冒烟；完整生产发布链路待下一次 Deploy 验收 |
+| 发布门禁修复 | `main@72129ccca` 已修复小程序体积门禁；该提交晚于 `v5.6.2` tag，不包含在 Release 中 |
+
 ---
 
-## 1. 生产部署架构
+## 1. 旧 Compose 回退架构（当前生产使用 K3s）
 
 > 本节描述旧 Compose 回退形态；当前 K3s 服务、资源与网络边界见[迁移运行手册](../operations/k3s-single-node-migration.md)。
 
@@ -136,7 +153,7 @@ worker + scheduler（无 HTTP）→ postgres + redis（后台任务、导出与�
 
 ---
 
-## 2. 部署流程
+## 2. 旧 Compose 回退流程
 
 > 以下流程只用于旧 Compose 回退；当前镜像发布与回退由 GitHub Actions 和 K3s 运行手册管理。
 

@@ -88,6 +88,8 @@ PENDING_RELEASE 从预检完成起持续保留。候选尚未写入且原业务�
 
 仓库侧并行与计时在使用新工作流后生效。服务器内部阶段计时需经受信任的运维渠道配套更新 root 管理的 `release.py` 和 `deploy_gateway.py`；现有上传网关不会安装或执行仓库上传的脚本。新工作流兼容旧网关的空进度响应和无耗时的最终成功响应；服务器工具升级前只能区分上传与服务器总等待时间。
 
+2026-12-29 已独立完成上述服务器工具升级，源码与 `b6c2e3aaf` 一致。持有发布锁，先备份后按 release.py、deploy_gateway.py 顺序原子替换并核验；旧文件与状态清单保存在 `.generated/tools-upgrade-20261228T185526Z/`。生产只读发布预检、历史成功结果查询、非法网关命令拒绝以及真实 systemd notify/资源属性检查通过；八个 Deployment 配置和发布标记未改变，公网检查通过。新工具的实际分阶段耗时将在后续 Deploy 中采集，本次没有再次触发业务发布。
+
 2026-12-28 的 Deploy `52205116984` 中，回归测试约 14 分 22 秒，依赖安装约 44 秒，前端/后端镜像构建分别约 3 分 8 秒 / 1 分 23 秒。上传与服务器监控合计 76 分 21 秒，服务启动后的轮询最多 35 分钟，由此可推出启动轮询前约有 41 分钟以上等待；其上传与启动具体耗时仍待新计时验证。当前主清单共 581 个文件或 node ID，architecture 分配 119 项，api 67 项，services 395 项；api 另执行 3 个就绪边界文件，services 另执行云 OCR 边界文件。测试分组、镜像复用和增量拉取的实际耗时收益待新工作流验收。
 
 2026-12-29 的 Deploy `52355473130` 首次使用新工作流完成 `v5.6.2` 发布。整个 run 约 14 分 58 秒；deploy job 从 18:21:00 UTC 到 18:27:45 UTC，共约 6 分 45 秒。三组后端回归并行执行，最慢的 api 分片约 6 分 57 秒；两个候选镜像构建约 1 分 9 秒，通过全部门禁后提升正式标签。Runner 打包约 35 秒，offline 包为 406,558,387 字节，上传 290 秒（约 1.40 MB/s），排队 2 秒，服务器监控 66 秒。生产旧网关仍按 offline 协议接收并成功发布；该轮服务器工具未升级，因此没有服务端分阶段计时，registry 增量拉取也尚未实测。
@@ -102,7 +104,7 @@ CI 的后端使用 Python 3.12，Deploy 回归使用 Python 3.11，本轮保留�
 4. Dispatch Deploy 并显式选择 registry。Runner 只上传 request.json，服务器在停写前预拉两个镜像并执行全部候选检查。拉取失败、镜像不匹配或空间不足时保留原业务；失败原因留在私密 operations.log。新镜像可能写入后的恢复仍遵循前述失败处理。
 5. 若预拉阶段失败，确认服务最终结果、业务健康与 PENDING_RELEASE 状态后可选择 offline 重新发布。offline 继续支持无 registry 凭据的旧服务器路径。
 
-本轮仅在本地实现和验证两种模式，服务器工具与认证配置待运维安装。公开依据见 [K3s 私有仓库配置](https://docs.k3s.io/installation/private-registry) 与 [Buildx manifest 复制](https://github.com/docker/buildx/blob/master/docs/reference/buildx_imagetools_create.md)。
+两种传输模式已实现并在本地回归验证；服务器发布程序与网关于 2026-12-29 完成配套安装，registry 的生产只读认证配置、真实拉取与缓存命中仍待独立验收。继续使用 offline 不需要变更 registry 凭据。公开依据见 [K3s 私有仓库配置](https://docs.k3s.io/installation/private-registry) 与 [Buildx manifest 复制](https://github.com/docker/buildx/blob/master/docs/reference/buildx_imagetools_create.md)。
 
 ## 验证与限制
 

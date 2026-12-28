@@ -6,6 +6,23 @@
 
 ---
 
+## 2026-12-29 — v5.6.2 Release、镜像发布与发布门禁修复（b6c2e3aaf / 72129ccca）
+
+- **正式 Release**：创建并发布 GitHub Release `v5.6.2`，指向 annotated tag `v5.6.2` 对应的 revision `b6c2e3aaf36c689143f159e3777beb8f5d3e7734`；Release 为公开、非预发布且设为 Latest。Release 自动触发的 Publish Container Images `52373586532` 全阶段成功，已发布 `5.6.2`、`5.6`、`5`、`v5.6.2`、`sha-b6c2e3aa` 与 `latest` 标签；本次 Release 构建的固定镜像为 backend `ghcr.io/ly9098-prog/postgraduate-exam-ai-backend@sha256:caa933d58ba780fe6e8a463e01849edf70b8e172bb7a778b089cfb742f34f85b`、frontend `ghcr.io/ly9098-prog/postgraduate-exam-ai-admin@sha256:b95628329f7675669bee61abc6d014c303df8f862f188fe5ac57e89e9010b527`。
+- **发布链路验证**：`v5.6.2` 的 Deploy `52355473130` 与 Release 触发的 Publish `52373586532` 均成功解析 annotated tag，验证了 `--force` 刷新本地 tag、不可变 revision 校验和正式镜像渠道发布。Release 构建没有再次执行生产部署；生产仍为 release_id `52355473130-1` 及其固定镜像 digest，数据库保持 `v38_notification_channels`。
+- **后续门禁修复**：`main` 的 `9d6dbb15d` 在 Reliability Gate `52367257304` 中因小程序包预算失败：`study` 分包 1540.9 KiB 超过 1536.0 KiB，媒体源码 245.9 KiB 超过 190 KiB。提交 `72129ccca6f6d49508d6084ac2872dfebccc5bd8` 将两张公式背景图以原分辨率重编码为 WebP，并去重 `study`/`exam` 共用的三个 quiz-runner 模块；未放宽预算或跳过门禁。最终 `study` 为 1533.4 KiB、媒体源码为 181.2 KiB，小程序定向与全量回归通过。
+- **修复后验证**：修复提交的 CI `52371142245`、Reliability Gate `52371142257`、CodeQL `52371141312` 全部成功。该修复提交晚于 `v5.6.2` tag，不包含在 `v5.6.2` Release 中，也没有重新部署生产；`v5.6.2` tag 与生产版本均未为此移动或重写。
+
+## 2026-12-29 — 生产 K3s 发布工具独立升级（b6c2e3aaf）
+
+- **授权与范围**：按“进行处理”独立更新生产 root 管理的 `release.py` 与 `deploy_gateway.py`；源文件来自已发布基线 `b6c2e3aaf36c689143f159e3777beb8f5d3e7734`。UTC 执行时间为 2026-12-28 18:55:26（北京时间 2026-12-29 02:55:26）。通过已保存并匹配的生产 IP 主机身份、专用管理密钥连接；未修改受限 Actions SSH 入口或主机信任配置。
+- **变更前检查**：服务器两文件摘要与历史 `e2a7a571f` 完全一致，无漂移；无 PENDING_RELEASE、在途 Actions Deploy 或正在运行的发布进程。持有现有 `release.lock` 后执行安装；八个 Deployment 均为 1/1。
+- **备份与顺序**：旧文件及前后状态清单保存在服务器私有目录 `/opt/22408-ai/deploy/k3s/.generated/tools-upgrade-20261228T185526Z/`。先原子安装并核验 `release.py`，再安装并核验网关，保留 root 所有及原有 0644 权限；安装失败会按网关、发布程序的反向顺序恢复旧文件，本次未触发恢复。
+- **安装摘要**：`release.py` SHA-256 为 `d3a8ee1c0ae00ba9121603e3001459506cf4643b4fcb2d84c5fe7049343c76a4`；`deploy_gateway.py` 为 `a3e51cae0ea498db99423b711d9d69c3c1c4f35fed8f642b0e1a6b0d357ceb85`。与仓库源码逐字节一致，wrapper 摘要保持不变。
+- **验证**：本地完整部署工具回归 393 passed、119 subtests，无跳过。生产 Python 3.11.6 编译候选源码成功；新版 `release.py --check-only` 针对现有发布请求通过只读拓扑、健康、权限与空间预检；新版网关查询 `52355473130-1` 返回成功，非法命令返回拒绝。真实短生命周期 systemd notify 单元验证 READY=1、NotifyAccess、超时及资源属性，检查后自动回收。
+- **业务状态与公网**：前后八个 Deployment 的 UID、generation 和完整 spec 摘要一致；原活跃的备份与证书 timer 仍活跃，异机备份 timer 仍 inactive；ACTIVE、CURRENT_RELEASE、CURRENT_IMAGE_RELEASE 摘要不变，无 PENDING_RELEASE。API `/health/live`、用户 `/welcome`、Admin `/login` 与 `/welcome` 均返回 200。
+- **边界**：保留 `v5.6.2` 业务镜像及 release_id `52355473130-1`，没有重新发布、停写、迁移、重启 K3s 或配置 registry 凭据。新工具用于后续发布；其完整停写/备份/恢复链路及 registry 增量拉取尚未以新一轮生产 Deploy 验收。备份目录的 manifest.json 记录摘要、状态和回退顺序。
+
 ## 2026-12-29 — v5.6.2 发布链路优化与生产更新（b6c2e3aaf）
 
 - **授权与范围**：按“110，然后更新部署”执行。推送 `main` 提交 `b6c2e3aaf36c689143f159e3777beb8f5d3e7734`，创建并推送 annotated tag `v5.6.2`。发布包含 K3s 发布工作流与工具优化、测试和知识库记录；自 `v5.6.1` 以来没有业务运行代码或数据库 Schema 变更。本次使用 `image_transport=offline`，服务器现有网关和 `release.py` 未在本次升级。

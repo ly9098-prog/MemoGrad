@@ -5,11 +5,21 @@
 
 ---
 
+## 2026-12-29 Reliability Gate 小程序体积预算修复
+
+`main@9d6dbb15d` 的 Reliability Gate `52367257304` 在 `admin-build` 阶段失败：`study` 分包为 1540.9 KiB，超过 1536.0 KiB 上限；全包媒体源码为 245.9 KiB，超过 190 KiB 上限。失败来自新增小程序资产和分包代码，并非 YAML 语法或 GitHub Actions 基础设施异常。
+
+提交 `72129ccca6f6d49508d6084ac2872dfebccc5bd8` 将两张公式背景图保持 756×1344 原分辨率并重编码为 WebP，单文件分别由 60,490 和 27,162 字节降至 13,336 和 7,984 字节；同时将 `study` 与 `exam` 中字节级重复且无内部依赖的三个 quiz-runner 纯模块去重到 `miniprogram/utils/quiz-runner/`。未修改体积预算、未跳过构建检查，也未删除功能资产。
+
+修复后 `study` 为 1533.4 KiB、全包媒体源码为 181.2 KiB，完整小程序 Node 回归为 3579 passed、5 skipped，Reliability `admin-build` 本地重放通过。CI `52371142245`、Reliability Gate `52371142257`、CodeQL `52371141312` 均成功。该提交晚于已发布 tag `v5.6.2`（`b6c2e3aaf`），因此不包含在 `v5.6.2` Release 中，也没有为它移动 tag 或重新部署生产。
+
+---
+
 ## 2026-12-29 annotated tag 发布与上传超时清理修复
 
 `v5.6.1` 的 Release 自动触发 Publish `52280896309` 在解析 tag 时失败：checkout 已把 annotated tag 解引用成本地对象，随后 `git fetch` 写入同名本地 tag 时因对象形态不同而拒绝覆盖。Deploy 的 tag 解析采用相同写法，也存在同类风险。当前两处均在确认远端不可变 tag 时使用 `--force` 刷新本地 ref，并新增真实 Git 仓库回归：远端为 annotated tag、本地为较轻量 tag 时必须成功解析到同一 commit。
 
-上传守护原先在成功和失败清理路径都会对可能已回收的 PID 发送 `killpg`，存在 PID 复用竞态。当前发送 TERM/SIGKILL 前先检查 `poll()`，回归确认已回收进程不会再次收到进程组信号。外层上传限制设为 60 分钟，强杀宽限设为 15 秒，给上传器内部 5 秒的 TERM 等待和 KILL 回收留出余量；回归使用忽略 SIGTERM 的 SSH 替身确认子进程仍被回收。Deploy job 总时限同步提高到 180 分钟，覆盖最坏打包、上传和监控预算。上述改动已随 `v5.6.2` 工作流发布验证。
+上传守护原先在成功和失败清理路径都会对可能已回收的 PID 发送 `killpg`，存在 PID 复用竞态。当前发送 TERM/SIGKILL 前先检查 `poll()`，回归确认已回收进程不会再次收到进程组信号。外层上传限制设为 60 分钟，强杀宽限设为 15 秒，给上传器内部 5 秒的 TERM 等待和 KILL 回收留出余量；回归使用忽略 SIGTERM 的 SSH 替身确认子进程仍被回收。Deploy job 总时限同步提高到 180 分钟，覆盖最坏打包、上传和监控预算。`v5.6.2` Deploy `52355473130` 与 Release 触发的 Publish `52373586532` 随后均成功解析 annotated tag，确认修复在真实链路生效。
 
 ---
 
@@ -23,7 +33,7 @@
 
 timer 查询从将所有非零 is-active 当作未运行，改为成功的 systemctl show 及明确字段校验；先核对全部 timer，再持久化 timer-state.json 中的初始状态和活跃列表，之后才暂停。状态查询失败、字段缺失和排队/过渡状态均在停写前拒绝。
 
-Deploy promote 与独立 Publish 的正式镜像写入共用按 package 的 job 并发组，候选构建保留 run/attempt 独立组。历史版本 Deploy 只更新精确版本和 SHA，不改写主次版本与 latest 浮动标签。独立 Publish 保留原有显式发布渠道策略。上述改动仅在本地验证，服务器工具安装、真实 GHCR 并发和部署耗时待生产验收。
+Deploy promote 与独立 Publish 的正式镜像写入共用按 package 的 job 并发组，候选构建保留 run/attempt 独立组。历史版本 Deploy 只更新精确版本和 SHA，不改写主次版本与 latest 浮动标签。独立 Publish 保留原有显式发布渠道策略。`v5.6.2` Deploy `52355473130` 已验证三组并存门禁、候选镜像构建、按 digest 提升、离线发布和 Actions 计时；Release Publish `52373586532` 已成功发布正式版本与 `latest`。同一镜像仓库的强制并发争用尚未压测，新版服务器工具也尚未完成一轮完整生产停写发布。
 
 ---
 
@@ -33,7 +43,7 @@ Deploy promote 与独立 Publish 的正式镜像写入共用按 package 的 job 
 
 发布等待备份的 900 秒超时只结束 systemctl 客户端，systemd 独立运行的备份可能继续执行。当前在备份启动、等待失败或中断后请求停止服务，并核对 ActiveState 为 inactive/failed 且 Job 为空或 0，再允许恢复旧业务。停止请求超时、查询失败、服务仍激活或存在排队 Job 时，业务和入口维持停写，维护 timer 维持暂停，保留标记供人工处理。停止和状态查询分别受 60 秒、30 秒限制。
 
-最终 CURRENT_IMAGE_RELEASE 写入从定时器恢复阶段拆出，使用 record-release 阶段并同步公开白名单，写入失败可独立归因。服务器工具配套升级与真实部署验收待执行。
+最终 CURRENT_IMAGE_RELEASE 写入从定时器恢复阶段拆出，使用 record-release 阶段并同步公开白名单，写入失败可独立归因。配套服务器工具已于 2026-12-29 安装并通过只读预检与短生命周期 systemd notify 验证；record-release 及完整恢复链路仍待下一次生产 Deploy 验收。
 
 ---
 
@@ -43,7 +53,7 @@ Deploy promote 与独立 Publish 的正式镜像写入共用按 package 的 job 
 
 清理阶段会改变当前 stage，为保留根因新增可选 failed_stage，在首次失败时固定，之后的清理、定时器次生故障和结果重写均保持首次值。服务端网关及 Actions 只接收白名单阶段，同时兼容旧版结果。回归覆盖 Schema、镜像准备、维护等待的原始阶段以及定时器次生故障。
 
-SSH start 请求增加 timeout 30 秒和 5 秒终止宽限。SSH 保持连接但远端命令未结束时也可按时退出。由于服务器可能已创建独立服务，错误信息明确要求重试前核查服务状态。回归使用忽略 TERM 的 SSH 替身验证强制终止，服务器链路与实际部署耗时待生产验收。
+SSH start 请求增加 timeout 30 秒和 5 秒终止宽限。SSH 保持连接但远端命令未结束时也可按时退出。由于服务器可能已创建独立服务，错误信息明确要求重试前核查服务状态。回归使用忽略 TERM 的 SSH 替身验证强制终止；新版网关已在生产通过查询与非法命令拒绝检查，真实 start 超时分支及新版服务器的完整阶段耗时仍待下一次生产 Deploy 验收。
 
 ---
 
@@ -53,7 +63,7 @@ SSH start 请求增加 timeout 30 秒和 5 秒终止宽限。SSH 保持连接但
 
 SSH 保活只确认连接响应，无法判断发布包是否继续传输。Runner 新增 upload_release.py，读取 pv 每秒输出的字节计数，连续 120 秒没有增长即终止上传，也覆盖包已发送但服务器迟迟没有确认的情况。进度立即输出并每 15 秒刷新，失败和取消会终止并回收 tar、pv、SSH 进程组。回归发现 InterruptedError 会被选择器当作系统中断吞掉，取消处理改用 KeyboardInterrupt 后执行统一清理。测试覆盖持续传输超过停滞阈值、重复计数、阻塞传输、阻塞确认、子进程错误与取消。
 
-定时器恢复此前计入 restore-public-edge，失败时才切换阶段，导致耗时归属错误。当前在恢复前进入 restore-maintenance-timers，分别统计成功与失败耗时。计时结果写入失败时仍继续尝试恢复定时器。真实服务器部署耗时待配套升级后验收。
+定时器恢复此前计入 restore-public-edge，失败时才切换阶段，导致耗时归属错误。当前在恢复前进入 restore-maintenance-timers，分别统计成功与失败耗时。计时结果写入失败时仍继续尝试恢复定时器。v5.6.2 Deploy `52355473130` 已确认 Actions 侧上传 290 秒、排队 2 秒、监控 66 秒且整体部署约 14 分 58 秒；当时服务器仍是旧工具，因此服务端分阶段耗时要待下一次 Deploy 验收。
 
 ---
 
@@ -63,17 +73,17 @@ SSH 保活只确认连接响应，无法判断发布包是否继续传输。Runn
 
 registry 请求没有 OCI 归档，旧空间公式只得到 4 GiB 余量。当前为每个镜像预留固定 4 GiB 下载/解压估算预算，另保留 4 GiB 备份/运行余量。首次预检要求至少 12 GiB，每次拉取前按剩余镜像数重新检查，完成后再次检查 4 GiB 余量。该估算尚未根据真实镜像大小或缓存层调整。
 
-上传进度中的 tr 与 sed 在管道下缓冲输出，导致 pv 已产生记录但 Actions 长时间不可见。使用 stdbuf -o0 与 sed -u 修复，并以保持输入打开的真实子进程测试验证即时输出。回归同时覆盖通知 socket、通知失败恢复、空间不足在首次拉取前/两次拉取间/准备后阻断，以及 active/running 不被误判为发布成功。服务器配套安装及真实发布耗时待生产验收。
+上传进度中的 tr 与 sed 在管道下缓冲输出，导致 pv 已产生记录但 Actions 长时间不可见。使用 stdbuf -o0 与 sed -u 修复，并以保持输入打开的真实子进程测试验证即时输出。回归同时覆盖通知 socket、通知失败恢复、空间不足在首次拉取前/两次拉取间/准备后阻断，以及 active/running 不被误判为发布成功。新版服务器工具已完成安装；其两阶段超时、磁盘复检与真实服务端上传时机仍待下一次生产 Deploy 验收。
 
 ---
 
-## 2026-12-28 发布并行与标签门禁修复（本地验证）
+## 2026-12-28 发布并行与标签门禁修复
 
 Deploy 优化草稿将镜像构建与测试并行后，复用的 Publish 工作流仍在构建时更新正式版本、主次版本及 SHA 标签。某组测试失败时，服务器发布虽被阻断，仓库标签却可能提前改变。
 
 当前实现使用 run/attempt 独立候选标签。三个回归分组与独立工具测试全部成功后，promote 核对已固定的 Git tag、revision、version、source 和构建 origin，再按 digest 复制 manifest/index。镜像复用通过相同标签核验取得 digest，发布门禁继续执行。分组测试自动分配源 revision 的 CI 清单，保留精确 node ID 和独立边界参数。
 
-相关契约由 `deploy/k3s/tests/test_workflow.py`、`test_regression.py`、`test_release_images.py` 覆盖，包括漏项、缺失文件、非法参数、registry 错误回退、错误标签阻断、digest 一致和旧网关兼容。registry 模式另覆盖 request-only 上传边界、不可变引用和停机前拉取失败。本轮未产生新的生产发布记录，真实耗时待上线验证。
+相关契约由 `deploy/k3s/tests/test_workflow.py`、`test_regression.py`、`test_release_images.py` 覆盖，包括漏项、缺失文件、非法参数、registry 错误回退、错误标签阻断、digest 一致和旧网关兼容。registry 模式另覆盖 request-only 上传边界、不可变引用和停机前拉取失败。后续 `v5.6.2` Deploy `52355473130` 已按该门禁完成生产发布：整次运行约 14 分 58 秒、deploy job 约 6 分 45 秒，三组后端回归中最慢的 api 分片约 6 分 57 秒；默认 `offline` 路径得到真实链路验证，`registry` 模式仍待生产验收。
 
 ---
 

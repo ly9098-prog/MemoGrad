@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**360**
-- 生成时间：2026-12-29T02:28:56+08:00
+- 生成时间：2026-12-29T04:05:33+08:00
 
 ## 根目录入口（29）
 
@@ -307,7 +307,7 @@
 | [管理员目录界面优化与共享控件验收](../frontend/ADMIN_USERS_UI_REVIEW_2026-11-22.md) | audit | 2026-12-28 | 日期：2026-11-22。范围：参照 /app-users 优化 /admin-users，不更改后端 API、鉴权域或权限策略 |
 | [普通用户目录重构审查与发布](../frontend/APP_USERS_UI_REVIEW_2026-11-22.md) | audit | 2026-12-28 | - 提交：8c0b2bbf7792dad57879099d3f1b2fd07ce61f23。 - 窄屏补充修复：c692ab4143894b5f66cf22373061d18870003df1，为最终发布修订。 - /app-users 使用用户类型切换、组合搜索工具栏、注册日期范围、筛选标签、当前页批量封禁/解封、身份摘要与详情弹窗。 - Web 使用 Lucide Monitor，小程序使用微信标识，双端使用 Lucide Blend；图标提供可访问名称和悬停文案 |
 | [审计日志页面与目录控件统一](../frontend/AUDIT_LOGS_UI_2026-11-23.md) | reference | 2026-12-28 | 范围：参考 /app-users 优化 /audit-logs，仅调整管理端呈现与查询交互，不改后端接口、权限、数据库或审计写入行为 |
-| [组件规则](../frontend/COMPONENT_RULES.md) | reference | 2026-12-12 | 2240AI 前端组件命名、使用规范。基于小程序原生框架。 适用范围：miniprogram/；Web Admin 组件复用、键盘、焦点与浮层规则见 ADMINUIRULES，已实施原语见 Admin 设计系统 |
+| [组件规则](../frontend/COMPONENT_RULES.md) | reference | 2026-12-29 | 2240AI 前端组件命名、使用规范。基于小程序原生框架。 适用范围：miniprogram/；Web Admin 组件复用、键盘、焦点与浮层规则见 ADMINUIRULES，已实施原语见 Admin 设计系统 |
 | [学习统计页 UI 优化规划文档](../frontend/DASHBOARD_UI_OPTIMIZATION_PLAN.md) | plan | 2026-12-12 | Status: historical UI planning/design input, not current implementation or a work order; current operational rules are docs/frontend/ADMINUIRULES.md, docs/frontend/UIRULES.md, and docs/ui-refactor/design-system.md. Note it targets the mini-… |
 | [设计系统 (Design System)](../frontend/DESIGN_SYSTEM.md) | reference | 2026-12-12 | 2240AI 设计令牌。2026-11-04 按 miniprogram/styles/tokens.wxss 与 miniprogram/styles/components.wxss 当前实现修订；现行 Token 以工具类形式提供。 本文仅维护原生微信小程序 Token；Web Admin 的 CSS 变量、主题及页面例外见 Admin 设计系统，通用 Web UI 交付规则见 ADMINUIRULES |
 | [速记公式阅读与薄荷色主题](../frontend/FORMULA_READER_UI.md) | reference | 2026-11-20 | 更新日期：2026-11-20。当前交互以“悬浮切卡与图像稳定性追修”一节为准；较早的模式位置、固定卡高与控件规格仅用于追溯 |
@@ -342,7 +342,7 @@
 | [用户 Web 认证入口](../frontend/USER_WEB_AUTH.md) | reference | 2026-11-20 | 更新时间：2026-11-20 状态：2026-11-20 15:48:18 已部署至 https://xzshub.top；四域 11/11、生产浏览器登录入口通过。真实 GitHub 成功授权与邮箱验码仍待本人账号验收。最新证据见 生产发布记录 |
 | [错题详情错因弹层参考图重构](../frontend/WRONG_DIAGNOSIS_SHEET_REFERENCE_2026-12-01.md) | reference | 2026-12-12 | 2026-12-01，本地实现，尚未在微信开发者工具或真机中运行验收 |
 | [顺序推进的章节诊断题量](../frontend/practice-diagnosed-count_2026-11-30.md) | reference | 2026-12-28 | 2026-11-30，按用户要求同步修复小程序与 Web 的刷题配置 |
-| [Render Invariant — 小程序题干渲染架构规范](../frontend/render-invariant.md) | reference | 2026-12-12 | 同一份题干只能经过一个渲染引擎，产生一个渲染根节点 |
+| [Render Invariant — 小程序题干渲染架构规范](../frontend/render-invariant.md) | reference | 2026-12-29 | 同一份题干只能经过一个渲染引擎，产生一个渲染根节点 |
 | [独立只读审查](../frontend/evidence/knowledge-graph-chapters-export-2026-11-19/review.md) | evidence | 2026-12-12 | 限定10个本轮源码／测试路径，相对d17b2ad6审查；不包含并行Admin／OCR／脚本差异 |
 | [harness-note](../frontend/evidence/mint-login-reading-2026-11-19/harness-note.md) | evidence | 2026-12-12 |  |
 | [独立公式布局评估](../frontend/evidence/mint-login-reading-2026-11-19/layout-assessment.md) | evidence | 2026-12-12 | 基线：c11389f9。Arendt 子agent只读评估当前源码与Chromium合成预览，未编辑或提交；该评估不是跨模型审查，也不是微信运行时验收 |
@@ -402,12 +402,12 @@
 | 文档 | 类型 | 更新 | 摘要 |
 |---|---|---|---|
 | [OCR识别异常](../project/BUGS.md) | reference | 2026-12-12 | 本轮修复已全面处理以下 5 个案例 + 5 个系统性架构问题（P0-P1）， 详见下方各案例标记和文末修复总结 |
-| [Bugs History](../project/BUGS_HISTORY.md) | historical | 2026-12-28 | 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准 |
+| [Bugs History](../project/BUGS_HISTORY.md) | historical | 2026-12-29 | 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准 |
 | [变更日志](../project/CHANGELOG.md) | historical | 2026-12-29 | 记录项目重大变更 |
 | [当前实现快照（2026-12-29）](../project/CURRENT_STATE.md) | active | 2026-12-29 | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 核验对象：当前生产源码基线 main@b6c2e3aaf；release tag v5.6.2 指向 b6c2e3aaf36c689143f159e3777beb8f5d3e7734。此前的 CodeQL / Secret Scanning 整改已由 c02319dec 提交并随 v5.6.1 部署；v5.6.2 更新了 GitHub Actions 发布链路、K3s 工具… |
 | [Deploy Bugs History — 部署问题与修复记录](../project/DEPLOY_BUGS_HISTORY.md) | historical | 2026-12-29 | 2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md |
 | [Deploy Changelog — 生产发布与部署变更记录](../project/DEPLOY_CHANGELOG.md) | historical | 2026-12-29 | 2026-11-08 自 docs/project/DEPLOYPLAN.md 拆分（原 §0.1–0.3、§6–§8），章节编号沿用原文件，外部引用按号检索仍有效。 现行部署架构、流程与环境变量见 docs/project/DEPLOYPLAN.md；部署问题与修复记录见 docs/project/DEPLOYBUGSHISTORY.md。 2026-10-23 变更：移除原 §9.6/§9.7 两条生产补录番茄钟记录（一次性运维操作，留痕移至 docs/project/C… |
-| [部署方案：K3s 当前入口与旧 Compose 回退参考](../project/DEPLOY_PLAN.md) | reference | 2026-12-28 | 更新时间：2026-12-28（当前生产入口与迁移 head；历史发布条目保留原日期） 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 operations/README.md 和单节点 K3s 迁移运行手册。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／deploy.sh 命令仅在明确回退时使用。 当前迁移事实（2026-12-28 离线核验）：Alembic head 为 v38notificationchanne… |
+| [部署方案：K3s 当前入口与旧 Compose 回退参考](../project/DEPLOY_PLAN.md) | reference | 2026-12-29 | 更新时间：2026-12-29（当前生产入口与迁移 head；历史发布条目保留原日期） 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 operations/README.md、GitHub Actions 发布单节点 K3s 和单节点 K3s 迁移运行手册。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／deploy.sh 命令仅在明确回退时使用。 当前迁移事实（2026-12-28 离线核验）：Alembic hea… |
 | [ENV-01..06 最终环境验收规划与执行记录](../project/ENV_ACCEPTANCE_PLAN_2026-10-31.md) | reference | 2026-12-28 | 更新：2026-11-01，Asia/Shanghai。生产依据为 DEPLOYPLAN.md，入口为 deploy/docker-compose.prod.yml 和 deploy/scripts/deploy.sh。小程序三处修复及隔离验收保留；2026-11-01经授权修复ENV-02登录/单题审核审计、上传取消和重置后迟响应竞态，隔离API/浏览器复验通过，见§11；旧统计门禁和提交准入收尾见§12。专用合成身份、角色及微信模拟器续验与清理见§13。最终环境验收尚未全… |
 | [生产库 408 公式卡内容修订记录（2026-11-25）](../project/FORMULA_408_CONTENT_REVISION_2026-11-25.md) | reference | 2026-12-28 | 范围：生产库 formulacards.examscope = 'exam408' 的 135 张已发布卡片。 本次实际修订 71 张；其余 64 张逐项复核后未改动。 生产入口：<production-host:<deploy-root，数据库 deploy-postgres-1 / postgraduate |
 | [GitHub Packages 发布说明](../project/GITHUB_PACKAGES.md) | reference | 2026-12-28 | 本项目通过 GitHub Container Registry（GHCR）发布可部署的容器镜像。容器包由 .github/workflows/publish-images.yml 构建，不在仓库中保存个人访问令牌 |
