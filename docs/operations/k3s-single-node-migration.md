@@ -252,7 +252,7 @@ GitHub 直连下载发生超时和限流，本次转为从同一官方 release �
 - 节点 MemoryPressure、DiskPressure、PIDPressure 均为 False，业务 Pod 采样时重启次数均为 0。一次采样业务 Pod 内存合计约 863 MiB、主机可用内存约 1.7 GiB；19:06 最后巡检可用内存约 1.45 GiB、Swap 使用约 128 MiB，磁盘约 66% 使用、剩余约 14 GiB。这些是负载快照，不是高峰容量或性能提升承诺。
 - 专用 IPv4/IPv6 防火墙链与启动依赖已安装，外部探测 443 可用、6443 与 10250 不可访问；管理与覆盖网络端口未公开。Secret 静态加密状态为 Enabled。
 - 旧 PostgreSQL Docker timer 已禁用；新 memograd-backup.timer 已启用，数据库/Redis 与主机快照均已实机生成。Certbot 两个续期钩子已改为 K3s Nginx 校验与重载并实际执行通过，续期 timer 已恢复。
-- 首轮备份验收发现 exec stdin 归档目录校验超时、SQLite 目标连接未关闭导致 manifest 引用短暂 WAL/SHM 两个问题。均已修复并增加回归约束；不以进程退出码为唯一通过条件，需额外核对完整摘要与可读取的 SQLite 快照。原因与验证见根目录 BUGS_HISTORY。
+- 首轮备份验收发现 exec stdin 归档目录校验超时、SQLite 目标连接未关闭导致 manifest 引用短暂 WAL/SHM 两个问题。均已修复并增加回归约束；不以进程退出码为唯一通过条件，需额外核对完整摘要与可读取的 SQLite 快照。原因与验证见 [BUGS_HISTORY](../project/BUGS_HISTORY.md)。
 
 本次未使用真实用户账号执行登录、刷题提交、微信 OAuth、付费 OCR 或完整导出任务，不能把基础设施和连通性检查当作这些业务全流程验收。未进行宿主机重启或主机故障演练；单节点仍不提供主机故障容错。
 
