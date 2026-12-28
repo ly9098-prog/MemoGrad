@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { apiRequest } from "@/lib/api/client";
 import { isPasswordReady } from "@/lib/admin-user-utils";
 import { useAuthStore } from "@/lib/auth/auth-store";
+import { prepareAdminLoginRedirect } from "@/lib/auth/admin-login-redirect";
 import { safeInternalRedirect } from "@/lib/safe-redirect";
 
 function ChangePasswordContent() {
@@ -49,9 +50,9 @@ function ChangePasswordContent() {
           new_password: newPassword,
         }),
       });
-      useAuthStore.getState().clear();
       const next = safeInternalRedirect(searchParams.get("next"));
-      router.replace(`/login?next=${encodeURIComponent(next)}`);
+      prepareAdminLoginRedirect(`/login?next=${encodeURIComponent(next)}`);
+      useAuthStore.getState().clear();
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "密码更新失败，请重试");
     } finally {

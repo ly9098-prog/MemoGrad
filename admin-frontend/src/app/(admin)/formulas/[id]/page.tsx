@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { Trash2, ArrowLeft, Eye, EyeOff, Send, CheckCircle, XCircle } from "lucide-react";
@@ -184,6 +184,13 @@ export default function EditFormulaPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<string | null>(null);
   const [reviewReason, setReviewReason] = useState("");
+  const deleteRedirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (deleteRedirectTimer.current !== null) {
+      globalThis.clearTimeout(deleteRedirectTimer.current);
+    }
+  }, []);
 
   const { data: card, isLoading } = useQuery({
     queryKey: ["admin-formulas", cardId],
@@ -219,7 +226,13 @@ export default function EditFormulaPage() {
     mutationFn: () => apiRequest(`/formulas/${cardId}`, { method: "DELETE" }),
     onSuccess: () => {
       setMessage("已删除");
-      setTimeout(() => router.push(returnTo), 1000);
+      if (deleteRedirectTimer.current !== null) {
+        globalThis.clearTimeout(deleteRedirectTimer.current);
+      }
+      deleteRedirectTimer.current = globalThis.setTimeout(() => {
+        deleteRedirectTimer.current = null;
+        router.push(returnTo);
+      }, 1000);
     },
     onError: (e) => setMessage(e instanceof Error ? e.message : "删除失败"),
   });

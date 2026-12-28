@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import {
   AlertCircle,
@@ -20,6 +19,7 @@ import { apiRequest } from "@/lib/api/client";
 import { isPasswordReady } from "@/lib/admin-user-utils";
 import type { LoginResponse } from "@/lib/api/types";
 import { useAuthStore } from "@/lib/auth/auth-store";
+import { prepareAdminLoginRedirect } from "@/lib/auth/admin-login-redirect";
 
 type OtpStartResponse = {
   challenge_id: string;
@@ -28,7 +28,6 @@ type OtpStartResponse = {
 };
 
 export function SecuritySettings() {
-  const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const email = user && "email" in user ? user.email ?? "" : "";
   const username = user && "username" in user ? user.username : "";
@@ -151,8 +150,8 @@ export function SecuritySettings() {
           new_password: newPassword,
         }),
       });
+      prepareAdminLoginRedirect("/login?password_changed=1");
       useAuthStore.getState().clear();
-      router.replace("/login?password_changed=1");
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "密码更新失败");
     } finally {

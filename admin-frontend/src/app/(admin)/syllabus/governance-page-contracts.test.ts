@@ -182,6 +182,7 @@ describe("coverage and graph page request contracts", () => {
         "3",
         search,
         center,
+        "admin",
       ]);
       expect(h.toQuery).toHaveBeenCalledWith({
         subject_id: 4,
@@ -197,6 +198,34 @@ describe("coverage and graph page request contracts", () => {
       ]);
     },
   );
+
+  it("uses the learner API scope for both knowledge graph requests", async () => {
+    h.states = ["4", "", "2", true, "", "", null];
+    KnowledgeGraphWorkspace({ readOnly: true, apiScope: "user" });
+
+    expect(h.queries[0].queryKey).toEqual([
+      "knowledge-graph",
+      "subjects",
+      "user",
+      "/knowledge",
+    ]);
+    expect(h.queries[1].queryKey).toEqual([
+      "knowledge-graph",
+      "4",
+      "",
+      "2",
+      "",
+      null,
+      "user",
+    ]);
+
+    await h.queries[0].queryFn();
+    await h.queries[1].queryFn();
+    expect(h.request.mock.calls).toEqual([
+      ["/knowledge/subjects", { scope: "user" }],
+      ["/knowledge/graph?fixture", { scope: "user" }],
+    ]);
+  });
 });
 
 describe("syllabus page mutation contracts", () => {

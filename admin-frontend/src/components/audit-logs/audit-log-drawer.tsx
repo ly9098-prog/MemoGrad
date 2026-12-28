@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status-badge";
 import { Drawer } from "@/components/ui/drawer";
 import { apiRequest } from "@/lib/api/client";
+import { shouldRetryQuery } from "@/lib/api/errors";
 import {
   actionLabel,
   operatorLabel,
@@ -33,7 +34,7 @@ export function AuditLogDrawer({ detailId, onClose }: AuditLogDrawerProps) {
     queryKey: ["audit-logs", "detail", detailId],
     queryFn: () => apiRequest<AuditLogDetail>(`/audit-logs/${detailId}`),
     enabled: detailId !== null,
-    retry: 1,
+    retry: shouldRetryQuery,
     staleTime: 30_000,
   });
 

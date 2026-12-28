@@ -6,7 +6,7 @@
 
 import type { Permission } from "@/lib/api/types";
 
-export const CATEGORY_META: Record<string, { label: string; description: string }> = {
+const CATEGORY_META: Record<string, { label: string; description: string }> = {
   dashboard: { label: "仪表盘", description: "统计概览与运营数据" },
   admin_user: { label: "管理员管理", description: "后台管理员账号与安全操作" },
   app_user: { label: "用户管理", description: "普通用户查看与状态管理" },
@@ -40,7 +40,7 @@ export const CATEGORY_ORDER = [
   "rbac",
 ];
 
-export const ACTION_LABELS: Record<string, string> = {
+const ACTION_LABELS: Record<string, string> = {
   read: "查看",
   create: "创建",
   write: "管理",
@@ -57,7 +57,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "reset-password": "重置密码",
 };
 
-export const ACTION_ORDER = [
+const ACTION_ORDER = [
   "read",
   "create",
   "write",
@@ -74,7 +74,7 @@ export const ACTION_ORDER = [
   "reset-password",
 ];
 
-export const RESOURCE_LABELS: Record<string, string> = {
+const RESOURCE_LABELS: Record<string, string> = {
   dashboard: "仪表盘",
   "admin-user": "后台管理员",
   "app-user": "普通用户",

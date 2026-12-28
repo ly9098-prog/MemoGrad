@@ -364,6 +364,16 @@ export type AppUserDetail = AppUser & {
   login_identities?: AdminUserIdentitySummary[];
 };
 
+export type AppUserSummary = {
+  total: number;
+  active: number;
+  banned: number;
+  today: number;
+  web: number;
+  miniprogram: number;
+  both: number;
+};
+
 export type UserAIPolicyValues = {
   regeneration_cooldown_seconds: number;
   regeneration_question_24h_limit: number;

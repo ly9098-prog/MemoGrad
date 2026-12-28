@@ -91,7 +91,7 @@ export function looksLikeProgrammingCode(value: unknown): boolean {
     hasPreprocessorDirective;
 }
 
-export function stripMathDelimiters(value: string): string {
+function stripMathDelimiters(value: string): string {
   const text = value.trim();
   const pairs: Array<[string, string]> = [
     ["\\(", "\\)"],

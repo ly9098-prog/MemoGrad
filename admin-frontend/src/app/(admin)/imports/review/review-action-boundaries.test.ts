@@ -93,7 +93,7 @@ const modules = [
   },
   {
     path: "./components/review-source-evidence.tsx",
-    imports: ["@/lib/api/types"],
+    imports: ["@/lib/api/types", "@/lib/asset-url"],
   },
   {
     path: "./review-display-text.ts",

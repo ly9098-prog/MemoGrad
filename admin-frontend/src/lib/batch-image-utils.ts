@@ -4,7 +4,7 @@
  * calculation, and batch statistics aggregation.
  */
 
-export const IMAGE_MIME = /^image\/(jpeg|png|webp)$/;
+const IMAGE_MIME = /^image\/(jpeg|png|webp)$/;
 export const MAX_FILES = (() => {
   const n = Number(process.env.NEXT_PUBLIC_BATCH_IMAGE_MAX_FILES);
   return Number.isFinite(n) && n > 0 ? n : 50;

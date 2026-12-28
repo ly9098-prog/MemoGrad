@@ -1,18 +1,21 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, Menu } from "lucide-react";
 import { Sidebar } from "./sidebar";
 import { OcrImportSessionProvider } from "./ocr-import-session-provider";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { readStoredApiAccessToken } from "@/lib/api/client";
 import { useAuthBootstrap } from "@/lib/auth/use-auth-bootstrap";
 import { useAuthStore } from "@/lib/auth/auth-store";
+import { consumeAdminLoginRedirect } from "@/lib/auth/admin-login-redirect";
 import { resolveAuthHostMode } from "@/lib/auth/auth-host";
 import { DASHBOARD_PATH } from "@/lib/home-route";
 import { adminRoutes, getActiveAdminRoute, isLearnerPath } from "@/lib/routes";
+import { canViewRoute, firstViewableAdminRoute } from "@/lib/route-access";
 import { resolveShellReturnLink } from "./shell-return-link";
 import styles from "./navigation.module.css";
 
@@ -66,12 +69,21 @@ function MainContentSkeleton() {
   );
 }
 
+function AdminAuthTransition() {
+  return <div className={styles.authTransition} data-admin-auth-transition aria-hidden="true" />;
+}
+
+const subscribeToSessionStorage = () => () => {};
+const getHasStoredSession = () => readStoredApiAccessToken() !== null;
+const getServerHasStoredSession = () => false;
+
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const accessMode = useAuthStore((state) => state.accessMode);
   const adminRole = useAuthStore((state) => state.role);
+  const permissions = useAuthStore((state) => state.permissions);
   const learnerUser = useAuthStore((state) => state.learnerUser);
   const adminId = useAuthStore(({ user }) => user && ("id" in user ? user.id : user.user.id));
   const mustChangepassword = useAuthStore(({ user }) =>
@@ -81,6 +93,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [mobileNavigationPath, setMobileNavigationPath] = useState<string | null>(null);
   const [isNavigationHovered, setNavigationHovered] = useState(false);
   const [isNavigationFocused, setNavigationFocused] = useState(false);
+  const hasStoredSession = useSyncExternalStore(
+    subscribeToSessionStorage,
+    getHasStoredSession,
+    getServerHasStoredSession,
+  );
   const previousPathRef = useRef(pathname);
   const [previousPath, setPreviousPath] = useState<string | null>(null);
   const navigationButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -108,8 +125,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const isLearnerRoute = isLearnerPath(pathname);
   const isLearnerAllowed = accessMode !== "user" || isLearnerRoute;
   const activeAdminRoute = getActiveAdminRoute(pathname, adminRoutes);
+  const isSuperAdmin = adminRole?.name === "super_admin";
   const isAdminRouteAllowed =
-    accessMode !== "admin" || !activeAdminRoute?.superAdminOnly || adminRole?.name === "super_admin";
+    accessMode !== "admin"
+    || !activeAdminRoute
+    || canViewRoute(activeAdminRoute, permissions, isSuperAdmin);
+  const adminRouteFallback = useMemo(
+    () => firstViewableAdminRoute(adminRoutes, permissions, isSuperAdmin)?.href ?? "/account",
+    [isSuperAdmin, permissions],
+  );
   const sessionUserId = adminId ?? learnerUser?.id ?? "anonymous";
 
   useEffect(() => {
@@ -130,7 +154,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         hostMode === null && isLearnerRoute && pathname !== DASHBOARD_PATH
       );
       const loginPath = learnerLogin ? "/account/login" : "/login";
-      router.replace(`${loginPath}${redirectPath}`);
+      const preparedLoginTarget = consumeAdminLoginRedirect();
+      router.replace(preparedLoginTarget ?? `${loginPath}${redirectPath}`);
       return;
     }
     if (!isBootstrapping && accessMode === "user" && !isLearnerRoute) {
@@ -138,7 +163,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       return;
     }
     if (!isBootstrapping && accessMode === "admin" && !isAdminRouteAllowed) {
-      router.replace("/dashboard");
+      router.replace(adminRouteFallback);
       return;
     }
     if (
@@ -159,13 +184,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     accessMode,
     pathname,
     isAdminRouteAllowed,
-    adminRole?.name,
+    adminRouteFallback,
+    permissions,
+    isSuperAdmin,
     router,
     redirectPath,
   ]);
 
   // Bootstrapping: render skeleton layout matching real structure
   if (isBootstrapping) {
+    if (!hasStoredSession) return <AdminAuthTransition />;
     return (
       <div className={shellClass}>
         <SidebarSkeleton />
@@ -176,7 +204,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!isAuthenticated) return null;
+  if (!isAuthenticated) return <AdminAuthTransition />;
   if (!isLearnerAllowed) return null;
   if (!isAdminRouteAllowed) return null;
 

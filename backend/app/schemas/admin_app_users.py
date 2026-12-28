@@ -44,6 +44,16 @@ class AdminAppUserDetail(AdminAppUserListItem):
     login_identities: list[AdminAppUserIdentitySummary] = Field(default_factory=list)
 
 
+class AdminAppUserSummary(BaseModel):
+    total: int
+    active: int
+    banned: int
+    today: int
+    web: int
+    miniprogram: int
+    both: int
+
+
 class AdminAppUserUpdateRequest(BaseModel):
     nickname: str | None = Field(default=None, max_length=64)
 

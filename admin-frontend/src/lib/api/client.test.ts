@@ -286,6 +286,20 @@ describe("apiRequest — timeout and abort", () => {
     setTimeout(() => controller.abort(), 10);
     await expect(apiRequest("/test", { signal: controller.signal })).rejects.toThrow(ApiError);
   });
+
+  it("removes external abort listeners after the request settles", async () => {
+    const controller = new AbortController();
+    const addListener = vi.spyOn(controller.signal, "addEventListener");
+    const removeListener = vi.spyOn(controller.signal, "removeEventListener");
+    mockFetch(200, { data: "ok" });
+
+    await apiRequest("/test", { signal: controller.signal });
+
+    expect(addListener).toHaveBeenCalledOnce();
+    expect(removeListener).toHaveBeenCalledOnce();
+    expect(removeListener.mock.calls[0][0]).toBe("abort");
+    expect(removeListener.mock.calls[0][1]).toBe(addListener.mock.calls[0][1]);
+  });
 });
 
 describe("apiRequest — status code errors", () => {

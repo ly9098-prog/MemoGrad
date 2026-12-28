@@ -228,27 +228,41 @@ async function requestWithTimeout(
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   // Combine external AbortSignal with timeout
-  const combinedSignal = signal
+  const combined = signal
     ? combineAbortSignals(signal, controller.signal)
-    : controller.signal;
+    : { signal: controller.signal, dispose: () => undefined };
 
   try {
-    return await fetch(url, { ...init, signal: combinedSignal });
+    return await fetch(url, { ...init, signal: combined.signal });
   } finally {
     clearTimeout(timeoutId);
+    combined.dispose();
   }
 }
 
-function combineAbortSignals(...signals: AbortSignal[]): AbortSignal {
+function combineAbortSignals(...signals: AbortSignal[]) {
   const controller = new AbortController();
+  const listeners: Array<{
+    signal: AbortSignal;
+    listener: () => void;
+  }> = [];
+  const dispose = () => {
+    for (const entry of listeners) {
+      entry.signal.removeEventListener("abort", entry.listener);
+    }
+    listeners.length = 0;
+  };
+
   for (const sig of signals) {
     if (sig.aborted) {
       controller.abort(sig.reason);
-      return controller.signal;
+      return { signal: controller.signal, dispose };
     }
-    sig.addEventListener("abort", () => controller.abort(sig.reason), { once: true });
+    const listener = () => controller.abort(sig.reason);
+    sig.addEventListener("abort", listener, { once: true });
+    listeners.push({ signal: sig, listener });
   }
-  return controller.signal;
+  return { signal: controller.signal, dispose };
 }
 
 function formatValidationDetail(detail: unknown): string | null {

@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { DASHBOARD_PATH } from "@/lib/home-route";
 import { ChevronRight, LogOut, Search } from "lucide-react";
 import { useAuthStore } from "@/lib/auth/auth-store";
-import { hasPermission } from "@/lib/permissions/permissions";
+import { canViewRoute } from "@/lib/route-access";
 import {
   adminNavigation,
   adminRoutes,
@@ -19,20 +19,6 @@ import {
 } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import styles from "./navigation.module.css";
-
-function canViewRoute(
-  route: AdminRoute,
-  permissions: ReturnType<typeof useAuthStore.getState>["permissions"],
-  isSuperAdmin: boolean,
-) {
-  if (route.superAdminOnly && !isSuperAdmin) return false;
-  if (route.anyPermission) {
-    return isSuperAdmin
-      || route.anyPermission.some((permission) => hasPermission(permissions, permission));
-  }
-  return isSuperAdmin
-    || hasPermission(permissions, route.permission);
-}
 
 function filterNavigation(
   items: AdminNavigationItem[],
@@ -117,6 +103,15 @@ export function Sidebar({
   const searchRef = useRef<HTMLInputElement>(null);
   const groupHoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingGroupKey = useRef<string | null>(null);
+
+  useEffect(() => () => {
+    if (groupHoverTimer.current !== null) {
+      clearTimeout(groupHoverTimer.current);
+      groupHoverTimer.current = null;
+    }
+    pendingGroupKey.current = null;
+  }, []);
+
   const isRail = variant === "desktop" && collapsed;
   const query = search.trim().toLocaleLowerCase();
   const searchedNavigation = visibleNavigation.flatMap<AdminNavigationItem>((item) => {

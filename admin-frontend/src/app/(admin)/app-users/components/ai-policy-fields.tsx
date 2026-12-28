@@ -8,7 +8,7 @@ import type { UserAIPolicyValues } from "@/lib/api/types";
 export type UserAIPolicyField = keyof UserAIPolicyValues;
 export type UserAIPolicyMode = "inherit" | "finite" | "unlimited";
 
-export const USER_AI_POLICY_FIELD_MAX: Record<UserAIPolicyField, number> = {
+const USER_AI_POLICY_FIELD_MAX: Record<UserAIPolicyField, number> = {
   regeneration_cooldown_seconds: 86_400,
   regeneration_question_24h_limit: 1_000,
   regeneration_account_24h_limit: 1_000,

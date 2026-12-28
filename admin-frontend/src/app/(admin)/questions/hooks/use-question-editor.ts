@@ -25,7 +25,7 @@ type DrawerState = {
   detailScrollRef: RefObject<HTMLDivElement | null>;
 };
 
-export function useQuestionEditorActions(
+function useQuestionEditorActions(
   question: AdminQuestion | undefined,
   state: EditorState,
   drawer: Pick<DrawerState, "setIsDetailDrawerOpen" | "detailScrollRef">,

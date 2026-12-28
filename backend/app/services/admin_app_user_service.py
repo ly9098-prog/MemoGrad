@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from fastapi import Request
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.admin_security import AdminPrincipal
@@ -102,6 +102,47 @@ async def list_app_users(
         .limit(page_size)
     )
     return list(result.scalars().all()), int(total or 0)
+
+
+async def summarize_app_users(
+    db: AsyncSession,
+    created_from: datetime,
+    created_to: datetime,
+) -> dict[str, int]:
+    today_condition = and_(
+        User.created_at >= normalize_to_naive_utc(created_from),
+        User.created_at <= normalize_to_naive_utc(created_to),
+    )
+
+    def count_if(condition: ColumnElement[bool]):
+        return func.coalesce(func.sum(case((condition, 1), else_=0)), 0)
+
+    has_wechat = _has_identity_condition(("wechat",))
+    has_web = _has_web_access_condition()
+    row = (
+        await db.execute(
+            select(
+                func.count(User.id),
+                count_if(User.is_banned.is_(False)),
+                count_if(User.is_banned.is_(True)),
+                count_if(today_condition),
+                count_if(and_(has_web, _without_wechat_condition())),
+                count_if(and_(has_wechat, ~has_web)),
+                count_if(and_(has_wechat, has_web)),
+            )
+            .select_from(User)
+            .where(User.lifecycle_status != "merged")
+        )
+    ).one()
+    return {
+        "total": int(row[0] or 0),
+        "active": int(row[1] or 0),
+        "banned": int(row[2] or 0),
+        "today": int(row[3] or 0),
+        "web": int(row[4] or 0),
+        "miniprogram": int(row[5] or 0),
+        "both": int(row[6] or 0),
+    }
 
 
 def get_user_type(

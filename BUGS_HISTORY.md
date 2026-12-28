@@ -1,5 +1,24 @@
 # Bug 修复记录
 
+## 2026-12-28 · 管理端学员 API 域、原图安全与请求生命周期
+
+- 原因：学员复用知识图谱组件时仍使用默认 Admin API scope，401 可清除学员会话；导入审核原图未统一解析 URL，且通过 `window.open` 打开快照时缺少 `noopener,noreferrer`；React Query 默认重试会重复发送 401/403/422；AbortSignal 监听器及若干跳转/悬停定时器在请求结束或卸载后未清理；`/app-users` 首屏为目录指标发出 8 次列表查询。
+- 修复：知识图谱显式传递 `user`/`admin` scope，并将 scope 纳入查询键和占位缓存隔离；审核原图统一经 `resolveAssetUrl`，非法地址显示不可用状态，快照改为带 `noopener noreferrer` 的安全链接；查询统一使用仅重试网络、408/429 与 5xx 一次的策略；补齐 abort listener 与登录、侧栏、公式删除、任务刷新定时器清理；新增受 `app-user:read` 保护的 `/app-users/summary` 单次聚合接口，沿用列表的 merged、封禁、有效管理员绑定和双端分类口径。
+- 验证：后端相关 API、服务、身份边界与 OpenAPI 合约 79 项通过，Ruff 与差异格式检查通过；管理端 `npm run check` 通过，253 个测试文件共 2687 项测试、Lint 0 error（73 条既有 warning）、49 个路由生产构建成功。
+
+## 2026-12-28 · 管理端路由权限绕过与改密登录跳转竞态
+
+- 原因：`AdminShell` 只检查 `superAdminOnly`，未复用侧栏的 `permission` / `anyPermission` 判定，低权限管理员可直接输入 URL 进入受保护路由；改密页面先 `clear()` 再主动 `router.replace`，会与外壳的未登录重定向 effect 竞争并覆盖显式登录目标。
+- 修复：提取统一的路由访问判定供侧栏与外壳共用，受保护路由不可见时重定向到首个允许的管理页面；改密成功前先准备一次性的显式登录目标，再由 `AdminShell` 统一消费并跳转，保留强制改密的 `next` 与密码已更新提示。
+- 验证：路由权限、显式登录目标、身份/登录外壳、侧栏导航和管理端布局合约共 5 个测试文件、81 项测试通过；TypeScript 与相关文件 ESLint 通过。完整管理端检查由主任务统一执行。
+
+## 2026-12-28 · 管理端跳转登录页先闪现工作台骨架
+
+- 现象：未登录或登录态失效后进入管理端路由时，先在全局蓝图网格上显示侧栏与内容骨架，再跳转 `/login`。
+- 原因：`AdminShell` 在 `isBootstrapping` 期间无条件渲染工作台骨架；未登录时 `!isAuthenticated` 又直接返回 `null`，都会暴露 `body` 的全局网格背景。服务端首屏无法读取 `sessionStorage` 中的访问令牌，因此空会话访问也会先输出骨架 HTML。
+- 修复：新增认证同款深色过渡层；仅当 `sessionStorage` 存在缓存访问令牌时才保留工作台骨架，否则引导期间和 `!isAuthenticated` 都渲染过渡层。认证布局、登录页大气层和过渡层统一使用 `--auth-atmosphere`，`:has(.authTransition)` 同步覆盖 `html/body` 背景。
+- 验证：生产构建后用 Chromium 逐帧检查未登录 `/dashboard → /login`，无网格、无侧栏骨架、无空白帧，最终登录页正常；带缓存令牌的路径仍显示工作台骨架。管理端布局契约 10 项、身份/登录契约 30 项、管理端 249 个测试文件 2659 项通过，TypeScript、ESLint（0 error）、生产构建和 `git diff --check` 通过。WebKit 与真机视口未在本轮复测。
+
 ## 2026-12-27 · K3s 安全复审修复
 
 - 原因：备份加密在正式 `sealed-*` 目录内直接写半成品，一次失败或中断会阻塞后续加密和发布；主机加固未捕获 SIGTERM/SIGHUP 且回滚漏掉 `backend/.env`；迁移 Job 在加固前从 app Pod 复制模板并以 root 携带管理员凭据；异机同步通过 `Requires=` 额外触发备份且未纳入发布维护列表；失败的网关上传会遗留半成品目录。

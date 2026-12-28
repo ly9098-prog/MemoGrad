@@ -31,7 +31,7 @@ export type SkylineModel = {
 
 export const SKYLINE_PALETTE = ["#e7edf0", "#c5dce7", "#87b4cb", "#4e8eaf", "#246589"] as const;
 
-export function parseSkylineDate(value: string) {
+function parseSkylineDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN;
   const timestamp = Date.parse(`${value}T00:00:00Z`);
   return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Settings, XCircle } from "lucide-react";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { apiRequest } from "@/lib/api/client";
+import { shouldRetryQuery } from "@/lib/api/errors";
 import type { SystemHealthResponse } from "@/lib/api/types";
 
 export function AiModelConfigBanner() {
@@ -16,7 +17,7 @@ export function AiModelConfigBanner() {
     enabled: isAuthenticated && !isBootstrapping,
     refetchInterval: 120_000, // 2 min
     staleTime: 60_000,
-    retry: 1,
+    retry: shouldRetryQuery,
   });
 
   // Not ready yet

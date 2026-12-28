@@ -184,6 +184,7 @@ POST   /v1/auth/refresh
 | 方法 | 路径 | 描述 | 权限 |
 |------|------|------|------|
 | GET | `/app-users` | 列表，支持 `user_type=web\|miniprogram\|both` | app-user:read |
+| GET | `/app-users/summary` | 一次返回总数、正常/封禁、指定 UTC 时间段新增及三类用户数 | app-user:read |
 | GET | `/app-users/{id}` | 详情（含练题数 / 错题数 / 最近活跃） | app-user:read |
 | PATCH | `/app-users/{id}` | 编辑运营备注/状态类字段 | app-user:write |
 | POST | `/app-users/{id}/ban` | 封禁（Body: `{ reason }`） | app-user:ban |
@@ -196,6 +197,8 @@ POST   /v1/auth/refresh
 | DELETE | `/app-users/{id}/ai-policy` | 清空个人覆盖并恢复全局默认；保留递增版本和既有用量 | app-user:read + ai_setting:write + super_admin |
 
 列表与详情返回 `user_type`、`registration_source`、`last_active_client`、`last_active_at` 及身份安全摘要 `identities[{provider,masked_subject,verified,created_at}]`。`user_type` 按身份集合实时计算；`registration_source` 与 `last_active_client` 为 `web`/`miniprogram` 或 `NULL`。类型筛选为互斥分类：双端用户只出现在 `both`，无身份用户只出现在“全部”。
+
+`/app-users/summary` 必须携带 `created_from`、`created_to` UTC 边界；统计与列表采用相同的 `lifecycle_status != "merged"`、封禁状态、身份分类和有效管理员绑定口径。管理端使用这一聚合接口渲染目录计数与今日新增，避免为同一屏指标重复请求列表接口；静态 `/summary` 路由必须先于 `/{id}` 动态路由注册。
 
 普通用户 AI 策略字段为重新生成冷却秒数、单题滚动 24 小时次数、账号滚动 24 小时次数、每日 Token、每月 Token 和普通用户 RPM。全局默认与用户覆盖均使用 `-1` 表示该维度不限；用户覆盖额外允许 `null` 表示继承默认。策略读写使用版本号做条件更新，静态 `/ai-policy` 路由必须先于 `/{id}` 动态路由注册。后台月度导题额度、并发、幂等、队列去重、超时和模型可用性等运行保护不因个人不限关闭。
 

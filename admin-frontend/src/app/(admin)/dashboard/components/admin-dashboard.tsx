@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldAlert } from "lucide-react";
 import { useMemo, useState } from "react";
 import { apiRequest, toQuery } from "@/lib/api/client";
+import { shouldRetryQuery } from "@/lib/api/errors";
 import type {
   AIStatsResponse,
   DashboardDailyPoint,
@@ -68,7 +69,7 @@ export default function AdminDashboard() {
     queryFn: () => apiRequest<ReadyHealthResponse>("/health/ready"),
     enabled: canRequestDashboard,
     staleTime: 30_000,
-    retry: 1,
+    retry: shouldRetryQuery,
   });
   const aiStats = useQuery({
     queryKey: ["dashboard", "ai-stats"],

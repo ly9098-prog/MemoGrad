@@ -7,6 +7,16 @@
   background: linear-gradient(180deg, #ffffffb3, #edf2f74d), #f7f9fc;
 }
 
+:global(html):has(.authTransition),
+:global(body):has(.authTransition) {
+  background: #090f16;
+}
+
+.authTransition {
+  min-height: 100dvh;
+  background: var(--auth-atmosphere, #090f16);
+}
+
 .sidebar {
   --sidebar: #f7f9fc;
   --sidebar-foreground: #34475d;

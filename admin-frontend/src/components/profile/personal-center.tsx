@@ -59,11 +59,11 @@ export function ProfileNameField({ label, name, value, onChange, disabled, hint,
   </label>;
 }
 
-export function ProfileRows({ children }: { children: ReactNode }) {
+function ProfileRows({ children }: { children: ReactNode }) {
   return <dl className={styles.infoRows}>{children}</dl>;
 }
 
-export function ProfileRow({ label, children }: { label: string; children: ReactNode }) {
+function ProfileRow({ label, children }: { label: string; children: ReactNode }) {
   return <div className={styles.infoRow}><dt>{label}</dt><dd>{children}</dd></div>;
 }
 

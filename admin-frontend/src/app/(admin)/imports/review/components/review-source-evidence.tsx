@@ -1,6 +1,28 @@
 import type { ImportQuestionItem } from "@/lib/api/types";
+import { resolveAssetUrl } from "@/lib/asset-url";
 
 type SourceProps = Pick<ImportQuestionItem, "raw_data" | "parsed_content">;
+
+function readImageUrl(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function UnavailableImage({
+  message,
+  bbox,
+}: {
+  message: string;
+  bbox?: unknown;
+}) {
+  return (
+    <div className="rounded-lg border border-dashed border-border bg-muted/50 px-3 py-4 text-center text-xs text-muted-foreground/70">
+      {message}
+      {bbox ? (
+        <p className="mt-1 text-[10px]">定位信息：bbox={JSON.stringify(bbox)}</p>
+      ) : null}
+    </div>
+  );
+}
 
 function RawText({ rawData }: { rawData: SourceProps["raw_data"] }) {
   const rd = rawData as Record<string, unknown>;
@@ -52,9 +74,10 @@ function RawSource({ rawData }: { rawData: SourceProps["raw_data"] }) {
 
 function SourceSnapshot({ content }: { content: SourceProps["parsed_content"] }) {
   const pc = content as Record<string, unknown> | undefined;
-  const snapUrl = pc?.source_snapshot_url as string | undefined;
+  const rawSnapUrl = readImageUrl(pc?.source_snapshot_url);
+  const snapUrl = resolveAssetUrl(rawSnapUrl);
   const isFullPage = pc?.source_snapshot_full_page === true;
-  if (!snapUrl) return null;
+  if (!rawSnapUrl) return null;
   return (
     <section className="animate-fade-up section-scroll section-scroll-purple rounded-2xl border border-border/80 bg-card/90 p-5 shadow-sm transition-all hover:shadow-md">
       <details className="group">
@@ -74,13 +97,23 @@ function SourceSnapshot({ content }: { content: SourceProps["parsed_content"] })
               仅供审核使用，不会作为普通题图发布。
             </div>
           ) : null}
-          <img
-            src={snapUrl}
-            alt="原题快照"
-            className="max-w-full rounded-lg border border-border cursor-zoom-in"
-            style={{ maxHeight: "400px" }}
-            onClick={() => window.open(snapUrl, "_blank")}
-          />
+          {snapUrl ? (
+            <a
+              href={snapUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block cursor-zoom-in"
+            >
+              <img
+                src={snapUrl}
+                alt="原题快照"
+                className="max-w-full rounded-lg border border-border"
+                style={{ maxHeight: "400px" }}
+              />
+            </a>
+          ) : (
+            <UnavailableImage message="快照地址无效或不可用" />
+          )}
         </div>
       </details>
     </section>
@@ -88,19 +121,23 @@ function SourceSnapshot({ content }: { content: SourceProps["parsed_content"] })
 }
 
 function RegionImage({ region }: { region: Record<string, unknown> | undefined }) {
+  if (!region) return <UnavailableImage message="无原图对照" />;
+  const rawImageUrl = readImageUrl(region.image_url);
+  const rawPageImageUrl = readImageUrl(region.page_image_url);
+  const imageUrl = resolveAssetUrl(rawImageUrl);
+  const pageImageUrl = resolveAssetUrl(rawPageImageUrl);
+  const resolvedUrl = imageUrl || pageImageUrl;
+  const alt = imageUrl ? "题目区域截图" : "原页截图";
+  if (!resolvedUrl) {
+    return (
+      <UnavailableImage
+        message={rawImageUrl || rawPageImageUrl ? "原图地址无效或不可用" : "无原图对照"}
+        bbox={region.bbox}
+      />
+    );
+  }
   return (
-    region?.image_url ? (
-      <img src={String(region.image_url)} alt="题目区域截图" className="max-w-full rounded-lg border border-border" style={{ maxHeight: "400px" }} />
-    ) : region?.page_image_url ? (
-      <img src={String(region.page_image_url)} alt="原页截图" className="max-w-full rounded-lg border border-border" style={{ maxHeight: "400px" }} />
-    ) : (
-      <div className="rounded-lg border border-dashed border-border bg-muted/50 px-3 py-4 text-center text-xs text-muted-foreground/70">
-        无原图对照
-        {region?.bbox ? (
-          <p className="mt-1 text-[10px]">定位信息：bbox={JSON.stringify(region.bbox)}</p>
-        ) : null}
-      </div>
-    )
+    <img src={resolvedUrl} alt={alt} className="max-w-full rounded-lg border border-border" style={{ maxHeight: "400px" }} />
   );
 }
 

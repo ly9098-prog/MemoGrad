@@ -69,7 +69,7 @@ export function practiceOptions(question: PracticeQuestion): NormalizedQuestionO
   return normalized;
 }
 
-export function choiceKeys(answer: string) {
+function choiceKeys(answer: string) {
   return new Set(
     answer
       .split(",")

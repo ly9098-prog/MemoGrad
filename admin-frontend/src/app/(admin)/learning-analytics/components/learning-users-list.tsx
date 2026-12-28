@@ -164,7 +164,7 @@ function DesktopUserRow({ user }: { user: LearningUser }) {
   );
 }
 
-export function LearningUsersSkeleton() {
+function LearningUsersSkeleton() {
   return (
     <div role="status" aria-label="正在加载学情用户" className={styles.loadingRows}>
       <span className="sr-only">正在加载学情用户</span>
@@ -186,7 +186,7 @@ export function LearningUsersSkeleton() {
   );
 }
 
-export function LearningUsersError({
+function LearningUsersError({
   message,
   onRetry,
 }: {
@@ -205,7 +205,7 @@ export function LearningUsersError({
   );
 }
 
-export function LearningUsersEmpty({
+function LearningUsersEmpty({
   hasFilters,
   onReset,
 }: {

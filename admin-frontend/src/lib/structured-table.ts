@@ -252,7 +252,7 @@ export function buildTableLayout(rows: StructuredTableRow[]): TableLayout {
   return { columnCount, rowCount: rows.length, anchors, issues: Array.from(new Set(issues)) };
 }
 
-export function tableToMatrix(rows: StructuredTableRow[]): string[][] {
+function tableToMatrix(rows: StructuredTableRow[]): string[][] {
   const layout = buildTableLayout(rows);
   const matrix = Array.from({ length: layout.rowCount }, () => Array.from({ length: layout.columnCount }, () => ""));
   layout.anchors.forEach(({ row, column, cell }) => {

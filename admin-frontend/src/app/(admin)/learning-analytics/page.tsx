@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { apiRequest, toQuery } from "@/lib/api/client";
+import { shouldRetryQuery } from "@/lib/api/errors";
 import type {
   LearningSubjectOption,
   LearningUser,
@@ -104,7 +105,7 @@ export default function LearningAnalyticsPage() {
     queryFn: () => apiRequest<LearningSubjectOption[]>("/learning-analytics/subjects"),
     enabled: canReadLearning,
     staleTime: 5 * 60_000,
-    retry: 1,
+    retry: shouldRetryQuery,
   });
   const users = useQuery({
     queryKey: ["learning-analytics", "users", params],
@@ -114,7 +115,7 @@ export default function LearningAnalyticsPage() {
       ),
     placeholderData: keepPreviousData,
     staleTime: 15_000,
-    retry: 1,
+    retry: shouldRetryQuery,
     enabled: canReadLearning,
   });
 

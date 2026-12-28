@@ -38,7 +38,7 @@ import type { MutableRefObject } from "react";
 import type { ForceGraphMethods, NodeObject } from "react-force-graph-2d";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { apiRequest, toQuery } from "@/lib/api/client";
+import { apiRequest, toQuery, type ApiScope } from "@/lib/api/client";
 import type {
   KnowledgeGraphEdge,
   KnowledgeGraphNode,
@@ -342,9 +342,11 @@ function RangeControl({
 export default function KnowledgeGraphWorkspace({
   readOnly = false,
   apiBasePath = "/knowledge",
+  apiScope = "admin",
 }: {
   readOnly?: boolean;
   apiBasePath?: string;
+  apiScope?: ApiScope;
 } = {}) {
   const [subjectId, setSubjectId] = useState("");
   const [relationType, setRelationType] = useState("");
@@ -388,8 +390,9 @@ export default function KnowledgeGraphWorkspace({
   const hasFittedRef = useRef(false);
 
   const subjects = useQuery({
-    queryKey: ["knowledge-graph", "subjects", apiBasePath],
-    queryFn: () => apiRequest<KnowledgeGraphSubject[]>(`${apiBasePath}/subjects`),
+    queryKey: ["knowledge-graph", "subjects", apiScope, apiBasePath],
+    queryFn: () =>
+      apiRequest<KnowledgeGraphSubject[]>(`${apiBasePath}/subjects`, { scope: apiScope }),
   });
 
   useEffect(() => {
@@ -410,9 +413,12 @@ export default function KnowledgeGraphWorkspace({
   }, [searchDraft, searchTerm]);
 
   const graph = useQuery({
-    queryKey: ["knowledge-graph", subjectId, relationType, depth, searchTerm, centerId],
+    queryKey: ["knowledge-graph", subjectId, relationType, depth, searchTerm, centerId, apiScope],
     enabled: Boolean(subjectId),
-    placeholderData: (previousData) => previousData,
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[previousQuery.queryKey.length - 1] === apiScope
+        ? previousData
+        : undefined,
     queryFn: () =>
       apiRequest<KnowledgeGraphResponse>(
         `${apiBasePath}/graph${toQuery({
@@ -423,6 +429,7 @@ export default function KnowledgeGraphWorkspace({
           depth: Number(depth),
           max_nodes: centerId != null || searchTerm ? 56 : 120,
         })}`,
+        { scope: apiScope },
       ),
   });
 

@@ -12,11 +12,16 @@ const h = vi.hoisted(() => ({
   auth: { user: { username: "test-admin" }, role: { name: "super_admin" }, permissions: [] as string[] } as AuthState,
   logout: vi.fn(),
   replace: vi.fn(),
+  cleanups: [] as Array<() => void>,
 }));
 
 vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
   useMemo: (compute: () => unknown) => compute(),
+  useEffect: (effect: () => unknown) => {
+    const cleanup = effect();
+    if (typeof cleanup === "function") h.cleanups.push(cleanup as () => void);
+  },
   useState: (initial: unknown) => {
     const index = h.stateIndex++;
     if (!(index in h.states)) h.states[index] = initial;
@@ -125,6 +130,7 @@ beforeEach(() => {
   h.auth = { user: { username: "test-admin" }, role: { name: "super_admin" }, permissions: [] };
   h.logout.mockReset().mockResolvedValue(undefined);
   h.replace.mockReset();
+  h.cleanups = [];
 });
 
 afterEach(() => {
@@ -132,6 +138,16 @@ afterEach(() => {
 });
 
 describe("sidebar reference layout behavior", () => {
+  it("cancels pending hover disclosure work when the sidebar unmounts", () => {
+    const tree = renderSidebar();
+    (groupContainer(tree, "question-management").props.onPointerEnter as () => void)();
+    expect(vi.getTimerCount()).toBe(1);
+
+    h.cleanups.forEach((cleanup) => cleanup());
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it.each([
     { variant: "desktop" as const, collapsed: false },
     { variant: "desktop" as const, collapsed: true },

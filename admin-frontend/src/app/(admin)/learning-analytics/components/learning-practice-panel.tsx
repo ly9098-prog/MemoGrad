@@ -131,7 +131,7 @@ export function LearningPracticeGroups({
   );
 }
 
-export function LearningPracticeRecords({
+function LearningPracticeRecords({
   data,
   loading,
   onOpenDetail,

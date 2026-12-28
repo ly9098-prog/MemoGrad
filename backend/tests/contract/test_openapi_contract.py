@@ -22,6 +22,7 @@ CRITICAL_OPERATIONS = {
     ("/api/admin/v1/tasks/diagnostics", "get"): "TaskDiagnosticsResponse",
     ("/api/admin/v1/tasks/trace/{trace_id}", "get"): "TaskTraceResponse",
     ("/api/admin/v1/app-users", "get"): "PaginatedResponse_AdminAppUserListItem_",
+    ("/api/admin/v1/app-users/summary", "get"): "AdminAppUserSummary",
     ("/api/admin/v1/app-users/{user_id}", "get"): "AdminAppUserDetail",
     ("/api/admin/v1/notifications", "get"): "PaginatedResponse_AdminNotification_",
     ("/api/admin/v1/notifications", "post"): "AdminNotification",

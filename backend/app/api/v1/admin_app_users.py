@@ -15,6 +15,7 @@ from app.schemas.admin_app_users import (
     AdminAppUserDetail,
     AdminAppUserIdentitySummary,
     AdminAppUserListItem,
+    AdminAppUserSummary,
     AdminAppUserUpdateRequest,
 )
 from app.schemas.common import PaginatedResponse, paginated_response
@@ -38,6 +39,7 @@ from app.services.admin_app_user_service import (
     load_user_identities,
     load_user_identities_by_user,
     mask_identity_subject,
+    summarize_app_users,
     unban_app_user,
     unbind_app_user_admin,
     update_app_user,
@@ -111,6 +113,16 @@ async def list_users(
             )
         )
     return paginated_response(items, total, page, page_size)
+
+
+@router.get("/summary", response_model=AdminAppUserSummary)
+async def get_users_summary(
+    created_from: datetime = Query(...),
+    created_to: datetime = Query(...),
+    _=Depends(require_permissions("app-user:read")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await summarize_app_users(db, created_from, created_to)
 
 
 @router.get("/ai-policy", response_model=AdminUserAIPolicyDefaultResponse)

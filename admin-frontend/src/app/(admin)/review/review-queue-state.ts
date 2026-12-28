@@ -27,7 +27,7 @@ export type ReviewConfirmAction =
   | "batch-reject";
 
 export const REVIEW_REASON_MAX_LENGTH = 256;
-export const REVIEW_SELECTION_LIMIT = 50;
+const REVIEW_SELECTION_LIMIT = 50;
 
 export const REVIEW_PAGE_SIZE_OPTIONS = [
   { label: "20 条/页", value: "20" },

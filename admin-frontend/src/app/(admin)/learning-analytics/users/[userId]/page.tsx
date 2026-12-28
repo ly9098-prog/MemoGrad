@@ -10,6 +10,7 @@ import { CustomSelect } from "@/components/ui/custom-select";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { MessageToast } from "@/components/ui/message-toast";
 import { apiRequest, toQuery } from "@/lib/api/client";
+import { shouldRetryQuery } from "@/lib/api/errors";
 import type {
   LearningOverview,
   LearningPracticeGroup,
@@ -157,7 +158,7 @@ export default function LearningUserPage() {
       apiRequest<LearningSubjectOption[]>("/learning-analytics/subjects"),
     enabled: canReadLearning,
     staleTime: 5 * 60_000,
-    retry: 1,
+    retry: shouldRetryQuery,
   });
 
   const overview = useQuery({
@@ -167,7 +168,7 @@ export default function LearningUserPage() {
         `/learning-analytics/users/${userId}/overview${toQuery(scopedRangeQuery)}`,
       ),
     enabled: validUserId && canReadLearning,
-    retry: 1,
+    retry: shouldRetryQuery,
   });
 
   const practiceGroupParams = learningPracticeGroupsQuery({
@@ -191,7 +192,7 @@ export default function LearningUserPage() {
       ),
     enabled: validUserId && canReadDetail && activeTab === "practice",
     placeholderData: keepPreviousData,
-    retry: 1,
+    retry: shouldRetryQuery,
   });
   const groupRecords = useQuery({
     queryKey: [
@@ -211,7 +212,7 @@ export default function LearningUserPage() {
       canReadDetail &&
       activeTab === "practice" &&
       expandedGroupKey !== null,
-    retry: 1,
+    retry: shouldRetryQuery,
   });
 
   const wrongParams = learningWrongQuery({
@@ -230,7 +231,7 @@ export default function LearningUserPage() {
       ),
     enabled: validUserId && canReadDetail && activeTab === "wrong",
     placeholderData: keepPreviousData,
-    retry: 1,
+    retry: shouldRetryQuery,
   });
 
   const reviews = useQuery({
@@ -238,7 +239,7 @@ export default function LearningUserPage() {
     queryFn: () =>
       apiRequest<LearningReviews>(`/learning-analytics/users/${userId}/reviews`),
     enabled: validUserId && canReadDetail && activeTab === "reviews",
-    retry: 1,
+    retry: shouldRetryQuery,
   });
   const practiceDetail = useQuery({
     queryKey: ["learning-analytics", "practice-detail", userId, practiceDetailId],
@@ -247,7 +248,7 @@ export default function LearningUserPage() {
         `/learning-analytics/users/${userId}/practice-records/${practiceDetailId}`,
       ),
     enabled: validUserId && canReadDetail && practiceDetailId !== null,
-    retry: 1,
+    retry: shouldRetryQuery,
   });
 
   const activeQuery =

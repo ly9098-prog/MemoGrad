@@ -201,6 +201,37 @@ def test_list_app_users(monkeypatch):
     assert resp.json()["items"][0]["openid"] == "openid-1"
 
 
+def test_get_app_users_summary(monkeypatch):
+    summary = {
+        "total": 12,
+        "active": 10,
+        "banned": 2,
+        "today": 3,
+        "web": 5,
+        "miniprogram": 4,
+        "both": 3,
+    }
+    summarize = AsyncMock(return_value=summary)
+    monkeypatch.setattr(admin_security, "_get_permission_names", AsyncMock(return_value={"app-user:read"}))
+    monkeypatch.setattr(admin_app_users, "summarize_app_users", summarize)
+    app.dependency_overrides[get_current_admin] = _allow_read
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        response = client.get(
+            "/api/admin/v1/app-users/summary",
+            params={
+                "created_from": "2026-05-28T16:00:00Z",
+                "created_to": "2026-05-29T15:59:59Z",
+            },
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    assert response.json() == summary
+    summarize.assert_awaited_once()
+
+
 def test_get_app_user_detail(monkeypatch):
     detail = _app_user().__dict__ | {"practice_count": 3, "wrong_count": 1, "recent_active_at": None}
     monkeypatch.setattr(admin_security, "_get_permission_names", AsyncMock(return_value={"app-user:read"}))

@@ -22,10 +22,7 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse 110% 82% at 50% -22%, #1f5773 0%, #102d40 48%, transparent 79%),
-    radial-gradient(ellipse 55% 45% at 82% 74%, rgb(28 96 130 / 24%), transparent 76%),
-    linear-gradient(180deg, #0e202c 0%, #08131c 56%, #090f16 100%);
+  background: var(--auth-atmosphere);
 }
 
 .upperGlow, .lowerGlow {

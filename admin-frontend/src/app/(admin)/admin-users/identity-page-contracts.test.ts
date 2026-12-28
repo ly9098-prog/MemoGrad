@@ -8,6 +8,10 @@ import LoginPage from "../../(auth)/login/page";
 import Home from "../../page";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { AuditLogDrawer } from "@/components/audit-logs/audit-log-drawer";
+import {
+  clearPendingAdminLoginRedirect,
+  prepareAdminLoginRedirect,
+} from "@/lib/auth/admin-login-redirect";
 
 type Query = { queryKey: unknown[]; queryFn: () => Promise<unknown>; enabled?: boolean };
 type Mutation = {
@@ -31,6 +35,7 @@ vi.mock("react", async (original) => ({
   useMemo: (compute: () => unknown) => compute(),
   useCallback: (callback: unknown) => callback,
   useRef: (current: unknown) => ({ current }),
+  useSyncExternalStore: () => false,
   useLayoutEffect: () => undefined,
   useEffect: (effect: () => unknown) => { h.effects.push(effect); },
   useState: (initial: unknown) => {
@@ -64,7 +69,11 @@ vi.mock("@/lib/auth/auth-store", () => ({
     select({ ...h.auth, login: h.login }),
 }));
 vi.mock("@/lib/auth/use-auth-bootstrap", () => ({ useAuthBootstrap: () => undefined }));
-vi.mock("@/lib/api/client", () => ({ apiRequest: h.request, toQuery: h.toQuery }));
+vi.mock("@/lib/api/client", () => ({
+  apiRequest: h.request,
+  toQuery: h.toQuery,
+  readStoredApiAccessToken: () => null,
+}));
 
 function findElement(node: unknown, type: string): Element | undefined {
   if (Array.isArray(node)) {
@@ -94,6 +103,7 @@ function runEffects() {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  clearPendingAdminLoginRedirect();
   h.states = []; h.stateIndex = 0; h.setters = []; h.effects = [];
   h.queries = []; h.mutations = []; h.data = {};
   h.auth = { role: { name: "super_admin" }, permissions: [], isBootstrapping: false, isAuthenticated: false, accessMode: "admin" };
@@ -164,9 +174,16 @@ describe("login and shell ownership", () => {
   });
 
   it("preserves the protected pathname for the login return route", () => {
-    expect(AdminShell({ children: null })).toBeNull();
+    expect(isValidElement(AdminShell({ children: null }))).toBe(true);
     runEffects();
     expect(h.replace).toHaveBeenCalledWith("/login?next=%2Froles");
+  });
+
+  it("uses an explicit login target instead of overwriting it with the current pathname", () => {
+    prepareAdminLoginRedirect("/login?password_changed=1");
+    expect(isValidElement(AdminShell({ children: null }))).toBe(true);
+    runEffects();
+    expect(h.replace).toHaveBeenCalledExactlyOnceWith("/login?password_changed=1");
   });
 
   it.each([
@@ -178,7 +195,7 @@ describe("login and shell ownership", () => {
   ])("selects the identity login for %s%s", (origin, pathname, loginPath) => {
     vi.stubGlobal("window", { location: { origin } });
     h.path = pathname;
-    expect(AdminShell({ children: null })).toBeNull();
+    expect(isValidElement(AdminShell({ children: null }))).toBe(true);
     runEffects();
     expect(h.replace).toHaveBeenCalledExactlyOnceWith(`${loginPath}?next=${encodeURIComponent(pathname)}`);
   });
@@ -190,6 +207,21 @@ describe("login and shell ownership", () => {
     expect(AdminShell({ children: null })).toBeNull();
     runEffects();
     expect(h.replace).toHaveBeenCalledExactlyOnceWith("/dashboard");
+  });
+
+  it("redirects an administrator who entered an unauthorized route", () => {
+    h.auth = {
+      role: { name: "editor" },
+      permissions: ["question:read"],
+      isBootstrapping: false,
+      isAuthenticated: true,
+      accessMode: "admin",
+    };
+    h.path = "/system/tasks";
+
+    expect(AdminShell({ children: null })).toBeNull();
+    runEffects();
+    expect(h.replace).toHaveBeenCalledExactlyOnceWith("/profile");
   });
 
   it.each(["/formulas/new", "/formulas/new/preview", "/formulas/42"])(
@@ -294,6 +326,21 @@ describe("Admin user request ownership", () => {
 });
 
 describe("App user batch boundaries", () => {
+  it("loads every directory metric through one aggregate summary query", async () => {
+    AppUsersPage();
+    expect(h.queries.map((query) => query.queryKey[0])).toEqual([
+      "app-users", "app-users-summary", "app-user-detail",
+    ]);
+
+    await h.queries[1].queryFn();
+
+    expect(h.toQuery).toHaveBeenCalledWith({
+      created_from: expect.any(String),
+      created_to: expect.any(String),
+    });
+    expect(h.request).toHaveBeenCalledWith("/app-users/summary?fixture");
+  });
+
   function setup() {
     h.states[10] = " review ";
     AppUsersPage();

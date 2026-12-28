@@ -6,10 +6,12 @@ import { useAuthStore } from "@/lib/auth/auth-store";
 
 export default function KnowledgeGraphPage() {
   const accessMode = useAuthStore((state) => state.accessMode);
+  const isLearner = accessMode === "user";
   return (
     <KnowledgeGraphWorkspace
-      readOnly={accessMode === "user"}
+      readOnly={isLearner}
       apiBasePath="/knowledge"
+      apiScope={isLearner ? "user" : "admin"}
     />
   );
 }

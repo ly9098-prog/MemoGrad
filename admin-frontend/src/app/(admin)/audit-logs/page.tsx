@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, ClipboardList, RefreshCw, ServerCog, ShieldAlert, ShieldCheck, XCircle } from "lucide-react";
 import { apiRequest, toQuery } from "@/lib/api/client";
+import { shouldRetryQuery } from "@/lib/api/errors";
 import {
   ManagementPage,
   ManagementPageHeader,
@@ -134,7 +135,7 @@ export default function AuditLogsPage() {
     queryKey: ["audit-logs", "list", queryParams],
     queryFn: () => apiRequest<PaginatedResponse<AuditLogListItem>>(`/audit-logs${toQuery(queryParams)}`),
     enabled: canViewAudit && effectiveTab !== "user-security",
-    retry: 1,
+    retry: shouldRetryQuery,
     staleTime: 10_000,
     refetchOnMount: "always",
     placeholderData: keepPreviousData,
@@ -146,7 +147,7 @@ export default function AuditLogsPage() {
       `/user-security-events${toQuery(securityParams)}`,
     ),
     enabled: canViewSecurity && effectiveTab === "user-security",
-    retry: 1,
+    retry: shouldRetryQuery,
     staleTime: 10_000,
     refetchOnMount: "always",
     placeholderData: keepPreviousData,

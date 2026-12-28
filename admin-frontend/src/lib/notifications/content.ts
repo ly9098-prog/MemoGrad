@@ -24,7 +24,7 @@ export const NOTIFICATION_IMAGE_MIME_TYPES = new Set([
 const MARK_ORDER: NotificationMark[] = ["bold", "italic", "underline", "strike"];
 const MAX_SPAN_LENGTH = 5000;
 
-export function canonicalNotificationMarks(marks: readonly string[] | undefined): NotificationMark[] {
+function canonicalNotificationMarks(marks: readonly string[] | undefined): NotificationMark[] {
   const present = new Set(marks ?? []);
   return MARK_ORDER.filter((mark) => present.has(mark));
 }
@@ -33,7 +33,7 @@ function sameMarks(left: readonly NotificationMark[], right: readonly Notificati
   return left.length === right.length && left.every((mark, index) => mark === right[index]);
 }
 
-export function normalizeNotificationSpans(spans: readonly NotificationSpan[]): NotificationSpan[] {
+function normalizeNotificationSpans(spans: readonly NotificationSpan[]): NotificationSpan[] {
   const normalized: NotificationSpan[] = [];
   for (const span of spans) {
     const text = String(span.text ?? "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");

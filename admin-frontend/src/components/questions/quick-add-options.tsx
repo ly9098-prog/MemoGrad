@@ -21,7 +21,7 @@ function nextFreeLetter(used: Set<string>): string | null {
 }
 
 /** Parse pasted option lines, mirroring the backend auto letter-assignment. */
-export function parseQuickOptions(
+function parseQuickOptions(
   text: string,
   existingKeys: string[],
 ): ParsedQuickOption[] {

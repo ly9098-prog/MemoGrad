@@ -5,5 +5,5 @@
 
 .shell {
   min-height: 100dvh;
-  background: #090f16;
+  background: var(--auth-atmosphere, #090f16);
 }

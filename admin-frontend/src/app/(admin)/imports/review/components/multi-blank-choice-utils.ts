@@ -84,7 +84,7 @@ export function normalizeBlankOptionGroups(value: unknown): BlankOptionGroup[] {
  * sorted, comma-joined ("c,a" → "A,C", "AC" → "A,C"). Returns "" when no
  * valid letter is present.
  */
-export function normalizeSlotValue(raw: string): string {
+function normalizeSlotValue(raw: string): string {
   const letters = raw.toUpperCase().match(/[A-H]/g) ?? [];
   return [...new Set(letters)].sort().join(",");
 }

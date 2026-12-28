@@ -9,7 +9,7 @@ import {
   type MistakesExportLayout,
 } from "./mistakes-export-options";
 
-export const MISTAKES_EXPORT_MAX_SELECTED = 100;
+const MISTAKES_EXPORT_MAX_SELECTED = 100;
 
 export type MistakesExportRangeType = "all" | "filtered" | "selected";
 export type MistakesExportFileFormat = "pdf" | "docx";
@@ -85,7 +85,7 @@ export function buildDefaultExportTitle(): string {
   return "错题巩固练习";
 }
 
-export function resolveExportSubjectCode(
+function resolveExportSubjectCode(
   subjectId: number | undefined,
   subjects: readonly SubjectSource[] = [],
 ): string | number | undefined {

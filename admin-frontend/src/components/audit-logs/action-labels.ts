@@ -139,7 +139,7 @@ export const TONE_MAP: Record<string, "danger" | "warning" | "primary" | "neutra
   low: "neutral",
 };
 
-export const CHANGED_FIELD_LABELS: Record<string, string> = {
+const CHANGED_FIELD_LABELS: Record<string, string> = {
   content: "题干",
   options: "选项",
   answer: "答案",

@@ -39,7 +39,7 @@ export function statusToQuery(status: StatusFilter): boolean | undefined {
   return undefined;
 }
 
-export const ADMIN_ROLE_NAMES = new Set(["super_admin", "admin", "user"]);
+const ADMIN_ROLE_NAMES = new Set(["super_admin", "admin", "user"]);
 
 export type PasswordChecks = {
   length: boolean;

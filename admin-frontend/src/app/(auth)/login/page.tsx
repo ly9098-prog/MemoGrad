@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import {
   type FormEvent,
   useCallback,
+  useEffect,
+  useRef,
   useState,
 } from "react";
 import {
@@ -50,6 +52,7 @@ function LoginForm() {
   const [emailBusy, setEmailBusy] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [toast, setToast] = useState<AuthToastState | null>(null);
+  const loginRedirectTimer = useRef<number | null>(null);
   const showToast = useCallback(
     (message: string, tone: AuthToastTone = "info") => {
       setToast({ id: Date.now(), message, tone });
@@ -59,6 +62,13 @@ function LoginForm() {
   const closeToast = useCallback(() => setToast(null), []);
   const disabled = loading || emailBusy || finishing;
 
+  useEffect(() => () => {
+    if (loginRedirectTimer.current !== null) {
+      window.clearTimeout(loginRedirectTimer.current);
+      loginRedirectTimer.current = null;
+    }
+  }, []);
+
   function selectMode(nextMode: LoginMode) {
     if (disabled) return;
     setMode(nextMode);
@@ -67,7 +77,11 @@ function LoginForm() {
   function finishLogin(destination: string) {
     setFinishing(true);
     showToast("登录成功，正在进入管理工作台", "success");
-    window.setTimeout(() => {
+    if (loginRedirectTimer.current !== null) {
+      window.clearTimeout(loginRedirectTimer.current);
+    }
+    loginRedirectTimer.current = window.setTimeout(() => {
+      loginRedirectTimer.current = null;
       router.replace(destination);
     }, 900);
   }

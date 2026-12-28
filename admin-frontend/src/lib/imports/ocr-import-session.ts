@@ -47,7 +47,7 @@ export function isSuccessfulPipeline(status: string) {
   return SUCCESS_STATUSES.has(status);
 }
 
-export function isTerminalPipeline(status: string) {
+function isTerminalPipeline(status: string) {
   return isSuccessfulPipeline(status) || STOPPED_STATUSES.has(status);
 }
 

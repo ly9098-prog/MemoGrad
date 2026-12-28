@@ -5,6 +5,11 @@ import { ManagementPage } from "../admin/management-ui";
 const stylesheet = readFileSync(new URL("./navigation.module.css", import.meta.url), "utf8");
 const shell = readFileSync(new URL("./admin-shell.tsx", import.meta.url), "utf8");
 const dashboard = readFileSync(new URL("../../app/(admin)/dashboard/components/admin-dashboard.tsx", import.meta.url), "utf8");
+const securitySettings = readFileSync(new URL("../profile/security-settings.tsx", import.meta.url), "utf8");
+const forcedPasswordChange = readFileSync(
+  new URL("../../app/(admin)/change-password/page.tsx", import.meta.url),
+  "utf8",
+);
 const workspace = stylesheet.match(/\.workspace\s*\{([^}]+)\}/)?.[1] ?? "";
 
 describe("admin workspace layout contract", () => {
@@ -37,6 +42,24 @@ describe("admin workspace layout contract", () => {
   it("keeps reduced motion support and the focused editor padding exception", () => {
     expect(stylesheet).toContain("@media (prefers-reduced-motion: reduce)");
     expect(shell).toMatch(/isFocusedFormulaEditor\s*\? \"p-0\"/);
+  });
+
+  it("shows the auth backdrop instead of the workspace skeleton for signed-out visits", () => {
+    expect(shell).toContain("function AdminAuthTransition");
+    expect(shell).toContain("if (!hasStoredSession) return <AdminAuthTransition />");
+    expect(shell).toContain("if (!isAuthenticated) return <AdminAuthTransition />");
+    expect(stylesheet).toMatch(/\.authTransition\s*\{[^}]*background:\s*var\(--auth-atmosphere/);
+  });
+
+  it("prepares the explicit login target before clearing sessions after password changes", () => {
+    for (const source of [securitySettings, forcedPasswordChange]) {
+      const prepareAt = source.indexOf("prepareAdminLoginRedirect(");
+      const clearAt = source.indexOf("useAuthStore.getState().clear()");
+      expect(prepareAt).toBeGreaterThan(-1);
+      expect(clearAt).toBeGreaterThan(prepareAt);
+    }
+    expect(securitySettings).not.toContain("router.replace(");
+    expect(forcedPasswordChange).not.toContain("router.replace(`/login?next=");
   });
 
   it("renders the route-aware return link only when an in-app source route exists", () => {

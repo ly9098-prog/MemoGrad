@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock
 
 import pytest
@@ -280,3 +280,79 @@ async def test_active_admin_mapping_is_dual_client_in_filters_and_detail(managed
     await db.commit()
     detail = await admin_app_user_service.get_app_user_detail(db, users[0].id)
     assert detail["user_type"] == "miniprogram" and detail["admin_web_bound"] is False
+
+
+@pytest.mark.asyncio
+async def test_app_user_summary_matches_list_filters(managed_db):
+    from app.models.admin import Role
+    from app.models.user_auth import UserAuthIdentity
+
+    db, _ = managed_db
+    role = Role(name="editor", display_name="编辑")
+    db.add(role)
+    await db.flush()
+    admin = AdminUser(
+        username="summary-admin",
+        password_hash="hash",
+        role_id=role.id,
+        is_active=True,
+    )
+    today = datetime(2026, 5, 29, 12, tzinfo=timezone.utc)
+    yesterday = datetime(2026, 5, 28, 12, tzinfo=timezone.utc)
+    both = User(nickname="双端", created_at=today, is_banned=False)
+    web = User(nickname="Web", created_at=today, is_banned=False)
+    mini = User(nickname="小程序", created_at=today, is_banned=True)
+    unknown = User(nickname="未归类", created_at=yesterday, is_banned=False)
+    merged = User(
+        nickname="已合并",
+        created_at=today,
+        lifecycle_status="merged",
+    )
+    db.add_all([admin, both, web, mini, unknown, merged])
+    await db.flush()
+    db.add_all(
+        [
+            UserAuthIdentity(
+                user_id=both.id,
+                provider="wechat",
+                namespace="test",
+                subject="both-wechat",
+            ),
+            AppUserAdminBinding(user_id=both.id, admin_user_id=admin.id),
+            UserAuthIdentity(
+                user_id=web.id,
+                provider="email",
+                namespace="test",
+                subject="web@example.com",
+            ),
+            UserAuthIdentity(
+                user_id=mini.id,
+                provider="wechat",
+                namespace="test",
+                subject="mini-wechat",
+            ),
+            UserAuthIdentity(
+                user_id=merged.id,
+                provider="email",
+                namespace="test",
+                subject="merged@example.com",
+            ),
+        ]
+    )
+    await db.commit()
+
+    summary = await admin_app_user_service.summarize_app_users(
+        db,
+        datetime(2026, 5, 29, tzinfo=timezone.utc),
+        datetime(2026, 5, 29, 23, 59, 59, tzinfo=timezone.utc),
+    )
+
+    assert summary == {
+        "total": 4,
+        "active": 3,
+        "banned": 1,
+        "today": 3,
+        "web": 1,
+        "miniprogram": 1,
+        "both": 1,
+    }

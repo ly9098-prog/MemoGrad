@@ -9,7 +9,9 @@ import { ManagementPanel } from "@/components/admin/management-ui";
 
 type Query = {
   queryKey: unknown[]; queryFn: () => Promise<unknown>;
-  enabled?: boolean; staleTime?: number; retry?: boolean | number;
+  enabled?: boolean;
+  staleTime?: number;
+  retry?: boolean | number | ((failureCount: number, error: unknown) => boolean);
 };
 type Element = ReactElement<Record<string, unknown>>;
 const h = vi.hoisted(() => ({
@@ -117,7 +119,9 @@ describe("dashboard page request ownership", () => {
     expect(h.queries.map((query) => query.staleTime)).toEqual([
       30_000, 300_000, 60_000, 30_000, 60_000, 30_000, 300_000, 60_000,
     ]);
-    expect(h.queries.slice(3).map((query) => query.retry)).toEqual([1, false, false, false, false]);
+    expect(h.queries.slice(3).map((query) => query.retry)).toEqual([
+      expect.any(Function), false, false, false, false,
+    ]);
   });
 
   it("reads the moved AI overview only with the existing settings access and skips duplicate AI statistics", async () => {

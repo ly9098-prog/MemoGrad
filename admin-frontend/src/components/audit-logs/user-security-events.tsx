@@ -8,6 +8,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { StatusBadge } from "@/components/status-badge";
 import { DirectoryPagination } from "@/components/admin/directory-controls";
 import { apiRequest } from "@/lib/api/client";
+import { shouldRetryQuery } from "@/lib/api/errors";
 import { buildPagination } from "@/lib/app-user-utils";
 import type {
   PaginatedResponse,
@@ -174,7 +175,7 @@ export function UserSecurityEventDrawer({
     queryKey: ["user-security-events", "detail", detailId],
     queryFn: () => apiRequest<UserSecurityEventDetail>(`/user-security-events/${detailId}`),
     enabled: detailId !== null,
-    retry: 1,
+    retry: shouldRetryQuery,
     staleTime: 30_000,
   });
   const event = query.data;

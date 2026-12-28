@@ -1,12 +1,12 @@
 import type { UserIdentity } from "@/lib/api/types";
 
-export const DEFAULT_USER_AVATAR = "/images/default-user-avatar.png";
+const DEFAULT_USER_AVATAR = "/images/default-user-avatar.png";
 
 export function accountAvatar(avatarUrl?: string | null) {
   return avatarUrl?.trim() || DEFAULT_USER_AVATAR;
 }
 
-export const PROVIDER_LABELS: Record<string, string> = {
+const PROVIDER_LABELS: Record<string, string> = {
   email: "邮箱",
   github: "GitHub",
   wechat: "微信",

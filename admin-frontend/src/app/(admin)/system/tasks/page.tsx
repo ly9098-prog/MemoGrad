@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Cell, Pie, PieChart, Tooltip } from "recharts";
 import { ChartLine, type ChartLineSeries } from "@/components/charts/chart-line";
@@ -33,6 +33,7 @@ import { ManagementPage, ManagementPageHeader } from "@/components/admin/managem
 import { StatusBadge } from "@/components/status-badge";
 import { BodyPortal } from "@/components/ui/body-portal";
 import { apiRequest } from "@/lib/api/client";
+import { shouldRetryQuery } from "@/lib/api/errors";
 import { formatChinaDateTime } from "@/lib/time";
 import type {
   AsyncTaskDetail,
@@ -291,6 +292,8 @@ export default function SystemTasksPage() {
   const [pendingOperation, setPendingOperation] = useState<PendingOperation | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{ tone: "success" | "warning" | "danger"; message: string } | null>(null);
   const [manualRefreshing, setManualRefreshing] = useState(false);
+  const mountedRef = useRef(true);
+  const refreshDelayRef = useRef<{ timer: number; resolve: () => void } | null>(null);
 
   useEffect(() => {
     if (!actionFeedback) return;
@@ -298,12 +301,25 @@ export default function SystemTasksPage() {
     return () => window.clearTimeout(timer);
   }, [actionFeedback]);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      const pending = refreshDelayRef.current;
+      if (pending) {
+        window.clearTimeout(pending.timer);
+        pending.resolve();
+        refreshDelayRef.current = null;
+      }
+    };
+  }, []);
+
   const diagnostics = useQuery({
     queryKey: ["task-diagnostics"],
     queryFn: () => apiRequest<TaskDiagnosticsResponse>("/tasks/diagnostics"),
     refetchInterval: 15_000,
     staleTime: 5_000,
-    retry: 1,
+    retry: shouldRetryQuery,
   });
 
   const data = diagnostics.data;
@@ -314,7 +330,7 @@ export default function SystemTasksPage() {
     queryFn: () => apiRequest<ScheduledSystemTaskListResponse>("/tasks/scheduled"),
     refetchInterval: 15_000,
     staleTime: 5_000,
-    retry: 1,
+    retry: shouldRetryQuery,
   });
 
   const asyncTasks = useQuery({
@@ -348,6 +364,22 @@ export default function SystemTasksPage() {
     retry: false,
   });
 
+  function waitForMinimumRefresh(duration: number) {
+    return new Promise<void>((resolve) => {
+      const pending: { timer: number; resolve: () => void } = {
+        timer: 0,
+        resolve: () => {},
+      };
+      const complete = () => {
+        if (refreshDelayRef.current === pending) refreshDelayRef.current = null;
+        resolve();
+      };
+      pending.resolve = complete;
+      pending.timer = window.setTimeout(complete, duration);
+      refreshDelayRef.current = pending;
+    });
+  }
+
   const refreshTaskViews = async (showLoading = false) => {
     const startedAt = Date.now();
     if (showLoading) setManualRefreshing(true);
@@ -368,8 +400,8 @@ export default function SystemTasksPage() {
     } finally {
       if (showLoading) {
         const remaining = 650 - (Date.now() - startedAt);
-        if (remaining > 0) await new Promise((resolve) => window.setTimeout(resolve, remaining));
-        setManualRefreshing(false);
+        if (mountedRef.current && remaining > 0) await waitForMinimumRefresh(remaining);
+        if (mountedRef.current) setManualRefreshing(false);
       }
     }
   };

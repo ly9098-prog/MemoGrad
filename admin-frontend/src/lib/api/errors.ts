@@ -23,3 +23,10 @@ export function getErrorMessage(error: unknown) {
   // Unknown Error may contain fetch/runtime/backend-adapter internals; do not render it in UI.
   return "请求失败，请稍后重试";
 }
+
+export function shouldRetryQuery(failureCount: number, error: Error) {
+  if (failureCount >= 1) return false;
+  if (!(error instanceof ApiError)) return true;
+  if (error.status === 408 || error.status === 429) return true;
+  return error.status === 0 || error.status >= 500;
+}

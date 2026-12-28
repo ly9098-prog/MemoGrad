@@ -4,7 +4,7 @@
  * run result metadata, status-group matching, and queue total computation.
  */
 
-export const STATUS_LABELS_ZH: Record<string, string> = {
+const STATUS_LABELS_ZH: Record<string, string> = {
   pending: "待发布",
   leased: "发布中",
   published: "已发布",
@@ -40,7 +40,7 @@ export const STATUS_LABELS_ZH: Record<string, string> = {
   "not-found": "未找到",
 };
 
-export const ASYNC_TASK_LABELS: Record<string, string> = {
+const ASYNC_TASK_LABELS: Record<string, string> = {
   import_pipeline: "题目导入流水线",
   image_pipeline: "图片导入处理",
   excel_pipeline: "Excel 导入处理",

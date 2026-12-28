@@ -48,7 +48,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { WechatMark } from "@/components/icons/wechat-mark";
 import { apiRequest, toQuery } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/auth/auth-store";
-import type { AppUser, AppUserDetail, PaginatedResponse } from "@/lib/api/types";
+import type { AppUser, AppUserDetail, AppUserSummary, PaginatedResponse } from "@/lib/api/types";
 import {
   chinaDateString,
   chinaDateToUtcIso,
@@ -274,59 +274,15 @@ export default function AppUsersPage() {
   const displayedUsers = users.data;
   const hasDisplayedUsers = displayedUsers !== undefined;
 
-  const totalUsers = useQuery({
-    queryKey: ["app-users-summary", "total"],
+  const summary = useQuery({
+    queryKey: ["app-users-summary", today],
     queryFn: () =>
-      apiRequest<PaginatedResponse<AppUser>>(`/app-users${toQuery({ page: 1, page_size: 1 })}`),
-    staleTime: 30_000,
-  });
-
-  const activeUsers = useQuery({
-    queryKey: ["app-users-summary", "active"],
-    queryFn: () =>
-      apiRequest<PaginatedResponse<AppUser>>(
-        `/app-users${toQuery({ page: 1, page_size: 1, is_banned: false })}`,
-      ),
-    staleTime: 30_000,
-  });
-
-  const bannedUsers = useQuery({
-    queryKey: ["app-users-summary", "banned"],
-    queryFn: () =>
-      apiRequest<PaginatedResponse<AppUser>>(
-        `/app-users${toQuery({ page: 1, page_size: 1, is_banned: true })}`,
-      ),
-    staleTime: 30_000,
-  });
-
-  const todayUsers = useQuery({
-    queryKey: ["app-users-summary", "today", today],
-    queryFn: () =>
-      apiRequest<PaginatedResponse<AppUser>>(
-        `/app-users${toQuery({
-          page: 1,
-          page_size: 1,
+      apiRequest<AppUserSummary>(
+        `/app-users/summary${toQuery({
           created_from: chinaDateToUtcIso(today),
           created_to: endOfChinaDateUtcIso(today),
         })}`,
       ),
-    staleTime: 30_000,
-  });
-
-  const typeCounts = useQuery({
-    queryKey: ["app-users-summary", "types"],
-    queryFn: async () => {
-      const fetchTypeTotal = (type: "web" | "miniprogram" | "both") =>
-        apiRequest<PaginatedResponse<AppUser>>(
-          `/app-users${toQuery({ page: 1, page_size: 1, user_type: type })}`,
-        ).then((response) => response.total);
-      const [web, miniprogram, both] = await Promise.all([
-        fetchTypeTotal("web"),
-        fetchTypeTotal("miniprogram"),
-        fetchTypeTotal("both"),
-      ]);
-      return { web, miniprogram, both };
-    },
     staleTime: 30_000,
   });
 
@@ -416,25 +372,25 @@ export default function AppUsersPage() {
       value: "all",
       label: "全部",
       icon: <UsersRound className="h-3.5 w-3.5" />,
-      count: totalUsers.data?.total,
+      count: summary.data?.total,
     },
     {
       value: "web",
       label: "Web",
       icon: <Monitor className="h-3.5 w-3.5 text-primary" />,
-      count: typeCounts.data?.web,
+      count: summary.data?.web,
     },
     {
       value: "miniprogram",
       label: "小程序",
       icon: <WechatMark className="h-3.5 w-3.5 text-[#07C160]" />,
-      count: typeCounts.data?.miniprogram,
+      count: summary.data?.miniprogram,
     },
     {
       value: "both",
       label: "双端",
       icon: <Blend className="h-3.5 w-3.5 text-[#8172a6]" />,
-      count: typeCounts.data?.both,
+      count: summary.data?.both,
     },
   ];
 
@@ -596,7 +552,7 @@ export default function AppUsersPage() {
           <span className="flex flex-wrap items-baseline gap-2.5">
             <span>普通用户</span>
             <span className="text-[13px] font-medium tracking-normal text-muted-foreground tabular-nums">
-              {totalUsers.data ? totalUsers.data.total.toLocaleString("zh-CN") : "—"}
+              {summary.data ? summary.data.total.toLocaleString("zh-CN") : "—"}
             </span>
           </span>
         }
@@ -647,33 +603,33 @@ export default function AppUsersPage() {
       <MetricStrip className="grid-cols-2 xl:grid-cols-4">
         <MetricCard
           label="用户总数"
-          value={totalUsers.data?.total ?? 0}
+          value={summary.data?.total ?? 0}
           hint="全部普通用户"
           icon={<UsersRound className="h-4 w-4" />}
-          loading={totalUsers.isLoading}
+          loading={summary.isLoading}
         />
         <MetricCard
           label="正常用户"
-          value={activeUsers.data?.total ?? 0}
+          value={summary.data?.active ?? 0}
           hint="当前可正常使用"
           icon={<UserCheck className="h-4 w-4" />}
           tone="success"
-          loading={activeUsers.isLoading}
+          loading={summary.isLoading}
         />
         <MetricCard
           label="封禁用户"
-          value={bannedUsers.data?.total ?? 0}
+          value={summary.data?.banned ?? 0}
           hint="当前限制使用"
           icon={<UserX className="h-4 w-4" />}
           tone="danger"
-          loading={bannedUsers.isLoading}
+          loading={summary.isLoading}
         />
         <MetricCard
           label="今日新增"
-          value={todayUsers.data?.total ?? 0}
+          value={summary.data?.today ?? 0}
           hint={`北京时间 ${today}`}
           icon={<UserPlus className="h-4 w-4" />}
-          loading={todayUsers.isLoading}
+          loading={summary.isLoading}
         />
       </MetricStrip>
 

@@ -1,4 +1,4 @@
-export const QUESTION_PAGINATION_WINDOW = 5;
+const QUESTION_PAGINATION_WINDOW = 5;
 
 export type QuestionPaginationViewportInput = {
   page: number;

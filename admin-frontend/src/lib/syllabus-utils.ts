@@ -35,7 +35,7 @@ export function statusTone(status: string): BadgeTone {
 }
 
 
-export const SUBJECT_PREFERRED_ORDER = [
+const SUBJECT_PREFERRED_ORDER = [
   "data_structure",
   "computer_organization",
   "operating_system",

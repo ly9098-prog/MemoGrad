@@ -10,11 +10,11 @@ export const AI_TREND_METRICS: { key: AiTrendMetric; label: string; unit: string
   { key: "latency", label: "耗时", unit: "秒" },
 ];
 
-export function validAiValue(value: unknown): value is number {
+function validAiValue(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
-export function formatAiNumber(value: number | null, digits = 0): string {
+function formatAiNumber(value: number | null, digits = 0): string {
   return value === null ? "--" : value.toLocaleString("zh-CN", {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
