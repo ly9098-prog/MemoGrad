@@ -185,11 +185,11 @@ k3s kubectl top pods -n memograd
 - 仅更新业务镜像时，由 GitHub Deploy 上传固定 digest 的 OCI 包，再由 `release.py` 完成停写备份、导入镜像和 Recreate 发布；配置或清单变更仍需重新渲染受保护的新 release。Recreate 会带来维护停机，新清单默认零应用副本，不直接向运行中命名空间无检查地全量 apply。
 - 备份/迁移 Job 额外占用内存，应安排错峰；旧 Docker 与 BuildKit 的停用和保留镜像策略在完成回退验证后另行处理，不在安装 K3s 时顺便清理。
 
-### 日常日志与只读快捷指令（2026-12-28）
+### 日常日志与只读快捷指令（2026-12-29）
 
 root 运维 shell 已安装 Stern `v1.35.0`（linux/amd64）至 `/usr/local/bin/stern`。安装时核验了官方 [v1.35.0 发布包](https://github.com/stern/stern/releases/tag/v1.35.0) 的 `checksums.txt`（SHA-256 `e538f558bf0ed36f2fa9ec7d42edee1cbb00e8a7004fb460ed0c8701df58b68d`）和 `stern_1.35.0_linux_amd64.tar.gz`（SHA-256 `03729b01a8fcfab25f6ea53389bd38bc37400ff86d90cd2dcda541f248cf843e`）；安装后的二进制 SHA-256 为 `b90f069d7e084d7355114f38a7eaac7f1f592ac5da3f95d8b81226b34ee74bcc`。
 
-`/root/.kube/config` 是指向 `/etc/rancher/k3s/k3s.yaml` 的软链接，沿用以 root 所有的 `0600` 文件，不复制或扩展凭据。捷径定义在 root 所有、权限 `0600` 的 `/root/.k3s-shortcuts.sh`，由 `/root/.bashrc` 中的标记块加载；重新登录或执行 `source ~/.bashrc` 后生效。首次配置前的 `.bashrc` 备份为 `/root/.bashrc.pre-k3s-shortcuts-20261228T200539Z`。这些命令只对 root 配置，命名空间可由 `MEMOGRAD_K3S_NAMESPACE` 覆盖，默认 `memograd`。
+`/root/.kube/config` 是指向 `/etc/rancher/k3s/k3s.yaml` 的软链接，沿用以 root 所有的 `0600` 文件，不复制或扩展凭据。快捷指令定义在 root 所有、权限 `0600` 的 `/root/.k3s-shortcuts.sh`，由 `/root/.bashrc` 中的标记块加载；重新登录或执行 `source ~/.bashrc` 后生效。首次配置前的 `.bashrc` 备份为 `/root/.bashrc.pre-k3s-shortcuts-20261228T200539Z`。这些命令只对 root 配置，命名空间可由 `MEMOGRAD_K3S_NAMESPACE` 覆盖，默认 `memograd`。
 
 | 快捷指令 | 用途 |
 | --- | --- |
@@ -210,7 +210,7 @@ root 运维 shell 已安装 Stern `v1.35.0`（linux/amd64）至 `/usr/local/bin/
 ```bash
 kp
 kpn kube-system
-kd
+kdn
 kdesc <pod-name>
 klog app
 klog 'app|worker'

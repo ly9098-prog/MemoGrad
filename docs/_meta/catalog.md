@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**360**
-- 生成时间：2026-12-29T04:05:33+08:00
+- 生成时间：2026-12-29T04:13:02+08:00
 
 ## 根目录入口（29）
 
@@ -381,9 +381,9 @@
 
 | 文档 | 类型 | 更新 | 摘要 |
 |---|---|---|---|
-| [部署与运维文档](../operations/README.md) | reference | 2026-12-28 | 本目录集中维护当前生产运行手册、发布记录和机器证据。生产操作必须先获得单独授权 |
+| [部署与运维文档](../operations/README.md) | reference | 2026-12-29 | 本目录集中维护当前生产运行手册、发布记录和机器证据。生产操作必须先获得单独授权 |
 | [GitHub Actions 发布单节点 K3s](../operations/k3s-github-actions.md) | reference | 2026-12-29 | .github/workflows/deploy.yml 的 Deploy 工作流提供按 release tag 手动发布镜像的入口，不再调用 Compose，不在生产主机构建，不公开 Kubernetes API，也不执行数据库 Schema 迁移 |
-| [单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md) | reference | 2026-12-28 | 决策日期：2026-12-27。已复用现有 4 vCPU / 约 3.57 GiB / 40 GB 单机，迁移到一个 K3s server 与内置 SQLite。生产已于当日 18:40（UTC+8）恢复公网访问；本次实际执行与验收见文末记录。以下分阶段命令作为迁移步骤保留，不代表需要再次执行 |
+| [单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md) | reference | 2026-12-29 | 决策日期：2026-12-27。已复用现有 4 vCPU / 约 3.57 GiB / 40 GB 单机，迁移到一个 K3s server 与内置 SQLite。生产已于当日 18:40（UTC+8）恢复公网访问；本次实际执行与验收见文末记录。以下分阶段命令作为迁移步骤保留，不代表需要再次执行 |
 | [个人中心关联操作、排版与默认头像发布记录](../operations/releases/profile-binding-layout-avatar-2026-11-29.md) | historical | 2026-12-28 | - 发布日期：2026-11-29（Asia/Shanghai） - 功能提交：aeac415f，小程序控制器整理：860fd58d - 分支：codex/account-binding-boundaries - 生产证据：<backup-dir/profile-binding-20261129 |
 
 ## 规划（`planning/`，6）
