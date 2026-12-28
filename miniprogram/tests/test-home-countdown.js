@@ -139,8 +139,12 @@ if (process.argv[2]) {
       ['2026-12-21T00:00:00Z', '考研 · 预计362天'],
     ]) {
       for (const guestMode of [false, true]) {
-        const all = nodes(render({ ...at(date), guestMode, hubTasks: [], subjectMastery: [] }))
-        const counter = all.find(n => has(n, 'editorial-countdown'))
+        const dateStr = '12月29日 · 周二'
+        const all = nodes(render({ ...at(date), dateStr, guestMode, hubTasks: [], subjectMastery: [] }))
+        const actions = all.find(n => has(n, 'home-nav-actions'))
+        const counter = actions.children.find(n => has(n, 'editorial-countdown'))
+        assert.equal(all.filter(n => has(n, 'editorial-countdown')).length, 1)
+        assert.equal(text(all.find(n => has(n, 'dayline'))), dateStr)
         assert.equal(counter.tag, 'wx-view')
         assert.equal(counter.attr.bindtap, undefined)
         assert.equal(counter.attr['hover-class'], undefined)

@@ -1,7 +1,7 @@
 {
   "navigationStyle": "custom",
   "backgroundColor": "#FFFFFF",
-  "backgroundColorTop": "#EDF8F4",
+  "backgroundColorTop": "#D6EFEA",
   "backgroundColorBottom": "#FFFFFF",
   "usingComponents": {
     "notification-reader": "/components/notification-reader/index",

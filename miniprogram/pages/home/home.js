@@ -38,6 +38,10 @@ Page({
     navContentHeight: 44,
     navRightPadding: 116,
     navBrandFontSize: 18,
+    compactHeaderActions: false,
+    headerGradientFadeStart: 100,
+    headerGradientFadeMid: 166,
+    headerGradientEnd: 388,
     notificationUnreadCount: 0,
     notificationBellAnimating: false,
     showNotificationSheet: false,
@@ -597,6 +601,14 @@ Page({
     } catch (_) {}
     const brandTextWidth = windowWidth - navRightPadding - 16 - 36 - 10
     const navBrandFontSize = Math.max(12, Math.min(18, Math.floor(brandTextWidth / (6.2 * fontScale))))
+    const compactFontScale = 1.05
+    const headerFixedWidth = 182
+    const headerTextWidth = 185
+    const compactHeaderActions = fontScale > compactFontScale && windowWidth < headerFixedWidth + headerTextWidth * fontScale
+    const rpx = windowWidth / 750
+    const headerGradientFadeStart = Math.max(0, navHeight - Math.round(72 * rpx))
+    const headerGradientFadeMid = navHeight + Math.round(60 * rpx)
+    const headerGradientEnd = navHeight + Math.round(504 * rpx)
 
     this.setData({
       statusBarHeight,
@@ -604,6 +616,10 @@ Page({
       navHeight,
       navRightPadding,
       navBrandFontSize,
+      compactHeaderActions,
+      headerGradientFadeStart,
+      headerGradientFadeMid,
+      headerGradientEnd,
     }, callback)
   },
 

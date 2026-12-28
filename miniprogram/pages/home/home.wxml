@@ -1,5 +1,5 @@
 <app-dialog id="appDialog" theme="mint"></app-dialog>
-<view class="home-page" bindtap="dismissLoginGuideFromPage">
+<view style="--header-gradient-fade-start: {{headerGradientFadeStart}}px; --header-gradient-fade-mid: {{headerGradientFadeMid}}px; --header-gradient-end: {{headerGradientEnd}}px;" class="home-page" bindtap="dismissLoginGuideFromPage">
   <!-- Custom brand navigation -->
   <view class="home-nav" style="height: {{navHeight}}px; padding-top: {{statusBarHeight}}px;">
     <view class="home-nav-inner" style="height: {{navContentHeight}}px; padding-right: {{navRightPadding}}px;">
@@ -8,13 +8,18 @@
         <text class="brand-name" style="font-size: {{navBrandFontSize}}px;">MemoGrad</text>
       </view>
     </view>
-    <view class="home-nav-actions">
+    <view class="home-nav-actions {{compactHeaderActions ? 'is-compact' : ''}}">
       <view id="home-notification-bell" class="notification-bell {{notificationBellAnimating ? 'notification-bell-animating' : ''}}" bindtap="openNotifications" bindlongpress="stopNotificationBellAnimation" hover-class="notification-bell-pressed" aria-role="button" aria-label="{{guestMode ? '消息，登录后查看' : notificationUnreadCount > 0 ? '消息，' + notificationUnreadCount + ' 条未读，长按停止提醒动效' : '消息'}}">
         <view class="notification-bell-icon-wrap">
           <image class="notification-bell-icon" src="/assets/icons/home-study/bell.svg" mode="aspectFit" aria-hidden="true" />
           <view wx:if="{{notificationUnreadCount > 0}}" class="notification-dot" aria-hidden="true"></view>
         </view>
         <text class="notification-label">消息</text>
+      </view>
+      <view class="editorial-countdown" aria-label="{{examCountdownLabel + '，' + examCountdownDate + (examCountdownOngoing ? '，考试中' : '，还有 ' + examCountdownDays + ' 天')}}">
+        <text class="countdown-label">{{examCountdownLabel}}</text>
+        <text wx:if="{{examCountdownOngoing}}" class="countdown-value">考试中</text>
+        <block wx:else><text class="countdown-value">{{examCountdownDays}}</text><text>天</text></block>
       </view>
       <view class="profile-entry">
         <view id="home-profile-chip" class="profile-chip" bindtap="openProfileSheet" hover-class="profile-chip-pressed" aria-role="button" aria-label="{{guestMode ? '登录' : '编辑个人资料'}}" aria-expanded="{{guestMode && showLoginGuide}}" aria-controls="home-login-guide">
@@ -38,15 +43,8 @@
   </view>
 
   <view class="horizon route-enter-page">
-    <image class="focus-card-texture" src="/assets/images/home/hero-brush-texture.jpg" mode="scaleToFill" aria-hidden="true" />
-    <view class="dayline">
-      <text>{{dateStr}}</text>
-      <view class="editorial-countdown" aria-label="{{examCountdownLabel + '，' + examCountdownDate + (examCountdownOngoing ? '，考试中' : '，还有 ' + examCountdownDays + ' 天')}}">
-        <text>{{examCountdownLabel}}</text>
-        <text wx:if="{{examCountdownOngoing}}" class="countdown-value">考试中</text>
-        <block wx:else><text class="countdown-value">{{examCountdownDays}}</text><text>天</text></block>
-      </view>
-    </view>
+    <image class="focus-card-texture" src="/assets/images/home/hero-brush-texture.jpg" mode="aspectFill" aria-hidden="true" />
+    <view class="dayline">{{dateStr}}</view>
     <text class="greeting" aria-label="{{greeting}}，{{displayName}}">{{greeting}}，{{displayName}}</text>
 
     <view wx:if="{{!guestMode}}" class="progress-summary">

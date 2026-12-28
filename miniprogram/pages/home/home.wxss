@@ -10,12 +10,18 @@ page {
 .home-page {
   min-height: 100vh;
   overflow-x: hidden;
+  background: linear-gradient(
+    180deg,
+    #d6efea 0,
+    #e1f3ee var(--header-gradient-fade-start, 100px),
+    #ecf7f3 var(--header-gradient-fade-mid, 166px),
+    #fff var(--header-gradient-end, 388px)
+  );
 }
 
 .home-nav {
   position: relative;
   z-index: 2;
-  background: #edf8f4;
 }
 
 .home-nav-inner,
@@ -26,9 +32,7 @@ page {
 }
 
 .home-nav-inner {
-  justify-content: space-between;
-  gap: 10px;
-  padding-left: 16px;
+  padding-left: 32rpx;
 }
 
 .brand-lockup {
@@ -39,27 +43,25 @@ page {
 
 .brand-mark {
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: clamp(32px, 68rpx, 38px);
+  height: clamp(32px, 68rpx, 38px);
   border-radius: 25.5%;
 }
 
 .brand-name {
   display: block;
   font: 700 18px/1.2 'Report Inter', sans-serif;
-  letter-spacing: -.5px;
+  letter-spacing: -.2px;
   white-space: nowrap;
 }
 
 .home-nav-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex: 0 0 auto;
-  gap: 20px;
+  gap: 26rpx;
   height: 48px;
-  margin-top: 0;
-  padding: 0 16px;
+  padding: 0 32rpx;
 }
 
 .notification-bell,
@@ -80,10 +82,31 @@ page {
   justify-content: flex-start;
   flex: none;
   gap: 8px;
-  width: 94px;
-  min-width: 94px;
   height: 48px;
-  padding: 0 8px;
+  padding-left: 14rpx;
+}
+
+.editorial-countdown {
+  min-width: 0;
+  padding: 0 20rpx;
+  min-height: 26px;
+  border: 1px solid rgba(255, 255, 255, .54);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .45);
+  box-shadow: 0 2px 6px rgba(24, 62, 52, .07);
+  color: #46685e;
+  font-size: clamp(12px, 23rpx, 13px);
+  white-space: nowrap;
+}
+
+.countdown-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.countdown-value {
+  font-size: 1.08em;
+  font-variant-numeric: tabular-nums;
 }
 
 .notification-bell-pressed,
@@ -136,16 +159,15 @@ page {
   position: relative;
   justify-content: flex-end;
   gap: 7px;
-  width: auto;
-  min-width: 128px;
+  min-width: 80px;
   height: 48px;
   padding: 0 6px;
 }
 
 .profile-avatar {
   flex: none;
-  width: 24px;
-  height: 24px;
+  width: clamp(22px, 46rpx, 26px);
+  height: clamp(22px, 46rpx, 26px);
   border-radius: 50%;
   background: #d3ebe1;
 }
@@ -159,7 +181,7 @@ page {
 
 .notification-label,
 .profile-entry-label {
-  font-size: 14px;
+  font-size: clamp(13px, 27rpx, 15px);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -172,7 +194,7 @@ page {
   border-top: 1.5px solid currentColor;
   border-right: 1.5px solid currentColor;
   transform: rotate(45deg);
-  opacity: .7;
+  opacity: .5;
 }
 
 .profile-entry {
@@ -181,6 +203,29 @@ page {
   align-items: center;
   flex: none;
   min-width: 0;
+  margin-left: auto;
+}
+
+.home-nav-actions.is-compact {
+  gap: 12rpx;
+  padding: 0 24rpx;
+}
+
+.home-nav-actions.is-compact .notification-bell,
+.home-nav-actions.is-compact .profile-chip {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.home-nav-actions.is-compact .notification-label,
+.home-nav-actions.is-compact .profile-entry-label,
+.home-nav-actions.is-compact .countdown-label {
+  display: none;
+}
+
+.home-nav-actions.is-compact .editorial-countdown {
+  padding: 0 14rpx;
 }
 
 .login-guide {
@@ -325,9 +370,8 @@ page {
 /* The illustration fades into the desk at the waterline. */
 .horizon {
   position: relative;
-  min-height: 540rpx;
-  padding: 38rpx 44rpx 0;
-  background: #edf8f4;
+  min-height: 504rpx;
+  padding: 4rpx 44rpx 0;
 }
 
 .focus-card-texture {
@@ -336,10 +380,11 @@ page {
   left: 0;
   width: 100%;
   height: 476rpx;
+  -webkit-mask-image: linear-gradient(transparent, #000 22%);
+  mask-image: linear-gradient(transparent, #000 22%);
   pointer-events: none;
 }
 
-.dayline,
 .editorial-countdown,
 .goal-label,
 .daily-stats,
@@ -368,7 +413,6 @@ page {
   font-size: max(24rpx, 12px);
 }
 
-.editorial-countdown::before,
 .review-entry::before {
   content: '';
   width: 1px;
@@ -399,7 +443,7 @@ page {
 
 .progress-summary,
 .trial {
-  margin-top: 60rpx;
+  margin-top: 56rpx;
   width: fit-content;
 }
 
@@ -575,8 +619,15 @@ page {
 
 .task,
 .subject {
-  padding: 28rpx 0;
   border-bottom: 1px solid #e8efeb;
+}
+
+.task {
+  padding: 26rpx 0;
+}
+
+.subject {
+  padding: 28rpx 0;
 }
 
 .task-copy,
@@ -749,6 +800,24 @@ page {
 }
 
 @media (max-width: 350px) {
+  .home-nav-actions {
+    gap: 6px;
+    padding: 0 12px;
+  }
+
+  .notification-bell {
+    gap: 5px;
+  }
+
+  .editorial-countdown {
+    padding: 0 6px;
+  }
+
+  .profile-chip {
+    gap: 5px;
+    padding-left: 0;
+  }
+
   .start-task {
     margin-left: 16rpx;
     padding: 16rpx 20rpx;
