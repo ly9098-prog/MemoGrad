@@ -1,6 +1,6 @@
 var appendRenderPatch = require('./question-render-patch')
-var appendAnswerPatch = require('./question-answer-patch')
-var commitQuestionView = require('./question-view-commit')
+var appendAnswerPatch = require('../../../../utils/quiz-runner/question-answer-patch')
+var commitQuestionView = require('../../../../utils/quiz-runner/question-view-commit')
 
 function syncQuestion(q, answerState, questionAdapter) {
   if (!q) {

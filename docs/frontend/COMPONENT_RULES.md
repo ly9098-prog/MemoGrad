@@ -230,6 +230,16 @@ study 分包源码因持续增长达到 1,542.1 KiB，超过既有 1.50 MiB 保�
 `test-study-plan-save.js` 及 `scripts/test-408-feature-integration.js`、`scripts/test-v6-ui-refinements.js` 参考路径。
 该结论来自源码统计，不等于微信开发者工具编译或真机验收。
 
+### 2026-12-29：quiz-runner 纯模块去重与媒体预算修复
+
+study 分包源码再次达到 1,540.9 KiB，且公式速记背景加入后全包媒体源码达到
+245.9 KiB，均超过既有 1.50 MiB 分包和 190 KiB 媒体守卫。未提高阈值：
+把 study 与 exam 中逐字节一致、无内部依赖的 `question-answer-patch.js`、
+`question-view-commit.js`、`navigation-methods.js` 去重到主包
+`utils/quiz-runner/`；两张 756×1344 公式背景保持分辨率和裁剪不变，重新编码为
+WebP quality 75。修复后 study 1,533.4 KiB、exam 750.6 KiB、主包 650.7 KiB、
+媒体 181.2 KiB，全部低于既有预算；纯模块与两包本地组件边界回归通过。
+
 ### 2026-10-27：study 运行时迁入主包（历史）
 
 该次把 study 的六个预构建文件迁到主包 `vendor/katex/`；2026-11-01 已按微信工具“主包未使用JS”提示移除，study 恢复本地全量副本。以下文本是历史状态，不代表当前结构。

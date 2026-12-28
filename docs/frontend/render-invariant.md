@@ -275,13 +275,16 @@ study、exam 的 `components/quiz-runner/quiz-runner.js` 各从 452 行收敛至
 题目/答案观察器从 133 行收敛至 3 行。两个入口继续同步注册相同的 properties、data、
 生命周期、观察器和 methods；WXML、WXSS、组件配置及页面接线保持原样。
 
-每包各新增五个本地模块：`question-sync.js` 负责题目身份与 render-model 引用缓存，
+最初每包各新增五个本地模块：`question-sync.js` 负责题目身份与 render-model 引用缓存，
 `question-render-patch.js` 负责五类题干、图片与未知模式回退字段，
 `question-answer-patch.js` 负责答案身份、多空选项富化与普通选项回退，
 `question-view-commit.js` 将题干、答案、滚动重置与入场动画写入同一次 setData，
 `navigation-methods.js` 承接切题导航、动画结束和父页面拒绝切题时的恢复。
 入口与所有新增模块均满足 300 行/50 行预算；没有引入跨分包运行时引用。
-两包继续保留各自副本，本批不声称已消除所有重复组件。
+2026-12-29 为修复 study 源码预算并消除重复，把无内部依赖且逐字节一致的
+`question-answer-patch.js`、`question-view-commit.js`、`navigation-methods.js`
+迁到主包 `utils/quiz-runner/`；study 与 exam 只保留各自同步的 `quiz-runner.js`、
+`question-sync.js`、`question-render-patch.js`，并共同引用主包纯模块。
 
 保留的边界包括：同一 render-model 仅更新答案时不重建题干；图片 adapter 仍在重建时
 动态 require，答案 adapter 仍使用组件注册前捕获的对象；多空组选项与普通选项保留原

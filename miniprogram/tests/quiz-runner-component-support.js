@@ -41,6 +41,7 @@ function createClock() {
 function createLoader(pkg, ports, clock) {
   const sourceRoot = process.env.QUIZ_RUNNER_COMPONENT_ROOT || MINI
   const directory = path.join(sourceRoot, `subpackages/${pkg}/components/quiz-runner`)
+  const sharedDirectory = path.join(sourceRoot, 'utils/quiz-runner')
   const modules = new Map()
   const requests = []
   let definition
@@ -64,7 +65,10 @@ function createLoader(pkg, ports, clock) {
       if (request === '../../utils/question-runner-adapter') return ports.adapter()
       if (request === '../../utils/code-block-render') return ports.code
       const resolved = path.resolve(path.dirname(filename), request + '.js')
-      if (!resolved.startsWith(directory + path.sep)) throw new Error('package escape')
+      if (!resolved.startsWith(directory + path.sep) &&
+        !resolved.startsWith(sharedDirectory + path.sep)) {
+        throw new Error('package escape')
+      }
       return load(resolved)
     }
     vm.runInContext('(function(require,module,exports){' + source + '\n})',

@@ -7,10 +7,13 @@ const { inspectSource } = require('../scripts/architecture/learning-controller-b
 
 const MINI = path.resolve(__dirname, '..')
 const ts = createRequire(path.resolve(MINI, '../admin-frontend/package.json'))('typescript')
-const NAMES = [
+const LOCAL_NAMES = [
   'quiz-runner.js', 'question-sync.js', 'question-render-patch.js',
+]
+const SHARED_NAMES = [
   'question-answer-patch.js', 'question-view-commit.js', 'navigation-methods.js',
 ]
+const SHARED_PREFIX = '../../../../utils/quiz-runner/'
 
 function inspect(source, name) {
   const info = inspectSource(source, name)
@@ -23,7 +26,8 @@ function inspect(source, name) {
       assert.equal(node.arguments.length, 1)
       assert.ok(ts.isStringLiteral(node.arguments[0]), 'dynamic require')
       const request = node.arguments[0].text
-      assert.ok(NAMES.some(file => request === './' + file.slice(0, -3)) ||
+      assert.ok(LOCAL_NAMES.some(file => request === './' + file.slice(0, -3)) ||
+        SHARED_NAMES.some(file => request === SHARED_PREFIX + file.slice(0, -3)) ||
         request === '../../utils/code-block-render' ||
         request === '../../utils/question-runner-adapter', 'package escape')
       imports.push(request)
@@ -37,13 +41,24 @@ function inspect(source, name) {
   return { ...info, imports }
 }
 
+const sharedDirectory = path.join(MINI, 'utils/quiz-runner')
+assert.deepEqual(
+  fs.readdirSync(sharedDirectory).filter(name => name.endsWith('.js')).sort(),
+  [...SHARED_NAMES].sort(),
+)
+const sharedModules = SHARED_NAMES.map(name =>
+  inspect(fs.readFileSync(path.join(sharedDirectory, name), 'utf8'), name))
+assert.ok(sharedModules.every(module => module.imports.length === 0),
+  'shared quiz-runner helpers remain pure')
+
 for (const pkg of ['study', 'exam']) {
   test(`${pkg}: component and all local helpers obey 300/50 and package boundaries`, () => {
     const directory = path.join(MINI, `subpackages/${pkg}/components/quiz-runner`)
     const names = fs.readdirSync(directory).filter(name => name.endsWith('.js')).sort()
-    assert.deepEqual(names, [...NAMES].sort())
+    assert.deepEqual(names, [...LOCAL_NAMES].sort())
     const modules = names.map(name => inspect(fs.readFileSync(path.join(directory, name), 'utf8'), name))
-    assert.ok(modules.reduce((n, info) => n + info.functions.length, 0) > 30)
+    assert.ok([...modules, ...sharedModules].reduce(
+      (n, info) => n + info.functions.length, 0) > 30)
     function visit(name, ancestors = []) {
       assert.ok(!ancestors.includes(name), 'cyclic local dependency')
       const info = modules.find(module => module.path === name)
@@ -55,11 +70,17 @@ for (const pkg of ['study', 'exam']) {
   })
 }
 
-test('six component sources stay synchronized without cross-package runtime imports', () => {
-  for (const name of NAMES) {
+test('package-local runner sources stay synchronized and shared helpers have no copies', () => {
+  for (const name of LOCAL_NAMES) {
     const read = pkg => fs.readFileSync(path.join(MINI,
       `subpackages/${pkg}/components/quiz-runner`, name), 'utf8')
     assert.equal(read('study'), read('exam'), name)
+  }
+  for (const name of SHARED_NAMES) {
+    for (const pkg of ['study', 'exam']) {
+      assert.equal(fs.existsSync(path.join(MINI,
+        `subpackages/${pkg}/components/quiz-runner`, name)), false, `${pkg} duplicates ${name}`)
+    }
   }
 })
 

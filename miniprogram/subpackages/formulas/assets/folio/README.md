@@ -16,7 +16,9 @@ colour. The mobile control `expand.svg` now uses Lucide `maximize-2` geometry
 to match the diagonal formula-reading affordance.
 
 The recitation front uses the two user-supplied background images, converted
-to WebP at their original 756 × 1344 resolution (quality 88, no crop):
+to WebP at their original 756 × 1344 resolution (quality 75, no crop). The lower
+quality keeps the soft watercolor and bamboo gradients visually equivalent while
+meeting the miniprogram aggregate media source budget:
 
 - `bg-celadon.webp`: R1i 青瓷晕染, from `Gemini_Generated_Image_42a38ad70c21f45f (1).jpeg`.
 - `bg-bamboo.webp`: R1g 竹影斜光, from `Gemini_Generated_Image_42a38ad70c21f45f.jpeg`.

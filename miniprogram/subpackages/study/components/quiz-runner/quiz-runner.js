@@ -6,7 +6,7 @@ questionAdapter = require('../../utils/question-runner-adapter')
 } catch (e) {
 }
 var syncQuestion = require('./question-sync')
-var navigationMethods = require('./navigation-methods')
+var navigationMethods = require('../../../../utils/quiz-runner/navigation-methods')
 Component({
 properties: {
 mode: { type: String, value: 'practice' },
