@@ -73,7 +73,8 @@ async def test_skipped_or_invalid_config_does_not_reset_existing_failures(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("status,expected", [
-    (200, True), (399, True), (400, True), (499, True), (500, False), (503, False),
+    (200, True), (204, True), (301, False), (399, False), (400, False),
+    (401, False), (403, False), (404, False), (429, False), (499, False), (500, False), (503, False),
 ])
 @pytest.mark.parametrize("auth", ["default", "custom", "no_token"])
 async def test_health_request_preserves_url_timeout_auth_and_trace(
@@ -97,7 +98,7 @@ async def test_health_request_preserves_url_timeout_auth_and_trace(
     else:
         headers["Authorization"] = "Bearer synthetic-token"
     assert await ocr_probe.connect() is expected
-    client.get.assert_awaited_once_with("https://ocr.example/ocr/health", headers=headers)
+    client.get.assert_awaited_once_with("https://ocr.example/openapi.json", headers=headers)
     assert factory.call_args.kwargs["timeout"].read == 2.5
     assert main.ocr_readiness_state.consecutive_failures == 0
 

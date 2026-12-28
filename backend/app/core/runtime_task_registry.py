@@ -73,6 +73,10 @@ class TaskRegistry:
     def __init__(self) -> None:
         self._tasks: list[ManagedTask] = []
 
+    @property
+    def healthy(self) -> bool:
+        return bool(self._tasks) and all(not task._task.done() for task in self._tasks)
+
     def register(self, task: ManagedTask) -> None:
         self._tasks.append(task)
 

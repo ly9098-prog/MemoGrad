@@ -63,6 +63,47 @@ class ContextFilter(logging.Filter):
         return True
 
 
+class HealthProbeAccessFilter(logging.Filter):
+    """Keep probe failures and slow finishes while reducing routine access noise."""
+
+    def __init__(self):
+        super().__init__()
+        self._failed_paths = set()
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if record.levelno >= logging.WARNING:
+            return True
+        if logging.getLogger(record.name).isEnabledFor(logging.DEBUG):
+            return True
+        paths = {"/health/live", "/health/ready"}
+        if record.name == "app.access":
+            if getattr(record, "method", None) != "GET" or getattr(record, "path", None) not in paths:
+                return True
+            event = getattr(record, "event", None)
+            if event == "http.request.start":
+                return False
+            if event == "http.request.finish":
+                emit_status = self._record_status(
+                    record.name, record.path, getattr(record, "status_code", 0)
+                )
+                return emit_status or getattr(record, "duration_ms", 1000) >= 1000
+        if record.name == "uvicorn.access" and isinstance(record.args, tuple) and len(record.args) == 5:
+            _, method, path, _, status = record.args
+            if method == "GET" and path in paths:
+                return self._record_status(record.name, path, status)
+        return True
+
+    def _record_status(self, logger_name, path, status):
+        key = (logger_name, path)
+        if not isinstance(status, int) or not 200 <= status < 300:
+            self._failed_paths.add(key)
+            return True
+        if key in self._failed_paths:
+            self._failed_paths.discard(key)
+            return True
+        return False
+
+
 class _JsonFormatter(logging.Formatter):
     """Minimal JSON formatter — no external dependency required.
 
@@ -200,6 +241,7 @@ LOGGING_CONFIG: dict = {
     "disable_existing_loggers": False,
     "filters": {
         "context": _CONTEXT_FILTER,
+        "health_probes": {"()": "app.core.logging_config.HealthProbeAccessFilter"},
     },
     "formatters": {
         "default": {
@@ -213,7 +255,7 @@ LOGGING_CONFIG: dict = {
         "console": {
             "class": "logging.StreamHandler",
             "formatter": "default",
-            "filters": ["context"],
+            "filters": ["context", "health_probes"],
             "stream": "ext://sys.stdout",
         },
     },

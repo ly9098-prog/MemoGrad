@@ -15,6 +15,7 @@ def test_ocr_readiness_has_single_direction_and_short_functions():
     assert not violations
     assert graph["app.services.ocr_readiness"] == {
         "app.core.config", "app.core.ocr_isolation", "app.core.log_context",
+        "app.core.ocr_health",
     }
     assert "app.services.ocr_readiness" in graph["app.main"]
     assert "app.services.ocr_readiness" in graph["app.cli.doctor"]

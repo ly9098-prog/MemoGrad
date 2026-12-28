@@ -13,6 +13,7 @@ import os
 import sys
 
 from app.core.config import settings
+from app.core.role_health import monitor_role_health
 from app.core.runtime_resource_startup import initialize_worker_executors
 from app.core.runtime_signals import install_role_signal_handlers
 from app.core.runtime_startup_cleanup import (
@@ -214,7 +215,8 @@ async def _run_standalone_role(
         logger.info("Role %s fully initialized — running event loop", role)
         stop_event = asyncio.Event()
         install_role_signal_handlers(stop_event, logger)
-        await stop_event.wait()
+        async with monitor_role_health(role, registry):
+            await stop_event.wait()
     except asyncio.CancelledError:
         if resources.role not in STANDALONE_ROLES:
             raise

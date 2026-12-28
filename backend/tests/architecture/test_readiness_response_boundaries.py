@@ -20,7 +20,7 @@ def test_readiness_projection_is_neutral_and_within_budget():
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             assert node.end_lineno - node.lineno + 1 <= 50, node.name
     main = ast.parse((APP / "main.py").read_text())
-    endpoint = next(n for n in main.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "ready_health")
+    endpoint = next(n for n in main.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "_ready_health_response")
     called = [
         node.func.id for node in ast.walk(endpoint)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)

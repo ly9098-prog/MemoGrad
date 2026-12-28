@@ -175,6 +175,28 @@ def test_storage_retains_source_and_blocks_empty_initialization(source):
     assert app["readinessProbe"]["httpGet"]["path"] == "/health/ready"
 
 
+@pytest.mark.parametrize("role", ["worker", "scheduler"])
+def test_standalone_roles_have_local_runtime_probes(source, role):
+    deployments = objects(bundle(source), "Deployment")
+    container = deployments[role]["spec"]["template"]["spec"]["containers"][0]
+    assert {
+        "name": "ROLE_HEALTH_FILE",
+        "value": f"/tmp/memograd-{role}-health.json",
+    } in container["env"]
+    for probe_name in ("startupProbe", "livenessProbe", "readinessProbe"):
+        probe = container[probe_name]
+        assert probe["exec"]["command"] == [
+            "python",
+            "-m",
+            "app.core.role_health",
+            "--check",
+            role,
+        ]
+        assert probe["timeoutSeconds"] == 5
+        assert probe["periodSeconds"] == (10 if probe_name == "startupProbe" else 15)
+        assert probe["failureThreshold"] == (30 if probe_name == "startupProbe" else 3)
+
+
 def test_init_command_requires_every_migrated_volume_without_shell_interpolation(
     source, tmp_path
 ):

@@ -45,9 +45,61 @@ HEX = re.compile(r"[0-9a-f]{64}")
 DISK_RESERVE = 4 * 1024**3
 REGISTRY_IMAGE_BUDGET = 4 * 1024**3
 
+ROLE_HEALTH_PROBE = """import asyncio, json, os, subprocess, sys, tempfile
+from pathlib import Path
+from types import SimpleNamespace
+from app.core.role_health import (
+    ROLE_HEALTH_PROTOCOL, check_role_health, monitor_role_health,
+)
+if ROLE_HEALTH_PROTOCOL != 1:
+    raise RuntimeError('Candidate role health protocol must be 1')
+if not (callable(check_role_health) and callable(monitor_role_health)):
+    raise RuntimeError('Candidate role health entrypoints are unavailable')
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+async def check_cli(role, expected):
+    result = await asyncio.to_thread(
+        subprocess.run,
+        [sys.executable, '-B', '-m', 'app.core.role_health', '--check', role],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5,
+    )
+    require(result.returncode == expected, 'Candidate role health CLI rejected its contract')
+async def check_role(role, directory):
+    marker = Path(directory) / (role + '.json')
+    os.environ['ROLE_HEALTH_FILE'] = str(marker)
+    async with monitor_role_health(role, SimpleNamespace(healthy=True)):
+        async with asyncio.timeout(2):
+            while not marker.exists():
+                await asyncio.sleep(0.01)
+        require(check_role_health(role) is True, 'Candidate heartbeat is not healthy')
+        await check_cli(role, 0)
+        data = json.loads(marker.read_text())
+    require(not marker.exists(), 'Candidate heartbeat was not cleaned up')
+    data['updated_at'] -= 120
+    marker.write_text(json.dumps(data))
+    require(check_role_health(role) is False, 'Candidate heartbeat accepted stale state')
+    await check_cli(role, 1)
+    marker.unlink()
+async def verify_role_health():
+    previous = os.environ.get('ROLE_HEALTH_FILE')
+    try:
+        with tempfile.TemporaryDirectory(prefix='memograd-role-health-') as directory:
+            for role in ('worker', 'scheduler'):
+                await check_role(role, directory)
+    finally:
+        if previous is None:
+            os.environ.pop('ROLE_HEALTH_FILE', None)
+        else:
+            os.environ['ROLE_HEALTH_FILE'] = previous
+asyncio.run(verify_role_health())
+"""
+
 # Probe uses the candidate's migration definitions and existing database, reads
 # only version_num, and never starts application startup hooks or task consumers.
-SCHEMA_PROBE = """import asyncio, os
+SCHEMA_PROBE = (
+    ROLE_HEALTH_PROBE
+    + """import asyncio, os
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import text
@@ -71,6 +123,7 @@ for path in json.loads(os.environ.get('MEMOGRAD_VERIFY_MOUNTS', '[]')):
     assert info.st_mode & 0o300 == 0o300, 'Persistent directory lacks owner write/traverse'
 print('SCHEMA_COMPATIBLE')
 """
+)
 
 
 class ReleaseInterrupted(RuntimeError):
@@ -205,6 +258,20 @@ def deployment_document(source, image=None, revision=None):
     return document
 
 
+def rollout_timeout_seconds(document):
+    container = document["spec"]["template"]["spec"]["containers"][0]
+    budget = 120
+    for name in ("startupProbe", "readinessProbe"):
+        probe = container.get(name)
+        if probe:
+            attempts = max(
+                probe.get("failureThreshold", 3), probe.get("successThreshold", 1)
+            )
+            period = max(probe.get("periodSeconds", 10), probe.get("timeoutSeconds", 1))
+            budget += probe.get("initialDelaySeconds", 0) + attempts * period
+    return max(180, budget)
+
+
 class Release:
     def __init__(self, path, request):
         self.path = path
@@ -322,7 +389,7 @@ class Release:
             raise RuntimeError("operation failed; inspect private release diagnostics")
         return process
 
-    def kubectl(self, *args, payload=None):
+    def kubectl(self, *args, payload=None, timeout=360, request_timeout=30):
         return self.run(
             [
                 "k3s",
@@ -333,10 +400,11 @@ class Release:
                 "https://127.0.0.1:6443",
                 "--namespace",
                 "memograd",
-                "--request-timeout=30s",
+                f"--request-timeout={request_timeout}s",
                 *args,
             ],
             payload=payload,
+            timeout=timeout,
         ).stdout
 
     def apply(self, documents, *, dry_run=False):
@@ -523,7 +591,15 @@ class Release:
 
     def ready(self, roles):
         for role in roles:
-            self.kubectl("rollout", "status", "deployment/" + role, "--timeout=180s")
+            timeout = rollout_timeout_seconds(self.previous[role])
+            self.kubectl(
+                "rollout",
+                "status",
+                "deployment/" + role,
+                f"--timeout={timeout}s",
+                timeout=timeout + 30,
+                request_timeout=timeout + 15,
+            )
 
     def probe_schema(self):
         source = self.previous["app"]["spec"]["template"]["spec"]

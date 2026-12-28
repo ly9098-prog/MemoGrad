@@ -1176,14 +1176,9 @@ def _derive_health_url(ocr_url: str) -> str:
 
     ``http://host:8080/ocr`` → ``http://host:8080/openapi.json``
     """
-    if not ocr_url:
-        return ""
-    try:
-        parsed = __import__("urllib.parse", fromlist=["urlparse"]).urlparse(ocr_url)
-        clean = parsed._replace(path="/openapi.json", query="", fragment="")
-        return clean.geturl()
-    except Exception:
-        return ocr_url
+    from app.core.ocr_health import derive_health_url
+
+    return derive_health_url(ocr_url)
 
 
 def _map_pruned_result(
@@ -1448,7 +1443,7 @@ async def health_check(
             timeout=httpx.Timeout(client._config.remote_health_timeout_sec),
             headers=headers,
         )
-        ok = resp.status_code < 500
+        ok = 200 <= resp.status_code < 300
         client._metrics["reachable"] = ok
         client._metrics["last_health_check_time"] = time.time()
         if ok:
@@ -1458,7 +1453,7 @@ async def health_check(
         return {
             "reachable": ok,
             "status_code": resp.status_code,
-            "error": None,
+            "error": None if ok else STABLE_ERROR_CODES["REMOTE_HTTP_ERROR"],
         }
     except httpx.ConnectError as exc:
         client._metrics["reachable"] = False

@@ -1168,6 +1168,22 @@ class TestHealthCheck:
     """Lightweight health check tests."""
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("status", [301, 401, 403, 404, 429, 500])
+    async def test_health_http_errors_are_not_success(self, status):
+        client = PaddleXHttpOcrWorkerClient(_config())
+        await client._client.aclose()
+        client._client = httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda request: httpx.Response(status))
+        )
+        try:
+            result = await health_check(client)
+            assert result["reachable"] is False
+            assert result["status_code"] == status
+            assert result["error"] == STABLE_ERROR_CODES["REMOTE_HTTP_ERROR"]
+        finally:
+            await client.shutdown()
+
+    @pytest.mark.asyncio
     async def test_health_ok(self):
         cfg = _config(remote_url="http://host:8080/ocr")
         client = PaddleXHttpOcrWorkerClient(cfg)

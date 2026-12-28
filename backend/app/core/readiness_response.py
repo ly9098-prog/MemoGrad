@@ -75,7 +75,8 @@ def build_readiness_response(
     content: dict[str, Any] = {
         "status": "ok" if all_ok else "unavailable",
         "degraded": snapshot.ocr_status == "degraded"
-        or snapshot.queue_status == "degraded",
+        or snapshot.queue_status in {"degraded", "unavailable"}
+        or snapshot.staging_space.get("status") == "unavailable",
     }
     if not production_mode:
         content["checks"] = checks

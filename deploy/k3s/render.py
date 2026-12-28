@@ -308,6 +308,27 @@ def render(
                 }
         elif name in ("worker", "scheduler"):
             container["command"] = ["python", "-m", f"app.{name}_main"]
+            container.setdefault("env", []).append(
+                {
+                    "name": "ROLE_HEALTH_FILE",
+                    "value": f"/tmp/memograd-{name}-health.json",
+                }
+            )
+            for probe in ("startupProbe", "livenessProbe", "readinessProbe"):
+                container[probe] = {
+                    "exec": {
+                        "command": [
+                            "python",
+                            "-m",
+                            "app.core.role_health",
+                            "--check",
+                            name,
+                        ]
+                    },
+                    "periodSeconds": 10 if probe == "startupProbe" else 15,
+                    "timeoutSeconds": 5,
+                    "failureThreshold": 30 if probe == "startupProbe" else 3,
+                }
         elif name == "postgres":
             container["args"] = [
                 "-c",

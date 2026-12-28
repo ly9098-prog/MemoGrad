@@ -1,8 +1,10 @@
 """Infrastructure readiness probes, independent of application assembly."""
 
+import asyncio
 import os
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
+from functools import lru_cache
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -68,6 +70,16 @@ async def check_redis(*, redis_url: str, production_mode: bool) -> bool:
         return False
 
 
+@lru_cache(maxsize=8)
+def expected_alembic_head(script_location: str) -> str | None:
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    config = Config()
+    config.set_main_option("script_location", script_location)
+    return ScriptDirectory.from_config(config).get_current_head()
+
+
 async def check_alembic_head(
     session_factory: SessionFactory,
     *,
@@ -75,22 +87,13 @@ async def check_alembic_head(
 ) -> bool:
     """Verify the database migration is at the head revision."""
     try:
-        from alembic.config import Config
-        from alembic.script import ScriptDirectory
-
         async with session_factory() as session:
             row = (
                 await session.execute(text("SELECT version_num FROM alembic_version"))
             ).scalar_one_or_none()
             db_revision = row or ""
 
-        alembic_cfg = Config()
-        alembic_cfg.set_main_option(
-            "script_location",
-            script_location,
-        )
-        script = ScriptDirectory.from_config(alembic_cfg)
-        head_revision = script.get_current_head()
+        head_revision = await asyncio.to_thread(expected_alembic_head, script_location)
 
         return bool(db_revision and head_revision and db_revision == head_revision)
     except Exception:
@@ -102,9 +105,7 @@ async def check_staging() -> bool:
     from app.services.staging_storage import _STAGING_DIR
 
     try:
-        path = _STAGING_DIR
-        path.mkdir(parents=True, exist_ok=True)
-        return os.access(str(path), os.W_OK)
+        return await asyncio.to_thread(_staging_writable, _STAGING_DIR)
     except Exception:
         return False
 
@@ -112,12 +113,12 @@ async def check_staging() -> bool:
 async def check_staging_space() -> dict:
     """Return staging directory space info (free bytes, total bytes, used percent).
 
-    Returns empty dict on failure (non-critical, informational only).
+    Returns an unavailable status on failure so readiness can report degradation.
     """
     from app.services.staging_storage import _STAGING_DIR
 
     try:
-        st = os.statvfs(str(_STAGING_DIR))
+        st = await asyncio.to_thread(os.statvfs, str(_STAGING_DIR))
         free_bytes = st.f_frsize * st.f_bavail
         total_bytes = st.f_frsize * st.f_blocks
         used_percent = (
@@ -129,7 +130,12 @@ async def check_staging_space() -> dict:
             "staging_used_percent": round(used_percent, 1),
         }
     except Exception:
-        return {}
+        return {"status": "unavailable"}
+
+
+def _staging_writable(path) -> bool:
+    path.mkdir(parents=True, exist_ok=True)
+    return os.access(str(path), os.W_OK)
 
 
 async def check_queue(*, redis_url: str, production_mode: bool) -> str | None:

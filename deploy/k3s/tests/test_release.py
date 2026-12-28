@@ -443,6 +443,126 @@ def simulated(path, failure=None):
     return SimulatedRelease(path, json.loads(path.read_text()), failure)
 
 
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "valid",
+        "missing",
+        "version",
+        "entrypoint",
+        "always-healthy",
+        "always-unhealthy",
+        "no-heartbeat",
+    ],
+)
+def test_candidate_health_protocol_is_checked_before_downtime(
+    request_file, monkeypatch, mutation
+):
+    candidate_root = request_file.parent / "candidate"
+    module_dir = candidate_root / "app" / "core"
+    module_dir.mkdir(parents=True)
+    (module_dir / "__init__.py").write_text("")
+    (module_dir.parent / "__init__.py").write_text("")
+    source = (
+        Path(__file__).resolve().parents[3] / "backend/app/core/role_health.py"
+    ).read_text()
+    if mutation == "version":
+        source += "\nROLE_HEALTH_PROTOCOL = 0\n"
+    elif mutation == "entrypoint":
+        source += "\nmonitor_role_health = None\n"
+    elif mutation in {"always-healthy", "always-unhealthy"}:
+        source = source.replace(
+            "return 0 if check_role_health(args.check) else 1",
+            "return 0" if mutation == "always-healthy" else "return 1",
+        )
+    elif mutation == "no-heartbeat":
+        source = source.replace(
+            '_heartbeat(path, role, registry), name="role-health-heartbeat"',
+            'asyncio.Event().wait(), name="role-health-heartbeat"',
+        )
+    if mutation != "missing":
+        (module_dir / "role_health.py").write_text(source)
+    monkeypatch.setenv("PYTHONPATH", str(candidate_root))
+    candidate = simulated(request_file)
+
+    def probe():
+        candidate.action("schema")
+        subprocess.run(
+            [sys.executable, "-B", "-O", "-c", release.ROLE_HEALTH_PROBE],
+            cwd=candidate_root,
+            capture_output=True,
+            timeout=15,
+            check=True,
+        )
+
+    monkeypatch.setattr(candidate, "probe_schema", probe)
+    if mutation == "valid":
+        candidate.deploy()
+        assert candidate.new_writers_started
+    else:
+        with pytest.raises(subprocess.CalledProcessError):
+            candidate.deploy()
+        assert not candidate.new_writers_started
+        assert not any(action.startswith("scale:") for _, action in candidate.calls)
+        assert not any(action == "pause-timers" for _, action in candidate.calls)
+        assert not (release.GENERATED / "PENDING_RELEASE").exists()
+        result = json.loads((request_file.parent / "result.json").read_text())
+        assert result["failed_stage"] == "server-dry-run-and-schema-check"
+
+
+@pytest.mark.parametrize(
+    "role,expected", [("app", 480), ("worker", 465), ("scheduler", 465)]
+)
+def test_rollout_budget_covers_startup_readiness_and_initialization(
+    request_file, monkeypatch, role, expected
+):
+    candidate = release.Release(request_file, json.loads(request_file.read_text()))
+    document = source_deployment(role)
+    container = document["spec"]["template"]["spec"]["containers"][0]
+    container["startupProbe"] = {
+        "periodSeconds": 10,
+        "timeoutSeconds": 5,
+        "failureThreshold": 30,
+    }
+    container["readinessProbe"] = {
+        "periodSeconds": 10 if role == "app" else 15,
+        "timeoutSeconds": 5,
+        "failureThreshold": 6 if role == "app" else 3,
+    }
+    candidate.previous = {role: document}
+    calls = []
+
+    def command(args, **kwargs):
+        calls.append((args, kwargs))
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(candidate, "run", command)
+    candidate.ready((role,))
+    args, kwargs = calls[0]
+    assert args[-1] == f"--timeout={expected}s"
+    assert f"--request-timeout={expected + 15}s" in args
+    assert kwargs["timeout"] >= expected + 30
+
+
+def test_rollout_budget_handles_delays_slow_probes_and_success_threshold():
+    document = source_deployment("worker")
+    container = document["spec"]["template"]["spec"]["containers"][0]
+    assert release.rollout_timeout_seconds(document) == 180
+    container["startupProbe"] = {
+        "initialDelaySeconds": 20,
+        "periodSeconds": 10,
+        "timeoutSeconds": 15,
+        "failureThreshold": 30,
+    }
+    container["readinessProbe"] = {
+        "initialDelaySeconds": 15,
+        "periodSeconds": 10,
+        "failureThreshold": 3,
+        "successThreshold": 5,
+    }
+    assert release.rollout_timeout_seconds(document) == 655
+
+
 @pytest.mark.parametrize("signum", [signal.SIGTERM, signal.SIGINT])
 @pytest.mark.parametrize(
     "stage", ["import-and-verify-images", "backup-with-writers-stopped"]
@@ -988,6 +1108,7 @@ def test_schema_probe_reads_live_database_and_mounts_read_only(
     assert not pod["automountServiceAccountToken"]
     assert container["envFrom"] == [{"secretRef": {"name": "schema-probe-env"}}]
     assert "SELECT version_num FROM alembic_version" in container["command"][-1]
+    assert container["command"][-1].startswith(release.ROLE_HEALTH_PROBE)
     assert "upgrade" not in container["command"][-1]
     assert container["resources"]["limits"]["memory"] == "256Mi"
 

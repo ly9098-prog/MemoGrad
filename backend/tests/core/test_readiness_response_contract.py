@@ -1,4 +1,4 @@
-"""Readiness sampling order and original response policy before extraction."""
+"""Readiness sampling order, diagnostic degradation and response policy."""
 
 import json
 from dataclasses import FrozenInstanceError, replace
@@ -11,7 +11,7 @@ from app.core.readiness_response import ReadinessSnapshot, build_readiness_respo
 
 PROBES = [
     "check_database", "check_redis", "check_alembic_head", "check_staging",
-    "check_staging_space", "check_role_dependencies", "check_ocr_config", "check_queue",
+    "check_role_dependencies", "check_ocr_config", "check_staging_space", "check_queue",
 ]
 
 
@@ -22,7 +22,7 @@ async def test_readiness_probe_order_and_early_failure(monkeypatch, failure):
 
     calls = []
     error = RuntimeError("synthetic probe failure")
-    results = [True, True, True, True, {"free": 10}, True, None, None]
+    results = [True, True, True, True, True, None, {"free": 10}, None]
     for name, value in zip(PROBES, results, strict=True):
         async def probe(*_args, name=name, value=value, **_kwargs):
             calls.append(name)
@@ -39,7 +39,7 @@ async def test_readiness_probe_order_and_early_failure(monkeypatch, failure):
     monkeypatch.setattr(
         main, "get_db_pool_metrics", lambda: calls.append("pool") or {"size": 4},
     )
-    if failure:
+    if failure and failure not in {"check_staging_space", "check_queue"}:
         with pytest.raises(RuntimeError) as caught:
             await main.ready_health()
         assert caught.value is error
@@ -49,7 +49,10 @@ async def test_readiness_probe_order_and_early_failure(monkeypatch, failure):
         assert response.status_code == 200
         assert calls == [*PROBES, "draining", "pool"]
         content = json.loads(response.body)
-        assert content["checks"]["staging_space"] == {"free": 10}
+        assert content["degraded"] is bool(failure)
+        assert content["checks"]["staging_space"] == (
+            {"status": "unavailable"} if failure == "check_staging_space" else {"free": 10}
+        )
         assert "redis" not in content["checks"]
 
 
@@ -99,7 +102,7 @@ def snapshot(**changes):
     ({"ocr_status": "unavailable"}, 503, False),
     ({"ocr_status": "degraded"}, 200, True),
     ({"queue_status": "degraded"}, 200, True),
-    ({"queue_status": "unavailable"}, 200, False),
+    ({"queue_status": "unavailable"}, 200, True),
     ({"alembic_ok": False}, 503, False),
     ({"draining": True}, 503, False),
     ({"database_ok": False, "queue_status": "degraded"}, 503, True),

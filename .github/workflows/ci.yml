@@ -624,6 +624,7 @@ jobs:
             tests/core/test_runtime_metrics_contract.py \
             tests/core/test_runtime_system_metrics_contract.py \
             tests/core/test_readiness_response_contract.py \
+            tests/core/test_health_polling.py \
             tests/core/test_readiness_dependency_probes.py \
             tests/core/test_ocr_readiness_contract.py \
             tests/core/test_role_readiness_contract.py \

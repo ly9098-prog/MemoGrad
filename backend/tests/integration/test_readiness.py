@@ -474,15 +474,15 @@ class TestCheckStagingSpace:
             "staging_used_percent": 75.0,
         }
 
-    async def test_empty_on_error(self):
-        """When statvfs fails, returns empty dict."""
+    async def test_unavailable_on_error(self):
+        """When statvfs fails, return a diagnostic degradation status."""
         check = self._import_check_staging_space()
         with (
             patch("app.services.staging_storage._STAGING_DIR"),
             patch("app.main.os.statvfs", side_effect=OSError("statvfs failed")),
         ):
             result = await check()
-        assert result == {}
+        assert result == {"status": "unavailable"}
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -730,7 +730,10 @@ class TestReadinessEndpoint:
         monkeypatch.setattr(task_queue_worker, "is_draining_v2", lambda: False)
         response = client.get("/health/ready")
         assert response.status_code == status
-        expected = {"status": "ok" if status == 200 else "unavailable", "degraded": False}
+        expected = {
+            "status": "ok" if status == 200 else "unavailable",
+            "degraded": failed_probe == "check_queue",
+        }
         if production:
             assert response.json() == expected
             assert "synthetic-private" not in response.text

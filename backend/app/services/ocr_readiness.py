@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from app.core.ocr_health import derive_health_url
+
 if TYPE_CHECKING:
     from app.core.config import Settings
 
@@ -29,7 +31,7 @@ def _ocr_config_issues(settings: "Settings", exec_backend: str) -> list[str]:
 
 
 async def check_ocr_config(
-    settings: "Settings", state: OcrReadinessState
+    settings: "Settings", state: OcrReadinessState, *, probe_remote: bool = True
 ) -> str | None:
     """Check OCR configuration. Returns status string or None if not applicable.
 
@@ -61,7 +63,7 @@ async def check_ocr_config(
         return "degraded"
 
     # Remote connectivity check with hysteresis (only for remote backends)
-    if exec_backend == "paddlex_http":
+    if probe_remote and exec_backend == "paddlex_http":
         remote_ok = await check_ocr_remote_connectivity(settings)
         if remote_ok:
             state.consecutive_failures = 0
@@ -90,7 +92,7 @@ async def check_ocr_remote_connectivity(settings: "Settings") -> bool:
     try:
         import httpx
 
-        url = settings.OCR_REMOTE_URL
+        url = derive_health_url(settings.OCR_REMOTE_URL)
         timeout = httpx.Timeout(settings.OCR_REMOTE_HEALTH_TIMEOUT_SEC)
         from app.core.log_context import get_trace_headers
 
@@ -100,8 +102,7 @@ async def check_ocr_remote_connectivity(settings: "Settings") -> bool:
             scheme = getattr(settings, "OCR_REMOTE_AUTH_SCHEME", "Bearer")
             headers[header_name] = f"{scheme} {settings.OCR_REMOTE_TOKEN}"
         async with httpx.AsyncClient(timeout=timeout) as client:
-            respiratory = url.rstrip("/") + "/health"
-            resp = await client.get(respiratory, headers=headers)
-            return resp.status_code < 500
+            resp = await client.get(url, headers=headers)
+            return 200 <= resp.status_code < 300
     except Exception:
         return False

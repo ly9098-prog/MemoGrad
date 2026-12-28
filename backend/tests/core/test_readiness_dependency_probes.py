@@ -7,6 +7,14 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from app import main
+from app.services.readiness_dependency_probes import expected_alembic_head
+
+
+@pytest.fixture(autouse=True)
+def clear_expected_schema_head():
+    expected_alembic_head.cache_clear()
+    yield
+    expected_alembic_head.cache_clear()
 
 
 def session_factory(*, execute=None, enter_error=None):

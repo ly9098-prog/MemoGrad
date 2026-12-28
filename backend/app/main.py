@@ -22,12 +22,14 @@ from app.core.http_runtime_policy import (
     prepare_http_runtime_role,
     report_http_startup_failure,
 )
+from app.core.log_context import log_event
 from app.core.logging_config import setup_logging
 from app.core.observability_access import require_observability_access
 from app.core.ocr_isolation import (
     is_restricted_ocr_environment,
     loaded_local_ocr_modules,
 )
+from app.core.readiness_cache import CachedProbe
 from app.core.readiness_response import ReadinessSnapshot, build_readiness_response
 from app.core.runtime_http_shutdown import (
     raise_after_http_shutdown,
@@ -205,6 +207,9 @@ async def lifespan(app: FastAPI):
         # Start resource reservation orphan reconciler (all roles)
         await start_resource_reconciler()
 
+        staging_space_probe_cache.open()
+        queue_probe_cache.open()
+
         # ── Yield — application serves requests ──
         yield
     finally:
@@ -212,6 +217,11 @@ async def lifespan(app: FastAPI):
         # Shutdown — ordered, resilient, logged
         # ══════════════════════════════════════════
         logger.info("=== Shutdown sequence started (role=%s) ===", role)
+
+        try:
+            await asyncio.gather(staging_space_probe_cache.close(), queue_probe_cache.close())
+        except Exception as error:
+            shutdown_error = shutdown_error or error
 
         try:
             await drain_queue_for_role(role)
@@ -325,10 +335,32 @@ register_http_exception_handlers(app)
 # --- 健康检查和可观测性 ---
 
 
-# ── OCR readiness hysteresis ──
-# Track consecutive remote OCR health-check failures.
-# Crosses the degraded threshold at 3 consecutive failures.
 ocr_readiness_state = OcrReadinessState()
+READINESS_TIMEOUT_SEC = 4.0
+READINESS_CRITICAL_TIMEOUT_SEC = 3.0
+alembic_probe_cache = CachedProbe()
+staging_probe_cache = CachedProbe()
+staging_space_probe_cache = CachedProbe(timeout=0.25, fallback={"status": "unavailable"})
+queue_probe_cache = CachedProbe(timeout=0.25, fallback="unavailable")
+readiness_logger = logging.getLogger("app.readiness")
+_readiness_signature = None
+
+
+def _log_readiness_transition(status_code: int, content: dict) -> None:
+    global _readiness_signature
+    signature = (status_code, content["degraded"])
+    if signature == _readiness_signature:
+        return
+    _readiness_signature = signature
+    level = "info"
+    if status_code >= 500:
+        level = "error"
+    elif content["degraded"]:
+        level = "warning"
+    log_event(
+        readiness_logger, "health.readiness.changed", level=level,
+        status_code=status_code, degraded=content["degraded"],
+    )
 
 
 @app.get("/health")
@@ -348,6 +380,17 @@ async def live_health():
 
 @app.get("/health/ready")
 async def ready_health():
+    """Return a bounded readiness response for API traffic admission."""
+    try:
+        async with asyncio.timeout(READINESS_TIMEOUT_SEC):
+            return await _ready_health_response()
+    except TimeoutError:
+        content = {"status": "unavailable", "degraded": True}
+        _log_readiness_transition(503, content)
+        return JSONResponse(status_code=503, content=content)
+
+
+async def _ready_health_response():
     """Readiness probe — checks all critical dependencies are healthy.
 
     Returns 503 (via JSONResponse status_code) when any critical
@@ -355,25 +398,28 @@ async def ready_health():
     "degraded" without failing the probe.
 
     Critical (→ 503): database, Redis, Alembic head, staging storage, role
-    dependencies, OCR configuration and worker draining. Non-critical checks
-    (OCR external configuration, queue status) only degrade the response.
+    dependencies, invalid cloud OCR configuration and worker draining. Other
+    OCR configuration issues and queue status only degrade the response.
+    Remote OCR connectivity is deliberately excluded from traffic admission.
     """
-    db_ok = await check_database(async_session)
-    redis_ok = await check_redis(
-        redis_url=settings.REDIS_URL, production_mode=_production_mode
-    )
-    alembic_ok = await check_alembic_head(
-        async_session,
-        script_location=os.path.join(os.path.dirname(__file__), "../alembic"),
-    )
-    staging_ok = await check_staging()
-    staging_space = await check_staging_space()
-    role_ok = await check_role_dependencies(settings)
+    async with asyncio.timeout(READINESS_CRITICAL_TIMEOUT_SEC):
+        db_ok = await check_database(async_session)
+        redis_ok = await check_redis(
+            redis_url=settings.REDIS_URL, production_mode=_production_mode
+        )
+        alembic_ok = await alembic_probe_cache.get(
+            check_alembic_head, async_session,
+            script_location=os.path.join(os.path.dirname(__file__), "../alembic"),
+        )
+        staging_ok = await staging_probe_cache.get(check_staging)
+        role_ok = await check_role_dependencies(settings)
+        ocr_status = await check_ocr_config(settings, ocr_readiness_state, probe_remote=False)
 
-    # Non-critical checks (informational, don't fail probe)
-    ocr_status = await check_ocr_config(settings, ocr_readiness_state)
-    queue_status = await check_queue(
-        redis_url=settings.REDIS_URL, production_mode=_production_mode
+    staging_space, queue_status = await asyncio.gather(
+        staging_space_probe_cache.get(check_staging_space),
+        queue_probe_cache.get(
+            check_queue, redis_url=settings.REDIS_URL, production_mode=_production_mode
+        ),
     )
 
     # Draining is critical — stop the load balancer from sending requests
@@ -401,6 +447,7 @@ async def ready_health():
         redis_configured=bool(settings.REDIS_URL),
         production_mode=_production_mode,
     )
+    _log_readiness_transition(status_code, response_content)
     return JSONResponse(status_code=status_code, content=response_content)
 
 
