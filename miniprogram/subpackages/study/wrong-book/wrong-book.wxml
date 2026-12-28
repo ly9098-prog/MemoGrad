@@ -1,13 +1,17 @@
 <page-meta page-style="{{showFilter ? 'overflow: hidden;' : !loading && list.length === 0 && !listError && !filterCount && !keyword && !searchInput ? 'height: 100vh; overflow: hidden;' : ''}}" />
-<premium-nav title="错题本" variant="forest" background-color="#e5f4ee" bind:back="goBack" />
 <submit-confirm id="actionConfirm" theme="mint" />
 <app-dialog id="appDialog" theme="mint"></app-dialog>
 <view class="page {{contentEntered ? 'route-enter-opacity' : ''}} {{batchMode ? 'page-batch-padding' : ''}} {{!loading && list.length === 0 && !showFilter && filterCount === 0 && !keyword && !searchInput && !listError ? 'page-empty' : ''}}" bindtouchstart="onPageInteraction">
+<view class="top-stage">
+<view wx:if="{{!guestMode && !batchMode && !filterCount && !pendingDays && !reportTopic}}" class="hero-backdrop" aria-hidden="true">
+  <image class="hero-landscape" src="/subpackages/study/assets/wrong-book/hero-landscape.webp" mode="aspectFill" />
+  <view class="hero-veil"></view>
+</view>
+<premium-nav title="错题本" variant="forest" background-color="{{navSolid ? '#f3f6f5' : 'transparent'}}" elevated="{{navSolid}}" bind:back="goBack" />
 <view wx:if="{{guestMode}}" class="guest-empty-state">
 <wrong-book-empty title="登录后显示你的错题" description="游客体验不会写入错题本。" secondary-description="请从首页顶部进入登录。" />
 </view>
-<block wx:else>
-<view class="overview-card">
+<view wx:else class="overview-card">
 <view class="pending-scope" wx:if="{{pendingDays || reportTopic}}">
   <view wx:if="{{reportTopic}}" class="topic-scope">
     <text class="section-title">{{selectedTopic}}</text>
@@ -20,18 +24,15 @@
   <button wx:if="{{!batchMode}}" class="pending-reset" bindtap="resetFilters">重置筛选</button>
 </view>
 <view class="overview-stats" wx:elif="{{!batchMode && !filterCount}}">
-  <view class="hero-art" aria-hidden="true">
-    <image class="hero-landscape" src="/subpackages/study/assets/wrong-book/hero-landscape.webp" mode="aspectFill" />
-    <image class="hero-accents" src="/subpackages/study/assets/wrong-book/hero-accents.svg" mode="aspectFit" />
-  </view>
-  <view class="hero-veil" aria-hidden="true"></view>
   <view class="overview-hero-content">
-    <view class="overview-total"><text class="overview-value">{{stats.total || 0}}</text><text class="overview-total-label">道错题</text></view>
+    <view class="overview-total-row">
+      <view class="overview-total"><text class="overview-value">{{stats.total || 0}}</text><text class="overview-total-label">道错题</text></view>
+      <view class="high-frequency-pill" aria-label="累计高频 {{highFrequencyCount}} 道"><image class="high-frequency-icon" src="/subpackages/study/assets/wrong-book/flame.svg" mode="aspectFit" aria-hidden="true" /><text>累计高频</text><text class="high-frequency-count">{{highFrequencyCount}}</text></view>
+    </view>
     <view class="mastery-summary">
       <view class="mastery-track" aria-role="progressbar" aria-label="错题掌握进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{masteryPercent}}"><view class="mastery-fill" style="width: {{masteryPercent}}%"></view></view>
-      <view class="mastery-labels"><text>已掌握 {{masteredCount}} / {{stats.total || 0}}</text><text>待巩固 {{primaryStatCount}} · {{masteryPercent}}%</text></view>
+      <view class="mastery-labels" aria-label="已掌握 {{masteredCount}} / {{stats.total || 0}}，待巩固 {{primaryStatCount}}，掌握度 {{masteryPercent}}%"><text>已掌握 {{masteredCount}} / {{stats.total || 0}}</text><text>{{masteryPercent}}%</text></view>
     </view>
-    <view class="high-frequency-pill"><image class="high-frequency-icon" src="/subpackages/study/assets/wrong-book/flame.svg" mode="aspectFit" aria-hidden="true" /><text>高频</text><text class="high-frequency-count">{{highFrequencyCount}}</text></view>
   </view>
 </view>
 <view class="search-bar {{searchPending ? 'is-searching' : ''}}" hidden="{{batchMode}}">
@@ -53,12 +54,14 @@
     bindtap="toggleAiInsight" hover-class="insight-main-pressed" aria-expanded="{{aiInsightExpanded}}"
     aria-label="{{aiInsightExpanded ? '收起 AI 洞察' : (aiDiagnosis ? '查看 AI 洞察' : '生成 AI 洞察')}}">
     <view class="insight-main-surface">
-      <image class="insight-icon-image" src="/assets/icons/home-actions/sparkles.svg" aria-hidden="true" />
       <text>{{aiDiagnosisLoading || aiDiagnosisRefreshing ? '分析中' : (aiDiagnosisError ? '重试洞察' : 'AI 洞察')}}</text>
+      <view class="insight-main-arrow" aria-hidden="true"></view>
     </view>
   </button>
 </view>
 </view>
+</view>
+<block wx:if="{{!guestMode}}">
 <view class="insight-card" wx:if="{{!batchMode && !pendingDays && !reportTopic && stats.total > 0}}">
 <insight-disclosure open="{{aiInsightExpanded}}" layout-key="{{aiDiagnosisCacheTimeLabel + ':' + aiDiagnosisLoading + ':' + aiDiagnosisRefreshing}}">
 <view class="insight-detail" catchtap="noop">
@@ -142,12 +145,12 @@
           class="top-action" aria-role="button" aria-label="批量选择错题"
           hover-class="top-action-pressed"
           bindtap="toggleBatchMode"
-        ><view class="top-action-surface"><view class="top-action-icon-wrap"><image class="top-action-icon" src="/assets/images/wrong-book/batch-manage.svg" aria-hidden="true" /></view><text class="top-action-label">批量管理</text></view></view>
+        ><image class="top-action-icon" src="/assets/images/wrong-book/batch-manage.svg" aria-hidden="true" /></view>
 <view
           class="top-action {{exportAvailable ? '' : 'export-unavailable'}}"
           hover-class="{{exportAvailable ? 'top-action-pressed' : 'none'}}"
           bindtap="onViewExportRecords" aria-role="button" aria-label="{{exportAvailable ? '查看导出记录' : '导出不可用'}}" aria-disabled="{{!exportAvailable}}"
-        ><view class="top-action-surface"><view class="top-action-icon-wrap"><image class="top-action-icon" src="/assets/images/wrong-book/export.svg" aria-hidden="true" /></view><text class="top-action-label">导出</text></view></view>
+        ><image class="top-action-icon" src="/assets/images/wrong-book/export.svg" aria-hidden="true" /></view>
 </view>
 </block>
 <block wx:else>

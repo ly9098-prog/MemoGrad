@@ -1,0 +1,337 @@
+--- a/library/index.js
++++ b/library/index.js
+@@ -5,8 +5,6 @@
+ const formulaContent = require('../utils/formula-content')
+ const Parser = require('../utils/mp-html-parser')
+ const LatexPlugin = require('../utils/katex/index')
+-const { createRenderCache } = require('../utils/formula-render-cache')
+-const titleNodesCache = createRenderCache(128, 256 * 1024)
+ const { resolveGraphImageUrl, resolveGraphThumbnailUrl, resolveGraphPreviewUrl } = require('../utils/formula-graph')
+ const { parseServerUtc, getChinaWallParts } = require('../../../utils/china-time')
+ 
+@@ -24,9 +22,6 @@
+ }
+ 
+ function renderFormulaTitleNodes(title, compact = false) {
+-  const key = (compact ? 'compact:' : 'title:') + String(title || '')
+-  const cached = titleNodesCache.get(key)
+-  if (cached !== undefined) return cached
+   const normalized = formulaContent.normalizeMixedContent(title)
+   const source = compact ? normalized.replace(/\\displaystyle\b/g, '\\textstyle') : normalized
+   if (!source) return []
+@@ -41,7 +36,7 @@
+       imgList: [],
+       plugins: [new LatexPlugin()],
+     }
+-    return titleNodesCache.set(key, new Parser(host).parse(source))
++    return new Parser(host).parse(source)
+   } catch (error) {
+     console.warn('Formula library title render failed, falling back to plain text', error)
+     return [{ type: 'text', text: String(title || '') }]
+@@ -745,8 +740,7 @@
+     this.setData({ [loadingFlag]: true, ...(replace ? { loadingMore: false } : {}), loadError: false })
+     try {
+       var baseParams = this._buildFormulaParams(d)
+-      var fetchResult = await this._fetchFormulaPages(baseParams, d.pageSize, d.activeLibraryType,
+-        () => this._pageAlive && readerState.sameSession(session) && requestVersion === this._replaceRequestVersion)
++      var fetchResult = await this._fetchFormulaPages(baseParams, d.pageSize, d.activeLibraryType)
+       if (!this._pageAlive || !readerState.sameSession(session) || requestVersion !== (this._replaceRequestVersion || 0)) return
+       this.setData(this._buildFormulaResultPatch(fetchResult, d, replace, requestVersion), () => this._revealFormulaEntries())
+     } catch (e) {
+@@ -773,14 +767,13 @@
+     return params
+   },
+ 
+-  async _fetchFormulaPages(baseParams, pageSize, activeLibraryType, isCurrent = () => true) {
++  async _fetchFormulaPages(baseParams, pageSize, activeLibraryType) {
+     var requestPage = this.data.page, responseData = null, rawItems = [], items = [], attempts = 0
+     do {
+       responseData = await api.request(
+         'GET', '/formulas', Object.assign({}, baseParams, { page: requestPage }),
+         { auth: 'optional' },
+       )
+-      if (!isCurrent()) return null
+       rawItems = (responseData && responseData.items) || []
+       var decorated = this.decorateFormulaItems(rawItems)
+       items = filterFormulaItemsByLibraryType(decorated, activeLibraryType)
+@@ -790,37 +783,31 @@
+   },
+ 
+   _buildFormulaResultPatch(fetchResult, d, replace, requestVersion) {
+-    const rawTotal = fetchResult.responseData && (fetchResult.responseData.filtered_total != null
+-      ? fetchResult.responseData.filtered_total : fetchResult.responseData.total)
+-    const parsedTotal = Number(rawTotal)
+-    const hasKnownTotal = rawTotal != null && Number.isFinite(parsedTotal) && parsedTotal >= 0
+-    const previous = replace ? [] : (d.formulas || [])
+-    const seen = new Set()
+-    const retained = previous.filter(item => {
+-      const key = String(item.id)
+-      if (seen.has(key)) return false
+-      seen.add(key)
+-      return true
+-    })
+-    const added = []
+-    for (const item of fetchResult.items) {
+-      const key = String(item.id)
+-      if (!replace && seen.has(key)) continue
+-      seen.add(key)
+-      added.push({ ...item, _entryState: 'pending',
++    var rawTotal = (fetchResult.responseData && (fetchResult.responseData.filtered_total != null ? fetchResult.responseData.filtered_total : fetchResult.responseData.total))
++    var parsedTotal = Number(rawTotal)
++    var hasKnownTotal = Number.isFinite(parsedTotal) && parsedTotal >= 0
++    var mergedFormulas = replace ? fetchResult.items : (d.formulas || []).concat(fetchResult.items).filter(function(item, index, list) {
++      return list.findIndex(function(candidate) { return String(candidate.id) === String(item.id) }) === index
++    })
++    const existingIds = new Set(replace ? [] : (d.formulas || []).map(item => String(item.id)))
++    let batchIndex = 0
++    mergedFormulas = mergedFormulas.map(item => {
++      if (existingIds.has(String(item.id))) return item
++      return {
++        ...item,
++        _entryState: 'pending',
+         _entryKey: `${requestVersion}:${fetchResult.requestPage}:${item.id}`,
+-        _entryDelay: Math.min(added.length, FORMULA_ENTRY_MAX_STAGGER) * FORMULA_ENTRY_STAGGER_MS })
+-    }
+-    const count = retained.length + added.length
+-    const patch = {
+-      total: hasKnownTotal ? parsedTotal : count, page: fetchResult.requestPage,
+-      hasMore: hasKnownTotal ? Math.max(0, fetchResult.requestPage - 1) * fetchResult.pageSize < parsedTotal
+-        : fetchResult.rawItems.length === fetchResult.pageSize,
++        _entryDelay: Math.min(batchIndex++, FORMULA_ENTRY_MAX_STAGGER) * FORMULA_ENTRY_STAGGER_MS,
++      }
++    })
++    var fetchedThroughPage = Math.max(0, fetchResult.requestPage - 1)
++    var totalItems = hasKnownTotal ? parsedTotal : mergedFormulas.length
++    var hasMoreByResponse = fetchResult.rawItems.length === fetchResult.pageSize
++    return {
++      formulas: mergedFormulas, total: totalItems, page: fetchResult.requestPage,
++      hasMore: hasKnownTotal ? fetchedThroughPage * fetchResult.pageSize < totalItems : hasMoreByResponse,
+       initialLoading: false, loadingMore: false, contentReady: true,
+     }
+-    if (replace || retained.length !== previous.length) patch.formulas = retained.concat(added)
+-    else added.forEach((item, index) => { patch[`formulas[${previous.length + index}]`] = item })
+-    return patch
+   },
+ 
+   _revealFormulaEntries() {
+@@ -906,10 +893,13 @@
+   },
+ 
+   onGraphImageError(e) {
+-    const index = this.data.formulas.findIndex(item => String(item.id) === String(e.currentTarget.dataset.id))
+-    if (index >= 0 && !this.data.formulas[index].graphLoadError) {
+-      this.setData({ [`formulas[${index}].graphLoadError`]: true })
+-    }
++    const formulaId = e.currentTarget.dataset.id
++    const formulas = (this.data.formulas || []).map((item) => (
++      String(item.id) === String(formulaId)
++        ? { ...item, graphLoadError: true }
++        : item
++    ))
++    this.setData({ formulas })
+   },
+ 
+   async loadFavoriteIds() {
+@@ -996,19 +986,19 @@
+       // an older response must not undo the user's latest toggle.
+       this._favoriteRequestVersion++
+       const isFavorited = !current
+-      const formulas = this.data.formulas || []
+-      const index = formulas.findIndex(item => Number(item.id) === formulaId)
++      let formulas = (this.data.formulas || []).map((item) => (
++        Number(item.id) === formulaId
++          ? { ...item, isFavorited, is_favorited: isFavorited }
++          : item
++      ))
+       const favoriteIds = isFavorited
+         ? Array.from(new Set((this.data.favoriteIds || []).concat([formulaId])))
+-        : (this.data.favoriteIds || []).filter(id => Number(id) !== formulaId)
+-      const patch = { favoriteIds }
++        : (this.data.favoriteIds || []).filter((id) => Number(id) !== formulaId)
++
+       if (this.data.onlyFavorites && !isFavorited) {
+-        patch.formulas = formulas.filter(item => Number(item.id) !== formulaId)
+-      } else if (index >= 0) {
+-        patch[`formulas[${index}].isFavorited`] = isFavorited
+-        patch[`formulas[${index}].is_favorited`] = isFavorited
++        formulas = formulas.filter((item) => Number(item.id) !== formulaId)
+       }
+-      this.setData(patch)
++      this.setData({ formulas, favoriteIds })
+       wx.showToast({ title: current ? '已取消收藏' : '已收藏', icon: 'none' })
+     } catch (err) {
+       if (!this._pageAlive || !readerState.sameSession(session)) return
+--- a/reader/index.js
++++ b/reader/index.js
+@@ -648,11 +648,10 @@
+       wx.showToast({ title: '标记未保存，请重试', icon: 'none' })
+       return
+     }
+-    const patch = { 'currentCard.isMastered': isMastered }
+-    this.data.displayCards.forEach((card, index) => {
+-      if (sameId(card.id, current.id)) patch[`displayCards[${index}].isMastered`] = isMastered
++    this.setData({
++      currentCard: { ...current, isMastered },
++      displayCards: this.data.displayCards.map(card => sameId(card.id, current.id) ? { ...card, isMastered } : card),
+     })
+-    this.setData(patch)
+   },
+ 
+   switchRandomCard(nextIndex, direction) {
+@@ -720,15 +719,15 @@
+         ? this._favoriteIds.filter((id) => !sameId(id, cardId))
+         : this._favoriteIds.filter((id) => !sameId(id, cardId)).concat([cardId])
+ 
+-      // A late response patches the live matching card, never an old card snapshot.
+-      const patch = { favoriteBusy: false }
+-      this.data.displayCards.forEach((item, index) => {
+-        if (sameId(item.id, cardId)) patch[`displayCards[${index}].isFavorited`] = !wasFavorited
++      this.setData({
++        // A swipe may finish during the write. Update current data by ID;
++        // the snapshot taken before the request must not restore the old card.
++        displayCards: this.data.displayCards.map(item => sameId(item.id, cardId)
++          ? { ...item, isFavorited: !wasFavorited } : item),
++        currentCard: sameId(this.data.currentCard && this.data.currentCard.id, cardId)
++          ? { ...this.data.currentCard, isFavorited: !wasFavorited } : this.data.currentCard,
++        favoriteBusy: false,
+       })
+-      if (sameId(this.data.currentCard && this.data.currentCard.id, cardId)) {
+-        patch['currentCard.isFavorited'] = !wasFavorited
+-      }
+-      this.setData(patch)
+       wx.showToast({ title: wasFavorited ? '已取消收藏' : '已收藏', icon: 'none' })
+     } catch (err) {
+       if (!this._readerAlive || !this.readerSessionValid()) return
+--- a/components/formula-card/index.js
++++ b/components/formula-card/index.js
+@@ -6,9 +6,6 @@
+ const Parser = require('../../utils/mp-html-parser')
+ const LatexPlugin = require('../../utils/katex/index')
+ const { computeDisplayGraphUrl, computeGraphViewportRatio } = require('../../utils/formula-graph')
+-const { createRenderCache } = require('../../utils/formula-render-cache')
+-const cardRenderCache = createRenderCache(8, 512 * 1024)
+-let renderFailureVersion = 0
+ 
+ /**
+  * Check whether a rich-text node tree contains any KaTeX error indicator.
+@@ -380,7 +377,6 @@
+   } catch (err) {
+     console.warn('Formula render failed, falling back to source text', err)
+   }
+-  renderFailureVersion++
+   return [{ type: 'text', text: source }]
+ }
+ 
+@@ -403,12 +399,8 @@
+     // renders as red-error spans instead of throwing). Replace each error
+     // node's content with sanitized plain text so "KaTeX parse error" never
+     // appears in the UI.
+-    // The usual valid tree needs one diagnostic scan, not recursive cloning.
+-    if (!containsRenderError(nodes)) return nodes
+-    renderFailureVersion++
+     return cleanFormulaErrorNodes(nodes)
+   } catch (err) {
+-    renderFailureVersion++
+     console.warn('Formula prose render failed, falling back to plain text', err)
+     return [{ type: 'text', text: source.replace(/<[^>]+>/g, '') }]
+   }
+@@ -468,29 +460,6 @@
+   }
+ }
+ 
+-
+-function prepareCardRender(card, renderKey) {
+-  // createRenderKey includes every content input; flags and viewport widths stay live.
+-  var prepared = cardRenderCache.get(renderKey)
+-  if (prepared === undefined) {
+-    var version = renderFailureVersion
+-    prepared = { formulaBlocks: prepareFormulaBlocks(card), content: prepareContent(card) }
+-    // Invalid non-JSON cards use a fallback key which is not content-unique.
+-    if (version === renderFailureVersion && renderKey.charAt(0) === '[') cardRenderCache.set(renderKey, prepared)
+-  }
+-  return {
+-    content: prepared.content,
+-    // Native width/scroll measurements belong to this mount, never the shared cache.
+-    formulaBlocks: prepared.formulaBlocks.map(function (block) {
+-      return Object.assign({}, block, { readingRows: block.readingRows.map(function (row) {
+-        return Object.assign({}, row, { lineItems: row.lineItems.map(function (item) {
+-          return Object.assign({}, item)
+-        }) })
+-      }) })
+-    }),
+-  }
+-}
+-
+ Component({
+   properties: {
+     ordinal: { type: Number, value: 1 },
+@@ -514,9 +483,8 @@
+             this.cancelFormulaGesture()
+             this._readingLayouts = {}
+             patch.cardRenderKey = renderKey
+-            var prepared = prepareCardRender(nextCard, renderKey)
+-            patch.formulaBlocks = prepared.formulaBlocks
+-            patch.content = prepared.content
++            patch.formulaBlocks = prepareFormulaBlocks(nextCard)
++            patch.content = prepareContent(nextCard)
+             patch.expandedExamples = {}
+             patch.activeSection = this.firstSection(patch.formulaBlocks, patch.content, nextCard)
+             this._sectionEpoch = (this._sectionEpoch || 0) + 1
+@@ -642,12 +610,10 @@
+       this._readingDetached = false
+       this._syncGraphViewportRatio()
+       if (!this.data.cardRenderKey && this.data.card) {
+-        var renderKey = formulaContent.createRenderKey(this.data.card)
+-        var prepared = prepareCardRender(this.data.card, renderKey)
+         this.setData({
+-          cardRenderKey: renderKey,
+-          formulaBlocks: prepared.formulaBlocks,
+-          content: prepared.content,
++          cardRenderKey: formulaContent.createRenderKey(this.data.card),
++          formulaBlocks: prepareFormulaBlocks(this.data.card),
++          content: prepareContent(this.data.card),
+         }, () => {
+           this.measureFormulaOverflow()
+         })
+@@ -758,28 +724,26 @@
+       }
+ 
+       var cursor = 0
+-      var patch = {}
+-      ;(this.data.formulaBlocks || []).forEach(function (block, blockIndex) {
+-        var hasWideRows = false
+-        ;(block.readingRows || []).forEach(function (row, rowIndex) {
++      var changed = false
++      var blocks = (this.data.formulaBlocks || []).map(function (block) {
++        var blockChanged = false
++        var rows = (block.readingRows || []).map(function (row) {
+           var canScrollX = false
+           ;(row.lineItems || []).forEach(function () {
+             if (Number(formulas[cursor].width) > Number(frames[cursor].width) + 1) canScrollX = true
+             cursor++
+           })
+-          hasWideRows = hasWideRows || canScrollX
+-          var prefix = 'formulaBlocks[' + blockIndex + '].readingRows[' + rowIndex + ']'
+-          if (row.canScrollX !== canScrollX) patch[prefix + '.canScrollX'] = canScrollX
+-          if (row.isScrollable !== canScrollX) patch[prefix + '.isScrollable'] = canScrollX
++          if (row.canScrollX === canScrollX && row.isScrollable === canScrollX) return row
++          blockChanged = true
++          return Object.assign({}, row, { canScrollX: canScrollX, isScrollable: canScrollX })
+         })
+-        if (block.hasWideRows !== hasWideRows) patch['formulaBlocks[' + blockIndex + '].hasWideRows'] = hasWideRows
++        var hasWideRows = rows.some(function (row) { return row.canScrollX })
++        if (!blockChanged && block.hasWideRows === hasWideRows) return block
++        changed = true
++        return Object.assign({}, block, { readingRows: rows, hasWideRows: hasWideRows })
+       })
+-      if (Object.keys(patch).length) {
+-        this._readingLayouts = {}
+-        this.setData(patch)
+-      }
+-    },
+-
++      if (changed) this.setData({ formulaBlocks: blocks })
++    },
+     openFormulaReading(event) {
+       var index = Number(event.currentTarget.dataset.index)
+       var block = this.data.formulaBlocks[index]

@@ -38,7 +38,6 @@
 
   <view class="mw-queue-card">
     <view class="mw-tabs" aria-role="tablist">
-      <view class="mw-tab-indicator" style="transform: translateX({{activeTab === 'high' ? 0 : (activeTab === 'recent' ? 100 : 200)}}%);" aria-hidden="true"></view>
       <button wx:for="{{tabs}}" wx:key="key" class="mw-button {{launching ? 'is-disabled' : ''}} mw-tab {{activeTab === item.key ? 'is-active' : ''}}" data-tab="{{item.key}}" bindtap="switchTab" hover-class="mw-tab-pressed" disabled="{{launching}}" aria-role="tab" aria-selected="{{activeTab === item.key}}" aria-label="{{item.label}}，{{counts[item.key]}}题"><view class="mw-tab-surface"><text>{{item.label}}</text><text class="mw-tab-count">{{counts[item.key]}}</text></view></button>
     </view>
     <view class="mw-list" aria-role="tabpanel">
@@ -46,17 +45,23 @@
         <button wx:if="{{batchMode}}" class="mw-button mw-select-target" data-id="{{item.id}}" catchtap="toggleSelection" hover-class="mw-pressed" aria-label="{{selectedIdMap[item.id] ? '取消选择' : '选择'}}{{item.title}}" aria-pressed="{{!!selectedIdMap[item.id]}}"><view class="mw-check {{selectedIdMap[item.id] ? 'is-checked' : ''}}"><image wx:if="{{selectedIdMap[item.id]}}" class="mw-check-mark" src="/assets/icons/mobile-controls/check.svg" aria-hidden="true" /></view></button>
 
         <view class="mw-item-body">
+          <view class="mw-item-top">
+            <view class="mw-item-subject"><view class="mw-subject-dot {{item.subjectTone}}" aria-hidden="true"></view><text>{{item.subjectShort}}</text></view>
+            <text wx:if="{{item.dateLabel}}" class="mw-item-date">{{item.dateLabel}}</text>
+          </view>
           <text class="mw-item-title">{{item.title}}</text>
-          <view class="mw-item-meta">
-            <text class="mw-item-note">{{item.subjectShort}}{{item.meta ? ' · ' + item.meta : ''}}</text>
-            <view wx:if="{{!batchMode}}" class="mw-mastery" aria-hidden="true">
-              <view class="mw-ring" style="{{item.ringStyle}}"></view>
-              <text>{{item.mastery}}%</text>
+          <view class="mw-item-bottom">
+            <text class="mw-reason-tag">{{item.reasonLabel}}</text>
+            <view wx:if="{{!batchMode}}" class="mw-mastery {{item.complete ? 'is-complete' : ''}}" aria-label="{{item.masteryLabel}} {{item.mastery}}%">
+              <view wx:if="{{item.complete}}" class="mw-complete-badge" aria-hidden="true"><image class="mw-complete-icon" src="/assets/icons/mobile-controls/check.svg" /></view>
+              <view wx:else class="mw-ring" style="{{item.ringStyle}}" aria-hidden="true"></view>
+              <text class="mw-mastery-value">{{item.mastery}}%</text>
+              <text wx:if="{{item.complete}}" class="mw-mastery-label">已掌握</text>
             </view>
           </view>
         </view>
       </view>
-      <view wx:if="{{!previewLists[activeTab].length}}" class="mw-empty"><text class="mw-empty-title">{{counts[activeTab] ? '当前预览暂无题目' : (activeTab === 'high' ? '暂无高频错题' : (activeTab === 'recent' ? '近 14 天没有新增错题' : '还没有已掌握的错题'))}}</text><text class="mw-empty-desc">{{counts[activeTab] ? '可在全部错题中继续查看' : '可切换分类，继续复习'}}</text></view>
+      <view wx:if="{{!previewLists[activeTab].length}}" class="mw-empty"><text class="mw-empty-title">{{counts[activeTab] ? '当前预览暂无题目' : (activeTab === 'high' ? '暂无待练高频错题' : (activeTab === 'recent' ? '近 14 天没有新增错题' : '还没有已掌握的错题'))}}</text><text class="mw-empty-desc">{{counts[activeTab] ? '可在全部错题中继续查看' : '可切换分类，继续复习'}}</text></view>
     </view>
     <button class="mw-button mw-queue-footer" bindtap="viewAll" hover-class="mw-pressed">查看全部错题<image class="mw-arrow" src="/assets/icons/mobile-controls/chevron-right.svg" aria-hidden="true" /></button>
   </view>

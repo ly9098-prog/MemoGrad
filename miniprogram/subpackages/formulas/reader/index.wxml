@@ -1,7 +1,41 @@
 <app-dialog id="appDialog" theme="mint"></app-dialog>
 <shared-card-transition id="readerSharedTransition" transition-key="{{sharedCardKey}}" />
-<view class="fr-page">
-  <premium-nav title="速记卡" variant="mint" bind:back="goBack" />
+<view class="fr-page {{recitationMode ? 'fr-recite' : ''}}">
+  <premium-nav title="速记卡" variant="handout" background-color="#E9F2EE" bind:back="goBack" />
+  <view wx:if="{{!loading && !loadError && currentCard}}" class="fr-reader-meta">
+    <view class="fr-reading-context">
+      <image class="fr-meta-icon" src="{{recitationMode ? '/assets/icons/mobile-controls/layers.svg' : '/subpackages/formulas/assets/folio/book-open.svg'}}" mode="aspectFit" aria-hidden="true" />
+      <text class="fr-mode-label">{{recitationMode ? '背诵' : '浏览'}}</text>
+    </view>
+    <view class="fr-sequence" wx:if="{{canGoPrev || canGoNext}}">
+      <button class="fr-step" size="mini" disabled="{{!canGoPrev || loadingNext}}" hover-class="fr-control-pressed" hover-start-time="0" hover-stay-time="80" bindtap="goPrev" aria-label="上一张">
+        <image class="fr-meta-icon" src="/subpackages/formulas/assets/folio/chevron-left.svg" mode="aspectFit" aria-hidden="true" />
+      </button>
+      <text class="fr-position" wx:if="{{loadingNext}}">加载中</text>
+      <text class="fr-position" wx:elif="{{isRandom}}">随机</text>
+      <text class="fr-position" wx:else>第 {{sequencePosition}} / {{sequenceTotal || sequenceIds.length}} 张</text>
+      <button class="fr-step" size="mini" disabled="{{!canGoNext || loadingNext}}" hover-class="fr-control-pressed" hover-start-time="0" hover-stay-time="80" bindtap="goNext" aria-label="下一张">
+        <image class="fr-meta-icon" src="/subpackages/formulas/assets/folio/chevron-right.svg" mode="aspectFit" aria-hidden="true" />
+      </button>
+    </view>
+    <view class="fr-reader-actions">
+      <view wx:if="{{!guestMode}}"
+        class="fr-card-favorite {{currentCard.isFavorited ? 'active' : ''}} {{favoriteBusy ? 'disabled' : ''}}"
+        data-id="{{currentCard.id}}"
+        hover-class="fr-control-pressed" hover-start-time="0" hover-stay-time="80"
+        bindtap="toggleFavorite"
+        role="button"
+        aria-label="{{currentCard.isFavorited ? '取消收藏' : '收藏公式'}}"
+        aria-pressed="{{currentCard.isFavorited}}"
+        aria-disabled="{{favoriteBusy}}"
+      >
+        <image class="fr-bookmark-icon" src="/subpackages/formulas/assets/folio/{{currentCard.isFavorited ? 'bookmark-filled' : 'bookmark'}}.svg" mode="aspectFit" aria-hidden="true" />
+      </view>
+      <view wx:else class="fr-card-favorite is-locked" aria-disabled="true">
+        <image class="fr-bookmark-icon" src="/assets/icons/mobile-controls/lock.svg" mode="aspectFit" aria-hidden="true" />
+      </view>
+    </view>
+  </view>
 
   <view class="fr-loading" wx:if="{{loading}}">
     <image class="fr-loading-mark" src="/assets/icons/mobile-controls/book-open.svg" mode="aspectFit" aria-hidden="true" />
@@ -18,8 +52,8 @@
     <image class="fr-error-mark" src="/assets/icons/mobile-controls/circle-exclamation-point.svg" mode="aspectFit" aria-hidden="true" />
     <text class="fr-state-title">暂时无法打开这张速记卡</text>
     <text class="fr-state-desc">{{errorText || '请检查网络后重新加载'}}</text>
-    <button class="fr-retry" hover-class="fr-control-pressed" bindtap="retryLoad">重新加载</button>
-    <button class="fr-back-link" hover-class="fr-control-pressed" bindtap="goBack">返回速记卡库</button>
+    <button class="fr-retry" hover-class="fr-control-pressed" hover-start-time="0" hover-stay-time="80" bindtap="retryLoad">重新加载</button>
+    <button class="fr-back-link" hover-class="fr-control-pressed" hover-start-time="0" hover-stay-time="80" bindtap="goBack">返回速记卡库</button>
   </view>
 
   <!-- 非加载、非错误但没有有效卡片 -->
@@ -27,8 +61,8 @@
     <image class="fr-error-mark" src="/assets/icons/mobile-controls/book-open.svg" mode="aspectFit" aria-hidden="true" />
     <text class="fr-state-title">速记内容暂不可用</text>
     <text class="fr-state-desc">该速记卡可能存在格式问题或已被移除</text>
-    <button class="fr-retry" hover-class="fr-control-pressed" bindtap="retryLoad">重新加载</button>
-    <button class="fr-back-link" hover-class="fr-control-pressed" bindtap="goBack">返回速记卡库</button>
+    <button class="fr-retry" hover-class="fr-control-pressed" hover-start-time="0" hover-stay-time="80" bindtap="retryLoad">重新加载</button>
+    <button class="fr-back-link" hover-class="fr-control-pressed" hover-start-time="0" hover-stay-time="80" bindtap="goBack">返回速记卡库</button>
   </view>
 
   <scroll-view
@@ -38,7 +72,7 @@
     enhanced
     show-scrollbar="{{false}}"
     scroll-top="{{readerScrollTop}}"
-    bindscroll="onReaderScroll"
+    scroll-with-animation="{{readerScrollAnimated}}"
     bindtouchstart="onReaderTouchStart"
     bindtouchmove="onReaderTouchMove"
     bindtouchend="onReaderTouchEnd"
@@ -46,47 +80,15 @@
   >
     <view class="fr-card-wrap {{recitationMode ? 'is-recite' : ''}}">
       <view class="fr-transition-stage {{transitionClass}}">
-        <view class="fr-reader-meta">
-          <view class="fr-reading-context">
-            <image class="fr-meta-icon" src="/assets/icons/mobile-controls/{{recitationMode ? 'layers' : 'book-open'}}.svg" mode="aspectFit" aria-hidden="true" />
-            <text class="fr-mode-label">{{recitationMode ? '背诵' : '浏览'}}</text>
-          </view>
-          <view class="fr-sequence" wx:if="{{canGoPrev || canGoNext}}">
-            <button class="fr-step" size="mini" disabled="{{!canGoPrev || loadingNext}}" hover-class="fr-control-pressed" bindtap="goPrev" aria-label="上一张">
-              <image class="fr-meta-icon" src="/assets/icons/mobile-controls/chevron-left.svg" mode="aspectFit" aria-hidden="true" />
-            </button>
-            <text class="fr-position" wx:if="{{loadingNext}}">加载中</text>
-            <text class="fr-position" wx:elif="{{isRandom}}">随机</text>
-            <text class="fr-position" wx:elif="{{sequenceHasPrev || sequenceHasNext}}">第 {{sequencePosition}} 张</text>
-            <text class="fr-position" wx:else>{{sequenceIndex + 1}} / {{sequenceIds.length}}</text>
-            <button class="fr-step" size="mini" disabled="{{!canGoNext || loadingNext}}" hover-class="fr-control-pressed" bindtap="goNext" aria-label="下一张">
-              <image class="fr-meta-icon" src="/assets/icons/mobile-controls/chevron-right.svg" mode="aspectFit" aria-hidden="true" />
-            </button>
-          </view>
-          <view class="fr-reader-actions">
-            <view wx:if="{{!guestMode}}"
-              class="fr-card-favorite {{currentCard.isFavorited ? 'active' : ''}} {{favoriteBusy ? 'disabled' : ''}}"
-              data-id="{{currentCard.id}}"
-              hover-class="fr-control-pressed"
-              bindtap="toggleFavorite"
-              role="button"
-              aria-label="{{currentCard.isFavorited ? '取消收藏' : '收藏公式'}}"
-              aria-pressed="{{currentCard.isFavorited}}"
-              aria-disabled="{{favoriteBusy}}"
-            >
-              <image class="fr-bookmark-icon" src="/assets/icons/mobile-controls/{{currentCard.isFavorited ? 'bookmark-check' : 'bookmark'}}.svg" mode="aspectFit" aria-hidden="true" />
-            </view>
-            <view wx:else class="fr-card-favorite is-locked" aria-disabled="true">
-              <image class="fr-bookmark-icon" src="/assets/icons/mobile-controls/lock.svg" mode="aspectFit" aria-hidden="true" />
-            </view>
-          </view>
-        </view>
-
         <formula-card
           id="readerFormulaCard"
           card="{{currentCard}}"
           recitationMode="{{recitationMode}}"
           readingHeight="{{recitationHeight}}"
+          ordinal="{{isRandom ? currentIndex + 1 : sequencePosition}}"
+          status-disabled="{{loadingNext || favoriteBusy}}"
+          bind:masterychange="toggleMastery"
+          bind:sectionjump="onSectionJump"
           graphImageUrl="{{currentCard.graphImageUrl}}"
           graphThumbnailUrl="{{currentCard.graphThumbnailUrl}}"
           bind:readingchange="onFormulaReadingChange"

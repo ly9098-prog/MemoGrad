@@ -33,20 +33,6 @@ function assertEq(actual, expected, msg) {
   console.error('    actual:', JSON.stringify(actual))
 }
 
-function assertNeq(actual, expected, msg) {
-  if (actual !== expected) { passed++; return }
-  failed++
-  console.error('  FAIL:', msg + ' (should NOT equal ' + JSON.stringify(expected) + ')')
-}
-
-function assertIn(haystack, needle, msg) {
-  if (haystack.indexOf(needle) !== -1) { passed++; return }
-  failed++
-  console.error('  FAIL:', msg)
-  console.error('    needle:', JSON.stringify(needle))
-  console.error('    haystack was:', JSON.stringify(haystack.slice(0, 200)))
-}
-
 function group(name, fn) {
   console.log('\n' + name)
   fn()

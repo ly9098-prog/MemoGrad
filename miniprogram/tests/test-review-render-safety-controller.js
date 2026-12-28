@@ -78,3 +78,23 @@ test('checkSetDataSize checks payload size in dev mode', () => {
   controller.checkSetDataSize({ small: 'data' })
   // No throw, just warns if over threshold
 })
+
+
+test('payload warnings work without browser Blob and measure Unicode as UTF-8 bytes', () => {
+  const fs = require('node:fs'), vm = require('node:vm')
+  const source = fs.readFileSync(require.resolve('../subpackages/study/review-today/utils/render-safety-controller'), 'utf8')
+  const warnings = [], module = { exports: {} }
+  vm.runInNewContext(source, { module, console: { warn: message => warnings.push(message) } })
+  const controller = module.exports.createRenderSafetyController({ isDev: () => true })
+  for (const text of ['a'.repeat(204780), '汉'.repeat(68000), '😀'.repeat(51000)]) {
+    controller.checkSetDataSize({ text })
+  }
+  assert.equal(warnings.length, 0)
+  for (const text of ['a'.repeat(204800), '汉'.repeat(69000), '😀'.repeat(52000)]) {
+    controller.checkSetDataSize({ text })
+  }
+  assert.equal(warnings.length, 3)
+  assert.ok(warnings.every(message => message.includes('[SETDATA_SIZE]') && message.includes('text')))
+  const circular = {}; circular.self = circular
+  assert.doesNotThrow(() => controller.checkSetDataSize(circular))
+})

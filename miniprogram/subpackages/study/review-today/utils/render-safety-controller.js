@@ -59,7 +59,13 @@ function checkSetDataSizeImpl(options, data) {
   if (!options.isDev()) return
   var THRESHOLD = 200 * 1024
   try {
-    var size = new Blob([JSON.stringify(data)]).size
+    // WeChat's logic layer has no browser Blob. Count serialized UTF-8 bytes.
+    var text = JSON.stringify(data), size = 0
+    for (var i = 0; i < text.length; i++) {
+      var point = text.codePointAt(i)
+      size += point <= 0x7f ? 1 : point <= 0x7ff ? 2 : point <= 0xffff ? 3 : 4
+      if (point > 0xffff) i++
+    }
     if (size > THRESHOLD) {
       console.warn('[SETDATA_SIZE] payload ~' + (size / 1024).toFixed(0) + 'KB for keys: ' + Object.keys(data).join(', ') + ' (threshold: ' + (THRESHOLD / 1024) + 'KB)')
     }

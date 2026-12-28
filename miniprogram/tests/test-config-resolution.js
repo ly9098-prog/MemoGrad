@@ -37,14 +37,6 @@ function assertEqual(actual, expected, msg) {
   console.error('    actual:', JSON.stringify(actual))
 }
 
-function assertNotEqual(actual, unexpected, msg) {
-  if (actual !== unexpected) { passed++; return }
-  failed++
-  console.error('  FAIL:', msg)
-  console.error('    should not be:', JSON.stringify(unexpected))
-  console.error('    actual:', JSON.stringify(actual))
-}
-
 // ══════════════════════════════════════════════
 // Test resolveRuntimeConfig directly (pure function)
 // ══════════════════════════════════════════════

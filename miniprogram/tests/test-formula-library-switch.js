@@ -1,3 +1,5 @@
+const renderCache = require('../subpackages/formulas/utils/formula-render-cache')
+const { applyDataPatch } = require('./helpers/set-data-patch')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -25,6 +27,7 @@ function fixture({ useCatalog = false } = {}) {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../subpackages/formulas/library/index.js'), 'utf8'), {
     Page: value => { definition = value }, wx, console, clearTimeout, setTimeout,
     require(name) {
+      if (name.endsWith('formula-render-cache')) return renderCache
       if (name.endsWith('/api')) return api
       if (name.endsWith('formula-reader-state')) return { sessionIdentity: () => session, sameSession: value => value === session }
       return {}
@@ -33,7 +36,7 @@ function fixture({ useCatalog = false } = {}) {
   const page = { ...definition, data: structuredClone(definition.data),
     setData(patch, callback) {
       patches.push(structuredClone(patch))
-      Object.assign(this.data, patch)
+      applyDataPatch(this.data, patch)
       if (callback) callback.call(this)
     },
     decorateFormulaItems: rows => rows,
@@ -47,33 +50,28 @@ function fixture({ useCatalog = false } = {}) {
 const change = (page, type) => page.onLibraryTypeChange({ currentTarget: { dataset: { type } } })
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
-test('library toolbar aligns controls and keeps list metadata inside the list card', () => {
+test('folio toolbar keeps one hairline, an inline search and every existing filter entry', () => {
   const styles = fs.readFileSync(path.join(__dirname, '../subpackages/formulas/library/index.wxss'), 'utf8')
   const template = fs.readFileSync(path.join(__dirname, '../subpackages/formulas/library/index.wxml'), 'utf8')
-  assert.match(styles, /\.fl-library-switch\s*\{[^}]*border-radius:\s*999px;/)
-  assert.match(styles, /\.fl-library-tab\s*\{[^}]*border-radius:\s*999px;/)
-  assert.match(styles, /\.fl-library-tab\.active\s*\{[^}]*background:\s*#FFFFFF/)
-  assert.match(styles, /\.fl-filter-button\s*\{[^}]*position:\s*relative;[^}]*padding:\s*0 8px;/)
-  assert.match(styles, /\.fl-search-box\s*\{[^}]*flex:\s*1 1 80%;/)
-  assert.match(styles, /\.fl-search-row \.fl-filter-button\s*\{[^}]*width:\s*auto;[^}]*margin:\s*0 0 0 auto;[^}]*padding:\s*0 8px;/)
-  assert.match(styles, /\.fl-list-head \.fl-quick-favorites\s*\{[^}]*width:\s*auto;[^}]*margin:\s*0 0 0 auto;/)
-  assert.doesNotMatch(styles, /\.fl-filter-button\s*\{[^}]*border-radius:\s*999px;/)
-  assert.match(styles, /\.fl-filter-button::before\s*\{[^}]*position:\s*absolute;[^}]*left:\s*0;[^}]*transform:\s*translateY\(-50%\);/)
-  assert.match(styles, /\.fl-mode-switch\s*\{[^}]*border-radius:\s*999px;/)
-  assert.match(styles, /\.fl-mode-switch::before\s*\{[^}]*border-radius:\s*999px;/)
-  assert.match(styles, /\.fl-mode-tab\s*\{[^}]*border-radius:\s*999px;/)
-  assert.match(styles, /\.fl-page\s*\{[^}]*radial-gradient\([\s\S]*linear-gradient\(/)
-  assert.match(styles, /\.fl-sticky-tools\s*\{[^}]*background:\s*linear-gradient\(rgba\(/)
-  assert.match(styles, /\.fl-sticky-tools\s*\{[^}]*padding:\s*4px 36rpx 6px;/)
-  assert.match(styles, /\.fl-search-row\s*\{[^}]*margin-top:\s*8px;/)
-  assert.match(styles, /\.fl-reading-tools\s*\{[^}]*width:\s*100%;[^}]*margin:\s*0;[^}]*padding:\s*6px 36rpx 8px;[^}]*box-sizing:\s*border-box;/)
-  assert.doesNotMatch(styles, /\.fl-reading-tools\s*\{[^}]*background:\s*#FFFFFF;/)
-  assert.match(styles, /\.fl-mode-switch\s*\{[^}]*flex:\s*1 1 0;[^}]*min-width:\s*0;/)
-  assert.match(styles, /\.fl-random-action\s*\{[^}]*flex-shrink:\s*0;[^}]*border-radius:\s*999px;[^}]*background:\s*#FFFFFF;[^}]*white-space:\s*nowrap;/)
-  assert.doesNotMatch(styles, /\.fl-random-action \.fl-ui-icon\s*\{[^}]*invert\(1\)/)
-  assert.match(styles, /\.fl-list-head\s*\{[^}]*margin:\s*0;[^}]*padding:\s*0 12px;[^}]*height:\s*44px;[^}]*min-height:\s*44px;/)
-  assert.match(styles, /\.fl-list\s*\{[^}]*margin:\s*0 24rpx;[^}]*border-radius:\s*18px;/)
-  assert.match(template, /<view class="fl-list[\s\S]*?class="fl-list-head"/)
+  assert.match(styles, /\.fl-filter-row\s*\{[^}]*border-bottom: 1px solid #D3DFDA/)
+  assert.match(styles, /\.fl-library-tab\.active::after\s*\{[^}]*bottom: -1px;[^}]*height: 1px;/)
+  assert.doesNotMatch(styles, /\.fl-library-switch\s*\{[^}]*border-radius/)
+  assert.match(styles, /\.fl-search-row\s*\{[^}]*border-radius: 6px;[^}]*background: #E9F0ED/)
+  assert.doesNotMatch(styles, /\.fl-favorite-btn\.active\s*\{[^}]*background/)
+  assert.match(template, /variant="folio" show-back="\{\{false\}\}"/)
+  assert.match(template, /class="fl-masthead-meta"/)
+  const subjectStart = template.indexOf('class="fl-subject-select ')
+  const subjectMarkup = template.slice(subjectStart, template.indexOf('</view>', subjectStart))
+  assert.match(subjectMarkup, /bindtap="toggleSubjectPicker"/)
+  assert.match(subjectMarkup, /class="fl-subject-switch-icon"[^>]*src="\/assets\/icons\/mobile-controls\/chevron-down\.svg"[^>]*aria-hidden="true"/)
+  assert.match(styles, /\.fl-subject-switch-icon\s*\{[^}]*flex: 0 0 14px/)
+  assert.match(styles, /\.fl-subject-select\.is-open \.fl-subject-switch-icon\s*\{[^}]*rotate\(180deg\)/)
+  const sheetStart = template.indexOf('<motion-sheet show="{{showMoreSheet}}"')
+  assert.ok(template.indexOf('class="fl-reading-tools') > sheetStart, 'mode controls remain inside the filter sheet')
+  for (const action of ['toggleSubjectPicker', 'toggleMoreSheet', 'toggleFavoritesOnly', 'onSearchInput', 'onSearchConfirm', 'onLibraryTypeChange']) {
+    assert.ok(template.includes('="' + action + '"'), action)
+  }
+  assert.doesNotMatch(template, /class="fl-list-head"/, 'the masthead owns the count without adding another list toolbar')
 })
 
 test('expanding and combining filters keeps the drawer open and resetting refreshes chapter counts', () => {

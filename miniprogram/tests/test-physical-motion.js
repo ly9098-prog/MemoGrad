@@ -94,7 +94,7 @@ test('button compresses to .96 and release overshoots, cancel always restores', 
   assert.equal(h.calls.length, 0)
 })
 
-test('shared transition runs forward and cancels queued frames when hidden', () => {
+test('shared transition enters and reveals content, cancels queued frames when hidden and interrupted', () => {
   const h = runtime('components/shared-card-transition/shared-motion.wxs')
   const model = { active: true, width: 390, height: 844, origin: { left: 16, top: 290, width: 358, height: 144 } }
   h.motion.sync(model, null, h.owner)
@@ -109,6 +109,14 @@ test('shared transition runs forward and cancels queued frames when hidden', () 
   h.motion.sync(model, { active: false }, h.owner); h.flush()
   assert.equal(h.state.p,1)
   assert.deepEqual(h.calls.map(c => c.name), ['arrived'])
+  h.motion.sync({ ...model, reveal: true }, model,h.owner); h.flush()
+  assert.equal(h.state.p,1, 'revealing content must not shrink the incoming page back into its source card')
+  assert.equal(h.node('.shared-scene').style.opacity, 0)
+  assert.deepEqual(h.calls.map(c => c.name), ['arrived','revealed'])
+  h.motion.sync({ active: false },model,h.owner)
+  h.motion.sync(model,{ active: false },h.owner)
+  h.tick(); h.motion.sync({ active:false },model,h.owner); h.flush()
+  assert.equal(h.calls.length,2)
 })
 
 

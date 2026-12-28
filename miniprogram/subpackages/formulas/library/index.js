@@ -5,6 +5,8 @@ const sharedCard = require('../../../utils/shared-card-navigation')
 const formulaContent = require('../utils/formula-content')
 const Parser = require('../utils/mp-html-parser')
 const LatexPlugin = require('../utils/katex/index')
+const { createRenderCache } = require('../utils/formula-render-cache')
+const titleNodesCache = createRenderCache(128, 256 * 1024)
 const { resolveGraphImageUrl, resolveGraphThumbnailUrl, resolveGraphPreviewUrl } = require('../utils/formula-graph')
 const { parseServerUtc, getChinaWallParts } = require('../../../utils/china-time')
 
@@ -21,8 +23,12 @@ function formatChinaDateTime(value) {
   return `${p.year}-${pad(p.month)}-${pad(p.day)} ${pad(p.hour)}:${pad(p.minute)}`
 }
 
-function renderFormulaTitleNodes(title) {
-  const source = formulaContent.normalizeMixedContent(title)
+function renderFormulaTitleNodes(title, compact = false) {
+  const key = (compact ? 'compact:' : 'title:') + String(title || '')
+  const cached = titleNodesCache.get(key)
+  if (cached !== undefined) return cached
+  const normalized = formulaContent.normalizeMixedContent(title)
+  const source = compact ? normalized.replace(/\\displaystyle\b/g, '\\textstyle') : normalized
   if (!source) return []
 
   try {
@@ -35,7 +41,7 @@ function renderFormulaTitleNodes(title) {
       imgList: [],
       plugins: [new LatexPlugin()],
     }
-    return new Parser(host).parse(source)
+    return titleNodesCache.set(key, new Parser(host).parse(source))
   } catch (error) {
     console.warn('Formula library title render failed, falling back to plain text', error)
     return [{ type: 'text', text: String(title || '') }]
@@ -109,8 +115,10 @@ const STUDY_CARD_TYPE_LABEL = STUDY_CARD_TYPES.reduce(function (acc, item) {
 }, {})
 
 function getStudyCardTypeLabel(item) {
-  var key = String(item?.study_card_type || item?.studyCardType || 'formula').trim().toLowerCase()
-  return STUDY_CARD_TYPE_LABEL[key] || '速记'
+  const raw = String(item?.study_card_type || '').trim() || String(item?.studyCardType || '').trim()
+  if (!raw) return String(item?.studyCardTypeLabel || '').trim() || STUDY_CARD_TYPE_LABEL.formula
+  const key = raw.toLowerCase()
+  return Object.prototype.hasOwnProperty.call(STUDY_CARD_TYPE_LABEL, key) ? STUDY_CARD_TYPE_LABEL[key] : '速记'
 }
 
 function normalizeCardType(item) {
@@ -237,9 +245,12 @@ Page({
 
   onShow() {
     this._visible = true
-    this.syncReaderMode()
-    if (!this.librarySessionValid()) {
-      this._librarySession = readerState.sessionIdentity()
+    // onLoad already restores the mode; avoid a second storage read/bridge write.
+    const session = readerState.sessionIdentity()
+    const sessionChanged = !readerState.sameSession(this._librarySession, session)
+    if (this._hasShownOnce || sessionChanged) this.syncReaderMode(undefined, session)
+    if (sessionChanged) {
+      this._librarySession = session
       this._catalogRequestVersion++
       this._favoriteRequestVersion++
       this._replaceRequestVersion++
@@ -736,7 +747,8 @@ Page({
     this.setData({ [loadingFlag]: true, ...(replace ? { loadingMore: false } : {}), loadError: false })
     try {
       var baseParams = this._buildFormulaParams(d)
-      var fetchResult = await this._fetchFormulaPages(baseParams, d.pageSize, d.activeLibraryType)
+      var fetchResult = await this._fetchFormulaPages(baseParams, d.pageSize, d.activeLibraryType,
+        () => this._pageAlive && readerState.sameSession(session) && requestVersion === this._replaceRequestVersion)
       if (!this._pageAlive || !readerState.sameSession(session) || requestVersion !== (this._replaceRequestVersion || 0)) return
       this.setData(this._buildFormulaResultPatch(fetchResult, d, replace, requestVersion), () => this._revealFormulaEntries())
     } catch (e) {
@@ -763,13 +775,14 @@ Page({
     return params
   },
 
-  async _fetchFormulaPages(baseParams, pageSize, activeLibraryType) {
+  async _fetchFormulaPages(baseParams, pageSize, activeLibraryType, isCurrent = () => true) {
     var requestPage = this.data.page, responseData = null, rawItems = [], items = [], attempts = 0
     do {
       responseData = await api.request(
         'GET', '/formulas', Object.assign({}, baseParams, { page: requestPage }),
         { auth: 'optional' },
       )
+      if (!isCurrent()) return null
       rawItems = (responseData && responseData.items) || []
       var decorated = this.decorateFormulaItems(rawItems)
       items = filterFormulaItemsByLibraryType(decorated, activeLibraryType)
@@ -779,31 +792,37 @@ Page({
   },
 
   _buildFormulaResultPatch(fetchResult, d, replace, requestVersion) {
-    var rawTotal = (fetchResult.responseData && (fetchResult.responseData.filtered_total != null ? fetchResult.responseData.filtered_total : fetchResult.responseData.total))
-    var parsedTotal = Number(rawTotal)
-    var hasKnownTotal = Number.isFinite(parsedTotal) && parsedTotal >= 0
-    var mergedFormulas = replace ? fetchResult.items : (d.formulas || []).concat(fetchResult.items).filter(function(item, index, list) {
-      return list.findIndex(function(candidate) { return String(candidate.id) === String(item.id) }) === index
+    const rawTotal = fetchResult.responseData && (fetchResult.responseData.filtered_total != null
+      ? fetchResult.responseData.filtered_total : fetchResult.responseData.total)
+    const parsedTotal = Number(rawTotal)
+    const hasKnownTotal = rawTotal != null && Number.isFinite(parsedTotal) && parsedTotal >= 0
+    const previous = replace ? [] : (d.formulas || [])
+    const seen = new Set()
+    const retained = previous.filter(item => {
+      const key = String(item.id)
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
     })
-    const existingIds = new Set(replace ? [] : (d.formulas || []).map(item => String(item.id)))
-    let batchIndex = 0
-    mergedFormulas = mergedFormulas.map(item => {
-      if (existingIds.has(String(item.id))) return item
-      return {
-        ...item,
-        _entryState: 'pending',
+    const added = []
+    for (const item of fetchResult.items) {
+      const key = String(item.id)
+      if (!replace && seen.has(key)) continue
+      seen.add(key)
+      added.push({ ...item, _entryState: 'pending',
         _entryKey: `${requestVersion}:${fetchResult.requestPage}:${item.id}`,
-        _entryDelay: Math.min(batchIndex++, FORMULA_ENTRY_MAX_STAGGER) * FORMULA_ENTRY_STAGGER_MS,
-      }
-    })
-    var fetchedThroughPage = Math.max(0, fetchResult.requestPage - 1)
-    var totalItems = hasKnownTotal ? parsedTotal : mergedFormulas.length
-    var hasMoreByResponse = fetchResult.rawItems.length === fetchResult.pageSize
-    return {
-      formulas: mergedFormulas, total: totalItems, page: fetchResult.requestPage,
-      hasMore: hasKnownTotal ? fetchedThroughPage * fetchResult.pageSize < totalItems : hasMoreByResponse,
+        _entryDelay: Math.min(added.length, FORMULA_ENTRY_MAX_STAGGER) * FORMULA_ENTRY_STAGGER_MS })
+    }
+    const count = retained.length + added.length
+    const patch = {
+      total: hasKnownTotal ? parsedTotal : count, page: fetchResult.requestPage,
+      hasMore: hasKnownTotal ? Math.max(0, fetchResult.requestPage - 1) * fetchResult.pageSize < parsedTotal
+        : fetchResult.rawItems.length === fetchResult.pageSize,
       initialLoading: false, loadingMore: false, contentReady: true,
     }
+    if (replace || retained.length !== previous.length) patch.formulas = retained.concat(added)
+    else added.forEach((item, index) => { patch[`formulas[${previous.length + index}]`] = item })
+    return patch
   },
 
   _revealFormulaEntries() {
@@ -863,10 +882,14 @@ Page({
       const graphPreviewUrl = resolveGraphPreviewUrl(item)
       const titleNodes = renderFormulaTitleNodes(item.title)
       const titleIsRich = titleNodes.some(node => node.type !== 'text')
+      const previewSource = (Array.isArray(item.formula_blocks) ? item.formula_blocks : [])
+        .filter(block => block && block.latex).slice(0, 2)
+        .map(block => '$' + formulaContent.normalizeLatexSource(block.latex) + '$').join(' · ')
       return {
         ...item,
         titleNodes,
         titleIsRich,
+        previewNodes: isFunctionGraph ? [] : renderFormulaTitleNodes(previewSource || item.summary || '', true),
         titleText: titleIsRich ? '' : (titleNodes.length ? titleNodes.map(node => node.text || '').join('') : String(item.title || '')),
         graphImageUrl,
         graphThumbnailUrl,
@@ -885,13 +908,10 @@ Page({
   },
 
   onGraphImageError(e) {
-    const formulaId = e.currentTarget.dataset.id
-    const formulas = (this.data.formulas || []).map((item) => (
-      String(item.id) === String(formulaId)
-        ? { ...item, graphLoadError: true }
-        : item
-    ))
-    this.setData({ formulas })
+    const index = this.data.formulas.findIndex(item => String(item.id) === String(e.currentTarget.dataset.id))
+    if (index >= 0 && !this.data.formulas[index].graphLoadError) {
+      this.setData({ [`formulas[${index}].graphLoadError`]: true })
+    }
   },
 
   async loadFavoriteIds() {
@@ -929,15 +949,23 @@ Page({
 
       if (!this._pageAlive || !readerState.sameSession(session) || requestVersion !== this._favoriteRequestVersion) return
       const favoriteSet = new Set(favoriteIds)
-      const formulas = (this.data.formulas || []).map((item) => {
-        const isFavorited = favoriteSet.has(Number(item.id))
-        return {
-          ...item,
-          isFavorited,
-          is_favorited: isFavorited,
-        }
-      }).filter((item) => !this.data.onlyFavorites || item.isFavorited)
-      this.setData({ favoriteIds, formulas })
+      const patch = {}
+      if (favoriteIds.length !== this.data.favoriteIds.length ||
+          favoriteIds.some((id, index) => id !== this.data.favoriteIds[index])) patch.favoriteIds = favoriteIds
+      const formulas = this.data.formulas || []
+      if (this.data.onlyFavorites && formulas.some(item => !favoriteSet.has(Number(item.id)))) {
+        patch.formulas = formulas.filter(item => favoriteSet.has(Number(item.id)))
+          .map(item => ({ ...item, isFavorited: true, is_favorited: true }))
+      } else {
+        formulas.forEach((item, index) => {
+          const isFavorited = favoriteSet.has(Number(item.id))
+          if (Boolean(item.isFavorited) !== isFavorited || Boolean(item.is_favorited) !== isFavorited) {
+            patch[`formulas[${index}].isFavorited`] = isFavorited
+            patch[`formulas[${index}].is_favorited`] = isFavorited
+          }
+        })
+      }
+      if (Object.keys(patch).length) this.setData(patch)
     } catch (e) {
       if (!this._pageAlive || !readerState.sameSession(session) || requestVersion !== this._favoriteRequestVersion) return
       console.warn('Failed to load formula favorites', e)
@@ -970,19 +998,19 @@ Page({
       // an older response must not undo the user's latest toggle.
       this._favoriteRequestVersion++
       const isFavorited = !current
-      let formulas = (this.data.formulas || []).map((item) => (
-        Number(item.id) === formulaId
-          ? { ...item, isFavorited, is_favorited: isFavorited }
-          : item
-      ))
+      const formulas = this.data.formulas || []
+      const index = formulas.findIndex(item => Number(item.id) === formulaId)
       const favoriteIds = isFavorited
         ? Array.from(new Set((this.data.favoriteIds || []).concat([formulaId])))
-        : (this.data.favoriteIds || []).filter((id) => Number(id) !== formulaId)
-
+        : (this.data.favoriteIds || []).filter(id => Number(id) !== formulaId)
+      const patch = { favoriteIds }
       if (this.data.onlyFavorites && !isFavorited) {
-        formulas = formulas.filter((item) => Number(item.id) !== formulaId)
+        patch.formulas = formulas.filter(item => Number(item.id) !== formulaId)
+      } else if (index >= 0) {
+        patch[`formulas[${index}].isFavorited`] = isFavorited
+        patch[`formulas[${index}].is_favorited`] = isFavorited
       }
-      this.setData({ formulas, favoriteIds })
+      this.setData(patch)
       wx.showToast({ title: current ? '已取消收藏' : '已收藏', icon: 'none' })
     } catch (err) {
       if (!this._pageAlive || !readerState.sameSession(session)) return
@@ -1004,6 +1032,16 @@ Page({
 
   // ── Navigate ──
 
+  continueReading() {
+    if (!this.librarySessionValid() || this.data.initialLoading || this.data.loadError) return
+    const formulas = this.data.formulas || []
+    if (!formulas.length) return
+    const saved = readerState.readSequence(formulas[0].id, formulaNowMs(), this._buildFormulaParams(this.data))
+    const savedId = saved && saved.ids[saved.index]
+    const selected = formulas.find(item => String(item.id) === String(savedId)) || formulas[0]
+    this.goToReader({ currentTarget: { dataset: { id: selected.id } } })
+  },
+
   goBack() {
     const pages = getCurrentPages()
     if (pages.length > 1) wx.navigateBack()
@@ -1012,9 +1050,10 @@ Page({
 
   noop() {},
 
-  syncReaderMode(explicitMode) {
+  syncReaderMode(explicitMode, session) {
     if (explicitMode === 'browse' || explicitMode === 'recite') readerState.writeMode(explicitMode)
-    this.setData({ recitationMode: readerState.readMode(explicitMode) === 'recite' })
+    const recitationMode = readerState.readMode(explicitMode, session) === 'recite'
+    if (recitationMode !== this.data.recitationMode) this.setData({ recitationMode })
   },
 
   setReaderMode(event) {
@@ -1036,6 +1075,7 @@ Page({
 
     this.syncReaderMode()
     const params = readerState.sequenceFilters(this._buildFormulaParams(this.data))
+    const sequenceTotal = this.data.hasMore ? (Number(this.data.total) || sequenceIds.length) : sequenceIds.length
     readerState.writeSequence({
       ids: sequenceIds,
       index: sequenceIndex,
@@ -1044,6 +1084,7 @@ Page({
       firstPage: 1,
       nextPage: this.data.page,
       hasMore: this.data.hasMore,
+      total: sequenceTotal,
     }, formulaNowMs())
 
     const selected = (this.data.formulas || []).find(item => String(item.id) === String(formulaId))
@@ -1053,6 +1094,7 @@ Page({
         mode: this.data.recitationMode ? 'recite' : 'browse',
         sequence_page: Math.floor(sequenceIndex / this.data.pageSize) + 1,
         page_size: this.data.pageSize,
+        sequence_total: sequenceTotal,
       }), selected && selected.title, () => this.librarySessionValid())
   },
 

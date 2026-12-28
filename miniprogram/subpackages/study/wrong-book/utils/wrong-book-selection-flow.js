@@ -21,7 +21,6 @@ if (!next) pageContext._clearBatchCapsuleIdleTimer()
 pageContext.setData({
 batchMode: next,
 batchCapsuleVisible: true,
-batchMoreVisible: false,
 showFilter: next ? false : pageContext.data.showFilter,
 selectedIds: [],
 selectedIdMap: {},
@@ -37,8 +36,11 @@ function onPageInteraction(pageContext) {
 pageContext._showBatchCapsuleAndRefreshTimer()
 }
 
-function onPageScroll(pageContext) {
+function onPageScroll(pageContext, event) {
 pageContext._showBatchCapsuleAndRefreshTimer()
+if (!event) return
+const navSolid = Number(event.scrollTop || 0) > 8
+if (navSolid !== pageContext.data.navSolid) pageContext.setData({ navSolid })
 }
 
 function _clearBatchCapsuleIdleTimer(pageContext) {

@@ -61,6 +61,7 @@ function prepareReadingLayout(block, measurements, viewport) {
   return {
     expandedBlock: {
       _key: block._key, label: block.label, latex: block.latex,
+      isMultiline: Boolean(block.isMultiline),
       labelNodes: block.labelNodes || [], noteNodes: block.noteNodes || [],
       readingRows: rows, hasWideRows: hasWideRows,
     },

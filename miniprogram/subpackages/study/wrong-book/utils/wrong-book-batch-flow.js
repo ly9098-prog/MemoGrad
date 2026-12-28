@@ -23,7 +23,6 @@ pageContext.onBatchAction({ currentTarget: { dataset: { action } } })
 async function onBatchAction(pageContext, e, { requestClient, getPlatform }) {
     if (pageContext.data.batchSubmitting || pageContext._batchMasterUndoInFlight) return
     const action = e.currentTarget.dataset.action
-    if (pageContext.data.batchMoreVisible) pageContext.setData({ batchMoreVisible: false })
     const ids = pageContext._resolveBatchIds()
     if (!ids.length) { getPlatform().showToast({ title: '请先选择错题', icon: 'none' }); return }
     const labels = pageContext._batchActionLabels()
@@ -41,7 +40,7 @@ async function onBatchAction(pageContext, e, { requestClient, getPlatform }) {
         await pageContext._handleBatchMastered(result, ids)
         return
       }
-      pageContext._handleBatchSuccess(result, labels, action)
+      pageContext._handleBatchSuccess(result, labels, action, ids.length)
       await pageContext._reloadAfterBatch()
     } catch (err) {
       pageContext._handleBatchError(err)
@@ -72,15 +71,15 @@ function _batchConfirmMessage(action, count) {
       : `将把已选择的 ${count} 道题移出错题本，是否继续？`
   }
 
-function _handleBatchSuccess(pageContext, result, labels, action, { getPlatform }) {
+function _handleBatchSuccess(pageContext, result, labels, action, { getPlatform }, submittedCount = pageContext._resolveBatchIds().length) {
     getPlatform().showToast({
-      title: `${labels[action]}成功 ${result.updated_count != null ? result.updated_count : ids.length} 项`,
+      title: `${labels[action]}成功 ${result.updated_count != null ? result.updated_count : submittedCount} 项`,
       icon: 'success',
     })
     pageContext._clearBatchCapsuleIdleTimer()
     pageContext.setData({
       batchSubmitting: false, batchMode: false, batchCapsuleVisible: true,
-      batchMoreVisible: false, selectionPulse: false, selectedIds: [],
+      selectionPulse: false, selectedIds: [],
       selectedIdMap: {}, selectedCount: 0, allVisibleSelected: false,
     })
   }

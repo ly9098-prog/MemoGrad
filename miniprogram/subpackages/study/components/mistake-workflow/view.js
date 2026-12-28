@@ -5,18 +5,34 @@ const BUCKETS = {
   mastered: 'mastered',
 }
 
+const SUBJECT_TONES = {
+  computer_organization: 'is-orange',
+  computer_network: 'is-blue',
+  data_structure: 'is-green',
+  operating_system: 'is-purple',
+}
+
 function questionView(item) {
   const raw = Number(item._masteryPercent)
   const mastery = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw))) : 0
-  const color = mastery >= 100 ? '#2E8B57' : mastery < 55 ? '#D97706' : '#1F5E43'
+  const complete = mastery === 100
+  const color = complete ? '#2E8B57' : mastery < 55 ? '#D97706' : '#1F5E43'
   const reason = item._isTodayDue ? item._taskStatusLabel : item._errorTypeLabel
+  const dateLabel = item._lastErrorLabel && item._lastErrorLabel !== '待记录'
+    ? item._lastErrorLabel
+    : (item._timeLabel || '')
+  const reasonLabel = item._errorTypeLabel && item._errorTypeLabel !== '未知' ? item._errorTypeLabel : '错因未分类'
   return {
     ...item,
     subjectShort: getSubjectShortName(item.subject_code),
+    subjectTone: SUBJECT_TONES[item.subject_code] || 'is-muted',
     title: item._cleanText || '题目内容待补充',
     mastery,
+    complete,
     masteryLabel: item._masteryLabel || '掌握度',
     ringStyle: `background: conic-gradient(${color} ${mastery}%, #E7F3EC 0);`,
+    reasonLabel,
+    dateLabel,
     meta: [reason, item._lastErrorLabel].filter(Boolean).join(' · '),
   }
 }

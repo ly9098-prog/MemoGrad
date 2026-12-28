@@ -20,7 +20,7 @@ test('filter reload invalidates both sequences before patch, honors overrides an
   assert.equal(page.data.loading, false)
   assert.deepEqual(Object.keys(f.calls[0][1]), [
     'list', 'listTotal', 'page', 'hasMore', 'loading', 'listError', 'taskGroups',
-    'ungroupedCount', 'selectedIds', 'selectedIdMap', 'selectedCount', 'allVisibleSelected', 'batchMoreVisible',
+    'ungroupedCount', 'selectedIds', 'selectedIdMap', 'selectedCount', 'allVisibleSelected',
   ])
   assert.deepEqual(f.calls.map(c => c[0]), ['setData', 'filter', 'list'])
 })

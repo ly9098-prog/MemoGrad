@@ -2,6 +2,7 @@ const api = require('../../../utils/api')
 const auth = require('../../../utils/auth')
 const storage = require('../../../utils/storage')
 const readerState = require('../utils/formula-reader-state')
+const mastery = require('../utils/formula-mastery')
 const { resolveGraphImageUrl, resolveGraphThumbnailUrl } = require('../utils/formula-graph')
 const { parseServerUtc, getChinaWallParts } = require('../../../utils/china-time')
 
@@ -39,8 +40,10 @@ const STUDY_CARD_TYPE_LABEL = {
 }
 
 function studyCardTypeLabel(card) {
-  var key = String(card?.study_card_type || card?.studyCardType || 'formula').trim().toLowerCase()
-  return STUDY_CARD_TYPE_LABEL[key] || '速记'
+  const raw = String(card?.study_card_type || '').trim() || String(card?.studyCardType || '').trim()
+  if (!raw) return String(card?.studyCardTypeLabel || '').trim() || STUDY_CARD_TYPE_LABEL.formula
+  const key = raw.toLowerCase()
+  return Object.prototype.hasOwnProperty.call(STUDY_CARD_TYPE_LABEL, key) ? STUDY_CARD_TYPE_LABEL[key] : '速记'
 }
 
 function normalizeId(value) {
@@ -55,9 +58,13 @@ function sameId(a, b) {
 
 function normalizeSequence(values) {
   const result = []
+  const seen = new Set()
   ;(values || []).forEach((value) => {
     const id = normalizeId(value)
-    if (id !== null && !result.some((item) => sameId(item, id))) result.push(id)
+    if (id !== null && !seen.has(String(id))) {
+      seen.add(String(id))
+      result.push(id)
+    }
   })
   return result
 }
@@ -78,11 +85,13 @@ Page({
     sequenceIds: [],
     sequenceIndex: 0,
     sequencePosition: 1,
+    sequenceTotal: 0,
     sequenceHasPrev: false,
     sequenceHasNext: false,
     canGoPrev: false,
     canGoNext: false,
     readerScrollTop: 0,
+    readerScrollAnimated: false,
     formulaReadingExpanded: false,
     recitationMode: false,
     recitationHeight: 0,
@@ -94,23 +103,26 @@ Page({
   },
 
   onLoad(options = {}) {
-    this.setData({ sharedCardKey: options._motion || '' })
     this._readerAlive = true
     this._readerVisible = true
     this._navigatingBack = false
     this._readerSession = readerState.sessionIdentity()
-    this.setData({ guestMode: !auth.isLoggedIn(), recitationMode: readerState.readMode(options.mode) === 'recite' })
-    this.updateReaderViewport()
+    const initialPatch = { sharedCardKey: options._motion || '',
+      guestMode: this._readerSession.owner === 'guest',
+      recitationMode: readerState.readMode(options.mode, this._readerSession) === 'recite',
+      ...this.updateReaderViewport({}, false) }
     const formulaId = normalizeId(options.id)
     const isRandom = options.random === '1'
     let sequenceIds = normalizeSequence(String(options.ids || '').split(',').filter(Boolean))
     if (!sequenceIds.some(id => sameId(id, formulaId))) sequenceIds = []
 
-    const cached = !isRandom && sequenceIds.length <= 1 ? readerState.readSequence(formulaId, formulaNowMs(), options) : null
+    const cached = !isRandom && sequenceIds.length <= 1 ? readerState.readSequence(formulaId, formulaNowMs(), options, this._readerSession) : null
     if (cached) sequenceIds = normalizeSequence(cached.ids)
     const firstPage = Math.max(1, Number(cached ? cached.firstPage : options.sequence_page) || 1)
+    const requestedTotal = Math.max(0, Number(options.sequence_total) || 0)
+    const cachedTotal = Math.max(0, Number(cached && cached.total) || 0)
     this._sequenceContext = {
-      params: readerState.sequenceFilters(cached ? cached.params : options),
+      params: readerState.sequenceFilters(cached ? cached.params : options, this._readerSession),
       firstPage,
       nextPage: Math.max(firstPage + 1, Number(cached && cached.nextPage) || firstPage + 1),
       pageSize: Math.min(100, Math.max(1, Number(cached ? cached.pageSize : options.page_size) || 100)),
@@ -122,12 +134,16 @@ Page({
     const sequenceIndex = inferredIndex >= 0 ? inferredIndex : Number.isFinite(requestedIndex) && requestedIndex >= 0
       ? Math.min(requestedIndex, Math.max(0, sequenceIds.length - 1)) : 0
 
-    this.setData({ formulaId, isRandom, sequenceIds, sequenceIndex,
+    this.setData({ ...initialPatch, formulaId, isRandom, sequenceIds, sequenceIndex,
+      sequenceTotal: cachedTotal || requestedTotal || (cached && !cached.hasMore ? sequenceIds.length : 0),
       sequenceHasPrev: Boolean(cached && firstPage > 1), sequenceHasNext: Boolean(cached && cached.hasMore),
-    }, () => this.syncNavigationState())
+      sequencePosition: (firstPage - 1) * this._sequenceContext.pageSize + sequenceIndex + 1,
+      canGoPrev: !isRandom && sequenceIds.length > 0 && (sequenceIndex > 0 || Boolean(cached && firstPage > 1)),
+      canGoNext: isRandom || (sequenceIds.length > 0 && (sequenceIndex < sequenceIds.length - 1 || Boolean(cached && cached.hasMore))),
+    })
 
     if (isRandom) {
-      const params = readerState.sequenceFilters(options)
+      const params = readerState.sequenceFilters(options, this._readerSession)
       // Random API supports scope/type/tags, but not q or favorite_only.
       delete params.q
       delete params.favorite_only
@@ -170,21 +186,20 @@ Page({
   },
 
   onReady() {
-    this.refineReaderViewport()
+    if (this.data.recitationMode) this.refineReaderViewport()
   },
 
   onResize(event = {}) {
     this.updateReaderViewport(event.size)
   },
 
-  updateReaderViewport(size = {}) {
+  updateReaderViewport(size = {}, commit = true) {
     let info = {}, menu = null
     try { info = wx.getWindowInfo() } catch (_) {}
     try { menu = wx.getMenuButtonBoundingClientRect() } catch (_) {}
     const width = Number(size.windowWidth || info.windowWidth)
     const height = Number(size.windowHeight || info.windowHeight)
     if (!(width > 0 && height > 0)) return
-    const rpx = width / 750
     const status = Number(info.statusBarHeight || 20)
     const navHeight = status + Number(menu && menu.height || 32) + Math.max(4, Number(menu && menu.top || status + 6) - status) * 2
     const bottomInset = Math.max(0, Number(info.screenHeight || height) - Number(info.safeArea && info.safeArea.bottom || info.screenHeight || height))
@@ -193,8 +208,10 @@ Page({
     this._readerLayout = { height, footerHeight }
     this._readerLayoutMeasured = false
     this._readerLayoutToken = (this._readerLayoutToken || 0) + 1
-    const available = height - navHeight - 22 * rpx - 44 - 28 * rpx - footerHeight
-    this.setData({ recitationHeight: Math.max(240, Math.floor(available)), recitationNeedsScroll: available < 240 }, () => this.refineReaderViewport())
+    const available = height - navHeight - 48 - footerHeight
+    const patch = { recitationHeight: Math.max(240, Math.floor(available)), recitationNeedsScroll: available < 240 }
+    if (commit) this.setData(patch, () => this.refineReaderViewport())
+    return patch
   },
 
   refineReaderViewport() {
@@ -202,7 +219,7 @@ Page({
     const token = this._readerLayoutToken
     this.createSelectorQuery().select('.fr-reader-meta').boundingClientRect().exec(rects => {
       if (!this._readerAlive || token !== this._readerLayoutToken || !rects || !rects[0]) return
-      const available = this._readerLayout.height - rects[0].bottom - (this._readerScrollOffset || 0) - this._readerLayout.footerHeight
+      const available = this._readerLayout.height - rects[0].bottom - this._readerLayout.footerHeight
       if (!Number.isFinite(available)) return
       this._readerLayoutMeasured = true
       this.setData({ recitationHeight: Math.max(240, Math.floor(available)), recitationNeedsScroll: available < 240 })
@@ -241,11 +258,12 @@ Page({
     const { isRandom, currentIndex, sequenceIndex } = this.data
     const sequenceIds = Array.isArray(this.data.sequenceIds) ? this.data.sequenceIds : []
     const { firstPage = 1, pageSize = 0 } = this._sequenceContext || {}
-    this.setData({
+    const patch = {
       sequencePosition: (firstPage - 1) * pageSize + sequenceIndex + 1,
       canGoPrev: isRandom ? currentIndex > 0 : sequenceIds.length > 0 && (sequenceIndex > 0 || this.data.sequenceHasPrev),
       canGoNext: isRandom ? true : sequenceIds.length > 0 && (sequenceIndex < sequenceIds.length - 1 || this.data.sequenceHasNext),
-    })
+    }
+    if (Object.keys(patch).some(key => this.data[key] !== patch[key])) this.setData(patch)
   },
 
   async fetchCard(formulaId) {
@@ -263,6 +281,15 @@ Page({
     clearTimeout(this._formulaGestureTimer)
     this._readerGesture = null
     this._formulaGestureActive = false
+
+    if (typeof readerState.shouldAnimateReading === 'function' && !readerState.shouldAnimateReading()) {
+      this.setData({ ...patch, currentCard: card, loading: false, loadingNext: false,
+        transitionClass: '', sharedCardKey: '' }, () => {
+        this.resetReaderScroll()
+        this.syncNavigationState()
+      })
+      return
+    }
 
     const goingNext = direction !== 'prev'
     const outClass = goingNext ? 'fr-slide-out-left' : 'fr-slide-out-right'
@@ -297,7 +324,9 @@ Page({
     var requestToken = (this._cardRequestToken || 0) + 1
     this._cardRequestToken = requestToken
     var loadingKey = transition ? "loadingNext" : "loading"
-    this.setData({ [loadingKey]: true, loadError: false, errorText: "" })
+    if (!this.data[loadingKey] || this.data.loadError || this.data.errorText) {
+      this.setData({ [loadingKey]: true, loadError: false, errorText: "" })
+    }
     try {
       var card = await this.fetchCard(formulaId)
       if (requestToken !== this._cardRequestToken || !this._readerAlive || !this.readerSessionValid()) return
@@ -343,7 +372,7 @@ Page({
     if (previousId !== null || nextId !== null) {
       const ids = normalizeSequence([previousId, currentId, nextId])
       const index = Math.max(0, ids.findIndex((id) => sameId(id, currentId)))
-      this.setData({ sequenceIds: ids, sequenceIndex: index }, () => this.syncNavigationState())
+      this.setData({ sequenceIds: ids, sequenceIndex: index, sequenceTotal: ids.length }, () => this.syncNavigationState())
       return
     }
 
@@ -367,7 +396,13 @@ Page({
       const hasMore = this.sequencePageHasMore(data, page, context.pageSize, items.length)
       if (index >= 0) {
         this._sequenceContext = { params: readerState.sequenceFilters(params), firstPage: page, nextPage: page + 1, pageSize: context.pageSize, hasMore }
-        this.setData({ sequenceIds: ids, sequenceIndex: index, sequenceHasPrev: page > 1, sequenceHasNext: hasMore }, () => this.syncNavigationState())
+        this.setData({
+          sequenceIds: ids,
+          sequenceIndex: index,
+          sequenceTotal: this.sequenceResponseTotal(data, page, context.pageSize, items.length),
+          sequenceHasPrev: page > 1,
+          sequenceHasNext: hasMore,
+        }, () => this.syncNavigationState())
         return
       }
       if (!hasMore) return
@@ -378,6 +413,13 @@ Page({
     const rawTotal = data && (data.filtered_total != null ? data.filtered_total : data.total)
     const total = Number(rawTotal)
     return rawTotal != null && Number.isFinite(total) ? page * pageSize < total : itemCount === pageSize
+  },
+
+  sequenceResponseTotal(data, page, pageSize, itemCount) {
+    const rawTotal = data && (data.filtered_total != null ? data.filtered_total : data.total)
+    const total = Number(rawTotal)
+    if (rawTotal != null && Number.isFinite(total) && total >= 0) return total
+    return Math.max(Number(this.data.sequenceTotal) || 0, (page - 1) * pageSize + itemCount)
   },
 
   async extendSequence(direction) {
@@ -401,6 +443,7 @@ Page({
       }
       const currentIndex = ids.findIndex(id => sameId(id, currentId))
       this.setData({ sequenceIds: ids, sequenceIndex: currentIndex, loadingNext: false,
+        sequenceTotal: this.sequenceResponseTotal(data, page, context.pageSize, items.length),
         sequenceHasPrev: context.firstPage > 1, sequenceHasNext: context.hasMore }, () => this.syncNavigationState())
       const nextIndex = currentIndex + (direction === 'prev' ? -1 : 1)
       if (ids[nextIndex] != null) await this.loadCard(ids[nextIndex], { transition: true, sequenceIndex: nextIndex, direction })
@@ -486,6 +529,7 @@ Page({
     const favoriteIds = await this._getFavoriteIds()
     return {
       ...card,
+      isMastered: mastery.read(card.id),
       graphImageUrl: resolveGraphImageUrl(card),
       graphThumbnailUrl: resolveGraphThumbnailUrl(card),
       studyCardTypeLabel: studyCardTypeLabel(card),
@@ -498,9 +542,8 @@ Page({
 
   resetReaderScroll() {
     if (!this._readerAlive) return
-    this._readerScrollOffset = 0
     this.refineReaderViewport()
-    this.setData({ readerScrollTop: 1 }, () => {
+    this.setData({ readerScrollAnimated: false, readerScrollTop: 1 }, () => {
       if (this._readerAlive) this.setData({ readerScrollTop: 0 })
     })
   },
@@ -579,8 +622,26 @@ Page({
     this._readerGesture = null
   },
 
-  onReaderScroll(event = {}) {
-    this._readerScrollOffset = Math.max(0, Number(event.detail && event.detail.scrollTop) || 0)
+  onSectionJump(event) {
+    const { cardId, scrollTop } = event.detail || {}
+    if (!Number.isFinite(scrollTop) || !this.data.currentCard || !sameId(cardId, this.data.currentCard.id) ||
+        this.data.recitationMode || this.data.loadingNext || !this._readerAlive || this._readerVisible === false || !this.readerSessionValid()) return
+    this.setData({ readerScrollAnimated: readerState.shouldAnimateReading(), readerScrollTop: scrollTop })
+  },
+
+  toggleMastery() {
+    if (!this._readerAlive || this._readerVisible === false || !this.readerSessionValid() || this.data.loadingNext || this.data.favoriteBusy || !this.data.currentCard) return
+    const current = this.data.currentCard
+    const isMastered = !current.isMastered
+    if (!mastery.write(current.id, isMastered)) {
+      wx.showToast({ title: '标记未保存，请重试', icon: 'none' })
+      return
+    }
+    const patch = { 'currentCard.isMastered': isMastered }
+    this.data.displayCards.forEach((card, index) => {
+      if (sameId(card.id, current.id)) patch[`displayCards[${index}].isMastered`] = isMastered
+    })
+    this.setData(patch)
   },
 
   switchRandomCard(nextIndex, direction) {
@@ -633,11 +694,8 @@ Page({
     const cardId = normalizeId(e.currentTarget.dataset.id)
     if (cardId === null || this.data.favoriteBusy) return
 
-    const cards = this.data.displayCards.map((item) => ({ ...item }))
-    const cardIndex = cards.findIndex((item) => sameId(normalizeId(item.id), cardId))
-    if (cardIndex < 0) return
-
-    const card = cards[cardIndex]
+    const card = this.data.displayCards.find((item) => sameId(normalizeId(item.id), cardId))
+    if (!card) return
     const wasFavorited = Boolean(card.isFavorited)
     this.setData({ favoriteBusy: true })
 
@@ -646,18 +704,20 @@ Page({
       else await api.request('PUT', `/formulas/${cardId}/favorite`)
       if (!this._readerAlive || !this.readerSessionValid()) return
 
-      card.isFavorited = !wasFavorited
-      cards[cardIndex] = card
       this._favoriteIds = this._favoriteIds || []
       this._favoriteIds = wasFavorited
         ? this._favoriteIds.filter((id) => !sameId(id, cardId))
         : this._favoriteIds.filter((id) => !sameId(id, cardId)).concat([cardId])
 
-      this.setData({
-        displayCards: cards,
-        currentCard: cards[this.data.currentIndex] || card,
-        favoriteBusy: false,
+      // A late response patches the live matching card, never an old card snapshot.
+      const patch = { favoriteBusy: false }
+      this.data.displayCards.forEach((item, index) => {
+        if (sameId(item.id, cardId)) patch[`displayCards[${index}].isFavorited`] = !wasFavorited
       })
+      if (sameId(this.data.currentCard && this.data.currentCard.id, cardId)) {
+        patch['currentCard.isFavorited'] = !wasFavorited
+      }
+      this.setData(patch)
       wx.showToast({ title: wasFavorited ? '已取消收藏' : '已收藏', icon: 'none' })
     } catch (err) {
       if (!this._readerAlive || !this.readerSessionValid()) return

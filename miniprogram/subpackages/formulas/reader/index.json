@@ -1,8 +1,8 @@
 {
   "navigationStyle": "custom",
-  "backgroundColor": "#F3FBF8",
-  "backgroundColorTop": "#F3FBF8",
-  "backgroundColorBottom": "#F3FBF8",
+  "backgroundColor": "#F3F6F4",
+  "backgroundColorTop": "#E9F2EE",
+  "backgroundColorBottom": "#F3F6F4",
   "usingComponents": {
     "formula-card": "/subpackages/formulas/components/formula-card/index",
     "premium-nav": "/components/premium-nav/premium-nav"

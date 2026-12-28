@@ -14,25 +14,25 @@ function sessionIdentity() {
   }
 }
 
-function cacheScope() {
+function cacheScope(session = sessionIdentity()) {
   // Logout already clears these caches. Only the stable account belongs on
   // disk: token renewal and a new app runtime must not reset the reading mode.
-  return { owner: sessionIdentity().owner }
+  return { owner: session.owner }
 }
 
 function sameSession(a, b = sessionIdentity()) {
   return Boolean(a && a.owner === b.owner && a.sessionGeneration === b.sessionGeneration)
 }
 
-function sameCacheScope(saved) {
-  const scope = cacheScope()
+function sameCacheScope(saved, session) {
+  const scope = cacheScope(session)
   return Boolean(saved && saved.owner === scope.owner)
 }
 
-function readMode(explicitMode) {
+function readMode(explicitMode, session) {
   if (explicitMode === 'browse' || explicitMode === 'recite') return explicitMode
   const saved = storage.get(MODE_KEY)
-  return sameCacheScope(saved) && saved.mode === 'recite' ? 'recite' : 'browse'
+  return sameCacheScope(saved, session) && saved.mode === 'recite' ? 'recite' : 'browse'
 }
 
 function writeMode(mode) {
@@ -40,7 +40,7 @@ function writeMode(mode) {
   storage.set(MODE_KEY, { ...cacheScope(), mode })
 }
 
-function sequenceFilters(values = {}) {
+function sequenceFilters(values = {}, session) {
   values = values && typeof values === 'object' ? values : {}
   const params = {}
   FILTER_KEYS.forEach(key => {
@@ -51,18 +51,18 @@ function sequenceFilters(values = {}) {
       params[key] = String(value)
     }
   })
-  if (sessionIdentity().owner === 'guest') delete params.favorite_only
+  if ((session || sessionIdentity()).owner === 'guest') delete params.favorite_only
   return params
 }
 
-function readSequence(formulaId, now, requestedFilters = {}) {
+function readSequence(formulaId, now, requestedFilters = {}, session = sessionIdentity()) {
   const saved = storage.get(SEQUENCE_KEY)
   const age = saved ? now - Number(saved.savedAt) : NaN
-  if (!sameCacheScope(saved) || !Number.isFinite(age) || age < 0 || age >= SEQUENCE_TTL ||
+  if (!sameCacheScope(saved, session) || !Number.isFinite(age) || age < 0 || age >= SEQUENCE_TTL ||
       !Array.isArray(saved.ids) || !saved.ids.some(id => String(id) === String(formulaId))) return null
-  const filters = sequenceFilters(requestedFilters)
+  const filters = sequenceFilters(requestedFilters, session)
   if (Object.keys(filters).length) {
-    const savedFilters = sequenceFilters(saved.params)
+    const savedFilters = sequenceFilters(saved.params, session)
     if (FILTER_KEYS.some(key => filters[key] !== savedFilters[key])) return null
   }
   return saved
@@ -77,4 +77,10 @@ function queryString(values) {
     .map(entry => `${encodeURIComponent(entry[0])}=${encodeURIComponent(entry[1])}`).join('&')
 }
 
-module.exports = { sessionIdentity, sameSession, readMode, writeMode, sequenceFilters, readSequence, writeSequence, queryString }
+function shouldAnimateReading() {
+  try {
+    return typeof wx.getSystemSetting !== 'function' || (wx.getSystemSetting() || {}).reduceMotion !== true
+  } catch (_) { return true }
+}
+
+module.exports = { sessionIdentity, sameSession, readMode, writeMode, sequenceFilters, readSequence, writeSequence, queryString, shouldAnimateReading }

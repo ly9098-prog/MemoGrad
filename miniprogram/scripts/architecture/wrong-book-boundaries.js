@@ -28,7 +28,7 @@ const SELECTION_DELEGATES = {
   "openAllQuestions": "openAllQuestions() {\nreturn selectionFlow.openAllQuestions(this)\n}",
   "toggleBatchMode": "toggleBatchMode() {\nreturn selectionFlow.toggleBatchMode(this)\n}",
   "onPageInteraction": "onPageInteraction() {\nreturn selectionFlow.onPageInteraction(this)\n}",
-  "onPageScroll": "onPageScroll() {\nreturn selectionFlow.onPageScroll(this)\n}",
+  "onPageScroll": "onPageScroll(e) {\nreturn selectionFlow.onPageScroll(this, e)\n}",
   "_clearBatchCapsuleIdleTimer": "_clearBatchCapsuleIdleTimer() {\nreturn selectionFlow._clearBatchCapsuleIdleTimer(this)\n}",
   "_scheduleBatchCapsuleAutoHide": "_scheduleBatchCapsuleAutoHide() {\nreturn selectionFlow._scheduleBatchCapsuleAutoHide(this, BATCH_CAPSULE_IDLE_MS)\n}",
   "_showBatchCapsuleAndRefreshTimer": "_showBatchCapsuleAndRefreshTimer() {\nreturn selectionFlow._showBatchCapsuleAndRefreshTimer(this)\n}",
@@ -50,7 +50,7 @@ const BATCH_DELEGATES = {
   "_isDangerousBatchAction": "_isDangerousBatchAction(action) {\nreturn batchFlow._isDangerousBatchAction(action)\n}",
   "_batchConfirmMessage": "_batchConfirmMessage(action, count) {\nreturn batchFlow._batchConfirmMessage(action, count)\n}",
   "_handleBatchMastered": "async _handleBatchMastered(result, ids) {\nreturn batchUndo._handleBatchMastered(this, result, ids, { getPlatform: () => wx })\n}",
-  "_handleBatchSuccess": "_handleBatchSuccess(result, labels, action) {\nreturn batchFlow._handleBatchSuccess(this, result, labels, action, { getPlatform: () => wx })\n}",
+  "_handleBatchSuccess": "_handleBatchSuccess(result, labels, action, submittedCount) {\nreturn batchFlow._handleBatchSuccess(this, result, labels, action, { getPlatform: () => wx }, submittedCount)\n}",
   "_handleBatchError": "_handleBatchError(err) {\nreturn batchFlow._handleBatchError(this, err, { getPlatform: () => wx })\n}",
   "_showBatchMissingEndpoint": "async _showBatchMissingEndpoint() {\nreturn batchFlow._showBatchMissingEndpoint(this, { getPlatform: () => wx })\n}",
   "_reloadAfterBatch": "_reloadAfterBatch() {\nreturn batchFlow._reloadAfterBatch(this)\n}",
@@ -160,7 +160,7 @@ const DELEGATES = {
   "_toCleanText": "_toCleanText(text) {\nreturn toCleanText(text, toPlainInlineMathText)\n}"
 }
 
-const PAGE_METHODS = { ...DELEGATES, closeBatchMore: 'closeBatchMore() {}', noop: 'noop() {}' }
+const PAGE_METHODS = { ...DELEGATES, noop: 'noop() {}' }
 const PAGE_FIELDS = {
   "_aiInsightToggleSeq": "_aiInsightToggleSeq: 0",
   "_aiInsightOpening": "_aiInsightOpening: false",

@@ -1,0 +1,369 @@
+{
+  "environment": {
+    "node": "v22.22.2",
+    "platform": "linux",
+    "architecture": "x64",
+    "runs": 5
+  },
+  "scope": "Offline Node: real renderers, mocked platform/network, preparation and JSON payloads; not WeChat end-to-end timings.",
+  "hashes": {
+    "before": {
+      "library/index.js": "9f629bf57c0d9d287efbb1fe9d5679b070761f7da6cbdde00b73d2c0e8c908f1",
+      "reader/index.js": "08004a932d3574ad96aca118f810a4545ec124d33c5bb1da7e73ab949f4be5a9",
+      "components/formula-card/index.js": "213a8b51141780ffffe874bcbc172d7cf0329394a6f7370cee498aa3d2822c5e"
+    },
+    "after": {
+      "library/index.js": "7eb6d076fbe8999347ed39cb69cdcb2b0be06735adaf255febb29e176b5e08a0",
+      "reader/index.js": "ca82e050e9572bcaef765621358ad2c1581a0a9ce97dc38267aa08e2bc6700cf",
+      "components/formula-card/index.js": "dd6a8d8bb255f1d256ca04c8a7e9179c07347398d57aba9d8835977e6a049e7f"
+    }
+  },
+  "comparison": {
+    "libraryModuleMs": {
+      "before": 29.430940000000003,
+      "after": 28.994125,
+      "ratio": 1.0150656382974137
+    },
+    "libraryFirstPrepareMs": {
+      "before": 58.408725,
+      "after": 58.01084900000001,
+      "ratio": 1.006858648112528
+    },
+    "readerModuleMs": {
+      "before": 2.096133999999992,
+      "after": 2.821712000000005,
+      "ratio": 0.7428589452077279
+    },
+    "readerFirstPrepareMs": {
+      "before": 8.455814000000004,
+      "after": 7.8760560000000055,
+      "ratio": 1.0736101927157449
+    },
+    "libraryRepeatPrepareMs": {
+      "before": 25.725511124999997,
+      "after": 1.060511374999999,
+      "ratio": 24.25764751933945
+    },
+    "pagination.20.prepareMs": {
+      "before": 0.3801849999999945,
+      "after": 0.10558859999999867,
+      "ratio": 3.6006254463076437
+    },
+    "pagination.20.patchBytes": {
+      "before": 444442,
+      "after": 223197,
+      "ratio": 1.9912543627378505
+    },
+    "pagination.200.prepareMs": {
+      "before": 7.193150800000001,
+      "after": 0.07658040000000028,
+      "ratio": 93.9293970781032
+    },
+    "pagination.200.patchBytes": {
+      "before": 2438473,
+      "after": 223278,
+      "ratio": 10.92124168077464
+    },
+    "pagination.1000.prepareMs": {
+      "before": 151.49668760000003,
+      "after": 0.2861291999999992,
+      "ratio": 529.469510976162
+    },
+    "pagination.1000.patchBytes": {
+      "before": 11300955,
+      "after": 223339,
+      "ratio": 50.60000716399733
+    },
+    "readerRepeatPrepareMs": {
+      "before": 2.3433600499999954,
+      "after": 0.035058749999999604,
+      "ratio": 66.84094698185251
+    },
+    "readerWidthPatchBytes": {
+      "before": 20843,
+      "after": 103,
+      "ratio": 202.35922330097088
+    },
+    "readerMasteryPatchBytes": {
+      "before": 10763,
+      "after": 65,
+      "ratio": 165.58461538461538
+    },
+    "libraryFavoriteHandlerMs": {
+      "before": 0.31920100000002094,
+      "after": 0.2314010000000053,
+      "ratio": 1.3794279194991104
+    },
+    "libraryFavoritePatchBytes": {
+      "before": 2215553,
+      "after": 82,
+      "ratio": 27018.939024390245
+    }
+  },
+  "samples": {
+    "before": [
+      {
+        "libraryModuleMs": 31.72183,
+        "libraryFirstPrepareMs": 58.802795999999994,
+        "readerModuleMs": 2.359632000000005,
+        "readerFirstPrepareMs": 8.455814000000004,
+        "libraryRepeatPrepareMs": 25.725511124999997,
+        "pagination": {
+          "20": {
+            "prepareMs": 0.3801849999999945,
+            "patchBytes": 444442
+          },
+          "200": {
+            "prepareMs": 7.303439000000003,
+            "patchBytes": 2438473
+          },
+          "1000": {
+            "prepareMs": 158.9528134,
+            "patchBytes": 11300955
+          }
+        },
+        "readerRepeatPrepareMs": 2.633697774999996,
+        "readerWidthPatchBytes": 20843,
+        "readerMasteryPatchBytes": 10763,
+        "libraryFavoriteHandlerMs": 0.4371530000000803,
+        "libraryFavoritePatchBytes": 2215553
+      },
+      {
+        "libraryModuleMs": 53.954418000000004,
+        "libraryFirstPrepareMs": 89.326129,
+        "readerModuleMs": 3.0364740000000268,
+        "readerFirstPrepareMs": 9.904437999999999,
+        "libraryRepeatPrepareMs": 33.71195025,
+        "pagination": {
+          "20": {
+            "prepareMs": 0.3744799999999941,
+            "patchBytes": 444442
+          },
+          "200": {
+            "prepareMs": 7.258482199999992,
+            "patchBytes": 2438473
+          },
+          "1000": {
+            "prepareMs": 152.0265902,
+            "patchBytes": 11300955
+          }
+        },
+        "readerRepeatPrepareMs": 2.3341724499999996,
+        "readerWidthPatchBytes": 20843,
+        "readerMasteryPatchBytes": 10763,
+        "libraryFavoriteHandlerMs": 0.31920100000002094,
+        "libraryFavoritePatchBytes": 2215553
+      },
+      {
+        "libraryModuleMs": 27.832019,
+        "libraryFirstPrepareMs": 55.969239,
+        "readerModuleMs": 1.9974090000000047,
+        "readerFirstPrepareMs": 8.416935999999993,
+        "libraryRepeatPrepareMs": 24.88736875,
+        "pagination": {
+          "20": {
+            "prepareMs": 0.4221817999999985,
+            "patchBytes": 444442
+          },
+          "200": {
+            "prepareMs": 7.193150800000001,
+            "patchBytes": 2438473
+          },
+          "1000": {
+            "prepareMs": 151.49668760000003,
+            "patchBytes": 11300955
+          }
+        },
+        "readerRepeatPrepareMs": 2.3433600499999954,
+        "readerWidthPatchBytes": 20843,
+        "readerMasteryPatchBytes": 10763,
+        "libraryFavoriteHandlerMs": 0.3296019999997952,
+        "libraryFavoritePatchBytes": 2215553
+      },
+      {
+        "libraryModuleMs": 28.111220999999997,
+        "libraryFirstPrepareMs": 56.926443000000006,
+        "readerModuleMs": 1.9653080000000074,
+        "readerFirstPrepareMs": 8.335136000000006,
+        "libraryRepeatPrepareMs": 24.725618375000003,
+        "pagination": {
+          "20": {
+            "prepareMs": 0.42226180000000113,
+            "patchBytes": 444442
+          },
+          "200": {
+            "prepareMs": 7.105410400000006,
+            "patchBytes": 2438473
+          },
+          "1000": {
+            "prepareMs": 147.0181296,
+            "patchBytes": 11300955
+          }
+        },
+        "readerRepeatPrepareMs": 2.6513928999999963,
+        "readerWidthPatchBytes": 20843,
+        "readerMasteryPatchBytes": 10763,
+        "libraryFavoriteHandlerMs": 0.31340499999987514,
+        "libraryFavoritePatchBytes": 2215553
+      },
+      {
+        "libraryModuleMs": 29.430940000000003,
+        "libraryFirstPrepareMs": 58.408725,
+        "readerModuleMs": 2.096133999999992,
+        "readerFirstPrepareMs": 8.900607000000008,
+        "libraryRepeatPrepareMs": 28.976278875,
+        "pagination": {
+          "20": {
+            "prepareMs": 0.3486859999999979,
+            "patchBytes": 444442
+          },
+          "200": {
+            "prepareMs": 6.9954564,
+            "patchBytes": 2438473
+          },
+          "1000": {
+            "prepareMs": 149.17933499999998,
+            "patchBytes": 11300955
+          }
+        },
+        "readerRepeatPrepareMs": 2.2812941249999996,
+        "readerWidthPatchBytes": 20843,
+        "readerMasteryPatchBytes": 10763,
+        "libraryFavoriteHandlerMs": 0.3117489999999634,
+        "libraryFavoritePatchBytes": 2215553
+      }
+    ],
+    "after": [
+      {
+        "libraryModuleMs": 29.654422,
+        "libraryFirstPrepareMs": 62.51380100000001,
+        "readerModuleMs": 2.6368170000000077,
+        "readerFirstPrepareMs": 7.8760560000000055,
+        "libraryRepeatPrepareMs": 1.060511374999999,
+        "pagination": {
+          "20": {
+            "prepareMs": 0.10558859999999867,
+            "patchBytes": 223197
+          },
+          "200": {
+            "prepareMs": 0.08291120000000092,
+            "patchBytes": 223278
+          },
+          "1000": {
+            "prepareMs": 0.2861291999999992,
+            "patchBytes": 223339
+          }
+        },
+        "readerRepeatPrepareMs": 0.03985572500000032,
+        "readerWidthPatchBytes": 103,
+        "readerMasteryPatchBytes": 65,
+        "libraryFavoriteHandlerMs": 0.23367500000000518,
+        "libraryFavoritePatchBytes": 82
+      },
+      {
+        "libraryModuleMs": 31.122965,
+        "libraryFirstPrepareMs": 63.141034000000005,
+        "readerModuleMs": 2.996178999999998,
+        "readerFirstPrepareMs": 8.346204999999998,
+        "libraryRepeatPrepareMs": 1.143989874999999,
+        "pagination": {
+          "20": {
+            "prepareMs": 0.11164800000000241,
+            "patchBytes": 223197
+          },
+          "200": {
+            "prepareMs": 0.0860907999999995,
+            "patchBytes": 223278
+          },
+          "1000": {
+            "prepareMs": 0.3322044000000005,
+            "patchBytes": 223339
+          }
+        },
+        "readerRepeatPrepareMs": 0.035058749999999604,
+        "readerWidthPatchBytes": 103,
+        "readerMasteryPatchBytes": 65,
+        "libraryFavoriteHandlerMs": 0.24577400000001148,
+        "libraryFavoritePatchBytes": 82
+      },
+      {
+        "libraryModuleMs": 28.895122999999998,
+        "libraryFirstPrepareMs": 56.02304,
+        "readerModuleMs": 2.821712000000005,
+        "readerFirstPrepareMs": 7.817332999999991,
+        "libraryRepeatPrepareMs": 1.0592919999999992,
+        "pagination": {
+          "20": {
+            "prepareMs": 0.10448059999999941,
+            "patchBytes": 223197
+          },
+          "200": {
+            "prepareMs": 0.07638019999999983,
+            "patchBytes": 223278
+          },
+          "1000": {
+            "prepareMs": 0.26530119999999896,
+            "patchBytes": 223339
+          }
+        },
+        "readerRepeatPrepareMs": 0.03534764999999993,
+        "readerWidthPatchBytes": 103,
+        "readerMasteryPatchBytes": 65,
+        "libraryFavoriteHandlerMs": 0.2314010000000053,
+        "libraryFavoritePatchBytes": 82
+      },
+      {
+        "libraryModuleMs": 28.994125,
+        "libraryFirstPrepareMs": 58.01084900000001,
+        "readerModuleMs": 2.82871200000001,
+        "readerFirstPrepareMs": 8.412235999999993,
+        "libraryRepeatPrepareMs": 1.0765545000000003,
+        "pagination": {
+          "20": {
+            "prepareMs": 0.1337003999999979,
+            "patchBytes": 223197
+          },
+          "200": {
+            "prepareMs": 0.07658040000000028,
+            "patchBytes": 223278
+          },
+          "1000": {
+            "prepareMs": 0.3187814000000003,
+            "patchBytes": 223339
+          }
+        },
+        "readerRepeatPrepareMs": 0.024945100000000053,
+        "readerWidthPatchBytes": 103,
+        "readerMasteryPatchBytes": 65,
+        "libraryFavoriteHandlerMs": 0.22490099999998847,
+        "libraryFavoritePatchBytes": 82
+      },
+      {
+        "libraryModuleMs": 28.035792999999998,
+        "libraryFirstPrepareMs": 56.32585799999999,
+        "readerModuleMs": 1.9868230000000011,
+        "readerFirstPrepareMs": 7.608030999999997,
+        "libraryRepeatPrepareMs": 1.0193618749999995,
+        "pagination": {
+          "20": {
+            "prepareMs": 0.10365439999999922,
+            "patchBytes": 223197
+          },
+          "200": {
+            "prepareMs": 0.07417919999999753,
+            "patchBytes": 223278
+          },
+          "1000": {
+            "prepareMs": 0.26225079999999823,
+            "patchBytes": 223339
+          }
+        },
+        "readerRepeatPrepareMs": 0.0334469999999996,
+        "readerWidthPatchBytes": 103,
+        "readerMasteryPatchBytes": 65,
+        "libraryFavoriteHandlerMs": 0.22135899999997832,
+        "libraryFavoritePatchBytes": 82
+      }
+    ]
+  }
+}

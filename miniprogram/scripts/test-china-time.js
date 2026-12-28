@@ -18,16 +18,6 @@ const chinaTime = require('../subpackages/productivity/utils/china-time.js')
 let failed = 0
 let passed = 0
 
-function assert(condition, message) {
-  if (condition) {
-    passed++
-    console.log('  ✓ ' + message)
-  } else {
-    failed++
-    console.error('  ✗ ' + message)
-  }
-}
-
 function assertEqual(actual, expected, message) {
   if (actual === expected) {
     passed++

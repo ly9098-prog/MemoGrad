@@ -1,3 +1,4 @@
+const { applyDataPatch } = require('./helpers/set-data-patch')
 const assert = require('node:assert/strict')
 const { test, after } = require('node:test')
 const fs = require('node:fs')
@@ -26,7 +27,7 @@ function cardInstance(recitationMode = false) {
     writes: [], events: [],
     setData(patch, callback) {
       this.writes.push(patch)
-      Object.assign(this.data, patch)
+      applyDataPatch(this.data, patch)
       if (callback) callback()
     },
     triggerEvent(name, detail) { this.events.push({ name, detail }) },
@@ -44,6 +45,59 @@ function changeMode(instance, recitationMode) {
   instance.data.recitationMode = recitationMode
   definition.properties.recitationMode.observer.call(instance, recitationMode, previousMode)
 }
+
+test('recitation cover pairs raw study types first, supports label-only cards, and defaults to celadon', () => {
+  const card = cardInstance(true)
+  const pairs = [
+    ['formula', '公式', 'celadon'], ['key_conclusion', '高频结论', 'celadon'],
+    ['complexity', '算法复杂度', 'celadon'], ['protocol_rule', '协议字段 / 规则', 'celadon'],
+    ['comparison', '对比卡', 'celadon'], ['definition', '定义', 'bamboo'],
+    ['confusable', '易混概念', 'bamboo'], ['trap', '典型陷阱', 'bamboo'],
+  ]
+  for (const [type, label, expected] of pairs) {
+    for (const metadata of [{ study_card_type: type }, { studyCardType: type }, { studyCardTypeLabel: label }]) {
+      changeCard(card, { id: 1, title: '背诵', ...metadata })
+      assert.equal(card.data.reciteFrontBgVariant, expected, JSON.stringify(metadata))
+      assert.equal(card.data.reciteFrontBgSrc, `/subpackages/formulas/assets/folio/bg-${expected}.webp`)
+    }
+  }
+  for (const metadata of [
+    {}, { study_card_type: 'unknown', studyCardTypeLabel: '定义' },
+    { study_card_type: 'constructor' }, { study_card_type: 'toString' },
+    { study_card_type: 'formula', studyCardTypeLabel: '典型陷阱' },
+    { studyCardTypeLabel: '速记' }, { study_card_type: '', studyCardTypeLabel: '' },
+  ]) {
+    changeCard(card, { id: 1, title: '背诵', ...metadata })
+    assert.equal(card.data.reciteFrontBgVariant, 'celadon', JSON.stringify(metadata))
+  }
+  changeCard(card, { id: 2, title: '背诵', study_card_type: ' DEFINITION ', studyCardTypeLabel: '公式' })
+  assert.equal(card.data.reciteFrontBgVariant, 'bamboo')
+  changeCard(card, { id: 3, title: '背诵', study_card_type: ' ', studyCardType: 'trap' })
+  assert.equal(card.data.reciteFrontBgVariant, 'bamboo')
+})
+
+test('background updates share the card patch, preserve math nodes and remain stable on favorite and flip', () => {
+  const card = cardInstance(true)
+  changeCard(card, { id: 1, title: '背诵', study_card_type: 'formula' })
+  const content = card.data.content
+  card.writes.length = 0
+  changeCard(card, { ...card.data.card, study_card_type: 'definition' })
+  assert.deepEqual(card.writes, [{
+    reciteFrontBgVariant: 'bamboo', reciteFrontBgSrc: '/subpackages/formulas/assets/folio/bg-bamboo.webp',
+  }])
+  assert.equal(card.data.content, content, 'changing only type does not rebuild the math tree')
+  card.writes.length = 0
+  changeCard(card, { ...card.data.card, isFavorited: true, isMastered: true })
+  assert.equal(card.writes.length, 0, 'favorite/mastery changes never rewrite the background')
+  for (let i = 0; i < 4; i++) card.toggleCardFlip()
+  assert.ok(card.writes.every(patch => !('reciteFrontBgSrc' in patch)))
+  assert.equal(card.data.reciteFrontBgVariant, 'bamboo')
+  card.writes.length = 0
+  changeCard(card, { id: 2, title: '新卡', study_card_type: 'comparison' })
+  const switchPatch = card.writes.find(patch => 'content' in patch)
+  assert.equal(switchPatch.reciteFrontBgVariant, 'celadon', 'cover and new content arrive in the same patch')
+  assert.equal(switchPatch.isFlipped, false)
+})
 
 test('browsing is the default and cannot accidentally flip', () => {
   const card = cardInstance()
@@ -114,7 +168,7 @@ test('updating the same card content resets its face and stale gesture state', (
   assert.equal(card._flipGesture, null)
   assert.ok(card.data.formulaBlocks[0].readingRows.length)
   assert.deepEqual(card.writes.filter(patch => 'recitationScrollTop' in patch),
-    [{ recitationScrollTop: 1 }, { recitationScrollTop: 0 }], 'new content starts at the top of either face')
+    [{ recitationScrollAnimated: false, recitationScrollTop: 1 }, { recitationScrollTop: 0 }], 'new content resets without animating through the previous scroll position')
 })
 
 test('switching cards resets the answer while favorite metadata keeps the current face', () => {
@@ -256,7 +310,7 @@ function readerInstance() {
     ...readerDefinition,
     data: structuredClone(readerDefinition.data),
     _readerAlive: true,
-    setData(patch, callback) { Object.assign(this.data, patch); if (callback) callback() },
+    setData(patch, callback) { applyDataPatch(this.data, patch); if (callback) callback() },
   }
 }
 const modeEvent = mode => ({ currentTarget: { dataset: { mode } } })
@@ -350,7 +404,7 @@ function navigationRuntime() {
       clearTimeout() {}, setTimeout(callback) { callback(); return 1 },
     })
     return { ...page, data: structuredClone(page.data),
-      setData(patch, callback) { Object.assign(this.data, patch); if (callback) callback() } }
+      setData(patch, callback) { applyDataPatch(this.data, patch); if (callback) callback() } }
   }
   function open(url) {
     const reader = loadPage('reader')
@@ -360,6 +414,72 @@ function navigationRuntime() {
   return { memory, urls, requests, api, wx, loadPage, open }
 }
 const settleNavigation = () => new Promise(resolve => setImmediate(resolve))
+
+test('library and reader preserve label-only card types through enrichment and switching covers', async () => {
+  const runtime = navigationRuntime()
+  const reader = runtime.loadPage('reader')
+  const library = runtime.loadPage('library')
+  const card = cardInstance(true)
+  for (const [metadata, label, background] of [
+    [{ studyCardTypeLabel: '定义' }, '定义', 'bamboo'],
+    [{ studyCardTypeLabel: '易混' }, '易混', 'bamboo'],
+    [{ studyCardTypeLabel: '陷阱' }, '陷阱', 'bamboo'],
+    [{ study_card_type: 'formula', studyCardTypeLabel: '定义' }, '公式', 'celadon'],
+    [{ study_card_type: ' ', studyCardTypeLabel: ' 典型陷阱 ' }, '典型陷阱', 'bamboo'],
+    [{}, '公式', 'celadon'],
+    [{ study_card_type: ' ', studyCardType: 'confusable' }, '易混概念', 'bamboo'],
+  ]) {
+    const [listed] = library.decorateFormulaItems([{ id: 1, title: '背诵', ...metadata }])
+    if (!metadata.studyCardType) assert.equal(listed.studyCardTypeLabel, label)
+    const enriched = await reader.enrichCard(listed)
+    assert.equal(enriched.studyCardTypeLabel, label)
+    changeCard(card, enriched)
+    assert.equal(card.data.reciteFrontBgVariant, background)
+  }
+})
+
+test('408 recitation pairs each detail type on entry, next, previous and filtered random draw', async () => {
+  const runtime = navigationRuntime()
+  const library = runtime.loadPage('library')
+  const cards = [
+    { id: 407, study_card_type: 'key_conclusion' },
+    { id: 416, study_card_type: 'definition' },
+    { id: 291, study_card_type: 'comparison' },
+    { id: 341, study_card_type: 'confusable' },
+    { id: 317, study_card_type: 'trap' },
+  ].map(item => ({ ...item, exam_scope: 'exam408', card_type: 'pure_formula', title: '408 速记' }))
+  runtime.api.request = async (_, url, params) => {
+    if (url === '/formulas/favorites/list') return { items: [] }
+    if (url === '/formulas/random/next') {
+      assert.equal(params.exam_scope, 'exam408')
+      assert.equal(params.study_card_type, 'trap')
+      return cards.at(-1)
+    }
+    return cards.find(card => url === `/formulas/${card.id}`)
+  }
+  library.setReaderMode(modeEvent('recite'))
+  Object.assign(library.data, { activeSubject: 'exam408', formulas: cards, hasMore: false })
+  library.goToReader({ currentTarget: { dataset: { id: 407 } } })
+  const reader = runtime.open(runtime.urls[0])
+  const component = cardInstance(true)
+  async function check(page, id, variant) {
+    await settleNavigation()
+    assert.equal(page.data.recitationMode, true)
+    assert.equal(page.data.currentCard.id, id)
+    changeCard(component, page.data.currentCard)
+    assert.equal(component.data.reciteFrontBgVariant, variant)
+  }
+  await check(reader, 407, 'celadon')
+  for (const [id, variant] of [[416, 'bamboo'], [291, 'celadon'], [341, 'bamboo']]) {
+    reader.goNext()
+    await check(reader, id, variant)
+  }
+  reader.goPrev()
+  await check(reader, 291, 'celadon')
+  library.data.activeStudyCardType = 'trap'
+  library.goToRandom()
+  await check(runtime.open(runtime.urls.at(-1)), 317, 'bamboo')
+})
 
 test('switching graph cards ignores old load and error events while preserving the reserved image ratio', () => {
   const card = cardInstance(true)
@@ -489,6 +609,7 @@ test('library pagination extends the sequence with the original filters', async 
   assert.deepEqual({ ...request.params }, { subject_code: 'exam408', exam_scope: 'exam408', chapter_id: '8', tags: 'a&b',
     library_type: 'formula', study_card_type: 'definition', q: 'A&B + 定义', favorite_only: true, page: 2, page_size: 2 })
   assert.deepEqual(Array.from(reader.data.sequenceIds), [201, 202, 203, 204])
+  assert.equal(reader.data.sequenceTotal, 4)
 })
 
 test('a missing cache recovers the library scope without adding the current cards chapter', async () => {
@@ -536,6 +657,7 @@ test('direct-entry sequence recovery finds cards beyond the first 100 and suppor
   await settleNavigation()
   assert.equal(reader.data.sequenceIds[0], 101)
   assert.equal(reader.data.sequencePosition, 101, 'reader counts from the beginning of the filtered list')
+  assert.equal(reader.data.sequenceTotal, 110)
   assert.equal(reader.data.sequenceHasPrev, true)
   reader.goPrev()
   await settleNavigation()
@@ -671,7 +793,7 @@ test('recitation uses the available phone height and keeps safe-area navigation 
     assert.ok(cardHeight > width * 760 / 750, 'a tall phone is not limited to the old width-based stage: ' + width)
     assert.equal(reader.data.recitationNeedsScroll, false)
     assert.ok(cardHeight + status + 46 + 44 + bottomInset < height, 'card leaves space for navigation and safe area')
-    const top = status + 46 + width * 22 / 750 + 44 + width * 28 / 750
+    const top = status + 46 + 48
     assert.ok(height - bottomInset - top - cardHeight <= 13,
       'floating controls do not reserve a permanent bottom navigation row')
     runtime.wx.getWindowInfo = () => ({ windowWidth: width, windowHeight: height, screenHeight: height,
@@ -679,7 +801,7 @@ test('recitation uses the available phone height and keeps safe-area navigation 
     reader.onResize({ size: { windowWidth: width, windowHeight: height } })
     assert.equal(reader.data.recitationHeight, cardHeight + bottomInset, 'safe area is reserved once, not twice')
     const currentCard = reader.data.currentCard
-    reader.onResize({ size: { windowWidth: 844, windowHeight: 390 } })
+    reader.onResize({ size: { windowWidth: 844, windowHeight: 320 } })
     assert.equal(reader.data.recitationNeedsScroll, true, 'a very short window allows page scrolling instead of clipping controls')
     assert.equal(reader.data.currentCard, currentCard, 'resize does not reload or replace prepared card content')
     reader.onUnload()
@@ -699,10 +821,9 @@ test('native reader measurements refine height and stale resize/unload measureme
   pending.shift()([{ bottom: 220 }])
   assert.ok(reader.data.recitationHeight < initialHeight, 'a taller measured header reduces the stage before the footer')
   const topHeight = reader.data.recitationHeight
-  reader.onReaderScroll({ detail: { scrollTop: 100 } })
   reader.onResize({ size: { windowWidth: 390, windowHeight: 844 } })
-  pending.shift()([{ bottom: 120 }])
-  assert.equal(reader.data.recitationHeight, topHeight, 'resizing after an outer scroll uses document geometry rather than inflating the stage')
+  pending.shift()([{ bottom: 220 }])
+  assert.equal(reader.data.recitationHeight, topHeight, 'the fixed metadata row keeps its position when only the content scrolls')
   reader.onResize({ size: { windowWidth: 390, windowHeight: 700 } })
   const oldResize = pending.shift()
   reader.onResize({ size: { windowWidth: 390, windowHeight: 800 } })
@@ -774,7 +895,7 @@ function renewalRuntime(persistedMemory) {
   function page(name) {
     loadModule(path.resolve(__dirname, `../subpackages/formulas/${name}/index.js`))
     return { ...registeredPage, data: structuredClone(registeredPage.data),
-      setData(patch, callback) { Object.assign(this.data, patch); if (callback) callback() } }
+      setData(patch, callback) { applyDataPatch(this.data, patch); if (callback) callback() } }
   }
   return { memory, requests, auth, api, storage, state, page,
     async login(owner = 7) { loginOwner = owner; await auth.wechatLogin() },
@@ -896,4 +1017,98 @@ test('formula preferences survive a new app runtime without persisting token or 
   const reopened = renewalRuntime(first.memory)
   assert.equal(reopened.state.readMode(), 'recite')
   assert.deepEqual(Array.from(reopened.state.readSequence(201, reopened.api.now()).ids), [201, 202])
+})
+
+test('reader initialization has one bridge payload and a bounded synchronous storage budget', () => {
+  const runtime = navigationRuntime()
+  runtime.wx.getWindowInfo = () => ({ windowWidth: 393, windowHeight: 844, statusBarHeight: 47 })
+  let reads = 0, writes = 0
+  const get = runtime.wx.getStorageSync
+  runtime.wx.getStorageSync = key => { reads++; return get(key) }
+  const reader = runtime.loadPage('reader')
+  reader.setData = function(patch, callback) { writes++; applyDataPatch(this.data, patch); if (callback) callback() }
+  reader.onLoad({ id: '201', ids: '201,202', mode: 'browse' })
+  assert.equal(writes, 1, 'metadata, viewport and navigation are delivered before requesting content')
+  assert.ok(reads <= 6, `initialization read storage ${reads} times`)
+  assert.equal(reader.data.canGoNext, true)
+  assert.equal(reader.data.sequencePosition, 1)
+})
+
+test('library first show does not restore the already loaded reading mode or resend view state', () => {
+  const runtime = navigationRuntime()
+  const library = runtime.loadPage('library')
+  for (const name of ['measureNavigation', 'loadCatalog', 'loadTags', 'loadFavoriteIds', 'loadFormulas']) library[name] = () => {}
+  library.onLoad()
+  let reads = 0, writes = 0
+  const get = runtime.wx.getStorageSync
+  runtime.wx.getStorageSync = key => { reads++; return get(key) }
+  library.setData = () => { writes++ }
+  library.onShow()
+  assert.ok(reads <= 3, `first show read storage ${reads} times`)
+  assert.equal(writes, 0)
+})
+
+test('favorite refresh sends no unchanged list and uses field patches when membership changes', async () => {
+  const runtime = navigationRuntime()
+  const library = runtime.loadPage('library')
+  library._favoriteBusyIds = new Set()
+  library._librarySession = require('../subpackages/formulas/utils/formula-reader-state').sessionIdentity()
+  library.data.formulas = [{ id: 201, isFavorited: false, is_favorited: false, title: '保留正文' }]
+  const formulas = library.data.formulas
+  const patches = []
+  library.setData = patch => patches.push(patch)
+  await library.loadFavoriteIds()
+  assert.equal(patches.length, 0, 'unchanged favorites must not resend rich list content')
+  runtime.api.request = async () => ({ items: [{ id: 201 }], total: 1 })
+  await library.loadFavoriteIds()
+  assert.equal(patches.length, 1)
+  assert.equal(patches[0]['formulas[0].isFavorited'], true)
+  assert.equal(patches[0]['formulas[0].is_favorited'], true)
+  assert.equal('formulas' in patches[0], false)
+  assert.equal(library.data.formulas, formulas)
+})
+
+test('reduced motion replaces the card without a hidden intermediate transition', () => {
+  const runtime = navigationRuntime()
+  runtime.wx.getSystemSetting = () => ({ reduceMotion: true })
+  const reader = runtime.loadPage('reader')
+  reader._readerAlive = true
+  Object.assign(reader.data, { currentCard: { id: 201 }, loadingNext: true, sequenceIds: [201, 202] })
+  const classes = []
+  reader.setData = function(patch, callback) {
+    if (patch.transitionClass !== undefined) classes.push(patch.transitionClass)
+    applyDataPatch(this.data, patch)
+    if (callback) callback()
+  }
+  reader.applyCardTransition({ id: 202 }, 'next', { sequenceIndex: 1 })
+  assert.equal(reader.data.currentCard.id, 202)
+  assert.equal(reader.data.loadingNext, false)
+  assert.equal(reader.data.canGoPrev, true)
+  assert.deepEqual(classes, [''])
+})
+
+test('favorite-only refresh removes unfavorited rows while preserving kept formula content', async () => {
+  const runtime = navigationRuntime()
+  const library = runtime.loadPage('library')
+  const kept = { id: 201, title: '保留正文', previewNodes: [{ type: 'text', text: '公式' }] }
+  Object.assign(library.data, { onlyFavorites: true, favoriteIds: [201, 202], formulas: [kept, { id: 202 }] })
+  runtime.api.request = async () => ({ items: [{ id: 201 }], total: 1 })
+  await library.loadFavoriteIds()
+  assert.equal(library.data.formulas.length, 1)
+  assert.equal(library.data.formulas[0].title, kept.title)
+  assert.equal(library.data.formulas[0].previewNodes, kept.previewNodes)
+  assert.equal(library.data.formulas[0].isFavorited, true)
+})
+
+test('a session change before the library first show restores the new owner reading mode', () => {
+  const runtime = navigationRuntime()
+  const library = runtime.loadPage('library')
+  for (const name of ['measureNavigation', 'loadCatalog', 'loadTags', 'loadFavoriteIds', 'loadFormulas']) library[name] = () => {}
+  library.onLoad({ mode: 'recite' })
+  assert.equal(library.data.recitationMode, true)
+  runtime.memory.delete('token')
+  library.onShow()
+  assert.equal(library.data.guestMode, true)
+  assert.equal(library.data.recitationMode, false, 'a guest must not inherit the previous account mode')
+  assert.equal(library.data.onlyFavorites, false)
 })

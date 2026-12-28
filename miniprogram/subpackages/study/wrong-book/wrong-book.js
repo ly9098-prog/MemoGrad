@@ -47,7 +47,7 @@ stats: { total: 0 },
 primaryStatCount: 0,
 masteredCount: 0,
 masteryPercent: 0, reviewMode: 'read',
-activeView: 'all',
+activeView: 'all', navSolid: false,
 taskGroups: [],
 ungroupedCount: 0,
 highFrequencyCount: 0,
@@ -58,7 +58,6 @@ selectedIdMap: {},
 selectedCount: 0,
 allVisibleSelected: false,
 batchSubmitting: false,
-batchMoreVisible: false,
 batchMasterUndoVisible: false,
 _batchMasterUndoCount: 0,
 selectionPulse: false,
@@ -246,8 +245,8 @@ return selectionFlow.toggleBatchMode(this)
 onPageInteraction() {
 return selectionFlow.onPageInteraction(this)
 },
-onPageScroll() {
-return selectionFlow.onPageScroll(this)
+onPageScroll(e) {
+return selectionFlow.onPageScroll(this, e)
 },
 _clearBatchCapsuleIdleTimer() {
 return selectionFlow._clearBatchCapsuleIdleTimer(this)
@@ -291,7 +290,6 @@ return batchFlow._showAppOptions(this, opts)
 async openBatchMore() {
 return batchFlow.openBatchMore(this, { getPlatform: () => wx })
 },
-closeBatchMore() {},
   async onBatchAction(e) {
 return batchFlow.onBatchAction(this, e, { requestClient: api, getPlatform: () => wx })
 },
@@ -310,8 +308,8 @@ return batchFlow._batchConfirmMessage(action, count)
   async _handleBatchMastered(result, ids) {
 return batchUndo._handleBatchMastered(this, result, ids, { getPlatform: () => wx })
 },
-  _handleBatchSuccess(result, labels, action) {
-return batchFlow._handleBatchSuccess(this, result, labels, action, { getPlatform: () => wx })
+  _handleBatchSuccess(result, labels, action, submittedCount) {
+return batchFlow._handleBatchSuccess(this, result, labels, action, { getPlatform: () => wx }, submittedCount)
 },
 
   _handleBatchError(err) {

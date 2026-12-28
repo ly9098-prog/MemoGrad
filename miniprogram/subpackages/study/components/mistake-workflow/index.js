@@ -13,7 +13,7 @@ Component({
     deckTurning: false, deckDirection: '', departingHigh: null, departingIndex: 0,
     previewLists: { high: [], recent: [], mastered: [] },
     counts: { high: 0, recent: 0, mastered: 0 },
-    tabs: [{ key: 'high', label: '高频' }, { key: 'recent', label: '新增' }, { key: 'mastered', label: '已掌握' }],
+    tabs: [{ key: 'high', label: '待练高频' }, { key: 'recent', label: '新增' }, { key: 'mastered', label: '已掌握' }],
   },
   observers: {
     groups(groups) {

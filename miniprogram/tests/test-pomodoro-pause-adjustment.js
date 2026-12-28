@@ -5,17 +5,6 @@ const {
   clearLocalPauseAdjustment,
 } = require('../pages/pomodoro/utils/pause-adjustment')
 
-function makeStorage(raw) {
-  let stored = raw !== undefined ? raw : null
-  return {
-    read: (key, context) => ({
-      ok: stored !== null,
-      value: stored,
-    }),
-    remove: () => { stored = null; return true },
-  }
-}
-
 function storageWithValue(raw) {
   return {
     read: () => ({ ok: true, value: raw }),

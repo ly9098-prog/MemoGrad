@@ -153,9 +153,31 @@ test('mastery geometry clamps bad values, keeps real zero and uses three thresho
     item(3, { _masteryPercent: 130 }), item(4, { _masteryPercent: NaN }),
   ] }]).lists.recent
   assert.deepEqual(result.map(row => row.mastery), [0, 55, 100, 0])
+  assert.deepEqual(result.map(row => row.complete), [false, false, true, false])
   assert.match(result[0].ringStyle, /#D97706 0%/)
   assert.match(result[1].ringStyle, /#1F5E43 55%/)
   assert.match(result[2].ringStyle, /#2E8B57 100%/)
+})
+
+test('T1 cards project subject, date, reason and completion semantics', () => {
+  const result = buildWorkflow([{ key: 'mastered', items: [
+    item(1, { _masteryPercent: 100, _timeLabel: '12月10日', _lastErrorLabel: '12月13日', _errorTypeLabel: '推理/思路错误', subject_code: 'computer_organization' }),
+    item(2, { _masteryPercent: 55, _timeLabel: '', _lastErrorLabel: '昨天', _errorTypeLabel: '审题错误', subject_code: 'computer_network' }),
+    item(3, { _masteryPercent: 100, _timeLabel: '12月11日', _lastErrorLabel: '待记录', _errorTypeLabel: '记忆错误', subject_code: 'data_structure' }),
+  ] }]).lists.mastered
+  assert.equal(result[0].subjectShort, '计组')
+  assert.equal(result[0].subjectTone, 'is-orange')
+  assert.equal(result[0].dateLabel, '12月13日')
+  assert.equal(result[0].reasonLabel, '推理/思路错误')
+  assert.equal(result[0].complete, true)
+  assert.equal(result[1].subjectShort, '网络')
+  assert.equal(result[1].subjectTone, 'is-blue')
+  assert.equal(result[1].dateLabel, '昨天')
+  assert.equal(result[1].reasonLabel, '审题错误')
+  assert.equal(result[1].complete, false)
+  assert.equal(result[2].dateLabel, '12月11日')
+  assert.equal(result[2].reasonLabel, '记忆错误')
+  assert.equal(result[2].complete, true)
 })
 
 test('tabs are high, recent and mastered; high previews deduplicate the visible deck card', () => {
@@ -165,7 +187,7 @@ test('tabs are high, recent and mastered; high previews deduplicate the visible 
     { key: 'to_consolidate', total: 13, items: [item(5)] },
   ])
   assert.deepEqual(clone(c.data.tabs), [
-    { key: 'high', label: '高频' }, { key: 'recent', label: '新增' }, { key: 'mastered', label: '已掌握' },
+    { key: 'high', label: '待练高频' }, { key: 'recent', label: '新增' }, { key: 'mastered', label: '已掌握' },
   ])
   assert.equal(c.data.activeTab, 'high')
   assert.equal(c.data.counts.high, 40)
@@ -174,6 +196,22 @@ test('tabs are high, recent and mastered; high previews deduplicate the visible 
   assert.equal(c.getNavigationGroup(4), '')
   assert.equal(c.getNavigationGroup(5), '')
   assert.equal('rest' in c.data.previewLists, false)
+})
+
+test('T1 segmented tabs and paper cards replace the inner underline list', () => {
+  const template = fs.readFileSync(path.join(directory, 'index.wxml'), 'utf8')
+  const styles = fs.readFileSync(path.join(directory, 'index.wxss'), 'utf8')
+  assert.doesNotMatch(template, /mw-tab-indicator/)
+  assert.doesNotMatch(styles, /mw-tab-indicator/)
+  assert.doesNotMatch(styles, /\.mw-tabs[^}]*border-bottom/)
+  assert.match(styles, /\.mw-tab-surface\s*\{[^}]*border-radius:\s*999px[^}]*background:\s*rgba\(255,255,255,\.72\)/)
+  assert.match(styles, /\.mw-tab\.is-active \.mw-tab-surface\s*\{[^}]*background:\s*#135248[^}]*color:\s*#fff/)
+  assert.match(styles, /\.mw-list\s*\{[^}]*gap:\s*9px/)
+  assert.match(styles, /\.mw-item\s*\{[^}]*border-radius:\s*14px[^}]*background:\s*#fff[^}]*box-shadow:\s*0 3px 14px rgba\(16,42,38,\.042\)/)
+  for (const className of ['mw-item-top', 'mw-item-subject', 'mw-subject-dot', 'mw-item-date', 'mw-reason-tag', 'mw-complete-badge', 'mw-ring']) {
+    assert.match(template, new RegExp(className))
+  }
+  assert.match(template, /class="mw-mastery-label">已掌握<\/text>/)
 })
 
 test('deck cycles in both directions, retains its current id across refresh and resets safely', () => {
@@ -417,7 +455,9 @@ if (process.argv[2]) {
     assert.equal(mode.attr.id, 'wrongBookMode')
     assert.equal(mode.attr.compact, true)
     assert.equal(all.filter(n => n.tag === 'wx-wrong-review-mode').length, 1)
-    assert.deepEqual(nodes(overview).filter(n => hasClass(n, 'overview-value')).map(text), ['291', '250', '5'])
+    assert.deepEqual(nodes(overview).filter(n => hasClass(n, 'overview-value')).map(text), ['291'])
+    assert.equal(text(nodes(overview).find(n => hasClass(n, 'high-frequency-pill'))).replace(/\s+/g, ''), '累计高频5')
+    assert.match(text(nodes(overview).find(n => hasClass(n, 'mastery-labels'))), /已掌握 250 \/ 291/)
     const search = all.find(n => n.tag === 'wx-input' && hasClass(n, 'search-input'))
     assert.equal(search.attr.bindinput, 'onSearchInput')
     assert.equal(search.attr.bindconfirm, 'onSearchConfirm')
@@ -431,7 +471,9 @@ if (process.argv[2]) {
     const busy = nodes(renderBook({ ...base, aiDiagnosisLoading: true }))
     assert.equal(busy.find(n => hasClass(n, 'insight-refresh')).attr.disabled, true)
     const empty = nodes(renderBook({ ...base, stats: { total: 0 }, masteredCount: 0, list: [] }))
-    assert.deepEqual(nodes(empty.find(n => hasClass(n, 'overview-card'))).filter(n => hasClass(n, 'overview-value')).map(text), ['0', '0', '5'])
+    const emptyOverview = empty.find(n => hasClass(n, 'overview-card'))
+    assert.deepEqual(nodes(emptyOverview).filter(n => hasClass(n, 'overview-value')).map(text), ['0'])
+    assert.equal(text(nodes(emptyOverview).find(n => hasClass(n, 'high-frequency-pill'))).replace(/\s+/g, ''), '累计高频5')
     assert.equal(empty.some(n => hasClass(n, 'insight-card')), false)
   })
   test('native card renders an inert outgoing face only during its transition', () => {
@@ -452,12 +494,12 @@ if (process.argv[2]) {
     const { instance: c } = component([{ key: 'high', items: [item(1)] },
       { key: 'recent', items: [item(2), item(3), item(4), item(5)] },
       { key: 'mastered', items: [item(6)] }])
-    for (const [tab, ids, offset] of [['high', [], 0], ['recent', [2, 3, 4], 100], ['mastered', [6], 200]]) {
+    for (const [tab, ids] of [['high', []], ['recent', [2, 3, 4]], ['mastered', [6]]]) {
       c.switchTab({ currentTarget: { dataset: { tab } } })
       const all = nodes(render(c.data))
       assert.deepEqual(all.filter(n => hasClass(n, 'mw-item')).map(n => n.attr['data-id']), ids)
       assert.equal(all.filter(n => hasClass(n, 'mw-tab') && hasClass(n, 'is-active')).length, 1)
-      assert.match(all.find(n => hasClass(n, 'mw-tab-indicator')).attr.style, new RegExp(`translateX\\(${offset}%\\)`))
+      assert.equal(all.some(n => hasClass(n, 'mw-tab-indicator')), false)
       assert.equal(all.filter(n => hasClass(n, 'mw-empty')).length, 0)
       assert.deepEqual(all.filter(n => hasClass(n, 'mw-deck-question')).map(n => n.attr['data-id']), [1])
     }
@@ -465,7 +507,7 @@ if (process.argv[2]) {
   test('native high tab renders its real count and preview, with no rest tab', () => {
     const { instance: c, update } = component([])
     const empty = nodes(render(c.data))
-    assert.equal(text(empty.find(n => hasClass(n, 'mw-empty-title'))), '暂无高频错题')
+    assert.equal(text(empty.find(n => hasClass(n, 'mw-empty-title'))), '暂无待练高频错题')
     update([{ key: 'high_frequency', total: 40, items: [item(1), item(2)] }])
     const loaded = nodes(render(c.data))
     const tabs = loaded.filter(n => hasClass(n, 'mw-tab'))

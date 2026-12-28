@@ -15,12 +15,6 @@ var {
 var passed = 0
 var failed = 0
 
-function assert(condition, msg) {
-  if (condition) { passed++; return }
-  failed++
-  console.error('  FAIL:', msg)
-}
-
 function assertEq(actual, expected, msg) {
   if (actual === expected) { passed++; return }
   failed++

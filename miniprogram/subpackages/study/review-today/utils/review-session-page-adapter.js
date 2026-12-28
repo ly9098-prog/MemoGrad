@@ -20,7 +20,6 @@ function buildStartBatchPageCapabilities(page, deps) {
       isStarting: () => page.data.isStarting,
       isContinuing: () => page.data.isContinuing,
       nextFlowSeq: () => ++page._flowRequestSeq,
-      getCurrentFlowSeq: () => page._flowRequestSeq,
       isFlowCurrent: seq => seq === page._flowRequestSeq,
       isPageAlive: () => page._alive,
       setData: createReviewStateWriter(page),

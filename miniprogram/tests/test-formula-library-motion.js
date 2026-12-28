@@ -1,3 +1,4 @@
+const { applyDataPatch } = require('./helpers/set-data-patch')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -45,11 +46,7 @@ function fixture({ ready = true } = {}) {
     _librarySession: session,
     setData(patch, callback) {
       patches.push(structuredClone(patch))
-      for (const [key, value] of Object.entries(patch)) {
-        const field = key.match(/^formulas\[(\d+)\]\.(\w+)$/)
-        if (field) this.data.formulas[Number(field[1])][field[2]] = value
-        else this.data[key] = value
-      }
+      applyDataPatch(this.data, patch)
       if (callback) commits.push(() => callback.call(this))
     },
   }
@@ -208,7 +205,7 @@ test('title rich-text has no translating ancestor and local effects honor reduce
   assert.doesNotMatch(template, /fl-content[^\n]*route-enter-page/)
   assert.match(template, /wx:key="id"[^\n]*fl-list-entry/)
   assert.match(template, /wx:if="\{\{item\.titleIsRich\}\}"/)
-  assert.match(template, /hover-class="\{\{item\.titleIsRich \? 'motion-content-pressed' : 'fl-card-pressed'\}\}"/)
+  assert.match(template, /hover-class="\{\{item\.titleIsRich \|\| item\.previewNodes\.length \? 'motion-content-pressed' : 'fl-card-pressed'\}\}"/)
   assert.doesNotMatch(template, /class="motion-list-item/)
   assert.match(template, /animation-delay:\{\{item\._entryDelay\}\}ms/)
   const fade = styles.match(/@keyframes fl-list-entry-fade\s*\{[\s\S]*?\n\}/)

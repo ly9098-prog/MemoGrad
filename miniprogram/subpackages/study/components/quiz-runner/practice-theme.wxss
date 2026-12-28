@@ -70,12 +70,10 @@
 .runner-reference .runner-final-submit-arrow{width:24rpx;height:24rpx;border-radius:0;background:transparent;color:#FFFFFF}
 .runner-reference .runner-final-submit-arrow-text.line-icon{width:24rpx;height:24rpx;font-size:0;color:#FFFFFF;transform:none}
 .runner-reference .runner-nav-btn.runner-disabled{opacity:.55;box-shadow:none}
-.runner-reference .runner-sheet-overlay{background:rgba(35,72,60,.4)}
 .runner-reference .runner-sheet-modal{background:#FFFFFF}
 .runner-reference .runner-sheet-title{color:#23483C}
 .runner-reference .runner-sheet-subtitle,.runner-reference .runner-legend-item{color:#507568}
 .runner-reference .runner-sheet-close,.runner-reference .runner-sheet-legend{background:#EAF9F4;color:#3A6F5B}
-.runner-reference .runner-sheet-handle{background:#B5DACE}
 .runner-reference .runner-sheet-cell{border-color:#D9F1E9;background:#FFFFFF;color:#3A6F5B}
 .runner-reference .runner-legend-dot.marked{background:#B79962}
 .runner-reference .runner-sheet-cell.runner-done{background:#EAF9F4;border-color:#B7EBD9;color:#3A6F5B}
@@ -94,7 +92,6 @@
 .runner-reference .runner-loading-ring{border-color:#D9F1E9;border-top-color:#37B78F}
 /* Optical centring must follow the actual icon dimensions, not the 30rpx token offsets. */ .runner-reference .icon-chevron-right::before{left:50%;top:50%;width:12rpx;height:12rpx;transform:translate(-65%,-50%) rotate(-45deg)}
 .runner-reference .icon-chevron-left::before{left:50%;top:50%;width:12rpx;height:12rpx;transform:translate(-35%,-50%) rotate(45deg)}
-.runner-reference .icon-chevron-down::before{left:50%;top:50%;width:12rpx;height:12rpx;transform:translate(-50%,-65%) rotate(-45deg)}
 @media (prefers-reduced-motion:reduce){.runner-reference .runner-hero,.runner-reference .runner-q-wrap,.runner-reference .runner-option-item,.runner-reference .runner-nav-btn{transition:none;animation:none}
 }
 /* Stable viewport: the action bar is a page-level control, never part of the

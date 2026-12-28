@@ -144,7 +144,9 @@ for (const icon of ['clock', 'notebook-tabs']) {
 }
 assert.ok(setup.includes('class="mode-row"') && setup.includes('data-mode="smart"'), 'setup keeps all practice modes visible')
 const confirmationCss = read('components/submit-confirm/submit-confirm.wxss')
-assert.ok(confirmationCss.includes('.sc-icon-line.icon-exclamation::before'), 'confirmation owns its component-scoped drawn icon primitives')
+assert.ok(confirmationCss.includes('.sc-icon-image'), 'confirmation styles its local SVG icon')
+assert.match(read('components/submit-confirm/submit-confirm.wxml'), /class="sc-icon-image"[^>]*triangle-alert\.svg/)
+assert.doesNotMatch(confirmationCss, /\.sc-icon-line/, 'removed CSS icon primitives must not return')
 for (const component of ['app-dialog/index', 'submit-confirm/submit-confirm']) {
   assert.doesNotMatch(read('components/' + component + '.wxml'), /sc-top-accent/, component + ' must not render a decorative top stripe')
   assert.doesNotMatch(read('components/' + component + '.wxss'), /sc-top-accent/, component + ' must not retain scenario or theme stripe styles')

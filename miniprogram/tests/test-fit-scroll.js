@@ -113,7 +113,7 @@ test('a pending layout query cannot cancel closing or overwrite a quick reopen',
       f.timers.find(Boolean)()
       assert.equal(sheet.data.rendered, false)
       assert.equal(sheet._closeTimer, null)
-      assert.deepEqual(f.events.map(event => event[0]), ['close', 'closed'])
+      assert.deepEqual(f.events.map(event => event[0]), ['closing', 'close', 'closed'])
     }
   }
 })

@@ -57,6 +57,20 @@ test('interaction and scroll use current capsule hook without returning its resu
   assert.deepEqual(f.calls, [['show'], ['show']])
 })
 
+test('scroll toggles the solid navigation surface only after leaving the hero edge', () => {
+  const f = fixture()
+  f.page._showBatchCapsuleAndRefreshTimer = () => {}
+  f.page.onPageScroll({ scrollTop: 8 })
+  assert.equal(f.page.data.navSolid, false)
+  f.page.onPageScroll({ scrollTop: 9 })
+  assert.equal(f.page.data.navSolid, true)
+  const calls = f.calls.length
+  f.page.onPageScroll({ scrollTop: 24 })
+  assert.equal(f.calls.length, calls)
+  f.page.onPageScroll({ scrollTop: 0 })
+  assert.equal(f.page.data.navSolid, false)
+})
+
 test('capsule timer clear keeps a falsey handle and clears a truthy handle before nulling it', () => {
   const f = fixture()
   f.page._batchCapsuleIdleTimer = 0

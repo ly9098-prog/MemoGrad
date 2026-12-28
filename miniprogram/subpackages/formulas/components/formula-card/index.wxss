@@ -6,77 +6,87 @@
 @import "../../utils/katex/katex-fonts-3.wxss";
 
 /* One content surface. Only recitation promotes it to a 3D layer. */
-.formula-card-wrap {
-  padding: 0;
-  min-width: 0;
-  color: #1F2925;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  font-size: max(32rpx, 16px);
-  font-weight: 400;
-  line-height: 1.8;
-}
+.formula-card-wrap { padding: 0; min-width: 0; color: #13251F; font-family: "Songti SC", "Noto Serif CJK SC", STSong, SimSun, serif; font-size: 15px; font-weight: 400; line-height: 1.72; }
 .fc-flip-stage { position: relative; }
 .fc-flip-stage.is-recite { height: calc(100vh - 160px - env(safe-area-inset-bottom)); min-height: 240px; }
 /* Rotation is cumulative and supplied inline, so the card always turns forward. */
-.fc-flip-face {
-  box-sizing: border-box;
-  min-width: 0;
-  padding: max(32rpx, 16px);
-  border: 1px solid #E5EBE8;
-  border-radius: 20px;
-  background: #FFFFFF;
+.fc-flip-face { box-sizing: border-box; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.fc-flip-front, .fc-flip-back {
+  overflow: hidden;
+  border: 1px solid #D0DFD9;
+  border-radius: 14px;
+  background: #FBFDFC;
+  box-shadow: 0 10px 26px rgba(20, 53, 44, .065);
 }
-.fc-flip-front, .fc-flip-back { box-shadow: 0 6px 20px rgba(24, 50, 42, .05); }
-.fc-question-heading, .fc-answer-heading {
+.fc-flip-front { position: relative; overflow: hidden; padding: 20px 24px 32px; }
+.fc-front-bg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.fc-flip-front .fc-question-heading,
+.fc-flip-front .fc-flip-front-scroll,
+.fc-flip-front .fc-recall-prompt,
+.fc-flip-front .fc-flip-action { z-index: 1; }
+.fc-question-heading, .fc-answer-heading, .fc-answer-tools {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
-  gap: 16rpx;
 }
-.fc-face-label { font-size: 15px; line-height: 1.5; font-weight: 600; color: #136951; }
-.fc-question-heading, .fc-answer-heading { padding-bottom: 14px; border-bottom: 1px solid #EDF0EE; }
-.fc-answer-heading { margin-bottom: 16px; }
-.fc-scroll-note { color: #687770; font-size: 13px; }
-.fc-flip-front-scroll, .fc-flip-back-scroll { flex: 1; height: 0; min-height: 0; width: 100%; }
-.fc-flip-front-scroll { margin-bottom: 16px; }
+.fc-face-label { font: 600 14px/1.5 -apple-system, "PingFang SC", sans-serif; color: #1F6E59; }
+.fc-question-heading .fc-face-label { display: flex; align-items: center; gap: 8px; }
+.fc-question-heading .fc-face-label::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.fc-answer-heading { min-height: 49px; padding: 0 36rpx; border-bottom: 1px solid #E1EAE6; }
+.fc-scroll-note, .fc-recall-prompt { color: #627D73; font: 13px/1.6 -apple-system, "PingFang SC", sans-serif; }
+.fc-flip-front-scroll, .fc-flip-back-scroll { position: relative; flex: 1; height: 0; min-height: 0; width: 100%; }
 .fc-recall-question {
   min-height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: center;
   box-sizing: border-box;
-  padding: 28rpx 0;
+  padding: 16px 0 28px;
 }
-.fc-flip-action {
+.fc-recall-prompt { position: relative; flex-shrink: 0; margin-bottom: 12px; text-align: center; }
+.formula-card-wrap .fc-flip-action {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14rpx;
+  gap: 8px;
   flex-shrink: 0;
   box-sizing: border-box;
   align-self: center;
-  width: 100%;
+  width: min(220px, 48vw);
   min-height: 44px;
   margin: 0;
-  padding: 24rpx 32rpx;
-  border: 0;
-  border-radius: 13px;
-  background: #136951;
-  color: #FFFFFF;
-  font-size: max(30rpx, 15px);
-  font-weight: 600;
-  line-height: 1.5;
+  padding: 13px 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #205C4D, #194638);
+  box-shadow: 0 12px 24px rgba(22, 65, 53, .2);
+  color: #FFF;
+  font: 600 16px/1.5 -apple-system, "PingFang SC", sans-serif;
+  letter-spacing: 1px;
+  transition: opacity 140ms ease;
 }
 .fc-flip-icon { width: 19px; height: 19px; }
 .fc-flip-front .fc-flip-icon { filter: brightness(0) invert(1); }
-.fc-flip-action::after { border: 0; }
-.fc-flip-return { margin-top: 14px; background: #ECF4F0; color: #165741; }
-.fc-control-pressed { opacity: .72; }
+.fc-flip-action::after, .fc-answer-menu::after { border: 0; }
+.formula-card-wrap .fc-flip-return {
+  width: min(196px, 46vw);
+  margin: 12px 0 22px;
+  padding: 12px 16px;
+  background: #EDF4F1;
+  border-color: #C5DAD2;
+  color: #15392F;
+  box-shadow: none;
+}
+.fc-flip-return .fc-flip-icon { transform: scaleX(-1); }
+.fc-control-pressed { opacity: .62; }
+.fc-expand-button, .fc-mastery, .fc-anchor, .fc-example-toggle { transition: opacity 140ms ease, color 160ms ease; }
 .fc-flip-action:focus-visible, .fc-expand-button:focus-visible { outline: 2px solid #3A6F5B; outline-offset: 2px; }
 
-.fc-header { padding: 4rpx 0 30rpx; border-bottom: 1rpx solid #E8EEEB; }
-.fc-title { display: block; color: #16251E; font-size: max(42rpx, 22px); line-height: 1.45; font-weight: 600; }
+.fc-header { position: relative; padding: 8px 0 0; border: 0; }
+.fc-title { display: block; flex: 1; color: #13251F; font-size: 25.5px; line-height: 1.35; font-weight: 700; }
 .fc-title-rich, .fc-block-label-rich {
   min-width: 0;
   width: 100%;
@@ -95,69 +105,35 @@
   vertical-align: middle;
   white-space: nowrap;
 }
-.fc-flip-front .fc-header { padding: 0; border: 0; }
-.fc-flip-front .fc-title { font-size: 50rpx; line-height: 1.55; text-align: center; }
-.fc-recall-question.is-long-question .fc-title { font-size: max(36rpx, 17px); text-align: left; }
-.fc-flip-front .fc-tags { justify-content: center; }
-.fc-recall-question.is-long-question .fc-tags { justify-content: flex-start; }
-.fc-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }
-.fc-tag { display: flex; align-items: center; gap: 6px; max-width: 100%; font-size: 13px; line-height: 1.5; color: #667872; overflow-wrap: anywhere; }
-.fc-tag::before { content: ''; width: 5px; height: 5px; flex-shrink: 0; border-radius: 50%; background: #A2B1AB; }
-.fc-tag-study { color: #136951; font-weight: 500; }
+.fc-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 0 2px; min-width: 0; flex: 1; margin-top: 0; }
+.fc-tag { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; font: 500 11px/1.6 -apple-system, "PingFang SC", sans-serif; color: #4B6159; overflow-wrap: anywhere; }
+.fc-tag::before { content: '·'; color: #788D85; }
+.fc-tag-study { color: #4B6159; font-weight: 500; }
 .fc-tag-study::before { display: none; }
-.fc-tag-high_frequency::before { background: #DD962F; }
-.fc-tag-error_prone::before { background: #D97057; }
-.fc-tag-must_memorize::before { background: #529D87; }
-
 /* Formula groups and prose share the card, separated by type and spacing. */
-.fc-formula-section { padding-top: 28rpx; }
-.fc-section-title { display: block; color: #1B3029; font-size: 17px; line-height: 1.5; font-weight: 600; }
-.fc-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16rpx; margin-bottom: 20rpx; }
-.fc-formula-block { padding: 24rpx 0; }
-.fc-formula-block + .fc-formula-block { border-top: 1rpx solid #E8EEEB; }
-.fc-block-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx; min-height: 44rpx; margin-bottom: 12rpx; }
-.fc-block-label { display: block; min-width: 0; flex: 1; color: #375448; font-size: max(26rpx, 14px); font-weight: 500; line-height: 1.65; }
-.fc-expand-icon { width: 14px; height: 14px; margin-right: 8rpx; }
-.fc-expand-button { display: flex; align-items: center; flex-shrink: 0; min-height: 44px; margin: -20rpx -12rpx -20rpx auto; padding: 0 12rpx; color: #3A6F5B; font-size: max(23rpx, 12px); font-weight: 500; line-height: 1.4; }
-.fc-block-note { display: block; margin: 16rpx 0 0; color: #475A52; font-size: max(28rpx, 14px); line-height: 1.8; }
+.fc-formula-section { padding-top: 15px; }
+.fc-section-title { display: block; color: #13251F; font-size: 18px; line-height: 1.5; font-weight: 700; }
+.fc-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.fc-formula-section > .fc-section-heading { margin-bottom: 8px; }
+.fc-formula-block { padding: 0 0 12px; }
+.fc-formula-block + .fc-formula-block { border: 0; }
+.fc-block-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-height: 26px; margin-bottom: 2px; }
+.fc-block-label { display: block; min-width: 0; flex: 1; color: #4B6159; font-size: 14px; font-weight: 600; line-height: 1.72; }
+.fc-expand-icon { width: 12px; height: 12px; margin-right: 4px; }
+.fc-expand-button { display: flex; align-items: center; flex-shrink: 0; min-height: 44px; margin: -9px -4px -9px auto; padding: 0 4px; color: #1F6E59; font: 12px/1.4 -apple-system, "PingFang SC", sans-serif; font-weight: 600; }
+.fc-block-note { display: block; margin: 7px 0 0; color: #788D85; font: 11px/1.72 -apple-system, "PingFang SC", sans-serif; }
 .fc-formula-rich { display: inline-block; width: auto; max-width: none; color: #1D322B; white-space: nowrap; vertical-align: middle; line-height: 1.2; }
 .fc-formula-rich .katex { display: inline-block; width: auto; max-width: none; white-space: nowrap; }
 .fc-formula-rich .katex-html, .fc-formula-rich .base { white-space: nowrap; }
-.fc-reading-section, .fc-graph-section { margin-top: 28rpx; padding-top: 28rpx; border-top: 1rpx solid #E8EEEB; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.fc-reading-section, .fc-graph-section { margin-top: 10px; padding-top: 20px; border-top: 1px solid #E1EAE6; min-width: 0; max-width: 100%; box-sizing: border-box; }
 .fc-reading-section, .fc-example-detail { overflow: hidden; }
-.fc-header + .fc-reading-section, .fc-header + .fc-graph-section { margin-top: 0; border-top: 0; }
-.fc-reading-section > .fc-section-title { margin-bottom: 16rpx; }
-.fc-error-section, .fc-header + .fc-error-section {
-  margin-top: 28rpx;
-  padding: 24rpx;
-  border: none;
-  border-radius: 20rpx;
-  background: #FFF4EC;
-}
-.fc-error-section > .fc-section-title { color: #923F36; }
-.fc-rich-text { display: block; min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; color: #1F2925; font-size: max(32rpx, 16px); line-height: 1.85; white-space: normal; word-break: normal; overflow-wrap: anywhere; }
+.fc-rich-text { display: block; min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; color: #13251F; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 14px; line-height: 1.72; white-space: normal; word-break: normal; overflow-wrap: anywhere; }
 .fc-rich-text .katex { display: inline-block; width: auto; max-width: none; font-size: 1.12em; line-height: 1.22; vertical-align: middle; white-space: nowrap; }
 .fc-rich-text .katex-html, .fc-rich-text .base { white-space: nowrap; }
-.fc-example {
-  min-width: 0;
-  max-width: 100%;
-  margin-top: 20rpx;
-  padding: 0;
-  box-sizing: border-box;
-}
-.fc-example + .fc-example {
-  margin-top: 24rpx;
-  padding-top: 24rpx;
-  border-top: 1rpx solid #E4F0EA;
-}
-.fc-example-label, .fc-example-detail-label { display: block; margin-bottom: 6rpx; color: #475A52; font-size: max(26rpx, 13px); font-weight: 500; line-height: 1.5; }
-.fc-example-notes {
-  margin-top: 16rpx;
-  padding: 2rpx 16rpx;
-  border-radius: 12rpx;
-  background: #F7FAF8;
-  overflow: hidden;
-}
+.fc-example { min-width: 0; max-width: 100%; margin-top: 22px; padding: 0; box-sizing: border-box; }
+.fc-example + .fc-example { margin-top: 14px; padding-top: 18px; border-top: 1px solid #E1EAE6; }
+.fc-example-label, .fc-example-detail-label { display: block; margin-bottom: 7px; color: #748D83; font: 12px/1.5 -apple-system, "PingFang SC", sans-serif; font-weight: 500; }
+.fc-example-notes { margin-top: 12px; padding: 4px 12px; border-radius: 6px; background: #E9F0ED; overflow: hidden; animation: fc-notes-reveal 180ms ease-out; }
 .fc-example-detail {
   margin: 0;
   min-width: 0;
@@ -171,8 +147,8 @@
 .fc-content-empty { display: block; padding: 32rpx 0; color: #5B7068; font-size: 28rpx; line-height: 1.8; }
 
 .fc-preview-hint { color: #5B7068; font-size: 22rpx; }
-.fc-graph-viewport { position: relative; width: 100%; overflow: hidden; box-sizing: border-box; }
-.fc-graph-image { position: absolute; left: 0; top: 0; display: block; width: 100%; height: 100%; background: #FFFFFF; }
+.fc-graph-viewport { position: relative; width: 100%; overflow: hidden; box-sizing: border-box; border: 1px solid #D5E1DC; border-radius: 6px; background: #FBFDFC; }
+.fc-graph-image { position: absolute; left: 0; top: 0; display: block; width: 100%; height: 100%; background: #FBFDFC; }
 .fc-graph-preload { position: absolute; left: -9999rpx; top: 0; width: 10rpx; height: 10rpx; }
 .fc-graph-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; text-align: center; overflow-y: auto; }
 .fc-graph-fallback-title { display: block; color: #5B7068; font-size: 28rpx; }
@@ -222,31 +198,20 @@
   color: #3A6F5B;
 }
 .fc-close-icon { width: 20px; height: 20px; }
-.fc-formula-list {
-  background: #F4F7F5;
-  border-radius: 18rpx;
-  padding: 6rpx 0;
-}
+.fc-formula-list { background: transparent; border: 0; border-radius: 0; padding: 0; overflow: hidden; }
 .fc-formula-list,
 .fc-formula-row { min-width: 0; width: 100%; box-sizing: border-box; }
-.fc-formula-row + .fc-formula-row {
-  margin-top: 18rpx;
-  padding-top: 18rpx;
-  border-top: 1px solid #E0E8E3;
-}
+.fc-formula-row + .fc-formula-row { margin-top: 0; padding-top: 0; border-top: 0; }
 .fc-formula-line-scroll { width: 100%; white-space: nowrap; }
-.fc-reading-line {
-  display: inline-block;
-  min-width: 100%;
-  box-sizing: border-box;
-  padding: 18rpx 6rpx 22rpx;
-  text-align: center;
-  white-space: nowrap;
-  vertical-align: top;
-}
-.fc-reading-line.is-long { text-align: left; }
-.fc-reading-line.is-continuation { padding-top: 6rpx; padding-left: 22rpx; }
-.fc-reading-line .fc-formula-rich { font-size: max(32rpx, 17px); font-weight: 400; color: #16251E; }
+.fc-reading-line { display: inline-block; min-width: 100%; box-sizing: border-box; padding: 16px 8px; text-align: center; white-space: nowrap; vertical-align: top; }
+.fc-formula-list.is-grouped { padding-bottom: 4px; }
+.fc-formula-list.is-grouped .fc-reading-line { padding-bottom: 8px; }
+.fc-formula-list.is-grouped .fc-reading-line:not(.is-continuation) { padding-top: 8px; }
+.fc-formula-list.is-multiline .fc-reading-line,
+.fc-expanded-content.is-multiline .fc-reading-line,
+.fc-formula-row.is-split .fc-reading-line { text-align: left; }
+.fc-reading-line.is-continuation { padding-top: 6rpx; padding-left: 8px; }
+.fc-reading-line .fc-formula-rich { font-size: 15px; font-weight: 400; color: #13251F; }
 .fc-row-scroll-hint { display: block; color: #475A52; font-size: max(22rpx, 12px); line-height: 1.5; padding: 8rpx 6rpx 4rpx; }
 .fc-expanded-reading { display: flex; flex-direction: column; width: 100%; overflow: hidden; background: #FBFFFD; color: #1D322B; }
 .fc-expanded-header {
@@ -267,23 +232,110 @@
 .fc-expanded-content .fc-reading-line .fc-formula-rich { font-size: max(36rpx, 19px); }
 
 
+/* D2 · one continuous handout, with decoration confined to the right. */
+.fc-title-row { position: relative; display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.fc-title-ordinal { flex-shrink: 0; color: #1F6E59; font: italic 700 23px/1.4 Georgia, "Times New Roman", serif; font-variant-numeric: tabular-nums; }
+.fc-heading-meta { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; margin-top: -2px; }
+.fc-header-art { position: absolute; top: 0; left: 48%; right: -40rpx; pointer-events: none; overflow: hidden; background: radial-gradient(ellipse 68% 54% at 90% 62%, rgba(159,199,180,.12), rgba(159,199,180,.045) 48%, transparent 100%); }
+.fc-header-grid {
+  position: absolute;
+  inset: 0 0 0 34%;
+  background-image: linear-gradient(rgba(173,197,185,.28) 1px, transparent 1px), linear-gradient(90deg, rgba(173,197,185,.28) 1px, transparent 1px);
+  background-size: 18px 18px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 48% at 100% 55%, #000 0%, rgba(0,0,0,.62) 42%, transparent 100%);
+  mask-image: radial-gradient(ellipse 75% 48% at 100% 55%, #000 0%, rgba(0,0,0,.62) 42%, transparent 100%);
+}
+.fc-header-curve { position: absolute; top: 6px; right: -8px; width: 100%; height: calc(100% - 6px); }
+.fc-header-watermark { position: absolute; top: -14px; right: 92px; color: #1F6E59; font: italic 62px/1 Georgia, serif; opacity: .05; }
+.formula-card-wrap .fc-mastery { position: relative; display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; flex: 0 0 auto; width: auto; min-height: 44px; margin: -5px 0; padding: 0 4px; background: transparent; color: #AD7227; font: 600 12px/1.5 -apple-system, "PingFang SC", sans-serif; }
+.fc-mastery::after { border: 0; }
+.fc-mastery.is-mastered { color: #1F6E59; }
+.fc-mastery.is-disabled { background: transparent; color: #748D83; opacity: .55; }
+.fc-status-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+.fc-anchor-nav { position: relative; display: flex; gap: 24px; min-height: 44px; margin-bottom: 2px; border-bottom: 1px solid #D3DFDA; background: transparent; }
+.formula-card-wrap .fc-anchor { position: relative; overflow: visible; display: flex; align-items: center; flex: 0 0 auto; width: auto; min-width: 0; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: #788D85; font: 13px/1.5 -apple-system, "PingFang SC", sans-serif; font-weight: 700; }
+.fc-anchor::after { border: 0; }
+.fc-anchor-mark { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: #1F6E59; opacity: 0; transform: scaleX(.35); pointer-events: none; transition: transform 180ms cubic-bezier(.2,.8,.2,1), opacity 120ms ease-out; }
+.fc-anchor.is-active { color: #13251F; }
+.fc-anchor.is-active .fc-anchor-mark { opacity: 1; transform: scaleX(1); }
+.fc-section-heading-copy { display: flex; align-items: baseline; min-width: 0; gap: 12px; }
+.fc-section-number { color: #1F6E59; font: italic 700 16px/1.5 Georgia, "Times New Roman", serif; }
+.fc-section-count { color: #788D85; font: 500 12px/1.5 -apple-system, "PingFang SC", sans-serif; white-space: nowrap; }
+.fc-memory-row { display: flex; align-items: flex-start; gap: 18px; margin-top: 16px; }
+.fc-memory-label { width: 60px; flex: 0 0 60px; padding-top: 2px; color: #748D83; font: 12px/1.72 -apple-system, "PingFang SC", sans-serif; }
+.fc-memory-row .fc-rich-text { flex: 1; width: 0; }
+.fc-error-section { padding: 14px 16px; border: 1px solid #E6D7BE; border-radius: 6px; background: #F6F0E6; }
+.fc-error-caption { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; color: #AD7227; font: 11px/1.5 -apple-system, "PingFang SC", sans-serif; font-weight: 600; }
+.fc-error-symbol { font-size: 13px; }
+.fc-example-action { display: flex; justify-content: flex-end; margin-top: 10px; }
+.formula-card-wrap .fc-example-toggle { display: inline-flex; align-items: center; justify-content: flex-start; width: auto; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: #1F6E59; font: 600 12px/1.5 -apple-system, "PingFang SC", sans-serif; }
+.fc-example-toggle::after { border: 0; }
+.fc-example-toggle-icon { display: block; width: 12px; height: 12px; flex: 0 0 12px; margin-left: 4px; transform: translateY(1px); transition: transform 180ms cubic-bezier(.22, 1, .36, 1); }
+.fc-example-toggle-icon.is-open { transform: translateY(1px) rotate(180deg); }
+.fc-swipe-hint { display: block; margin-top: 30px; color: #8A9E94; font: 11px/1.72 -apple-system, "PingFang SC", sans-serif; text-align: center; }
+@keyframes fc-notes-reveal { from { opacity: .35; } to { opacity: 1; } }
+
+/* Recitation shares the math tree, but uses a cover and an inset answer sheet. */
+.is-recite .fc-tags { gap: 2px 6px; }
+.is-recite .fc-tag { gap: 8px; font-size: 14px; }
+.is-recite .fc-tag-study { font-weight: 600; color: #1F6E59; }
+.fc-flip-front .fc-header { padding: 0; text-align: center; }
+.fc-flip-front .fc-title-row { display: block; }
+.fc-flip-front .fc-title-ordinal { display: block; margin-bottom: 8px; font-size: 22px; font-weight: 500; line-height: 1.2; }
+.fc-flip-front .fc-title { font-size: min(40px, 66rpx); line-height: 1.35; font-weight: 500; letter-spacing: .04em; }
+.fc-recall-question.is-medium-question .fc-title { font-size: min(30px, 48rpx); }
+.fc-recall-question.is-long-question .fc-title { font-size: 19px; line-height: 1.6; text-align: left; }
+.fc-flip-front .fc-heading-meta { margin-top: 16px; min-height: 0; }
+.fc-flip-front .fc-tags { justify-content: center; }
+.formula-card-wrap .fc-answer-menu { display: flex; align-items: center; min-height: 44px; margin: 0; padding: 0; background: transparent; }
+.fc-answer-tools { padding: 0 24rpx; border-bottom: 1px solid #E1EAE6; }
+.fc-answer-tools .fc-anchor-nav { gap: 20rpx; margin: 0; border: 0; }
+.fc-answer-tools .fc-mastery { margin-left: auto; }
+.fc-flip-back .fc-header, .fc-flip-back .fc-chapter, .fc-flip-back .fc-content-empty { margin: 0 36rpx; }
+.fc-flip-back .fc-header { padding: 16px 0 14px; border-bottom: 1px solid #D3DFDA; }
+.fc-flip-back .fc-title { font-size: 24px; font-weight: 600; }
+.fc-flip-back .fc-heading-meta { min-height: 0; margin-top: 8px; }
+.fc-flip-back .fc-chapter { padding-top: 14px; }
+.fc-flip-back .fc-section-heading { margin-bottom: 10px; }
+.fc-flip-back .fc-section-heading-copy { gap: 9px; }
+.fc-flip-back .fc-section-number { font-size: 15px; }
+.fc-flip-back .fc-section-title { font-size: 17px; }
+.fc-flip-back .fc-formula-block + .fc-formula-block { padding-top: 12px; border-top: 1px solid #E1EAE6; }
+.fc-flip-back .fc-block-head { min-height: 0; margin: 0; }
+.fc-flip-back .fc-block-label { color: #253C35; line-height: 1.5; }
+.fc-recall-math { min-height: 44px; }
+.fc-flip-back .fc-reading-line { padding: 9px 0 5px; }
+.fc-flip-back .fc-reading-line.is-continuation { padding-top: 3px; }
+.fc-flip-back .fc-block-note { margin-top: 4px; font-size: 13px; color: #687D76; text-align: center; }
+.fc-flip-back .fc-memory-row { margin-top: 8px; gap: 10px; }
+.fc-flip-back .fc-rich-text { font-size: 16px; line-height: 1.75; }
+.fc-flip-back .fc-chapter:last-child { padding-bottom: 12px; }
 @media (max-width: 360px) {
-  .fc-tag, .fc-face-label, .fc-scroll-note, .fc-flip-action { font-size: max(28rpx, 14px); }
+  .fc-tag { font-size: max(28rpx, 14px); }
+  .fc-flip-front { padding: 16px 16px 20px; }
+  .fc-answer-tools .fc-anchor-nav { gap: 6px; }
 }
 @media (max-height: 480px) {
-  .fc-flip-face.recall-face { padding-top: 12px; padding-bottom: 12px; }
-  .fc-flip-front-scroll, .fc-answer-heading { margin-bottom: 6px; }
+  .fc-flip-front { padding: 10px 16px 12px; }
   .fc-recall-question { padding: 6px 0; }
-  .fc-question-heading, .fc-answer-heading { padding-bottom: 6px; }
-  .fc-flip-action { padding: 8px; font-size: 15px; }
+  .fc-recall-prompt, .fc-flip-front .fc-title-ordinal { margin-bottom: 4px; }
+  .fc-answer-heading { min-height: 44px; }
+  .formula-card-wrap .fc-flip-action { padding: 8px; font-size: 15px; }
   .fc-face-label, .fc-scroll-note, .fc-tag { font-size: 13px; }
-  .fc-flip-front .fc-title, .fc-recall-question.is-long-question .fc-title, .fc-title { font-size: 20px; }
-  .fc-tags { margin-top: 8px; }
-  .fc-flip-return { margin-top: 8px; }
+  .fc-flip-front .fc-title, .fc-recall-question.is-medium-question .fc-title, .fc-recall-question.is-long-question .fc-title, .fc-title { font-size: 20px; }
+  .fc-tags, .fc-flip-front .fc-heading-meta { margin-top: 4px; }
+  .formula-card-wrap .fc-flip-return { margin: 6px 0 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fc-flip-stage.is-recite, .fc-flip-face {
+  .fc-flip-stage.is-recite, .fc-flip-face, .fc-anchor-mark, .fc-example-notes, .fc-example-toggle-icon, .fc-expand-button, .fc-mastery, .fc-anchor, .fc-example-toggle {
     transition: none !important;
+    animation: none !important;
     will-change: auto !important;
   }
+}
+.fc-browse-face .fc-header-art {
+  bottom: -46px;
+  /* Fade the entire illustration past the reader bar's 2px overlap, never the text. */
+  -webkit-mask-image: linear-gradient(180deg, transparent 4px, rgba(0,0,0,.18) 16px, #000 44px, #000 62%, rgba(0,0,0,.62) 82%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 4px, rgba(0,0,0,.18) 16px, #000 44px, #000 62%, rgba(0,0,0,.62) 82%, transparent 100%);
 }

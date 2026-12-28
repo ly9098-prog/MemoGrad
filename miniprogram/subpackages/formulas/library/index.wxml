@@ -1,37 +1,56 @@
 <app-dialog id="appDialog" theme="mint"></app-dialog>
 <view class="fl-page">
-  <premium-nav title="速记卡" variant="mint" bind:back="goBack" />
+  <premium-nav title="MemoGrad" variant="folio" show-back="{{false}}" background-color="#E9F2EE" bind:back="goBack" />
 
   <view class="fl-content {{contentReady ? 'route-enter-opacity' : ''}}">
+    <view class="fl-masthead">
+      <view class="fl-coordinate-grid" aria-hidden="true"></view>
+      <text class="fl-watermark" aria-hidden="true">∫</text>
+      <image class="fl-masthead-curve" src="/subpackages/formulas/assets/folio/curve.svg" mode="scaleToFill" aria-hidden="true" />
+      <text class="fl-edition">{{activeSubject === 'math' ? 'HIGHER MATH · 卷四' : activeSubject === 'math2_linear_algebra' ? 'LINEAR ALGEBRA · 速记' : activeSubject === 'exam408' ? 'COMPUTER SCIENCE · 408' : 'MEMOGRAD · 速记'}}</text>
+      <text class="fl-seal" aria-hidden="true">记</text>
+      <view class="fl-headline-row">
+        <view class="fl-subject-select {{showSubjectPicker ? 'is-open' : ''}}" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" bindtap="toggleSubjectPicker" role="button" aria-label="选择学科，当前{{activeSubjectName}}" aria-expanded="{{showSubjectPicker}}">
+          <text class="fl-subject-select-name">{{activeSubjectName}}速记</text>
+          <image class="fl-subject-switch-icon" src="/assets/icons/mobile-controls/chevron-down.svg" mode="aspectFit" aria-hidden="true" />
+        </view>
+        <button class="fl-continue fl-button" bindtap="continueReading" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" disabled="{{initialLoading || loadError || !formulas.length}}" aria-label="继续阅读速记卡"><text>续读</text><image class="fl-continue-icon" src="/assets/icons/result-report/arrow-right-white.svg" mode="aspectFit" aria-hidden="true" /></button>
+      </view>
+      <view class="fl-masthead-meta" aria-live="polite">
+        <text>{{initialLoading ? '正在整理条目' : loadError ? '条目暂未载入' : (onlyFavorites || searchValue || activeChapterId || activeStudyCardType || activeTags.length ? '已筛选 ' : '共 ') + (hasMore ? total : formulas.length) + ' 条'}}</text>
+        <text class="fl-meta-dot">·</text>
+        <text>{{guestMode ? '登录后可收藏' : '待温 ' + favoriteIds.length}}</text>
+      </view>
+    </view>
+
     <view class="fl-sticky-tools" style="top: {{navHeight}}px;">
       <view class="fl-filter-row">
-        <view class="fl-subject-select" hover-class="fl-pressed" bindtap="toggleSubjectPicker" role="button" aria-label="选择学科，当前{{activeSubjectName}}" aria-expanded="{{showSubjectPicker}}">
-          <text class="fl-subject-select-name">{{activeSubjectName}}</text>
-          <image class="fl-ui-icon fl-control-chevron" src="/assets/icons/mobile-controls/chevron-down.svg" mode="aspectFit" aria-hidden="true" />
-        </view>
-
-        <view class="fl-library-switch">
+        <view class="fl-library-switch" aria-label="速记内容分类">
           <view
             class="fl-library-tab {{tab.active ? 'active' : ''}}"
             wx:for="{{libraryTabs}}"
             wx:for-item="tab"
             wx:key="key"
             data-type="{{tab.key}}"
-            hover-class="fl-pressed"
+            hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80"
             role="button"
             aria-pressed="{{tab.active}}"
             bindtap="onLibraryTypeChange"
           >
-            <text class="fl-library-tab-name">{{tab.name}}</text>
+            <text class="fl-library-tab-name">{{tab.key === 'formula' ? '公式条目' : tab.name}}</text>
           </view>
         </view>
+        <button wx:if="{{!guestMode}}" class="fl-quick-favorites {{onlyFavorites ? 'is-active' : ''}} fl-button" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" bindtap="toggleFavoritesOnly" aria-pressed="{{onlyFavorites}}" aria-label="{{onlyFavorites ? '显示全部条目' : '只看收藏'}}">
+          <text class="fl-favorites-star" aria-hidden="true">{{onlyFavorites ? '★' : '☆'}}</text>
+          <text>收藏夹</text>
+        </button>
       </view>
       <view class="fl-search-row">
         <view class="fl-search-box">
           <image class="fl-search-icon" src="/assets/icons/mobile-controls/search.svg" mode="aspectFit" aria-hidden="true" />
           <input
             class="fl-search-input"
-            placeholder="{{activeLibraryType === 'function_graph' ? '搜索函数图像' : '搜索卡片、关键词'}}"
+            placeholder="{{activeLibraryType === 'function_graph' ? '搜索函数图像' : '检索词条、定理或函数…'}}"
             placeholder-class="fl-search-placeholder"
             aria-label="{{activeLibraryType === 'function_graph' ? '搜索函数图像名称或关键词' : '搜索速记卡名称或关键词'}}"
             value="{{searchValue}}"
@@ -39,13 +58,12 @@
             confirm-type="search"
             bindconfirm="onSearchConfirm"
           />
-          <view class="fl-search-clear" wx:if="{{searchValue}}" hover-class="fl-pressed" bindtap="onSearchClear" role="button" aria-label="清除搜索">
+          <view class="fl-search-clear" wx:if="{{searchValue}}" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" bindtap="onSearchClear" role="button" aria-label="清除搜索">
             <image class="fl-ui-icon" src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" aria-hidden="true" />
           </view>
         </view>
-        <button class="fl-filter-button {{activeChapterId || activeTags.length || onlyFavorites || activeStudyCardType ? 'is-filtered' : ''}}" hover-class="fl-pressed" bindtap="toggleMoreSheet" aria-label="筛选卡片{{activeChapterId || activeTags.length || onlyFavorites || activeStudyCardType ? '，已应用筛选' : ''}}" aria-expanded="{{showMoreSheet}}">
+        <button class="fl-filter-button {{activeChapterId || activeTags.length || onlyFavorites || activeStudyCardType ? 'is-filtered' : ''}} fl-button" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" bindtap="toggleMoreSheet" aria-label="筛选卡片{{activeChapterId || activeTags.length || onlyFavorites || activeStudyCardType ? '，已应用筛选' : ''}}" aria-expanded="{{showMoreSheet}}">
           <image class="fl-ui-icon" src="/assets/icons/wrong-book/sliders.svg" mode="aspectFit" aria-hidden="true" />
-          <text>筛选</text>
           <text class="fl-filter-dot" wx:if="{{activeChapterId || activeTags.length || onlyFavorites || activeStudyCardType}}">{{activeTags.length + (activeChapterId ? 1 : 0) + (onlyFavorites ? 1 : 0) + (activeStudyCardType ? 1 : 0)}}</text>
         </button>
       </view>
@@ -75,23 +93,6 @@
       </view>
     </view>
 
-    <view class="fl-reading-tools {{recitationMode ? 'is-recite' : ''}}">
-      <view class="fl-mode-switch" aria-role="group" aria-label="阅读模式">
-        <button class="fl-mode-tab {{recitationMode ? '' : 'is-active'}}" data-mode="browse" bindtap="setReaderMode" hover-class="fl-pressed" aria-pressed="{{!recitationMode}}">
-          <image class="fl-mode-icon" src="/assets/icons/mobile-controls/book-open.svg" aria-hidden="true" />
-          <text>浏览</text>
-        </button>
-        <button class="fl-mode-tab {{recitationMode ? 'is-active' : ''}}" data-mode="recite" bindtap="setReaderMode" hover-class="fl-pressed" aria-pressed="{{recitationMode}}">
-          <image class="fl-mode-icon" src="/assets/icons/mobile-controls/layers.svg" aria-hidden="true" />
-          <text>背诵</text>
-        </button>
-      </view>
-      <button class="fl-random-action" hover-class="fl-pressed" bindtap="goToRandom">
-        <image class="fl-ui-icon" src="/assets/icons/home-actions/shuffle.svg" mode="aspectFit" aria-hidden="true" />
-        <text>{{recitationMode ? '随机背诵' : '随机浏览'}}</text>
-      </button>
-    </view>
-
     <view id="formula-library-results" class="fl-results" style="{{resultsMinHeight ? 'min-height:' + resultsMinHeight + 'px;' : ''}}" aria-busy="{{initialLoading}}">
     <view class="fl-loading" wx:if="{{initialLoading}}">
       <view class="fl-loading-ring"></view>
@@ -102,28 +103,22 @@
       <view class="fl-state-icon fl-state-error"><image class="fl-ui-icon" src="/assets/icons/mobile-controls/circle-exclamation-point.svg" mode="aspectFit" aria-hidden="true" /></view>
       <text class="fl-state-title">{{activeLibraryType === 'function_graph' ? '函数图像加载失败' : '速记卡加载失败'}}</text>
       <text class="fl-state-desc">{{loadErrorMessage || '请检查网络后重试'}}</text>
-      <view class="fl-reload-btn" hover-class="fl-pressed" bindtap="reload">重新加载</view>
+      <view class="fl-reload-btn" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" bindtap="reload">重新加载</view>
     </view>
 
     <view class="fl-list {{activeLibraryType === 'function_graph' ? 'fl-graph-list' : ''}}" wx:if="{{!initialLoading && !loadError && formulas.length > 0}}">
-      <view class="fl-list-head">
-        <text class="fl-list-meta">{{searchValue || activeChapterId || activeStudyCardType || activeTags.length || onlyFavorites ? '已筛选' : '共'}} {{hasMore ? total : formulas.length}} 张{{activeLibraryType === 'function_graph' ? '图像' : '卡片'}}</text>
-        <button wx:if="{{!guestMode && !onlyFavorites}}" class="fl-quick-favorites" hover-class="fl-pressed" bindtap="toggleFavoritesOnly" aria-pressed="{{onlyFavorites}}">
-          <image class="fl-ui-icon" mode="aspectFit" src="/assets/icons/mobile-controls/bookmark.svg" aria-hidden="true" />
-          <text>只看收藏</text>
-        </button>
-      </view>
       <!-- Native rich-text stays on opacity-only ancestors. -->
-      <view wx:for="{{formulas}}" wx:key="id" class="fl-list-entry {{item._entryState === 'pending' ? 'fl-list-entry-pending' : item._entryState === 'running' ? (item.titleIsRich ? 'fl-list-entry-fade' : 'fl-list-entry-rise') : ''}}" style="animation-delay:{{item._entryDelay}}ms;" data-entry-key="{{item._entryKey}}" bindanimationend="onFormulaEntryEnd">
+      <view wx:for="{{formulas}}" wx:key="id" class="fl-list-entry {{item._entryState === 'pending' ? 'fl-list-entry-pending' : item._entryState === 'running' ? (item.titleIsRich || item.previewNodes.length ? 'fl-list-entry-fade' : 'fl-list-entry-rise') : ''}}" style="animation-delay:{{item._entryDelay}}ms;" data-entry-key="{{item._entryKey}}" bindanimationend="onFormulaEntryEnd">
       <view
         id="formula-card-{{item.id}}"
         class="fl-card {{activeLibraryType === 'function_graph' ? 'fl-card-graph' : ''}}"
         data-id="{{item.id}}"
         bindtap="goToReader"
-        hover-class="{{item.titleIsRich ? 'motion-content-pressed' : 'fl-card-pressed'}}"
+        hover-class="{{item.titleIsRich || item.previewNodes.length ? 'motion-content-pressed' : 'fl-card-pressed'}}"
+        hover-start-time="50" hover-stay-time="80"
       >
         <view class="fl-card-head">
-          <text class="fl-ordinal">{{index + 1}}</text>
+          <text class="fl-ordinal">{{index < 9 ? '0' : ''}}{{index + 1}}</text>
           <view class="fl-card-title-wrap">
             <rich-text
               class="fl-card-title fl-card-title-rich"
@@ -132,7 +127,8 @@
               user-select="{{true}}"
             />
             <text class="fl-card-title" wx:else>{{item.titleText}}</text>
-            <view class="fl-card-tags" wx:if="{{item.tags && item.tags.length || item.isFunctionGraph || (activeSubject === 'exam408' && item.studyCardTypeLabel)}}">
+            <rich-text class="fl-card-preview" wx:if="{{activeLibraryType !== 'function_graph' && item.previewNodes.length}}" nodes="{{item.previewNodes}}" />
+            <view class="fl-card-tags" wx:if="{{item.tags && item.tags.length || item.isFunctionGraph || item.isFavorited || item.is_favorited || (activeSubject === 'exam408' && item.studyCardTypeLabel)}}">
               <text class="fl-card-tag tag-study-type" wx:if="{{activeSubject === 'exam408'}}">{{item.studyCardTypeLabel}}</text>
               <text
                 class="fl-card-tag tag-function-graph"
@@ -144,18 +140,20 @@
                 wx:for-item="t"
                 wx:key="id"
               >{{t.name}}</text>
+              <text class="fl-card-tag fl-card-status" wx:if="{{item.isFavorited || item.is_favorited}}">待重温</text>
             </view>
           </view>
           <view wx:if="{{!guestMode}}"
             class="fl-favorite-btn {{item.isFavorited || item.is_favorited ? 'active' : ''}}"
             data-id="{{item.id}}"
             catchtap="toggleFormulaFavorite"
-            hover-class="fl-pressed"
+            hover-stop-propagation="{{true}}"
+            hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80"
             aria-role="button"
             aria-pressed="{{item.isFavorited || item.is_favorited}}"
-            aria-label="{{item.isFavorited || item.is_favorited ? '取消收藏' : '收藏公式'}}"
+            aria-label="{{item.isFavorited || item.is_favorited ? '取消收藏，移出待温' : '收藏公式，加入待温'}}"
           >
-            <image class="fl-bookmark-icon" src="/assets/icons/mobile-controls/{{item.isFavorited || item.is_favorited ? 'bookmark-check' : 'bookmark'}}.svg" mode="aspectFit" aria-hidden="true" />
+            <image class="fl-bookmark-icon" src="/subpackages/formulas/assets/folio/{{item.isFavorited || item.is_favorited ? 'bookmark-filled' : 'bookmark'}}.svg" mode="aspectFit" aria-hidden="true" />
           </view>
           <view wx:else class="fl-favorite-btn is-locked" aria-disabled="true" aria-label="登录后可收藏公式">
             <image class="ui-lock" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
@@ -200,18 +198,31 @@
     <view class="fl-empty" wx:if="{{!initialLoading && !loadError && formulas.length === 0}}">
       <view class="fl-state-icon"><image class="fl-ui-icon" src="/assets/icons/mobile-controls/{{activeLibraryType === 'function_graph' ? 'chart-no-axes-combined' : 'book-open'}}.svg" mode="aspectFit" aria-hidden="true" /></view>
       <text class="fl-state-title">{{searchValue ? (activeLibraryType === 'function_graph' ? '没有匹配的函数图像' : '没有匹配的速记卡') : (activeLibraryType === 'function_graph' ? '暂无函数图像' : '暂无速记卡')}}</text>
-      <button class="fl-reload-btn" wx:if="{{searchValue || activeChapterId || activeTags.length || onlyFavorites || activeStudyCardType}}" hover-class="fl-pressed" bindtap="resetFilters">清除搜索和筛选</button>
+      <button class="fl-reload-btn fl-button" wx:if="{{searchValue || activeChapterId || activeTags.length || onlyFavorites || activeStudyCardType}}" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" bindtap="resetFilters">清除搜索和筛选</button>
     </view>
     </view>
   </view>
 
-  <motion-sheet show="{{showSubjectPicker}}" label="选择学科" background="#FFFFFF" safe-area="{{false}}" layer="{{120}}" bind:close="toggleSubjectPicker">
+  <view class="fl-bottom-bar">
+    <view class="fl-bottom-actions">
+      <button class="fl-random-action fl-button" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" bindtap="goToRandom" aria-label="{{recitationMode ? '随机抽一题背诵' : '随机抽一题浏览'}}">
+        <image class="fl-action-icon" src="/subpackages/formulas/assets/folio/dice.svg" mode="aspectFit" aria-hidden="true" />
+        <text>抽一题</text>
+      </button>
+      <button class="fl-review-action fl-button" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" bindtap="goToFavorites" disabled="{{guestMode}}" aria-label="{{guestMode ? '登录后可查看待温收藏' : '查看待温收藏，共 ' + favoriteIds.length + ' 条'}}">
+        <image class="fl-action-icon" src="/subpackages/formulas/assets/folio/bookmark-warm.svg" mode="aspectFit" aria-hidden="true" />
+        <text>待温 <text class="fl-review-count">({{favoriteIds.length}})</text></text>
+      </button>
+    </view>
+  </view>
+
+  <motion-sheet show="{{showSubjectPicker}}" label="选择学科" content-motion="fade" corner-radius="6" background="#FFFFFF" safe-area="{{false}}" layer="{{120}}" bind:close="toggleSubjectPicker">
     <view class="fl-bottom-sheet fl-subject-sheet motion-sheet-panel" catchtap="noop">
       <view class="fl-sheet-head">
         <view>
           <text class="fl-sheet-title">选择学科</text>
         </view>
-        <view class="fl-sheet-close" bindtap="toggleSubjectPicker" hover-class="fl-pressed">
+        <view class="fl-sheet-close" bindtap="toggleSubjectPicker" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80">
           <image class="fl-ui-icon" src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
@@ -222,7 +233,7 @@
           wx:for-item="s"
           wx:key="code"
           data-code="{{s.code}}"
-          hover-class="fl-pressed"
+          hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80"
           role="button" aria-pressed="{{s.active}}"
           bindtap="onSubjectChange"
         >
@@ -233,20 +244,33 @@
     </view>
   </motion-sheet>
 
-  <motion-sheet show="{{showMoreSheet}}" label="筛选" background="#FFFFFF" safe-area="{{false}}" layer="{{120}}" bind:close="toggleMoreSheet">
+  <motion-sheet show="{{showMoreSheet}}" label="筛选" content-motion="fade" corner-radius="6" layout-key="{{allTagsVisible + ':' + activeSubject + ':' + chapters.length + ':' + tags.length}}" background="#FFFFFF" safe-area="{{false}}" layer="{{120}}" bind:close="toggleMoreSheet">
     <view class="fl-bottom-sheet fl-more-sheet motion-sheet-panel" catchtap="noop">
       <view class="fl-sheet-head">
         <text class="fl-sheet-title">筛选</text>
-        <button class="fl-filter-option {{onlyFavorites ? 'is-active' : ''}}" hover-class="fl-pressed" bindtap="toggleFavoritesOnly" disabled="{{guestMode}}" aria-pressed="{{onlyFavorites}}" aria-label="{{guestMode ? '登录后可筛选收藏' : '只看收藏'}}">
+        <button class="fl-filter-option {{onlyFavorites ? 'is-active' : ''}} fl-button" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" bindtap="toggleFavoritesOnly" disabled="{{guestMode}}" aria-pressed="{{onlyFavorites}}" aria-label="{{guestMode ? '登录后可筛选收藏' : '只看收藏'}}">
           <text>只看收藏</text>
           <image wx:if="{{guestMode}}" class="ui-lock" src="/assets/icons/lock.svg" mode="aspectFit" aria-hidden="true" />
           <view wx:else class="fl-toggle" aria-hidden="true"></view>
         </button>
-        <view class="fl-sheet-close" bindtap="toggleMoreSheet" hover-class="fl-pressed" role="button" aria-label="关闭筛选">
+        <view class="fl-sheet-close" bindtap="toggleMoreSheet" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" role="button" aria-label="关闭筛选">
           <image class="fl-ui-icon" src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
       <scroll-view class="fl-filter-body" scroll-y enhanced show-scrollbar="{{false}}">
+        <view class="fl-filter-section">
+          <text class="fl-filter-heading">阅读模式</text>
+          <view class="fl-reading-tools {{recitationMode ? 'is-recite' : ''}}">
+            <view class="fl-mode-switch" aria-role="group" aria-label="阅读模式">
+              <button class="fl-mode-tab {{recitationMode ? '' : 'is-active'}} fl-button" data-mode="browse" bindtap="setReaderMode" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" aria-pressed="{{!recitationMode}}">
+                <text>浏览</text>
+              </button>
+              <button class="fl-mode-tab {{recitationMode ? 'is-active' : ''}} fl-button" data-mode="recite" bindtap="setReaderMode" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" aria-pressed="{{recitationMode}}">
+                <text>背诵</text>
+              </button>
+            </view>
+          </view>
+        </view>
         <view class="fl-filter-section" wx:if="{{activeSubject === 'exam408' && activeLibraryType !== 'function_graph'}}">
           <text class="fl-filter-heading">内容类型</text>
           <view class="fl-study-type-row">
@@ -255,7 +279,7 @@
               wx:for="{{studyTypeTabs}}"
               wx:key="key"
               data-type="{{item.key}}"
-              hover-class="fl-pressed"
+              hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80"
               bindtap="onStudyCardTypeChange"
               role="button"
               aria-pressed="{{item.active}}"
@@ -271,7 +295,7 @@
           <view class="fl-tag-grid mini-choice-grid {{tags.length === 4 ? 'is-four' : ''}}">
             <view wx:for="{{tags}}" wx:key="id" wx:if="{{allTagsVisible || index < 6 || item._active}}"
               class="fl-tag-item mini-choice-option {{item._active ? 'is-selected' : ''}}"
-              data-id="{{item.id}}" hover-class="fl-pressed" bindtap="onTagSelect" role="button" aria-pressed="{{item._active}}">
+              data-id="{{item.id}}" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" bindtap="onTagSelect" role="button" aria-pressed="{{item._active}}">
               <image wx:if="{{item._active}}" class="fl-tag-check" src="/assets/icons/mobile-controls/check.svg" aria-hidden="true" />
               <text>{{item.name}}</text>
             </view>
@@ -280,7 +304,7 @@
         <view class="fl-filter-section">
           <text class="fl-filter-heading">章节</text>
           <view class="fl-chapter-row">
-            <view class="fl-chapter-chip {{!activeChapterId ? 'active' : ''}}" hover-class="fl-pressed" bindtap="onChapterSelect" data-id="0" role="button" aria-pressed="{{!activeChapterId}}">
+            <view class="fl-chapter-chip {{!activeChapterId ? 'active' : ''}}" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" bindtap="onChapterSelect" data-id="0" role="button" aria-pressed="{{!activeChapterId}}">
               <text class="fl-chapter-name">全部章节</text>
               <image wx:if="{{!activeChapterId}}" class="fl-ui-icon" src="/assets/icons/mobile-controls/check.svg" aria-hidden="true" />
             </view>
@@ -290,7 +314,7 @@
               wx:for-item="c"
               wx:key="id"
               data-id="{{c.id}}"
-              hover-class="fl-pressed"
+              hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80"
               bindtap="onChapterSelect"
               role="button"
               aria-pressed="{{c.active}}"
@@ -304,10 +328,10 @@
       </scroll-view>
       <view class="fl-filter-footer">
         <view class="fl-filter-action">
-          <button class="fl-filter-reset" hover-class="fl-pressed" bindtap="resetFilters" disabled="{{!searchValue && !activeChapterId && !activeTags.length && !onlyFavorites && !activeStudyCardType}}">{{searchValue ? '清除搜索和筛选' : '重置筛选'}}</button>
+          <button class="fl-filter-reset fl-button" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" bindtap="resetFilters" disabled="{{!searchValue && !activeChapterId && !activeTags.length && !onlyFavorites && !activeStudyCardType}}">{{searchValue ? '清除搜索和筛选' : '重置筛选'}}</button>
         </view>
         <view class="fl-filter-action">
-          <button class="fl-filter-done" hover-class="fl-pressed" bindtap="toggleMoreSheet">{{initialLoading ? '筛选中…' : loadError ? '查看结果' : '查看 ' + (hasMore ? total : formulas.length) + ' 张'}}</button>
+          <button class="fl-filter-done fl-button" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" bindtap="toggleMoreSheet">{{initialLoading ? '筛选中…' : loadError ? '查看结果' : '查看 ' + (hasMore ? total : formulas.length) + ' 张'}}</button>
         </view>
       </view>
     </view>

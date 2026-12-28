@@ -56,7 +56,7 @@ test('batch IDs use exact numeric string equivalence while labels and confirmati
   assert.equal(f.page._batchConfirmMessage('other', 2), '将把已选择的 2 道题移出错题本，是否继续？')
 })
 
-test('batch action guards precede dataset access and closing menu precedes empty-selection toast', async () => {
+test('batch action guards precede dataset access and an empty selection only shows a toast', async () => {
   for (const flag of ['batchSubmitting', '_batchMasterUndoInFlight']) {
     const f = fixture()
     if (flag === 'batchSubmitting') f.page.data[flag] = true
@@ -64,9 +64,8 @@ test('batch action guards precede dataset access and closing menu precedes empty
     await f.page.onBatchAction(null); assert.equal(f.calls.length, 0)
   }
   const f = fixture()
-  f.page.data.batchMoreVisible = true
   await f.page.onBatchAction(event('delete'))
-  assert.deepEqual(f.calls.map(c => c[0]), ['setData', 'toast'])
+  assert.deepEqual(f.calls.map(c => c[0]), ['toast'])
   assert.equal(f.page.data.batchSubmitting, false)
 })
 
@@ -170,16 +169,17 @@ test('mastered result preserves skipped-ID precedence and unknown partial-count 
   }
 })
 
-test('batch success keeps toast before state cleanup and preserves existing free-ID failure on missing count', () => {
+test('batch success keeps toast before state cleanup and falls back to selected count', () => {
   const f = fixture()
   f.page._handleBatchSuccess({ updated_count: 0 }, { action: '操作' }, 'action')
   assert.equal(f.calls[0][1].title, '操作成功 0 项')
   assert.deepEqual(f.calls.map(c => c[0]), ['toast', 'clearCapsule', 'setData'])
   assert.equal(f.page.data.batchMode, false)
   f.calls.length = 0
-  assert.throws(() => f.page._handleBatchSuccess({}, { action: '操作' }, 'action'),
-    error => error.name === 'ReferenceError' && error.message === 'ids is not defined')
-  assert.equal(f.calls.length, 0)
+  f.page.data.selectedIds = ['1', '2']
+  f.page._handleBatchSuccess({}, { action: '操作' }, 'action')
+  assert.equal(f.calls[0][1].title, '操作成功 2 项')
+  assert.deepEqual(f.calls.map(c => c[0]), ['toast', 'clearCapsule', 'setData'])
 })
 
 test('batch errors hide loading before destruction guard and only numeric 404/405 select missing-endpoint flow', () => {
@@ -308,4 +308,18 @@ test('undo pre-request errors retain original partial in-flight state and succes
   next.page.undoBatchMaster(); await flush()
   assert.equal(next.calls.find(c => c[0] === 'toast')[1].title, 'application')
   assert.equal(next.timers.size, 1)
+})
+
+
+test('batch success without a response count uses the submitted snapshot after selection changes', async () => {
+  const f = fixture(), request = deferred()
+  f.page.data.selectedIds = ['1', '2']
+  f.api.post = () => request.promise
+  const work = f.page.onBatchAction(event('add_to_review'))
+  f.page.data.selectedIds = []
+  request.resolve({})
+  await work
+  assert.equal(f.calls.find(c => c[0] === 'toast')[1].title, '加入今日复习成功 2 项')
+  assert.equal(f.page.data.batchSubmitting, false)
+  assert.ok(f.calls.some(c => c[0] === 'list'))
 })

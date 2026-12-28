@@ -28,7 +28,8 @@ function reconstructCode(text, opts) {
   opts = opts || {}
   var fixOperators = opts.fixOperators !== false
   var fixStructure = opts.fixStructure !== false
-  var fixIndent = opts.fixIndent !== false
+  // Preserve legacy option getter order even though indentation is unchanged.
+  void opts.fixIndent
   if (!containsCode(text)) return text
   var result = text
   if (fixOperators) {

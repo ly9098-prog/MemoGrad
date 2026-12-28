@@ -179,12 +179,10 @@
 
 /* Generic destructive/information variants */
 .scenario-danger .sc-icon-circle { background: #6D2B25; box-shadow: 0 0 0 12rpx rgba(217,104,91,.12), 0 12rpx 28rpx rgba(109,43,37,.18); }
-.scenario-danger .sc-icon-line { color: #FFD3CC; }
 .scenario-danger .sc-eyebrow { color: #B24F43; }
 .scenario-danger .sc-btn-confirm { color: #FFFFFF; background: #C95D52; box-shadow: 0 12rpx 26rpx rgba(201,93,82,.20); }
 .scenario-danger .sc-confirm-arrow { background: rgba(255,255,255,.2); color: #FFFFFF; }
 .scenario-info .sc-icon-circle { background: #173524; }
-.scenario-info .sc-icon-line { color: #B7E82A; }
 .scenario-info .sc-btn-confirm { flex: 1; justify-content: center; gap: 14rpx; }
 .sc-actions .sc-btn-confirm:only-child { flex: 1; justify-content: center; }
 
@@ -333,7 +331,6 @@
 /* Opt-in mint study result dialogs; unrelated/default callers are unchanged. */
 .sc-theme-mint { background: rgba(35,72,60,.42); }
 .sc-theme-mint .sc-icon-circle { background: #EAF9F4; box-shadow: 0 0 0 12rpx rgba(126,216,181,.12); }
-.sc-theme-mint .sc-icon-line { color: #3A6F5B; }
 .sc-theme-mint .sc-title { color: #23483C; }
 .sc-theme-mint .sc-msg, .sc-theme-mint .sc-eyebrow { color: #507568; }
 .sc-theme-mint .sc-btn-cancel { background: #EAF9F4; color: #3A6F5B; border-color: #D8EEE6; }

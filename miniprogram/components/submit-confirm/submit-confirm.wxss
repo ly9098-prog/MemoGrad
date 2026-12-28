@@ -4,8 +4,6 @@
 .sc-visible .sc-card{transform:translateY(0) scale(1);opacity:1}
 .sc-icon-circle{width:82rpx;height:82rpx;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#173524;box-shadow:0 0 0 12rpx rgba(174,239,0,0.10),0 12rpx 28rpx rgba(16,37,26,0.18)}
 .scenario-unanswered .sc-icon-circle{background:#6B4714;box-shadow:0 0 0 12rpx rgba(210,138,28,0.12),0 12rpx 28rpx rgba(107,71,20,0.18)}
-.sc-icon-line{width:34rpx;height:34rpx;color:#AEEF00}
-.scenario-unanswered .sc-icon-line{color:#FFD27B}
 .sc-eyebrow{margin-top:28rpx;color:#6F990E;font-size:18rpx;font-weight:850;letter-spacing:3rpx}
 .scenario-unanswered .sc-eyebrow{color:#A36A13}
 .sc-title{margin-top:9rpx;color:#17251B;font-size:34rpx;line-height:1.35;font-weight:900;text-align:center}
@@ -25,30 +23,22 @@
 .sc-card{transform:none}
 }
 .scenario-danger .sc-icon-circle{background:#6D2B25;box-shadow:0 0 0 12rpx rgba(217,104,91,.12),0 12rpx 28rpx rgba(109,43,37,.18)}
-.scenario-danger .sc-icon-line{color:#FFD3CC}
 .scenario-danger .sc-eyebrow{color:#B24F43}
 .scenario-danger .sc-btn-confirm{color:#FFFFFF;background:#C95D52;box-shadow:0 12rpx 26rpx rgba(201,93,82,.20)}
 .scenario-danger .sc-confirm-arrow{background:rgba(255,255,255,.2);color:#FFFFFF}
 .scenario-info .sc-icon-circle{background:#173524}
-.scenario-info .sc-icon-line{color:#B7E82A}
 .scenario-info .sc-btn-confirm{flex:1;justify-content:center;gap:14rpx}
 .sc-actions .sc-btn-confirm:only-child{flex:1;justify-content:center}
 /* Practice-only confirmation palette. Scenario warning/danger semantics remain. */ .sc-theme-mint{background:rgba(35,72,60,.42)}
 .sc-theme-mint .sc-icon-circle{background:#EAF9F4;box-shadow:0 0 0 12rpx rgba(126,216,181,.12)}
-.sc-theme-mint .sc-icon-line{color:#3A6F5B}
 .sc-theme-mint .sc-title{color:#23483C}
 .sc-theme-mint .sc-msg,.sc-theme-mint .sc-eyebrow{color:#507568}
 .sc-theme-mint .sc-btn-cancel{background:#EAF9F4;color:#3A6F5B;border-color:#D8EEE6}
 .sc-theme-mint .sc-btn-confirm{color:#FFFFFF;background:#3A6F5B;box-shadow:0 10rpx 24rpx rgba(58,111,91,.15)}
 .sc-theme-mint .sc-confirm-arrow{background:#7ED8B5;color:#23483C}
 .sc-theme-mint .scenario-danger .sc-btn-confirm{background:#C95D52}
-/* Component-scoped icon primitive: component styles do not inherit page WXSS. */ .sc-icon-image{display:block;width:38rpx;height:38rpx;filter:brightness(0) invert(1)} .sc-icon-line{position:relative;display:block;width:30rpx;height:30rpx;color:currentColor}
+/* Component-scoped icon primitive: component styles do not inherit page WXSS. */ .sc-icon-image{display:block;width:38rpx;height:38rpx;filter:brightness(0) invert(1)}
 .sc-theme-mint .sc-icon-image{filter:none}
-.sc-icon-line::before,.sc-icon-line::after{content:'';position:absolute;box-sizing:border-box}
-.sc-icon-line.icon-exclamation::before{left:12rpx;top:5rpx;width:5rpx;height:12rpx;border-radius:4rpx;background:currentColor}
-.sc-icon-line.icon-exclamation::after{left:12rpx;top:20rpx;width:5rpx;height:5rpx;border-radius:50%;background:currentColor}
-.sc-icon-line.icon-check::before{left:8rpx;top:12rpx;width:7rpx;height:12rpx;border-right:3rpx solid currentColor;border-bottom:3rpx solid currentColor;transform:rotate(45deg);border-radius:2rpx}
-.sc-theme-mint .scenario-info .sc-icon-line{color:#3A6F5B}
 /* Exit is a quiet choice, not a danger-themed submission prompt. */ .sc-theme-mint .sc-card.sc-layout-minimal{width:100%;max-width:620rpx;padding:42rpx 36rpx 32rpx;border-radius:28rpx;background:#FFFFFF;border:0;box-shadow:0 20rpx 60rpx rgba(35,72,60,.16);align-items:stretch;text-align:left}
 .sc-layout-minimal .sc-title{width:100%;margin:0;text-align:left;font-size:36rpx;font-weight:700;line-height:1.35}
 .sc-layout-minimal .sc-msg{width:100%;margin-top:16rpx;text-align:left;font-size:27rpx;line-height:1.65}

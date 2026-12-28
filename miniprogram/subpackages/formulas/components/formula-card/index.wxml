@@ -1,38 +1,73 @@
+<template name="mastery-toggle">
+  <button class="fc-mastery {{statusDisabled ? 'is-disabled' : ''}} {{card.isMastered ? 'is-mastered' : ''}}" size="mini" bindtap="requestMasteryToggle" disabled="{{statusDisabled}}" hover-class="fc-control-pressed" hover-start-time="0" hover-stay-time="80" aria-label="{{card.isMastered ? '已掌握，点击标为待重温' : '待重温，点击标为已掌握'}}" aria-pressed="{{card.isMastered}}">
+    <view class="fc-status-dot" aria-hidden="true"></view><text>{{card.isMastered ? '已掌握' : '待重温'}}</text>
+  </button>
+</template>
+
 <template name="card-heading">
   <view class="fc-header">
-    <rich-text class="fc-title fc-title-rich" nodes="{{content.titleNodes}}" user-select="{{true}}" />
-    <view class="fc-tags">
-      <text class="fc-tag fc-tag-study">{{card.studyCardTypeLabel || '速记'}}</text>
-      <text class="fc-tag {{'fc-tag-' + tag.code}}" wx:for="{{card.tags}}" wx:for-item="tag" wx:key="id">{{tag.name}}</text>
+    <view wx:if="{{!face}}" class="fc-header-art" aria-hidden="true">
+      <view class="fc-header-grid"></view>
+      <image class="fc-header-curve" src="/subpackages/formulas/assets/folio/reader-curve.svg" mode="scaleToFill" />
+      <text class="fc-header-watermark">{{card.card_type === 'function_graph' || card.isFunctionGraph || card.is_function_graph ? '~' : '∫'}}</text>
+    </view>
+    <view class="fc-title-row">
+      <text wx:if="{{face !== 'answer'}}" class="fc-title-ordinal">{{ordinal < 10 ? '0' : ''}}{{ordinal || 1}}</text>
+      <rich-text class="fc-title fc-title-rich" nodes="{{content.titleNodes}}" user-select="{{true}}" />
+    </view>
+    <view class="fc-heading-meta">
+      <view class="fc-tags">
+        <text class="fc-tag fc-tag-study">{{card.studyCardTypeLabel || '速记'}}</text>
+        <text class="fc-tag {{'fc-tag-' + tag.code}}" wx:for="{{card.tags}}" wx:for-item="tag" wx:key="id">{{tag.name}}</text>
+      </view>
+      <template wx:if="{{!face}}" is="mastery-toggle" data="{{card: card, statusDisabled: statusDisabled}}" />
+    </view>
+  </view>
+</template>
+
+<template name="chapter-nav">
+  <view class="fc-anchor-nav" wx:if="{{formulaBlocks.length || card.isFunctionGraph || card.is_function_graph || card.card_type === 'function_graph' || content.summaryNodes.length || content.conditionsNodes.length || content.symbolNotesNodes.length || content.secondaryNodes.length || content.errorTipsNodes.length || content.examples.length}}" aria-label="讲义章节">
+    <button wx:if="{{formulaBlocks.length || card.isFunctionGraph || card.card_type === 'function_graph' || card.is_function_graph}}" class="fc-anchor {{activeSection === 'formula' ? 'is-active' : ''}}" size="mini" data-section="formula" bindtap="onSectionTap" hover-class="fc-control-pressed" hover-start-time="0" hover-stay-time="80" aria-pressed="{{activeSection === 'formula'}}"><text>公式</text><view class="fc-anchor-mark" aria-hidden="true"></view></button>
+    <button wx:if="{{content.summaryNodes.length || content.conditionsNodes.length || content.symbolNotesNodes.length || content.secondaryNodes.length}}" class="fc-anchor {{activeSection === 'memory' ? 'is-active' : ''}}" size="mini" data-section="memory" bindtap="onSectionTap" hover-class="fc-control-pressed" hover-start-time="0" hover-stay-time="80" aria-pressed="{{activeSection === 'memory'}}"><text>要点</text><view class="fc-anchor-mark" aria-hidden="true"></view></button>
+    <button wx:if="{{content.errorTipsNodes.length}}" class="fc-anchor {{activeSection === 'errors' ? 'is-active' : ''}}" size="mini" data-section="errors" bindtap="onSectionTap" hover-class="fc-control-pressed" hover-start-time="0" hover-stay-time="80" aria-pressed="{{activeSection === 'errors'}}"><text>易错</text><view class="fc-anchor-mark" aria-hidden="true"></view></button>
+    <button wx:if="{{content.examples.length}}" class="fc-anchor {{activeSection === 'examples' ? 'is-active' : ''}}" size="mini" data-section="examples" bindtap="onSectionTap" hover-class="fc-control-pressed" hover-start-time="0" hover-stay-time="80" aria-pressed="{{activeSection === 'examples'}}"><text>例题</text><view class="fc-anchor-mark" aria-hidden="true"></view></button>
+  </view>
+</template>
+
+<template name="formula-lines">
+  <view class="fc-formula-list {{block.readingRows.length > 1 ? 'is-grouped' : ''}} {{block.isMultiline ? 'is-multiline' : ''}}">
+    <view class="fc-formula-row {{row.lineItems.length > 1 ? 'is-split' : ''}}" wx:for="{{block.readingRows}}" wx:for-item="row" wx:key="_key">
+      <scroll-view class="fc-formula-line-scroll" wx:for="{{row.lineItems}}" wx:for-item="line" wx:for-index="lineIndex" wx:key="_key"
+        scroll-x data-scrollable="{{row.canScrollX}}" enhanced show-scrollbar="{{false}}" bounces="{{false}}"
+        bindtouchstart="onFormulaTouchStart" bindtouchend="onFormulaTouchEnd" bindtouchcancel="onFormulaTouchEnd">
+        <view class="fc-reading-line {{lineIndex > 0 ? 'is-continuation' : ''}}">
+          <rich-text class="fc-formula-rich" nodes="{{line.mathNodes}}" user-select="{{true}}" />
+        </view>
+      </scroll-view>
     </view>
   </view>
 </template>
 
 <template name="card-content">
-  <view class="fc-formula-section" wx:if="{{formulaBlocks.length}}">
-    <text class="fc-section-title">核心公式</text>
+  <view id="fc-section-formula" data-section="formula" class="fc-formula-section fc-chapter" wx:if="{{formulaBlocks.length}}">
+    <view class="fc-section-heading"><view class="fc-section-heading-copy"><text class="fc-section-number">01</text><text class="fc-section-title">核心公式</text></view><text class="fc-section-count">{{formulaBlocks.length}} 组</text></view>
     <view class="fc-formula-block fc-formula-block-{{blockIndex}}" wx:for="{{formulaBlocks}}" wx:for-item="block" wx:for-index="blockIndex" wx:key="_key">
-      <view class="fc-block-head">
-        <rich-text class="fc-block-label fc-block-label-rich" wx:if="{{block.labelNodes.length}}" nodes="{{block.labelNodes}}" user-select="{{true}}" />
-        <view class="fc-expand-button" data-index="{{blockIndex}}" catchtap="openFormulaReading" hover-class="fc-control-pressed" role="button" aria-label="放大查看公式"><image class="fc-expand-icon" src="/assets/icons/mobile-controls/expand.svg" mode="aspectFit" aria-hidden="true" /><text>放大查看</text></view>
+      <view wx:if="{{!recite || block.labelNodes.length}}" class="fc-block-head">
+        <text wx:if="{{recite && block.inlineRatioLabel}}" class="fc-block-label" user-select="{{true}}">{{block.label}}</text>
+        <rich-text class="fc-block-label fc-block-label-rich" wx:elif="{{block.labelNodes.length}}" nodes="{{block.labelNodes}}" user-select="{{true}}" />
+        <view wx:if="{{!recite}}" class="fc-expand-button" data-index="{{blockIndex}}" catchtap="openFormulaReading" hover-class="fc-control-pressed" hover-start-time="0" hover-stay-time="80" role="button" aria-label="放大查看公式"><image class="fc-expand-icon" src="/assets/icons/mobile-controls/expand.svg" mode="aspectFit" aria-hidden="true" /><text>放大查看</text></view>
       </view>
-      <view class="fc-formula-list">
-        <view class="fc-formula-row" wx:for="{{block.readingRows}}" wx:for-item="row" wx:key="_key">
-          <scroll-view class="fc-formula-line-scroll" wx:for="{{row.lineItems}}" wx:for-item="line" wx:for-index="lineIndex" wx:key="_key"
-            scroll-x data-scrollable="{{row.canScrollX}}" enhanced show-scrollbar="{{false}}" bounces="{{false}}"
-            bindtouchstart="onFormulaTouchStart" bindtouchend="onFormulaTouchEnd" bindtouchcancel="onFormulaTouchEnd">
-            <view class="fc-reading-line {{row.isScrollable ? 'is-long' : ''}} {{lineIndex > 0 ? 'is-continuation' : ''}}">
-              <rich-text class="fc-formula-rich" nodes="{{line.mathNodes}}" user-select="{{true}}" />
-            </view>
-          </scroll-view>
-        </view>
+      <view wx:if="{{recite}}" class="fc-recall-math" data-index="{{blockIndex}}" bindtap="openFormulaReading" role="button" aria-label="放大查看公式" hover-class="fc-control-pressed">
+        <template is="formula-lines" data="{{block: block}}" />
       </view>
+      <template wx:else is="formula-lines" data="{{block: block}}" />
       <text class="fc-row-scroll-hint" wx:if="{{block.hasWideRows}}">超宽公式可左右滑动</text>
-      <rich-text class="fc-block-note" wx:if="{{block.noteNodes.length}}" nodes="{{block.noteNodes}}" user-select="{{true}}" />
+      <text wx:if="{{recite && block.inlineRatioNote}}" class="fc-block-note" user-select="{{true}}">{{block.note}}</text>
+      <rich-text class="fc-block-note" wx:elif="{{block.noteNodes.length}}" nodes="{{block.noteNodes}}" user-select="{{true}}" />
     </view>
   </view>
 
-  <view class="fc-graph-section" wx:if="{{card.card_type === 'function_graph' || card.is_function_graph || card.isFunctionGraph}}">
+  <view id="fc-section-graph" data-section="formula" class="fc-graph-section fc-chapter" wx:if="{{card.card_type === 'function_graph' || card.is_function_graph || card.isFunctionGraph}}">
     <view class="fc-section-heading"><text class="fc-section-title">函数图像</text><text class="fc-preview-hint" wx:if="{{(displayGraphUrl || graphImageUrl) && !graphLoadError}}">点击查看大图</text></view>
     <view class="fc-graph-viewport" style="padding-bottom:{{graphViewportRatio}}%;">
       <image class="fc-graph-image" wx:if="{{(displayGraphUrl || graphImageUrl) && !graphLoadError}}" src="{{displayGraphUrl || graphImageUrl}}" data-card-id="{{card.id}}" data-src="{{displayGraphUrl || graphImageUrl}}" mode="aspectFit" lazy-load bindtap="previewGraph" bindload="onGraphLoad" binderror="onGraphError" />
@@ -41,36 +76,38 @@
     </view>
   </view>
 
-  <view class="fc-reading-section" wx:if="{{content.summaryNodes.length}}">
-    <text class="fc-section-title">{{card.study_card_type === 'formula' ? '记忆提示' : '核心记忆'}}</text>
-    <rich-text class="fc-rich-text" nodes="{{content.summaryNodes}}" user-select="{{true}}" />
+  <view id="fc-section-memory" data-section="memory" class="fc-reading-section fc-chapter" wx:if="{{content.summaryNodes.length || content.conditionsNodes.length || content.symbolNotesNodes.length || content.secondaryNodes.length}}">
+    <view class="fc-section-heading"><view class="fc-section-heading-copy"><text class="fc-section-number">02</text><text class="fc-section-title">{{recite && content.summaryNodes.length ? '记忆提示' : '记忆与条件'}}</text></view></view>
+    <view class="fc-memory-row" wx:if="{{content.summaryNodes.length}}"><text wx:if="{{!recite}}" class="fc-memory-label">{{card.study_card_type === 'formula' ? '记忆提示' : '核心记忆'}}</text><rich-text class="fc-rich-text" nodes="{{content.summaryNodes}}" user-select="{{true}}" /></view>
+    <view class="fc-memory-row" wx:if="{{content.conditionsNodes.length}}"><text wx:if="{{!recite}}" class="fc-memory-label">{{card.study_card_type === 'protocol_rule' ? '规则边界' : '适用条件'}}</text><rich-text class="fc-rich-text" nodes="{{content.conditionsNodes}}" user-select="{{true}}" /></view>
+    <view class="fc-memory-row" wx:if="{{content.symbolNotesNodes.length}}"><text class="fc-memory-label">符号说明</text><rich-text class="fc-rich-text" nodes="{{content.symbolNotesNodes}}" user-select="{{true}}" /></view>
+    <view class="fc-memory-row" wx:if="{{content.secondaryNodes.length}}"><text class="fc-memory-label">{{card.template_type === 'contrast' ? '对比要点' : '常见结论'}}</text><rich-text class="fc-rich-text" nodes="{{content.secondaryNodes}}" user-select="{{true}}" /></view>
   </view>
-  <view class="fc-reading-section" wx:if="{{content.conditionsNodes.length}}">
-    <text class="fc-section-title">{{card.study_card_type === 'protocol_rule' ? '规则边界' : '适用条件'}}</text>
-    <rich-text class="fc-rich-text" nodes="{{content.conditionsNodes}}" user-select="{{true}}" />
+  <view id="fc-section-errors" data-section="errors" class="fc-reading-section fc-chapter" wx:if="{{content.errorTipsNodes.length}}">
+    <view class="fc-section-heading"><view class="fc-section-heading-copy"><text class="fc-section-number">03</text><text class="fc-section-title">易错辨析</text></view></view>
+    <view class="fc-error-section">
+      <view class="fc-error-caption"><text class="fc-error-symbol" aria-hidden="true">ⓘ</text><text>审题留意</text></view>
+      <rich-text class="fc-rich-text" nodes="{{content.errorTipsNodes}}" user-select="{{true}}" />
+    </view>
   </view>
-  <view class="fc-reading-section" wx:if="{{content.symbolNotesNodes.length}}">
-    <text class="fc-section-title">符号说明</text>
-    <rich-text class="fc-rich-text" nodes="{{content.symbolNotesNodes}}" user-select="{{true}}" />
-  </view>
-  <view class="fc-reading-section" wx:if="{{content.secondaryNodes.length}}">
-    <text class="fc-section-title">{{card.template_type === 'contrast' ? '对比要点' : '常见结论'}}</text>
-    <rich-text class="fc-rich-text" nodes="{{content.secondaryNodes}}" user-select="{{true}}" />
-  </view>
-  <view class="fc-reading-section fc-error-section" wx:if="{{content.errorTipsNodes.length}}">
-    <text class="fc-section-title">{{card.template_type === 'trap' || card.study_card_type === 'trap' ? '考试陷阱' : '易错提醒'}}</text>
-    <rich-text class="fc-rich-text" nodes="{{content.errorTipsNodes}}" user-select="{{true}}" />
-  </view>
-  <view class="fc-reading-section" wx:if="{{content.examples.length}}">
-    <text class="fc-section-title">典型例题 · {{content.examples.length}} 道</text>
+  <view id="fc-section-examples" data-section="examples" class="fc-reading-section fc-chapter" wx:if="{{content.examples.length}}">
+    <view class="fc-section-heading"><view class="fc-section-heading-copy"><text class="fc-section-number">04</text><text class="fc-section-title">典型例题</text></view><text class="fc-section-count">{{content.examples.length}} 道</text></view>
     <view class="fc-example" wx:for="{{content.examples}}" wx:for-item="ex" wx:key="_key">
       <text class="fc-example-label">例 {{index + 1}}</text>
       <rich-text class="fc-rich-text" nodes="{{ex.questionNodes}}" user-select="{{true}}" />
-      <view class="fc-example-notes" wx:if="{{ex.solutionNodes.length || ex.answerNodes.length || ex.errorTipNodes.length}}">
-        <view class="fc-example-detail" wx:if="{{ex.solutionNodes.length}}"><text class="fc-example-detail-label">解法</text><rich-text class="fc-rich-text" nodes="{{ex.solutionNodes}}" user-select="{{true}}" /></view>
-        <view class="fc-example-detail" wx:if="{{ex.answerNodes.length}}"><text class="fc-example-detail-label">答案</text><rich-text class="fc-rich-text" nodes="{{ex.answerNodes}}" user-select="{{true}}" /></view>
-        <view class="fc-example-detail" wx:if="{{ex.errorTipNodes.length}}"><text class="fc-example-detail-label">易错</text><rich-text class="fc-rich-text" nodes="{{ex.errorTipNodes}}" user-select="{{true}}" /></view>
-      </view>
+      <block wx:if="{{ex.solutionNodes.length || ex.answerNodes.length || ex.errorTipNodes.length}}">
+        <view class="fc-example-action">
+          <button class="fc-example-toggle" size="mini" data-index="{{index}}" bindtap="toggleExample" hover-class="fc-control-pressed" hover-start-time="0" hover-stay-time="80" aria-expanded="{{!!expandedExamples[index]}}">
+            <text>{{expandedExamples[index] ? '收起解析' : '查看解析'}}</text>
+            <image class="fc-example-toggle-icon {{expandedExamples[index] ? 'is-open' : ''}}" src="/subpackages/formulas/assets/folio/chevron-down.svg" mode="aspectFit" aria-hidden="true" />
+          </button>
+        </view>
+        <view class="fc-example-notes" wx:if="{{expandedExamples[index]}}">
+          <view class="fc-example-detail" wx:if="{{ex.solutionNodes.length}}"><text class="fc-example-detail-label">解法</text><rich-text class="fc-rich-text" nodes="{{ex.solutionNodes}}" user-select="{{true}}" /></view>
+          <view class="fc-example-detail" wx:if="{{ex.answerNodes.length}}"><text class="fc-example-detail-label">答案</text><rich-text class="fc-rich-text" nodes="{{ex.answerNodes}}" user-select="{{true}}" /></view>
+          <view class="fc-example-detail" wx:if="{{ex.errorTipNodes.length}}"><text class="fc-example-detail-label">易错</text><rich-text class="fc-rich-text" nodes="{{ex.errorTipNodes}}" user-select="{{true}}" /></view>
+        </view>
+      </block>
     </view>
   </view>
   <text class="fc-content-empty" wx:if="{{!formulaBlocks.length && !content.summaryNodes.length && !content.conditionsNodes.length && !content.symbolNotesNodes.length && !content.secondaryNodes.length && !content.errorTipsNodes.length && !content.examples.length && card.card_type !== 'function_graph' && !card.is_function_graph && !card.isFunctionGraph}}">这张速记卡暂无正文，可切换其他卡片</text>
@@ -85,37 +122,46 @@
       bindtouchstart="onCardTouchStart" bindtouchmove="onCardTouchMove" bindtouchend="onCardTouchEnd" bindtouchcancel="onCardTouchCancel">
       <recall-flip-card enabled="{{recitationMode}}" angle="{{flipAngle}}">
       <view wx:if="{{recitationMode}}" class="fc-flip-face fc-flip-front recall-face recall-front" aria-hidden="{{isFlipped}}">
-        <view class="fc-question-heading">
-          <text class="fc-face-label">题面</text>
-          <text class="fc-scroll-note" wx:if="{{card.isFunctionGraph || card.card_type === 'function_graph' || card.is_function_graph}}">回想图像与性质</text>
-          <text class="fc-scroll-note" wx:elif="{{card.study_card_type === 'formula'}}">回想公式与适用条件</text>
-        </view>
+        <image class="fc-front-bg" src="{{reciteFrontBgSrc}}" mode="aspectFill" aria-hidden="true" />
+        <view class="fc-question-heading"><text class="fc-face-label">题面</text></view>
         <scroll-view class="fc-flip-front-scroll" scroll-y enhanced show-scrollbar="{{false}}" scroll-top="{{recitationScrollTop}}">
-          <view class="fc-recall-question {{card.title.length > 48 ? 'is-long-question' : ''}}">
-            <template is="card-heading" data="{{card: card, content: content}}" />
+          <view class="fc-recall-question {{card.title.length > 48 ? 'is-long-question' : (card.title.length > 8 ? 'is-medium-question' : '')}}">
+            <template is="card-heading" data="{{card: card, content: content, ordinal: ordinal, face: 'question'}}" />
           </view>
         </scroll-view>
-        <button class="fc-flip-action" bindtap="toggleCardFlip" hover-class="fc-control-pressed" aria-label="显示答案" aria-expanded="{{isFlipped}}" disabled="{{isFlipped}}">
-          <image class="fc-flip-icon" src="/assets/icons/wrong-detail/repeat.svg" mode="aspectFit" aria-hidden="true" />
-          <text>显示答案</text>
+        <text class="fc-recall-prompt">{{card.isFunctionGraph || card.card_type === 'function_graph' || card.is_function_graph ? '回想图像与性质' : (card.study_card_type === 'formula' ? '回想公式与适用条件' : '回想核心要点')}}</text>
+        <button class="fc-flip-action" bindtap="toggleCardFlip" hover-class="fc-control-pressed" hover-start-time="0" hover-stay-time="80" aria-label="翻看答案" aria-expanded="{{isFlipped}}" disabled="{{isFlipped}}">
+          <image class="fc-flip-icon" src="/assets/icons/wrong-detail/refresh-cw.svg" mode="aspectFit" aria-hidden="true" />
+          <text>翻看答案</text>
         </button>
       </view>
       <view class="fc-flip-face {{recitationMode ? 'fc-flip-back recall-face recall-back' : 'fc-browse-face'}}" aria-hidden="{{recitationMode && !isFlipped}}">
         <block wx:if="{{recitationMode}}">
-          <view class="fc-answer-heading"><text class="fc-face-label">答案</text><text class="fc-scroll-note">上下滑动查看</text></view>
-          <scroll-view class="fc-flip-back-scroll" scroll-y enhanced show-scrollbar="{{false}}" scroll-top="{{recitationScrollTop}}" catchtap="containFormulaReading">
-            <template is="card-heading" data="{{card: card, content: content}}" />
-            <template is="card-content" data="{{card: card, content: content, formulaBlocks: formulaBlocks, graphImageUrl: graphImageUrl, displayGraphUrl: displayGraphUrl, graphViewportRatio: graphViewportRatio, graphLoadError: graphLoadError}}" />
+          <view class="fc-answer-heading">
+            <button class="fc-answer-menu" size="mini" bindtap="toggleAnswerTools" aria-label="答案目录与掌握状态" aria-expanded="{{answerToolsOpen}}" hover-class="fc-control-pressed">
+              <text class="fc-face-label">答案</text><image class="fc-example-toggle-icon {{answerToolsOpen ? 'is-open' : ''}}" src="/subpackages/formulas/assets/folio/chevron-down.svg" mode="aspectFit" aria-hidden="true" />
+            </button>
+            <text class="fc-scroll-note">上下滑动查看</text>
+          </view>
+          <view wx:if="{{answerToolsOpen}}" class="fc-answer-tools">
+            <template is="chapter-nav" data="{{card: card, content: content, formulaBlocks: formulaBlocks, activeSection: activeSection}}" />
+            <template is="mastery-toggle" data="{{card: card, statusDisabled: statusDisabled}}" />
+          </view>
+          <scroll-view class="fc-flip-back-scroll" scroll-y enhanced show-scrollbar="{{false}}" scroll-top="{{recitationScrollTop}}" scroll-with-animation="{{recitationScrollAnimated}}" catchtap="containFormulaReading">
+            <template is="card-heading" data="{{card: card, content: content, face: 'answer'}}" />
+            <template is="card-content" data="{{card: card, content: content, formulaBlocks: formulaBlocks, graphImageUrl: graphImageUrl, displayGraphUrl: displayGraphUrl, graphViewportRatio: graphViewportRatio, graphLoadError: graphLoadError, expandedExamples: expandedExamples, recite: true}}" />
           </scroll-view>
-          <button class="fc-flip-action fc-flip-return" bindtap="toggleCardFlip" hover-class="fc-control-pressed" aria-label="返回题面" disabled="{{!isFlipped}}">
-            <image class="fc-flip-icon" src="/assets/icons/wrong-detail/repeat.svg" mode="aspectFit" aria-hidden="true" />
+          <button class="fc-flip-action fc-flip-return" bindtap="toggleCardFlip" hover-class="fc-control-pressed" hover-start-time="0" hover-stay-time="80" aria-label="返回题面" disabled="{{!isFlipped}}">
+            <image class="fc-flip-icon" src="/assets/icons/wrong-detail/refresh-cw.svg" mode="aspectFit" aria-hidden="true" />
             <text>返回题面</text>
           </button>
         </block>
         <block wx:else>
-          <template is="card-heading" data="{{card: card, content: content}}" />
-          <template is="card-content" data="{{card: card, content: content, formulaBlocks: formulaBlocks, graphImageUrl: graphImageUrl, displayGraphUrl: displayGraphUrl, graphViewportRatio: graphViewportRatio, graphLoadError: graphLoadError}}" />
+          <template is="card-heading" data="{{card: card, content: content, ordinal: ordinal, statusDisabled: statusDisabled}}" />
+          <template is="chapter-nav" data="{{card: card, content: content, formulaBlocks: formulaBlocks, activeSection: activeSection}}" />
+          <template is="card-content" data="{{card: card, content: content, formulaBlocks: formulaBlocks, graphImageUrl: graphImageUrl, displayGraphUrl: displayGraphUrl, graphViewportRatio: graphViewportRatio, graphLoadError: graphLoadError, expandedExamples: expandedExamples}}" />
         </block>
+        <text wx:if="{{!recitationMode}}" class="fc-swipe-hint">— 左右滑动切换卡片 —</text>
       </view>
       </recall-flip-card>
     </view>
@@ -138,16 +184,16 @@
         <text class="fc-expanded-title" wx:else>公式阅读</text>
         <text class="fc-expanded-subtitle" wx:if="{{expandedBlock.hasWideRows}}">保留完整公式，超宽部分可左右滑动</text>
       </view>
-      <view class="fc-reading-close" bindtap="closeFormulaReading" hover-class="fc-control-pressed" role="button" aria-label="关闭公式阅读"><image class="fc-close-icon" src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" aria-hidden="true" /></view>
+      <view class="fc-reading-close" bindtap="closeFormulaReading" hover-class="fc-control-pressed" hover-start-time="0" hover-stay-time="80" role="button" aria-label="关闭公式阅读"><image class="fc-close-icon" src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" aria-hidden="true" /></view>
     </view>
     <scroll-view class="fc-expanded-scroll" style="height:{{expandedScrollHeight}}px;" scroll-y enhanced show-scrollbar="{{false}}">
-      <view class="fc-expanded-content">
-        <view class="fc-formula-row" wx:for="{{expandedBlock.readingRows}}" wx:for-item="row" wx:key="_key">
+      <view class="fc-expanded-content {{expandedBlock.isMultiline ? 'is-multiline' : ''}}">
+        <view class="fc-formula-row {{row.lineItems.length > 1 ? 'is-split' : ''}}" wx:for="{{expandedBlock.readingRows}}" wx:for-item="row" wx:key="_key">
           <scroll-view class="fc-formula-line-scroll"
             wx:for="{{row.lineItems}}" wx:for-item="line" wx:for-index="lineIndex" wx:key="_key"
             scroll-x enhanced show-scrollbar="{{false}}" bounces="{{false}}"
           >
-            <view class="fc-reading-line {{row.isScrollable ? 'is-long' : ''}} {{lineIndex > 0 ? 'is-continuation' : ''}}">
+            <view class="fc-reading-line {{lineIndex > 0 ? 'is-continuation' : ''}}">
               <rich-text class="fc-formula-rich" nodes="{{line.mathNodes}}" user-select="{{true}}" />
             </view>
           </scroll-view>

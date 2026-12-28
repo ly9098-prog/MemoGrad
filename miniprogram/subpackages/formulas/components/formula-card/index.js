@@ -1,10 +1,38 @@
 const recallFlip = getApp().getRecallFlip()
 const formulaContent = require('../../utils/formula-content')
+const { shouldAnimateReading } = require('../../utils/formula-reader-state')
 const { prepareReadingLayout, readingViewport } = require('../../utils/formula-reading-layout')
 const katex = require('../../utils/katex/katex.min')
 const Parser = require('../../utils/mp-html-parser')
 const LatexPlugin = require('../../utils/katex/index')
 const { computeDisplayGraphUrl, computeGraphViewportRatio } = require('../../utils/formula-graph')
+const { createRenderCache } = require('../../utils/formula-render-cache')
+const cardRenderCache = createRenderCache(8, 512 * 1024)
+let renderFailureVersion = 0
+
+const RECITE_FRONT_BG_ROOT = '/subpackages/formulas/assets/folio/'
+const RECITE_FRONT_BG_VARIANTS = {
+  formula: 'celadon', key_conclusion: 'celadon', complexity: 'celadon',
+  protocol_rule: 'celadon', comparison: 'celadon',
+  definition: 'bamboo', confusable: 'bamboo', trap: 'bamboo',
+  '公式': 'celadon', '高频结论': 'celadon', '算法复杂度': 'celadon',
+  '协议字段/规则': 'celadon', '对比卡': 'celadon',
+  '定义': 'bamboo', '易混概念': 'bamboo', '典型陷阱': 'bamboo',
+  '易混': 'bamboo', '陷阱': 'bamboo', // 408 library's compact labels
+}
+
+// Metadata is not part of the math render cache. Derive the cover on every card
+// update, but send it in the existing patch only when the variant changes.
+function reciteFrontBackgroundPatch(card, data) {
+  card = card || {}
+  var rawType = String(card.study_card_type || '').trim() || String(card.studyCardType || '').trim()
+  var type = (rawType || String(card.studyCardTypeLabel || '')).toLowerCase().replace(/\s+/g, '')
+  var variant = Object.prototype.hasOwnProperty.call(RECITE_FRONT_BG_VARIANTS, type)
+    ? RECITE_FRONT_BG_VARIANTS[type] : 'celadon'
+  var src = RECITE_FRONT_BG_ROOT + 'bg-' + variant + '.webp'
+  return data.reciteFrontBgVariant === variant && data.reciteFrontBgSrc === src
+    ? {} : { reciteFrontBgVariant: variant, reciteFrontBgSrc: src }
+}
 
 /**
  * Check whether a rich-text node tree contains any KaTeX error indicator.
@@ -376,6 +404,7 @@ function renderFormulaNodes(latex) {
   } catch (err) {
     console.warn('Formula render failed, falling back to source text', err)
   }
+  renderFailureVersion++
   return [{ type: 'text', text: source }]
 }
 
@@ -398,8 +427,12 @@ function parseRichNodes(html) {
     // renders as red-error spans instead of throwing). Replace each error
     // node's content with sanitized plain text so "KaTeX parse error" never
     // appears in the UI.
+    // The usual valid tree needs one diagnostic scan, not recursive cloning.
+    if (!containsRenderError(nodes)) return nodes
+    renderFailureVersion++
     return cleanFormulaErrorNodes(nodes)
   } catch (err) {
+    renderFailureVersion++
     console.warn('Formula prose render failed, falling back to plain text', err)
     return [{ type: 'text', text: stripHtmlFallbackTags(source) }]
   }
@@ -425,9 +458,18 @@ function stripHtmlFallbackTags(value) {
   return output
 }
 
+// Keep plain indeterminate-form captions on one baseline. Any other math,
+// markup or explicit LaTeX still uses the normal rich-text nodes.
+function isRatioCaption(value) {
+  return typeof value === 'string' && /(?:0\s*\/\s*0|∞\s*\/\s*∞)/.test(value) &&
+    /^[\u4e00-\u9fff，。；、：（）\s0∞/]+$/.test(value)
+}
+
 function prepareFormulaBlocks(card) {
   return formulaContent.prepareFormulaBlocks(card).map(function (block) {
     return Object.assign({}, block, {
+      inlineRatioLabel: isRatioCaption(block.label),
+      inlineRatioNote: isRatioCaption(block.note),
       // The text in the formula block's upper-left corner is block.label, not
       // card.title. Render it through the same mixed prose/LaTeX pipeline used
       // by conditions and error tips so values such as "e^x展开" become KaTeX.
@@ -479,8 +521,33 @@ function prepareContent(card) {
   }
 }
 
+
+function prepareCardRender(card, renderKey) {
+  // createRenderKey includes every content input; flags and viewport widths stay live.
+  var prepared = cardRenderCache.get(renderKey)
+  if (prepared === undefined) {
+    var version = renderFailureVersion
+    prepared = { formulaBlocks: prepareFormulaBlocks(card), content: prepareContent(card) }
+    // Invalid non-JSON cards use a fallback key which is not content-unique.
+    if (version === renderFailureVersion && renderKey.charAt(0) === '[') cardRenderCache.set(renderKey, prepared)
+  }
+  return {
+    content: prepared.content,
+    // Native width/scroll measurements belong to this mount, never the shared cache.
+    formulaBlocks: prepared.formulaBlocks.map(function (block) {
+      return Object.assign({}, block, { readingRows: block.readingRows.map(function (row) {
+        return Object.assign({}, row, { lineItems: row.lineItems.map(function (item) {
+          return Object.assign({}, item)
+        }) })
+      }) })
+    }),
+  }
+}
+
 Component({
   properties: {
+    ordinal: { type: Number, value: 1 },
+    statusDisabled: { type: Boolean, value: false },
     card: {
       type: Object,
       value: {},
@@ -488,7 +555,7 @@ Component({
         try {
           var renderKey = formulaContent.createRenderKey(nextCard)
           var idChanged = !nextCard || !previousCard || String(nextCard.id) !== String(previousCard.id)
-          var patch = {}
+          var patch = reciteFrontBackgroundPatch(nextCard, this.data)
           var frontFlipAngle = frontFacingFlipAngle(this.data.flipAngle, this.data.isFlipped)
 
           if (renderKey !== this.data.cardRenderKey) {
@@ -500,8 +567,13 @@ Component({
             this.cancelFormulaGesture()
             this._readingLayouts = {}
             patch.cardRenderKey = renderKey
-            patch.formulaBlocks = prepareFormulaBlocks(nextCard)
-            patch.content = prepareContent(nextCard)
+            var prepared = prepareCardRender(nextCard, renderKey)
+            patch.formulaBlocks = prepared.formulaBlocks
+            patch.content = prepared.content
+            patch.expandedExamples = {}
+            patch.answerToolsOpen = false
+            patch.activeSection = this.firstSection(patch.formulaBlocks, patch.content, nextCard)
+            this._sectionEpoch = (this._sectionEpoch || 0) + 1
           }
 
           this._syncGraphViewportRatio()
@@ -527,7 +599,7 @@ Component({
           this.cancelFormulaGesture()
           console.error('[formula-card] observer error', e)
           // Fallback: set empty data so the component renders as plain text
-          this.setData({
+          this.setData(Object.assign(reciteFrontBackgroundPatch(nextCard, this.data), {
             cardRenderKey: '',
             isFlipped: false,
             flipAngle: 0,
@@ -541,7 +613,7 @@ Component({
               errorTipsNodes: [],
               examples: [],
             },
-          })
+          }))
         }
       },
     },
@@ -549,12 +621,13 @@ Component({
       type: Boolean,
       value: false,
       observer() {
+        this._sectionEpoch = (this._sectionEpoch || 0) + 1
         this._flipGesture = null
         this._flipTapSuppressedUntil = 0
         if (this.data.expandedBlock || this._readingOpening) this.finishFormulaReading()
         this.cancelFormulaGesture()
         this._readingLayouts = {}
-        this.setData({ isFlipped: false, flipAngle: 0 })
+        this.setData({ isFlipped: false, flipAngle: 0, answerToolsOpen: false })
         this.resetRecitationScroll()
       },
     },
@@ -571,9 +644,15 @@ Component({
   },
 
   data: {
+    reciteFrontBgVariant: 'celadon',
+    reciteFrontBgSrc: RECITE_FRONT_BG_ROOT + 'bg-celadon.webp',
+    activeSection: 'formula',
+    answerToolsOpen: false,
+    expandedExamples: {},
     isFlipped: false,
     flipAngle: 0,
     recitationScrollTop: 0,
+    recitationScrollAnimated: false,
     expandedBlock: null,
     expandedVisible: false,
     expandedHeight: 0,
@@ -608,6 +687,7 @@ Component({
 
   lifetimes: {
     detached() {
+      this._sectionEpoch = (this._sectionEpoch || 0) + 1
       this._readingDetached = true
       this.cancelFormulaGesture()
       this._readingToken = (this._readingToken || 0) + 1
@@ -619,11 +699,13 @@ Component({
       this._readingDetached = false
       this._syncGraphViewportRatio()
       if (!this.data.cardRenderKey && this.data.card) {
-        this.setData({
-          cardRenderKey: formulaContent.createRenderKey(this.data.card),
-          formulaBlocks: prepareFormulaBlocks(this.data.card),
-          content: prepareContent(this.data.card),
-        }, () => {
+        var renderKey = formulaContent.createRenderKey(this.data.card)
+        var prepared = prepareCardRender(this.data.card, renderKey)
+        this.setData(Object.assign(reciteFrontBackgroundPatch(this.data.card, this.data), {
+          cardRenderKey: renderKey,
+          formulaBlocks: prepared.formulaBlocks,
+          content: prepared.content,
+        }), () => {
           this.measureFormulaOverflow()
         })
       }
@@ -635,21 +717,75 @@ Component({
       if (!this.data.expandedBlock) this._readingContainerClosing = false
     },
     hide() {
+      this._sectionEpoch = (this._sectionEpoch || 0) + 1
       this.finishFormulaReading()
       this.cancelFormulaGesture()
     },
   },
 
   methods: {
+    firstSection(blocks, content, card) {
+      card = card || {}
+      if (blocks.length || card.isFunctionGraph || card.is_function_graph || card.card_type === 'function_graph') return 'formula'
+      if (content.summaryNodes.length || content.conditionsNodes.length || content.symbolNotesNodes.length || content.secondaryNodes.length) return 'memory'
+      if (content.errorTipsNodes.length) return 'errors'
+      return content.examples.length ? 'examples' : ''
+    },
+
+    toggleAnswerTools() {
+      if (this.data.recitationMode && this.data.isFlipped) this.setData({ answerToolsOpen: !this.data.answerToolsOpen })
+    },
+
+    requestMasteryToggle() {
+      if (!this.data.statusDisabled) this.triggerEvent('masterychange')
+    },
+
+    toggleExample(event) {
+      const index = Number(event.currentTarget.dataset.index)
+      if (!Number.isInteger(index) || !this.data.content.examples[index]) return
+      this.setData({ expandedExamples: { ...this.data.expandedExamples, [index]: !this.data.expandedExamples[index] } })
+    },
+
+    onSectionTap(event) {
+      const section = event.currentTarget.dataset.section
+      const selectors = { formula: this.data.formulaBlocks.length ? '#fc-section-formula' : '#fc-section-graph', memory: '#fc-section-memory', errors: '#fc-section-errors', examples: '#fc-section-examples' }
+      if (!selectors[section] || !this.createSelectorQuery) return
+      const epoch = this._sectionEpoch = (this._sectionEpoch || 0) + 1
+      const recite = this.data.recitationMode
+      const cardId = this.data.card.id
+      if (section !== this.data.activeSection) this.setData({ activeSection: section })
+      // The heading starts at content offset zero in both scroll views. Measuring
+      // it alongside the chapter cancels any in-flight scroll or fixed nav offset.
+      const query = this.createSelectorQuery()
+      query.select(selectors[section]).boundingClientRect()
+      query.select(recite ? '.fc-flip-back-scroll .fc-header' : '.fc-browse-face .fc-header').boundingClientRect()
+      query.exec(rects => {
+        if (this._readingDetached || epoch !== this._sectionEpoch || !rects || !rects[0] || !rects[1]) return
+        const top = rects[0].top - rects[1].top - 12
+        if (!Number.isFinite(top)) return
+        // A manual scroll does not change the bound scroll-top. Reissue the
+        // same destination with a subpixel delta, without a visible reset.
+        const target = Math.max(0, Math.round(top))
+        const scrollTop = this._lastSectionTop === target ? target + 0.01 : target
+        this._lastSectionTop = scrollTop
+        if (!recite) {
+          this.triggerEvent('sectionjump', { cardId, scrollTop })
+        } else if (this.data.isFlipped) {
+          this.setData({ recitationScrollAnimated: shouldAnimateReading(), recitationScrollTop: scrollTop })
+        }
+      })
+    },
+
     resetRecitationScroll() {
       if (!this.data.recitationMode) return
-      this.setData({ recitationScrollTop: 1 }, () => {
+      this.setData({ recitationScrollAnimated: false, recitationScrollTop: 1 }, () => {
         this.setData({ recitationScrollTop: 0 })
       })
     },
     toggleCardFlip() {
       if (!this.data.recitationMode || this.data.expandedBlock || this._readingOpening ||
           Date.now() < (this._flipTapSuppressedUntil || 0)) return
+      this._sectionEpoch = (this._sectionEpoch || 0) + 1
       this.setData(recallFlip.nextFlipPatch(this.data))
     },
     onCardTouchStart: recallFlip.onCardTouchStart,
@@ -688,26 +824,28 @@ Component({
       }
 
       var cursor = 0
-      var changed = false
-      var blocks = (this.data.formulaBlocks || []).map(function (block) {
-        var blockChanged = false
-        var rows = (block.readingRows || []).map(function (row) {
+      var patch = {}
+      ;(this.data.formulaBlocks || []).forEach(function (block, blockIndex) {
+        var hasWideRows = false
+        ;(block.readingRows || []).forEach(function (row, rowIndex) {
           var canScrollX = false
           ;(row.lineItems || []).forEach(function () {
             if (Number(formulas[cursor].width) > Number(frames[cursor].width) + 1) canScrollX = true
             cursor++
           })
-          if (row.canScrollX === canScrollX && row.isScrollable === canScrollX) return row
-          blockChanged = true
-          return Object.assign({}, row, { canScrollX: canScrollX, isScrollable: canScrollX })
+          hasWideRows = hasWideRows || canScrollX
+          var prefix = 'formulaBlocks[' + blockIndex + '].readingRows[' + rowIndex + ']'
+          if (row.canScrollX !== canScrollX) patch[prefix + '.canScrollX'] = canScrollX
+          if (row.isScrollable !== canScrollX) patch[prefix + '.isScrollable'] = canScrollX
         })
-        var hasWideRows = rows.some(function (row) { return row.canScrollX })
-        if (!blockChanged && block.hasWideRows === hasWideRows) return block
-        changed = true
-        return Object.assign({}, block, { readingRows: rows, hasWideRows: hasWideRows })
+        if (block.hasWideRows !== hasWideRows) patch['formulaBlocks[' + blockIndex + '].hasWideRows'] = hasWideRows
       })
-      if (changed) this.setData({ formulaBlocks: blocks })
+      if (Object.keys(patch).length) {
+        this._readingLayouts = {}
+        this.setData(patch)
+      }
     },
+
     openFormulaReading(event) {
       var index = Number(event.currentTarget.dataset.index)
       var block = this.data.formulaBlocks[index]

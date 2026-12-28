@@ -16,7 +16,6 @@ const viewHelpers = require('./view-helpers')
 const durationFormatter = require('./duration-formatter')
 const subjectDistribution = require('./subject-distribution')
 const sessionViewModel = require('./session-view-model')
-const pieLabelLayout = require('./pie-label-layout')
 const trendChart = require('./trend-chart')
 const { createDurationAnimationController } = require('./duration-animation-controller')
 const { createPieTapController } = require('./pie-tap-controller')
@@ -127,7 +126,6 @@ var pageConfig = {
     dayStartMinute: 0,
     dayStartTime: '00:00',
     studyDayRangeText: '统计日从 00:00 开始',
-    dayStartNoteText: '学习时长按统计日边界拆分，专注次数按开始时间归属',
     // 当日无"开始"记录但有时长（跨统计日 session 归属到本日）时用于空态文案
     _crossDayBleedIn: false,
 
@@ -247,34 +245,8 @@ return lifecyclePage._getThemeSyncController(this, { createThemeSyncController, 
 
   /* ==================== Color Helpers ==================== */
 
-  _easeOutCubic(t) {
-    return viewHelpers.easeOutCubic(t)
-  },
-
-  _easeInOutCubic(t) {
-    return viewHelpers.easeInOutCubic(t)
-  },
-
-  _parseDateStr(s) {
-    return dateUtils.parseDateStr(s)
-  },
-  _formatDateParts(parts) {
-    return dateUtils.formatDateParts(parts)
-  },
   _shiftDate(value, deltaDays) {
     return dateUtils.shiftDate(value, deltaDays)
-  },
-  _startOfWeek(value) {
-    return dateUtils.startOfWeek(value)
-  },
-  _monthStart(value) {
-    return dateUtils.monthStart(value)
-  },
-  _monthEnd(value) {
-    return dateUtils.monthEnd(value)
-  },
-  _minDate(a, b) {
-    return dateUtils.minDate(a, b)
   },
   _resolveDistributionRange(period, anchorDate) {
     return dateUtils.resolveDistributionRange(period, anchorDate, {
@@ -295,7 +267,6 @@ return lifecyclePage._getThemeSyncController(this, { createThemeSyncController, 
     return viewHelpers.hasDistributionData(subjects)
   },
 
-
   _ensureSubjectMeta() {
     return this._getSubjectMetaController().ensure()
   },
@@ -308,18 +279,9 @@ return distributionPage._getSubjectMetaController(this, { api, createSubjectMeta
     return subjectDistribution.buildSubjectMeta(tree)
   },
 
-  _distributeAggregateValue(total, leafIds, currentTotals) {
-    return subjectDistribution.distributeAggregateValue(total, leafIds, currentTotals)
-  },
-
-  _normalizeDistributionSubjects(subjects) {
-    return subjectDistribution.normalizeDistributionSubjects(subjects, this._subjectMeta)
-  },
-
   _buildSubjectItems(subjects) {
     return subjectItems.buildSubjectItems(subjects, this._subjectMeta, this.data.themeMode)
   },
-
 
   _cumulativeSummaryPatch(summary, requestedStart) {
 return loadViewFlow._cumulativeSummaryPatch(this, summary, requestedStart, { buildCumulativeSummaryPatch })
@@ -575,24 +537,8 @@ return canvasPage._renderTrendBars(this, progress, { trendChart })
 
   /* ==================== Pie Chart ==================== */
 
-  _shadeColor(hex, amount) {
-    return viewHelpers.shadeColor(hex, amount)
-  },
-
-  _drawEllipticSector(ctx, cx, cy, radius, scaleY, startA, endA, fillStyle, strokeStyle, lineW) {
-    pieGeometry.drawEllipticSector(ctx, cx, cy, radius, scaleY, startA, endA, fillStyle, strokeStyle, lineW)
-  },
-
   _getPieGeometry(rect) {
     return pieGeometry.getPieGeometry(rect)
-  },
-
-  _roundRectPath(ctx, x, y, width, height, radius) {
-    pieGeometry.roundRectPath(ctx, x, y, width, height, radius)
-  },
-
-  _buildPieLabelLayout(sectors, geometry) {
-    return pieLabelLayout.buildPieLabelLayout(sectors, geometry)
   },
 
   _drawPieLabels(ctx, geometry, layout, reveal, startIndex = 0, endIndex = layout ? layout.length : 0) {
@@ -633,10 +579,6 @@ return loadViewFlow._getTodayDurationDisplayPatch(this, text, options)
 
   _buildDurationSegments(text, reveal = false) {
     return durationFormatter.buildDurationSegments(text, reveal)
-  },
-
-  _fmtHourMinute(sec) {
-    return durationFormatter.formatHourMinute(sec)
   },
 
   _fmtMin(sec) {

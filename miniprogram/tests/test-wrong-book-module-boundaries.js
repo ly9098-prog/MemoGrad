@@ -18,7 +18,7 @@ test('wrong-book page and sixteen modules stay bounded', () => {
   assert.ok(result.pageLines <= PAGE_CEILING)
   assert.equal(result.modules, 16)
   assert.equal(result.delegates, 122)
-  assert.equal(result.pageMethods, 124)
+  assert.equal(result.pageMethods, 123)
 })
 
 test('all moved methods must preserve their parameter and delegation contracts', () => {

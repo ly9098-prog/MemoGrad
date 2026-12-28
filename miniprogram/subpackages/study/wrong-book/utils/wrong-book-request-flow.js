@@ -16,7 +16,6 @@ selectedIds: [],
 selectedIdMap: {},
 selectedCount: 0,
 allVisibleSelected: false,
-batchMoreVisible: false,
 }, patch || {}))
 pageContext._updateFilterCount()
 pageContext.loadList(true)

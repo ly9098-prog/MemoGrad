@@ -340,7 +340,6 @@ to{opacity:1;transform:translate3d(0,0,0);}
 .runner-segment.current{background:#55C89B;box-shadow:0 0 14rpx rgba(85, 200, 155, .2);}
 .runner-segment.correct{background:#4CA678;}
 .runner-segment.wrong{background:#D98072;}
-.runner-subject-chip{border-color:#BEE8D7;background:#E0F7EE;color:#2F8066;}
 .runner-question-area{background:#F3FBF8;}
 .runner-q-wrap{padding:28rpx 24rpx 32rpx;background:#FFFFFF;border-color:#D8EEE6;border-radius:0 0 28rpx 28rpx;box-shadow:0 14rpx 34rpx rgba(43, 117, 91, .07);}
 .runner-q-card-head{margin-bottom:22rpx;}

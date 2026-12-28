@@ -71,7 +71,6 @@
 .index-meta { gap: 6px; margin-top: 4px; color: var(--muted); font-size: 13px; }
 .index-action { flex: 0 0 auto; min-width: 44px; min-height: 44px; justify-content: center; color: var(--accent); font-size: 12px; font-weight: 600; }
 .index-action image { transition: transform 220ms cubic-bezier(.22, 1, .36, 1); }
-.index-open { transform: rotate(180deg); }
 
 .depth-0 { min-height: 68px; }
 .depth-0 .index-main { padding: 12px 0 12px 4px; }

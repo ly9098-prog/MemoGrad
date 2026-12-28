@@ -290,20 +290,43 @@ const cardWxss = fs.readFileSync(path.join(root, 'subpackages/formulas/component
 assert.match(cardWxss, /\.fc-flip-action\s*\{[^}]*align-self:\s*center;/,
   'the recitation answer action is horizontally centered in the card')
 assert.match(template,
-  /class="fc-example-notes" wx:if="\{\{ex\.solutionNodes\.length \|\| ex\.answerNodes\.length \|\| ex\.errorTipNodes\.length\}\}"/,
-  'worked-example details share one semantic content group')
-assert.match(cardWxss, /\.fc-example\s*\{[^}]*margin-top:\s*20rpx;[^}]*padding:\s*0;/,
+  /class="fc-example-notes" wx:if="\{\{expandedExamples\[index\]\}\}"/,
+  'worked-example details mount only after explicit expansion')
+assert.match(cardWxss, /\.fc-example\s*\{[^}]*margin-top:\s*22px;[^}]*padding:\s*0;/,
   'the worked example stays on the formula card surface without another outer card')
 assert.doesNotMatch(cardWxss, /\.fc-example\s*\{[^}]*(?:border|border-radius|background):/,
   'the worked-example question does not add a nested container')
-assert.match(cardWxss, /\.fc-example-notes\s*\{[^}]*padding:\s*2rpx 16rpx;[^}]*border-radius:\s*12rpx;[^}]*background:\s*#F7FAF8;/,
+assert.match(cardWxss, /\.fc-example-notes\s*\{[^}]*padding:\s*4px 12px;[^}]*border-radius:\s*6px;[^}]*background:\s*#E9F0ED;/,
   'solution, answer and trap blocks share one very light supporting surface')
 assert.match(cardWxss, /\.fc-example-detail\s*\{[^}]*padding:\s*12rpx 0;[^}]*background:\s*transparent;/,
   'individual detail rows use spacing and separators instead of cards')
+assert.match(cardWxss, /\.fc-title\s*\{[^}]*font-weight:\s*700;/,
+  'the handout title uses the reference weight')
+assert.match(cardWxss, /\.fc-section-title\s*\{[^}]*font-weight:\s*700;/,
+  'the chapter heading uses the reference weight')
+assert.match(cardWxss, /\.fc-block-label\s*\{[^}]*color:\s*#4B6159;[^}]*font-size:\s*14px;[^}]*font-weight:\s*600;/,
+  'formula group labels match the compact reference hierarchy')
+assert.match(cardWxss, /\.fc-block-note\s*\{[^}]*color:\s*#788D85;/)
+assert.match(cardWxss, /\.fc-header-grid\s*\{[^}]*inset:\s*0 0 0 34%;/,
+  'the coordinate grid stays in the upper-right corner')
+assert.match(read('assets/icons/mobile-controls/expand.svg'), /M15 3h6v6/,
+  'formula expansion uses the diagonal maximize glyph')
+assert.match(cardWxss, /\.fc-example-toggle\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent;/,
+  'the work-example action is a text affordance without a visual box')
+assert.match(cardWxss, /\.fc-example-toggle-icon\s*\{[^}]*width:\s*12px;[^}]*transition:\s*transform/,
+  'the example action owns a compact rotating V icon')
+assert.match(cardWxss, /\.fc-example-toggle-icon\.is-open\s*\{[^}]*rotate\(180deg\)/,
+  'the V icon turns upward when the answer is open')
+assert.match(cardWxss, /\.fc-example-action\s*\{[^}]*display:\s*flex;[^}]*justify-content:\s*flex-end;/,
+  'the example action aligns to the right edge')
+assert.match(cardWxss, /\.fc-anchor-nav\s*\{[^}]*background:\s*transparent;/,
+  'the anchor row lets the masthead gradient continue without a hard band')
+assert.match(cardWxss, /\.fc-browse-face \.fc-header-art\s*\{[^}]*bottom:\s*-46px;[\s\S]*mask-image:/,
+  'the header artwork extends through the anchor row and fades softly')
 assert.match(sharedFlipStyles, /\.recall-stage\s*\{[^}]*will-change:\s*transform;/)
 assert.doesNotMatch(cardWxss, /\.fc-flip-stage\.is-flipped\s*\{[^}]*transform:/,
   'flip rotation must use the cumulative inline angle instead of a fixed class angle')
-assert.match(cardWxss, /\.fc-flip-stage\.is-recite,\s*\.fc-flip-face\s*\{\s*transition: none !important;\s*will-change: auto !important;/)
+assert.match(cardWxss, /\.fc-flip-stage\.is-recite,\s*\.fc-flip-face[^\{]*\{\s*transition: none !important;\s*animation: none !important;\s*will-change: auto !important;/)
 assert.match(template, /class="fc-formula-line-scroll"/)
 assert.match(template, /<page-container[\s\S]*bind:afterleave="onReadingAfterLeave"/)
 assert.match(template, /duration="\{\{0\}\}" overlay="\{\{false\}\}"/)
@@ -448,18 +471,23 @@ assert.match(template, /class="fc-formula-line-scroll"[\s\S]*?bindtouchstart="on
   'actual horizontal formula scroll views still isolate card switching')
 assert.match(readerStyles, /\.fr-transition-stage\s*\{[^}]*transform:\s*none\s*!important;/,
   'card changes stay opacity-only to avoid rich-text ghosts')
+assert.match(readerStyles, /\.fr-reader-meta::before, \.fr-reader-meta::after\s*\{[^}]*height:\s*2px;[^}]*background:\s*#E9F2EE;/,
+  'the fixed reader bar paints over native subpixel seams at both edges')
+assert.match(read('components/premium-nav/premium-nav.wxss'),
+  /\.premium-nav-handout\s*\{[^}]*box-shadow:\s*0 2px 0 #E9F2EE;/,
+  'the fixed handout nav extends its own colour across the native seam')
 assert.doesNotMatch(read('subpackages/formulas/reader/index.wxml'), /route-enter-(?:page|task|skeleton)/,
   'reader ancestors must not inherit the global translated entrance animation')
 const opening = componentSource.slice(componentSource.indexOf('    openFormulaReading('), componentSource.indexOf('    closeFormulaReading('))
 assert.doesNotMatch(opening, /renderFormulaNodes|setTimeout/, 'click path never parses math or waits for animation')
 
 for (const page of ['library', 'reader']) {
-  assert.match(read(`subpackages/formulas/${page}/index.wxml`), /variant="mint"/)
+  assert.match(read(`subpackages/formulas/${page}/index.wxml`), page === 'library' ? /variant="folio"/ : /variant="handout"/)
   const config = JSON.parse(read(`subpackages/formulas/${page}/index.json`))
-  assert.equal(config.backgroundColor, '#F3FBF8')
+  assert.equal(config.backgroundColor, '#F3F6F4')
   assert.doesNotMatch(read(`subpackages/formulas/${page}/index.wxss`), /#(?:B7E82A|F4F4EE|C9F44D)/i)
 }
-console.log('Formula reader layout, math integrity, expanded reading and mint theme checks passed')
+console.log('Formula reader layout, math integrity, expanded reading and folio theme checks passed')
 
 // Optional native WCC bundle: verifies template data and conditional branches,
 // without a browser, screenshots, WeChat credentials or network access.
@@ -496,12 +524,14 @@ if (process.argv[2]) {
     },
     formulaBlocks: [{ ...runtimeFixture, labelNodes: textNodes('积分公式'), noteNodes: textNodes('公式备注') }],
     recitationMode: false,
+    expandedExamples: Object.fromEntries(Array.from({ length: 12 }, (_, index) => [index, true])),
   }
   function nodes(tree) {
     if (!tree || typeof tree !== 'object') return []
     return [tree, ...(tree.children || []).flatMap(nodes)]
   }
   const byClass = (tree, name) => nodes(tree).filter(node => String(node.attr && node.attr.class || '').split(/\s+/).includes(name))
+  const words = tree => typeof tree === 'object' && tree ? (tree.children || []).map(words).join('') : String(tree || '')
   function assertCompleteContent(tree) {
     assert.equal(byClass(tree, 'fc-formula-block').length, 1, 'formulas appear once on the main content face')
     assert.equal(byClass(tree, 'fc-formula-rich').length,
@@ -513,6 +543,13 @@ if (process.argv[2]) {
     }
     assert.ok(richNodes.includes(JSON.stringify(fixtureData.content.examples.at(-1).answerNodes)), 'last answer remains reachable in the scroll content')
   }
+  const folded = renderCard({ ...fixtureData, expandedExamples: {} })
+  assert.equal(byClass(folded, 'fc-example-notes').length, 0, 'example answers are folded by default')
+  assert.equal(byClass(folded, 'fc-example-toggle').length, 12, 'all answer toggles remain reachable')
+  assert.equal(byClass(folded, 'fc-example-action').length, 12, 'each answer action has a right-aligned row')
+  assert.equal(byClass(folded, 'fc-example-toggle-icon').length, 12, 'each answer toggle carries the V icon')
+  assert.equal(byClass(folded, 'fc-example-toggle-icon')[0].attr.src,
+    '/subpackages/formulas/assets/folio/chevron-down.svg')
   const browse = renderCard({ ...fixtureData, readingHeight: 600 })
   assert.equal(byClass(browse, 'fc-flip-face').length, 1, 'browse renders one main surface')
   assert.equal(byClass(browse, 'fc-flip-stage')[0].attr.style, '', 'browse keeps natural height even when the reader supplies viewport geometry')
@@ -555,13 +592,31 @@ if (process.argv[2]) {
     assert.equal(front.attr.ariaHidden, isFlipped)
     assert.equal(back.attr.ariaHidden, !isFlipped)
     assert.equal(byClass(front, 'fc-formula-rich').length, 0, 'prompt does not expose answer content')
-    assert.equal(byClass(front, 'fc-flip-action')[0].attr.ariaLabel, '显示答案')
+    const cover = byClass(front, 'fc-front-bg')
+    assert.equal(cover.length, 1)
+    assert.equal(cover[0].attr.src, '/subpackages/formulas/assets/folio/bg-celadon.webp')
+    assert.equal(cover[0].attr.mode, 'aspectFill', 'the front cover crops without distortion')
+    assert.equal(cover[0].attr.ariaHidden, 'true')
+    assert.equal(byClass(back, 'fc-front-bg').length, 0, 'the answer never mounts a cover')
+    assert.equal(byClass(front, 'fc-flip-action')[0].attr.ariaLabel, '翻看答案')
+    assert.equal(byClass(front, 'fc-title-ordinal').length, 1)
+    assert.equal(byClass(back, 'fc-title-ordinal').length, 0)
+    assert.equal(byClass(recite, 'fc-header-art').length, 0)
+    assert.equal(byClass(back, 'fc-recall-math')[0].attr.bindtap, 'openFormulaReading')
+    assert.equal(byClass(back, 'fc-answer-menu')[0].attr.bindtap, 'toggleAnswerTools')
+    assert.equal(byClass(back, 'fc-answer-tools').length, 0)
     assert.equal(byClass(front, 'fc-flip-action')[0].attr.disabled, isFlipped)
     assert.equal(byClass(back, 'fc-flip-action')[0].attr.ariaLabel, '返回题面')
     assert.equal(byClass(back, 'fc-flip-action')[0].attr.disabled, !isFlipped)
     assertCompleteContent(back)
   }
 
+  const tools = renderCard({ ...fixtureData, recitationMode: true, isFlipped: true, answerToolsOpen: true })
+  assert.equal(byClass(tools, 'fc-anchor').length, 4)
+  assert.equal(byClass(tools, 'fc-mastery')[0].attr.bindtap, 'requestMasteryToggle')
+  const bamboo = renderCard({ ...fixtureData, recitationMode: true,
+    reciteFrontBgVariant: 'bamboo', reciteFrontBgSrc: '/subpackages/formulas/assets/folio/bg-bamboo.webp' })
+  assert.equal(byClass(bamboo, 'fc-front-bg')[0].attr.src, '/subpackages/formulas/assets/folio/bg-bamboo.webp')
   const empty = { ...fixtureData, formulaBlocks: [], content: { ...structuredClone(definition.data.content) } }
   assert.equal(byClass(renderCard(empty), 'fc-content-empty').length, 1)
   const graph = { ...empty, card: { ...empty.card, card_type: 'function_graph' }, graphImageUrl: 'fixture-graph.png', displayGraphUrl: 'fixture-thumbnail.png' }
@@ -575,9 +630,11 @@ if (process.argv[2]) {
       'image loading and failure retain exactly the same reserved viewport')
   }
   const swipeReader = renderReader({ ...readerDefinition.data, loading: false, currentCard: fixtureData.card,
-    sequenceIds: [1, 2, 3], sequenceIndex: 0, canGoPrev: false, canGoNext: true })
+    sequenceIds: [1, 2, 3], sequenceIndex: 0, sequencePosition: 1, sequenceTotal: 3, canGoPrev: false, canGoNext: true })
   assert.equal(byClass(swipeReader, 'fr-nav-capsule').length, 0,
     'native reader template contains no floating switching capsule')
+  assert.equal(words(byClass(swipeReader, 'fr-position')[0]), '第 1 / 3 张',
+    'reader always shows both the current position and the sequence total')
   const [previous, next] = byClass(swipeReader, 'fr-step')
   assert.equal(previous.attr.bindtap, 'goPrev')
   assert.equal(previous.attr.disabled, true)
