@@ -168,6 +168,49 @@ def test_gateway_accepts_only_complete_data_package_in_a_new_private_directory(
         deploy_gateway.upload(destination, stream)
 
 
+@pytest.mark.parametrize(
+    "transport,include_images,valid",
+    [
+        ("registry", False, True),
+        ("registry", True, False),
+        ("offline", False, False),
+        ("unknown", False, False),
+    ],
+)
+def test_registry_upload_restricts_package_to_request_only(
+    tmp_path, monkeypatch, transport, include_images, valid
+):
+    monkeypatch.setattr(deploy_gateway, "private_root", lambda path: None)
+    monkeypatch.setattr(
+        deploy_gateway.shutil,
+        "disk_usage",
+        lambda path: SimpleNamespace(free=100 * 1024**3),
+    )
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode="w") as archive:
+        request = json.dumps({"transport": transport, "archives": {}}).encode()
+        entry = tarfile.TarInfo("request.json")
+        entry.size = len(request)
+        archive.addfile(entry, io.BytesIO(request))
+        if include_images:
+            for name in ("backend.oci.tar", "frontend.oci.tar"):
+                entry = tarfile.TarInfo(name)
+                entry.size = 2
+                archive.addfile(entry, io.BytesIO(b"{}"))
+    data.seek(0)
+    destination = tmp_path / "actions-1-1"
+    if valid:
+        deploy_gateway.upload(destination, data)
+        assert {item.name for item in destination.iterdir()} == {
+            "request.json",
+            "UPLOADED",
+        }
+    else:
+        with pytest.raises(ValueError):
+            deploy_gateway.upload(destination, data)
+        assert not destination.exists()
+
+
 def test_probe_role_receives_only_alembic_select_and_cannot_create_roles():
     command = harden_host.database_roles(
         "postgraduate", "synthetic-one", "synthetic-two", "owner"

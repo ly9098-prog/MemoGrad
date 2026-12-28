@@ -11,10 +11,10 @@ canonical: true
 # 当前实现快照（2026-12-28）
 
 > 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。
-> 核验对象：当前工作树，基于 `main@f106e294e`；release tag `v5.6.0` 指向 `9ffaa3a63`。工作树还包含尚未提交的 CodeQL / Secret Scanning 安全整改，不代表已推送、已部署或已完成远端重扫。
-> 核验方式：静态扫描 `backend/`、`admin-frontend/`、`miniprogram/`、`deploy/`；读取依赖锁文件、ORM 模型、路由、配置与工作流；离线执行 `alembic heads`；通过 GitHub API 核对 `f106e294e` 的远端运行结果。
-> **本轮未执行**：全量后端 pytest、管理端 `npm run check`、小程序开发者工具/真机、直接查询生产数据库、生产变更或重新发布。因此“已实现”指源码可见；“已验证”只指本轮实际执行或明确引用的版本化证据。
-> 远端版本边界：`f106e294e` 的 CI `52173719019`、Reliability Gate `52173718917`、CodeQL `52173717997` 均成功，Deploy `52167904340` 已发布 `v5.6.0`；这些运行不包含当前未提交工作树，工作流成功也不等于安全告警已清零。
+> 核验对象：当前源码基线 `main@e2a7a571f`；release tag `v5.6.1` 指向 `e2a7a571f02631e9cc4aa9dbce8e473abab4d8e9`。此前的 CodeQL / Secret Scanning 整改已由 `c02319dec` 提交，并随 `v5.6.1` 部署到生产。
+> 核验方式：静态扫描 `backend/`、`admin-frontend/`、`miniprogram/`、`deploy/`；读取依赖锁文件、ORM 模型、路由、配置与工作流；离线执行 `alembic heads`；通过 GitHub API 与公网探针核对版本门禁和生产发布结果。
+> **本轮边界**：本轮执行了 GitHub Actions 生产发布与公网验收；未直接查询生产数据库，未执行真实账号登录态全流程或小程序真机验收。因此“已实现”指源码可见；“已验证”只指版本化 CI、发布运行或本轮公网检查确认的事实。
+> 远端版本边界：`e2a7a571f` 的 CI `52202255105`、Reliability Gate `52202255095`、CodeQL `52202254736` 均成功；Deploy `52205116984` 已发布 `v5.6.1`。`v5.6.0` 与 Deploy `52167904340` 作为历史基线保留；工作流成功不等于所有安全告警已由 GitHub 重扫关闭。
 
 ## 1. 产品与服务面
 
@@ -135,6 +135,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 ## 9. 部署与运行默认值
 
 - 生产入口：单节点 K3s v1.37.4+k3s1（单 server；内置 SQLite 仅作集群 datastore，应用数据为 PostgreSQL 15/pgvector 与 Redis 7）；GitHub Actions 经受限网关发布固定 digest 镜像，由服务器侧 `release.py` 导入并更新，见[迁移运行手册](../operations/k3s-single-node-migration.md)和 [GitHub Actions 发布](../operations/k3s-github-actions.md)。旧 `deploy/scripts/deploy.sh` 受 `deploy/k3s/.generated/ACTIVE` 标记拦截，仅保留作回退资料。
+- 当前生产目标：tag `v5.6.1`、revision `e2a7a571f`；Deploy run `52205116984` 已完成，后验健康检查与核心路由检查通过，详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。
 - GitHub workflow 共 4 个：`ci.yml`（主质量门禁）、`reliability.yml`、`deploy.yml`（tag + 固定 commit 发布）与 `publish-images.yml`（镜像构建/发布）。部署不自动执行 Schema 迁移。
 - 生产配置必须满足 `APP_ENV=production` 且 `DEPLOYMENT_PROFILE=cloud_api`。
 - 后端角色：`app`（HTTP）、`worker`（pipeline/reaper/AI prewarm）、`scheduler`（清理/导出/outbox/通知派发/邮件投递/推荐指标/健康监控）；可选 `ocr_worker.daemon` 独立轮询远程 OCR 并在子进程运行 PaddleOCR。

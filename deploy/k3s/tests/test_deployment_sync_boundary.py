@@ -17,10 +17,10 @@ def test_workflow_uploads_only_the_private_release_package() -> None:
 
     package_refs = set(re.findall(r"\$package/([A-Za-z0-9_.-]+)", workflow))
     assert package_refs == set()
-    assert (
-        'tar -C "$package" -cf - request.json backend.oci.tar frontend.oci.tar'
-        in workflow
-    )
+    assert 'upload_args+=(--file "$name")' in workflow
+    assert "python3 deploy/k3s/upload_release.py" in workflow
+    assert "upload_files=(request.json backend.oci.tar frontend.oci.tar)" in workflow
+    assert "upload_files=(request.json)" in workflow
     assert "$package/*" not in workflow
     assert "rsync" not in workflow
     assert "--delete" not in workflow

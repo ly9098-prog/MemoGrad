@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 
 import pytest
 import yaml
@@ -66,8 +67,25 @@ def test_manual_only_main_and_tested_revision_dependency_chain():
     assert jobs["resolve"]["if"] == "github.ref == 'refs/heads/main'"
     assert jobs["deploy"]["if"] == "github.ref == 'refs/heads/main'"
     assert jobs["test"]["needs"] == "resolve"
-    assert set(jobs["publish"]["needs"]) == {"resolve", "test"}
-    assert set(jobs["deploy"]["needs"]) == {"resolve", "test", "publish"}
+    assert jobs["publish"]["needs"] == "resolve"
+    assert set(jobs["promote"]["needs"]) == {"resolve", "test", "tooling", "publish"}
+    assert set(jobs["deploy"]["needs"]) == {
+        "resolve",
+        "test",
+        "tooling",
+        "publish",
+        "promote",
+    }
+    assert jobs["test"]["strategy"]["matrix"]["shard"] == [
+        "architecture",
+        "api",
+        "services",
+    ]
+    assert jobs["test"]["strategy"]["fail-fast"] == "false"
+    assert jobs["test"]["steps"][0]["with"]["path"] == "release-source"
+    assert (
+        jobs["test"]["defaults"]["run"]["working-directory"] == "release-source/backend"
+    )
     assert (
         jobs["test"]["steps"][0]["with"]["ref"]
         == "${{ needs.resolve.outputs.revision }}"
@@ -76,6 +94,7 @@ def test_manual_only_main_and_tested_revision_dependency_chain():
     assert call["uses"] == "./.github/workflows/publish-images.yml"
     assert call["with"]["source_revision"] == "${{ needs.resolve.outputs.revision }}"
     assert call["with"]["require_origins"] == "true"
+    assert call["with"]["candidate_only"] == "true"
     assert jobs["deploy"]["environment"] == "production"
     run_tests = step(DEPLOY, "test", "Run backend regression tests")
     assert run_tests["env"] == {
@@ -85,19 +104,26 @@ def test_manual_only_main_and_tested_revision_dependency_chain():
         "REDIS_URL": "",
         "SENTRY_DSN": "",
         "STAGING_STORAGE_DIR": "${{ runner.temp }}/deploy-staging",
+        "REGRESSION_SHARD": "${{ matrix.shard }}",
     }
-    for name in (
-        "Static architecture & non-GPU regression tests",
-        "Mocked readiness boundary regression",
-        "Cloud OCR profile boundary regression",
-    ):
-        assert name in run_tests["run"]
-    assert "../.github/workflows/ci.yml" in run_tests["run"]
-    assert "deploy/k3s/tests" in step(DEPLOY, "test", "Test K3s tools")["run"]
+    assert (
+        '../../release-tools/deploy/k3s/regression.py --shard "$REGRESSION_SHARD"'
+        in run_tests["run"]
+    )
+    assert "deploy/k3s/tests" in step(DEPLOY, "tooling", "Test K3s tools")["run"]
     assert jobs["deploy"]["steps"][0]["with"]["ref"] == "${{ github.sha }}"
     assert DEPLOY["permissions"] == PUBLISH["permissions"] == {}
     assert jobs["test"]["permissions"] == {"contents": "read"}
     assert jobs["deploy"]["permissions"] == {"contents": "read", "packages": "read"}
+    assert jobs["promote"]["permissions"] == {"contents": "read", "packages": "write"}
+    setup_python = next(
+        item
+        for item in jobs["test"]["steps"]
+        if item.get("uses", "").startswith("actions/setup-python@")
+    )
+    assert setup_python["with"]["cache"] == "pip"
+    assert "backend/requirements*.txt" in setup_python["with"]["cache-dependency-path"]
+    assert "backend/pyproject.toml" in setup_python["with"]["cache-dependency-path"]
 
 
 def test_reusable_publish_compatibility_and_digest_outputs():
@@ -140,6 +166,36 @@ def test_reusable_publish_compatibility_and_digest_outputs():
     assert upload["with"]["if-no-files-found"] == "error"
     assert jobs["prepare"]["permissions"] == {"contents": "read"}
     assert jobs["publish"]["permissions"] == {"contents": "read", "packages": "write"}
+    assert (
+        PUBLISH["on"]["workflow_call"]["inputs"]["candidate_only"]["default"] == "false"
+    )
+    assert build["if"] == "steps.reuse.outputs.digest == ''"
+    assert build["with"]["tags"] == (
+        "${{ inputs.candidate_only && steps.source.outputs.candidate_ref || steps.metadata.outputs.tags }}"
+    )
+    assert (
+        step(PUBLISH, "publish", "Reuse matching release digest")["if"]
+        == "inputs.candidate_only"
+    )
+    assert step(DEPLOY, "promote", "Promote tested image")["run"].strip() == (
+        "python3 deploy/k3s/release_images.py promote"
+    )
+
+
+def test_release_tag_writers_share_a_lock_and_deploy_leaves_floating_tags_alone():
+    promote = DEPLOY["jobs"]["promote"]["concurrency"]
+    publish = PUBLISH["jobs"]["publish"]["concurrency"]
+    assert promote["group"] == "release-images-${{ matrix.package }}"
+    assert "format('release-images-{0}', matrix.package)" in publish["group"]
+    assert "inputs.candidate_only" in publish["group"]
+    assert "github.run_id, github.run_attempt, matrix.package" in publish["group"]
+    assert promote["cancel-in-progress"] == publish["cancel-in-progress"] == "false"
+    metadata = step(DEPLOY, "promote", "Generate tested image tags")["with"]
+    assert "{{major}}" not in metadata["tags"]
+    assert "{{minor}}" not in metadata["tags"]
+    assert "latest=false" in metadata["flavor"]
+    assert "type=raw,value=sha-" in metadata["tags"]
+    assert "pattern={{version}}" in metadata["tags"]
 
 
 @pytest.mark.parametrize(
@@ -220,6 +276,73 @@ def test_tag_move_is_rejected_before_build(tmp_path):
     assert not (tmp_path / "outputs").exists()
 
 
+@pytest.mark.parametrize(
+    "workflow,job,step_name,tag_variable",
+    [
+        (PUBLISH, "prepare", "Resolve immutable tag commit", "TAG"),
+        (DEPLOY, "resolve", "Resolve tested release on main", "INPUT_TAG"),
+    ],
+)
+def test_annotated_release_tag_replaces_checkout_dereferenced_tag(
+    tmp_path, workflow, job, step_name, tag_variable
+):
+    remote = tmp_path / "remote.git"
+    source = tmp_path / "source"
+    checkout = tmp_path / "checkout"
+    identity = {
+        "GIT_AUTHOR_NAME": "Test",
+        "GIT_AUTHOR_EMAIL": "test@example.com",
+        "GIT_COMMITTER_NAME": "Test",
+        "GIT_COMMITTER_EMAIL": "test@example.com",
+    }
+    subprocess.run(
+        ["git", "init", "--bare", "--initial-branch=main", str(remote)],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "init", "--initial-branch=main", str(source)],
+        check=True,
+        capture_output=True,
+    )
+    (source / "release.txt").write_text("release\n")
+    git_env = {**os.environ, **identity}
+    for command in (
+        ["git", "add", "release.txt"],
+        ["git", "commit", "-m", "release"],
+        ["git", "tag", "-a", "v1.2.3", "-m", "MemoGrad v1.2.3"],
+        ["git", "remote", "add", "origin", str(remote)],
+        ["git", "push", "origin", "main", "--tags"],
+    ):
+        subprocess.run(
+            command, cwd=source, env=git_env, check=True, capture_output=True
+        )
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=source, text=True
+    ).strip()
+    subprocess.run(
+        ["git", "clone", "--no-tags", str(remote), str(checkout)],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "tag", "v1.2.3", "HEAD"],
+        cwd=checkout,
+        check=True,
+        capture_output=True,
+    )
+    environment = {tag_variable: "v1.2.3"}
+    if workflow is PUBLISH:
+        environment["EXPECTED_REVISION"] = revision
+    checked = run(
+        step(workflow, job, step_name)["run"],
+        checkout,
+        environment,
+    )
+    assert checked.returncode == 0, checked.stdout + checked.stderr
+    assert f"revision={revision}" in (checkout / "outputs").read_text()
+
+
 @pytest.mark.parametrize("ancestor", [True, False])
 def test_tag_must_be_on_main_before_tests(tmp_path, ancestor):
     executable(
@@ -284,7 +407,11 @@ def test_transport_and_auth_are_bounded_and_do_not_forward_registry_auth():
     assert '"upload $RELEASE_ID"' in script
     assert '"start $RELEASE_ID"' in script
     assert '"status $RELEASE_ID"' in script
-    assert "SECONDS + 2100" in script and 'sleep "$pause"' in script
+    assert "SECONDS + 3900" in script and 'sleep "$pause"' in script
+    assert int(DEPLOY["jobs"]["deploy"]["timeout-minutes"]) >= 180
+    assert 'upload_args=(--package "$package" --stall-seconds 120)' in script
+    assert "if ! timeout --signal=TERM --kill-after=15s 3600s \\" in script
+    assert 'python3 deploy/k3s/upload_release.py "${upload_args[@]}" -- \\' in script
     assert (
         "journalctl" not in script
         and "docker compose" not in script
@@ -293,12 +420,31 @@ def test_transport_and_auth_are_bounded_and_do_not_forward_registry_auth():
     assert "$package/release.py" not in script and "ops.sh" not in script
 
 
+def test_server_preparation_and_maintenance_have_independent_timeouts(
+    tmp_path, monkeypatch
+):
+    (tmp_path / "UPLOADED").touch()
+    monkeypatch.setattr(deploy_gateway, "private_root", lambda path: None)
+    calls = []
+    monkeypatch.setattr(
+        deploy_gateway.subprocess, "run", lambda args, **kwargs: calls.append(args)
+    )
+    deploy_gateway.start(tmp_path, "123-2")
+    command = calls[0]
+    assert "--property=Type=notify" in command
+    assert "--property=NotifyAccess=main" in command
+    assert "--property=TimeoutStartSec=1800" in command
+    assert "--property=RuntimeMaxSec=1800" in command
+    assert "--property=TimeoutStopSec=180" in command
+
+
 @pytest.mark.parametrize(
     "load,active,sub,result,code,status,started,expected",
     [
         ("not-found", "inactive", "dead", "success", "0", "0", "0", 0),
         ("loaded", "inactive", "dead", "success", "0", "0", "0", 0),
         ("loaded", "activating", "start", "success", "0", "0", "100", 0),
+        ("loaded", "active", "running", "success", "0", "0", "100", 0),
         ("loaded", "active", "exited", "success", "1", "0", "100", 10),
         ("loaded", "inactive", "dead", "success", "1", "0", "100", 10),
         ("loaded", "failed", "failed", "exit-code", "1", "1", "100", 20),
@@ -336,6 +482,220 @@ def test_systemd_state_machine_never_accepts_unstarted_unit(
         )
     )
     assert deploy_gateway.status(tmp_path, "123-2") == expected
+
+
+def test_running_unit_reports_only_public_stage_timings(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(
+        deploy_gateway,
+        "unit_state",
+        lambda _: {
+            "LoadState": "loaded",
+            "ActiveState": "activating",
+            "SubState": "start",
+            "ExecMainStartTimestampMonotonic": "100",
+        },
+    )
+    result = {
+        "status": "running",
+        "release_id": "123-2",
+        "stage": "import-and-verify-images",
+        "new_writers_started": False,
+        "recovered": False,
+        "elapsed_seconds": 12,
+        "stage_durations": {"preflight": 2, "import-and-verify-images": 10},
+        "private_diagnostics": "do-not-publish",
+    }
+    (tmp_path / "result.json").write_text(json.dumps(result))
+    assert deploy_gateway.status(tmp_path, "123-2") == 0
+    public = json.loads(capsys.readouterr().out)
+    assert public["stage"] == result["stage"]
+    assert public["elapsed_seconds"] == 12
+    assert public["stage_durations"] == result["stage_durations"]
+    assert "private_diagnostics" not in public
+    result["release_id"] = "999-2"
+    (tmp_path / "result.json").write_text(json.dumps(result))
+    with pytest.raises(ValueError):
+        deploy_gateway.status(tmp_path, "123-2")
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"stage": "private-value-must-not-be-printed"},
+        {"elapsed_seconds": True},
+        {"elapsed_seconds": -1},
+        {"elapsed_seconds": 86401},
+        {"stage_durations": {"preflight": 1.5}},
+        {"stage_durations": {"preflight": False}},
+        {"stage_durations": {"private-value-must-not-be-printed": 1}},
+    ],
+)
+def test_gateway_rejects_invalid_public_stage_timings(tmp_path, changes, capsys):
+    data = {
+        "status": "running",
+        "stage": "preflight",
+        "release_id": "123-2",
+        "new_writers_started": False,
+        "recovered": False,
+        "elapsed_seconds": 1,
+        "stage_durations": {"preflight": 1},
+        **changes,
+    }
+    (tmp_path / "result.json").write_text(json.dumps(data))
+    with pytest.raises(ValueError):
+        deploy_gateway.public_result(tmp_path, "123-2")
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize(
+    "failed_stage",
+    [
+        "server-dry-run-and-schema-check",
+        "record-release",
+        "private-value-must-not-be-printed",
+        None,
+        [],
+        12,
+    ],
+)
+def test_failed_gateway_exposes_only_valid_original_failure_stage(
+    tmp_path, monkeypatch, capsys, failed_stage
+):
+    monkeypatch.setattr(
+        deploy_gateway, "unit_state", lambda _: {"ActiveState": "failed"}
+    )
+    data = {
+        "status": "failed",
+        "stage": "restore-maintenance-timers",
+        "failed_stage": failed_stage,
+        "release_id": "123-2",
+        "new_writers_started": False,
+        "recovered": False,
+        "private_diagnostic": "private-value-must-not-be-printed",
+    }
+    (tmp_path / "result.json").write_text(json.dumps(data))
+    if failed_stage in ("server-dry-run-and-schema-check", "record-release"):
+        assert deploy_gateway.status(tmp_path, "123-2") == 20
+        public = json.loads(capsys.readouterr().out)
+        assert public["failed_stage"] == failed_stage
+        assert "private_diagnostic" not in public
+    else:
+        with pytest.raises(ValueError):
+            deploy_gateway.status(tmp_path, "123-2")
+        assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize(
+    "failed_stage",
+    ["backup-with-writers-stopped", "private-value-must-not-be-printed", None, []],
+)
+def test_reporter_validates_and_displays_original_failure_stage(tmp_path, failed_stage):
+    body = transport().split("report_result() {\n", 1)[1].split("\n}\n", 1)[0]
+    data = {
+        "status": "failed",
+        "stage": "restore-maintenance-timers",
+        "failed_stage": failed_stage,
+        "release_id": "123-2",
+        "new_writers_started": False,
+        "recovered": True,
+    }
+    (tmp_path / "result.json").write_text(json.dumps(data))
+    checked = run(
+        "report_result() {\n" + body + "\n}\nreport_result failed",
+        tmp_path,
+        {"ssh_dir": str(tmp_path), "RELEASE_ID": "123-2"},
+    )
+    if failed_stage == "backup-with-writers-stopped":
+        assert checked.returncode == 0
+        assert "Original failure stage: backup-with-writers-stopped" in checked.stdout
+    else:
+        assert checked.returncode == 1
+        assert (
+            "private-value-must-not-be-printed" not in checked.stdout + checked.stderr
+        )
+
+
+def test_queue_start_is_bounded_even_when_ssh_keeps_the_connection_alive(tmp_path):
+    script = (
+        transport()
+        .split("start_started=$SECONDS\n", 1)[1]
+        .split("\nreport_result()", 1)[0]
+    )
+    assert "timeout --signal=TERM --kill-after=5s 30s" in script
+    executable(
+        tmp_path / "ssh",
+        "import signal,time,os\nfrom pathlib import Path\n"
+        "signal.signal(signal.SIGTERM,signal.SIG_IGN)\n"
+        "Path(os.environ['START_MARKER']).write_text(str(os.getpid()))\n"
+        "time.sleep(60)\n",
+    )
+    checked = run(
+        "ssh_options=()\n"
+        + script.replace("--kill-after=5s 30s", "--kill-after=0.1s 0.3s"),
+        tmp_path,
+        {
+            "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+            "target": "host.test",
+            "RELEASE_ID": "123-2",
+            "START_MARKER": str(tmp_path / "start.pid"),
+        },
+    )
+    assert checked.returncode == 1
+    assert "inspect server status before retrying" in checked.stdout
+    process_id = int((tmp_path / "start.pid").read_text())
+    deadline = time.monotonic() + 2
+    while True:
+        try:
+            os.kill(process_id, 0)
+        except ProcessLookupError:
+            break
+        assert time.monotonic() < deadline, "Timed-out SSH process is still present"
+        time.sleep(0.01)
+
+
+@pytest.mark.parametrize(
+    "timings,valid",
+    [
+        ({}, True),
+        ({"elapsed_seconds": 12, "stage_durations": {"preflight": 12}}, True),
+        ({"elapsed_seconds": True}, False),
+        ({"elapsed_seconds": -1}, False),
+        ({"stage_durations": []}, False),
+        ({"stage_durations": {"preflight": 1.5}}, False),
+        ({"stage_durations": {"private-value-must-not-be-printed": 1}}, False),
+    ],
+)
+def test_progress_reporter_handles_old_gateway_and_redacts_values(
+    tmp_path, timings, valid
+):
+    body = transport().split("report_result() {\n", 1)[1].split("\n}\n", 1)[0]
+    data = {
+        "status": "succeeded",
+        "stage": "complete",
+        "release_id": "123-2",
+        "new_writers_started": True,
+        "recovered": False,
+        "private_diagnostics": "private-value-must-not-be-printed",
+        **timings,
+    }
+    (tmp_path / "result.json").write_text(json.dumps(data))
+    summary = tmp_path / "summary.md"
+    checked = run(
+        "report_result() {\n" + body + "\n}\nreport_result succeeded",
+        tmp_path,
+        {
+            "ssh_dir": str(tmp_path),
+            "RELEASE_ID": "123-2",
+            "GITHUB_STEP_SUMMARY": str(summary),
+        },
+    )
+    assert (checked.returncode == 0) is valid, checked.stdout + checked.stderr
+    assert "private-value-must-not-be-printed" not in checked.stdout + checked.stderr
+    if valid and timings:
+        assert "preflight: 12s" in summary.read_text()
+    else:
+        assert not summary.exists()
 
 
 @pytest.mark.parametrize(
@@ -415,33 +775,62 @@ def test_preflight_names_missing_configuration_without_values(tmp_path, missing)
         (10, "failed", "123-2", 1),
         (10, "succeeded", "999-2", 1),
         (20, "succeeded", "123-2", 1),
+        (0, "running", "123-2", 0),
+        (0, "running", "999-2", 1),
     ],
 )
+@pytest.mark.parametrize("image_transport", ["offline", "registry"])
 def test_transport_requires_both_successful_unit_and_successful_matching_result(
-    tmp_path, unit_exit, result_status, release_id, expected
+    tmp_path, unit_exit, result_status, release_id, expected, image_transport
 ):
     package_dir = tmp_path / "actions-123-2"
     package_dir.mkdir()
-    for name in ("request.json", "backend.oci.tar", "frontend.oci.tar"):
+    names = (
+        ("request.json", "backend.oci.tar", "frontend.oci.tar")
+        if image_transport == "offline"
+        else ("request.json",)
+    )
+    for name in names:
         (package_dir / name).write_text("synthetic upload")
+    helper = tmp_path / "deploy/k3s/upload_release.py"
+    helper.parent.mkdir(parents=True)
+    helper.symlink_to(ROOT / "deploy/k3s/upload_release.py")
     executable(tmp_path / "ssh-keygen", "pass\n")
     executable(tmp_path / "sleep", "pass\n")
     executable(
+        tmp_path / "pv",
+        "import sys\ncontent = sys.stdin.buffer.read()\n"
+        "sys.stdout.buffer.write(content)\n"
+        "print('1024', file=sys.stderr, flush=True)\n",
+    )
+    executable(
         tmp_path / "ssh",
-        r"""import json, os, sys
+        r"""import json, os, sys, tarfile
 from pathlib import Path
 with open(os.environ['CALLS'], 'a') as log:
     log.write(json.dumps(sys.argv[1:]) + '\n')
 if sys.argv[-1].startswith('upload '):
-    sys.stdin.buffer.read()
+    with tarfile.open(fileobj=sys.stdin.buffer, mode='r|') as archive:
+        names = [item.name for item in archive]
+    expected = ['request.json', 'backend.oci.tar', 'frontend.oci.tar'] if os.environ['IMAGE_TRANSPORT'] == 'offline' else ['request.json']
+    assert names == expected
     raise SystemExit(0)
 if sys.argv[-1].startswith('status '):
     marker = Path(os.environ['CALLS'] + '.polled')
     if not marker.exists():
         marker.touch()
         raise SystemExit(255)  # A disconnected monitor must reconnect.
-    print(os.environ['RESULT'])
-    raise SystemExit(int(os.environ['UNIT_EXIT']))
+    result = json.loads(os.environ['RESULT'])
+    unit_exit = int(os.environ['UNIT_EXIT'])
+    if unit_exit == 0:
+        running = Path(os.environ['CALLS'] + '.running')
+        if running.exists():
+            result.update(status='succeeded', stage='complete')
+            unit_exit = 10
+        else:
+            running.touch()
+    print(json.dumps(result))
+    raise SystemExit(unit_exit)
 """,
     )
     executable(
@@ -480,14 +869,24 @@ raise SystemExit(subprocess.run([
                     "stage": "private-value-must-not-be-printed",
                     "new_writers_started": True,
                     "recovered": False,
+                    "elapsed_seconds": 12,
+                    "stage_durations": {"preflight": 2, "import-and-verify-images": 10},
+                    "private_diagnostics": "private-value-must-not-be-printed",
                 }
             ),
+            "IMAGE_TRANSPORT": image_transport,
         },
     )
     assert checked.returncode == expected, checked.stdout + checked.stderr
     assert "private-value-must-not-be-printed" not in checked.stdout + checked.stderr
+    assert "Upload completed:" in checked.stdout
+    assert "Upload started:" in checked.stdout
+    assert "Upload progress:" in checked.stderr
+    if expected == 0:
+        assert "preflight: 2s" in checked.stdout
+        assert "import-and-verify-images: 10s" in checked.stdout
     invocations = [json.loads(line) for line in calls.read_text().splitlines()]
-    assert len(invocations) == 4
+    assert len(invocations) == (5 if unit_exit == 0 and expected == 0 else 4)
     assert invocations[0][-1] == "upload 123-2"
     assert invocations[1][-1] == "start 123-2"
     for args in invocations:

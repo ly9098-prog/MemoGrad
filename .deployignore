@@ -1,7 +1,7 @@
 # Production K3s sync boundary (rsync filter file).
 #
-# GitHub Deploy never rsyncs the repository. It uploads only request.json,
-# backend.oci.tar and frontend.oci.tar into
+# GitHub Deploy never rsyncs the repository. It uploads request.json and,
+# in offline mode, backend.oci.tar and frontend.oci.tar into
 # deploy/k3s/.generated/actions-<run_id>-<attempt>/.
 # release.py and the restricted gateway are installed and maintained by root
 # on the server; neither is part of the GitHub release upload.

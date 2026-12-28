@@ -17,10 +17,12 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import signal
+import socket
 import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 
 ROOT = Path("/opt/22408-ai/deploy/k3s")
@@ -40,6 +42,8 @@ ROLES = ("app", "worker", "scheduler", "admin", "web")
 ALL_ROLES = ("postgres", "redis", *ROLES, "nginx")
 IMAGE = re.compile(r"ghcr\.io/[a-z0-9][a-z0-9._/-]*@sha256:[0-9a-f]{64}")
 HEX = re.compile(r"[0-9a-f]{64}")
+DISK_RESERVE = 4 * 1024**3
+REGISTRY_IMAGE_BUDGET = 4 * 1024**3
 
 # Probe uses the candidate's migration definitions and existing database, reads
 # only version_num, and never starts application startup hooks or task consumers.
@@ -69,21 +73,32 @@ print('SCHEMA_COMPATIBLE')
 """
 
 
+class ReleaseInterrupted(RuntimeError):
+    pass
+
+
 def private_json(path, value, *, exclusive=False):
-    if exclusive:
-        with path.open("x", encoding="utf-8") as out:
-            os.fchmod(out.fileno(), 0o600)
+    descriptor, filename = tempfile.mkstemp(
+        prefix="." + path.name + ".", suffix=".tmp", dir=path.parent
+    )
+    temporary = Path(filename)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as out:
             json.dump(value, out, indent=2)
             out.write("\n")
-        return
-    temporary = path.with_name(path.name + ".tmp")
-    with temporary.open("x", encoding="utf-8") as out:
-        os.fchmod(out.fileno(), 0o600)
-        json.dump(value, out, indent=2)
-        out.write("\n")
-        out.flush()
-        os.fsync(out.fileno())
-    os.replace(temporary, path)
+            out.flush()
+            os.fsync(out.fileno())
+        if exclusive:
+            os.link(temporary, path)
+        else:
+            os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
 
 
 def real_path(path, *, directory=False):
@@ -112,11 +127,20 @@ def validate_request(path):
         raise ValueError("source revision must be immutable")
     if set(request["images"]) != {"backend", "frontend"}:
         raise ValueError("two role images required")
-    if set(request["archives"]) != {"backend", "frontend"}:
+    transport = request.get("transport", "offline")
+    if transport not in ("offline", "registry"):
+        raise ValueError("unknown image transport")
+    archive_roles = {"backend", "frontend"} if transport == "offline" else set()
+    if (
+        not isinstance(request["archives"], dict)
+        or set(request["archives"]) != archive_roles
+    ):
         raise ValueError("two image archives required")
     for role, image in request["images"].items():
         if not isinstance(image, str) or not IMAGE.fullmatch(image):
             raise ValueError("immutable GHCR image required")
+        if transport == "registry":
+            continue
         archive = request["archives"][role]
         if archive["file"] != role + ".oci.tar" or not HEX.fullmatch(archive["sha256"]):
             raise ValueError("invalid archive metadata")
@@ -187,6 +211,15 @@ class Release:
         self.directory = path.parent
         self.request = request
         self.stage = "preflight"
+        self.failed_stage = None
+        self.interrupted = False
+        self.cleaning_up = False
+        self.failed_edge_closed = False
+        self.backup_pending = False
+        self.started_at = time.monotonic()
+        self.stage_started_at = self.started_at
+        self.timed_stage = self.stage
+        self.stage_durations = {}
         self.new_writers_started = False
         self.quiesced = False
         self.recovered = False
@@ -196,6 +229,23 @@ class Release:
         self.probe_name = "release-probe-" + request["release_id"]
 
     def result(self, status):
+        if status == "failed" and self.failed_stage is None:
+            self.failed_stage = self.stage
+        now = time.monotonic()
+        if self.stage != self.timed_stage:
+            self.stage_durations[self.timed_stage] = (
+                self.stage_durations.get(self.timed_stage, 0)
+                + now
+                - self.stage_started_at
+            )
+            self.timed_stage = self.stage
+            self.stage_started_at = now
+        durations = {
+            stage: int(seconds) for stage, seconds in self.stage_durations.items()
+        }
+        durations[self.stage] = int(
+            self.stage_durations.get(self.stage, 0) + now - self.stage_started_at
+        )
         # This is the only file Actions prints. No raw command output or inputs.
         private_json(
             self.directory / "result.json",
@@ -205,17 +255,65 @@ class Release:
                 "release_id": self.request["release_id"],
                 "new_writers_started": self.new_writers_started,
                 "recovered": self.recovered,
+                "elapsed_seconds": int(now - self.started_at),
+                "stage_durations": durations,
+                **({"failed_stage": self.failed_stage} if self.failed_stage else {}),
             },
         )
 
     def progress(self, stage):
+        self.check_interrupted()
         self.stage = stage
         self.result("running")
 
+    def interrupt(self, signum, frame):
+        self.interrupted = True
+        if self.failed_stage is None:
+            self.failed_stage = self.stage
+        if not self.cleaning_up:
+            raise ReleaseInterrupted("release interrupted")
+
+    def check_interrupted(self):
+        if self.interrupted and not self.cleaning_up:
+            raise ReleaseInterrupted("release interrupted")
+
+    def stop_backup(self):
+        self.run(["systemctl", "stop", "memograd-backup.service"], timeout=60)
+        properties = self.run(
+            [
+                "systemctl",
+                "show",
+                "--property=ActiveState",
+                "--property=Job",
+                "memograd-backup.service",
+            ],
+            timeout=30,
+        ).stdout
+        state = dict(
+            line.split("=", 1) for line in properties.splitlines() if "=" in line
+        )
+        if state.get("ActiveState") not in {"inactive", "failed"} or state.get(
+            "Job", ""
+        ) not in {"", "0"}:
+            raise RuntimeError("backup service has not stopped")
+        self.backup_pending = False
+
+    def start_maintenance_budget(self):
+        address = os.environ.get("NOTIFY_SOCKET")
+        if address:
+            if address.startswith("@"):
+                address = "\0" + address[1:]
+            with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as notification:
+                notification.settimeout(5)
+                notification.connect(address)
+                notification.sendall(b"READY=1")
+
     def run(self, args, *, payload=None, check=True, timeout=360):
+        self.check_interrupted()
         process = subprocess.run(
             args, input=payload, text=True, capture_output=True, timeout=timeout
         )
+        self.check_interrupted()
         if self.write_diagnostics:
             with (self.directory / "operations.log").open("a") as out:
                 os.fchmod(out.fileno(), 0o600)
@@ -282,7 +380,12 @@ class Release:
             (self.directory / a["file"]).stat().st_size
             for a in self.request["archives"].values()
         )
-        if shutil.disk_usage(GENERATED).free < required * 2 + 4 * 1024**3:
+        image_budget = (
+            len(self.request["images"]) * REGISTRY_IMAGE_BUDGET
+            if self.request.get("transport", "offline") == "registry"
+            else required * 2
+        )
+        if shutil.disk_usage(GENERATED).free < image_budget + DISK_RESERVE:
             raise ValueError("insufficient import and backup disk reserve")
         return deployments
 
@@ -348,22 +451,36 @@ class Release:
             key: base64.b64decode(secret[key], validate=True).decode().rstrip("/")
             for key in ("USER_WEB_BASE_URL", "ADMIN_WEB_BASE_URL")
         }
-        for role, image in self.request["images"].items():
-            self.run(
-                [
-                    "k3s",
-                    "ctr",
-                    "--namespace",
-                    "k8s.io",
-                    "images",
-                    "import",
-                    "--all-platforms",
-                    "--digests",
-                    "--base-name",
-                    image.split("@")[0],
-                    str(self.directory / self.request["archives"][role]["file"]),
-                ]
-            )
+        for position, (role, image) in enumerate(self.request["images"].items()):
+            if self.request.get("transport", "offline") == "registry":
+                remaining = len(self.request["images"]) - position
+                if (
+                    shutil.disk_usage(GENERATED).free
+                    < remaining * REGISTRY_IMAGE_BUDGET + DISK_RESERVE
+                ):
+                    raise ValueError(
+                        "insufficient registry image and backup disk reserve"
+                    )
+                self.run(
+                    ["k3s", "crictl", "pull", "--pull-timeout", "9m", image],
+                    timeout=600,
+                )
+            else:
+                self.run(
+                    [
+                        "k3s",
+                        "ctr",
+                        "--namespace",
+                        "k8s.io",
+                        "images",
+                        "import",
+                        "--all-platforms",
+                        "--digests",
+                        "--base-name",
+                        image.split("@")[0],
+                        str(self.directory / self.request["archives"][role]["file"]),
+                    ]
+                )
             config = self.image_config(image)
             labels = config.get("config", {}).get("Labels", {})
             if (
@@ -378,6 +495,8 @@ class Release:
                 != origins["ADMIN_WEB_BASE_URL"]
             ):
                 raise ValueError("frontend build origins differ from production")
+        if shutil.disk_usage(GENERATED).free < DISK_RESERVE:
+            raise ValueError("insufficient disk reserve after image preparation")
 
     def wait_no_pods(self, role):
         deadline = time.monotonic() + 180
@@ -495,15 +614,41 @@ class Release:
             pass
 
     def pause_timers(self):
+        states = {}
         for timer in TIMERS:
+            properties = self.run(
+                [
+                    "systemctl",
+                    "show",
+                    "--property=LoadState",
+                    "--property=ActiveState",
+                    "--property=Job",
+                    timer,
+                ]
+            ).stdout
+            state = dict(
+                line.split("=", 1) for line in properties.splitlines() if "=" in line
+            )
             if (
-                self.run(
-                    ["systemctl", "is-active", "--quiet", timer], check=False
-                ).returncode
-                == 0
+                state.get("LoadState") not in {"loaded", "not-found"}
+                or state.get("ActiveState") not in {"active", "inactive", "failed"}
+                or state.get("Job", "") not in {"", "0"}
+                or state.get("LoadState") == "not-found"
+                and state.get("ActiveState") != "inactive"
             ):
-                self.paused_timers.append(timer)
-                self.run(["systemctl", "stop", timer])
+                raise RuntimeError("cannot confirm maintenance timer state")
+            states[timer] = state
+        active = [
+            timer for timer, state in states.items() if state["ActiveState"] == "active"
+        ]
+        private_json(
+            self.directory / "timer-state.json",
+            {"timers": states, "paused_timers": active},
+            exclusive=True,
+        )
+        self.paused_timers = active
+        for timer in self.paused_timers:
+            self.run(["systemctl", "stop", timer])
         deadline = time.monotonic() + 180
         for service in SERVICES:
             while True:
@@ -529,7 +674,37 @@ class Release:
                     raise TimeoutError("maintenance service is still running")
                 time.sleep(2)
 
+    def close_failed_edge(self):
+        if self.new_writers_started and not self.failed_edge_closed:
+            try:
+                self.scale(("nginx",), 0)
+                self.wait_no_pods("nginx")
+                self.failed_edge_closed = True
+            except Exception:
+                pass
+
     def deploy(self):
+        try:
+            self.execute()
+        except BaseException:
+            self.cleaning_up = True
+            self.close_failed_edge()
+            if self.new_writers_started:
+                try:
+                    private_json(
+                        GENERATED / "PENDING_RELEASE",
+                        {"directory": str(self.directory)},
+                        exclusive=True,
+                    )
+                except Exception:
+                    pass
+            try:
+                self.result("failed")
+            except Exception:
+                pass
+            raise
+
+    def execute(self):
         self.progress("preflight")
         self.preflight()
         private_json(
@@ -567,6 +742,9 @@ class Release:
             self.probe_schema()
             self.progress("pause-maintenance-timers")
             self.pause_timers()
+            if shutil.disk_usage(GENERATED).free < DISK_RESERVE:
+                raise ValueError("insufficient disk reserve before stopping writers")
+            self.start_maintenance_budget()
             self.progress("stop-edge-and-writers")
             # Set before the first scale call: a partially successful API call
             # must still enter recovery while no candidate writer has run.
@@ -577,7 +755,9 @@ class Release:
             for role in ROLES:
                 self.wait_no_pods(role)
             self.progress("backup-with-writers-stopped")
+            self.backup_pending = True
             self.run(["systemctl", "start", "memograd-backup.service"], timeout=900)
+            self.backup_pending = False
             self.progress("apply-candidate-deployments")
             self.apply(desired)
             self.progress("start-candidate-writers")
@@ -590,19 +770,27 @@ class Release:
             self.ready(("nginx",))
             self.health()
         except BaseException:
-            if self.quiesced and not self.new_writers_started:
+            self.cleaning_up = True
+            if self.failed_stage is None:
+                self.failed_stage = self.stage
+            if self.backup_pending:
+                try:
+                    self.stop_backup()
+                except Exception:
+                    pass
+            if (
+                self.quiesced
+                and not self.new_writers_started
+                and not self.backup_pending
+            ):
                 self.recover_previous()
             elif self.new_writers_started:
                 # Do not silently run an older image against new business data.
-                try:
-                    self.scale(("nginx",), 0)
-                except Exception:
-                    pass
-            if not self.quiesced or self.recovered:
-                (GENERATED / "PENDING_RELEASE").unlink(missing_ok=True)
+                self.close_failed_edge()
             self.result("failed")
             raise
         finally:
+            self.cleaning_up = True
             try:
                 self.run(
                     [
@@ -620,6 +808,20 @@ class Release:
                 )
             except Exception:
                 pass
+            status = (
+                "failed"
+                if sys.exception() is not None or self.interrupted
+                else "running"
+            )
+            self.stage = "restore-maintenance-timers"
+            try:
+                self.result(status)
+            except Exception:
+                pass
+            if self.backup_pending:
+                raise RuntimeError(
+                    "backup state unresolved; writers and timers remain stopped"
+                )
             failed_timers = []
             for timer in self.paused_timers:
                 try:
@@ -628,17 +830,22 @@ class Release:
                 except Exception:
                     failed_timers.append(timer)
             if failed_timers:
-                self.stage = "restore-maintenance-timers"
-                self.result("failed")
-                if not (GENERATED / "PENDING_RELEASE").exists():
-                    private_json(
-                        GENERATED / "PENDING_RELEASE",
-                        {"directory": str(self.directory)},
-                        exclusive=True,
-                    )
+                try:
+                    self.result("failed")
+                except Exception:
+                    pass
                 raise RuntimeError("maintenance timer restoration failed")
+            if self.interrupted:
+                self.result("failed")
+                raise ReleaseInterrupted("release interrupted")
+            if status == "failed":
+                self.result("failed")
+                if not self.quiesced or self.recovered:
+                    (GENERATED / "PENDING_RELEASE").unlink(missing_ok=True)
         # Commit only after maintenance timers are restored and verified.
         # CURRENT_RELEASE still points at the original full render bundle.
+        self.cleaning_up = False
+        self.progress("record-release")
         private_json(
             GENERATED / "CURRENT_IMAGE_RELEASE",
             {
@@ -696,13 +903,16 @@ def main():
                 raise ValueError("a release directory can only execute once")
             owns_execution = True
             for sig in (signal.SIGTERM, signal.SIGINT):
-                signal.signal(sig, lambda *_: (_ for _ in ()).throw(InterruptedError()))
+                signal.signal(sig, release.interrupt)
             release.deploy()
         print("K3s release completed; public health verified.")
         return 0
     except Exception:
         if release is not None and owns_execution:
-            release.result("failed")
+            try:
+                release.result("failed")
+            except Exception:
+                pass
         print(
             "K3s release failed; inspect result.json and private server diagnostics.",
             file=sys.stderr,

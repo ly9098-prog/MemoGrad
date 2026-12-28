@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**360**
-- 生成时间：2026-12-28T06:26:08+08:00
+- 生成时间：2026-12-29T02:12:14+08:00
 
 ## 根目录入口（29）
 
@@ -101,7 +101,7 @@
 | [Admin 有界消费者映射](../architecture/ADMIN_CONSUMER_MAP.md) | reference | 2026-12-12 | 2026-10-30；§324，L1 文档盘点。覆盖当前 Git 列出的管理端 src 源码、Next 页面约定及后端 Admin 注册面。映射只建立有限治理范围，不代表结构验收、实际请求轨迹或真实浏览器验收 |
 | [Admin 公式、图资源与考试管理兼容边界](../architecture/ADMIN_CONTENT_COMPATIBILITY.md) | reference | 2026-12-12 | 2026-10-30，§330 / ADM-06。六页、32 个消费契约及 19 个注册保留端点完成本轮有界核查；共享公式审核规则从 HTTP 路由移入 formulareviewrules，本条为 DONE。其余公式 CRUD、图资源和考试管理职责按现有边界保留，真实环境尚未验收。明细见 结果清单 和 Admin 消费者映射 |
 | [Admin 仪表盘兼容边界](../architecture/ADMIN_DASHBOARD_COMPATIBILITY.md) | reference | 2026-12-12 | 2026-10-30，§331 / ADM-07。仪表盘单页的 5 个归属消费契约评估为 RETAIN；页面同时调用 ADM-05 归属的任务诊断接口，共发起 6 个请求。已有统计服务、页面纯规则与图表组件职责清楚，本轮补充页面契约，保留业务运行时。端点、哈希和验证范围见 结果清单 及 Admin 消费者映射 |
-| [Admin 身份、用户、权限与审计兼容说明](../architecture/ADMIN_IDENTITY_COMPATIBILITY.md) | reference | 2026-12-12 | 2026-10-30；§328，ADM-04，L3 身份边界评估。范围为 /admin-users、/app-users、/audit-logs、/roles、/login、/ 六入口，以及共享身份客户端的 18 类消费契约。保留现有职责，补契约与修正旧测试，不修改业务运行时。一次独立审查已完成，结论为 RETAIN；真实环境仍另行验收 |
+| [Admin 身份、用户、权限与审计兼容说明](../architecture/ADMIN_IDENTITY_COMPATIBILITY.md) | reference | 2026-12-28 | 2026-10-30；§328，ADM-04，L3 身份边界评估。范围为 /admin-users、/app-users、/audit-logs、/roles、/login、/ 六入口，以及共享身份客户端的 18 类消费契约。保留现有职责，补契约与修正旧测试，不修改业务运行时。一次独立审查已完成，结论为 RETAIN；真实环境仍另行验收 |
 | [Admin 导入审核与任务兼容基线](../architecture/ADMIN_IMPORT_COMPATIBILITY.md) | reference | 2026-12-12 | 2026-10-30，§326，ADM-02，L2。有限范围为七个现有页面及31个静态消费契约；另12个已注册但无当前浏览器静态消费形状的接口保留。一次独立只读审查无P0–P3遗留，结构评估 RETAIN；本轮业务运行时保持。独立复验新增前端19项、两后端文件24项通过。完整调用位置和后端handler见Admin消费者映射，本轮命令/输入基线及例外见结果清单 |
 | [Admin 知识治理四页兼容说明](../architecture/ADMIN_KNOWLEDGE_GOVERNANCE_COMPATIBILITY.md) | reference | 2026-12-12 | 2026-10-30；§327，ADM-03，L2。覆盖 /coverage、/knowledge-graph、/subjects、/syllabus 四个入口及 16 个当前静态消费契约。结论为 RETAIN：现有页面编排、纯规则、路由协议和服务 owner 已能承载当前消费者，没有因文件或函数长度继续拆分。本结论是结构评估，不是真实浏览器、PostgreSQL 事务或 Admin JWT/RBAC 验收 |
 | [Admin 模型配置、推荐与系统任务兼容边界](../architecture/ADMIN_OPERATIONS_COMPATIBILITY.md) | reference | 2026-12-12 | 2026-10-30，§329 / ADM-05。六页、38 个归属消费契约及 6 个无当前静态浏览器消费形状的注册端点评估为 RETAIN。依据是已有职责和边界已分属明确 owner；本轮新增页面契约，未修改业务运行时。映射范围与端点明细见 结果清单 和 Admin 消费者映射 |
@@ -382,7 +382,7 @@
 | 文档 | 类型 | 更新 | 摘要 |
 |---|---|---|---|
 | [部署与运维文档](../operations/README.md) | reference | 2026-12-28 | 本目录集中维护当前生产运行手册、发布记录和机器证据。生产操作必须先获得单独授权 |
-| [GitHub Actions 发布单节点 K3s](../operations/k3s-github-actions.md) | reference | 2026-12-28 | .github/workflows/deploy.yml 的 Deploy 工作流提供按 release tag 手动发布镜像的入口，不再调用 Compose，不在生产主机构建，不公开 Kubernetes API，也不执行数据库 Schema 迁移 |
+| [GitHub Actions 发布单节点 K3s](../operations/k3s-github-actions.md) | reference | 2026-12-29 | .github/workflows/deploy.yml 的 Deploy 工作流提供按 release tag 手动发布镜像的入口，不再调用 Compose，不在生产主机构建，不公开 Kubernetes API，也不执行数据库 Schema 迁移 |
 | [单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md) | reference | 2026-12-28 | 决策日期：2026-12-27。已复用现有 4 vCPU / 约 3.57 GiB / 40 GB 单机，迁移到一个 K3s server 与内置 SQLite。生产已于当日 18:40（UTC+8）恢复公网访问；本次实际执行与验收见文末记录。以下分阶段命令作为迁移步骤保留，不代表需要再次执行 |
 | [个人中心关联操作、排版与默认头像发布记录](../operations/releases/profile-binding-layout-avatar-2026-11-29.md) | historical | 2026-12-28 | - 发布日期：2026-11-29（Asia/Shanghai） - 功能提交：aeac415f，小程序控制器整理：860fd58d - 分支：codex/account-binding-boundaries - 生产证据：<backup-dir/profile-binding-20261129 |
 
@@ -404,8 +404,8 @@
 | [OCR识别异常](../project/BUGS.md) | reference | 2026-12-12 | 本轮修复已全面处理以下 5 个案例 + 5 个系统性架构问题（P0-P1）， 详见下方各案例标记和文末修复总结 |
 | [Bugs History](../project/BUGS_HISTORY.md) | historical | 2026-12-28 | 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准 |
 | [变更日志](../project/CHANGELOG.md) | historical | 2026-12-28 | 记录项目重大变更 |
-| [当前实现快照（2026-12-28）](../project/CURRENT_STATE.md) | active | 2026-12-28 | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 核验对象：当前工作树，基于 main@f106e294e；release tag v5.6.0 指向 9ffaa3a63。工作树还包含尚未提交的 CodeQL / Secret Scanning 安全整改，不代表已推送、已部署或已完成远端重扫。 核验方式：静态扫描 backend/、admin-frontend/、miniprogram/、deploy/；读取依赖锁文件、O… |
-| [Deploy Bugs History — 部署问题与修复记录](../project/DEPLOY_BUGS_HISTORY.md) | historical | 2026-12-28 | 2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md |
+| [当前实现快照（2026-12-28）](../project/CURRENT_STATE.md) | active | 2026-12-28 | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 核验对象：当前源码基线 main@e2a7a571f；release tag v5.6.1 指向 e2a7a571f02631e9cc4aa9dbce8e473abab4d8e9。此前的 CodeQL / Secret Scanning 整改已由 c02319dec 提交，并随 v5.6.1 部署到生产。 核验方式：静态扫描 backend/、admin-frontend/… |
+| [Deploy Bugs History — 部署问题与修复记录](../project/DEPLOY_BUGS_HISTORY.md) | historical | 2026-12-29 | 2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md |
 | [Deploy Changelog — 生产发布与部署变更记录](../project/DEPLOY_CHANGELOG.md) | historical | 2026-12-28 | 2026-11-08 自 docs/project/DEPLOYPLAN.md 拆分（原 §0.1–0.3、§6–§8），章节编号沿用原文件，外部引用按号检索仍有效。 现行部署架构、流程与环境变量见 docs/project/DEPLOYPLAN.md；部署问题与修复记录见 docs/project/DEPLOYBUGSHISTORY.md。 2026-10-23 变更：移除原 §9.6/§9.7 两条生产补录番茄钟记录（一次性运维操作，留痕移至 docs/project/C… |
 | [部署方案：K3s 当前入口与旧 Compose 回退参考](../project/DEPLOY_PLAN.md) | reference | 2026-12-28 | 更新时间：2026-12-28（当前生产入口与迁移 head；历史发布条目保留原日期） 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 operations/README.md 和单节点 K3s 迁移运行手册。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／deploy.sh 命令仅在明确回退时使用。 当前迁移事实（2026-12-28 离线核验）：Alembic head 为 v38notificationchanne… |
 | [ENV-01..06 最终环境验收规划与执行记录](../project/ENV_ACCEPTANCE_PLAN_2026-10-31.md) | reference | 2026-12-28 | 更新：2026-11-01，Asia/Shanghai。生产依据为 DEPLOYPLAN.md，入口为 deploy/docker-compose.prod.yml 和 deploy/scripts/deploy.sh。小程序三处修复及隔离验收保留；2026-11-01经授权修复ENV-02登录/单题审核审计、上传取消和重置后迟响应竞态，隔离API/浏览器复验通过，见§11；旧统计门禁和提交准入收尾见§12。专用合成身份、角色及微信模拟器续验与清理见§13。最终环境验收尚未全… |

@@ -24,29 +24,35 @@ SSH 开启 StrictHostKeyChecking，使用可信渠道确认的 known_hosts 与�
 | `USER_WEB_BASE_URL` | `https://xzshub.top` |
 | `ADMIN_WEB_BASE_URL` | `https://admin.xzshub.top` |
 
-两个 origin 也可以在运行 Deploy 时同时填写，覆盖仓库变量。普通 Publish 仍允许不填；通过 Deploy 调用时必须提供两个合法 HTTPS origin，并与服务器当前 app-env 中的生产 origin 一致。GHCR 使用每次运行的 GITHUB_TOKEN，服务器不会收到 token、registry authfile 或 kubeconfig。
+两个 origin 也可以在运行 Deploy 时同时填写，覆盖仓库变量。普通 Publish 仍允许不填；通过 Deploy 调用时必须提供两个合法 HTTPS origin，并与服务器当前 app-env 中的生产 origin 一致。Runner 使用每次运行的 GITHUB_TOKEN 登录 GHCR。registry 模式由服务器使用单独预配置的只读拉取权限，上传内容只含发布元数据。
 
 Environment、Secrets、Variables 应在首次发布前核实。安全加固后的工作流需要与服务器预装的网关一起更新。GitHub 完整构建与生产发布分别验收。
 
 ## 使用方法
 
 1. 将经过审查的代码及工作流合并到 main，在 main 历史中的目标提交创建语义化版本 tag，例如 `v3.6.7`。
-2. Actions → Deploy → Run workflow，选择 main、填写 tag，必要时填写两个构建 origin。
-3. 流程预检配置，固定 tag 的完整 commit SHA，确认它属于 origin/main 历史；对该 SHA 复用 CI 的后端静态架构、就绪边界和云 OCR 画像回归套件。本次工作流版本的 K3s 工具另行运行测试及严格 Kubernetes schema 验证。
-4. 复用 Publish Container Images，checkout 固定 SHA 构建两个 linux/amd64 镜像；tag 在测试后移动则拒绝继续。后端三个角色共用一个镜像，Web/Admin 共用另一个，origin 在构建时写入。
-5. 收集构建实际 digest 并核对 revision。在 GitHub runner 用 skopeo 导出 OCI 包，保留 digest、镜像索引与附属证明，计算归档 SHA-256。
-6. 严格验证 SSH 主机，经网关上传 request 和两个 OCI 包三个数据文件。网关限定文件名、类型、大小、磁盘余量及新建目录，收到完整包才允许启动发布。目录为 0700，文件为 0600，发布程序由服务器独立维护。
-7. 独立 systemd oneshot 服务执行发布，Actions 最多轮询 35 分钟。只有服务成功退出，且匹配 release_id 的 result.json 为 succeeded，Actions 才成功。SSH 断线或 Actions 取消不直接杀死服务器发布进程。
+2. Actions → Deploy → Run workflow，选择 main、填写 tag 和 image_transport，必要时填写两个构建 origin。image_transport 默认 offline；registry 的启用条件见下文。
+3. 流程预检配置，固定 tag 的完整 commit SHA，确认它属于 origin/main 历史。Python 3.11 的 architecture、api、services 三个 Runner 完整分配该 revision 的 CI 回归清单。清单中的精确 pytest node ID、就绪边界集成参数和云 OCR 环境分别保留；不支持或缺失的参数与文件会阻断发布。发布源码与当前工具使用独立 checkout 目录。pip 下载缓存按依赖文件变化失效；K3s 工具、age 加密回归与严格 Kubernetes schema 验证在独立 tooling job 执行。
+4. 与测试并行复用 Publish Container Images，checkout 固定 SHA 构建两个 linux/amd64 候选镜像，仅推送 candidate-RUNID-ATTEMPT 标签。已有发布镜像的完整 revision、version、source 和两个 origin 标签全部匹配时复用其 digest。候选构建和复用均经三组测试与 tooling 门禁后，promote 再次检查 Git tag、镜像标签并复制原 manifest/index 发布正式版本及 SHA 标签；保留原 digest 和附属证明。两个镜像仓库的标签提升分别执行，某一角色提升失败会阻断服务器部署，重跑仍重新验证两角色。
+5. 收集实际 digest 并核对 revision。offline 模式在 Runner 用 skopeo 导出 OCI 包，保留镜像索引与附属证明并计算归档 SHA-256。registry 模式只生成含两个 GHCR digest、完整 revision、release_id 和空 archives 的 request.json。
+6. 严格验证 SSH 主机，经网关上传所选模式的数据文件。offline 为 request 与两个 OCI 包，registry 只允许 request。网关限定文件名、类型、大小、磁盘余量及新建目录，收到完整包才允许启动发布。目录为 0700，文件为 0600，发布程序由服务器独立维护。
+7. 独立 systemd notify 服务执行发布，准备阶段与维护阶段各有 30 分钟预算。镜像准备、Schema/dry-run 与维护任务等待完成后，发布主进程在停止入口前发送 READY=1，启动维护阶段计时。Actions 最多轮询 65 分钟，覆盖两阶段及 3 分钟停止宽限；deploy job 总时限为 180 分钟，包含打包和监控，上传调用另有 60 分钟总时限。只有服务成功退出，且匹配 release_id 的 result.json 为 succeeded，Actions 才成功。SSH 断线或 Actions 取消不直接杀死服务器发布进程。
 
 `concurrency: production-k3s`、cancel-in-progress=false，服务器另有排他 flock。未取得锁的进程不能修改发布结果。排队仍遵循 GitHub concurrency 语义，不能把它当作不限长的部署队列。
+
+Deploy 的 promote 与独立 Publish 的正式镜像写入，按镜像仓库共用 `release-images-<package>` job 并发组，避免同一仓库的正式标签同时改写。候选构建使用 run/attempt 独立并发组，仍可与测试及正式发布并行。Deploy 只提升指定精确版本与 SHA 标签，不更新主版本、次版本或 latest；因此重新部署历史版本不会倒退浮动标签。独立 Publish 保留其原有版本渠道与 publish_latest 策略，主动发布历史版本时仍须核对该策略。
 
 ## 服务器发布顺序
 
 `release.py` 保留当前在线 Deployment 的配置、角色命令、资源和 PVC 绑定，仅替换应用及其数据检查 initContainer 的镜像。不更新 PostgreSQL/Redis Deployment、Secret 或持久化存储定义。
 
-停机前完成包权限/摘要、磁盘余量、当前健康、CRI digest、源码 revision、前端 origin 和 server dry-run 核验。预检 Pod 使用独立 `schema-probe-env` Secret，其中只有 PostgreSQL 只读角色的连接串。它读取 alembic_version，要求等于镜像 migration heads，并只读挂载文件卷核对候选 UID/目录权限。Schema 变更仍使用单独维护的 `schema-migration-env` 与维护窗口。
+停机前完成包权限/摘要、磁盘余量、当前健康、CRI digest、源码 revision、前端 origin 和 server dry-run 核验。offline 导入归档，registry 经 `k3s crictl pull` 拉取固定 digest 并复用 containerd 已有层。registry 预检为每个镜像保守预留 4 GiB 下载与解压预算，再保留 4 GiB 备份/运行余量，首次拉取前合计要求至少 12 GiB。每次拉取前按剩余镜像数重新检查，两个镜像准备完成后继续要求至少 4 GiB。该预算是固定估算，尚未读取真实镜像解压大小，也不因层缓存命中而调低。offline 保留按归档大小计算的空间预检。两种模式都在停写前验证镜像及剩余空间。预检 Pod 使用独立 `schema-probe-env` Secret，其中只有 PostgreSQL 只读角色的连接串。它读取 alembic_version，要求等于镜像 migration heads，并只读挂载文件卷核对候选 UID/目录权限。Schema 变更仍使用单独维护的 `schema-migration-env` 与维护窗口。
 
 暂停并记录备份与证书 timer，等待维护 service 的 ActiveState/Job（包括 activating 的 oneshot）结束。依次停止 Nginx、五个应用角色，并等旧 Pod 全退出；执行一次停写完整备份。成功才应用零副本的候选 Deployment，恢复应用，等待全部就绪后恢复入口。八个 Deployment 和 HTTPS 健康通过、原活跃 timer 已恢复，才更新 CURRENT_IMAGE_RELEASE 并报告成功。
+
+暂停前通过成功的 `systemctl show` 查询确认全部 timer 的 LoadState、ActiveState 与待处理 Job；查询失败、状态缺失或存在转换/排队状态时在停写前失败，不将通信错误视为 inactive。确认完毕后先将原始状态与计划恢复的活跃 timer 列表写入私密 `timer-state.json`，再执行暂停；恢复仅针对该列表。故障处理时可结合该文件确认哪些 timer 原先活跃。
+
+发布中的备份最多等待 900 秒。启动、等待失败或中断时，发布程序先请求停止 memograd-backup.service（最多等待 60 秒），再读取 ActiveState 与 Job（最多等待 30 秒）。只有服务为 inactive/failed 且无待处理 Job 时才允许恢复旧业务。无法确认停止时，入口与业务继续停写，维护定时器保持暂停，PENDING_RELEASE 保留供运维处理。定时备份服务自身的 1800 秒启动时限仍适用于独立运行的备份。
 
 单节点 Recreate 会有维护停机。传输和预检查在停机前完成，实际停机还取决于备份、退出和启动时长，不承诺零停机。
 
@@ -55,18 +61,60 @@ Environment、Secrets、Variables 应在首次发布前核实。安全加固后�
 | 阶段 | 行为 |
 | --- | --- |
 | 导包、校验、Schema、dry-run | 原业务继续运行，流程失败 |
-| 旧应用已停、候选尚未启动 | 尝试恢复原 Deployment 镜像，使用当前 K3s 数据卷，应用就绪后恢复入口 |
+| 旧应用已停、候选尚未启动 | 尝试恢复原 Deployment 镜像，使用当前 K3s 数据卷，应用就绪后恢复入口；定时器恢复及失败结果落盘完成后才清除待处理标记 |
 | 候选可能已有写入 | 关闭入口，保留镜像、数据和 PENDING_RELEASE；不自动运行旧镜像或迁移前 Docker 卷 |
-| timer 恢复失败 | 逐一尝试恢复其余 timer，报告失败并保留待处理标记 |
+| timer 恢复或最终发布记录失败 | 逐一尝试恢复其余 timer；候选可能已有写入时关闭并等待入口 Pod 退出，报告失败并保留待处理标记 |
 | runner 断线、取消或超时 | 服务器服务独立执行；先查结果，不能立即重跑或清除待处理标记 |
 
-操作目录为 `<deploy-root>/deploy/k3s/.generated/actions-RUNID-ATTEMPT`，单元为 `memograd-release-RUNID-ATTEMPT.service`。公开 result.json 只含状态、阶段、release_id、是否开始候选写入和是否恢复原应用。私密 operations.log、probe 诊断、Deployment 清单留在服务器，不上传 artifact 或打印到 Actions。检查 PENDING_RELEASE 后应先确认镜像、入口、写入与 timer 状态，不能删除标记来绕过保护。
+操作目录为 `<deploy-root>/deploy/k3s/.generated/actions-RUNID-ATTEMPT`，单元为 `memograd-release-RUNID-ATTEMPT.service`。公开 result.json 包含状态、当前阶段、release_id、是否开始候选写入、是否恢复原应用，以及可选的首次失败阶段 failed_stage、累计秒数和阶段耗时。阶段名使用固定白名单，耗时只允许有界非负整数。failed_stage 在首次失败时固定，后续恢复和结果重写仍保留该值。网关在服务失败时也会返回经过过滤的结果，Actions 显示原始失败阶段。旧版无 failed_stage 的结果继续兼容。私密 operations.log、probe 诊断、Deployment 清单留在服务器，不上传 artifact 或打印到 Actions。
+
+PENDING_RELEASE 从预检完成起持续保留。候选尚未写入且原业务已恢复时，只有维护定时器全部恢复、最终失败结果成功落盘后才移除标记。定时器恢复失败或结果无法落盘时，原标记继续阻止后续发布。检查 PENDING_RELEASE 后应先确认镜像、入口、写入与 timer 状态，不能删除标记来绕过保护。
+
+收到 SIGTERM/SIGINT 时记录持续的中断标志与首次失败阶段，清理代码捕获异常后也会以失败退出并保留待处理标记。维护定时器在备份状态已确认后逐一尝试恢复。最终 CURRENT_IMAGE_RELEASE 写入使用独立的 record-release 阶段，阶段名同时纳入网关和 Actions 白名单。
+
+发布中断使用专用 `ReleaseInterrupted` 异常，避免 Python 选择器将 InterruptedError 当作可重试的系统调用中断而吞掉。正常流程在外部命令前后与阶段切换前检查中断状态；恢复清理期间只记录后续信号，继续必要恢复并最终失败退出。统一失败处理同时覆盖 probe 清理、timer 恢复和最终记录；候选已启动时尝试关闭入口并确认 Pod 退出，失败现场与待处理标记保留。入口关闭操作自身失败时仍需运维核查。
+
+发布 JSON 记录使用同目录唯一的 0600 临时文件，完成文件 fsync 后原子发布，再 fsync 父目录；排他记录通过硬链接保证已有标记不被覆盖。写入失败时清理本次临时文件，旧版固定 `.tmp` 残留不会阻塞后续写入。磁盘故障仍会使本次发布失败，不自动删除历史文件或待处理标记。
+
+## 发布耗时与优化
+
+工作流分别记录发布包总字节数、上传开始与完成、排队启动时长和服务器监控时长。Runner 的 `upload_release.py` 监督 tar、pv、SSH 三个进程，立即输出开始记录，每 15 秒刷新累计字节数、经过时间和平均速率。pv 每秒提供一次数值字节计数，只有计数增加才重置停滞计时。连续 120 秒无字节增量即失败，包括等待服务器确认上传结果的时间；连续有进度但总耗时超过 60 分钟也会失败，外层 15 秒强杀宽限覆盖上传器内部 5 秒子进程终止与回收窗口。重复的计数或 SSH 保活响应不会延长等待。失败和取消会终止并回收仍在运行的上传进程组，已退出并回收的进程不会再次收到进程组信号。子进程原始诊断保持私密。上传耗时也写入 Actions Summary。服务器监控每 30 秒报告等待时长，新网关返回经过白名单过滤的阶段快照，最终成功时将各阶段耗时写入日志和 Summary。阶段耗时以单调时钟累计，定时器恢复在独立的 restore-maintenance-timers 阶段采样。
+
+上传后的 SSH start 请求最多等待 30 秒，超时发送 TERM，5 秒后仍未退出则发送 KILL。连接超时或返回失败时，Actions 报告排队状态未确认。请求可能已在服务器创建独立服务，重试前必须核查该 release_id 对应单元和受保护发布结果。
+
+镜像准备后的磁盘检查之外，维护任务等待结束后、停止入口与业务写入前再次验证至少 4 GiB 余量。检查失败会恢复已暂停的定时器并结束本次发布。备份实际增长和其他主机进程的后续磁盘占用仍受运行时环境影响。
+
+网关以 `Type=notify`、`NotifyAccess=main`、`TimeoutStartSec=1800`、`RuntimeMaxSec=1800` 启动服务。READY=1 由发布主进程通过 systemd 通知 socket 发送，发送失败时恢复已暂停的 timer 并在停写前退出。服务器升级必须先安装并核验新版 `release.py`，再安装并核验新版 `deploy_gateway.py`：旧发布程序不会发送 READY=1，若先启用新网关，服务会在启动等待 1800 秒后失败。回退顺序相反，先将网关恢复为兼容的旧版本，再回退 `release.py`。新版发布程序在没有 NOTIFY_SOCKET 的旧 oneshot 服务下仍可执行，旧网关的原 30 分钟总预算继续生效。接口依据见 [systemd.service](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html) 与 [sd_notify](https://www.freedesktop.org/software/systemd/man/latest/sd_notify.html)。
+
+仓库侧并行与计时在使用新工作流后生效。服务器内部阶段计时需经受信任的运维渠道配套更新 root 管理的 `release.py` 和 `deploy_gateway.py`；现有上传网关不会安装或执行仓库上传的脚本。新工作流兼容旧网关的空进度响应和无耗时的最终成功响应；服务器工具升级前只能区分上传与服务器总等待时间。
+
+2026-12-28 的 Deploy `52205116984` 中，回归测试约 14 分 22 秒，依赖安装约 44 秒，前端/后端镜像构建分别约 3 分 8 秒 / 1 分 23 秒。上传与服务器监控合计 76 分 21 秒，服务启动后的轮询最多 35 分钟，由此可推出启动轮询前约有 41 分钟以上等待；其上传与启动具体耗时仍待新计时验证。当前主清单共 581 个文件或 node ID，architecture 分配 119 项，api 67 项，services 395 项；api 另执行 3 个就绪边界文件，services 另执行云 OCR 边界文件。测试分组、镜像复用和增量拉取的实际耗时收益待新工作流验收。
+
+CI 的后端使用 Python 3.12，Deploy 回归使用 Python 3.11，本轮保留发布回归，不直接以 CI 成功替代。若后续复用测试证明，必须核对同一完整 SHA、可信工作流、测试范围及运行环境。缓存机制见 [setup-python 官方说明](https://github.com/actions/setup-python#caching-packages-dependencies)，并行门禁语义见 [GitHub jobs.needs](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idneeds)。
+
+## 启用 registry 增量拉取
+
+1. 经现有受信任运维渠道更新 root 管理的工具：先安装并核验新版 `release.py`，再安装并核验新版 `deploy_gateway.py`。旧网关无法接收 registry 的 request-only 包，会在上传阶段拒绝；升级顺序不能颠倒，回退时也必须先恢复网关再恢复发布程序。
+2. 验证服务器访问 GHCR 的链路和私有包只读拉取权限。K3s 从 `/etc/rancher/k3s/registries.yaml` 加载 registry 配置，凭据由服务器独立维护。K3s 配置变更及所需服务重启按生产维护流程执行。
+3. 在已授权维护操作中，用服务器的 CRI 拉取并检查已知固定 digest，确认 CRI repoDigests、linux/amd64、源码标签、前端 origin、磁盘余量和耗时。当前本地回归使用模拟 CRI，尚未验证生产 GHCR 凭据、链路或真实层缓存命中。
+4. Dispatch Deploy 并显式选择 registry。Runner 只上传 request.json，服务器在停写前预拉两个镜像并执行全部候选检查。拉取失败、镜像不匹配或空间不足时保留原业务；失败原因留在私密 operations.log。新镜像可能写入后的恢复仍遵循前述失败处理。
+5. 若预拉阶段失败，确认服务最终结果、业务健康与 PENDING_RELEASE 状态后可选择 offline 重新发布。offline 继续支持无 registry 凭据的旧服务器路径。
+
+本轮仅在本地实现和验证两种模式，服务器工具与认证配置待运维安装。公开依据见 [K3s 私有仓库配置](https://docs.k3s.io/installation/private-registry) 与 [Buildx manifest 复制](https://github.com/docker/buildx/blob/master/docs/reference/buildx_imagetools_create.md)。
 
 ## 验证与限制
 
+- 2026-12-29 发布链路收口批次通过完整 K3s 回归 393 项、119 个 subtest，无跳过。新增 annotated tag 强制刷新与轻量本地 tag 替换回归、上传子进程忽略 SIGTERM 时的外层超时回收回归，并验证已回收进程不会再次收到进程组信号。Deploy job 现为 180 分钟、上传总时限 60 分钟且外层强杀宽限 15 秒；Actionlint v1.7.12（未启用 ShellCheck）、Ruff lint/format、Python 编译和严格文档链接检查通过。真实生产耗时与服务器配套工具升级仍待发布后观察。
+- 2026-12-29 深度审查修复批次通过完整 K3s 回归 389 项、119 个 subtest，无跳过。新增真实命令等待期间的 SIGTERM/SIGINT、收尾关闭入口、待处理标记恢复、JSON 写入失败重试/持久化、timer 状态快照及正式标签并发组契约验证。Actionlint（未启用 ShellCheck）、Ruff lint/format、30 个 Python 文件编译和严格文档链接检查通过；真实 GHCR/systemd/K3s 联合发布及耗时仍待服务器配套验收。
+- 2026-12-29 清理中断与备份退出确认修复批次通过完整 K3s 回归 370 项、119 个 subtest，无跳过。独立进程真实信号回归覆盖 SIGTERM/SIGINT 与四个触发位置；备份异常回归覆盖停止确认、服务仍激活、排队 Job、停止超时和查询失败；最终记录写入失败记录为 record-release。Actionlint、Ruff、Python 编译和文档链接检查通过，真实 systemd 服务停止及生产链路待服务器配套验收。
+- 2026-12-29 发布失败恢复修复批次通过完整 K3s 回归 354 项、119 个 subtest，无跳过。新增定时器与结果写入同时失败仍保留标记、首次失败阶段保留与白名单过滤、顶层写入失败受控退出、SSH start 强制超时回归。Actionlint、Ruff lint/format、Python 编译与文档检查通过，服务器配套安装及真实耗时待验收。
+- 2026-12-28 停写边界与上传守护修复批次通过完整 K3s 回归 340 项、119 个 subtest，无跳过。新增维护等待后磁盘下降、定时器恢复成功/失败耗时、计时写入失败仍恢复定时器、上传停滞/确认超时/取消清理回归。使用真实 pv 1.8.5、tar 与本地 SSH 替身完成单文件和三文件传输及确认超时冒烟验证，生产 SSH 链路和实际提速待上线验收。
+- 2026-12-28 超时/磁盘/日志修复批次通过完整 K3s 回归 327 项、119 个 subtest，无跳过。新增真实 Unix 通知 socket（文件路径及 abstract 地址）和保持输入打开的日志管道测试，覆盖停写前通知、通知失败恢复、三处磁盘不足及运行中状态。systemd 管理器上的两阶段超时与生产 GHCR 拉取仍待服务器配套升级后验收。
+- 2026-12-28 本地提速批次通过完整 K3s 回归 314 项、119 个 subtest，包含 age 加密往返和严格 Kubernetes schema 校验；Actionlint v1.7.12、Ruff lint/format、compileall 与文档链接检查通过。后端三个主清单分组实际 collect-only 分别收集 1024、1009、7734 个用例，就绪边界 70 个、云 OCR 30 个，合计 9867 个。已验证清单覆盖和边界参数，尚未在 GitHub Runner 执行该批分组，生产提速幅度待发布验收。
 - 此流程只发布业务镜像。Schema、配置、K3s 升级和数据恢复需独立维护流程。
 - 导包和备份占用磁盘，空间不足在停机前拒绝。镜像、操作包、历史 systemd 单元不在本轮自动删除，需按回退策略定期清理。
 - CI 使用校验 SHA-256 的 actionlint 验证全部工作流，运行打包、受限 SSH 网关、systemd 状态、候选版本和故障恢复测试。CI、Deploy 和 Publish 的外部 Action 均固定到完整 Git commit SHA。
+- 2026-12-28 已通过 GitHub Actions Deploy `52205116984` 发布 tag `v5.6.1`、revision `e2a7a571f`。工作流记录 `K3s release succeeded`；公网 health、用户 `/welcome`、Admin `/login`/`/welcome` 和管理端用户汇总接口均通过发布后检查。单节点 Recreate 期间观察到短暂入口不可达并自动恢复；Deploy 步骤耗时约 76 分钟，工作流日志未提供内部阶段耗时。
 - 2026-12-28 已通过 GitHub Actions Deploy `52167904340` 完成首次远程完整构建、受限 SSH 上传和单节点 K3s 生产发布，目标为 tag `v5.6.0`、revision `9ffaa3a63`。发布 run 全阶段成功，生产 8 个 Deployment 就绪，公网健康与官网 3D 浏览器验收通过。
 
 2026-12-27 本地验证：设置 K3S_SCHEMA_DIR 后，完整 K3s 工具测试 244 项、119 个 subtest 通过；Deploy、Publish、CI 三个工作流通过 actionlint v1.7.12；Ruff lint/format 与 diff 空白检查通过。2026-12-28 发布前修正 Deploy 门禁，目标 revision 现复用 CI 的后端静态架构、就绪边界与云 OCR 画像回归套件，K3s 工具继续独立验证；工作流测试 53 项、readiness 69 项与 cloud OCR 30 项本地通过，完整 Deploy run `52167904340` 全绿。

@@ -16,6 +16,20 @@ ROOT = Path("/opt/22408-ai/deploy/k3s")
 FILES = {"request.json", "backend.oci.tar", "frontend.oci.tar"}
 MAX_ARCHIVE = 2 * 1024**3
 RESERVE = 4 * 1024**3
+PUBLIC_STAGES = {
+    "preflight",
+    "import-and-verify-images",
+    "server-dry-run-and-schema-check",
+    "pause-maintenance-timers",
+    "stop-edge-and-writers",
+    "backup-with-writers-stopped",
+    "apply-candidate-deployments",
+    "start-candidate-writers",
+    "restore-public-edge",
+    "restore-maintenance-timers",
+    "record-release",
+    "complete",
+}
 
 
 def private_root(path):
@@ -59,7 +73,14 @@ def upload(directory, stream):
                     target.flush()
                     os.fsync(target.fileno())
                 received.add(member.name)
-        if received != FILES:
+        request = json.loads((directory / "request.json").read_text())
+        if not isinstance(request, dict):
+            raise ValueError("invalid release request")
+        transport = request.get("transport", "offline")
+        if transport not in ("offline", "registry"):
+            raise ValueError("unknown image transport")
+        expected = {"request.json"} if transport == "registry" else FILES
+        if received != expected:
             raise ValueError("incomplete package")
         (directory / "UPLOADED").touch(mode=0o600, exist_ok=False)
     except BaseException:
@@ -76,8 +97,10 @@ def start(directory, release_id):
             "systemd-run",
             "--no-block",
             "--unit=memograd-release-" + release_id,
-            "--property=Type=oneshot",
+            "--property=Type=notify",
+            "--property=NotifyAccess=main",
             "--property=TimeoutStartSec=1800",
+            "--property=RuntimeMaxSec=1800",
             "--property=TimeoutStopSec=180",
             "--property=RemainAfterExit=yes",
             "--property=MemoryMax=512M",
@@ -115,9 +138,56 @@ def unit_state(release_id):
     return state
 
 
+def public_result(directory, release_id):
+    data = json.loads((directory / "result.json").read_text())
+    if (
+        not isinstance(data, dict)
+        or data["release_id"] != release_id
+        or data["status"] not in {"running", "succeeded", "failed"}
+        or data["stage"] not in PUBLIC_STAGES
+        or type(data["new_writers_started"]) is not bool
+        or type(data["recovered"]) is not bool
+    ):
+        raise ValueError("invalid public release result")
+    result = {
+        key: data[key]
+        for key in (
+            "status",
+            "stage",
+            "release_id",
+            "new_writers_started",
+            "recovered",
+        )
+    }
+    if "failed_stage" in data:
+        failed_stage = data["failed_stage"]
+        if not isinstance(failed_stage, str) or failed_stage not in PUBLIC_STAGES:
+            raise ValueError("invalid public failure stage")
+        result["failed_stage"] = failed_stage
+    if "elapsed_seconds" in data:
+        elapsed = data["elapsed_seconds"]
+        durations = data["stage_durations"]
+        if (
+            type(elapsed) is not int
+            or not 0 <= elapsed <= 86400
+            or not isinstance(durations, dict)
+            or any(
+                stage not in PUBLIC_STAGES
+                or type(seconds) is not int
+                or not 0 <= seconds <= 86400
+                for stage, seconds in durations.items()
+            )
+        ):
+            raise ValueError("invalid public release timings")
+        result.update(elapsed_seconds=elapsed, stage_durations=durations)
+    return result
+
+
 def status(directory, release_id):
     state = unit_state(release_id)
     if state.get("ActiveState") == "failed":
+        if (directory / "result.json").is_file():
+            print(json.dumps(public_result(directory, release_id)))
         return 20
     if (
         state.get("LoadState") != "loaded"
@@ -128,6 +198,8 @@ def status(directory, release_id):
         ("active", "exited"),
         ("inactive", "dead"),
     ):
+        if (directory / "result.json").is_file():
+            print(json.dumps(public_result(directory, release_id)))
         return 0
     if (
         state.get("Result"),
@@ -135,23 +207,10 @@ def status(directory, release_id):
         state.get("ExecMainStatus"),
     ) != ("success", "1", "0"):
         return 20
-    data = json.loads((directory / "result.json").read_text())
-    if data.get("status") != "succeeded" or data.get("release_id") != release_id:
+    data = public_result(directory, release_id)
+    if data["status"] != "succeeded":
         return 20
-    print(
-        json.dumps(
-            {
-                key: data[key]
-                for key in (
-                    "status",
-                    "stage",
-                    "release_id",
-                    "new_writers_started",
-                    "recovered",
-                )
-            }
-        )
-    )
+    print(json.dumps(data))
     return 10
 
 
@@ -182,6 +241,7 @@ def main():
     except (
         OSError,
         ValueError,
+        TypeError,
         KeyError,
         tarfile.TarError,
         subprocess.SubprocessError,

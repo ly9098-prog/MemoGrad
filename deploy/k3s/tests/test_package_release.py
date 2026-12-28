@@ -80,6 +80,26 @@ def test_oci_copy_preserves_all_manifests_and_private_request(
     assert all(stat.S_IMODE(path.stat().st_mode) == 0o600 for path in output.iterdir())
 
 
+def test_registry_transport_sends_only_pinned_request_without_registry_auth(
+    tmp_path, copier
+):
+    output = tmp_path / "registry"
+    path = package.package_release(
+        BACKEND, FRONTEND, REVISION, "123-2", output, "registry"
+    )
+    assert copier == []
+    assert {item.name for item in output.iterdir()} == {"request.json"}
+    request = json.loads(path.read_text())
+    assert request == {
+        "release_id": "123-2",
+        "revision": REVISION,
+        "images": {"backend": BACKEND, "frontend": FRONTEND},
+        "archives": {},
+        "transport": "registry",
+    }
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
 @pytest.mark.parametrize(
     "field,value",
     [

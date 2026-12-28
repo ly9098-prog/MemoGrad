@@ -29,10 +29,15 @@ on:
         required: true
         type: string
       source_revision:
-        description: "Expected tag commit, already tested by the caller"
+        description: "Expected tag commit; the caller gates production on its tests"
         required: true
         type: string
       publish_latest:
+        required: false
+        default: false
+        type: boolean
+      candidate_only:
+        description: "Push a run-scoped candidate and leave release tags to the caller's test gate"
         required: false
         default: false
         type: boolean
@@ -115,7 +120,7 @@ jobs:
           EXPECTED_REVISION: ${{ inputs.source_revision }}
         run: |
           set -euo pipefail
-          git fetch --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"
+          git fetch --no-tags --force origin "refs/tags/$TAG:refs/tags/$TAG"
           revision="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
           [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
           if [[ -n "$EXPECTED_REVISION" ]]; then
@@ -165,6 +170,9 @@ jobs:
     name: Publish ${{ matrix.package }}
     needs: prepare
     runs-on: ubuntu-latest
+    concurrency:
+      group: ${{ inputs.candidate_only && format('candidate-images-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.package) || format('release-images-{0}', matrix.package) }}
+      cancel-in-progress: false
     timeout-minutes: 90
     permissions:
       contents: read
@@ -201,10 +209,21 @@ jobs:
         id: source
         env:
           EXPECTED_REVISION: ${{ needs.prepare.outputs.revision }}
+          OWNER: ${{ github.repository_owner }}
+          PACKAGE: ${{ matrix.package }}
         run: |
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "$EXPECTED_REVISION" ]]
           printf 'short_revision=%.8s\n' "$EXPECTED_REVISION" >> "$GITHUB_OUTPUT"
+          printf 'candidate_ref=ghcr.io/%s/%s:candidate-%s-%s\n' \
+            "${OWNER,,}" "$PACKAGE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Check out image release tooling
+        if: inputs.candidate_only
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          path: release-tools
+          persist-credentials: false
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
       - name: Log in to GitHub Container Registry
@@ -235,15 +254,23 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ needs.prepare.outputs.revision }}
             org.opencontainers.image.version=${{ needs.prepare.outputs.tag }}
+      - name: Reuse matching release digest
+        id: reuse
+        if: inputs.candidate_only
+        env:
+          IMAGE_METADATA: ${{ steps.metadata.outputs.json }}
+        run: |
+          python3 release-tools/deploy/k3s/release_images.py reuse
       - name: Build and push image
         id: build
+        if: steps.reuse.outputs.digest == ''
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           platforms: linux/amd64
           push: true
-          tags: ${{ steps.metadata.outputs.tags }}
+          tags: ${{ inputs.candidate_only && steps.source.outputs.candidate_ref || steps.metadata.outputs.tags }}
           labels: ${{ steps.metadata.outputs.labels }}
           build-args: ${{ matrix.build_args }}
           cache-from: type=gha,scope=${{ matrix.package }}
@@ -252,7 +279,7 @@ jobs:
           sbom: true
       - name: Write immutable image metadata
         env:
-          DIGEST: ${{ steps.build.outputs.digest }}
+          DIGEST: ${{ steps.reuse.outputs.digest || steps.build.outputs.digest }}
           OWNER: ${{ github.repository_owner }}
           PACKAGE: ${{ matrix.package }}
           ROLE: ${{ matrix.role }}

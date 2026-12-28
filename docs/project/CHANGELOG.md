@@ -4,6 +4,13 @@
 
 ---
 
+## 2026-12-28：v5.6.1 生产更新与 Admin 权限边界修复
+
+- **正式发布**：发布 tag `v5.6.1`，revision `e2a7a571f`；Deploy run `52205116984` 全阶段成功，生产更新完成。发布包含 `v5.6.0` 之后的 CodeQL / Secret Scanning 整改、用户汇总查询、Admin 登录与权限边界修复以及前端死代码清理；详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。
+- **质量门禁**：目标 revision 的 CI、Reliability Gate 与 CodeQL 均成功；本次发布无 Alembic 迁移，工作流继续执行后端回归、双镜像构建、不可变 digest 校验、受限上传与服务器侧健康检查。
+- **发布验收**：API 健康检查、用户 `/welcome`、Admin `/login` 与 `/welcome` 均正常；Admin 域 `/api/admin/v1/app-users/summary` 已加载并正确要求登录，生产 Admin `/app-users` 静态 chunk 包含对应汇总查询参数。
+- **运行观察**：单节点发布期间捕获到短暂入口不可达，并在约一分钟后恢复；Deploy 步骤耗时约 76 分钟，原因未从工作流日志中定位，已在部署记录中保留观察。
+
 ## 2026-12-28：v5.6.0、通知中心、官网与单节点 K3s 发布
 
 - **正式发布**：发布 `v5.6.0`，tag 指向 `9ffaa3a63`；Deploy run `52167904340` 完成镜像构建、OCI 打包、受限 SSH 上传与服务器侧发布。生产 8 个 Deployment 就绪，迁移 version 为 `v38_notification_channels`，未在本次发布中执行 Schema 升级。完整发布、镜像 digest 与回退证据见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。

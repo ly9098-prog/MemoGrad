@@ -54,6 +54,7 @@ def package_release(
     revision: str,
     release_id: str,
     output: Path,
+    transport: str = "offline",
 ) -> Path:
     """Create a new private directory; an existing package is never overwritten."""
     images = {"backend": backend_image, "frontend": frontend_image}
@@ -63,6 +64,8 @@ def package_release(
         raise PackageError("Revision must be a full Git commit SHA")
     if not RELEASE_ID_RE.fullmatch(release_id):
         raise PackageError("Release ID must use RUNID-ATTEMPT")
+    if transport not in ("offline", "registry"):
+        raise PackageError("Unknown image transport")
     try:
         output.mkdir(mode=0o700)
         output.chmod(0o700)
@@ -71,7 +74,7 @@ def package_release(
             "Output must be a new directory with an existing parent"
         ) from None
     archives = {}
-    for role, image in images.items():
+    for role, image in images.items() if transport == "offline" else ():
         filename = f"{role}.oci.tar"
         archives[role] = {
             "file": filename,
@@ -83,6 +86,8 @@ def package_release(
         "images": images,
         "archives": archives,
     }
+    if transport == "registry":
+        request["transport"] = transport
     destination = output / "request.json"
     try:
         fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -101,6 +106,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--revision", required=True)
     parser.add_argument("--release-id", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--transport", choices=("offline", "registry"), default="offline"
+    )
     args = parser.parse_args(argv)
     try:
         package_release(
@@ -109,6 +117,7 @@ def main(argv: list[str] | None = None) -> int:
             args.revision,
             args.release_id,
             args.output,
+            args.transport,
         )
     except PackageError as error:
         print(str(error), file=sys.stderr)

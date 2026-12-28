@@ -4,7 +4,10 @@ import copy
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
+import signal
+import socket
 import subprocess
 import sys
 import tarfile
@@ -13,6 +16,79 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import release  # noqa: E402
+
+
+@pytest.mark.parametrize("operation", ["fsync", "replace"])
+def test_atomic_json_failure_preserves_record_and_does_not_block_retry(
+    tmp_path, monkeypatch, operation
+):
+    record = tmp_path / "CURRENT_IMAGE_RELEASE"
+    release.private_json(record, {"revision": "previous"})
+    original = getattr(release.os, operation)
+    failures = []
+
+    def fail_once(*args, **kwargs):
+        if not failures:
+            failures.append(True)
+            raise OSError("temporary storage failure")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(release.os, operation, fail_once)
+    with pytest.raises(OSError):
+        release.private_json(record, {"revision": "candidate"})
+    assert json.loads(record.read_text()) == {"revision": "previous"}
+    release.private_json(record, {"revision": "candidate"})
+    assert json.loads(record.read_text()) == {"revision": "candidate"}
+    assert list(tmp_path.iterdir()) == [record]
+    assert record.stat().st_mode & 0o777 == 0o600
+
+
+def test_exclusive_json_failure_does_not_publish_a_partial_marker(
+    tmp_path, monkeypatch
+):
+    record = tmp_path / "PENDING_RELEASE"
+    original = release.json.dump
+
+    def fail_write(value, output, **kwargs):
+        output.write("{")
+        raise OSError("temporary write failure")
+
+    monkeypatch.setattr(release.json, "dump", fail_write)
+    with pytest.raises(OSError):
+        release.private_json(record, {"directory": "candidate"}, exclusive=True)
+    assert not record.exists()
+    monkeypatch.setattr(release.json, "dump", original)
+    release.private_json(record, {"directory": "candidate"}, exclusive=True)
+    with pytest.raises(FileExistsError):
+        release.private_json(record, {"directory": "another"}, exclusive=True)
+    assert json.loads(record.read_text()) == {"directory": "candidate"}
+    assert list(tmp_path.iterdir()) == [record]
+
+
+@pytest.mark.parametrize("exclusive", [False, True])
+def test_atomic_json_syncs_file_and_parent_directory(tmp_path, monkeypatch, exclusive):
+    import stat
+
+    synced = []
+    original = release.os.fsync
+
+    def sync(descriptor):
+        synced.append(stat.S_ISDIR(os.fstat(descriptor).st_mode))
+        original(descriptor)
+
+    monkeypatch.setattr(release.os, "fsync", sync)
+    release.private_json(tmp_path / "state.json", {}, exclusive=exclusive)
+    assert synced == [False, True]
+
+
+def test_atomic_json_ignores_legacy_temporary_file_without_overwriting_it(tmp_path):
+    record = tmp_path / "CURRENT_IMAGE_RELEASE"
+    stale = tmp_path / "CURRENT_IMAGE_RELEASE.tmp"
+    stale.write_text("previous interrupted write")
+    release.private_json(record, {"revision": "candidate"})
+    assert json.loads(record.read_text()) == {"revision": "candidate"}
+    assert stale.read_text() == "previous interrupted write"
+
 
 BACKEND = "ghcr.io/test/backend@sha256:" + "a" * 64
 FRONTEND = "ghcr.io/test/frontend@sha256:" + "b" * 64
@@ -114,6 +190,112 @@ def test_request_requires_private_verified_immutable_inputs(request_file):
     data = release.validate_request(request_file)
     assert data["images"]["backend"] == BACKEND
     assert len(list(request_file.parent.iterdir())) == 3
+
+
+@pytest.mark.parametrize(
+    "transport,archives,valid",
+    [
+        ("registry", {}, True),
+        ("offline", {}, False),
+        ("unknown", {}, False),
+        ("registry", {"backend": {}}, False),
+    ],
+)
+def test_registry_request_preserves_immutable_images_without_archives(
+    request_file, transport, archives, valid
+):
+    change_request(
+        request_file, lambda data: data.update(transport=transport, archives=archives)
+    )
+    if valid:
+        assert release.validate_request(request_file)["transport"] == "registry"
+        change_request(
+            request_file,
+            lambda data: data["images"].update(backend="ghcr.io/test/backend:latest"),
+        )
+    with pytest.raises(ValueError):
+        release.validate_request(request_file)
+
+
+@pytest.mark.parametrize(
+    "mismatch",
+    [None, "revision", "origins", "pull", "disk-before", "disk-between", "disk-after"],
+)
+def test_registry_pull_checks_candidate_labels_before_any_downtime(
+    request_file, monkeypatch, mismatch
+):
+    import base64
+
+    candidate = release.Release(request_file, json.loads(request_file.read_text()))
+    candidate.request.update(transport="registry", archives={})
+    origins = {
+        "USER_WEB_BASE_URL": "https://web.test",
+        "ADMIN_WEB_BASE_URL": "https://admin.test",
+    }
+    calls = []
+    gibibyte = 1024**3
+    free = iter(
+        {
+            "disk-before": [12 * gibibyte - 1],
+            "disk-between": [12 * gibibyte, 8 * gibibyte - 1],
+            "disk-after": [12 * gibibyte, 8 * gibibyte, 4 * gibibyte - 1],
+        }.get(mismatch, [12 * gibibyte, 8 * gibibyte, 4 * gibibyte])
+    )
+    monkeypatch.setattr(
+        release.shutil,
+        "disk_usage",
+        lambda path: type("Usage", (), {"free": next(free)})(),
+    )
+    monkeypatch.setattr(
+        candidate,
+        "kubectl",
+        lambda *args: json.dumps(
+            {
+                "data": {
+                    key: base64.b64encode(value.encode()).decode()
+                    for key, value in origins.items()
+                },
+            }
+        ),
+    )
+
+    def run(command, **kwargs):
+        calls.append(command)
+        if mismatch == "pull":
+            raise RuntimeError("registry unavailable")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(candidate, "run", run)
+    monkeypatch.setattr(
+        candidate,
+        "image_config",
+        lambda image: {
+            "config": {
+                "Labels": {
+                    "org.opencontainers.image.revision": "d" * 40
+                    if mismatch == "revision"
+                    else REVISION,
+                    "io.memograd.user-web-origin": "https://other.test"
+                    if mismatch == "origins"
+                    else origins["USER_WEB_BASE_URL"],
+                    "io.memograd.admin-web-origin": origins["ADMIN_WEB_BASE_URL"],
+                }
+            }
+        },
+    )
+    if mismatch:
+        with pytest.raises((ValueError, RuntimeError)):
+            candidate.import_images()
+        if mismatch.startswith("disk-"):
+            expected_pulls = {"disk-before": 0, "disk-between": 1, "disk-after": 2}
+            assert len(calls) == expected_pulls[mismatch]
+    else:
+        candidate.import_images()
+        assert calls == [
+            ["k3s", "crictl", "pull", "--pull-timeout", "9m", image]
+            for image in (BACKEND, FRONTEND)
+        ]
+    assert not candidate.quiesced and not candidate.new_writers_started
 
 
 @pytest.mark.parametrize(
@@ -250,11 +432,203 @@ class SimulatedRelease(release.Release):
 
     def run(self, args, **kwargs):
         self.action("command:" + " ".join(args))
+        if args[:2] == ["systemctl", "show"]:
+            return subprocess.CompletedProcess(
+                args, 0, "ActiveState=inactive\nJob=0\n", ""
+            )
         return subprocess.CompletedProcess(args, 0, "", "")
 
 
 def simulated(path, failure=None):
     return SimulatedRelease(path, json.loads(path.read_text()), failure)
+
+
+@pytest.mark.parametrize("signum", [signal.SIGTERM, signal.SIGINT])
+@pytest.mark.parametrize(
+    "stage", ["import-and-verify-images", "backup-with-writers-stopped"]
+)
+def test_signal_while_waiting_for_real_command_prevents_candidate_start(
+    request_file, signum, stage
+):
+    script = r"""
+import json, os, signal, sys
+from pathlib import Path
+from unittest.mock import patch
+sys.path[:0] = sys.argv[1:3]
+import release, test_release
+path = Path(sys.argv[3])
+signum, stage = int(sys.argv[4]), sys.argv[5]
+release.GENERATED = path.parent.parent
+release.LOCK = release.GENERATED / "release.lock"
+candidate = test_release.simulated(path)
+candidate.write_diagnostics = False
+original_run = candidate.run
+run_command = release.Release.run
+sent = False
+def blocking_command():
+    global sent
+    sent = True
+    run_command(candidate, [sys.executable, "-B", "-c",
+        f"import os,signal,time; time.sleep(0.1); os.kill(os.getppid(), {signum}); time.sleep(0.1)"], timeout=3)
+def command(args, **kwargs):
+    if args == ["systemctl", "start", "memograd-backup.service"]:
+        blocking_command()
+    return original_run(args, **kwargs)
+if stage == "import-and-verify-images":
+    candidate.import_images = blocking_command
+else:
+    candidate.run = command
+with patch.object(release, "validate_request", return_value=candidate.request), \
+     patch.object(release, "Release", return_value=candidate), \
+     patch.object(release.os, "geteuid", return_value=0), \
+     patch.dict(os.environ, {"NOTIFY_SOCKET": ""}), \
+     patch.object(sys, "argv", ["release.py", "--execute", "--request", str(path)]):
+    assert release.main() == 1
+assert sent
+assert candidate.interrupted
+assert not candidate.new_writers_started
+assert not (release.GENERATED / "CURRENT_IMAGE_RELEASE").exists()
+assert (release.GENERATED / "PENDING_RELEASE").exists()
+assert candidate.quiesced == (stage == "backup-with-writers-stopped")
+assert candidate.recovered == candidate.quiesced
+result = json.loads((path.parent / "result.json").read_text())
+assert result["status"] == "failed"
+assert result["failed_stage"] == stage
+"""
+    checked = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            script,
+            str(Path(release.__file__).parent),
+            str(Path(__file__).parent),
+            str(request_file),
+            str(signum),
+            stage,
+        ],
+        text=True,
+        capture_output=True,
+        timeout=10,
+    )
+    assert checked.returncode == 0, checked.stderr
+
+
+@pytest.mark.parametrize("query_error", [True, False])
+def test_timer_snapshot_is_durable_before_any_timer_is_stopped(
+    request_file, monkeypatch, query_error
+):
+    candidate = simulated(request_file)
+    candidate.pause_timers = release.Release.pause_timers.__get__(candidate)
+    stopped = []
+    queried = []
+
+    def command(args, **kwargs):
+        if args[1] == "show":
+            queried.append(args[-1])
+            if query_error and args[-1] == release.TIMERS[-1]:
+                raise RuntimeError("systemd query failed")
+            active = "active" if args[-1] == release.TIMERS[0] else "inactive"
+            return subprocess.CompletedProcess(
+                args, 0, f"LoadState=loaded\nActiveState={active}\nJob=0\n", ""
+            )
+        if args[1] == "stop":
+            snapshot = json.loads(
+                (candidate.directory / "timer-state.json").read_text()
+            )
+            assert snapshot["paused_timers"] == [release.TIMERS[0]]
+            assert set(release.TIMERS) <= set(queried)
+            stopped.append(args[-1])
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(candidate, "run", command)
+    if query_error:
+        with pytest.raises(RuntimeError, match="query failed"):
+            candidate.pause_timers()
+        assert stopped == []
+    else:
+        candidate.pause_timers()
+        assert stopped == [release.TIMERS[0]]
+        assert candidate.paused_timers == stopped
+
+
+@pytest.mark.parametrize("abstract", [False, True])
+def test_maintenance_budget_starts_after_preparation_before_stopping_writers(
+    request_file, monkeypatch, tmp_path, abstract
+):
+    candidate = simulated(request_file)
+    notification = str(tmp_path / "notify.sock")
+    monkeypatch.setenv(
+        "NOTIFY_SOCKET", "@" + notification if abstract else notification
+    )
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as receiver:
+        receiver.bind("\0" + notification if abstract else notification)
+        receiver.settimeout(1)
+        original_scale = candidate.scale
+
+        def scale(roles, replicas):
+            if roles == ("nginx",) and replicas == 0:
+                assert receiver.recv(128) == b"READY=1"
+                assert candidate.calls[-1] == (
+                    "pause-maintenance-timers",
+                    "pause-timers",
+                )
+            original_scale(roles, replicas)
+
+        monkeypatch.setattr(candidate, "scale", scale)
+        candidate.deploy()
+
+
+def test_notification_failure_restores_timers_without_stopping_writers(
+    request_file, monkeypatch, tmp_path
+):
+    candidate = simulated(request_file)
+    monkeypatch.setenv("NOTIFY_SOCKET", str(tmp_path / "missing.sock"))
+    with pytest.raises(OSError):
+        candidate.deploy()
+    assert not any(action.startswith("scale:") for _, action in candidate.calls)
+    assert (
+        candidate.calls[-1][1]
+        == "command:systemctl is-active --quiet memograd-backup.timer"
+    )
+    assert not (release.GENERATED / "PENDING_RELEASE").exists()
+
+
+def test_release_remains_compatible_without_systemd_notification_socket(
+    request_file, monkeypatch
+):
+    monkeypatch.delenv("NOTIFY_SOCKET", raising=False)
+    candidate = simulated(request_file)
+    candidate.deploy()
+    assert (
+        json.loads((request_file.parent / "result.json").read_text())["status"]
+        == "succeeded"
+    )
+
+
+def test_stage_timings_include_elapsed_work_without_private_command_output(
+    request_file, monkeypatch
+):
+    clock = [100.0]
+    monkeypatch.setattr(release.time, "monotonic", lambda: clock[0])
+    candidate = simulated(request_file)
+    clock[0] = 102.0
+    candidate.progress("import-and-verify-images")
+    clock[0] = 112.0
+    candidate.progress("server-dry-run-and-schema-check")
+    clock[0] = 115.0
+    candidate.result("failed")
+    data = json.loads((request_file.parent / "result.json").read_text())
+    assert data["elapsed_seconds"] == 15
+    assert data["stage_durations"] == {
+        "preflight": 2,
+        "import-and-verify-images": 10,
+        "server-dry-run-and-schema-check": 3,
+    }
+    clock[0] = 117.0
+    candidate.result("failed")
+    data = json.loads((request_file.parent / "result.json").read_text())
+    assert data["stage_durations"]["server-dry-run-and-schema-check"] == 5
 
 
 def test_success_orders_import_schema_stop_backup_and_edge(request_file):
@@ -281,12 +655,74 @@ def test_success_orders_import_schema_stop_backup_and_edge(request_file):
         "restore-public-edge", "scale:nginx:1"
     )
     assert calls[-1] == (
-        "restore-public-edge",
+        "restore-maintenance-timers",
         "command:systemctl is-active --quiet memograd-backup.timer",
     )
     current = json.loads((release.GENERATED / "CURRENT_IMAGE_RELEASE").read_text())
     assert current["revision"] == REVISION
     assert not (release.GENERATED / "CURRENT_RELEASE").exists()
+
+
+@pytest.mark.parametrize("transport", ["offline", "registry"])
+def test_disk_loss_during_maintenance_wait_aborts_before_stopping_writers(
+    request_file, monkeypatch, transport
+):
+    candidate = simulated(request_file)
+    candidate.request["transport"] = transport
+    free = [12 * 1024**3]
+    original = candidate.pause_timers
+
+    def pause():
+        original()
+        free[0] = release.DISK_RESERVE - 1
+
+    monkeypatch.setattr(candidate, "pause_timers", pause)
+    monkeypatch.setattr(
+        release.shutil,
+        "disk_usage",
+        lambda path: type("Usage", (), {"free": free[0]})(),
+    )
+    with pytest.raises(ValueError, match="disk reserve"):
+        candidate.deploy()
+    assert not candidate.quiesced
+    assert not any(action.startswith("scale:") for _, action in candidate.calls)
+    assert (
+        candidate.calls[-1][1]
+        == "command:systemctl is-active --quiet memograd-backup.timer"
+    )
+    assert not (release.GENERATED / "PENDING_RELEASE").exists()
+    assert (
+        json.loads((request_file.parent / "result.json").read_text())["status"]
+        == "failed"
+    )
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_timer_restoration_has_its_own_duration_and_preserves_failure(
+    request_file, monkeypatch, fail
+):
+    clock = [100.0]
+    monkeypatch.setattr(release.time, "monotonic", lambda: clock[0])
+    candidate = simulated(request_file)
+    original = candidate.run
+
+    def command(args, **kwargs):
+        if args == ["systemctl", "start", "memograd-backup.timer"]:
+            clock[0] += 42
+            if fail:
+                raise RuntimeError("timer failed")
+        return original(args, **kwargs)
+
+    monkeypatch.setattr(candidate, "run", command)
+    if fail:
+        with pytest.raises(RuntimeError, match="timer"):
+            candidate.deploy()
+    else:
+        candidate.deploy()
+    data = json.loads((request_file.parent / "result.json").read_text())
+    assert data["status"] == ("failed" if fail else "succeeded")
+    assert data["stage_durations"]["restore-maintenance-timers"] == 42
+    assert data["stage_durations"]["restore-public-edge"] == 0
 
 
 @pytest.mark.parametrize(
@@ -308,6 +744,35 @@ def test_preflight_failure_keeps_public_service_untouched(request_file, failure)
     result = (request_file.parent / "result.json").read_text()
     assert "synthetic-private-diagnostic" not in result
     assert json.loads(result)["status"] == "failed"
+    assert json.loads(result)["failed_stage"] == failure[0]
+    candidate.result("failed")
+    assert (
+        json.loads((request_file.parent / "result.json").read_text())["failed_stage"]
+        == failure[0]
+    )
+
+
+def test_timing_write_failure_still_restores_maintenance_timers(
+    request_file, monkeypatch
+):
+    candidate = simulated(request_file)
+    original = candidate.result
+
+    def record(status):
+        if candidate.stage == "restore-maintenance-timers" and status == "running":
+            raise OSError("timing output unavailable")
+        original(status)
+
+    monkeypatch.setattr(candidate, "result", record)
+    candidate.deploy()
+    assert (
+        candidate.calls[-1][1]
+        == "command:systemctl is-active --quiet memograd-backup.timer"
+    )
+    assert (
+        json.loads((request_file.parent / "result.json").read_text())["status"]
+        == "succeeded"
+    )
 
 
 @pytest.mark.parametrize(
@@ -332,8 +797,8 @@ def test_failure_before_new_writes_restores_previous_live_deployments(
     assert not candidate.new_writers_started
     assert not (release.GENERATED / "PENDING_RELEASE").exists()
     # Recovery restores app readiness before the old edge is reopened.
-    ready = candidate.calls.index((candidate.stage, "ready:" + ",".join(release.ROLES)))
-    edge = candidate.calls.index((candidate.stage, "scale:nginx:1"))
+    ready = candidate.calls.index((failure[0], "ready:" + ",".join(release.ROLES)))
+    edge = candidate.calls.index((failure[0], "scale:nginx:1"))
     assert ready < edge
     assert json.loads((request_file.parent / "result.json").read_text())["recovered"]
 
@@ -356,7 +821,11 @@ def test_failure_after_new_writes_closes_edge_and_preserves_pending(
     assert candidate.new_writers_started and not candidate.recovered
     assert result["new_writers_started"] and result["status"] == "failed"
     assert (release.GENERATED / "PENDING_RELEASE").is_file()
-    assert candidate.calls[-4][1] == "scale:nginx:0"
+    edge_actions = [
+        action for _, action in candidate.calls if action.startswith("scale:nginx:")
+    ]
+    assert edge_actions[-1] == "scale:nginx:0"
+    assert (failure[0], "fully-stopped:nginx") in candidate.calls
     assert not (release.GENERATED / "CURRENT_IMAGE_RELEASE").exists()
 
 
@@ -385,8 +854,24 @@ def test_existing_pending_release_blocks_before_image_import(request_file, monke
         candidate.preflight()
 
 
-def test_preflight_does_not_request_secret_or_modify_k3s(request_file, monkeypatch):
+@pytest.mark.parametrize("transport", ["offline", "registry"])
+@pytest.mark.parametrize("enough_space", [True, False])
+def test_preflight_does_not_request_secret_or_modify_k3s(
+    request_file, monkeypatch, transport, enough_space
+):
     candidate = release.Release(request_file, json.loads(request_file.read_text()))
+    if transport == "registry":
+        candidate.request.update(transport="registry", archives={})
+    archive_bytes = sum(
+        (request_file.parent / item["file"]).stat().st_size
+        for item in candidate.request["archives"].values()
+    )
+    budget = (
+        2 * release.REGISTRY_IMAGE_BUDGET
+        if transport == "registry"
+        else 2 * archive_bytes
+    )
+    free = budget + release.DISK_RESERVE - (0 if enough_space else 1)
     for marker in ("ACTIVE", "CURRENT_RELEASE"):
         path = release.GENERATED / marker
         path.write_text("private server path\n")
@@ -402,9 +887,13 @@ def test_preflight_does_not_request_secret_or_modify_k3s(request_file, monkeypat
     monkeypatch.setattr(
         release.shutil,
         "disk_usage",
-        lambda p: type("Usage", (), {"free": 100 * 1024**3})(),
+        lambda path: type("Usage", (), {"free": free})(),
     )
-    candidate.preflight()
+    if enough_space:
+        candidate.preflight()
+    else:
+        with pytest.raises(ValueError, match="disk reserve"):
+            candidate.preflight()
     assert calls == [("get", "deployments", "-o", "json")]
     assert not (release.GENERATED / "PENDING_RELEASE").exists()
 
@@ -514,6 +1003,10 @@ def test_activating_oneshot_is_waited_before_new_backup(request_file, monkeypatc
         if args[1] == "is-active":
             return subprocess.CompletedProcess(args, 0, "", "")
         if args[1] == "show":
+            if args[-1] in release.TIMERS:
+                return subprocess.CompletedProcess(
+                    args, 0, "LoadState=loaded\nActiveState=active\nJob=0\n", ""
+                )
             return subprocess.CompletedProcess(
                 args, 0, "ActiveState=" + next(states) + "\nJob=0\n", ""
             )
@@ -524,7 +1017,7 @@ def test_activating_oneshot_is_waited_before_new_backup(request_file, monkeypatc
     candidate.pause_timers()
     assert sleeps == [2, 2]
     assert candidate.paused_timers == list(release.TIMERS)
-    assert len([c for c in calls if c[1] == "show"]) == 5
+    assert len([c for c in calls if c[1] == "show"]) == 8
 
 
 def test_cleanup_timeout_still_restores_timers(request_file, monkeypatch):
@@ -548,10 +1041,212 @@ def test_cleanup_timeout_still_restores_timers(request_file, monkeypatch):
     )
 
 
+@pytest.mark.parametrize(
+    "trigger", ["probe-cleanup", "timer-report", "timer-command", "backup-start"]
+)
+@pytest.mark.parametrize("signum", [signal.SIGTERM, signal.SIGINT])
+def test_real_signal_during_cleanup_cannot_commit_a_success(
+    request_file, trigger, signum
+):
+    script = r"""
+import json
+import os
+import signal
+import sys
+from pathlib import Path
+from contextlib import ExitStack
+from unittest.mock import patch
+
+sys.path[:0] = sys.argv[1:3]
+import release
+import test_release
+
+path = Path(sys.argv[3])
+trigger = sys.argv[4]
+signum = int(sys.argv[5])
+release.GENERATED = path.parent.parent
+release.LOCK = release.GENERATED / "release.lock"
+candidate = test_release.simulated(path)
+original_run = candidate.run
+original_result = candidate.result
+sent = False
+
+def command(args, **kwargs):
+    global sent
+    cleanup = args[:2] == ["k3s", "kubectl"] and "delete" in args
+    timer = args == ["systemctl", "start", "memograd-backup.timer"]
+    backup = args == ["systemctl", "start", "memograd-backup.service"]
+    should_interrupt = (
+        trigger == "probe-cleanup" and cleanup
+        or trigger == "timer-command" and timer
+        or trigger == "backup-start" and backup
+    )
+    if not sent and should_interrupt:
+        sent = True
+        os.kill(os.getpid(), signum)
+    return original_run(args, **kwargs)
+
+def result(status):
+    global sent
+    if not sent and trigger == "timer-report" and candidate.stage == "restore-maintenance-timers":
+        sent = True
+        os.kill(os.getpid(), signum)
+    return original_result(status)
+
+candidate.run = command
+candidate.result = result
+with ExitStack() as context:
+    context.enter_context(patch.object(release, "validate_request", return_value=candidate.request))
+    context.enter_context(patch.object(release, "Release", return_value=candidate))
+    context.enter_context(patch.object(release.os, "geteuid", return_value=0))
+    context.enter_context(patch.object(sys, "argv", ["release.py", "--execute", "--request", str(path)]))
+    outcome = release.main()
+assert sent
+assert outcome == 1, "termination was reported as success"
+assert json.loads((path.parent / "result.json").read_text())["status"] == "failed"
+assert (release.GENERATED / "PENDING_RELEASE").exists()
+assert not (release.GENERATED / "CURRENT_IMAGE_RELEASE").exists()
+assert (
+    any("systemctl start memograd-backup.timer" in action for _, action in candidate.calls)
+    or trigger == "timer-command"
+)
+if candidate.new_writers_started:
+    edge = [action for _, action in candidate.calls if action.startswith("scale:nginx:")]
+    assert edge[-1] == "scale:nginx:0"
+"""
+    checked = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            script,
+            str(Path(release.__file__).parent),
+            str(Path(__file__).parent),
+            str(request_file),
+            trigger,
+            str(int(signum)),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert checked.returncode == 0, checked.stdout + checked.stderr
+
+
+@pytest.mark.parametrize(
+    "stop_state",
+    ["inactive", "failed", "activating", "queued", "stop-error", "query-error"],
+)
+def test_backup_timeout_requires_confirmed_stop_before_recovery(
+    request_file, monkeypatch, stop_state
+):
+    candidate = simulated(request_file)
+    original = candidate.run
+    calls = []
+    original_recover = candidate.recover_previous
+
+    def recover():
+        assert calls[-1][:2] == ["systemctl", "show"]
+        assert not candidate.backup_pending
+        original_recover()
+
+    def command(args, **kwargs):
+        calls.append(args)
+        if args == ["systemctl", "start", "memograd-backup.service"]:
+            raise subprocess.TimeoutExpired(args, 900)
+        if (
+            args == ["systemctl", "stop", "memograd-backup.service"]
+            and stop_state == "stop-error"
+        ):
+            raise subprocess.TimeoutExpired(args, 60)
+        if args[:2] == ["systemctl", "show"]:
+            if stop_state == "query-error":
+                raise RuntimeError("cannot check backup")
+            state = "inactive" if stop_state == "queued" else stop_state
+            job = "123" if stop_state == "queued" else "0"
+            return subprocess.CompletedProcess(
+                args, 0, f"ActiveState={state}\nJob={job}\n", ""
+            )
+        return original(args, **kwargs)
+
+    monkeypatch.setattr(candidate, "run", command)
+    monkeypatch.setattr(candidate, "recover_previous", recover)
+    with pytest.raises((RuntimeError, subprocess.TimeoutExpired)):
+        candidate.deploy()
+    assert ["systemctl", "stop", "memograd-backup.service"] in calls
+    confirmed = stop_state in {"inactive", "failed"}
+    assert candidate.recovered is confirmed
+    assert (release.GENERATED / "PENDING_RELEASE").exists() is (not confirmed)
+    if confirmed:
+        stop_index = calls.index(["systemctl", "stop", "memograd-backup.service"])
+        assert any(
+            args[:2] == ["systemctl", "show"] for args in calls[stop_index + 1 :]
+        )
+    else:
+        assert not any(
+            action == "scale:app,worker,scheduler,admin,web:1"
+            for _, action in candidate.calls
+        )
+        assert not any(
+            args == ["systemctl", "start", "memograd-backup.timer"] for args in calls
+        )
+
+
+def test_final_release_record_failure_has_a_dedicated_stage(request_file, monkeypatch):
+    candidate = simulated(request_file)
+    original = release.private_json
+
+    def write(path, data, **kwargs):
+        if path.name == "CURRENT_IMAGE_RELEASE":
+            raise OSError("cannot write release record")
+        return original(path, data, **kwargs)
+
+    monkeypatch.setattr(release, "private_json", write)
+    with pytest.raises(OSError):
+        candidate.deploy()
+    candidate.result("failed")
+    data = json.loads((request_file.parent / "result.json").read_text())
+    assert data["failed_stage"] == "record-release"
+    assert (release.GENERATED / "PENDING_RELEASE").exists()
+    assert [
+        action for _, action in candidate.calls if action.startswith("scale:nginx:")
+    ][-1] == "scale:nginx:0"
+
+
+@pytest.mark.parametrize(
+    "properties",
+    [
+        "",
+        "ActiveState=inactive\nJob=0\n",
+        "LoadState=error\nActiveState=inactive\nJob=0\n",
+        "LoadState=loaded\nActiveState=activating\nJob=0\n",
+        "LoadState=loaded\nActiveState=inactive\nJob=123\n",
+    ],
+)
+def test_unknown_timer_state_aborts_before_any_pause(
+    request_file, monkeypatch, properties
+):
+    candidate = simulated(request_file)
+    candidate.pause_timers = release.Release.pause_timers.__get__(candidate)
+    original = candidate.run
+
+    def command(args, **kwargs):
+        if args[:2] == ["systemctl", "show"]:
+            return subprocess.CompletedProcess(args, 0, properties, "")
+        return original(args, **kwargs)
+
+    monkeypatch.setattr(candidate, "run", command)
+    with pytest.raises(RuntimeError, match="timer state"):
+        candidate.deploy()
+    assert not candidate.quiesced
+    assert candidate.paused_timers == []
+    assert not any("systemctl stop" in action for _, action in candidate.calls)
+
+
 def test_failed_timer_restore_cannot_commit_success(request_file):
     candidate = simulated(
         request_file,
-        ("restore-public-edge", "command:systemctl start memograd-backup.timer"),
+        ("restore-maintenance-timers", "command:systemctl start memograd-backup.timer"),
     )
     with pytest.raises(RuntimeError, match="timer"):
         candidate.deploy()
@@ -561,6 +1256,85 @@ def test_failed_timer_restore_cannot_commit_success(request_file):
     )
     assert (release.GENERATED / "PENDING_RELEASE").exists()
     assert not (release.GENERATED / "CURRENT_IMAGE_RELEASE").exists()
+    assert [
+        action for _, action in candidate.calls if action.startswith("scale:nginx:")
+    ][-1] == "scale:nginx:0"
+
+
+def test_failure_after_pending_removal_reinstates_the_release_gate(
+    request_file, monkeypatch
+):
+    candidate = simulated(request_file)
+    original = Path.unlink
+    marker = release.GENERATED / "PENDING_RELEASE"
+
+    def unlink(path, **kwargs):
+        original(path, **kwargs)
+        if path == marker:
+            raise OSError("release interrupted after marker removal")
+
+    monkeypatch.setattr(Path, "unlink", unlink)
+    with pytest.raises(OSError):
+        candidate.deploy()
+    assert marker.exists()
+    assert (
+        json.loads((candidate.directory / "result.json").read_text())["status"]
+        == "failed"
+    )
+    assert [
+        action for _, action in candidate.calls if action.startswith("scale:nginx:")
+    ][-1] == "scale:nginx:0"
+
+
+@pytest.mark.parametrize("timer_fails", [False, True])
+def test_failed_release_keeps_pending_until_timers_and_result_are_persisted(
+    request_file, monkeypatch, timer_fails
+):
+    candidate = simulated(request_file, ("pause-maintenance-timers", "pause-timers"))
+    original_run = candidate.run
+    original_result = candidate.result
+    observed = []
+
+    def command(args, **kwargs):
+        if args == ["systemctl", "start", "memograd-backup.timer"]:
+            observed.append((release.GENERATED / "PENDING_RELEASE").exists())
+            if timer_fails:
+                raise RuntimeError("timer restore failed")
+        return original_run(args, **kwargs)
+
+    def record(status):
+        if candidate.stage == "restore-maintenance-timers":
+            raise OSError("result unavailable")
+        original_result(status)
+
+    monkeypatch.setattr(candidate, "run", command)
+    monkeypatch.setattr(candidate, "result", record)
+    with pytest.raises((OSError, RuntimeError)):
+        candidate.deploy()
+    assert observed == [True]
+    assert (release.GENERATED / "PENDING_RELEASE").exists()
+    assert not (release.GENERATED / "CURRENT_IMAGE_RELEASE").exists()
+    data = json.loads((request_file.parent / "result.json").read_text())
+    assert data["failed_stage"] == "pause-maintenance-timers"
+
+
+def test_original_failure_survives_secondary_timer_failure(request_file, monkeypatch):
+    candidate = simulated(request_file, ("pause-maintenance-timers", "pause-timers"))
+    original = candidate.run
+
+    def command(args, **kwargs):
+        if args == ["systemctl", "start", "memograd-backup.timer"]:
+            raise RuntimeError("timer restore failed")
+        return original(args, **kwargs)
+
+    monkeypatch.setattr(candidate, "run", command)
+    with pytest.raises(RuntimeError, match="timer"):
+        candidate.deploy()
+    candidate.result("failed")
+    data = json.loads((request_file.parent / "result.json").read_text())
+    assert data["stage"] == "restore-maintenance-timers"
+    assert data["failed_stage"] == "pause-maintenance-timers"
+    assert (release.GENERATED / "PENDING_RELEASE").exists()
 
 
 @pytest.mark.parametrize("mode", ["--check-only", "--execute"])
@@ -584,6 +1358,36 @@ def test_read_only_or_lock_failure_never_changes_existing_result(
     monkeypatch.setattr(release.fcntl, "flock", fail)
     assert release.main() == 1
     assert json.loads((request_file.parent / "result.json").read_text()) == existing
+
+
+def test_main_handles_failed_result_write_without_exposing_raw_exception(
+    request_file, monkeypatch, capsys
+):
+    monkeypatch.setattr(release.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(
+        release, "validate_request", lambda path: json.loads(path.read_text())
+    )
+    monkeypatch.setattr(
+        sys, "argv", ["release.py", "--request", str(request_file), "--execute"]
+    )
+    monkeypatch.setattr(release.signal, "signal", lambda *args: None)
+
+    def fail_deploy(candidate):
+        release.private_json(
+            release.GENERATED / "PENDING_RELEASE",
+            {"directory": str(candidate.directory)},
+            exclusive=True,
+        )
+        raise RuntimeError("private-error-must-not-be-printed")
+
+    def fail_result(candidate, status):
+        raise OSError("private-error-must-not-be-printed")
+
+    monkeypatch.setattr(release.Release, "deploy", fail_deploy)
+    monkeypatch.setattr(release.Release, "result", fail_result)
+    assert release.main() == 1
+    assert "private-error-must-not-be-printed" not in str(capsys.readouterr())
+    assert (release.GENERATED / "PENDING_RELEASE").exists()
 
 
 @pytest.mark.parametrize("mismatch", [False, True])

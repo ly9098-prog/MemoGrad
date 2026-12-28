@@ -6,6 +6,16 @@
 
 ---
 
+## 2026-12-28 — v5.6.1 生产更新（e2a7a571f）
+
+- **授权与范围**：按“更新生产部署”执行。发布 tag `v5.6.1`，对应完整 revision `e2a7a571f02631e9cc4aa9dbce8e473abab4d8e9`，覆盖自 `v5.6.0` 以来的安全整改、Admin 权限边界修复、用户汇总接口与前端残留清理。发布范围仅为业务镜像；`v5.6.0..v5.6.1` 无 Alembic 迁移，也无 K3s 工具、部署编排或生产 origin 变更。
+- **版本门禁**：目标 revision `e2a7a571f` 的 CI `52202255105`、Reliability Gate `52202255095`、CodeQL `52202254736` 均成功。Deploy run `52205116984` 完成 resolve、后端回归、双镜像构建、不可变 digest 收集、受限 SSH 上传和服务器侧发布，工作流日志记录 `K3s release succeeded`。运行证据：https://github.com/ly9098-prog/MemoGrad/actions/runs/52205116984
+- **运行镜像**：backend 为 `ghcr.io/ly9098-prog/postgraduate-exam-ai-backend@sha256:5540331380eccd99992ca9c9cc7f5b0270b3f8dc7a63c5da5c9c79258cc48486`，frontend 为 `ghcr.io/ly9098-prog/postgraduate-exam-ai-admin@sha256:9ceb1f80650f94c6d78c9bfd12cb03d2b9289fe99636a59c3b7198b44f6ebbfe`。release_id 为 `52205116984-1`。
+- **公网验收**：`https://api.xzshub.top/health/live`、`https://api.xzshub.top/health`、`https://api.xzshub.top/api/v1/health`、`https://admin.xzshub.top/login`、`https://xzshub.top/welcome`、`https://admin.xzshub.top/welcome` 均返回 200；`https://xzshub.top/` 按既有行为以 307 跳转 `/welcome`。
+- **功能验收**：未带凭据请求 Admin 域新接口 `GET /api/admin/v1/app-users/summary?created_from=2026-01-01&created_to=2026-12-28` 返回 401，证明新增路由已加载且鉴权边界正常；生产 `/app-users` 对应静态 chunk 包含 `/app-users/summary`、`created_from` 与 `created_to`。
+- **维护切换观察**：本轮为单节点 Recreate 发布。监控在 03:27 UTC 附近捕获到短暂入口不可达，03:28 UTC 已恢复且全部公网验收通过；Deploy 步骤总耗时约 76 分钟，工作流日志未展开上传与服务器阶段的细粒度耗时，延迟原因尚未确认。
+- **边界与回退**：本次未执行数据库 Schema 迁移、小程序上传或真实账号登录态全流程验收；无 Schema 变更，因此无需数据库回退。如需回退运行版本，可按现行流程从 `v5.6.0` 重新 dispatch Deploy。
+
 ## 2026-12-28 — 官网触屏巡游修复与 K3s 首次 GitHub Actions 发布（9ffaa3a63 / 580f204be）
 
 - **授权与范围**：按“更新部署”执行。发布 tag `v5.6.0`，对应 revision `9ffaa3a630b9da37a3b82f48c3fba6b75bd4eee3`，包含官网触屏巡游等待与滑动切幕修复。部署工作流修复提交 `580f204be` 已推送 `main`；本次未执行数据库迁移、小程序上传或 Nginx 配置变更。
