@@ -13,8 +13,8 @@
 {
   "code": "wx_login_code",
   "accepted_terms": true,
-  "agreement_version": "2026-11-20",
-  "privacy_version": "2026-11-20"
+  "agreement_version": "2026-12-26",
+  "privacy_version": "2026-12-26"
 }
 
 // Response

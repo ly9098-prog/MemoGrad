@@ -455,6 +455,7 @@ jobs:
             miniprogram/tests/test-knowledge-wxs-runtime.js \
             miniprogram/tests/test-formula-flip.js \
             miniprogram/tests/test-formula-library-switch.js
+          node --test miniprogram/tests/test-local-image-compatibility.js miniprogram/tests/test-device-visual-regressions.js
           node --test miniprogram/tests/test-formula-library-motion.js
           node miniprogram/tests/test-formula-reader-layout.js
           node --test miniprogram/tests/test-home-login-guide.js

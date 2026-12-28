@@ -151,8 +151,8 @@ class Settings(BaseSettings):
     SLIDER_CAPTCHA_IP_LOCK_MAX_FAILURES: int = 5
     SLIDER_CAPTCHA_IP_LOCK_SEC: int = 900
     PASSWORD_REGISTER_START_IP_HOURLY_LIMIT: int = 10
-    USER_AGREEMENT_VERSION: str = "2026-11-20"
-    PRIVACY_POLICY_VERSION: str = "2026-11-20"
+    USER_AGREEMENT_VERSION: str = "2026-12-26"
+    PRIVACY_POLICY_VERSION: str = "2026-12-26"
 
     # 部署档案（留空跟随 APP_ENV）
     DEPLOY_PROFILE: str = ""  # "local" | "production"

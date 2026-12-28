@@ -22,7 +22,7 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .overview-tools, .pending-scope, .topbar, .insight-meta, .list-summary { justify-content: space-between; }
 .top-stage { position: relative; margin: 0 calc(-1 * var(--edge)); padding: 0 var(--edge); background: #f3f6f5; }
 .hero-backdrop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: linear-gradient(180deg, #edf8f4 0%, #edf8f4 58%, #f3f6f5 100%); }
-.hero-landscape { position: absolute; top: 0; right: 0; width: auto; height: auto; min-width: 100%; min-height: 100%; aspect-ratio: 16 / 9; opacity: .55; }
+.hero-landscape { position: absolute; top: 0; right: 0; width: 100%; height: 100%; opacity: .55; }
 .hero-veil { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #edf8f4 0%, rgba(237, 248, 244, .96) 28%, rgba(237, 248, 244, .68) 48%, rgba(237, 248, 244, .16) 66%, rgba(237, 248, 244, 0) 82%), linear-gradient(180deg, rgba(243, 246, 245, 0) 24%, rgba(243, 246, 245, .55) 66%, #f3f6f5 82%); }
 .overview-card { position: relative; z-index: 1; margin: 0; padding: 0 0 10px; background: transparent; }
 .overview-stats { position: relative; box-sizing: border-box; padding: 14px 0 16px; }

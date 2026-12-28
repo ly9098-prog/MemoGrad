@@ -605,14 +605,32 @@ test('WeChat login persists the complete session after the code exchange', async
     assert.deepEqual(calls.requests[0].data, {
       code: 'test-wechat-code',
       accepted_terms: true,
-      agreement_version: '2026-11-20',
-      privacy_version: '2026-11-20',
+      agreement_version: '2026-12-26',
+      privacy_version: '2026-12-26',
     })
     assert.equal(user.id, 17)
     assert.equal(memory.get('token'), 'login-access')
     assert.equal(memory.get('refresh_token'), 'login-refresh')
     assert.equal(memory.get('token_expires_at'), 1900000000)
     assert.equal(memory.get('user').id, 17)
+  } finally {
+    wx.login = originalLogin
+  }
+})
+
+test('WeChat proof rejection never refreshes a stale session or retries the one-use code', async () => {
+  reset({ token: 'stale-access', refresh_token: 'stale-refresh', token_expires_at: 1 }, {
+    routes: { 'POST /auth/login': { statusCode: 401,
+      data: { error: { code: 'HTTP_401' } }, header: {} } },
+  })
+  const originalLogin = wx.login
+  wx.login = async () => ({ code: 'rejected-one-use-proof' })
+  try {
+    await assert.rejects(auth.wechatLogin(), { code: 'HTTP_401', statusCode: 401 })
+    assert.deepEqual(calls.requests.map(call => call.url), ['/auth/login'])
+    assert.equal(calls.requests[0].header.Authorization, undefined)
+    assert.equal(calls.relaunches.length, 0)
+    assert.equal(memory.get('token'), 'stale-access')
   } finally {
     wx.login = originalLogin
   }
@@ -716,33 +734,38 @@ function loginPage() {
   }
 }
 
-test('older consent cannot preselect the new agreement or bypass login confirmation', async () => {
-  for (const expiresIn of [0, 3600, 172800]) {
-    const entries = {
-      privacy_acceptance: {
-        privacy_version: '1.1',
-        accepted_items: privacy.AGREEMENT_ITEMS.slice(),
-      },
+for (const previous of [
+  { privacy_version: '1.1' },
+  { privacy_version: '2026-11-20', agreement_version: '2026-11-20' },
+]) {
+  test(`consent ${previous.privacy_version} cannot preselect or bypass login confirmation`, async () => {
+    for (const expiresIn of [0, 3600, 172800]) {
+      const entries = {
+        privacy_acceptance: {
+          ...previous,
+          accepted_items: privacy.AGREEMENT_ITEMS.slice(),
+        },
+      }
+      reset(expiresIn ? authed({
+        ...entries,
+        token_expires_at: Math.floor(Date.now() / 1000) + expiresIn,
+      }) : entries)
+      const page = loginPage()
+      try {
+        page.onLoad()
+        assert.equal(page.data.agreed, false)
+        assert.equal(page.data.entryPending, false)
+        assert.equal(page._homeRedirectTimer, null)
+        await page.onWechatLogin()
+        assert.equal(calls.logins.length, 0)
+        assert.equal(calls.requests.length, 0)
+        assert.equal(calls.relaunches.length, 0)
+      } finally {
+        page.onUnload()
+      }
     }
-    reset(expiresIn ? authed({
-      ...entries,
-      token_expires_at: Math.floor(Date.now() / 1000) + expiresIn,
-    }) : entries)
-    const page = loginPage()
-    try {
-      page.onLoad()
-      assert.equal(page.data.agreed, false)
-      assert.equal(page.data.entryPending, false)
-      assert.equal(page._homeRedirectTimer, null)
-      await page.onWechatLogin()
-      assert.equal(calls.logins.length, 0)
-      assert.equal(calls.requests.length, 0)
-      assert.equal(calls.relaunches.length, 0)
-    } finally {
-      page.onUnload()
-    }
-  }
-})
+  })
+}
 
 test('consent records require current versions of both agreements', () => {
   reset()

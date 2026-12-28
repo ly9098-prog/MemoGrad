@@ -115,7 +115,7 @@
             </view>
           </view>
           </view>
-          <view wx:if="{{barCanvasMounted}}" class="chart-mode-pane trend" hidden="{{chartMode !== 'bar'}}" aria-hidden="{{chartMode !== 'bar'}}">
+          <view wx:if="{{barCanvasMounted}}" class="chart-mode-pane trend {{chartMode === 'bar' ? 'chart-mode-pane-active' : ''}}" hidden="{{chartMode !== 'bar'}}" aria-hidden="{{chartMode !== 'bar'}}">
           <view class="trend-caption" wx:if="{{trendHasData}}">
             <text>每日专注时长</text>
             <view class="trend-selection-key"><view class="trend-key-mark"></view><text>所选日期</text></view>
@@ -124,7 +124,8 @@
             <canvas class="chart-canvas" type="2d" id="trend-bars-canvas" hidden="{{!trendHasData || !!selectedSubjectDetail}}" aria-label="近七日学习趋势，强调色柱与日期底色表示所选日期"></canvas>
             <view class="chart-message" wx:if="{{!trendHasData}}">
               <image class="empty-image" src="./assets/empty-duration.png" mode="aspectFit"></image>
-              <text>近 7 日暂无数据</text>
+              <text>近 7 日暂无专注记录</text>
+              <text class="chart-empty-hint">完成一次专注后，在这里查看学习趋势</text>
             </view>
           </view>
           <view class="trend-accessible-data" wx:if="{{trendHasData}}">

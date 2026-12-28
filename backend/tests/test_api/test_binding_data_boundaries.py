@@ -285,8 +285,8 @@ async def test_detached_wechat_cannot_silently_register_or_access_old_records(
     body = {
         "code": "fresh",
         "accepted_terms": True,
-        "agreement_version": "2026-11-20",
-        "privacy_version": "2026-11-20",
+        "agreement_version": settings.USER_AGREEMENT_VERSION,
+        "privacy_version": settings.PRIVACY_POLICY_VERSION,
     }
     response = await client.post("/api/v1/auth/login", json=body)
     assert response.status_code == 409 and "WECHAT_IDENTITY_DETACHED" in response.text

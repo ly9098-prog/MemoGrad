@@ -16,13 +16,17 @@ colour. The mobile control `expand.svg` now uses Lucide `maximize-2` geometry
 to match the diagonal formula-reading affordance.
 
 The recitation front uses the two user-supplied background images, converted
-to WebP at their original 756 × 1344 resolution (quality 88, no crop):
+to baseline JPEG at 360 × 640 (originals 756 × 1344; no crop). The decorative
+covers retain their 9:16 aspect ratio; quality is 78 for celadon and 80 for
+bamboo. Runtime text and formulas remain native, outside these images:
 
-- `bg-celadon.webp`: R1i 青瓷晕染, from `Gemini_Generated_Image_42a38ad70c21f45f (1).jpeg`.
-- `bg-bamboo.webp`: R1g 竹影斜光, from `Gemini_Generated_Image_42a38ad70c21f45f.jpeg`.
+- `bg-celadon.jpg`: R1i 青瓷晕染, from `Gemini_Generated_Image_42a38ad70c21f45f (1).jpeg`.
+- `bg-bamboo.jpg`: R1g 竹影斜光, from `Gemini_Generated_Image_42a38ad70c21f45f.jpeg`.
 
 `formula-card` selects the front background from the raw study-card type,
 falling back to its Chinese label only when the raw type is absent. Unknown
 types use celadon. Covers use `aspectFill`; text and controls remain separate.
 The answer face uses plain `#FBFDFC` with no cover or header art. These assets
 replace the earlier screenshot-derived `recall-paper.jpg`.
+
+Local covers use JPEG because the WeChat `image` WebP switch only applies to network resources.

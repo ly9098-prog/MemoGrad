@@ -1,0 +1,6 @@
+{
+  "component": true,
+  "usingComponents": {
+    "premium-nav": "/components/premium-nav/premium-nav"
+  }
+}

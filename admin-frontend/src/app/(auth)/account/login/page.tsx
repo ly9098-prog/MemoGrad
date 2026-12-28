@@ -43,15 +43,11 @@ import type {
   LearnerOtpStartResponse,
 } from "@/lib/api/types";
 import { useAuthStore } from "@/lib/auth/auth-store";
+import { PRIVACY_POLICY_VERSION, USER_AGREEMENT_VERSION } from "@/lib/auth/consent-versions";
 import { safeLearnerNext } from "@/lib/auth/learner-next";
 import { useAuthBootstrap } from "@/lib/auth/use-auth-bootstrap";
 import { useWechatWebEnabled, WECHAT_AUTH_ERRORS } from "@/lib/auth/wechat-web";
 import styles from "../../login/login.module.css";
-
-const USER_AGREEMENT_VERSION =
-  process.env.NEXT_PUBLIC_USER_AGREEMENT_VERSION || "2026-11-20";
-const PRIVACY_POLICY_VERSION =
-  process.env.NEXT_PUBLIC_PRIVACY_POLICY_VERSION || "2026-11-20";
 
 const AUTH_ERRORS: Record<string, string> = {
   ...WECHAT_AUTH_ERRORS,

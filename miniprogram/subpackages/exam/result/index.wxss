@@ -1,6 +1,7 @@
 @import '../exam.wxss';
 @import '../../../components/ai-teacher-content/content.wxss';
 @import '../../../components/ai-teacher-content/actions.wxss';
+@import './ai-review-sheet.wxss';
 
 page, .page { height: 100%; }
 .page-scroll { position: absolute; left: 0; right: 0; }
@@ -318,19 +319,6 @@ page, .page { height: 100%; }
 .result-actions .secondary-action { flex: 2; }
 .result-actions .primary-action { flex: 3; }
 .continue-action { background: #fff; border-top: 1rpx solid #e2eae5; border-radius: 0; }
-
-.teacher-sheet{display:flex;flex-direction:column;max-height:84vh;min-height:0;padding:32rpx 24rpx calc(24rpx + env(safe-area-inset-bottom));box-sizing:border-box;background:#FBFAF6}
-.teacher-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:16rpx;flex:none}
-.teacher-sheet-title{flex:1;min-width:0;font-size:32rpx;font-weight:600;line-height:1.5;color:#234234}
-.teacher-sheet .teacher-sheet-close{display:flex;align-items:center;justify-content:center;flex:0 0 88rpx;width:88rpx;min-width:88rpx;max-width:88rpx;height:88rpx;margin:0;padding:24rpx;border-radius:50%;background:#EEF2EC;box-sizing:border-box}
-.teacher-sheet-close image{width:32rpx;height:32rpx}
-.teacher-question-picker{flex:none;margin:16rpx 0 24rpx;border:1rpx solid #DCE4DE;border-radius:16rpx;background:#FFF}
-.teacher-question-picker view{min-height:88rpx;display:flex;align-items:center;justify-content:space-between;padding:16rpx 24rpx;font-size:26rpx;box-sizing:border-box}
-.teacher-question-picker image{width:28rpx;height:28rpx}
-.teacher-sheet-scroll{flex:0 1 auto;min-height:0}
-.teacher-sheet-loading,.teacher-sheet-error{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24rpx;min-height:200rpx;padding:24rpx;font-size:26rpx;line-height:1.6;text-align:center;color:#435047}
-.teacher-retry{margin-top:24rpx}
-.teacher-action-panel{padding:24rpx 0}
 
 @media (min-width: 600px) {
   .summary-value { font-size: 60px; }

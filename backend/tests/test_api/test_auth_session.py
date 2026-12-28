@@ -8,6 +8,7 @@ Covers scenarios from the pre-launch audit:
 Uses unique login codes per test to avoid conflicts with soft-deleted users
 from previous test runs.
 """
+
 import asyncio
 import uuid
 from datetime import datetime
@@ -19,6 +20,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.api.v1 import auth as auth_api
+from app.core.config import settings
 from app.core.database import Base, get_db
 from app.core.security import decode_token
 from app.main import app
@@ -59,8 +61,8 @@ def _login(code=None):
         json={
             "code": code,
             "accepted_terms": True,
-            "agreement_version": "2026-11-20",
-            "privacy_version": "2026-11-20",
+            "agreement_version": settings.USER_AGREEMENT_VERSION,
+            "privacy_version": settings.PRIVACY_POLICY_VERSION,
         },
     )
     assert resp.status_code == 200
@@ -135,6 +137,27 @@ def test_login_and_refresh_survive_activity_write_failure(monkeypatch):
 def test_wechat_login_requires_current_consent_versions():
     resp = client.post("/api/v1/auth/login", json={"code": "consent-required"})
     assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "REGISTRATION_CONSENT_REQUIRED"
+
+
+@pytest.mark.parametrize("field", ["agreement_version", "privacy_version"])
+def test_wechat_login_rejects_stale_consent_before_exchanging_code(monkeypatch, field):
+    async def reject_exchange(*args, **kwargs):
+        pytest.fail("stale consent must not consume a WeChat code")
+
+    monkeypatch.setattr(auth_api.user_service, "wechat_login", reject_exchange)
+    payload = {
+        "code": "unconsumed-proof",
+        "accepted_terms": True,
+        "agreement_version": settings.USER_AGREEMENT_VERSION,
+        "privacy_version": settings.PRIVACY_POLICY_VERSION,
+    }
+    payload[field] = "2026-11-20"
+    response = client.post("/api/v1/auth/login", json=payload)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "REGISTRATION_CONSENT_OUTDATED"
+    assert payload[field] not in response.text
+    assert "unconsumed-proof" not in response.text
 
 
 def test_logout_revokes_token(isolated_database):
@@ -146,7 +169,9 @@ def test_logout_revokes_token(isolated_database):
     assert resp.status_code == 200
     assert resp.json()["message"] == "已退出登录"
 
-    response = client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_token})
+    response = client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": refresh_token}
+    )
     assert response.status_code == 401
     assert "user.session.logout" in _security_actions(
         isolated_database, decode_token(token)

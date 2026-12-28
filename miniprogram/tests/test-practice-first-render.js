@@ -177,6 +177,9 @@ test('native-compiled practice mounts one loading runner and fills it when quest
     child && typeof child === 'object' ? all(child) : [])]
   const byClass = (node, name) => all(node).filter(item =>
     String((item.attr || {}).class || '').split(/\s+/).includes(name))
+  const initial = render({ entryResolved: false })
+  assert.ok(all(initial).some(item => item.tag === 'wx-practice-placeholder'),
+    'the initial view has a readable placeholder before onLoad updates cross the bridge')
   const runner = node => all(node).find(item => item.tag === 'wx-quiz-runner')
   const launch = { entryResolved: true, launchingPreset: true, started: false,
     selectedSubjectName: '数据结构', count: 10, totalQuestions: 0 }
@@ -209,4 +212,27 @@ test('native-compiled practice mounts one loading runner and fills it when quest
     assert.equal(byClass(direct, 'setup').length, 0)
     assert.equal(runner(direct).attr.errorText, state.errorText)
   }
+})
+
+test('heavy runner injection waits for use and retains a visible, dismissible placeholder', () => {
+  const directory = path.resolve(__dirname, '../subpackages/study/practice')
+  const config = JSON.parse(fs.readFileSync(path.join(directory, 'practice.json'), 'utf8'))
+  assert.equal(config.componentPlaceholder['quiz-runner'], 'practice-placeholder')
+  const placeholderPath = path.resolve(directory, config.usingComponents['practice-placeholder'])
+  const script = fs.readFileSync(placeholderPath + '.js', 'utf8')
+  assert.doesNotMatch(script, /require\(/)
+  let definition
+  vm.runInNewContext(script, { Component(value) { definition = value } })
+  const events = []
+  definition.methods.goBack.call({ triggerEvent: name => events.push(name) })
+  assert.deepEqual(events, ['exit'])
+  const markup = fs.readFileSync(placeholderPath + '.wxml', 'utf8')
+  assert.match(markup, /正在准备练习/)
+  assert.match(markup, /bindtap="goBack"/)
+  assert.match(markup, /<image class="placeholder-back-icon"/)
+  const styles = fs.readFileSync(placeholderPath + '.wxss', 'utf8')
+  assert.match(styles, /\.placeholder-back-icon\s*\{[^}]*width: 22px; height: 22px;/)
+  assert.doesNotMatch(styles, /\.placeholder-back\s+image\b/)
+  const pageMarkup = fs.readFileSync(path.join(directory, 'practice.wxml'), 'utf8')
+  assert.doesNotMatch(pageMarkup, /route-enter-task/)
 })

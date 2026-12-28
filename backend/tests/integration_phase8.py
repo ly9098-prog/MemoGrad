@@ -192,8 +192,8 @@ async def login(client: httpx.AsyncClient) -> str:
         json={
             "code": "phase8-test",
             "accepted_terms": True,
-            "agreement_version": "2026-11-20",
-            "privacy_version": "2026-11-20",
+            "agreement_version": "2026-12-26",
+            "privacy_version": "2026-12-26",
         },
     )
     assert res.status_code == 200, res.text

@@ -2,7 +2,7 @@
   <view class="{{featured ? 'exam-cover featured' : 'exam-row paper-row'}} {{startingId == item.id || (item.canResume && cancellingAttemptId == item.latest_attempt_id) ? 'paper-busy' : ''}}"
     data-id="{{item.id}}" bindtap="openPaper" hover-class="{{startingId || cancellingAttemptId ? 'none' : 'paper-pressed'}}" hover-start-time="30" hover-stay-time="100" aria-role="button"
     aria-label="{{item.title}}{{item.showPaperType ? '，' + item.typeLabel : ''}}，{{item.question_count}} 题，{{item.scoreText}} 分，{{item.durationMinutes ? item.durationMinutes + ' 分钟' : '不限时'}}，{{item.canResume ? '继续作答' : '开始作答'}}">
-    <image wx:if="{{featured}}" class="sheet-art" src="./assets/answer-sheet.webp" webp mode="aspectFit" aria-hidden="true" />
+    <image wx:if="{{featured}}" class="sheet-art" src="./assets/answer-sheet.png" mode="aspectFit" aria-hidden="true" />
     <view wx:else class="book {{item.paper_type === 'past_exam_choice' ? '' : 'mock'}}" aria-hidden="true">
       <text>{{item.paper_type === 'past_exam_choice' ? '真题' : '模拟'}}</text>
       <view class="book-rule"></view>

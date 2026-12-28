@@ -15,6 +15,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.api.v1 import auth as routes
+from app.core.config import settings
 from app.models.user import User
 from app.schemas.user import RefreshRequest, UserResponse, UserUpdate, WechatLogin
 from app.services import token_service, user_auth_service, user_service
@@ -120,8 +121,8 @@ async def test_login_protocol_preserves_rate_clear_token_and_profile_order(monke
         WechatLogin(
             code="test-code",
             accepted_terms=True,
-            agreement_version="2026-11-20",
-            privacy_version="2026-11-20",
+            agreement_version=settings.USER_AGREEMENT_VERSION,
+            privacy_version=settings.PRIVACY_POLICY_VERSION,
         ),
         SimpleNamespace(client=SimpleNamespace(host="127.0.0.1")),
         SimpleNamespace(commit=commit),
@@ -137,8 +138,8 @@ async def test_login_protocol_preserves_rate_clear_token_and_profile_order(monke
         "activity",
     ]
     assert calls[3][2] == {
-        "user_agreement": "2026-11-20",
-        "privacy_policy": "2026-11-20",
+        "user_agreement": settings.USER_AGREEMENT_VERSION,
+        "privacy_policy": settings.PRIVACY_POLICY_VERSION,
     }
     assert calls[3][3] is False
     assert actual.access_token == "access-test"

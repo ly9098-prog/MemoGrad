@@ -20,7 +20,7 @@ page._systemBackRearming = false
 page._systemBackRearmTimer = null
 page._returnNavigationLocked = false
 page._launchPreset = page.data.guestMode ? null : page._parseLaunchPreset(options || {})
-page.setData({ directEntry: Boolean(page._launchPreset && options && String(options.direct) === '1') })
+const directEntry = Boolean(page._launchPreset && options && String(options.direct) === '1')
 page._fastLaunchEligible = Boolean(
 page._launchPreset &&
 page._launchPreset.autostart &&
@@ -29,8 +29,9 @@ page._launchPreset.subjectId &&
 page._launchPreset.mode !== 'sequential'
 )
 page.setData({
+directEntry,
 entryResolved: true,
-launchingPreset: Boolean(page.data.directEntry || page._fastLaunchEligible),
+launchingPreset: Boolean(directEntry || page._fastLaunchEligible),
 ...(page._fastLaunchEligible ? fastLaunchPresetView(page._launchPreset, page.data.selectedMode, page.data.count) : {}),
 })
 page._launchKnowledgePoint = ''

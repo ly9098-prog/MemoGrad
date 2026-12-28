@@ -11,13 +11,11 @@ export function LegalPage({
   title,
   intro,
   version,
-  updated,
   sections,
 }: {
   title: string;
   intro: string;
   version: string;
-  updated: string;
   sections: LegalSection[];
 }) {
   return (
@@ -46,7 +44,7 @@ export function LegalPage({
               {title}
             </h1>
             <p className="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground">{intro}</p>
-            <p className="mt-3 text-xs text-muted-foreground">版本 {version} · {updated}</p>
+            <p className="mt-3 text-xs text-muted-foreground">版本 {version}</p>
           </header>
 
           <div className="divide-y divide-border">

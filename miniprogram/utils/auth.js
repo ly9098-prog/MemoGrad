@@ -99,7 +99,7 @@ async function wechatLogin(options = {}) {
       code, accepted_terms: true, agreement_version: config.AGREEMENT_VERSION,
       privacy_version: config.PRIVACY_POLICY_VERSION,
       ...(allowDetachedRegistration ? { allow_detached_registration: true } : {}),
-    })
+    }, { auth: 'none', retryUnauthorized: false })
   }
   let data
   try { data = await requestLogin() }

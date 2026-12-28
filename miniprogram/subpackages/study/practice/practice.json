@@ -4,7 +4,11 @@
   "backgroundColor": "#F3FBF8",
   "backgroundColorTop": "#EDF8F4",
   "backgroundColorBottom": "#FFFFFF",
+  "componentPlaceholder": {
+    "quiz-runner": "practice-placeholder"
+  },
   "usingComponents": {
+    "practice-placeholder": "./components/practice-placeholder/index",
     "count-ruler": "./components/count-ruler/index",
     "quiz-runner": "/subpackages/study/components/quiz-runner/quiz-runner",
     "submit-loading": "/components/submit-loading/submit-loading",

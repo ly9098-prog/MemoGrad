@@ -1,0 +1,19 @@
+<view class="practice-placeholder" aria-busy="true" aria-label="正在准备练习">
+  <view wx:if="{{customNavigation}}" class="placeholder-nav" style="height: {{navigationBarHeight}}px;">
+    <button class="placeholder-back" bindtap="goBack" aria-label="退出练习"><image class="placeholder-back-icon" src="/assets/icons/mobile-controls/chevron-left.svg" aria-hidden="true" /></button>
+    <text>刷题</text>
+  </view>
+  <premium-nav wx:else title="刷题" variant="forest" fixed="{{false}}" bind:back="goBack" />
+  <view class="placeholder-content">
+    <view class="placeholder-caption">正在准备练习</view>
+    <view class="placeholder-line placeholder-line-short"></view>
+    <view class="placeholder-line"></view>
+    <view class="placeholder-line"></view>
+    <view class="placeholder-options">
+      <view class="placeholder-option"></view>
+      <view class="placeholder-option"></view>
+      <view class="placeholder-option"></view>
+      <view class="placeholder-option"></view>
+    </view>
+  </view>
+</view>

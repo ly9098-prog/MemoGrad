@@ -58,7 +58,7 @@ test('recitation cover pairs raw study types first, supports label-only cards, a
     for (const metadata of [{ study_card_type: type }, { studyCardType: type }, { studyCardTypeLabel: label }]) {
       changeCard(card, { id: 1, title: '背诵', ...metadata })
       assert.equal(card.data.reciteFrontBgVariant, expected, JSON.stringify(metadata))
-      assert.equal(card.data.reciteFrontBgSrc, `/subpackages/formulas/assets/folio/bg-${expected}.webp`)
+      assert.equal(card.data.reciteFrontBgSrc, `/subpackages/formulas/assets/folio/bg-${expected}.jpg`)
     }
   }
   for (const metadata of [
@@ -83,7 +83,7 @@ test('background updates share the card patch, preserve math nodes and remain st
   card.writes.length = 0
   changeCard(card, { ...card.data.card, study_card_type: 'definition' })
   assert.deepEqual(card.writes, [{
-    reciteFrontBgVariant: 'bamboo', reciteFrontBgSrc: '/subpackages/formulas/assets/folio/bg-bamboo.webp',
+    reciteFrontBgVariant: 'bamboo', reciteFrontBgSrc: '/subpackages/formulas/assets/folio/bg-bamboo.jpg',
   }])
   assert.equal(card.data.content, content, 'changing only type does not rebuild the math tree')
   card.writes.length = 0

@@ -264,7 +264,7 @@ test('date controls are circular and chart mode panes share a stable stage heigh
 
   assert.match(wxml, /class="chart-mode-panes"/)
   assert.match(wxml, /chart-mode-pane \{\{chartMode === 'pie' \? 'chart-mode-pane-active' : ''\}\}/)
-  assert.match(wxml, /chart-mode-pane trend"/)
+  assert.match(wxml, /chart-mode-pane trend \{\{chartMode === 'bar' \? 'chart-mode-pane-active' : ''\}\}/)
   assert.match(wxss, /\.daily-date-nav-btn\s*\{[^}]*border-radius:\s*50%/)
   assert.match(wxss, /\.daily-date-nav-pressed\s*\{[^}]*transform:\s*scale\(\.96\)/)
   assert.match(wxss, /\.chart-stage\s*\{[^}]*height:\s*448rpx/)

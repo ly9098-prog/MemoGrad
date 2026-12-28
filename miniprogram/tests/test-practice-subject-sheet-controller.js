@@ -322,7 +322,7 @@ test('sheet uses reachable subject tabs and a four-tile subject grid with counts
   const fs = require('node:fs'), path = require('node:path')
   const wxml = fs.readFileSync(path.resolve(__dirname, '../subpackages/study/practice/practice.wxml'), 'utf8')
   const css = fs.readFileSync(path.resolve(__dirname, '../subpackages/study/practice/practice.wxss'), 'utf8')
-  const sheet = wxml.slice(wxml.indexOf('<motion-sheet class="subject-sheet-layer'), wxml.indexOf('<view class="practice route-enter-task'))
+  const sheet = wxml.slice(wxml.indexOf('<motion-sheet class="subject-sheet-layer'), wxml.indexOf('<view class="practice route-enter-opacity'))
   assert.match(sheet, /class="subject-root-tab /)
   assert.match(sheet, /aria-role="tab" aria-selected=/)
   assert.match(sheet, /scroll-into-view="{{'subject-root-' \+ subjectSheetCurrent}}"/)

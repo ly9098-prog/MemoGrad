@@ -24,7 +24,7 @@ test('native forward navigation uses one consistent slide duration', () => {
   }])
 })
 
-test('card entry morphs from its measured geometry and keeps navigation callbacks', () => {
+test('formula card entry morphs from its measured geometry and keeps navigation callbacks', () => {
   const calls = []
   global.wx = {
     createSelectorQuery() {
@@ -40,7 +40,7 @@ test('card entry morphs from its measured geometry and keeps navigation callback
   const page = { _pageAlive: true, _visible: true }
   const events = []
 
-  pageNavigation.open(page, { currentTarget: { id: 'home-primary-task' } }, '/subpackages/study/practice/practice', {
+  pageNavigation.open(page, { currentTarget: { id: 'formula-card' } }, '/subpackages/formulas/reader/index?id=1', {
     motionTitle: '今日练习',
     success: () => events.push('success'),
     complete: () => events.push('complete'),
@@ -59,6 +59,37 @@ test('card entry morphs from its measured geometry and keeps navigation callback
   calls[0].complete()
   assert.deepEqual(events, ['success', 'complete'])
   assert.equal(page._sharedCardOpening, false)
+})
+
+test('practice entries keep native navigation without waiting for geometry or opening a blank cover', () => {
+  const calls = []
+  const events = []
+  global.wx = {
+    createSelectorQuery() { throw new Error('practice entry must not wait for layout') },
+    navigateTo(options) { calls.push(options) },
+  }
+  const page = { _pageAlive: true, _visible: true }
+  for (const suffix of ['', '?direct=1&autostart=1']) {
+    const url = '/subpackages/study/practice/practice' + suffix
+    pageNavigation.open(page, { currentTarget: { id: 'home-primary-task' } }, url, {
+      motionTitle: '强化 TCP 的连接管理',
+      success: () => events.push('success'),
+      complete: () => events.push('complete'),
+    })
+    const request = calls.at(-1)
+    assert.equal(request.url, url)
+    assert.equal(request.animationType, 'slide-in-right')
+    assert.equal(request.animationDuration, 280)
+    request.success()
+    request.complete()
+    assert.equal(page._sharedCardOpening, false)
+  }
+  assert.deepEqual(events, ['success', 'complete', 'success', 'complete'])
+  page._visible = false
+  pageNavigation.open(page, { currentTarget: { id: 'home-primary-task' } }, '/subpackages/study/practice/practice', {
+    motionTitle: '练习',
+  })
+  assert.equal(calls.length, 2)
 })
 
 test('page navigation falls back to the shared native slide without card geometry', () => {

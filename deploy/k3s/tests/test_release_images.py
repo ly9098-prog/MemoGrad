@@ -21,6 +21,8 @@ LABELS = dict(
             "c" * 40,
             "v1.2.3",
             "https://github.com/test/repo",
+            "2026-12-26",
+            "2026-12-26",
             "https://web.test",
             "https://admin.test",
         ),

@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
+from app.core.config import settings
 from app.core.database import Base
 from app.models.user import User
 from app.models.user_auth import UserAuthIdentity, UserIdentityTombstone
@@ -136,12 +137,12 @@ def test_registration_consent_requires_current_document_versions():
     with pytest.raises(ValueError, match="请先阅读并同意"):
         user_auth_service.validate_registration_consent(
             accepted_terms=False,
-            agreement_version="2026-11-20",
-            privacy_version="2026-11-20",
+            agreement_version=settings.USER_AGREEMENT_VERSION,
+            privacy_version=settings.PRIVACY_POLICY_VERSION,
         )
     with pytest.raises(ValueError, match="用户协议版本"):
         user_auth_service.validate_registration_consent(
             accepted_terms=True,
             agreement_version="old",
-            privacy_version="2026-11-20",
+            privacy_version=settings.PRIVACY_POLICY_VERSION,
         )

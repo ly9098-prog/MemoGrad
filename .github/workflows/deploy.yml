@@ -37,6 +37,8 @@ jobs:
       contents: read
     outputs:
       revision: ${{ steps.source.outputs.revision }}
+      user_agreement_version: ${{ steps.consent.outputs.user_agreement_version }}
+      privacy_policy_version: ${{ steps.consent.outputs.privacy_policy_version }}
     steps:
       - name: Preflight production configuration
         env:
@@ -77,6 +79,12 @@ jobs:
             exit 1
           fi
           printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve release consent versions
+        id: consent
+        env:
+          REVISION: ${{ steps.source.outputs.revision }}
+        run: python3 deploy/k3s/consent_versions.py --revision "$REVISION"
 
   test:
     needs: resolve
@@ -224,6 +232,8 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             io.memograd.user-web-origin=${{ inputs.user_web_base_url || vars.USER_WEB_BASE_URL }}
             io.memograd.admin-web-origin=${{ inputs.admin_web_base_url || vars.ADMIN_WEB_BASE_URL }}
+            io.memograd.user-agreement-version=${{ needs.resolve.outputs.user_agreement_version }}
+            io.memograd.privacy-policy-version=${{ needs.resolve.outputs.privacy_policy_version }}
       - name: Promote tested image
         env:
           IMAGE: ${{ matrix.role == 'backend' && needs.publish.outputs.backend_image || needs.publish.outputs.frontend_image }}

@@ -82,7 +82,7 @@ test('remaining pages use a single classified transition system', () => {
     'subpackages/export/export-records/export-records.wxml': ['route-enter-page'],
     'subpackages/knowledge/knowledge-detail/index.wxml': ['route-enter-opacity'],
     'subpackages/productivity/pomodoro-stats/index.wxml': ['route-enter-opacity'],
-    'subpackages/study/practice/practice.wxml': ['route-enter-task'],
+    'subpackages/study/practice/practice.wxml': ['route-enter-opacity'],
     'subpackages/study/wrong-book/wrong-book.wxml': ['route-enter-opacity'],
     'subpackages/study/wrong-detail/wrong-detail.wxml': ['route-enter-opacity'],
     'subpackages/study/review-today/review-today.wxml': ['route-enter-task'],
@@ -96,7 +96,7 @@ test('remaining pages use a single classified transition system', () => {
   }
 })
 
-test('primary practice entries share the card transition and consistent skeleton entrance', () => {
+test('primary practice entries share native navigation and consistent loading surfaces', () => {
   const home = read('pages', 'home', 'home.wxml')
   assert.match(home, /id="home-primary-task"/)
   assert.match(home, /id="home-hub-task-\{\{item\.key\}\}"/)

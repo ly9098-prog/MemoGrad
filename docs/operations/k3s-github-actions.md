@@ -46,6 +46,8 @@ Deploy 的 promote 与独立 Publish 的正式镜像写入，按镜像仓库共�
 
 `release.py` 保留当前在线 Deployment 的配置、角色命令、资源和 PVC 绑定，仅替换应用及其数据检查 initContainer 的镜像。不更新 PostgreSQL/Redis Deployment、Secret 或持久化存储定义。
 
+协议版本从发布 tag 对应的 `miniprogram/config.js` 读取，显式传给前端两个 `NEXT_PUBLIC_*_VERSION` 构建参数，并写入镜像标签；复用、提升候选镜像时也核对这两个标签。跨端契约测试核对 API 默认值、Web、小程序及实际 Publish 工作流。新版 `release.py` 在停写前将前端镜像标签与 `app-env` 的协议版本比对，不一致或标签缺失直接失败，不会改写生产配置。启用该服务器校验需要通过现有运维流程更新 root 管理的 `release.py`；仅更新仓库或发布应用镜像不会自动安装服务器工具。协议版本升级需同步更新三端源码并经维护流程调整服务器配置后再发布。
+
 停机前完成包权限/摘要、磁盘余量、当前健康、CRI digest、源码 revision、前端 origin 和 server dry-run 核验。offline 导入归档，registry 经 `k3s crictl pull` 拉取固定 digest 并复用 containerd 已有层。registry 预检为每个镜像保守预留 4 GiB 下载与解压预算，再保留 4 GiB 备份/运行余量，首次拉取前合计要求至少 12 GiB。每次拉取前按剩余镜像数重新检查，两个镜像准备完成后继续要求至少 4 GiB。该预算是固定估算，尚未读取真实镜像解压大小，也不因层缓存命中而调低。offline 保留按归档大小计算的空间预检。两种模式都在停写前验证镜像及剩余空间。预检 Pod 使用独立 `schema-probe-env` Secret，其中只有 PostgreSQL 只读角色的连接串。它读取 alembic_version，要求等于镜像 migration heads，并只读挂载文件卷核对候选 UID/目录权限。Schema 变更仍使用单独维护的 `schema-migration-env` 与维护窗口。
 
 暂停并记录备份与证书 timer，等待维护 service 的 ActiveState/Job（包括 activating 的 oneshot）结束。依次停止 Nginx、五个应用角色，并等旧 Pod 全退出；执行一次停写完整备份。成功才应用零副本的候选 Deployment，恢复应用，等待全部就绪后恢复入口。八个 Deployment 和 HTTPS 健康通过、原活跃 timer 已恢复，才更新 CURRENT_IMAGE_RELEASE 并报告成功。
