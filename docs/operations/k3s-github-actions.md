@@ -90,6 +90,8 @@ PENDING_RELEASE 从预检完成起持续保留。候选尚未写入且原业务�
 
 2026-12-28 的 Deploy `52205116984` 中，回归测试约 14 分 22 秒，依赖安装约 44 秒，前端/后端镜像构建分别约 3 分 8 秒 / 1 分 23 秒。上传与服务器监控合计 76 分 21 秒，服务启动后的轮询最多 35 分钟，由此可推出启动轮询前约有 41 分钟以上等待；其上传与启动具体耗时仍待新计时验证。当前主清单共 581 个文件或 node ID，architecture 分配 119 项，api 67 项，services 395 项；api 另执行 3 个就绪边界文件，services 另执行云 OCR 边界文件。测试分组、镜像复用和增量拉取的实际耗时收益待新工作流验收。
 
+2026-12-29 的 Deploy `52355473130` 首次使用新工作流完成 `v5.6.2` 发布。整个 run 约 14 分 58 秒；deploy job 从 18:21:00 UTC 到 18:27:45 UTC，共约 6 分 45 秒。三组后端回归并行执行，最慢的 api 分片约 6 分 57 秒；两个候选镜像构建约 1 分 9 秒，通过全部门禁后提升正式标签。Runner 打包约 35 秒，offline 包为 406,558,387 字节，上传 290 秒（约 1.40 MB/s），排队 2 秒，服务器监控 66 秒。生产旧网关仍按 offline 协议接收并成功发布；该轮服务器工具未升级，因此没有服务端分阶段计时，registry 增量拉取也尚未实测。
+
 CI 的后端使用 Python 3.12，Deploy 回归使用 Python 3.11，本轮保留发布回归，不直接以 CI 成功替代。若后续复用测试证明，必须核对同一完整 SHA、可信工作流、测试范围及运行环境。缓存机制见 [setup-python 官方说明](https://github.com/actions/setup-python#caching-packages-dependencies)，并行门禁语义见 [GitHub jobs.needs](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idneeds)。
 
 ## 启用 registry 增量拉取
@@ -104,7 +106,8 @@ CI 的后端使用 Python 3.12，Deploy 回归使用 Python 3.11，本轮保留�
 
 ## 验证与限制
 
-- 2026-12-29 发布链路收口批次通过完整 K3s 回归 393 项、119 个 subtest，无跳过。新增 annotated tag 强制刷新与轻量本地 tag 替换回归、上传子进程忽略 SIGTERM 时的外层超时回收回归，并验证已回收进程不会再次收到进程组信号。Deploy job 现为 180 分钟、上传总时限 60 分钟且外层强杀宽限 15 秒；Actionlint v1.7.12（未启用 ShellCheck）、Ruff lint/format、Python 编译和严格文档链接检查通过。真实生产耗时与服务器配套工具升级仍待发布后观察。
+- 2026-12-29 发布链路收口批次通过完整 K3s 回归 393 项、119 个 subtest，无跳过。新增 annotated tag 强制刷新与轻量本地 tag 替换回归、上传子进程忽略 SIGTERM 时的外层超时回收回归，并验证已回收进程不会再次收到进程组信号。Deploy job 现为 180 分钟、上传总时限 60 分钟且外层强杀宽限 15 秒；Actionlint v1.7.12（未启用 ShellCheck）、Ruff lint/format、Python 编译和严格文档链接检查通过。随后由 Deploy `52355473130` 在生产完成验证，服务器配套工具升级仍待独立执行。
+- 2026-12-29 已通过 Deploy `52355473130` 发布 tag `v5.6.2`、revision `b6c2e3aaf`。工作流记录 `K3s release succeeded`；公网 API 健康、用户 `/welcome`、Admin `/login` 与 `/welcome` 及 Admin 受保护接口 401 边界均通过。整体 run 约 14 分 58 秒，deploy job 约 6 分 45 秒；服务器仍使用旧工具，仅记录 Actions 侧上传、排队与监控耗时。
 - 2026-12-29 深度审查修复批次通过完整 K3s 回归 389 项、119 个 subtest，无跳过。新增真实命令等待期间的 SIGTERM/SIGINT、收尾关闭入口、待处理标记恢复、JSON 写入失败重试/持久化、timer 状态快照及正式标签并发组契约验证。Actionlint（未启用 ShellCheck）、Ruff lint/format、30 个 Python 文件编译和严格文档链接检查通过；真实 GHCR/systemd/K3s 联合发布及耗时仍待服务器配套验收。
 - 2026-12-29 清理中断与备份退出确认修复批次通过完整 K3s 回归 370 项、119 个 subtest，无跳过。独立进程真实信号回归覆盖 SIGTERM/SIGINT 与四个触发位置；备份异常回归覆盖停止确认、服务仍激活、排队 Job、停止超时和查询失败；最终记录写入失败记录为 record-release。Actionlint、Ruff、Python 编译和文档链接检查通过，真实 systemd 服务停止及生产链路待服务器配套验收。
 - 2026-12-29 发布失败恢复修复批次通过完整 K3s 回归 354 项、119 个 subtest，无跳过。新增定时器与结果写入同时失败仍保留标记、首次失败阶段保留与白名单过滤、顶层写入失败受控退出、SSH start 强制超时回归。Actionlint、Ruff lint/format、Python 编译与文档检查通过，服务器配套安装及真实耗时待验收。

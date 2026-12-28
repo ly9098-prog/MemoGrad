@@ -6,6 +6,16 @@
 
 ---
 
+## 2026-12-29 — v5.6.2 发布链路优化与生产更新（b6c2e3aaf）
+
+- **授权与范围**：按“110，然后更新部署”执行。推送 `main` 提交 `b6c2e3aaf36c689143f159e3777beb8f5d3e7734`，创建并推送 annotated tag `v5.6.2`。发布包含 K3s 发布工作流与工具优化、测试和知识库记录；自 `v5.6.1` 以来没有业务运行代码或数据库 Schema 变更。本次使用 `image_transport=offline`，服务器现有网关和 `release.py` 未在本次升级。
+- **版本门禁**：目标提交 `b6c2e3aaf` 的 CI `52355424644`、Reliability Gate `52355424648`、CodeQL `52355423614` 均成功。Deploy run `52355473130` 完成 resolve、三组后端回归、K3s 工具测试、候选镜像构建与提升、offline 打包、受限 SSH 上传、服务器发布和成功结果回收。运行证据：https://github.com/ly9098-prog/MemoGrad/actions/runs/52355473130
+- **运行镜像**：backend 为 `ghcr.io/ly9098-prog/postgraduate-exam-ai-backend@sha256:29f1676300291900d3388663a9cd6ada35c1dbe0dfe5712ccfd7df262ac0d41d`，frontend 为 `ghcr.io/ly9098-prog/postgraduate-exam-ai-admin@sha256:b6fe2b0638ba7222ff28f0f28b217a55dce8855385957d2c08fbee7a8e973c11`。release_id 为 `52355473130-1`。
+- **发布耗时**：工作流从 18:12:47 UTC 至 18:27:45 UTC，共约 14 分 58 秒；deploy job 为 18:21:00 UTC 至 18:27:45 UTC，共约 6 分 45 秒。offline 包为 406,558,387 字节，上传 290 秒（约 1.40 MB/s），排队 2 秒，服务器监控 66 秒；三组回归中最慢的 api 分片约 6 分 57 秒。上一版 `v5.6.1` 的 deploy job 约 76 分钟。服务器未安装新版工具，因此本轮只有 Actions 侧上传、排队和监控计时，没有服务端分阶段耗时。
+- **公网验收**：`https://api.xzshub.top/health/live`、`https://api.xzshub.top/health`、`https://api.xzshub.top/api/v1/health`、`https://admin.xzshub.top/login`、`https://xzshub.top/welcome`、`https://admin.xzshub.top/welcome` 均返回 200；`https://api.xzshub.top/api/v1/health` 返回 `{"status":"ok"}`，`/health/live` 返回 `{"status":"ok"}`。`https://xzshub.top/` 按既有行为以 307 跳转 `/welcome`；未认证请求 Admin 域 `/api/admin/v1/app-users/summary?created_from=2026-01-01&created_to=2026-12-29` 返回 401。
+- **兼容与边界**：新 Runner 以原 offline 三文件协议上传，旧网关接收并返回成功；Actions 对新版阶段耗时字段保持可选兼容。本次未启用 registry 增量拉取、未执行数据库 Schema 迁移、小程序上传或真实账号登录态全流程验收。
+- **回退**：本次没有 Schema 变更；如需回退运行版本，可按现行 offline 流程从 `v5.6.1` 重新 dispatch Deploy。服务器工具升级或回退仍须遵守“先升级 `release.py` 再升级 `deploy_gateway.py`；回退时反向执行”的顺序。
+
 ## 2026-12-28 — v5.6.1 生产更新（e2a7a571f）
 
 - **授权与范围**：按“更新生产部署”执行。发布 tag `v5.6.1`，对应完整 revision `e2a7a571f02631e9cc4aa9dbce8e473abab4d8e9`，覆盖自 `v5.6.0` 以来的安全整改、Admin 权限边界修复、用户汇总接口与前端残留清理。发布范围仅为业务镜像；`v5.6.0..v5.6.1` 无 Alembic 迁移，也无 K3s 工具、部署编排或生产 origin 变更。

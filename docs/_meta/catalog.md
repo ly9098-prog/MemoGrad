@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**360**
-- 生成时间：2026-12-29T02:12:14+08:00
+- 生成时间：2026-12-29T02:28:56+08:00
 
 ## 根目录入口（29）
 
@@ -403,10 +403,10 @@
 |---|---|---|---|
 | [OCR识别异常](../project/BUGS.md) | reference | 2026-12-12 | 本轮修复已全面处理以下 5 个案例 + 5 个系统性架构问题（P0-P1）， 详见下方各案例标记和文末修复总结 |
 | [Bugs History](../project/BUGS_HISTORY.md) | historical | 2026-12-28 | 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准 |
-| [变更日志](../project/CHANGELOG.md) | historical | 2026-12-28 | 记录项目重大变更 |
-| [当前实现快照（2026-12-28）](../project/CURRENT_STATE.md) | active | 2026-12-28 | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 核验对象：当前源码基线 main@e2a7a571f；release tag v5.6.1 指向 e2a7a571f02631e9cc4aa9dbce8e473abab4d8e9。此前的 CodeQL / Secret Scanning 整改已由 c02319dec 提交，并随 v5.6.1 部署到生产。 核验方式：静态扫描 backend/、admin-frontend/… |
+| [变更日志](../project/CHANGELOG.md) | historical | 2026-12-29 | 记录项目重大变更 |
+| [当前实现快照（2026-12-29）](../project/CURRENT_STATE.md) | active | 2026-12-29 | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 核验对象：当前生产源码基线 main@b6c2e3aaf；release tag v5.6.2 指向 b6c2e3aaf36c689143f159e3777beb8f5d3e7734。此前的 CodeQL / Secret Scanning 整改已由 c02319dec 提交并随 v5.6.1 部署；v5.6.2 更新了 GitHub Actions 发布链路、K3s 工具… |
 | [Deploy Bugs History — 部署问题与修复记录](../project/DEPLOY_BUGS_HISTORY.md) | historical | 2026-12-29 | 2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md |
-| [Deploy Changelog — 生产发布与部署变更记录](../project/DEPLOY_CHANGELOG.md) | historical | 2026-12-28 | 2026-11-08 自 docs/project/DEPLOYPLAN.md 拆分（原 §0.1–0.3、§6–§8），章节编号沿用原文件，外部引用按号检索仍有效。 现行部署架构、流程与环境变量见 docs/project/DEPLOYPLAN.md；部署问题与修复记录见 docs/project/DEPLOYBUGSHISTORY.md。 2026-10-23 变更：移除原 §9.6/§9.7 两条生产补录番茄钟记录（一次性运维操作，留痕移至 docs/project/C… |
+| [Deploy Changelog — 生产发布与部署变更记录](../project/DEPLOY_CHANGELOG.md) | historical | 2026-12-29 | 2026-11-08 自 docs/project/DEPLOYPLAN.md 拆分（原 §0.1–0.3、§6–§8），章节编号沿用原文件，外部引用按号检索仍有效。 现行部署架构、流程与环境变量见 docs/project/DEPLOYPLAN.md；部署问题与修复记录见 docs/project/DEPLOYBUGSHISTORY.md。 2026-10-23 变更：移除原 §9.6/§9.7 两条生产补录番茄钟记录（一次性运维操作，留痕移至 docs/project/C… |
 | [部署方案：K3s 当前入口与旧 Compose 回退参考](../project/DEPLOY_PLAN.md) | reference | 2026-12-28 | 更新时间：2026-12-28（当前生产入口与迁移 head；历史发布条目保留原日期） 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 operations/README.md 和单节点 K3s 迁移运行手册。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／deploy.sh 命令仅在明确回退时使用。 当前迁移事实（2026-12-28 离线核验）：Alembic head 为 v38notificationchanne… |
 | [ENV-01..06 最终环境验收规划与执行记录](../project/ENV_ACCEPTANCE_PLAN_2026-10-31.md) | reference | 2026-12-28 | 更新：2026-11-01，Asia/Shanghai。生产依据为 DEPLOYPLAN.md，入口为 deploy/docker-compose.prod.yml 和 deploy/scripts/deploy.sh。小程序三处修复及隔离验收保留；2026-11-01经授权修复ENV-02登录/单题审核审计、上传取消和重置后迟响应竞态，隔离API/浏览器复验通过，见§11；旧统计门禁和提交准入收尾见§12。专用合成身份、角色及微信模拟器续验与清理见§13。最终环境验收尚未全… |
 | [生产库 408 公式卡内容修订记录（2026-11-25）](../project/FORMULA_408_CONTENT_REVISION_2026-11-25.md) | reference | 2026-12-28 | 范围：生产库 formulacards.examscope = 'exam408' 的 135 张已发布卡片。 本次实际修订 71 张；其余 64 张逐项复核后未改动。 生产入口：<production-host:<deploy-root，数据库 deploy-postgres-1 / postgraduate |

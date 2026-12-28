@@ -4,6 +4,13 @@
 
 ---
 
+## 2026-12-29：v5.6.2 发布链路优化与生产更新
+
+- **部署编排**：Deploy 将测试拆分为 architecture、api、services 三组并行执行，同时构建候选镜像；测试与 K3s 工具门禁全部通过后才提升正式版本与 SHA 标签。上传增加字节进度、120 秒停滞检测、60 分钟总时限和进程组清理，Actions 以 65 分钟上限监控服务器发布。
+- **兼容与安全**：offline 包继续兼容生产现有网关和发布程序；registry 增量拉取保留为需服务器配套安装后的显式选项。annotated tag 改为安全强制刷新，避免 Release 自动触发 Publish 时因本地 tag 形态不同而拒绝更新；正式标签写入继续使用 digest、revision、version、source 与 origin 门禁。
+- **生产发布**：推送 `main` `b6c2e3aaf` 并创建 tag `v5.6.2`；Deploy run `52355473130` 全阶段成功，新流程将发布 job 耗时由上一版约 76 分钟缩短到约 6 分 45 秒。本次部署使用 406,558,387 字节 offline OCI 包，上传 290 秒、排队 2 秒、服务器监控 66 秒；详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。
+- **门禁与验收**：`b6c2e3aaf` 的 CI、Reliability Gate、CodeQL 与 Deploy 均成功；API 健康、用户 `/welcome`、Admin `/login` 与 `/welcome` 均返回 200，用户根路径按预期 307 跳转 `/welcome`，Admin 用户汇总接口在未认证时返回 401。本次无 Alembic 迁移或小程序上传。
+
 ## 2026-12-28：v5.6.1 生产更新与 Admin 权限边界修复
 
 - **正式发布**：发布 tag `v5.6.1`，revision `e2a7a571f`；Deploy run `52205116984` 全阶段成功，生产更新完成。发布包含 `v5.6.0` 之后的 CodeQL / Secret Scanning 整改、用户汇总查询、Admin 登录与权限边界修复以及前端死代码清理；详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。

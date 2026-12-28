@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T02:12:14+08:00",
+  "generated_at": "2026-12-29T02:28:56+08:00",
   "root": "docs",
   "count": 360,
   "documents": [
@@ -8349,8 +8349,8 @@
         "启用 registry 增量拉取",
         "验证与限制"
       ],
-      "lines": 122,
-      "bytes": 23150,
+      "lines": 125,
+      "bytes": 24228,
       "updated": "2026-12-29",
       "topics": [
         "deployment-data"
@@ -8901,6 +8901,7 @@
       "summary": "记录项目重大变更",
       "tags": [],
       "headings": [
+        "2026-12-29：v5.6.2 发布链路优化与生产更新",
         "2026-12-28：v5.6.1 生产更新与 Admin 权限边界修复",
         "2026-12-28：v5.6.0、通知中心、官网与单节点 K3s 发布",
         "2026-12-12：项目知识库重构与检索收敛（本地文档）",
@@ -8939,9 +8940,9 @@
         "更早",
         "相关链接"
       ],
-      "lines": 585,
-      "bytes": 66449,
-      "updated": "2026-12-28",
+      "lines": 592,
+      "bytes": 67903,
+      "updated": "2026-12-29",
       "topics": [
         "governance",
         "roadmap-archive"
@@ -8949,11 +8950,11 @@
     },
     {
       "path": "project/CURRENT_STATE.md",
-      "title": "当前实现快照（2026-12-28）",
+      "title": "当前实现快照（2026-12-29）",
       "area": "project",
       "lifecycle": "active",
       "authority": "canonical",
-      "summary": "用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 核验对象：当前源码基线 main@e2a7a571f；release tag v5.6.1 指向 e2a7a571f02631e9cc4aa9dbce8e473abab4d8e9。此前的 CodeQL / Secret Scanning 整改已由 c02319dec 提交，并随 v5.6.1 部署到生产。 核验方式：静态扫描 backend/、admin-frontend/…",
+      "summary": "用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 核验对象：当前生产源码基线 main@b6c2e3aaf；release tag v5.6.2 指向 b6c2e3aaf36c689143f159e3777beb8f5d3e7734。此前的 CodeQL / Secret Scanning 整改已由 c02319dec 提交并随 v5.6.1 部署；v5.6.2 更新了 GitHub Actions 发布链路、K3s 工具…",
       "tags": [
         "current",
         "architecture",
@@ -8984,8 +8985,8 @@
         "12. 继续阅读"
       ],
       "lines": 196,
-      "bytes": 18642,
-      "updated": "2026-12-28",
+      "bytes": 18762,
+      "updated": "2026-12-29",
       "topics": [
         "governance"
       ]
@@ -8999,6 +9000,7 @@
       "summary": "2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md",
       "tags": [],
       "headings": [
+        "2026-12-29 annotated tag 发布与上传超时清理修复",
         "2026-12-29 深度审查：命令等待中断、收尾失败与标签互斥",
         "2026-12-29 清理中断、备份退出确认与最终记录阶段修复",
         "2026-12-29 发布失败标记、首次失败阶段与启动超时修复",
@@ -9013,8 +9015,8 @@
         "9.4 容器时区与北京时间时差",
         "相关链接"
       ],
-      "lines": 172,
-      "bytes": 18203,
+      "lines": 180,
+      "bytes": 19359,
       "updated": "2026-12-29",
       "topics": [
         "governance",
@@ -9031,6 +9033,7 @@
       "summary": "2026-11-08 自 docs/project/DEPLOYPLAN.md 拆分（原 §0.1–0.3、§6–§8），章节编号沿用原文件，外部引用按号检索仍有效。 现行部署架构、流程与环境变量见 docs/project/DEPLOYPLAN.md；部署问题与修复记录见 docs/project/DEPLOYBUGSHISTORY.md。 2026-10-23 变更：移除原 §9.6/§9.7 两条生产补录番茄钟记录（一次性运维操作，留痕移至 docs/project/C…",
       "tags": [],
       "headings": [
+        "2026-12-29 — v5.6.2 发布链路优化与生产更新（b6c2e3aaf）",
         "2026-12-28 — v5.6.1 生产更新（e2a7a571f）",
         "2026-12-28 — 官网触屏巡游修复与 K3s 首次 GitHub Actions 发布（9ffaa3a63 / 580f204be）",
         "2026-12-03 — 学习报告 A1 重构、审查收尾与后端发布（7586a6fe / 79125039 / dfc8e51b / efbd1c3e / bf428885 / 24f8016e）",
@@ -9103,9 +9106,9 @@
         "8.6 服务器 .env 推荐值（完整版）",
         "相关链接"
       ],
-      "lines": 831,
-      "bytes": 143438,
-      "updated": "2026-12-28",
+      "lines": 841,
+      "bytes": 146286,
+      "updated": "2026-12-29",
       "topics": [
         "governance",
         "deployment-data",
