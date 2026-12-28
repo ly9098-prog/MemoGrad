@@ -47,7 +47,7 @@ test('reRenderCurrentQuestion is a no-op for invalid index', () => {
 })
 
 test('reRenderCurrentQuestion is a no-op when buildViewModel returns null', () => {
-  const { controller, state } = createHarness()
+  const { state } = createHarness()
   const controller2 = createSelfHealController({
     setSafeModeActive: () => {},
     getQuestions: () => state.questions,

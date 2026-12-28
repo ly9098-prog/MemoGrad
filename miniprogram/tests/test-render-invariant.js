@@ -2,7 +2,7 @@
  * Render Invariant regression tests for stem-render.js
  * Run: cd miniprogram && node tests/test-render-invariant.js
  */
-var { RENDER_MODE, buildRenderModel, resetRenderGuard, setRenderGuardPage, buildRichTextNodes } = require('../subpackages/study/utils/stem-render')
+var { RENDER_MODE, buildRenderModel, resetRenderGuard, buildRichTextNodes } = require('../subpackages/study/utils/stem-render')
 var { _deduplicateRepeatedText } = require('../subpackages/study/utils/stem-render-text')
 
 var passed = 0

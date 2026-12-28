@@ -1,6 +1,6 @@
 <app-dialog id="appDialog" theme="mint"></app-dialog>
 <view class="fl-page">
-  <premium-nav title="MemoGrad" variant="folio" show-back="{{false}}" background-color="#E9F2EE" bind:back="goBack" />
+  <premium-nav title="速记卡库" variant="folio" show-back="{{true}}" background-color="#E9F2EE" bind:back="goBack" />
 
   <view class="fl-content {{contentReady ? 'route-enter-opacity' : ''}}">
     <view class="fl-masthead">
@@ -63,8 +63,10 @@
           </view>
         </view>
         <button class="fl-filter-button {{activeChapterId || activeTags.length || onlyFavorites || activeStudyCardType ? 'is-filtered' : ''}} fl-button" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" bindtap="toggleMoreSheet" aria-label="筛选卡片{{activeChapterId || activeTags.length || onlyFavorites || activeStudyCardType ? '，已应用筛选' : ''}}" aria-expanded="{{showMoreSheet}}">
-          <image class="fl-ui-icon" src="/assets/icons/wrong-book/sliders.svg" mode="aspectFit" aria-hidden="true" />
-          <text class="fl-filter-dot" wx:if="{{activeChapterId || activeTags.length || onlyFavorites || activeStudyCardType}}">{{activeTags.length + (activeChapterId ? 1 : 0) + (onlyFavorites ? 1 : 0) + (activeStudyCardType ? 1 : 0)}}</text>
+          <view class="fl-filter-surface">
+            <image class="fl-ui-icon" src="/assets/icons/wrong-book/settings.svg" mode="aspectFit" aria-hidden="true" />
+            <text class="fl-filter-dot" wx:if="{{activeChapterId || activeTags.length || onlyFavorites || activeStudyCardType}}">{{activeTags.length + (activeChapterId ? 1 : 0) + (onlyFavorites ? 1 : 0) + (activeStudyCardType ? 1 : 0)}}</text>
+          </view>
         </button>
       </view>
     </view>
@@ -216,14 +218,15 @@
     </view>
   </view>
 
-  <motion-sheet show="{{showSubjectPicker}}" label="选择学科" content-motion="fade" corner-radius="6" background="#FFFFFF" safe-area="{{false}}" layer="{{120}}" bind:close="toggleSubjectPicker">
+  <motion-sheet show="{{showSubjectPicker}}" label="选择学科" content-motion="fade" corner-radius="16" handle-color="#D9E5E1" background="#F5F8F7" safe-area="{{false}}" layer="{{120}}" bind:close="toggleSubjectPicker">
     <view class="fl-bottom-sheet fl-subject-sheet motion-sheet-panel" catchtap="noop">
-      <view class="fl-sheet-head">
-        <view>
-          <text class="fl-sheet-title">选择学科</text>
+      <view class="fl-subject-sheet-head">
+        <view class="fl-subject-sheet-heading">
+          <text class="fl-subject-sheet-title">选择学科</text>
+          <text class="fl-subject-sheet-subtitle">切换当前速记卡库</text>
         </view>
-        <view class="fl-sheet-close" bindtap="toggleSubjectPicker" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80">
-          <image class="fl-ui-icon" src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" aria-hidden="true" />
+        <view class="fl-subject-sheet-close" bindtap="toggleSubjectPicker" hover-class="fl-subject-sheet-close-pressed" hover-start-time="0" hover-stay-time="80" role="button" aria-label="关闭学科选择">
+          <image class="fl-subject-sheet-close-icon" src="/assets/icons/mobile-controls/x.svg" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
       <view class="fl-subject-options">
@@ -233,12 +236,17 @@
           wx:for-item="s"
           wx:key="code"
           data-code="{{s.code}}"
-          hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80"
-          role="button" aria-pressed="{{s.active}}"
+          hover-class="fl-subject-option-pressed" hover-start-time="0" hover-stay-time="80"
+          role="button" aria-pressed="{{s.active}}" aria-label="{{s.name}}{{s.active ? '，当前学科' : ''}}"
           bindtap="onSubjectChange"
         >
-          <text class="fl-subject-option-name">{{s.name}}</text>
-          <image class="fl-ui-icon" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" wx:if="{{s.active}}" />
+          <text class="fl-subject-option-ordinal">{{index < 9 ? '0' : ''}}{{index + 1}}</text>
+          <view class="fl-subject-option-main">
+            <text class="fl-subject-option-name">{{s.name}}</text>
+            <text class="fl-subject-current" wx:if="{{s.active}}">当前</text>
+          </view>
+          <text class="fl-subject-option-count" wx:if="{{!s.active && s.count >= 0}}">{{s.count}}</text>
+          <image class="fl-subject-option-check" wx:if="{{s.active}}" src="/assets/icons/mobile-controls/check.svg" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
     </view>

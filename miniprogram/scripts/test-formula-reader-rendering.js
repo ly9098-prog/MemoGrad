@@ -326,15 +326,6 @@ assert(hasGoodKatex, 'good formula must still render through KaTeX when co-locat
 var mixedProseStr = JSON.stringify(mixedProseNodes)
 assert(mixedProseStr.indexOf('已知公式') >= 0, 'Chinese prose "已知公式" must be preserved')
 
-var mixedProseNodes = parse(mixedProseHtml)
-var mixedProseClasses = collectClasses(mixedProseNodes)
-// The good formula (sin^2 x) must still produce KaTeX nodes
-var hasGoodKatex = mixedProseClasses.some(function (name) { return /katex/.test(name) })
-assert(hasGoodKatex, 'good formula must still render through KaTeX when co-located with broken formula')
-
-// The "已知公式" and "，且" Chinese prose must still be present in rendered output
-var mixedProseStr = JSON.stringify(mixedProseNodes)
-assert(mixedProseStr.indexOf('已知公式') >= 0, 'Chinese prose "已知公式" must be preserved')
 // No color:red errors anywhere in the result
 assert(mixedProseStr.indexOf('color:red') < 0, 'no KaTeX error styling must appear in surgical fallback')
 
@@ -373,7 +364,6 @@ var detHtml = formulaContent.normalizeMixedContent('det(A)')
 assert(detHtml.indexOf('\\left|') >= 0, 'det(A) in mixed content must produce \\left|...\\right|')
 
 var detNodes = parse(detHtml)
-var detClasses = collectClasses(detNodes)
 // \left|...\right| produces delimiter spans — no "mop" class since it's not an operator
 // Instead, verify no KaTeX parse error appears
 assert(!JSON.stringify(detNodes).includes('color:red'), 'det(A) rendering must not produce KaTeX error')

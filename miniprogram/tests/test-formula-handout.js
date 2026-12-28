@@ -39,6 +39,34 @@ function cardFixture() {
 }
 const tap = index => ({ currentTarget: { dataset: { index } } })
 
+const limits = {
+  id: 2, title: '两个重要极限', study_card_type: 'formula',
+  summary: '考研数学中使用频率最高的两个极限，几乎每年必考。',
+  conditions: '两个重要极限适用的前提是极限过程分别符合x→0和x→∞（或x→0时(1+x)^{1/x}）。',
+  symbol_notes: 'e≈2.71828，为自然对数的底数。',
+  error_tips: '易错：lim(x→0) (sin x)/x = 1，不是0；lim(x→0) (sin 2x)/x = 2，不是1。第二个重要极限底数是(1+1/x)，不是(1+x)。',
+}
+
+test('handout breaks prose into tips without separating equations or duplicating structured bullets', () => {
+  const { instance, change } = cardFixture()
+  change(limits)
+  const rows = instance.data.content.errorTipRows
+  assert.deepEqual(Array.from(rows, row => row.nodes.filter(node => node.l === 'T').length), [1, 1, 2])
+  assert.deepEqual(Array.from(rows, row => row.nodes.map(node => node.text || '').join('')), ['，不是0', '，不是1', '第二个重要极限底数是，不是'])
+  change({ id: 3, error_tips: JSON.stringify([{ text: '不要混淆；仍属同一条', note: '补充说明' }, '另一条']) })
+  const structured = instance.data.content.errorTipRows
+  assert.equal(structured.length, 2)
+  assert.match(JSON.stringify(structured[0]), /补充说明/)
+  assert.doesNotMatch(JSON.stringify(structured), /fc-structured-marker/)
+  assert.equal(instance.data.activeSection, 'errors')
+  change({ id: 5, error_tips: '易错：$a\\text{；}b$；<strong>强调条件</strong>。保留说明。' })
+  assert.equal(instance.data.content.errorTipRows.length, 3)
+  assert.match(JSON.stringify(instance.data.content.errorTipRows[0]), /；/)
+  assert.match(JSON.stringify(instance.data.content.errorTipRows[1]), /strong/)
+  change({ id: 4, title: '空卡' })
+  assert.equal(instance.data.content.errorTipRows.length, 0)
+})
+
 test('examples start folded and toggle independently without modifying content or flip state', () => {
   const { instance } = cardFixture()
   const content = instance.data.content
@@ -246,6 +274,14 @@ test('native handout preserves counts, headings, explicit status and folded answ
   assert.equal(words(byClass(expanded, 'fc-example-toggle')[1]), '收起解析')
   assert.match(byClass(expanded, 'fc-example-toggle-icon')[1].attr.class, /\bis-open\b/)
   assert.equal(byClass(expanded, 'fc-expand-button')[0].attr.catchtap, 'openFormulaReading')
+  change(limits)
+  for (const recitationMode of [false, true]) {
+    const handout = tree({ recitationMode, isFlipped: recitationMode })
+    assert.deepEqual(byClass(handout, 'fc-memory-label').map(words), ['地位', '前提', '符号'])
+    assert.deepEqual(byClass(handout, 'fc-section-title').map(words), ['记忆提示', '易错辨析'])
+    assert.equal(byClass(handout, 'fc-error-dot').length, 3)
+    assert.equal(byClass(handout, 'fc-error-row').length, 3)
+  }
 })
 
 test('rapid anchors keep the last target when layout callbacks arrive out of order', () => {

@@ -69,7 +69,6 @@ test('draw skips when progress unchanged', () => {
   const h = makeHarness({ progress: 0.5 })
   const ctrl = createDrawRingController(h.options)
   ctrl.draw(300, false)
-  const ops1 = h.ctx.ops.length
   h.ctx.ops.length = 0
   ctrl.draw(300, false)
   assert.equal(h.ctx.ops.length, 0)

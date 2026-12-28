@@ -8,6 +8,7 @@ Component({
     label: { type: String, value: '选择科目' },
     variant: { type: String, value: 'slide' },
     background: { type: String, value: '#FBFFFD' },
+    handleColor: { type: String, value: '#A8CABB' },
     layer: { type: Number, value: 160 },
     safeArea: { type: Boolean, value: true },
     contentMotion: { type: String, value: 'slide' },
@@ -45,7 +46,7 @@ Component({
   methods: {
     onReaderResize() {
       wx.nextTick(() => {
-        if (!this._attached || !this.data.rendered || !this.properties.show ||
+        if (!this._attached || !this.data.rendered || this.data.measuring || !this.properties.show ||
             this.properties.closing || this._closeTimer ||
             (this.data.command && this.data.command.close)) return
         this.measure(true)

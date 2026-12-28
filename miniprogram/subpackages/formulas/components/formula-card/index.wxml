@@ -26,10 +26,10 @@
 </template>
 
 <template name="chapter-nav">
-  <view class="fc-anchor-nav" wx:if="{{formulaBlocks.length || card.isFunctionGraph || card.is_function_graph || card.card_type === 'function_graph' || content.summaryNodes.length || content.conditionsNodes.length || content.symbolNotesNodes.length || content.secondaryNodes.length || content.errorTipsNodes.length || content.examples.length}}" aria-label="讲义章节">
+  <view class="fc-anchor-nav" wx:if="{{formulaBlocks.length || card.isFunctionGraph || card.is_function_graph || card.card_type === 'function_graph' || content.summaryNodes.length || content.conditionsNodes.length || content.symbolNotesNodes.length || content.secondaryNodes.length || content.errorTipRows.length || content.examples.length}}" aria-label="讲义章节">
     <button wx:if="{{formulaBlocks.length || card.isFunctionGraph || card.card_type === 'function_graph' || card.is_function_graph}}" class="fc-anchor {{activeSection === 'formula' ? 'is-active' : ''}}" size="mini" data-section="formula" bindtap="onSectionTap" hover-class="fc-control-pressed" hover-start-time="0" hover-stay-time="80" aria-pressed="{{activeSection === 'formula'}}"><text>公式</text><view class="fc-anchor-mark" aria-hidden="true"></view></button>
     <button wx:if="{{content.summaryNodes.length || content.conditionsNodes.length || content.symbolNotesNodes.length || content.secondaryNodes.length}}" class="fc-anchor {{activeSection === 'memory' ? 'is-active' : ''}}" size="mini" data-section="memory" bindtap="onSectionTap" hover-class="fc-control-pressed" hover-start-time="0" hover-stay-time="80" aria-pressed="{{activeSection === 'memory'}}"><text>要点</text><view class="fc-anchor-mark" aria-hidden="true"></view></button>
-    <button wx:if="{{content.errorTipsNodes.length}}" class="fc-anchor {{activeSection === 'errors' ? 'is-active' : ''}}" size="mini" data-section="errors" bindtap="onSectionTap" hover-class="fc-control-pressed" hover-start-time="0" hover-stay-time="80" aria-pressed="{{activeSection === 'errors'}}"><text>易错</text><view class="fc-anchor-mark" aria-hidden="true"></view></button>
+    <button wx:if="{{content.errorTipRows.length}}" class="fc-anchor {{activeSection === 'errors' ? 'is-active' : ''}}" size="mini" data-section="errors" bindtap="onSectionTap" hover-class="fc-control-pressed" hover-start-time="0" hover-stay-time="80" aria-pressed="{{activeSection === 'errors'}}"><text>易错</text><view class="fc-anchor-mark" aria-hidden="true"></view></button>
     <button wx:if="{{content.examples.length}}" class="fc-anchor {{activeSection === 'examples' ? 'is-active' : ''}}" size="mini" data-section="examples" bindtap="onSectionTap" hover-class="fc-control-pressed" hover-start-time="0" hover-stay-time="80" aria-pressed="{{activeSection === 'examples'}}"><text>例题</text><view class="fc-anchor-mark" aria-hidden="true"></view></button>
   </view>
 </template>
@@ -76,18 +76,21 @@
     </view>
   </view>
 
-  <view id="fc-section-memory" data-section="memory" class="fc-reading-section fc-chapter" wx:if="{{content.summaryNodes.length || content.conditionsNodes.length || content.symbolNotesNodes.length || content.secondaryNodes.length}}">
-    <view class="fc-section-heading"><view class="fc-section-heading-copy"><text class="fc-section-number">02</text><text class="fc-section-title">{{recite && content.summaryNodes.length ? '记忆提示' : '记忆与条件'}}</text></view></view>
-    <view class="fc-memory-row" wx:if="{{content.summaryNodes.length}}"><text wx:if="{{!recite}}" class="fc-memory-label">{{card.study_card_type === 'formula' ? '记忆提示' : '核心记忆'}}</text><rich-text class="fc-rich-text" nodes="{{content.summaryNodes}}" user-select="{{true}}" /></view>
-    <view class="fc-memory-row" wx:if="{{content.conditionsNodes.length}}"><text wx:if="{{!recite}}" class="fc-memory-label">{{card.study_card_type === 'protocol_rule' ? '规则边界' : '适用条件'}}</text><rich-text class="fc-rich-text" nodes="{{content.conditionsNodes}}" user-select="{{true}}" /></view>
-    <view class="fc-memory-row" wx:if="{{content.symbolNotesNodes.length}}"><text class="fc-memory-label">符号说明</text><rich-text class="fc-rich-text" nodes="{{content.symbolNotesNodes}}" user-select="{{true}}" /></view>
-    <view class="fc-memory-row" wx:if="{{content.secondaryNodes.length}}"><text class="fc-memory-label">{{card.template_type === 'contrast' ? '对比要点' : '常见结论'}}</text><rich-text class="fc-rich-text" nodes="{{content.secondaryNodes}}" user-select="{{true}}" /></view>
+  <view id="fc-section-memory" data-section="memory" class="fc-reading-section fc-chapter fc-handout fc-memory" wx:if="{{content.summaryNodes.length || content.conditionsNodes.length || content.symbolNotesNodes.length || content.secondaryNodes.length}}">
+    <view class="fc-section-heading"><view class="fc-section-heading-copy"><text class="fc-section-number">02</text><text class="fc-section-title">记忆提示</text></view></view>
+    <view class="fc-memory-row" wx:if="{{content.summaryNodes.length}}"><text class="fc-memory-label">{{content.summaryLabel || '要点'}}</text><rich-text class="fc-rich-text fc-memory-summary" nodes="{{content.summaryNodes}}" user-select="{{true}}" /></view>
+    <view class="fc-memory-row" wx:if="{{content.conditionsNodes.length}}"><text class="fc-memory-label">{{card.study_card_type === 'protocol_rule' ? '边界' : '前提'}}</text><rich-text class="fc-rich-text" nodes="{{content.conditionsNodes}}" user-select="{{true}}" /></view>
+    <view class="fc-memory-row" wx:if="{{content.symbolNotesNodes.length}}"><text class="fc-memory-label">符号</text><rich-text class="fc-rich-text" nodes="{{content.symbolNotesNodes}}" user-select="{{true}}" /></view>
+    <view class="fc-memory-row" wx:if="{{content.secondaryNodes.length}}"><text class="fc-memory-label">{{card.template_type === 'contrast' ? '对比' : '结论'}}</text><rich-text class="fc-rich-text" nodes="{{content.secondaryNodes}}" user-select="{{true}}" /></view>
   </view>
-  <view id="fc-section-errors" data-section="errors" class="fc-reading-section fc-chapter" wx:if="{{content.errorTipsNodes.length}}">
+  <view id="fc-section-errors" data-section="errors" class="fc-reading-section fc-chapter fc-handout" wx:if="{{content.errorTipRows.length}}">
     <view class="fc-section-heading"><view class="fc-section-heading-copy"><text class="fc-section-number">03</text><text class="fc-section-title">易错辨析</text></view></view>
     <view class="fc-error-section">
       <view class="fc-error-caption"><text class="fc-error-symbol" aria-hidden="true">ⓘ</text><text>审题留意</text></view>
-      <rich-text class="fc-rich-text" nodes="{{content.errorTipsNodes}}" user-select="{{true}}" />
+      <view class="fc-error-row" wx:for="{{content.errorTipRows}}" wx:for-item="tip" wx:key="_key">
+        <view class="fc-error-dot" aria-hidden="true"></view>
+        <rich-text class="fc-rich-text" nodes="{{tip.nodes}}" user-select="{{true}}" />
+      </view>
     </view>
   </view>
   <view id="fc-section-examples" data-section="examples" class="fc-reading-section fc-chapter" wx:if="{{content.examples.length}}">
@@ -110,7 +113,7 @@
       </block>
     </view>
   </view>
-  <text class="fc-content-empty" wx:if="{{!formulaBlocks.length && !content.summaryNodes.length && !content.conditionsNodes.length && !content.symbolNotesNodes.length && !content.secondaryNodes.length && !content.errorTipsNodes.length && !content.examples.length && card.card_type !== 'function_graph' && !card.is_function_graph && !card.isFunctionGraph}}">这张速记卡暂无正文，可切换其他卡片</text>
+  <text class="fc-content-empty" wx:if="{{!formulaBlocks.length && !content.summaryNodes.length && !content.conditionsNodes.length && !content.symbolNotesNodes.length && !content.secondaryNodes.length && !content.errorTipRows.length && !content.examples.length && card.card_type !== 'function_graph' && !card.is_function_graph && !card.isFunctionGraph}}">这张速记卡暂无正文，可切换其他卡片</text>
 </template>
 
 <view class="formula-card-wrap template-{{card.template_type || 'standard'}} study-{{card.study_card_type || 'formula'}}">

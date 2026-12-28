@@ -261,12 +261,6 @@
 .fc-section-heading-copy { display: flex; align-items: baseline; min-width: 0; gap: 12px; }
 .fc-section-number { color: #1F6E59; font: italic 700 16px/1.5 Georgia, "Times New Roman", serif; }
 .fc-section-count { color: #788D85; font: 500 12px/1.5 -apple-system, "PingFang SC", sans-serif; white-space: nowrap; }
-.fc-memory-row { display: flex; align-items: flex-start; gap: 18px; margin-top: 16px; }
-.fc-memory-label { width: 60px; flex: 0 0 60px; padding-top: 2px; color: #748D83; font: 12px/1.72 -apple-system, "PingFang SC", sans-serif; }
-.fc-memory-row .fc-rich-text { flex: 1; width: 0; }
-.fc-error-section { padding: 14px 16px; border: 1px solid #E6D7BE; border-radius: 6px; background: #F6F0E6; }
-.fc-error-caption { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; color: #AD7227; font: 11px/1.5 -apple-system, "PingFang SC", sans-serif; font-weight: 600; }
-.fc-error-symbol { font-size: 13px; }
 .fc-example-action { display: flex; justify-content: flex-end; margin-top: 10px; }
 .formula-card-wrap .fc-example-toggle { display: inline-flex; align-items: center; justify-content: flex-start; width: auto; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: #1F6E59; font: 600 12px/1.5 -apple-system, "PingFang SC", sans-serif; }
 .fc-example-toggle::after { border: 0; }
@@ -307,9 +301,34 @@
 .fc-flip-back .fc-reading-line { padding: 9px 0 5px; }
 .fc-flip-back .fc-reading-line.is-continuation { padding-top: 3px; }
 .fc-flip-back .fc-block-note { margin-top: 4px; font-size: 13px; color: #687D76; text-align: center; }
-.fc-flip-back .fc-memory-row { margin-top: 8px; gap: 10px; }
 .fc-flip-back .fc-rich-text { font-size: 16px; line-height: 1.75; }
 .fc-flip-back .fc-chapter:last-child { padding-bottom: 12px; }
+.fc-chapter.fc-handout { padding-top: 18px; }
+.fc-handout .fc-section-heading { margin-bottom: 12px; }
+.fc-handout .fc-section-heading-copy { gap: 7px; align-items: center; }
+.fc-handout .fc-section-number { font: italic 600 19px/24px "Times New Roman", Georgia, serif; font-variant-numeric: lining-nums; }
+.fc-handout .fc-section-title { color: #18392F; font-size: 16.5px; line-height: 24px; }
+.fc-handout .fc-rich-text { flex: 1; width: 0; color: #243B34; font-size: clamp(12px, 22rpx, 15px); line-height: 1.55; }
+.fc-memory { padding-bottom: 20px; }
+.fc-memory .fc-section-heading { margin-bottom: 10px; }
+.fc-memory .fc-memory-summary { font-size: clamp(11.5px, 22rpx, 15px); letter-spacing: -.04em; }
+.fc-memory-row { display: flex; align-items: flex-start; gap: 8px; }
+.fc-memory-row + .fc-memory-row { margin-top: 8px; padding-top: 9px; border-top: 1px solid #E4EBE7; }
+.fc-memory-label {
+  flex: 0 0 31px;
+  margin-top: 1px;
+  border-radius: 3px;
+  background: #EFF4F1;
+  color: #536E64;
+  font: 500 10px/17px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  text-align: center;
+}
+.fc-error-section { padding: 10px 11px; border: 1px solid #E6D7BE; border-radius: 8px; background: #F8F1E5; }
+.fc-error-caption { display: flex; align-items: center; gap: 5px; margin-bottom: 5px; color: #996A2E; font: 600 10px/15px -apple-system, "PingFang SC", sans-serif; }
+.fc-error-symbol { font-size: 11px; }
+.fc-error-row { display: flex; align-items: flex-start; gap: 8px; }
+.fc-error-row + .fc-error-row { margin-top: 6px; padding-top: 6px; border-top: 1px solid #EEE4D4; }
+.fc-error-dot { flex: 0 0 4px; height: 4px; margin: 10px 0 0 3px; border-radius: 50%; background: #AD7227; }
 @media (max-width: 360px) {
   .fc-tag { font-size: max(28rpx, 14px); }
   .fc-flip-front { padding: 16px 16px 20px; }

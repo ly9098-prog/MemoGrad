@@ -123,22 +123,34 @@
 .premium-nav-mint .premium-nav-back { background: #FFFFFF; border: 1rpx solid #D8EEE6; }
 .premium-nav-mint .premium-nav-caption { color: #507568; }
 
-/* A2-1a formula folio: left-aligned imprint, seamless with the masthead. */
-.premium-nav-folio { background: #E9F2EE; color: #748D83; box-shadow: none; }
+/* A2-1a formula folio: centered library title, circular back action and a seamless mint canvas. */
+.premium-nav-folio { background: #E9F2EE; color: #15392F; box-shadow: none; }
+.premium-nav-folio .premium-nav-inner { padding-left: 32rpx; }
+.premium-nav-folio .premium-nav-back {
+  width: 32px;
+  height: 32px;
+  margin-right: 0;
+  box-sizing: border-box;
+  background: #F6FAF8;
+  border: 1px solid #D6E3DE;
+}
+.premium-nav-folio .premium-nav-back-image { width: 20px; height: 20px; opacity: .9; }
 .premium-nav-folio .premium-nav-copy {
-  left: 40rpx;
-  right: 112px;
-  max-width: none;
-  justify-content: flex-start;
-  transform: translateY(-50%);
-  text-align: left;
+  left: 50%;
+  right: auto;
+  max-width: calc(100% - 220rpx);
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  text-align: center;
 }
 .premium-nav-folio .premium-nav-title {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
+  color: #15392F;
+  font-family: "Songti SC", "Noto Serif CJK SC", STSong, SimSun, serif;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: .5px;
+  text-transform: none;
 }
 
 /* Opt-in seamless slate canvas nav for the A1 learning report. It matches the

@@ -83,7 +83,7 @@ test('setCurrent handles invalid indexes and empty question lists', () => {
 })
 
 test('moveTo settles the previous item, syncs it, then changes the current item', async () => {
-  const { controller, state } = createHarness({
+  const { state } = createHarness({
     getCurrentItemId: () => '102',
   })
   const order = []

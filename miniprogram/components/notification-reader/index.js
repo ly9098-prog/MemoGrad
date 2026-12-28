@@ -35,6 +35,8 @@ function present(item) {
     summary: body.replace(/\s+/g, ' ').slice(0, 160),
     segments: [],
     blocks: [],
+    detailMounted: false,
+    detailLoaded: false,
   }
 }
 
@@ -61,14 +63,8 @@ Component({
     } },
   },
   data: {
-    contentHeight: 128,
     items: [], loading: false, error: '', expired: false, unreadCount: 0,
-    expandedId: '', detailLoading: false, detailError: '', readError: '', marking: false, scrollTarget: '',
-  },
-  observers: {
-    'items, expandedId, loading, expired, error, detailLoading, detailError, readError': function () {
-      this.scheduleMeasure()
-    },
+    expandedId: '', detailLoading: false, detailError: '', readError: '', marking: false,
   },
   lifetimes: {
     attached() {
@@ -81,26 +77,10 @@ Component({
   },
   pageLifetimes: {
     hide() { this.invalidate() },
-    resize() { this.scheduleMeasure() },
   },
   methods: {
-    scheduleMeasure() {
-      if (!this._attached || !this.properties.show) return
-      const revision = this._measureRevision = (this._measureRevision || 0) + 1
-      const current = () => this._attached && this.properties.show && revision === this._measureRevision
-      wx.nextTick(() => {
-        if (!current()) return
-        this.createSelectorQuery().select('.reader-content').boundingClientRect().exec(rows => {
-          const bounds = rows[0]
-          if (!current() || !bounds || !bounds.width || !bounds.height) return
-          const contentHeight = Math.ceil(bounds.height)
-          if (contentHeight !== this.data.contentHeight) this.setData({ contentHeight })
-        })
-      })
-    },
     invalidate() {
       this._active = false
-      this._measureRevision = (this._measureRevision || 0) + 1
       clearTimeout(this._readTimer)
       this._generation = (this._generation || 0) + 1
       this._detailSequence = (this._detailSequence || 0) + 1
@@ -138,8 +118,8 @@ Component({
       this._readFlights = new Set()
       this._readResults = new Map()
       this._manualUnread = new Set()
-      this.setData({ items: [], expandedId: '', loading: true, error: '', expired: false, contentHeight: 128,
-        unreadCount: 0, detailError: '', readError: '', marking: false, detailLoading: false, scrollTarget: '' })
+      this.setData({ items: [], expandedId: '', loading: true, error: '', expired: false,
+        unreadCount: 0, detailError: '', readError: '', marking: false, detailLoading: false })
       if (!auth.isLoggedIn()) {
         this.setData({ loading: false, expired: true })
         return
@@ -151,16 +131,13 @@ Component({
           notifications.getUnreadCount(),
         ])
         if (!this.current(generation)) return
-        const selected = unread.items[0] || recent.items[0]
         const unreadIds = new Set(unread.items.map(item => String(item.id)))
         const rows = [...unread.items, ...recent.items.filter(item => !unreadIds.has(String(item.id)))]
-        this.publishCount(count)
         this.setData({
           items: rows.map(present), loading: false,
-          expandedId: selected ? String(selected.id) : '', detailLoading: Boolean(selected),
-        }, () => {
-          if (selected && this.current(generation)) this.expandMessage(String(selected.id))
+          expandedId: '', detailLoading: false,
         })
+        this.publishCount(count)
       } catch (error) {
         if (generation !== this._generation || !this._attached || !this.properties.show) return
         if (!notifications.isNotificationScopeCurrent(this._scope)) { this.close(); return }
@@ -172,14 +149,27 @@ Component({
       if (!this.current(this._generation) || !id) return
       if (this.data.expandedId === id) {
         this._detailSequence++
-        this.setData({ expandedId: '', scrollTarget: '', detailLoading: false, marking: false, detailError: '', readError: '' })
+        clearTimeout(this._readTimer)
+        this.setData({ expandedId: '', detailLoading: false, marking: false, detailError: '', readError: '' })
       } else this.expandMessage(id)
     },
     async expandMessage(id) {
+      id = notifications.normalizeNotificationId(id)
       const generation = this._generation
+      if (!this.current(generation) || !id) return
+      const selected = this.data.items.find(item => String(item.id) === id)
+      if (!selected || (this.data.expandedId === id && this.data.detailLoading)) return
       const sequence = ++this._detailSequence
-      if (!this.current(generation)) return
-      this.setData({ expandedId: id, detailLoading: true, detailError: '', readError: '', marking: false, scrollTarget: 'message-' + id })
+      clearTimeout(this._readTimer)
+      this.setData({
+        ...(selected.detailMounted ? {} : { items: this.data.items.map(item => String(item.id) === id ? { ...item, detailMounted: true } : item) }),
+        expandedId: id, detailLoading: !selected.detailLoaded, detailError: '', readError: '', marking: false,
+      }, () => {
+        if (selected.detailLoaded && !selected.is_read && this.detailCurrent(generation, sequence, id)) {
+          this.markWhenVisible(id, generation, sequence)
+        }
+      })
+      if (selected.detailLoaded) return
       try {
         const loaded = await notifications.getNotification(id)
         if (!this.detailCurrent(generation, sequence, id)) return
@@ -188,6 +178,8 @@ Component({
         const items = this.data.items.map(item => String(item.id) === id
           ? {
             ...present(detail),
+            detailMounted: true,
+            detailLoaded: true,
             segments: blocks.length ? [] : readingSegments(detail.body),
             blocks,
           } : item)
@@ -208,7 +200,7 @@ Component({
       this._readTimer = setTimeout(() => {
         if (!this.detailCurrent(generation, sequence, id)) return
         const query = this.createSelectorQuery()
-        query.select('.reader-body').boundingClientRect()
+        query.select('#reader-body-inner-' + id).boundingClientRect()
         query.select('.reader-scroll').boundingClientRect()
         query.exec(rows => {
           if (!this.detailCurrent(generation, sequence, id)) return

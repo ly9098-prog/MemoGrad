@@ -25,9 +25,6 @@ var pagePath = path.join(__dirname, '../subpackages/productivity/pomodoro-stats/
 
 // The formatDuration function is exported as module.exports
 // We need to load the page module with dependency mocks
-var Module = require('module')
-var originalRequire = Module.prototype.require
-
 // We need to mock '../../utils/api' before the page module loads
 var apiMockPath = path.resolve(__dirname, '../utils/api.js')
 var storageMockPath = path.resolve(__dirname, '../utils/storage.js')

@@ -516,7 +516,7 @@ if (process.argv[2]) {
       titleNodes: textNodes('根式积分与适用条件'),
       summaryNodes: textNodes('记忆提示完整内容'), conditionsNodes: textNodes('适用条件完整内容'),
       symbolNotesNodes: textNodes('符号说明完整内容'), secondaryNodes: textNodes('结论完整内容'),
-      errorTipsNodes: textNodes('易错提醒完整内容'),
+      errorTipRows: [{ _key: 'tip-0', nodes: textNodes('易错提醒完整内容') }],
       examples: Array.from({ length: 12 }, (_, index) => ({
         _key: 'ex-' + index, questionNodes: textNodes('例题题干' + index), solutionNodes: textNodes('解法' + index),
         answerNodes: textNodes('末尾答案' + index), errorTipNodes: textNodes('例题易错' + index),
@@ -538,8 +538,11 @@ if (process.argv[2]) {
       runtimeFixture.readingRows.reduce((count, row) => count + row.lineItems.length, 0), 'all formula fragments survive template binding')
     assert.equal(byClass(tree, 'fc-example').length, 12, 'long content retains every example')
     const richNodes = nodes(tree).filter(node => node.tag === 'wx-rich-text').map(node => JSON.stringify(node.attr.nodes))
-    for (const field of ['summaryNodes', 'conditionsNodes', 'symbolNotesNodes', 'secondaryNodes', 'errorTipsNodes']) {
+    for (const field of ['summaryNodes', 'conditionsNodes', 'symbolNotesNodes', 'secondaryNodes']) {
       assert.equal(richNodes.filter(value => value === JSON.stringify(fixtureData.content[field])).length, 1, field)
+    }
+    for (const tip of fixtureData.content.errorTipRows) {
+      assert.equal(richNodes.filter(value => value === JSON.stringify(tip.nodes)).length, 1, tip._key)
     }
     assert.ok(richNodes.includes(JSON.stringify(fixtureData.content.examples.at(-1).answerNodes)), 'last answer remains reachable in the scroll content')
   }

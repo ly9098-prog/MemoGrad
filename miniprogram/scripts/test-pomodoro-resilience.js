@@ -51,10 +51,8 @@ const resumeSessionSrc = fs.readFileSync(path.resolve(__dirname, '../pages/pomod
 const pauseFreeTimerSrc = fs.readFileSync(path.resolve(__dirname, '../pages/pomodoro/utils/pause-free-timer-controller.js'), 'utf8')
 const resumeFreeTimerSrc = fs.readFileSync(path.resolve(__dirname, '../pages/pomodoro/utils/resume-free-timer-controller.js'), 'utf8')
 const activeSessionReconcilerSrc = fs.readFileSync(path.resolve(__dirname, '../pages/pomodoro/utils/active-session-reconciler.js'), 'utf8')
-const apiSrc = fs.readFileSync(path.resolve(__dirname, '../utils/api.js'), 'utf8')
 // The server-clock sampling lives in its own module behind utils/api.js.
 const apiClockSrc = fs.readFileSync(path.resolve(__dirname, '../utils/api-clock.js'), 'utf8')
-const storageSrc = fs.readFileSync(path.resolve(__dirname, '../utils/storage.js'), 'utf8')
 // The session cache key list lives with the storage primitives; utils/storage.js
 // re-exports it for callers.
 const storageCoreSrc = fs.readFileSync(path.resolve(__dirname, '../utils/storage-core.js'), 'utf8')

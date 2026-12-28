@@ -19,7 +19,8 @@ test('all folio buttons participate in the scoped native-button reset', () => {
   }
   assert.match(styles, /\.fl-page \.fl-button\s*\{[^}]*width: auto;[^}]*margin: 0;[^}]*padding: 0;/)
   assert.match(styles, /\.fl-page \.fl-continue\s*\{[^}]*width: 77px;[^}]*max-width: 77px;/)
-  assert.match(styles, /\.fl-page \.fl-filter-button\s*\{[^}]*width: 36px;/)
+  assert.match(styles, /\.fl-search-row\s*\{[^}]*grid-template-columns: minmax\(0, 8fr\) minmax\(0, 2fr\)/)
+  assert.match(styles, /\.fl-page \.fl-filter-button\s*\{[^}]*width: 100%;/)
 })
 
 function css(relative) {
@@ -85,20 +86,33 @@ test('native v2 button widths cannot stretch folio actions or displace the filte
           await page.goto('file://' + filename)
           const measured = await page.evaluate(() => {
             const rect = selector => document.querySelector(selector).getBoundingClientRect()
-            const resume = rect('.fl-continue'), filter = rect('.fl-filter-button'), search = rect('.fl-search-row')
+            const resume = rect('.fl-continue'), filter = rect('.fl-filter-button'), search = rect('.fl-search-box'), row = rect('.fl-search-row')
+            const centerY = box => (box.top + box.bottom) / 2
+            const searchIcon = rect('.fl-search-icon'), filterIcon = rect('.fl-filter-surface .fl-ui-icon')
+            const divider = getComputedStyle(document.querySelector('.fl-filter-button'), '::before')
             const actions = ['.fl-random-action', '.fl-review-action'].map(selector => {
               const box = rect(selector)
               return { left: box.left, right: box.right, height: box.height }
             })
-            return { bottomGap: innerHeight - rect('.fl-review-action').bottom, resume: resume.width, right: resume.right, filter: filter.width,
-              filterRight: filter.right, searchRight: search.right, actions,
+            return { bottomGap: innerHeight - rect('.fl-review-action').bottom, resume: resume.width, right: resume.right,
+              filter: filter.width, search: search.width, row: row.width, gap: filter.left - search.right, actions,
+              rowCenter: centerY(row), searchCenter: centerY(search), filterCenter: centerY(filter),
+              searchIconCenter: centerY(searchIcon), filterIconCenter: centerY(filterIcon),
+              dividerWidth: divider.width, dividerHeight: divider.height, dividerBackground: divider.backgroundColor,
               overflow: document.documentElement.scrollWidth > innerWidth }
           })
           assert.equal(measured.bottomGap, 10 + Math.max(12, safeArea - 16))
           assert.equal(measured.resume, 77)
           assert.ok(Math.abs(width - measured.right - width * 40 / 750) < 1)
-          assert.equal(measured.filter, 36)
-          assert.ok(Math.abs(measured.filterRight - measured.searchRight) < 1)
+          assert.ok(Math.abs(measured.search / measured.filter - 4) < .01, JSON.stringify(measured))
+          assert.ok(Math.abs(measured.search + measured.gap + measured.filter - measured.row) < .5)
+          assert.equal(measured.gap, 0)
+          for (const center of ['searchCenter', 'filterCenter', 'searchIconCenter', 'filterIconCenter']) {
+            assert.ok(Math.abs(measured[center] - measured.rowCenter) < .5, `${center}: ${JSON.stringify(measured)}`)
+          }
+          assert.equal(measured.dividerWidth, '1px')
+          assert.ok(Math.abs(parseFloat(measured.dividerHeight) - 17) < .01)
+          assert.ok(measured.dividerBackground.includes('211, 223, 218'), measured.dividerBackground)
           assert.equal(measured.overflow, false)
           for (const action of measured.actions) {
             assert.ok(action.left >= 0 && action.right <= width)

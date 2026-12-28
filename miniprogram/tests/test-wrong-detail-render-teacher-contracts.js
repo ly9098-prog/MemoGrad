@@ -2,7 +2,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { test } = require('node:test')
-const { fixture, deferred } = require('./helpers/wrong-detail-ai-recovery-fixture')
+const { fixture } = require('./helpers/wrong-detail-ai-recovery-fixture')
 const plain = value => JSON.parse(JSON.stringify(value))
 
 if (process.argv[2]) test('compiled AI states retain recovery controls and accurate analysis source hints', () => {

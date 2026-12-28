@@ -215,6 +215,25 @@ test('layout-key remeasurement retains both initial and partial entrance progres
   }
 })
 
+test('layout-key changes during the first measurement cannot supersede the pending entrance', () => {
+  const ticks = []
+  const h = sheetHarness({}, undefined, ticks)
+  h.defer()
+  h.update({ show: true })
+  assert.equal(h.sheet.data.measuring, true)
+  const id = h.sheet.data.command
+  h.definition.properties.layoutKey.observer.call(h.sheet)
+  for (const tick of ticks.splice(0)) tick()
+  assert.equal(h.sheet.data.command, id)
+  assert.equal(h.sheet.data.measuring, true)
+  assert.equal(h.measurements.length, 1)
+  h.measurements[0]([h.panels[0]])
+  assert.equal(h.sheet.data.command.immediate, false)
+  const view = runtime('components/motion-sheet/sheet-motion.wxs')
+  view.motion.sync(h.sheet.data.command, null, view.owner)
+  assert.equal(view.state.p, 0)
+})
+
 test('layout-key observer before mounting leaves the initial entrance measurement in charge', () => {
   const ticks = []
   const h = sheetHarness({}, undefined, ticks)

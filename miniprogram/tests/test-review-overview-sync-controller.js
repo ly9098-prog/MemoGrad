@@ -59,7 +59,7 @@ test('applyOverviewWithDayReset resets session counters', () => {
 })
 
 test('adjustVmForActiveSession clamps remaining to task total', () => {
-  const { controller, state } = createHarness()
+  const { controller } = createHarness()
   const vm = { todayRemainingCount: 30, todayDueCount: 20, todayCompletedCount: 0, todayProgressPercent: 0 }
   controller.adjustVmForActiveSession(vm)
 

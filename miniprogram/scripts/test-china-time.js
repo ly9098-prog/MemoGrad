@@ -182,8 +182,7 @@ async function run() {
   inst4.data.selectedDate = '2026-08-08'
   inst4.data.dayStartMinute = 0
   apiMock.put = () => Promise.resolve({ day_start_minute: 180 })
-  let reloaded = false
-  inst4.loadData = async function () { reloaded = true }
+  inst4.loadData = async function () {}
   await inst4._saveDayStart(180)
   assertEqual(inst4.data.dayStartMinute, 180, '_saveDayStart 更新本地设置')
   assertEqual(inst4.data._todayDate, '2026-08-07', 'day_start=180 (03:00) 时凌晨 02:00 仍属前一天')

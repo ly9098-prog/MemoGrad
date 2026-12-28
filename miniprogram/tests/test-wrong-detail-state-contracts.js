@@ -272,7 +272,7 @@ test('teacher error cannot write view state after unload', async () => {
 })
 
 test('teacher availability failure disables actions and shows the exact reason', async () => {
-  const { page, api, calls } = fixture()
+  const { page, api } = fixture()
   page._alive = true
   page.data.wq = { id: 1, question_id: 7 }
   page._teacherCacheKeyForWrong = () => 'availability-key'

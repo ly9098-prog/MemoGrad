@@ -21,7 +21,9 @@ function paint(state) {
     'border-radius': rx + 'px ' + rx + 'px ' + bx + 'px ' + bx + 'px / ' + ry + 'px ' + ry + 'px ' + by + 'px ' + by + 'px' });
   state.shell.setStyle({ transform: m.fade ? 'none' : 'translate3d(0,' + travel + 'px,0)' });
   state.grip.setStyle({ transform: m.fade ? 'translate3d(0,' + travel + 'px,0)' : 'none' });
-  state.content.setStyle({ opacity: P.clamp((p - 0.5) * 2, 0, 1) });
+  // A plain drawer travels as one opaque sheet. Fading its native scroll-view
+  // separately produces a blank surface followed by a late text reveal.
+  state.content.setStyle({ opacity: !m.anchored && !m.dock && !m.fade ? 1 : P.clamp((p - 0.5) * 2, 0, 1) });
   // Fade-mode math stays stationary while its surface moves. Clip the part
   // above the moving grip band, keeping the rounded surface edge free of text.
   // Body and grip share the same travel distance; the body's layout already
@@ -61,6 +63,7 @@ function sync(model, old, owner) {
   state.gesture = null;
   state.model = model || { active: false };
   if (!state.model.active) return;
+  state.root = owner.selectComponent('.motion-sheet-root');
   state.surface = owner.selectComponent('.motion-sheet-surface');
   state.shell = owner.selectComponent('.motion-sheet-shell');
   state.content = owner.selectComponent('.motion-sheet-content');
@@ -76,6 +79,9 @@ function sync(model, old, owner) {
   if (model.resetDrag && !model.close) state.dismissed = false;
   if (state.dismissed) return;
   paint(state);
+  // Reveal only after first-frame styles exist; visibility preserves the
+  // anchor measurement without adding a bootstrap transform to its bounds.
+  state.root.setStyle({ visibility: 'visible' });
   if (model.resetDrag && !model.close) {
     state.p = 1; state.v = 0;
     animate(owner, state, 0, true);

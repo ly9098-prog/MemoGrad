@@ -500,15 +500,55 @@ function prepareFormulaBlocks(card) {
   })
 }
 
+function prepareErrorTipRows(nodes) {
+  const rows = []
+  let current = []
+  function finishRow() {
+    if (current.length) rows.push({ _key: 'tip-' + rows.length, nodes: current })
+    current = []
+  }
+  function append(node) {
+    if (node.name === 'br') return finishRow()
+    if (node.name === 'span' && !node.l && !Object.keys(node.attrs || {}).length && node.children) {
+      node.children.forEach(append)
+      return
+    }
+    if (node.type !== 'text') {
+      current.push(node)
+      return
+    }
+    node.text.split(/[；。\n]/).forEach((part, index) => {
+      if (index) finishRow()
+      const text = current.length ? part : part.trimStart().replace(/^易错[：:]\s*/, '')
+      if (text.trim()) current.push({ ...node, text })
+    })
+  }
+  for (const node of nodes) {
+    if (node.attrs?.class === 'fc-structured-list is-bulleted' && node.children?.every(row => row.children)) {
+      finishRow()
+      for (const row of node.children) {
+        current = row.children.filter(child => child.attrs?.class !== 'fc-structured-marker')
+        finishRow()
+      }
+    } else append(node)
+  }
+  finishRow()
+  return rows
+}
+
 function prepareContent(card) {
   var html = formulaContent.prepareContentHtml(card)
+  const conditionPrefix = card.title + '适用的前提是'
+  const conditions = html.conditionsHtml.startsWith(conditionPrefix)
+    ? html.conditionsHtml.slice(conditionPrefix.length) || html.conditionsHtml : html.conditionsHtml
   return {
     titleNodes: parseRichNodes(formulaContent.normalizeMixedContent(card && card.title)),
+    summaryLabel: /使用频率|必考|高频考点|考试地位/.test(card.summary) ? '地位' : '要点',
     summaryNodes: parseRichNodes(html.summaryHtml),
-    conditionsNodes: parseRichNodes(html.conditionsHtml),
+    conditionsNodes: parseRichNodes(conditions),
     symbolNotesNodes: parseRichNodes(html.symbolNotesHtml),
     secondaryNodes: parseRichNodes(html.secondaryHtml),
-    errorTipsNodes: parseRichNodes(html.errorTipsHtml),
+    errorTipRows: prepareErrorTipRows(parseRichNodes(html.errorTipsHtml)),
     examples: (html.examples || []).map(function (example, index) {
       return Object.assign({}, example, {
         _key: String(example.id || index) + '-' + index,
@@ -610,7 +650,7 @@ Component({
               conditionsNodes: [],
               symbolNotesNodes: [],
               secondaryNodes: [],
-              errorTipsNodes: [],
+              errorTipRows: [],
               examples: [],
             },
           }))
@@ -666,7 +706,7 @@ Component({
       conditionsNodes: [],
       symbolNotesNodes: [],
       secondaryNodes: [],
-      errorTipsNodes: [],
+      errorTipRows: [],
       examples: [],
     },
     graphLoadError: false,
@@ -728,7 +768,7 @@ Component({
       card = card || {}
       if (blocks.length || card.isFunctionGraph || card.is_function_graph || card.card_type === 'function_graph') return 'formula'
       if (content.summaryNodes.length || content.conditionsNodes.length || content.symbolNotesNodes.length || content.secondaryNodes.length) return 'memory'
-      if (content.errorTipsNodes.length) return 'errors'
+      if (content.errorTipRows.length) return 'errors'
       return content.examples.length ? 'examples' : ''
     },
 

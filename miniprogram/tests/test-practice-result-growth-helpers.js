@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
-const { DEFAULT_GROWTH, stripLevelPrefix, growthFromTotalExp, normalizeGrowthProfile, growthFromOverview } = require('../subpackages/study/practice-result/utils/growth-helpers')
+const { stripLevelPrefix, growthFromTotalExp, normalizeGrowthProfile, growthFromOverview } = require('../subpackages/study/practice-result/utils/growth-helpers')
 
 test('stripLevelPrefix: removes Lv prefix', () => {
   assert.equal(stripLevelPrefix('Lv3 刷题达人', 3), '刷题达人')

@@ -156,6 +156,29 @@ test('Dock capsule expands continuously with one small overshoot and reverses wi
   assert.equal(h.state.p, 1)
 })
 
+test('plain drawers reveal only through WXS and keep their native scroll content visible while sliding', () => {
+  const css = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../components/motion-sheet/index.wxss'), 'utf8')
+  assert.match(css, /\.motion-sheet-root \{[^}]*visibility: hidden;/)
+  assert.match(css, /\.motion-sheet-mask \{[^}]*opacity: 0;/)
+  assert.match(css, /\.motion-sheet-content \{[^}]*opacity: 0;/)
+  const h = runtime('components/motion-sheet/sheet-motion.wxs')
+  const model = { active: true, id: 1, panel: { left: 0, top: 400, width: 390, height: 360 }, origin: { left: 0, top: 760, width: 390, height: 360 } }
+  const root = h.node('.motion-sheet-root')
+  const setStyle = root.setStyle.bind(root)
+  root.setStyle = style => {
+    assert.equal(h.node('.motion-sheet-mask').style.opacity, 0, 'mask has its initial opacity before becoming visible')
+    assert.equal(h.node('.motion-sheet-shell').style.transform, 'translate3d(0,360px,0)', 'initial position is offscreen before reveal')
+    setStyle(style)
+  }
+  h.motion.sync(model, null, h.owner)
+  assert.equal(h.node('.motion-sheet-root').style.visibility, 'visible')
+  assert.equal(h.node('.motion-sheet-mask').style.opacity, 0)
+  assert.equal(h.node('.motion-sheet-content').style.opacity, 1)
+  h.tick(); h.tick()
+  assert.equal(h.node('.motion-sheet-content').style.opacity, 1)
+  assert.match(h.node('.motion-sheet-shell').style.transform, /translate3d\(0,[^,]+px,0\)/)
+})
+
 test('rich-text bodies keep all ancestors untransformed while the surface and handle track drag', () => {
   const h = runtime('components/motion-sheet/sheet-motion.wxs')
   const model = { active: true, immediate: true, fade: true, id: 1,

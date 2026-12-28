@@ -173,7 +173,7 @@ test('draft adapter reads and writes through the injected storage module', () =>
 })
 
 test('api-backed ports use the page-injected api module, not a module-level import', async () => {
-  const { page, calls } = recordingPage()
+  const { page } = recordingPage()
   const posted = []
   const requestAdapter = buildGroupSubmitRequestPageCapabilities(page, {
     api: { post: async (url, payload) => { posted.push([url, payload]); return { results: [] } } },
@@ -190,11 +190,10 @@ test('api-backed ports use the page-injected api module, not a module-level impo
   assert.equal(timerAdapter.serverNow(), 66)
   assert.equal(timerAdapter.createRequestId(), 'req_9')
   assert.equal(timerAdapter.formatElapsed(65), '01:05')
-  assert.ok(calls.length >= 0)
 })
 
 test('controller ports stay delegated to the page helpers', () => {
-  const { page, calls } = recordingPage()
+  const { page } = recordingPage()
   const flow = buildGroupSubmitFlowPageCapabilities(page, deps())
   assert.equal(flow.failureNeedsRefresh({ success: false, refresh_required: true }), true)
   assert.equal(flow.failureNeedsRefresh({ success: true }), false)

@@ -138,6 +138,23 @@ test('native template renders honest counts, original actions, graph state and g
   assert.match(words(byClass(rendered, 'fl-masthead-meta')[0]), /共 17 条.*待温 2/)
   assert.equal(byClass(rendered, 'fl-subject-select')[0].attr.bindtap, 'toggleSubjectPicker')
   assert.equal(byClass(rendered, 'fl-subject-switch-icon')[0].attr.src, '/assets/icons/mobile-controls/chevron-down.svg')
+  const subjectSheet = tree({
+    ...base,
+    showSubjectPicker: true,
+    subjects: [
+      { code: 'math', name: '数学', active: true, count: 238 },
+      { code: 'math2_linear_algebra', name: '线性代数', active: false, count: 32 },
+      { code: 'exam408', name: '计算机综合', active: false, count: 135 },
+    ],
+  })
+  const subjectOptions = byClass(subjectSheet, 'fl-subject-option')
+  assert.equal(words(byClass(subjectSheet, 'fl-subject-sheet-title')[0]), '选择学科')
+  assert.equal(words(byClass(subjectSheet, 'fl-subject-sheet-subtitle')[0]), '切换当前速记卡库')
+  assert.deepEqual(subjectOptions.map(words), ['01数学当前', '02线性代数32', '03计算机综合135'])
+  assert.equal(byClass(subjectOptions[0], 'fl-subject-current').length, 1)
+  assert.equal(byClass(subjectOptions[0], 'fl-subject-option-check').length, 1)
+  assert.equal(byClass(subjectOptions[1], 'fl-subject-current').length, 0)
+  assert.equal(byClass(subjectOptions[1], 'fl-subject-option-check').length, 0)
   assert.equal(byClass(rendered, 'fl-card-preview').length, 1)
   assert.equal(byClass(rendered, 'fl-bookmark-icon')[0].attr.src, '/subpackages/formulas/assets/folio/bookmark-filled.svg')
   assert.equal(byClass(rendered, 'fl-random-action')[0].attr.bindtap, 'goToRandom')

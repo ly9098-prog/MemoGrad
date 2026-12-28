@@ -96,7 +96,6 @@ t('free timer interval is restarted only while running', () => {
 })
 
 console.log('\n--- Canvas first paint and refresh ---')
-const drawRing = extractMethod(src, 'drawRing')
 const canvasInitSrc = fs.readFileSync(path.join(__dirname, '../pages/pomodoro/utils/canvas-init-controller.js'), 'utf8')
 const drawRingCtrlSrc = fs.readFileSync(path.join(__dirname, '../pages/pomodoro/utils/draw-ring-controller.js'), 'utf8')
 t('canvas rebuild clears previous draw throttle state', () => {

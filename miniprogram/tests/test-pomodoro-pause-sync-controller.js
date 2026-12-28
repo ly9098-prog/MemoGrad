@@ -54,7 +54,7 @@ test('postPause throws when the pending sync is still pending', async () => {
 test('postPause propagates a sync error without masking it', async () => {
   const failure = new Error('network unavailable')
   const calls = []
-  const { controller, state } = createHarness({
+  const { controller } = createHarness({
     setPendingPomodoroSync: () => true,
     retryPendingPomodoroSync: () => {
       calls.push(1)

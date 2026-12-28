@@ -73,7 +73,58 @@ function isVisibleFormulaSubject(subject) {
   return !HIDDEN_FORMULA_SUBJECT_CODES.has(code) && name !== '初等数学' && name !== '高等数学'
 }
 
-function mergeFormulaSubjects(catalog, activeCode) {
+function normalizeFormulaSubjectCount(value) {
+  if (value == null || value === '') return -1
+  const count = Number(value)
+  return Number.isFinite(count) && count >= 0 ? Math.floor(count) : -1
+}
+
+function readFormulaSubjectCount(subject) {
+  if (!subject) return -1
+  const value = subject.available_count != null
+    ? subject.available_count
+    : subject.availableCount != null
+      ? subject.availableCount
+      : subject.count
+  return normalizeFormulaSubjectCount(value)
+}
+
+function collectFormulaSubjectCounts(items) {
+  const counts = Object.create(null)
+  let mathCount = -1
+  ;(items || []).forEach(function (subject) {
+    const code = String(subject && (subject.code || subject.subject_code || subject.key) || '').trim().toLowerCase()
+    const count = readFormulaSubjectCount(subject)
+    if (!code || count < 0) return
+    if (code === 'elementary_math' || code === 'math2_high_math') {
+      mathCount = (mathCount < 0 ? 0 : mathCount) + count
+      return
+    }
+    if (isVisibleFormulaSubject(subject)) counts[code] = count
+  })
+  if (mathCount >= 0) counts[MATH_FORMULA_SUBJECT] = mathCount
+  return counts
+}
+
+function applyFormulaSubjectCounts(subjects, counts) {
+  return (subjects || []).map(function (subject) {
+    if (!Object.prototype.hasOwnProperty.call(counts, subject.code)) return subject
+    return { ...subject, count: counts[subject.code] }
+  })
+}
+
+function mergeFormulaSubjects(catalog, activeCode, currentSubjects = []) {
+  const counts = Object.create(null)
+  ;(currentSubjects || []).forEach(function (subject) {
+    const count = normalizeFormulaSubjectCount(subject && subject.count)
+    if (subject && subject.code && count >= 0) counts[subject.code] = count
+  })
+  ;(catalog || []).forEach(function (subject) {
+    if (!isVisibleFormulaSubject(subject)) return
+    const code = String(subject && (subject.code || subject.subject_code || subject.key) || '').trim()
+    const count = readFormulaSubjectCount(subject)
+    if (code && count >= 0 && counts[code] == null) counts[code] = count
+  })
   const merged = []
   const seen = Object.create(null)
   BASE_FORMULA_SUBJECTS.forEach(function (subject) {
@@ -81,6 +132,7 @@ function mergeFormulaSubjects(catalog, activeCode) {
       code: subject.code,
       name: subject.name,
       active: subject.code === activeCode,
+      count: counts[subject.code] == null ? -1 : counts[subject.code],
     })
     seen[subject.code] = true
   })
@@ -92,6 +144,7 @@ function mergeFormulaSubjects(catalog, activeCode) {
       code,
       name: subject.name || code,
       active: code === activeCode,
+      count: counts[code] == null ? -1 : counts[code],
     })
     seen[code] = true
   })
@@ -218,6 +271,9 @@ Page({
   _tagsRequestVersion: 0,
   _favoriteRequestVersion: 0,
   _replaceRequestVersion: 0,
+  _subjectCountsRequestVersion: 0,
+  _subjectCountsLoading: false,
+  _subjectCountsReady: false,
   _favoriteBusyIds: null,
   _formulaListViewReady: false,
   _formulaEntryEpoch: 0,
@@ -254,6 +310,9 @@ Page({
       this._catalogRequestVersion++
       this._favoriteRequestVersion++
       this._replaceRequestVersion++
+      this._subjectCountsRequestVersion++
+      this._subjectCountsLoading = false
+      this._subjectCountsReady = false
       this._favoriteBusyIds = new Set()
       this.setData({ guestMode: !auth.isLoggedIn(), onlyFavorites: false, favoriteIds: [],
         formulas: [], catalog: [], chapters: [], activeChapterId: null, page: 1, total: 0,
@@ -340,7 +399,7 @@ Page({
       const activeSubject = allCodes.indexOf(currentCode) >= 0
         ? currentCode
         : DEFAULT_FORMULA_SUBJECT
-      const subjects = mergeFormulaSubjects(catalog, activeSubject)
+      const subjects = mergeFormulaSubjects(catalog, activeSubject, this.data.subjects)
       const activeMeta = subjects.find(function (subject) { return subject.code === activeSubject })
       const subjectChanged = activeSubject !== currentCode
       this.setData({
@@ -479,10 +538,34 @@ Page({
   },
 
   toggleSubjectPicker() {
+    const showSubjectPicker = !this.data.showSubjectPicker
     this.setData({
-      showSubjectPicker: !this.data.showSubjectPicker,
+      showSubjectPicker,
       showMoreSheet: false,
     })
+    if (showSubjectPicker) this.loadSubjectCounts()
+  },
+
+  async loadSubjectCounts() {
+    if (!this._pageAlive || !this.librarySessionValid()) return
+    if (this._subjectCountsLoading || this._subjectCountsReady) return
+    const session = readerState.sessionIdentity()
+    const requestVersion = ++this._subjectCountsRequestVersion
+    this._subjectCountsLoading = true
+    try {
+      const data = await api.request('GET', '/formulas/catalog', {}, { auth: 'optional' })
+      if (!this._pageAlive || requestVersion !== this._subjectCountsRequestVersion ||
+          !readerState.sameSession(session)) return
+      const counts = collectFormulaSubjectCounts(data?.items || [])
+      this._subjectCountsReady = true
+      this.setData({ subjects: applyFormulaSubjectCounts(this.data.subjects, counts) })
+    } catch (e) {
+      if (!this._pageAlive || requestVersion !== this._subjectCountsRequestVersion ||
+          !readerState.sameSession(session)) return
+      console.warn('Failed to load formula subject counts', e)
+    } finally {
+      if (requestVersion === this._subjectCountsRequestVersion) this._subjectCountsLoading = false
+    }
   },
 
   toggleMoreSheet() {
@@ -711,6 +794,8 @@ Page({
     this._tagsRequestVersion++
     this._favoriteRequestVersion++
     this._replaceRequestVersion++
+    this._subjectCountsRequestVersion++
+    this._subjectCountsLoading = false
     this._typeSwitchVersion = (this._typeSwitchVersion || 0) + 1
     if (this._searchTimer) clearTimeout(this._searchTimer)
     this._searchTimer = null

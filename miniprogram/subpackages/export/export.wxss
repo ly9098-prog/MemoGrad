@@ -23,4 +23,4 @@ page { background: #fff; }
 .export-page button.text-action { gap: 5px; min-height: 44px; font-size: 14px; }
 .inline-icon { width: 17px; height: 17px; }
 .export-page button.primary { justify-content: center; min-height: 46px; border-radius: 24px; padding: 0 24px; background: var(--green); color: #fff; font-weight: 600; font-size: 16px; }
-.pressed, .button-pressed { opacity: .68; }
+.pressed { opacity: .68; }

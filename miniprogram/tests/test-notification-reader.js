@@ -36,13 +36,28 @@ function reader(show = true) {
     data: JSON.parse(JSON.stringify(definition.data)),
     events: [],
     visibleBody: true,
-    setData(patch, callback) { Object.assign(this.data, patch); if (callback) callback() },
+    setData(patch, callback) {
+      Object.assign(this.data, patch)
+      for (const [fields, observer] of Object.entries(definition.observers || {})) {
+        if (fields.split(',').some(field => Object.hasOwn(patch, field.trim()))) observer.call(this)
+      }
+      if (callback) callback()
+    },
     triggerEvent(name, detail) { this.events.push({ name, detail }) },
     createSelectorQuery() {
       const owner = this
+      const selections = []
       return {
-        select() { return this }, boundingClientRect() { return this },
-        exec(callback) { callback([{ height: 100, top: owner.visibleBody ? 100 : 600, bottom: 700 }, { height: 400, top: 50, bottom: 450 }]) },
+        select(selector) { selections.push({ selector, all: false }); return this },
+        selectAll(selector) { selections.push({ selector, all: true }); return this },
+        boundingClientRect() { return this },
+        exec(callback) {
+          if (selections[0] && selections[0].selector === '.reader-content') {
+            callback([{ width: 390, height: 100 }, [], selections[2] ? { height: 80 } : null])
+            return
+          }
+          callback([{ height: 100, top: owner.visibleBody ? 100 : 600, bottom: 700 }, { height: 400, top: 50, bottom: 450 }])
+        },
       }
     },
   }
@@ -56,6 +71,12 @@ function setup() {
   notifications.getUnreadCount = async () => 2
   notifications.getNotification = async id => message(Number(id))
   notifications.markNotificationRead = async id => { reads.push(id); return message(Number(id), true) }
+}
+
+async function openMessage(component, id = '2') {
+  await flush()
+  component.toggleMessage({ currentTarget: { dataset: { id } } })
+  await flush()
 }
 
 afterEach(() => {
@@ -79,7 +100,7 @@ test('manual unread updates the home red dot and survives scroll and re-expansio
   context.mock.timers.enable({ apis: ['setTimeout'] })
   setup()
   const component = reader()
-  await flush()
+  await openMessage(component)
   context.mock.timers.tick(550)
   await flush()
   notifications.markNotificationUnread = async id => message(Number(id))
@@ -103,7 +124,7 @@ test('manual unread failures and stale account responses never fake success', as
   context.mock.timers.enable({ apis: ['setTimeout'] })
   setup()
   const component = reader()
-  await flush()
+  await openMessage(component)
   context.mock.timers.tick(550)
   await flush()
   notifications.markNotificationUnread = async () => { throw new Error('offline') }
@@ -120,14 +141,26 @@ test('manual unread failures and stale account responses never fake success', as
   assert.equal(component.data.expired, true)
 })
 
-test('opens the latest unread inline and marks only after loaded body is visible', async context => {
+test('opening the sheet keeps all messages collapsed until explicitly selected', async context => {
   context.mock.timers.enable({ apis: ['setTimeout'] })
   setup()
+  const requested = []
+  notifications.getNotification = async id => { requested.push(id); return message(Number(id)) }
   const component = reader()
   await flush()
-  assert.equal(component.data.expandedId, '2')
+  assert.equal(component.data.expandedId, '')
+  assert.equal(component.data.detailLoading, false)
   assert.deepEqual(component.data.items.map(item => item.id), [2, 3, 1])
+  assert.ok(component.data.items.every(item => !item.detailMounted && !item.detailLoaded))
+  component.onScroll()
+  context.mock.timers.tick(1000)
+  await flush()
+  assert.deepEqual(requested, [])
   assert.deepEqual(reads, [])
+
+  await openMessage(component)
+  assert.equal(component.data.expandedId, '2')
+  assert.deepEqual(requested, ['2'])
   assert.equal(component.data.items[0].segments[1].type, 'url')
   context.mock.timers.tick(550)
   await flush()
@@ -138,16 +171,90 @@ test('opens the latest unread inline and marks only after loaded body is visible
   assert.equal(component.events.at(-1).name, 'unreadchange')
 })
 
-test('falls back to recent history when all messages are read', async () => {
+test('a single read message stays collapsed and can be opened manually', async () => {
   setup()
   notifications.listNotifications = async options => ({ items: options.unreadOnly ? [] : [message(9, true)] })
   notifications.getNotification = async () => message(9, true)
   notifications.getUnreadCount = async () => 0
   const component = reader()
   await flush()
+  assert.equal(component.data.expandedId, '')
+  assert.equal(component.data.items[0].segments.length, 0)
+  await openMessage(component, '9')
   assert.equal(component.data.expandedId, '9')
   assert.equal(component.data.items[0].segments.length, 2)
   assert.deepEqual(reads, [])
+})
+
+test('reopening loaded content reuses its nodes without another request or skeleton', async context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  setup()
+  let detailRequests = 0
+  notifications.getNotification = async id => { detailRequests++; return message(Number(id)) }
+  const component = reader()
+  await openMessage(component)
+  const segments = component.data.items[0].segments
+  component.toggleMessage({ currentTarget: { dataset: { id: '2' } } })
+  assert.equal(component.data.expandedId, '')
+  context.mock.timers.tick(1000)
+  await flush()
+  assert.deepEqual(reads, [])
+  await openMessage(component)
+  assert.equal(component.data.detailLoading, false)
+  assert.equal(component.data.items[0].segments, segments)
+  assert.equal(detailRequests, 1)
+  context.mock.timers.tick(550)
+  await flush()
+  assert.deepEqual(reads, ['2'])
+
+  await component.loadMessages()
+  assert.equal(component.data.expandedId, '')
+  assert.ok(component.data.items.every(item => !item.detailLoaded && !item.detailMounted))
+  await openMessage(component)
+  assert.equal(detailRequests, 2)
+})
+
+test('collapsing while loading rejects late content and does not mark read', async context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  setup()
+  let resolveDetail
+  let detailRequests = 0
+  notifications.getNotification = () => {
+    detailRequests++
+    return new Promise(resolve => { resolveDetail = resolve })
+  }
+  const component = reader()
+  await openMessage(component)
+  await component.expandMessage('2')
+  assert.equal(detailRequests, 1)
+  assert.equal(component.data.detailLoading, true)
+  component.toggleMessage({ currentTarget: { dataset: { id: '2' } } })
+  resolveDetail(message(2))
+  await flush()
+  context.mock.timers.tick(1000)
+  await flush()
+  assert.equal(component.data.expandedId, '')
+  assert.equal(component.data.detailLoading, false)
+  assert.equal(component.data.items[0].detailLoaded, false)
+  assert.deepEqual(reads, [])
+})
+
+test('read visibility targets the selected body after other details remain mounted', async context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  setup()
+  const component = reader()
+  await openMessage(component)
+  await openMessage(component, '1')
+  const selectors = []
+  component.createSelectorQuery = () => ({
+    select(selector) { selectors.push(selector); return this },
+    boundingClientRect() { return this },
+    exec(callback) { callback([{ height: 100, top: 100, bottom: 200 }, { height: 400, top: 50, bottom: 450 }]) },
+  })
+  context.mock.timers.tick(550)
+  await flush()
+  assert.deepEqual(selectors, ['#reader-body-inner-1', '.reader-scroll'])
+  assert.deepEqual(reads, ['1'])
 })
 
 test('rich content blocks expose marks, links and previewable images', async context => {
@@ -173,7 +280,7 @@ test('rich content blocks expose marks, links and previewable images', async con
   })
   notifications.getNotification = async () => rich
   const component = reader()
-  await flush()
+  await openMessage(component)
   const blocks = component.data.items[0].blocks
   assert.deepEqual(blocks.map(block => block.type), ['heading', 'paragraph', 'image'])
   assert.equal(blocks[1].tokens[1].url, true)
@@ -190,7 +297,7 @@ test('does not mark read on detail failure and supports inline retry', async con
   setup()
   notifications.getNotification = async () => { throw new Error('网络不可用') }
   const component = reader()
-  await flush()
+  await openMessage(component)
   context.mock.timers.tick(1000)
   assert.ok(component.data.detailError)
   assert.deepEqual(reads, [])
@@ -205,7 +312,7 @@ test('closing before the sheet settles never marks the message read', async cont
   context.mock.timers.enable({ apis: ['setTimeout'] })
   setup()
   const component = reader()
-  await flush()
+  await openMessage(component)
   component.close()
   context.mock.timers.tick(1000)
   await flush()
@@ -217,7 +324,7 @@ test('mask dismissal invalidates read work immediately, not after the exit anima
   context.mock.timers.enable({ apis: ['setTimeout'] })
   setup()
   const component = reader()
-  await flush()
+  await openMessage(component)
   component.invalidate()
   component.onScroll()
   context.mock.timers.tick(1000)
@@ -240,7 +347,7 @@ test('offscreen content remains unread until scrolled into the reader viewport',
   setup()
   const component = reader()
   component.visibleBody = false
-  await flush()
+  await openMessage(component)
   context.mock.timers.tick(550)
   await flush()
   assert.deepEqual(reads, [])
@@ -257,7 +364,7 @@ test('read-sync failure preserves content and unread state and retries only on r
   let attempts = 0
   notifications.markNotificationRead = async () => { attempts++; throw new Error('同步失败') }
   const component = reader()
-  await flush()
+  await openMessage(component)
   context.mock.timers.tick(550)
   await flush()
   assert.ok(component.data.readError)
@@ -278,7 +385,7 @@ test('old expanded requests cannot replace a newer message or mark it read', asy
   let resolveFirst
   notifications.getNotification = id => id === '2' ? new Promise(resolve => { resolveFirst = resolve }) : Promise.resolve(message(1))
   const component = reader()
-  await flush()
+  await openMessage(component)
   await component.expandMessage('1')
   resolveFirst(message(2))
   await flush()
@@ -294,7 +401,7 @@ test('re-expanding during read sync neither duplicates the request nor restores 
   let resolveRead
   notifications.markNotificationRead = id => { reads.push(id); return new Promise(resolve => { resolveRead = resolve }) }
   const component = reader()
-  await flush()
+  await openMessage(component)
   context.mock.timers.tick(550)
   await flush()
   component.toggleMessage({ currentTarget: { dataset: { id: 2 } } })
@@ -348,7 +455,7 @@ test('keeps labeled numbers together without changing text, line breaks or link 
   const body = '欢迎加入。QQ群号：123456789。\n编号: 0012345，时间：12:30\n' + url
   notifications.getNotification = async () => ({ ...message(2, true), body })
   const component = reader()
-  await flush()
+  await openMessage(component)
   const segments = component.data.items[0].segments
   assert.equal(segments.map(segment => segment.text).join(''), body)
   assert.deepEqual(segments.filter(segment => segment.type === 'reference').map(segment => segment.text),
@@ -361,7 +468,7 @@ test('keeps labeled numbers together without changing text, line breaks or link 
 test('only copies rendered safe links and history remains an explicit action', async () => {
   setup()
   const component = reader()
-  await flush()
+  await openMessage(component)
   component.copyLink({ currentTarget: { dataset: { url: 'javascript:alert(1)' } } })
   component.copyLink({ currentTarget: { dataset: { url: 'https://example.com' } } })
   assert.deepEqual(copies, ['https://example.com'])
@@ -369,28 +476,31 @@ test('only copies rendered safe links and history remains an explicit action', a
   assert.equal(component.events.at(-1).name, 'history')
 })
 
-test('reader fits short content and rejects delayed measurements after resize or dismissal', async () => {
+test('loading, expansion and dismissal keep the panel scaffold fixed without remeasurement queries', async context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
   setup()
-  const component = reader()
+  const pending = []
+  notifications.listNotifications = () => new Promise(resolve => pending.push(resolve))
+  const component = reader(false)
+  let queries = 0
+  component.createSelectorQuery = () => { queries++; throw new Error('content changes must not remeasure the sheet') }
+  component.properties.show = true
+  definition.properties.show.observer.call(component, true)
   await flush()
-  const measurements = []
-  component.createSelectorQuery = () => ({
-    select(selector) { assert.equal(selector, '.reader-content'); return this },
-    boundingClientRect() { return this },
-    exec(callback) { measurements.push(height => callback([{ width: 390, height }])) },
-  })
-  component.scheduleMeasure()
+  assert.equal(component.data.loading, true)
+  assert.equal(pending.length, 2)
+  pending.forEach(resolve => resolve({ items: [message(2)] }))
   await flush()
-  definition.pageLifetimes.resize.call(component)
-  await flush()
-  measurements[1](165.4)
-  measurements[0](840)
-  assert.equal(component.data.contentHeight, 166)
-  component.scheduleMeasure()
+  assert.equal(component.data.loading, false)
+  await openMessage(component, '2')
+  component.toggleMessage({ currentTarget: { dataset: { id: '2' } } })
   await flush()
   component.close()
-  measurements[2](290)
-  assert.equal(component.data.contentHeight, 166)
+  context.mock.timers.tick(1000)
+  await flush()
+  assert.equal(queries, 0)
+  assert.equal(component.data.contentHeight, undefined)
+  assert.deepEqual(reads, [])
 })
 
 test('template uses the existing sheet, one scroll region, plain text and inline expansion', () => {
@@ -404,11 +514,27 @@ test('template uses the existing sheet, one scroll region, plain text and inline
   assert.match(template, /class="reader-done" bindtap="close"/)
   assert.match(template, /class="reader-close-icon"/)
   assert.match(template, /aria-label="正在加载消息"/)
-  assert.match(template, /wx:if="\{\{items.length === 1\}\}" class="reader-subject"/)
-  assert.match(template, /style="height: \{\{contentHeight\}\}px"/)
+  assert.doesNotMatch(template, /wx:if="\{\{items.length === 1\}\}" class="reader-subject"/)
+  const toggle = template.match(/<view class="reader-toggle"[^>]*bindtap="toggleMessage"[^>]*>/)
+  assert.ok(toggle)
+  assert.doesNotMatch(toggle[0], /hover-class=/)
+  assert.match(template, /wx:if="\{\{items.length === 1\}\}" class="reader-chevron"/)
+  assert.doesNotMatch(template, /scroll-into-view|readerMotion|reader-stage/)
+  assert.match(template, /wx:if="\{\{expandedId == item.id && detailLoading\}\}"/)
+  assert.match(template, /wx:elif="\{\{expandedId == item.id && detailError\}\}"/)
+  assert.doesNotMatch(template, /layout-key=|contentHeight|style="height:/)
+  assert.match(template, /class="reader-body-shell \{\{expandedId == item\.id \? 'is-open' : ''\}\}"/)
+  assert.match(template, /class="reader-body" id="reader-body-inner-\{\{item\.id\}\}"/)
+  assert.match(template, /wx:if="\{\{expandedId == item\.id \|\| item\.detailMounted\}\}"/)
   assert.doesNotMatch(template, /reader-message-footnote|reader-list-end|reader-section-hint/)
   const styles = fs.readFileSync(path.join(__dirname, '../components/notification-reader/index.wxss'), 'utf8')
   assert.match(styles, /\.reader \{[^}]*max-height:/)
-  assert.match(styles, /\.reader-scroll \{[^}]*flex: 0 1 auto;[^}]*min-height: 0;/)
+  assert.match(styles, /\.reader \{[^}]*height: calc\(76vh - 28px\);[^}]*max-height: 640px;/)
+  assert.match(styles, /\.reader-scroll \{[^}]*flex: 1;[^}]*height: 0;[^}]*min-height: 0;/)
+  assert.match(styles, /\.reader-summary-shell \{[^}]*grid-template-rows: 0fr;[^}]*opacity: 0;/)
+  assert.match(styles, /\.reader-summary-shell\.is-visible \{[^}]*grid-template-rows: 1fr;[^}]*opacity: 1;/)
+  assert.match(styles, /\.reader-body-shell \{[^}]*grid-template-rows: 0fr;[^}]*visibility: hidden;[^}]*pointer-events: none;/)
+  assert.match(styles, /\.reader-body-shell\.is-open \{[^}]*grid-template-rows: 1fr;[^}]*opacity: 1;[^}]*visibility: visible;[^}]*pointer-events: auto;/)
+  assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.reader-body-shell[^}]*transition: none;/)
   assert.match(styles, /\.reader-footer \{[^}]*flex-shrink: 0;/)
 })

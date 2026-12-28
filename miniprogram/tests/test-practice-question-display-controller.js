@@ -43,7 +43,7 @@ function createHarness(overrides = {}) {
 }
 
 test('getRenderView builds and caches a render view', () => {
-  const { controller, state } = createHarness()
+  const { controller } = createHarness()
   const q = { id: 1, question_type: 'single_choice', options: { A: 'opt A', B: 'opt B' } }
   const view = controller.getRenderView(q)
 
