@@ -1,0 +1,162 @@
+/* Browser equivalents of native elements;
+   business appearance remains WXSS. */
+* {
+  box-sizing:border-box}
+
+html,body {
+  margin:0;
+  min-height:100%;
+  font:14px Arial,"WenQuanYi Zen Hei",sans-serif}
+
+body {
+  width:390px;
+  overflow-x:hidden}
+
+button,input,textarea {
+  font:inherit}
+
+button {
+  border:0;
+  padding:0 14px;
+  line-height:2.55;
+  margin:0 auto;
+  border-radius:4px;
+  background:#f8f8f8;
+  color:#000;
+  text-align:center}
+
+button:not([size=mini]) {
+  width:184px}
+
+button::after {
+  border:none}
+
+input {
+  border:0;
+  background:transparent;
+  outline:0;
+  min-width:0}
+
+img {
+  display:inline-block;
+  width:320px;
+  height:240px;
+  object-fit:fill}
+
+img[data-mode=aspectFit] {
+  object-fit:contain}
+
+img[data-mode=aspectFill] {
+  object-fit:cover}
+
+img[data-mode=widthFix] {
+  height:auto}
+
+scroll-view,swiper,swiper-item,picker,radio-group,checkbox-group,movable-area,movable-view,cover-view {
+  display:block}
+
+scroll-view {
+  overflow:auto;
+  scrollbar-width:none}
+
+scroll-view::-webkit-scrollbar {
+  display:none}
+
+radio,checkbox {
+  display:inline-block;
+  width:20px;
+  height:20px}
+
+swiper-item:not(:first-child) {
+  display:none}
+
+[hidden] {
+  display:none!important}
+
+canvas {
+  display:block}
+
+span {
+  white-space:pre-wrap}
+
+* {
+  animation-delay:-30s!important;
+  animation-duration:0s!important;
+  transition:none!important;
+  caret-color:transparent!important}
+
+.preview-status {
+  position:fixed;
+  z-index:9999;
+  top:10px;
+  left:25px;
+  right:22px;
+  display:flex;
+  justify-content:space-between;
+  font:600 12px Arial;
+  color:#243b35;
+  pointer-events:none}
+
+.preview-status span {
+  font:12px Arial;
+  letter-spacing:.8px}
+
+.preview-capsule {
+  position:fixed;
+  z-index:9999;
+  top:49px;
+  right:12px;
+  height:31px;
+  width:88px;
+  display:flex;
+  justify-content:space-evenly;
+  align-items:center;
+  border:1px solid #253c3225;
+  border-radius:18px;
+  background:#ffffff60;
+  color:#173d2d;
+  font:bold 15px Arial;
+  pointer-events:none}
+
+.preview-capsule i {
+  height:17px;
+  border-left:1px solid #253c3240}
+
+.preview-native-nav {
+  position:fixed;
+  top:0;
+  left:0;
+  right:0;
+  height:88px;
+  padding-top:44px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  z-index:100}
+
+.preview-native-nav>span {
+  position:absolute;
+  left:16px;
+  font:28px Arial}
+
+.preview-native-nav>b {
+  font-size:17px;
+  font-weight:600}
+
+.preview-capsule b {
+  display:block;
+  width:15px;
+  height:15px;
+  border:2px solid #173d2d;
+  border-radius:50%;
+  position:relative}
+
+.preview-capsule b::after {
+  content:"";
+  position:absolute;
+  width:5px;
+  height:5px;
+  left:3px;
+  top:3px;
+  border-radius:50%;
+  background:#173d2d}
