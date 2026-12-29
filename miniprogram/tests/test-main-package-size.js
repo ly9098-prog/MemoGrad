@@ -2,6 +2,8 @@
  * Conservative source-package and aggregate media budgets.
  * This is not a substitute for DevTools' compiled-package quality scan.
  * Run: cd miniprogram && node tests/test-main-package-size.js
+ * Audit the actual DevTools copy (including media content parity):
+ * node tests/test-main-package-size.js /absolute/path/to/miniprogram --compare-media --json
  */
 const fs = require('fs')
 const path = require('path')
@@ -79,16 +81,51 @@ function checkBudgets(summary) {
   }
 }
 
-if (require.main === module) {
-  const miniRoot = path.resolve(__dirname, '..')
-  const readJson = file => JSON.parse(fs.readFileSync(path.join(miniRoot, file), 'utf8'))
-  const summary = collectPackageSizes(miniRoot, readJson('app.json'), readJson('project.config.json'))
-  checkBudgets(summary)
-  for (const [name, info] of Object.entries(summary.packages)) {
-    console.log(`${name === '__APP__' ? 'main' : name} source size check passed: ` +
-      `${(info.bytes / 1024).toFixed(1)} KiB across ${info.files} files`)
+function checkMediaParity(sourceRoot, targetRoot, sourceMedia, targetMedia) {
+  const expected = new Set(sourceMedia.map(file => file.path))
+  const actual = new Set(targetMedia.map(file => file.path))
+  const errors = []
+  for (const relative of expected) {
+    if (!actual.has(relative)) errors.push(relative + ': missing')
+    else if (!fs.readFileSync(path.join(sourceRoot, relative))
+      .equals(fs.readFileSync(path.join(targetRoot, relative)))) {
+      errors.push(relative + ': different content')
+    }
   }
-  console.log(`Aggregate media source check passed: ${(summary.mediaBytes / 1024).toFixed(1)} KiB`)
+  for (const relative of actual) {
+    if (!expected.has(relative)) errors.push(relative + ': unexpected')
+  }
+  if (errors.length) throw new Error('Media copy differs from source: ' + errors.join(', '))
 }
 
-module.exports = { matchesPackIgnore, collectPackageSizes, checkBudgets, MAX_MEDIA_BYTES }
+if (require.main === module) {
+  const args = process.argv.slice(2)
+  const flags = new Set(['--compare-media', '--json'])
+  const roots = args.filter(arg => !flags.has(arg))
+  if (roots.length > 1 || roots.some(arg => arg.startsWith('-'))) {
+    throw new Error('Usage: node tests/test-main-package-size.js [miniprogram-root] [--compare-media] [--json]')
+  }
+  const sourceRoot = path.resolve(__dirname, '..')
+  const miniRoot = path.resolve(roots[0] || sourceRoot)
+  const collect = root => collectPackageSizes(root,
+    JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8')),
+    JSON.parse(fs.readFileSync(path.join(root, 'project.config.json'), 'utf8')))
+  const summary = collect(miniRoot)
+  if (args.includes('--compare-media')) {
+    checkMediaParity(sourceRoot, miniRoot, collect(sourceRoot).media, summary.media)
+  }
+  checkBudgets(summary)
+  if (args.includes('--json')) console.log(JSON.stringify({ root: miniRoot, ...summary }, null, 2))
+  else {
+    console.log('Source-package audit root: ' + miniRoot)
+    for (const [name, info] of Object.entries(summary.packages)) {
+      console.log(`${name === '__APP__' ? 'main' : name} source size check passed: ` +
+        `${info.bytes} bytes (${(info.bytes / 1024).toFixed(1)} KiB) across ${info.files} files`)
+    }
+    console.log(`Aggregate media source check passed: ${summary.mediaBytes} bytes ` +
+      `(${(summary.mediaBytes / 1024).toFixed(1)} KiB) across ${summary.media.length} files`)
+    if (args.includes('--compare-media')) console.log('Media copy content matches the source')
+  }
+}
+
+module.exports = { matchesPackIgnore, collectPackageSizes, checkBudgets, checkMediaParity, MAX_MEDIA_BYTES }

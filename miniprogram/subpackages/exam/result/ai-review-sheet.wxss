@@ -4,24 +4,24 @@
   max-height: 84vh;
   min-height: 0;
   width: 100%;
-  padding: 8rpx 28rpx calc(36rpx + env(safe-area-inset-bottom));
+  padding: 0 16px calc(12px + env(safe-area-inset-bottom));
   box-sizing: border-box;
   background: #F4F8F5;
-  color: #20392E;
+  color: var(--exam-ink);
 }
 .teacher-sheet-head {
   display: flex;
   align-items: center;
   flex: none;
-  gap: 20rpx;
-  padding-bottom: 24rpx;
-  border-bottom: 1px solid #DFE7E1;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--exam-line);
 }
-.teacher-sheet-title { flex: none; font-size: max(32rpx, 17px); font-weight: 600; line-height: 1.4; }
+.teacher-sheet-title { flex: none; font-size: 22px; font-weight: 700; line-height: 1.4; }
 .teacher-question-picker { flex: 1; min-width: 0; margin: 0; }
-.teacher-question-control { display: flex; align-items: center; gap: 8rpx; min-height: 44px; }
-.teacher-question-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 26rpx; line-height: 1.5; color: #65796F; }
-.teacher-question-chevron { flex: none; width: 28rpx; height: 28rpx; opacity: .7; }
+.teacher-question-control { display: flex; align-items: center; gap: 4px; min-height: 44px; }
+.teacher-question-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: clamp(14px, 4vw, 16px); line-height: 1.5; color: #65796F; }
+.teacher-question-chevron { flex: none; width: 18px; height: 18px; }
 .teacher-sheet .teacher-sheet-close {
   display: flex;
   align-items: center;
@@ -38,7 +38,7 @@
   background: transparent;
   line-height: 1;
 }
-.teacher-close-icon { width: 44rpx; height: 44rpx; }
+.teacher-close-icon { width: 30px; height: 30px; }
 .teacher-sheet-scroll { flex: 0 1 auto; min-height: 0; }
 .teacher-lesson-title { display: block; padding-top: 24rpx; font-size: 30rpx; font-weight: 600; line-height: 1.5; }
 .teacher-sheet-loading, .teacher-sheet-error {
@@ -55,9 +55,9 @@
   color: #435E50;
 }
 .teacher-retry { margin-top: 24rpx; }
-.teacher-action-panel { width: 100%; padding-top: 20rpx; }
-.teacher-sheet .ai-deep-head { min-height: 64rpx; gap: 16rpx; }
-.teacher-sheet .ai-deep-title { font-size: 26rpx; line-height: 1.5; font-weight: 500; color: #65796F; }
+.teacher-action-panel { width: 100%; padding-top: 8px; }
+.teacher-sheet .ai-deep-head { min-height: 48px; gap: 12px; }
+.teacher-sheet .ai-deep-title { font-size: 16px; line-height: 1.5; font-weight: 400; color: #65796F; }
 .teacher-sheet .ai-deep-desc, .teacher-sheet .ai-deep-action-arrow-icon { display: none; }
 .teacher-sheet .ai-deep-more {
   flex: 0 0 auto;
@@ -70,35 +70,48 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  font-size: 26rpx;
+  font-size: 16px;
   font-weight: 400;
   line-height: 1.5;
   color: #65796F;
 }
-.teacher-sheet .ai-deep-more-arrow-icon { width: 28rpx; height: 28rpx; opacity: .7; }
+.teacher-sheet .ai-deep-more { gap: 4px; }
+.teacher-sheet .ai-deep-more-arrow-icon { width: 18px; height: 18px; }
 .teacher-sheet .ai-deep-actions { display: flex; flex-direction: column; width: 100%; gap: 0; margin-top: 0; }
 .teacher-sheet .ai-deep-actions .ai-deep-action {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
   width: 100%;
   min-width: 100%;
   max-width: none;
   flex: none;
   align-self: stretch;
   margin: 0;
-  min-height: max(78rpx, 48px);
-  padding: 16rpx 0;
-  gap: 16rpx;
+  min-height: 56px;
+  padding: 0;
+  gap: 12px;
   border: 0;
-  border-bottom: 1px solid #DFE7E1;
+  border-bottom: 1px solid var(--exam-line);
   border-radius: 0;
   background: transparent;
   transition: opacity 140ms ease-out;
 }
 .teacher-sheet .ai-deep-action:last-child { border-bottom: 0; }
-.teacher-sheet .ai-deep-action-icon { flex: 0 0 32rpx; width: 32rpx; height: 32rpx; }
-.teacher-sheet .ai-deep-action-label { font-size: max(28rpx, 14px); line-height: 1.5; font-weight: 600; color: #20392E; }
+.teacher-sheet .ai-deep-action-icon { flex: 0 0 24px; width: 24px; height: 24px; }
+.teacher-sheet .ai-deep-action-label { font-size: 18px; line-height: 1.5; font-weight: 500; color: var(--exam-ink); }
 .teacher-control-pressed, .teacher-sheet .ai-deep-action-pressed, .teacher-sheet .ai-more-pressed { opacity: .62; background: transparent; }
 .teacher-sheet .ai-deep-extra.is-expanded { margin-top: 8rpx; padding-top: 20rpx; border-top-color: #DFE7E1; }
 .teacher-sheet .ai-deep-extra-label { color: #65796F; }
+.teacher-extra-transition { position: relative; overflow: visible; }
+.teacher-extra-transition.is-visible { pointer-events: auto; }
+.teacher-extra-transition.is-closing { pointer-events: none; }
+.teacher-sheet .teacher-extra-body.is-expanded { position: absolute; left: 0; top: 0; width: 100%; margin-top: 0; padding-top: 12px; padding-bottom: 4px; border-top: 1px solid #DFE7E1; opacity: 0; pointer-events: none; clip-path: inset(0 0 100% 0); transform: translateY(8px); transition: clip-path 260ms cubic-bezier(.22,.61,.36,1), opacity 180ms ease-out, transform 260ms cubic-bezier(.22,.61,.36,1); }
+.teacher-extra-transition.is-visible .teacher-extra-body { opacity: 1; pointer-events: auto; clip-path: inset(0); transform: translateY(0); }
+.teacher-extra-transition.is-closing .teacher-extra-body { transition-duration: 200ms, 100ms, 200ms; }
+.teacher-sheet .ai-deep-more-arrow-icon { transition: transform 260ms cubic-bezier(.22,.61,.36,1); }
 @media (prefers-reduced-motion: reduce) {
+  .teacher-extra-body, .teacher-sheet .ai-deep-more-arrow-icon { transition: none !important; transform: none !important; }
   .teacher-sheet .ai-deep-action { transition: none; }
 }

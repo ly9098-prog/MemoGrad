@@ -1,0 +1,176 @@
+* {
+  box-sizing:border-box}
+
+html,body {
+  margin:0;
+  background:#f5f6f2;
+  color:#153d32;
+  font-family:Arial,"WenQuanYi Zen Hei",sans-serif}
+
+body {
+  width:1800px}
+
+main {
+  padding:76px 84px 48px}
+
+.brand {
+  display:flex;
+  align-items:center;
+  gap:15px;
+  font-size:28px;
+  font-weight:600}
+
+.brand>img {
+  width:43px;
+  height:43px}
+
+.platform {
+  font-size:16px;
+  font-weight:400;
+  margin-left:12px;
+  padding-left:25px;
+  border-left:1px solid #b4c8bc;
+  color:#566f64}
+
+.intro {
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  padding:48px 0 58px}
+
+.intro h1 {
+  font-size:78px;
+  line-height:1.2;
+  letter-spacing:-3px;
+  margin:0;
+  font-weight:600}
+
+.intro-note {
+  width:530px;
+  padding-bottom:5px}
+
+.intro-note p {
+  margin:0 0 14px;
+  font-size:23px;
+  color:#4b675b}
+
+.intro-note p+p {
+  font-size:17px;
+  color:#687c72}
+
+.coverage {
+  display:flex;
+  align-items:center;
+  gap:17px;
+  margin-top:28px}
+
+.coverage strong {
+  font-size:60px;
+  font-weight:400;
+  line-height:1}
+
+.coverage span {
+  font-size:16px;
+  line-height:1.65;
+  color:#61776b}
+
+section {
+  margin-bottom:56px}
+
+.section-heading {
+  display:flex;
+  gap:20px;
+  align-items:center;
+  border-top:1px solid #cbd7cc;
+  padding:26px 0 32px}
+
+.section-number {
+  font:24px Arial;
+  color:#779183;
+  align-self:flex-start;
+  padding-top:6px}
+
+.section-heading h2 {
+  margin:0;
+  font-size:30px;
+  font-weight:500;
+  letter-spacing:-.3px}
+
+.section-heading p {
+  font-size:16px;
+  color:#75877c;
+  margin:9px 0 0;
+  letter-spacing:.4px}
+
+.phones {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:35px}
+
+figure {
+  margin:0;
+  min-width:0}
+
+.phone {
+  position:relative;
+  padding:7px;
+  background:#29312e;
+  border:1px solid #77827b;
+  border-radius:38px;
+  box-shadow:0 12px 23px #15342712,0 2px 4px #15342713}
+
+.screen {
+  overflow:hidden;
+  border-radius:30px;
+  line-height:0;
+  background:#fff}
+
+.screen img {
+  display:block;
+  width:100%;
+  height:auto}
+
+.volume {
+  position:absolute;
+  left:-3px;
+  top:98px;
+  width:2px;
+  height:48px;
+  border-radius:2px;
+  background:#5e6c62}
+
+.power {
+  position:absolute;
+  right:-3px;
+  top:140px;
+  width:2px;
+  height:62px;
+  border-radius:2px;
+  background:#5e6c62}
+
+figcaption {
+  display:flex;
+  align-items:center;
+  gap:13px;
+  padding-top:20px;
+  font-size:22px;
+  font-weight:500;
+  line-height:1.3;
+  color:#264a3c}
+
+figcaption>span {
+  font:14px Arial;
+  color:#8a9b8f}
+
+footer {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  border-top:1px solid #cbd7cc;
+  padding-top:31px;
+  color:#6b8173;
+  font-size:15px}
+
+footer>span:first-child {
+  font-size:19px;
+  color:#395c49}

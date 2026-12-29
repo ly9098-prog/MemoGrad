@@ -98,9 +98,10 @@ backend/exports/
 !/docs/_meta/catalog.json
 !/docs/_meta/search-index.json
 
-# Track documentation tooling only; other root scripts stay local.
+# Track documentation tooling and the reproducible README preview generator.
 /scripts/*
 !/scripts/docs/
+!/scripts/readme-miniapp/
 /scripts/docs/*
 !/scripts/docs/README.md
 !/scripts/docs/kb.py

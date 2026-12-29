@@ -7,21 +7,28 @@ The chevron and trend SVGs in this directory are derived from
 expanded/collapsed states. They are distributed under the ISC license in
 [LICENSE](./LICENSE).
 
-## 深入分析 · Ant Design Outlined
+## 深入分析 · Ant Design TwoTone
 
-These three SVGs are from the iconfont Ant Design Outlined collection, fetched
-from https://www.iconfont.cn/api/collection/detail.json?id=53218 on 2026-12-29.
-Collection: https://www.iconfont.cn/collections/detail?cid=53218
+These three SVGs are from the iconfont Ant Design TwoTone collection, fetched
+from https://www.iconfont.cn/api/collection/detail.json?id=53219 on 2026-12-29.
+Collection: https://www.iconfont.cn/collections/detail?cid=53219
 Upstream: https://github.com/ant-design/ant-design-icons
 
-| Local file | Library name | Iconfont ID | Purpose |
-| --- | --- | --- | --- |
-| analysis-radar-chart.svg | RadarChartOutlined | 46154855 | 科目表现 |
-| analysis-history.svg | HistoryOutlined | 46154621 | 记忆效率 |
-| analysis-experiment.svg | ExperimentOutlined | 46154821 | AI 诊断 |
+The three rows use three of the home page's existing TwoTone color pairs, so
+the icons stay in the same visual language without sharing one color family.
 
-Original 1024×1024 paths are retained; only metadata and the color were adjusted
-for 24×24 display in #286350. These shapes are distinct from the home page's
-BookTwoTone, ClockCircleTwoTone and BulbTwoTone icons. The three outlined icons
-use the MIT license in [LICENSE-ANT-DESIGN.txt](./LICENSE-ANT-DESIGN.txt); the
-existing Lucide assets retain their separate ISC license.
+| Local file | Library name | Iconfont ID | Purpose | Outline / fill |
+| --- | --- | --- | --- | --- |
+| analysis-project.svg | ProjectTwoTone | 46154995 | 科目表现（柱状对比） | `#19745D` / `#93DCC1` |
+| analysis-dashboard.svg | DashboardTwoTone | 46154944 | 记忆效率（仪表） | `#3B6C96` / `#A2CBF0` |
+| analysis-experiment.svg | ExperimentTwoTone | 46155027 | AI 诊断（实验烧瓶） | `#A96926` / `#FFD094` |
+
+Original 1024×1024 paths are retained; only metadata and the two fills were
+adjusted to the home page's green, blue and warm-orange TwoTone pairs for 24×24
+display. The home page uses BookTwoTone, BulbTwoTone, CalculatorTwoTone,
+ClockCircleTwoTone, CompassTwoTone, FileTextTwoTone, FireTwoTone, FlagTwoTone,
+FolderOpenTwoTone, HourglassTwoTone, ThunderboltTwoTone, BellTwoTone,
+UserOutlined, BuildTwoTone, HddTwoTone, LayoutTwoTone and CloudTwoTone; none of
+the three icons above repeats them. The Ant Design icons use the MIT license in
+[LICENSE-ANT-DESIGN.txt](./LICENSE-ANT-DESIGN.txt); the existing Lucide assets
+retain their separate ISC license.

@@ -4,6 +4,9 @@ const fs = require('node:fs')
 const vm = require('node:vm')
 const { createRequire } = require('node:module')
 const model = require('../pages/dashboard/dashboard.model')
+const { buildTrendPlot } = require('../pages/dashboard/dashboard.charts')
+const { smoothSegments } = require('../pages/dashboard/utils/trend-accuracy')
+const { trendProbe } = require('../pages/dashboard/utils/trend-interaction')
 
 function makeDashboard(api, wx) {
   const filename = require.resolve('../pages/dashboard/dashboard')
@@ -228,15 +231,17 @@ test('a failed tab switch keeps the visible series and retries the requested per
   assert.equal(page.data.trendError, null)
 })
 
-test('accuracy shows a real zero, breaks inactive days and marks the last point once', () => {
+test('accuracy bridges inactive days without a zero observation and marks the last point once', () => {
   const { buildTrendPlot } = require('../pages/dashboard/dashboard.charts')
   const trend = model.buildTrends({ points: [
     { questions: 1, accuracy: 0 }, { questions: 0 }, { questions: 2, accuracy: 1 },
   ] })
   const plot = buildTrendPlot(trend, 'accuracy', 244, 154)
-  assert.deepEqual(plot.dots.map(p => [p.x, p.y]), [[0, 0], [244, 154]])
-  assert.equal(plot.lines.length, 0)
-  assert.equal(plot.fills.length, 0)
+  assert.deepEqual(plot.dots.map(p => [p.x, p.y]), [[244, 154]])
+  const svg = decodeURIComponent(plot.image.split(',')[1])
+  assert.match(svg, /M0 154L244 0/)
+  assert.match(svg, /stroke-dasharray="3 3"/)
+  assert.doesNotMatch(svg, /fill="url/)
 })
 
 test('metric switches replace geometry atomically and reject stale layout callbacks', () => {
@@ -253,10 +258,11 @@ test('metric switches replace geometry atomically and reject stale layout callba
   pending[1]({ width: 244, height: 154 })
   pending[0]({ width: 120, height: 90 })
   assert.equal(page.data.trendPlot.bars.length, 6)
-  assert.equal(page.data.trendPlot.lines.length, 0)
+  assert.equal(page.data.trendPlot.image, '')
   switchTo('accuracy')
   assert.equal(page.data.trendPlot.bars.length, 0)
-  assert.equal(page.data.trendPlot.lines.length, 2)
+  assert.match(decodeURIComponent(page.data.trendPlot.image.split(',')[1]), /C/)
+  assert.equal(page.data.trendPlot.reference.label, '上期均值 56%')
   assert.equal(page.data.trendPlot.dots.at(-1).x, 244)
   assert.equal(pending.length, 2)
 
@@ -273,7 +279,7 @@ test('trend template avoids native canvas and gives the chart one accessible sum
     assert.ok(plot.includes(field), 'accessible summary needs ' + field)
   }
   const primitives = markup.split('\n').filter(line => line.includes('wx:for="{{trendPlot.'))
-  assert.equal(primitives.length, 6)
+  assert.equal(primitives.length, 4)
   assert.ok(primitives.every(line => line.includes('aria-hidden="true"')))
 })
 
@@ -318,4 +324,184 @@ test('local filters slice adjacent periods without reloading the dashboard or ch
     assert.equal(a1.conversion.projected, true)
   }
   assert.ok(!requests.includes('/stats/dashboard-v2'))
+})
+
+test('previous reference preserves the weighted comparison mean, including an observed zero', () => {
+  const points = [{ questions: 1, accuracy: 1, correct: 1 }]
+  const previous = [{ questions: 1, correct: 1 }, { questions: 99, correct: 0 }, { questions: 0 }]
+  const trend = model.buildTrends({ points, previous_points: previous })
+  const plot = buildTrendPlot(trend, 'accuracy', 240, 100)
+  assert.equal(trend.previousAvgAccuracyPct, 1)
+  assert.equal(plot.reference.label, '上期均值 1%')
+  assert.match(decodeURIComponent(plot.image), /M0 99H240/)
+  const explicit = model.buildTrends({ points, previous_points: previous, previous_avg_accuracy: .4242 })
+  const explicitPlot = buildTrendPlot(explicit, 'accuracy', 240, 100)
+  assert.equal(explicitPlot.reference.label, '上期均值 42%')
+  assert.match(decodeURIComponent(explicitPlot.image), /M0 57.58H240/)
+  for (const previous_points of [[], [{ questions: 0 }]]) {
+    const empty = buildTrendPlot(model.buildTrends({ points, previous_points }), 'accuracy', 240, 100)
+    assert.equal(empty.reference, null)
+    assert.doesNotMatch(decodeURIComponent(empty.image), /stroke-dasharray="4 4"/)
+  }
+  const zero = buildTrendPlot(model.buildTrends({ points, previous_points: [{ questions: 4, correct: 0 }] }), 'accuracy', 240, 100)
+  assert.equal(zero.reference.label, '上期均值 0%')
+})
+
+test('monotone cubic curves remain within every pair of observations without overshoot', () => {
+  const samples = [[0, 100, 0, 100], [50, 50, 50], [0, 5, 95, 100], [100, 1, 0, 80],
+    Array.from({ length: 90 }, (_, index) => (index * 47) % 101)]
+  for (const values of samples) {
+    const segments = smoothSegments(values.map((y, index) => ({ x: index * 3, y })))
+    assert.equal(segments.length, values.length - 1)
+    for (const segment of segments) {
+      let previous = segment.start.y
+      for (let step = 0; step <= 100; step++) {
+        const time = step / 100
+        const inverse = 1 - time
+        const value = inverse ** 3 * segment.start.y + 3 * inverse ** 2 * time * segment.first.y
+          + 3 * inverse * time ** 2 * segment.second.y + time ** 3 * segment.end.y
+        assert.ok(value >= Math.min(segment.start.y, segment.end.y) - 1e-8)
+        assert.ok(value <= Math.max(segment.start.y, segment.end.y) + 1e-8)
+        assert.ok((value - previous) * (segment.end.y - segment.start.y) >= -1e-8)
+        previous = value
+      }
+    }
+  }
+  assert.deepEqual(smoothSegments([]), [])
+  assert.deepEqual(smoothSegments([{ x: 0, y: 1 }]), [])
+})
+
+test('7/30/90-day plots bridge only bounded gaps and retain exact per-date hit testing', () => {
+  for (const days of [7, 30, 90]) {
+    const points = Array.from({ length: days }, (_, index) => ({
+      date: new Date(Date.UTC(2026, 0, index + 1)).toISOString().slice(0, 10),
+      questions: index === 1 || index === 2 || index === days - 2 ? 1 : 0,
+      correct: index === 1 ? 0 : 1, accuracy: index === 1 ? 0 : 1,
+    }))
+    const trend = model.buildTrends({ points, previous_points: points })
+    const original = JSON.stringify(trend)
+    const plot = buildTrendPlot(trend, 'accuracy', 270, 160)
+    const svg = decodeURIComponent(plot.image)
+    assert.equal((svg.match(/stroke-dasharray="3 3"/g) || []).length, 1)
+    assert.equal((svg.match(/stroke-dasharray="4 4"/g) || []).length, 1)
+    assert.equal(plot.dots.length, 1)
+    assert.equal(plot.dots[0].x, Math.round(270 * (days - 2) / (days - 1) * 1000) / 1000)
+    assert.match(svg, /linearGradient/)
+    assert.match(svg, /C/)
+    for (let index = 0; index < days; index++) {
+      const probe = trendProbe(trend, 270, 160, 270 * index / (days - 1))
+      assert.equal(probe.index, index)
+      assert.equal(probe.date, points[index].date)
+      assert.equal(probe.active, points[index].questions > 0)
+      assert.equal(probe.label, points[index].questions ? `正确率 ${points[index].accuracy * 100}%` : '当日无练习')
+      assert.ok(probe.left >= 0 && probe.left + probe.width <= 270)
+      if (!probe.active) assert.equal(probe.y, null)
+    }
+    assert.equal(JSON.stringify(trend), original)
+    assert.equal(trendProbe(trend, 270, 160, -20).index, 0)
+    assert.equal(trendProbe(trend, 270, 160, 300).index, days - 1)
+  }
+})
+
+test('single/empty plots have no invented curves or extrapolated observations', () => {
+  for (const accuracy of [0, 1, -.5, 1.5]) {
+    const trend = model.buildTrends({ points: [{ date: '2026-12-29', questions: 1, accuracy }] })
+    const plot = buildTrendPlot(trend, 'accuracy', 200, 100)
+    assert.equal(plot.dots.length, 1)
+    assert.equal(plot.dots[0].x, 100)
+    assert.ok(plot.dots[0].y >= 0 && plot.dots[0].y <= 100)
+    assert.doesNotMatch(decodeURIComponent(plot.image), /<path/)
+  }
+  const inactive = model.buildTrends({ points: Array.from({ length: 90 }, () => ({ questions: 0 })) })
+  const empty = buildTrendPlot(inactive, 'accuracy', 200, 100)
+  assert.deepEqual(empty.dots, [])
+  assert.doesNotMatch(decodeURIComponent(empty.image), /<path/)
+  assert.equal(trendProbe(inactive, 200, 100, 75).label, '当日无练习')
+  assert.equal(trendProbe(inactive, 0, 100, 75), null)
+})
+
+test('previous aggregate changes invalidate geometry even with unchanged daily observations', () => {
+  const page = makeDashboard({})
+  const trend = model.buildTrends({ points: [{ questions: 1, accuracy: .5 }] })
+  assert.equal(page._trendSignatureChanged(trend), true)
+  assert.equal(page._trendSignatureChanged(trend), false)
+  for (const field of ['previousTotalQuestions', 'previousActiveDays', 'previousAvgAccuracy', 'previousAvgAccuracyPct']) {
+    const updated = { ...trend, [field]: (trend[field] || 0) + 1 }
+    assert.equal(page._trendSignatureChanged(updated), true, field)
+    assert.equal(page._trendSignatureChanged(updated), false, field)
+    page._trendSignatureChanged(trend)
+  }
+})
+
+function inspectionPage() {
+  const pending = []
+  const page = makeDashboard({ get: () => ({}) }, { createSelectorQuery() { return {
+    in() { return this }, select() { return this }, exec() {},
+    boundingClientRect(callback) { pending.push(callback); return this },
+  } } })
+  page._scheduleTrendDraw = () => {}
+  page._chartTrend = model.buildTrends({ points: [
+    { date: '2026-12-27', questions: 1, accuracy: 0 },
+    { date: '2026-12-28', questions: 0 },
+    { date: '2026-12-29', questions: 1, accuracy: 1 },
+  ] })
+  page._trendSize = { width: 200, height: 100 }
+  return { page, pending, rect: { left: 20, top: 50, width: 200, height: 100 } }
+}
+
+test('touch inspection clears on release, cancellation, scroll and stale measurement', () => {
+  const { page, pending, rect } = inspectionPage()
+  const event = (clientX, clientY = 75) => ({ touches: [{ clientX, clientY }] })
+  page.onTrendInspectStart(event(20))
+  pending.shift()(rect)
+  assert.equal(page.data.trendProbe.label, '正确率 0%')
+  page.onTrendInspectMove(event(120))
+  assert.equal(page.data.trendProbe.label, '当日无练习')
+  page.onTrendInspectEnd()
+  assert.equal(page.data.trendProbe, null)
+  page.onTrendInspectStart(event(20))
+  page.onTrendInspectCancel()
+  pending.shift()(rect)
+  assert.equal(page.data.trendProbe, null)
+  page.onTrendInspectStart(event(120))
+  pending.shift()(rect)
+  page.onTrendInspectMove(event(121, 100))
+  assert.equal(page.data.trendProbe, null)
+  page.onTrendInspectTap({ detail: { x: 120 } })
+  assert.equal(pending.length, 0)
+})
+
+test('tap inspection expires and clears immediately on metric/period/lifecycle changes', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { page, pending, rect } = inspectionPage()
+  const show = () => {
+    page.onTrendInspectStart({ touches: [{ clientX: 120, clientY: 75 }] })
+    pending.shift()(rect)
+    page.onTrendInspectEnd()
+    page.onTrendInspectTap({ detail: { x: 120 } })
+    pending.shift()(rect)
+    assert.ok(page.data.trendProbe)
+  }
+  show()
+  t.mock.timers.tick(1800)
+  assert.equal(page.data.trendProbe, null)
+  show()
+  page.onTrendMetric({ currentTarget: { dataset: { metric: 'questions' } } })
+  assert.equal(page.data.trendProbe, null)
+  page.data.trendMetric = 'accuracy'
+  for (const days of [30, 90, 7]) {
+    show()
+    await page._loadTrendData(days)
+    assert.equal(page.data.trendProbe, null)
+    page._chartTrend = model.buildTrends({ points: [{ questions: 1, accuracy: .5 }] })
+  }
+  show()
+  page.onPageScroll({ scrollTop: 10 })
+  assert.equal(page.data.trendProbe, null)
+  show()
+  page.onHide()
+  assert.equal(page.data.trendProbe, null)
+  page.onUnload()
+  t.mock.timers.tick(2000)
+  assert.equal(page.data.trendProbe, null)
 })

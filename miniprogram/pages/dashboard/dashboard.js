@@ -3,6 +3,7 @@ const api = require('../../utils/api')
 const studyReads = require('../../utils/api-read-cache')
 const model = require('./dashboard.model')
 const charts = require('./dashboard.charts')
+const trendInteraction = require('./utils/trend-interaction')
 const { getChinaDate, parseServerUtc } = require('../../utils/china-time')
 const storage = require('../../utils/storage')
 const { studyStrategy } = storage
@@ -134,6 +135,7 @@ function buildDeepAnalysisState(source) {
 }
 
 Page({
+  ...trendInteraction.methods,
   data: {
     guestMode: false,
     navElevated: false,
@@ -155,6 +157,7 @@ Page({
     _animTodayQuestionsSegments: [],
     trend: null,
     trendPlot: null,
+    trendProbe: null,
     trendError: null,
     subjects: null,
     choiceLossBudget: studyStrategy.buildChoiceLossBudget([]),
@@ -290,6 +293,7 @@ Page({
   },
 
   onHide() {
+    this.onTrendInspectCancel()
     this._visible = false
     digitRevealGate.suspend(this)
     this._chartsCancelled = true
@@ -315,6 +319,7 @@ Page({
   },
 
   onUnload() {
+    this.onTrendInspectCancel()
     this._alive = false
     digitRevealGate.clear(this)
     this._visible = false
@@ -341,6 +346,7 @@ Page({
   },
 
   onPageScroll(e) {
+    this.onTrendInspectCancel()
     const elevated = (e && e.scrollTop > 8) || false
     if (elevated !== this.data.navElevated) this.setData({ navElevated: elevated })
   },
@@ -569,6 +575,7 @@ Page({
   },
 
   onResize() {
+    this.onTrendInspectCancel()
     this._trendSize = null
     this._scheduleTrendDraw()
   },
@@ -577,6 +584,10 @@ Page({
     if (!trend || !trend.totalQuestions || !this._trendSize) return null
     const { width, height } = this._trendSize
     return charts.buildTrendPlot(trend, metric, width, height)
+  },
+
+  _queryTrendRect(callback) {
+    wx.createSelectorQuery().in(this).select('.trend-plot').boundingClientRect(callback).exec()
   },
 
   // Measure only the empty plotting area. Subsequent switches commit the new
@@ -634,13 +645,14 @@ Page({
 
   _trendSignature(trend) {
     if (!trend) return ''
-    return [trend.points, trend.previousPoints || []]
+    const series = [trend.points, trend.previousPoints || []]
       .map(list => list.map(p => [p.date, p.questions, p.correct, p.accuracy].join(',')).join('|'))
       .join('::')
+    return [series, trend.previousTotalQuestions, trend.previousActiveDays,
+      trend.previousAvgAccuracy, trend.previousAvgAccuracyPct].join('::')
   },
 
   _trendSignatureChanged(trend) {
-    // Skip geometry updates for unchanged series.
     const signature = this._trendSignature(trend)
     if (signature === this._trendHash) return false
     this._trendHash = signature
@@ -648,6 +660,7 @@ Page({
   },
 
   _commitDashboard(models, mode, canRedrawTrend) {
+    this.onTrendInspectCancel()
     const { hero, trend, subjects, choiceLossBudget, reviewRisk, growth, yearly, deepState, a1 } = models
     const sequence = this._dashboardSeq
     // Invalidate a pending calendar request before committing a newer report.
@@ -698,6 +711,7 @@ Page({
   onTrendMetric(e) {
     const metric = e.currentTarget.dataset.metric
     if (!metric || metric === this.data.trendMetric) return
+    this.onTrendInspectCancel()
     this.setData({ trendMetric: metric, trendPlot: this._buildPlot(this._chartTrend, metric) }, () => this._scheduleTrendDraw())
   },
 
@@ -708,6 +722,7 @@ Page({
   },
 
   async _loadTrendData(days) {
+    this.onTrendInspectCancel()
     const seq = ++this._trendSeq
     try {
       let trend = model.selectTrendWindow(this._trendHistory, days)

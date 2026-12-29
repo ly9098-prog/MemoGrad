@@ -8,7 +8,7 @@
   </view>
 </template>
 
-<premium-nav title="学习报告" variant="forest" background-color="#F2F7F5" elevated="{{navElevated}}" bind:back="goBack" />
+<premium-nav title="学习报告" variant="forest" background-color="#f6f9f8" elevated="{{navElevated}}" bind:back="goBack" />
 <app-dialog id="appDialog" theme="mint"></app-dialog>
 <view class="dashboard-page route-enter-opacity">
   <view class="dashboard-loading route-enter-skeleton" wx:if="{{initialLoading && !pageReady}}" aria-label="正在加载学习报告" aria-busy="true">
@@ -114,14 +114,23 @@
           <text>做题量</text><text class="metric-value">{{trend ? trend.totalQuestions : '—'}}</text>
         </view>
       </view>
-      <view class="trend-stage" aria-busy="{{trendLoading}}">
+      <view class="trend-stage" aria-busy="{{trendLoading}}" bindtouchstart="onTrendInspectStart" bindtouchmove="onTrendInspectMove"
+        bindtouchend="onTrendInspectEnd" bindtouchcancel="onTrendInspectCancel" bindtap="onTrendInspectTap">
         <view class="trend-plot" wx:if="{{trend && trend.totalQuestions}}" aria-role="img" aria-label="近 {{trendDays}} 天{{trendMetric == 'accuracy' ? '正确率趋势，平均正确率 ' + trend.avgAccuracyPct + '%' : '做题量趋势，共完成 ' + trend.totalQuestions + ' 题'}}，练习 {{trend.activeDays}} 天{{trend.previousTotalQuestions ? '。' + (trendMetric == 'accuracy' ? trend.accuracyCompareText : trend.questionsCompareText) : ''}}">
           <view wx:for="{{trendPlot.ticks}}" wx:key="label" aria-hidden="true" class="trend-grid" style="bottom:{{item.bottom}}%;"><text class="trend-tick">{{item.label}}</text></view>
           <text wx:for="{{trendPlot.labels}}" wx:key="x" aria-hidden="true" class="trend-date" style="left:{{item.x}}px;">{{item.text}}</text>
-          <view wx:for="{{trendPlot.fills}}" wx:key="x" aria-hidden="true" class="trend-fill" style="left:{{item.x}}px;width:{{item.width}}px;clip-path:polygon(0 {{item.left}}px,100% {{item.right}}px,100% 100%,0 100%);"></view>
-          <view wx:for="{{trendPlot.lines}}" wx:key="id" aria-hidden="true" class="trend-line {{item.prior ? 'prior' : ''}}" style="left:{{item.x}}px;bottom:{{item.y}}px;width:{{item.length}}px;transform:rotate({{item.angle}}deg);"></view>
-          <view wx:for="{{trendPlot.dots}}" wx:key="id" aria-hidden="true" class="trend-dot {{item.prior ? 'prior' : ''}} {{item.latest ? 'latest' : ''}}" style="left:{{item.x}}px;bottom:{{item.y}}px;"></view>
+          <image wx:if="{{trendPlot.image}}" class="trend-image" src="{{trendPlot.image}}" mode="scaleToFill" aria-hidden="true" style="width:{{trendPlot.imageWidth}}px;height:{{trendPlot.imageHeight}}px;" />
+          <text wx:if="{{trendPlot.reference}}" class="trend-reference-label" aria-hidden="true" style="top:{{trendPlot.reference.top}}px;">{{trendPlot.reference.label}}</text>
+          <view wx:for="{{trendPlot.dots}}" wx:key="id" aria-hidden="true" class="trend-dot" style="left:{{item.x}}px;bottom:{{item.y}}px;"></view>
           <view wx:for="{{trendPlot.bars}}" wx:key="x" aria-hidden="true" class="trend-bar {{item.key}}" style="left:{{item.x}}px;width:{{item.width}}px;height:{{item.height}}px;"></view>
+          <block wx:if="{{trendProbe && trendMetric == 'accuracy'}}">
+            <view class="trend-crosshair-vertical" aria-hidden="true" style="left:{{trendProbe.x}}px;"></view>
+            <view wx:if="{{trendProbe.active}}" class="trend-crosshair-horizontal" aria-hidden="true" style="top:{{trendProbe.y}}px;"></view>
+            <view wx:if="{{trendProbe.active}}" class="trend-probe-dot" aria-hidden="true" style="left:{{trendProbe.x}}px;top:{{trendProbe.y}}px;"></view>
+            <view class="trend-tooltip" aria-role="text" style="left:{{trendProbe.left}}px;top:{{trendProbe.top}}px;width:{{trendProbe.width}}px;">
+              <text class="trend-tooltip-date">{{trendProbe.date}}</text><text>{{trendProbe.label}}</text>
+            </view>
+          </block>
         </view>
         <view class="trend-empty" wx:if="{{!trendLoading && (!trend || !trend.totalQuestions)}}">近 {{trendDays}} 天暂无练习记录</view>
         <view class="trend-message" wx:if="{{trendLoading}}">更新中…</view>
@@ -130,14 +139,15 @@
       <view class="chart-footer" wx:if="{{trend && trend.totalQuestions}}">
         <view class="legend" wx:if="{{trendMetric == 'accuracy'}}">
           <view class="legend-item"><view class="legend-line"></view>本期</view>
-          <view class="legend-item" wx:if="{{trend.previousTotalQuestions}}"><view class="legend-line previous"></view>上期</view>
+          <view class="legend-item" wx:if="{{trendPlot.reference}}"><view class="legend-line previous"></view>上期均值</view>
+          <view class="legend-item"><view class="legend-line bridge"></view>无练桥接</view>
         </view>
         <view class="legend" wx:else>
           <view class="legend-item"><view class="swatch correct"></view>答对</view>
           <view class="legend-item"><view class="swatch total"></view>总题量</view>
           <view class="legend-item" wx:if="{{trend.previousTotalQuestions}}"><view class="swatch previous"></view>上期</view>
         </view>
-        <text wx:if="{{trend.previousTotalQuestions}}">{{trendMetric == 'accuracy' ? trend.accuracyCompareText : trend.questionsCompareText}}</text>
+        <text wx:if="{{trend.previousTotalQuestions}}" class="trend-comparison {{trendMetric == 'accuracy' ? trend.accuracyCompareClass : trend.questionsCompareClass}}">{{trendMetric == 'accuracy' ? trend.accuracyCompareText : trend.questionsCompareText}}</text>
         <text wx:else>练习 {{trend.activeDays}} 天</text>
       </view>
       <text class="chart-note" wx:if="{{trend && trend.totalQuestions && trendMetric == 'questions' && trend.questionGroupDays > 1}}">每 {{trend.questionGroupDays}} 天汇总，横轴为各组截止日期</text>
@@ -266,7 +276,7 @@
       </view>
 
       <view class="analysis-section {{analysisOpen.subjects ? 'expanded' : ''}}" id="analysis-subjects">
-        <template is="analysisHeading" data="{{section: 'subjects', icon: 'radar-chart', title: '科目表现', open: analysisOpen.subjects,
+        <template is="analysisHeading" data="{{section: 'subjects', icon: 'project', title: '科目表现', open: analysisOpen.subjects,
           preview: subjects.focusItem ? (subjects.itemsByWeak.length > 1 ? '最低 ' : '') + subjects.focusItem.accuracyPct + '% · ' + subjects.focusItem.shortName : '暂无练习记录'}}" />
         <view class="analysis-clip" aria-hidden="{{!analysisOpen.subjects}}">
           <view class="analysis-panel">
@@ -296,7 +306,7 @@
       </view>
 
       <view class="analysis-section {{analysisOpen.memory ? 'expanded' : ''}}" id="analysis-memory">
-        <template is="analysisHeading" data="{{section: 'memory', icon: 'history', title: '记忆效率', open: analysisOpen.memory, preview: memoryCompare.riskLabel}}" />
+        <template is="analysisHeading" data="{{section: 'memory', icon: 'dashboard', title: '记忆效率', open: analysisOpen.memory, preview: memoryCompare.riskLabel}}" />
         <view class="analysis-clip" aria-hidden="{{!analysisOpen.memory}}">
           <view class="analysis-panel">
             <view class="risk-comparison" wx:if="{{reviewRisk}}">
@@ -341,7 +351,7 @@
           <view class="analysis-panel">
             <view wx:if="{{!llmAnalysis && !llmAnalysisLoading && !llmAnalysisError}}">
               <text class="analysis-note">结合这段时间的答题和复习记录，找出反复出错的原因，安排下一组练习。</text>
-              <button class="ai-button" bindtap="onGenerateLlmAnalysis" hover-class="surface-pressed">生成学习诊断</button>
+              <button class="ai-button" bindtap="onGenerateLlmAnalysis" hover-class="ai-button-pressed">生成学习诊断</button>
             </view>
             <text class="analysis-note" wx:if="{{llmAnalysisLoading}}" aria-busy="true">正在分析学习数据…</text>
             <view class="ai-error" wx:if="{{llmAnalysisError}}">

@@ -4,8 +4,8 @@
 
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
-- 文档数：**364**
-- 生成时间：2026-12-29T19:48:36+08:00
+- 文档数：**365**
+- 生成时间：2026-12-29T21:41:43+08:00
 
 ## 根目录入口（29）
 
@@ -306,7 +306,7 @@
 | [小程序分支合入 main](../engineering/records/miniprogram-branch-integration_2026-11-30.md) | historical | 2026-12-29 | 日期：2026-11-30（Asia/Shanghai）。用户授权合并小程序改动到 main，并清理已吸收的分支／工作树 |
 | [剩余文件与遗留问题治理（2026-11-19）](../engineering/records/remaining-issues_2026-11-19.md) | historical | 2026-12-29 | 范围：用户要求提交剩余文件并处理遗留问题。基线为 main 354483ea；只进行本地处理，没有 push、部署、迁移或真实数据库写入 |
 
-## 小程序与 Web UI（`frontend/`，55）
+## 小程序与 Web UI（`frontend/`，56）
 
 | 文档 | 类型 | 更新 | 摘要 |
 |---|---|---|---|
@@ -332,6 +332,7 @@
 | [小程序首页与报告信息精简（2026-11-20）](../frontend/MINIAPP_HERO_CLARITY_2026-11-20.md) | reference | 2026-12-29 | 本轮范围：用户最新四张截图及五项界面要求，基线 f975701e |
 | [手机图谱、背诵与选科交互追修](../frontend/MINIAPP_INTERACTION_STABILITY_2026-11-20.md) | reference | 2026-12-29 | 2026-11-20。基线 eabd8fb3。本轮仅修改原生小程序、相关回归及 CI 固定测试清单；不涉及后端、认证、生产配置或数据。文档与证据按仓库现有 ignore 规则留在本地 |
 | [小程序手机界面简化](../frontend/MINIAPP_MOBILE_SIMPLIFICATION_2026-11-20.md) | reference | 2026-12-29 | 日期：2026-11-20。基线 e524564e。本轮依据用户两张截图与五项要求实施，采用 Impeccable / frontend-design。保持原生微信小程序、薄荷主题及既有公式／选科／图谱数据链路 |
+| [小程序包体与媒体副本检查 · 2026-12-29](../frontend/MINIAPP_PACKAGE_MEDIA_2026-12-29.md) | reference | 2026-12-29 | 基线是 5962 工作树的 UI 提交 1cb472933f6b666ebb26218587a99b9a038d0ec4。修改前确认相关 Orca 会话已结束、工作区与暂存区干净；本次保持 detached HEAD，没有创建或切换分支，没有提交、推送、预览上传或发布 |
 | [小程序现有页面物理动效](../frontend/MINIAPP_PHYSICAL_MOTION_2026-11-20.md) | reference | 2026-12-29 | 2026-11-20 建立，2026-11-21 扩展抽屉接入。范围以用户最后确认的“仅在原有页面基础上添加动画，不新增页面，不适合的效果可以不做”为准。原生微信小程序使用 WXSS、WXS 和渲染层 requestAnimationFrame；未引入 Framer Motion、Web Animations 或新 npm 依赖 |
 | [小程序协议与界面改动审查记录](../frontend/MINIAPP_REVIEW_FIXES_2026-11-20.md) | reference | 2026-12-29 | 日期：2026-11-20。范围为当前未提交的小程序登录、协议阅读、图谱主题入口、公式例题、选科弹层及闲置文件清理 |
 | [小程序十项界面与交互细化](../frontend/MINIAPP_TEN_REFINEMENTS_2026-11-20.md) | reference | 2026-12-29 | 日期：2026-11-20。范围为用户提供的七张截图及十项要求，沿用现有薄荷配色、业务流程和原生小程序组件。源码已获授权执行审查、修复、清理并提交；未推送、未部署；没有修改管理端、后端、依赖或原始截图/圆盘图片 |

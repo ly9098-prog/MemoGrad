@@ -17,6 +17,7 @@ function fixture(file = 'components/fit-scroll/index.js') {
   })
   const instance = {
     data: { ...definition.data },
+    properties: Object.fromEntries(Object.entries(definition.properties || {}).map(([key, value]) => [key, value.value])),
     setData(patch, done) { Object.assign(this.data, patch); if (done) done() },
     triggerEvent(...args) { events.push(args) },
     createSelectorQuery() {
@@ -47,6 +48,37 @@ test('reader measures natural content and not its constrained viewport', () => {
   assert.match(markup, /height:\{\{contentHeight\}\}px/)
   assert.match(markup, /<view class="fit-scroll-content"><slot\s*\/>/)
   assert.match(read('components/fit-scroll/index.wxss'), /flex:\s*0 1 auto/)
+})
+
+test('opt-in resize measures final geometry once and emits one completion without feedback queries', () => {
+  const f = fixture()
+  f.instance.properties.animateResize = true
+  f.definition.lifetimes.attached.call(f.instance)
+  f.flush()
+  f.queries.shift()([{ width: 300, height: 100 }])
+  assert.equal(f.instance.data.resizeActive, false)
+  assert.equal(f.events.length, 1)
+  f.events.length = 0
+  f.instance.scheduleMeasure(); f.flush()
+  f.queries.shift()([{ width: 300, height: 300 }])
+  assert.equal(f.events.length, 0)
+  f.instance.finishResize({ detail: { propertyName: 'opacity' } })
+  assert.equal(f.events.length, 0)
+  f.instance.finishResize({ detail: { propertyName: 'height' } })
+  f.timers.filter(Boolean).forEach(callback => callback())
+  assert.equal(f.events.length, 1)
+  assert.equal(f.queries.length, 0)
+  f.instance.scheduleMeasure(); f.flush()
+  f.queries.shift()([{ width: 300, height: 300 }])
+  assert.equal(f.events.length, 1)
+  f.instance.scheduleMeasure(); f.flush()
+  f.queries.shift()([{ width: 300, height: 80 }])
+  assert.equal(f.instance.data.contentHeight, 80)
+  f.instance.finishResize()
+  assert.equal(f.events.length, 2)
+  f.definition.lifetimes.detached.call(f.instance)
+  f.instance.finishResize()
+  assert.equal(f.events.length, 2)
 })
 
 test('async updates coalesce and detached or superseded measurements cannot win', () => {
@@ -122,7 +154,7 @@ test('all teacher surfaces fit their body while ordinary review keeps its fixed 
   for (const base of ['subpackages/study/practice-result/index',
     'subpackages/study/wrong-detail/wrong-detail', 'subpackages/exam/result/index']) {
     const markup = read(base + '.wxml'), css = read(base + '.wxss')
-    assert.match(markup, /<fit-scroll reader-class="teacher-sheet-scroll" content=/)
+    assert.match(markup, /<fit-scroll reader-class="teacher-sheet-scroll"[^>]* content=/)
     assert.doesNotMatch(css, /\.teacher-sheet\s*\{[^{}]*min-height:\s*38vh/)
     assert.doesNotMatch(css, /\.teacher-sheet-scroll\s*\{[^{}]*flex:\s*1 1 auto/)
     assert.equal(JSON.parse(read(base + '.json')).usingComponents['fit-scroll'], '/components/fit-scroll/index')

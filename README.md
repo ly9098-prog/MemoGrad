@@ -46,17 +46,15 @@
 
 ### 微信小程序
 
-从首页的每日目标出发，完成一组专项练习，再把错题带回下一轮复习。
+从每日目标、专项练习与错题复盘，到真题套卷、知识速记和专注计时，一张图看完主要学习流程。
 
 <p align="center">
-  <a href="assets/miniprogram-preview.webp"><img src="assets/miniprogram-preview.webp" alt="MemoGrad 小程序高清预览：学习首页、每日目标、公式背诵与专项练习" width="100%" /></a>
+  <a href="assets/miniprogram-overview.webp"><img src="assets/miniprogram-overview.webp" alt="MemoGrad 微信小程序总览：25 张手机预览，展示学习首页、计划、学习报告、专项练习、错题复习、408 真题、知识图谱、速记卡浏览与背诵、番茄钟和消息" width="100%" /></a>
 </p>
 
-<p align="center">
-  <a href="assets/miniprogram-review.webp"><img src="assets/miniprogram-review.webp" alt="MemoGrad 小程序高清预览：错题本、盲测闪卡、到期复习与 408 真题套卷" width="100%" /></a>
-</p>
+<p align="center"><sub>25 张预览 · 覆盖 24 / 28 个注册页面（85.7%） · 速记卡浏览与背诵分别展示 · 点击查看 3600 像素宽无损原图</sub></p>
 
-<p align="center"><sub>学习首页 · 专项练习 · 错题复盘 · 真题套卷；点击图片查看无损高清原图</sub></p>
+预览按五个学习流程分组，每张均使用统一手机外壳；学习报告折线图使用七天模拟练习数据。[覆盖清单与生成方法](scripts/readme-miniapp/README.md) · [截图及源码校验清单](assets/miniprogram-overview/manifest.json)。
 
 ### Web 学习端
 
@@ -68,7 +66,7 @@
 
 <p align="center"><sub>用户学习工作台 · 消息通知 · 学习趋势 · 练习地形；点击查看 2880 像素宽原图</sub></p>
 
-> 预览更新于 2026-12-28，基于当前工作区源码与脱敏示例数据制作。小程序使用原生 WXML 编译、3 倍分辨率渲染；Web 学习端以 2 倍分辨率从本地页面采集，静态预览采用无损 WebP。官网动画为 `/welcome` 四幕实录，提供高清动态 WebP 与 GIF 回退，并为减少动态效果偏好提供静态海报。小程序预览不是真机截图，示例数字不代表线上用户或运营数据。
+> 小程序预览更新于 2026-12-29：使用当前源码的原生 WXML 编译产物、WXSS 与合成数据，通过浏览器适配渲染，以 2 倍分辨率采集页面后合成为 3600 像素宽总览；不是真机截图，示例数字不代表线上用户或运营数据。Web 学习端与官网预览更新于 2026-12-28：Web 从本地页面以 2 倍分辨率采集；官网动画为 `/welcome` 四幕实录，提供动态 WebP、GIF 回退及减少动态效果偏好的静态海报。静态预览采用无损 WebP。
 
 <p align="center">
   <img src="assets/qr_code.jpg" alt="MemoGrad 微信小程序码" width="144" />

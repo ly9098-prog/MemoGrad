@@ -1,4 +1,4 @@
-// Layout only: render all primitives in the page stacking context.
+const { buildAccuracyPlot } = require('./utils/trend-accuracy')
 const formatAxisValue = value => {
   const n = Math.max(0, Number(value) || 0)
   if (n >= 10000) return (n / 10000).toFixed(n % 10000 === 0 ? 0 : 1) + 'w'
@@ -42,40 +42,6 @@ function _groupTrendQuestions(points, previousPoints, bucketSize) {
 
 const round = n => Math.round(n * 100) / 100
 
-function accuracyPlot(plot, points, previous, width, height) {
-  const step = width / Math.max(1, points.length - 1)
-  const x = i => points.length === 1 ? width / 2 : round(step * i)
-  plot.ticks = [0, 25, 50, 75, 100].map(value => ({ label: value + '%', bottom: value }))
-  const intervals = Math.min(points.length - 1, 6, Math.floor(width / 38))
-  for (let i = 0; i <= intervals; i++) {
-    const index = intervals ? Math.round(i * (points.length - 1) / intervals) : 0
-    plot.labels.push({ x: x(index), text: points[index].shortDate })
-  }
-  function series(list, prior) {
-    let last = null
-    const active = list.map((p, i) => p.questions > 0
-      ? { x: x(i), id: (prior ? 'p' : 'c') + i, y: round(height * Math.max(0, Math.min(1, p.accuracy || 0))), prior }
-      : null)
-    active.forEach((point, i) => {
-      if (!point) return
-      last = point
-      const next = active[i + 1]
-      if ((!prior && points.length <= 7) || (!active[i - 1] && !next)) plot.dots.push(point)
-      if (!next) return // An inactive day breaks both the line and its fill.
-      const dx = next.x - point.x
-      const dy = point.y - next.y
-      plot.lines.push({ ...point, length: round(Math.hypot(dx, dy)), angle: round(Math.atan2(dy, dx) * 180 / Math.PI) })
-      if (!prior) plot.fills.push({ x: point.x, width: dx, left: height - point.y, right: height - next.y })
-    })
-    if (!prior && last) {
-      last.latest = true
-      if (!plot.dots.includes(last)) plot.dots.push(last)
-    }
-  }
-  series(previous.slice(0, points.length), true)
-  series(points, false)
-}
-
 function questionsPlot(plot, trend, width, height) {
   const groups = _groupTrendQuestions(trend.points, trend.previousPoints, trend.questionGroupDays)
   const prior = groups.some(g => g.previousQuestions > 0)
@@ -100,9 +66,10 @@ function questionsPlot(plot, trend, width, height) {
 }
 
 function buildTrendPlot(trend, metric, width, height) {
-  const plot = { ticks: [], labels: [], lines: [], dots: [], fills: [], bars: [] }
+  const plot = { ticks: [], labels: [], dots: [], bars: [], image: '', reference: null }
+  if (!(width > 0 && height > 0) || !trend || !trend.points.length) return plot
   if (metric === 'questions') questionsPlot(plot, trend, width, height)
-  else accuracyPlot(plot, trend.points, trend.previousPoints, width, height)
+  else buildAccuracyPlot(plot, trend, width, height)
   return plot
 }
 
