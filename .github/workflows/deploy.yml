@@ -246,18 +246,20 @@ jobs:
     needs: [resolve, test, tooling, publish, promote]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 360
     environment: production
     permissions:
       contents: read
       packages: read
     steps:
       - name: Check out current release tooling
+        timeout-minutes: 5
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Package immutable OCI images on the runner
+        timeout-minutes: 40
         env:
           BACKEND_IMAGE: ${{ needs.publish.outputs.backend_image }}
           FRONTEND_IMAGE: ${{ needs.publish.outputs.frontend_image }}
@@ -272,6 +274,7 @@ jobs:
           umask 077
           [[ "$RELEASE_ID" =~ ^[0-9]+-[0-9]+$ ]]
           [[ "$REVISION" =~ ^[0-9a-f]{40}$ && "$REVISION" == "$TESTED_REVISION" ]]
+          printf 'UPLOAD_DEADLINE=%s\n' "$((EPOCHSECONDS + 280 * 60))" >> "$GITHUB_ENV"
           package="$RUNNER_TEMP/actions-$RELEASE_ID"
           if [[ "$IMAGE_TRANSPORT" == registry ]]; then
             sudo apt-get update
@@ -354,18 +357,31 @@ jobs:
           print(sum((directory / name).stat().st_size for name in sys.argv[2:]))
           PY
           )"
+          [[ "$UPLOAD_DEADLINE" =~ ^[0-9]+$ ]]
+          upload_limit=$((UPLOAD_DEADLINE - EPOCHSECONDS))
+          if (( upload_limit <= 0 || upload_limit > 280 * 60 )); then
+            echo '::error::Invalid or exhausted upload budget; release not started'
+            exit 1
+          fi
+          if [[ "$transport" == registry ]] && (( upload_limit > 3600 )); then
+            upload_limit=3600
+          fi
           upload_started=$SECONDS
-          printf 'Upload started: %s bytes\n' "$package_bytes"
-          upload_args=(--package "$package" --stall-seconds 120)
+          printf 'Upload started: %s bytes (limit %ss)\n' "$package_bytes" "$upload_limit"
+          upload_args=(--package "$package" --stall-seconds 120 --budget-seconds "$upload_limit")
           for name in "${upload_files[@]}"; do
             upload_args+=(--file "$name")
           done
-          if ! timeout --signal=TERM --kill-after=15s 3600s \
+          timeout --signal=TERM --kill-after=15s "${upload_limit}s" \
             python3 deploy/k3s/upload_release.py "${upload_args[@]}" -- \
-            "${ssh_options[@]}" "$target" "upload $RELEASE_ID"; then
-            printf '::error::Release upload failed after %ss\n' "$((SECONDS - upload_started))"
+            "${ssh_options[@]}" "$target" "upload $RELEASE_ID" || {
+            upload_status=$?
+            reason=failed
+            if (( upload_status == 124 )); then reason='timed out'; fi
+            printf '::error::Release upload %s after %ss (limit %ss); start not sent\n' \
+              "$reason" "$((SECONDS - upload_started))" "$upload_limit"
             exit 1
-          fi
+          }
           upload_seconds=$((SECONDS - upload_started))
           printf 'Upload completed: %s bytes in %ss\n' "$package_bytes" "$upload_seconds"
           if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then

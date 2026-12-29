@@ -95,6 +95,18 @@ def test_stop_processes_skips_reaped_process_groups(monkeypatch):
     assert calls == []
 
 
+def test_v563_progress_warns_only_when_estimate_exceeds_budget(capsys):
+    report = upload_release.report_progress
+    assert not report(27_000, 406_560_435, 1, 3600)
+    assert not report(99_086_336, 406_560_435, 3593.4, 16_000)
+    assert not report(406_568_960, 406_560_435, 3593.4, 3600)
+    assert not report(0, 406_560_435, 120, 3600)
+    assert report(99_086_336, 406_560_435, 3593.4, 3600)
+    output = capsys.readouterr()
+    assert output.out.count("::warning::") == 1
+    assert "estimated 11151s remaining" in output.err
+
+
 def test_steady_progress_can_take_longer_than_idle_timeout(pipeline, capsys):
     started = time.monotonic()
     upload_release.upload(

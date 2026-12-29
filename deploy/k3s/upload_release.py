@@ -1,6 +1,7 @@
 """Upload a release package with bounded idle time and private SSH diagnostics."""
 
 import argparse
+import math
 import os
 from pathlib import Path
 import selectors
@@ -35,9 +36,47 @@ def stop_processes(processes):
                 stream.close()
 
 
-def upload(package, files, ssh_args, *, stall_seconds=120, report_interval=15):
+def report_progress(
+    transferred: int, package_bytes: int, elapsed: float, budget_seconds: int | None
+) -> bool:
+    rate = transferred / elapsed
+    remaining = 0
+    if rate and transferred < package_bytes:
+        remaining = math.ceil((package_bytes - transferred) / rate)
+    estimate = f", estimated {remaining}s remaining" if remaining else ""
+    print(
+        f"Upload progress: {transferred} bytes in {elapsed:.1f}s "
+        f"({rate:.0f} bytes/s){estimate}",
+        file=sys.stderr,
+        flush=True,
+    )
+    if (
+        remaining
+        and budget_seconds
+        and elapsed >= 120
+        and elapsed + remaining > budget_seconds
+    ):
+        print(
+            "::warning::At the current average rate the upload "
+            f"will exceed its {budget_seconds}s budget; continuing",
+            flush=True,
+        )
+        return True
+    return False
+
+
+def upload(
+    package,
+    files,
+    ssh_args,
+    *,
+    stall_seconds=120,
+    report_interval=15,
+    budget_seconds=None,
+):
     if (
         not 0 < stall_seconds <= 3600
+        or (budget_seconds is not None and budget_seconds <= 0)
         or not ssh_args
         or len(files) != len(set(files))
         or set(files)
@@ -47,6 +86,7 @@ def upload(package, files, ssh_args, *, stall_seconds=120, report_interval=15):
         )
     ):
         raise ValueError("invalid upload parameters")
+    package_bytes = sum((Path(package) / name).stat().st_size for name in files)
     processes = []
     try:
         archive = subprocess.Popen(
@@ -99,12 +139,10 @@ def upload(package, files, ssh_args, *, stall_seconds=120, report_interval=15):
                 complete = all(code == 0 for code in codes)
                 if now - last_report >= report_interval or complete:
                     elapsed = max(now - started, 0.001)
-                    print(
-                        f"Upload progress: {transferred} bytes in {elapsed:.1f}s "
-                        f"({transferred / elapsed:.0f} bytes/s)",
-                        file=sys.stderr,
-                        flush=True,
-                    )
+                    if report_progress(
+                        transferred, package_bytes, elapsed, budget_seconds
+                    ):
+                        budget_seconds = None
                     last_report = now
                 if complete:
                     return
@@ -125,6 +163,7 @@ def main(argv=None):
     parser.add_argument("--package", type=Path, required=True)
     parser.add_argument("--file", action="append", required=True)
     parser.add_argument("--stall-seconds", type=float, default=120)
+    parser.add_argument("--budget-seconds", type=int)
     parser.add_argument("ssh_args", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     for name in (signal.SIGTERM, signal.SIGINT):
@@ -133,7 +172,11 @@ def main(argv=None):
         if args.ssh_args[:1] != ["--"]:
             raise ValueError("SSH arguments require a separator")
         upload(
-            args.package, args.file, args.ssh_args[1:], stall_seconds=args.stall_seconds
+            args.package,
+            args.file,
+            args.ssh_args[1:],
+            stall_seconds=args.stall_seconds,
+            budget_seconds=args.budget_seconds,
         )
     except TimeoutError as error:
         parser.exit(1, f"Release upload stopped: {error}.\n")

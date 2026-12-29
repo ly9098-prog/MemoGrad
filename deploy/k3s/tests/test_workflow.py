@@ -408,9 +408,8 @@ def test_transport_and_auth_are_bounded_and_do_not_forward_registry_auth():
     assert '"start $RELEASE_ID"' in script
     assert '"status $RELEASE_ID"' in script
     assert "SECONDS + 3900" in script and 'sleep "$pause"' in script
-    assert int(DEPLOY["jobs"]["deploy"]["timeout-minutes"]) >= 180
-    assert 'upload_args=(--package "$package" --stall-seconds 120)' in script
-    assert "if ! timeout --signal=TERM --kill-after=15s 3600s \\" in script
+    assert '--stall-seconds 120 --budget-seconds "$upload_limit"' in script
+    assert 'timeout --signal=TERM --kill-after=15s "${upload_limit}s"' in script
     assert 'python3 deploy/k3s/upload_release.py "${upload_args[@]}" -- \\' in script
     assert (
         "journalctl" not in script
@@ -418,6 +417,70 @@ def test_transport_and_auth_are_bounded_and_do_not_forward_registry_auth():
         and "kubectl" not in script
     )
     assert "$package/release.py" not in script and "ops.sh" not in script
+
+
+def test_offline_budget_covers_slow_v563_upload_and_detached_monitor(tmp_path):
+    job = DEPLOY["jobs"]["deploy"]
+    checkout = step(DEPLOY, "deploy", "Check out current release tooling")
+    package = step(DEPLOY, "deploy", "Package immutable OCI images on the runner")
+    env_file = tmp_path / "env"
+    deadline = next(
+        line for line in package["run"].splitlines() if "UPLOAD_DEADLINE=" in line
+    )
+    started = int(time.time())
+    checked = run(deadline, tmp_path, {"GITHUB_ENV": str(env_file)})
+    assert checked.returncode == 0
+    shared_seconds = int(env_file.read_text().split("=")[1]) - started
+    job_seconds = int(job["timeout-minutes"]) * 60
+    assert job_seconds <= 6 * 3600
+    checkout_seconds = int(checkout["timeout-minutes"]) * 60
+    assert checkout_seconds + shared_seconds + 3900 + 300 <= job_seconds
+    assert int(package["timeout-minutes"]) * 60 < shared_seconds
+    assert 38 + 406_560_435 / 27_000 + 120 < shared_seconds
+
+
+@pytest.mark.parametrize(
+    "budget,exit_code,message",
+    [
+        (-1, 0, "exhausted upload budget"),
+        (16000, 124, "timed out"),
+        (16000, 1, "failed"),
+    ],
+)
+def test_upload_failure_never_queues_release(tmp_path, budget, exit_code, message):
+    package = tmp_path / "actions-123-2"
+    package.mkdir()
+    for name in ("request.json", "backend.oci.tar", "frontend.oci.tar"):
+        (package / name).touch()
+    executable(tmp_path / "ssh-keygen", "pass\n")
+    executable(
+        tmp_path / "timeout",
+        "import sys\nwith open('calls', 'a') as calls:\n"
+        "    print(sys.argv[-1], file=calls)\n"
+        f"raise SystemExit({exit_code})\n",
+    )
+    checked = run(
+        transport(),
+        tmp_path,
+        {
+            "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+            "UPLOAD_DEADLINE": str(int(time.time()) + budget),
+            "RUNNER_TEMP": str(tmp_path),
+            "DEPLOY_HOST": "host.test",
+            "DEPLOY_USER": "memograd-deploy",
+            "DEPLOY_KEY": "test-key",
+            "DEPLOY_KNOWN_HOSTS": "test-host",
+            "IMAGE_TRANSPORT": "offline",
+            "RELEASE_ID": "123-2",
+        },
+    )
+    assert checked.returncode == 1 and message in checked.stdout
+    calls = tmp_path / "calls"
+    if budget < 0:
+        assert not calls.exists()
+    else:
+        assert calls.read_text().splitlines() == ["upload 123-2"]
+        assert "start not sent" in checked.stdout
 
 
 def test_server_preparation_and_maintenance_have_independent_timeouts(
@@ -862,6 +925,7 @@ raise SystemExit(subprocess.run([
             "RELEASE_ID": "123-2",
             "CALLS": str(calls),
             "UNIT_EXIT": str(unit_exit),
+            "UPLOAD_DEADLINE": str(int(time.time()) + 16_000),
             "RESULT": json.dumps(
                 {
                     "status": result_status,
@@ -881,6 +945,11 @@ raise SystemExit(subprocess.run([
     assert "private-value-must-not-be-printed" not in checked.stdout + checked.stderr
     assert "Upload completed:" in checked.stdout
     assert "Upload started:" in checked.stdout
+    limit = int(re.search(r"limit (\d+)s", checked.stdout).group(1))
+    if image_transport == "registry":
+        assert limit == 3600
+    else:
+        assert 15_990 <= limit <= 16_000
     assert "Upload progress:" in checked.stderr
     if expected == 0:
         assert "preflight: 2s" in checked.stdout

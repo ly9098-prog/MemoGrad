@@ -2,10 +2,10 @@
 
 # 知识库健康报告
 
-- 文档数：**360**
-- 总行数：**59,497**
-- 生成时间：2026-12-29T06:14:29+08:00
-- 非研究类本地断链：**0**
+- 文档数：**363**
+- 总行数：**59,939**
+- 生成时间：2026-12-29T14:53:41+08:00
+- 非研究类本地断链：**2**
 - 本地锚点失配：**0**
 - 研究资料相对链接（单独统计）：**157**
 - 超过 800 行的长文：**4**
@@ -15,7 +15,7 @@
 
 | 类型 | 数量 |
 |---|---:|
-| reference | 226 |
+| reference | 229 |
 | historical | 43 |
 | audit | 37 |
 | stub | 19 |
@@ -31,7 +31,7 @@
 | `frontend/` | 55 |
 | `audit/` | 31 |
 | `root/` | 29 |
-| `backend/` | 24 |
+| `backend/` | 25 |
 | `project/` | 23 |
 | `auth/` | 22 |
 | `ocr/` | 13 |
@@ -43,17 +43,18 @@
 | `achieve/` | 8 |
 | `planning/` | 6 |
 | `ai/` | 5 |
-| `operations/` | 4 |
+| `operations/` | 5 |
 | `api/` | 3 |
 | `security/` | 2 |
 | `adr/` | 1 |
+| `development/` | 1 |
 
 ## 超长文档（建议拆分或标注为 reference）
 
 | 行数 | 文档 |
 |---:|---|
 | 1826 | [生产数据库逐字段结构清单（2026-11-19）](../audit/PRODUCTION_DATABASE_FIELDS_2026-11-19.md) |
-| 993 | [Bugs History](../project/BUGS_HISTORY.md) |
+| 1150 | [Bugs History](../project/BUGS_HISTORY.md) |
 | 969 | [Admin API 规范](../admin/ADMIN_API_SPEC.md) |
 | 858 | [Deploy Changelog — 生产发布与部署变更记录](../project/DEPLOY_CHANGELOG.md) |
 
@@ -76,12 +77,16 @@
 
 ## 非研究类断链
 
-无。
+| 文档 | 类型 | 目标 |
+|---|---|---|
+| `development/MINIPROGRAM_REVIEW_CLEANUP_2026-12-28.md` | markdown | `evidence/miniprogram-review-2026-12-28/files.json` |
+| `development/MINIPROGRAM_REVIEW_CLEANUP_2026-12-28.md` | markdown | `evidence/miniprogram-review-2026-12-28/scan-summary.json` |
 
 ### 断链最多的文档
 
 | 文档 | 数量 |
 |---|---:|
+| `development/MINIPROGRAM_REVIEW_CLEANUP_2026-12-28.md` | 2 |
 
 ## 本地锚点失配
 

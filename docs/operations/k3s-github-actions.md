@@ -36,7 +36,7 @@ Environment、Secrets、Variables 应在首次发布前核实。安全加固后�
 4. 与测试并行复用 Publish Container Images，checkout 固定 SHA 构建两个 linux/amd64 候选镜像，仅推送 candidate-RUNID-ATTEMPT 标签。已有发布镜像的完整 revision、version、source 和两个 origin 标签全部匹配时复用其 digest。候选构建和复用均经三组测试与 tooling 门禁后，promote 再次检查 Git tag、镜像标签并复制原 manifest/index 发布正式版本及 SHA 标签；保留原 digest 和附属证明。两个镜像仓库的标签提升分别执行，某一角色提升失败会阻断服务器部署，重跑仍重新验证两角色。
 5. 收集实际 digest 并核对 revision。offline 模式在 Runner 用 skopeo 导出 OCI 包，保留镜像索引与附属证明并计算归档 SHA-256。registry 模式只生成含两个 GHCR digest、完整 revision、release_id 和空 archives 的 request.json。
 6. 严格验证 SSH 主机，经网关上传所选模式的数据文件。offline 为 request 与两个 OCI 包，registry 只允许 request。网关限定文件名、类型、大小、磁盘余量及新建目录，收到完整包才允许启动发布。目录为 0700，文件为 0600，发布程序由服务器独立维护。
-7. 独立 systemd notify 服务执行发布，准备阶段与维护阶段各有 30 分钟预算。镜像准备、Schema/dry-run 与维护任务等待完成后，发布主进程在停止入口前发送 READY=1，启动维护阶段计时。Actions 最多轮询 65 分钟，覆盖两阶段及 3 分钟停止宽限；deploy job 总时限为 180 分钟，包含打包和监控，上传调用另有 60 分钟总时限。只有服务成功退出，且匹配 release_id 的 result.json 为 succeeded，Actions 才成功。SSH 断线或 Actions 取消不直接杀死服务器发布进程。
+7. 独立 systemd notify 服务执行发布，准备阶段与维护阶段各有 30 分钟预算。镜像准备、Schema/dry-run 与维护任务等待完成后，发布主进程在停止入口前发送 READY=1，启动维护阶段计时。Actions 最多轮询 65 分钟，覆盖两阶段及 3 分钟停止宽限。当前源码的 deploy job 总时限为 360 分钟，打包和上传共享 280 分钟，具体见[发布耗时与优化](#发布耗时与优化)。只有服务成功退出，且匹配 release_id 的 result.json 为 succeeded，Actions 才成功。SSH 断线或 Actions 取消不直接杀死服务器发布进程。
 
 `concurrency: production-k3s`、cancel-in-progress=false，服务器另有排他 flock。未取得锁的进程不能修改发布结果。排队仍遵循 GitHub concurrency 语义，不能把它当作不限长的部署队列。
 
@@ -97,7 +97,11 @@ PENDING_RELEASE 从预检完成起持续保留。候选尚未写入且原业务�
 
 ## 发布耗时与优化
 
-工作流分别记录发布包总字节数、上传开始与完成、排队启动时长和服务器监控时长。Runner 的 `upload_release.py` 监督 tar、pv、SSH 三个进程，立即输出开始记录，每 15 秒刷新累计字节数、经过时间和平均速率。pv 每秒提供一次数值字节计数，只有计数增加才重置停滞计时。连续 120 秒无字节增量即失败，包括等待服务器确认上传结果的时间；连续有进度但总耗时超过 60 分钟也会失败，外层 15 秒强杀宽限覆盖上传器内部 5 秒子进程终止与回收窗口。重复的计数或 SSH 保活响应不会延长等待。失败和取消会终止并回收仍在运行的上传进程组，已退出并回收的进程不会再次收到进程组信号。子进程原始诊断保持私密。上传耗时也写入 Actions Summary。服务器监控每 30 秒报告等待时长，新网关返回经过白名单过滤的阶段快照，最终成功时将各阶段耗时写入日志和 Summary。阶段耗时以单调时钟累计，定时器恢复在独立的 restore-maintenance-timers 阶段采样。
+按 [GitHub 托管 runner 的 6 小时上限](https://docs.github.com/en/actions/reference/limits)，deploy job 最多运行 360 分钟。检出上限 5 分钟；从打包开始计时，打包与上传合计最多 280 分钟（打包步骤最多 40 分钟），余下时间留给 `start`、65 分钟监控和清理。offline 使用这段共享时间的余额，registry 仅上传元数据，上传仍最多 60 分钟。上传开始时记录实际可用秒数。以 406,560,435 字节为例，持续 27,000 字节/秒约需 251 分钟；若打包超过 29 分钟或带宽继续下降，仍可能超时。该调整不提高链路速率。
+
+Runner 的 `upload_release.py` 监督 tar、pv、SSH 三个进程。每 15 秒记录累计字节数、耗时、平均速率和预计剩余时间。估算使用文件总大小和本地 pv 计数，包含管道缓冲和 tar 封装误差，不代表服务端已落盘。两分钟后若预计超出预算，发出一次预警并继续传输。pv 每秒提供计数，连续 120 秒无增长即失败，包括等待服务器确认的时间；重复计数和 SSH 保活不延长等待。外层 [GNU timeout](https://www.gnu.org/software/coreutils/manual/html_node/timeout-invocation.html) 的 15 秒强杀宽限覆盖上传器内部 5 秒终止与回收窗口。上传失败或超时均不调用 `start`；若 Actions 日志只显示断线或取消，仍须先查服务器状态。子进程原始诊断保持私密。
+
+上传耗时也写入 Actions Summary。服务器监控每 30 秒报告等待时长，新网关返回经过白名单过滤的阶段快照，最终成功时将各阶段耗时写入日志和 Summary。阶段耗时以单调时钟累计，定时器恢复在独立的 restore-maintenance-timers 阶段采样。
 
 上传后的 SSH start 请求最多等待 30 秒，超时发送 TERM，5 秒后仍未退出则发送 KILL。连接超时或返回失败时，Actions 报告排队状态未确认。请求可能已在服务器创建独立服务，重试前必须核查该 release_id 对应单元和受保护发布结果。
 
