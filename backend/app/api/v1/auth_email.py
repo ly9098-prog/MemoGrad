@@ -118,6 +118,8 @@ async def start_email_login(
             agreement_version=data.agreement_version,
             privacy_version=data.privacy_version,
         )
+    except user_auth_service.RegistrationConsentError as exc:
+        raise HTTPException(status_code=422, detail={"code": exc.code}) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     _identity, existing_user = await _email_identity_user(db, email)

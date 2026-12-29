@@ -321,6 +321,27 @@ describe("apiRequest — status code errors", () => {
     catch (e) { expect(e).toBeInstanceOf(ApiError); expect((e as ApiError).status).toBe(422); }
   });
 
+  it("exposes the public error code and message for opt-in detail", async () => {
+    mockFetch(422, {
+      error: {
+        code: "REGISTRATION_CONSENT_OUTDATED",
+        message: "协议版本不一致，请更新客户端后重新阅读并同意；仍无法登录请联系支持",
+        retryable: false,
+      },
+    });
+    const error = await apiRequest("/auth/github/start", {
+      scope: "user",
+      skipRefresh: true,
+      exposeErrorDetail: true,
+    }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: 422,
+      code: "REGISTRATION_CONSENT_OUTDATED",
+      message: "协议版本不一致，请更新客户端后重新阅读并同意；仍无法登录请联系支持",
+    });
+  });
+
   it("throws ApiError with correct status for 429", async () => {
     mockFetch(429, { detail: "Too many requests" });
     try { await apiRequest("/test"); expect.unreachable(); }

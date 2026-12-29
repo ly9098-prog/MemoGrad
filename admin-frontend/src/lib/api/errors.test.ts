@@ -21,3 +21,17 @@ describe("shouldRetryQuery", () => {
     expect(shouldRetryQuery(1, error)).toBe(false);
   });
 });
+
+describe("ApiError public metadata", () => {
+  it("keeps the backend error code and correlation ids", () => {
+    const error = new ApiError(422, "backend detail", {
+      code: "REGISTRATION_CONSENT_OUTDATED",
+      requestId: "req_consent",
+      traceId: "tr_consent",
+      retryable: false,
+    });
+    expect(error.code).toBe("REGISTRATION_CONSENT_OUTDATED");
+    expect(error.requestId).toBe("req_consent");
+    expect(error.traceId).toBe("tr_consent");
+  });
+});

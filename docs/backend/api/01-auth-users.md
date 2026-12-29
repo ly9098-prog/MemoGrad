@@ -45,6 +45,7 @@
 GitHub：
 
 - `POST /auth/github/start` 返回固定 GitHub 授权地址与一次性 state。
+- 发起请求须提交 `accepted_terms` 与当前 `agreement_version`、`privacy_version`；缺失或过期分别返回 422 和稳定错误码 `REGISTRATION_CONSENT_REQUIRED`、`REGISTRATION_CONSENT_OUTDATED`。GitHub OAuth 未配置或 state 存储不可用时返回 503。`return_to` 仅接受站内路径，最长 2048 字符。Web 登录页收到过期错误时清除同意勾选并提示刷新后重新阅读同意，不自动重放旧版本。
 - 回调固定于 `USER_WEB_BASE_URL` 下的 `/api/v1/auth/github/callback`，使用稳定 GitHub 数字 ID 登录/注册；发起浏览器的 host-only state Cookie、S256 PKCE 和服务端一次性 state 同时校验。
 - 绑定入口只允许已登录用户调用；状态绑定用途与用户上下文。
 
