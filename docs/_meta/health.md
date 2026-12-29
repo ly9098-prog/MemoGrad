@@ -2,10 +2,10 @@
 
 # 知识库健康报告
 
-- 文档数：**360**
-- 总行数：**59,497**
-- 生成时间：2026-12-29T06:14:29+08:00
-- 非研究类本地断链：**0**
+- 文档数：**363**
+- 总行数：**59,830**
+- 生成时间：2026-12-29T18:06:48+08:00
+- 非研究类本地断链：**177**
 - 本地锚点失配：**0**
 - 研究资料相对链接（单独统计）：**157**
 - 超过 800 行的长文：**4**
@@ -15,7 +15,7 @@
 
 | 类型 | 数量 |
 |---|---:|
-| reference | 226 |
+| reference | 229 |
 | historical | 43 |
 | audit | 37 |
 | stub | 19 |
@@ -28,7 +28,7 @@
 | 目录 | 数量 |
 |---|---:|
 | `architecture/` | 75 |
-| `frontend/` | 55 |
+| `frontend/` | 56 |
 | `audit/` | 31 |
 | `root/` | 29 |
 | `backend/` | 24 |
@@ -43,17 +43,18 @@
 | `achieve/` | 8 |
 | `planning/` | 6 |
 | `ai/` | 5 |
-| `operations/` | 4 |
+| `operations/` | 5 |
 | `api/` | 3 |
 | `security/` | 2 |
 | `adr/` | 1 |
+| `development/` | 1 |
 
 ## 超长文档（建议拆分或标注为 reference）
 
 | 行数 | 文档 |
 |---:|---|
 | 1826 | [生产数据库逐字段结构清单（2026-11-19）](../audit/PRODUCTION_DATABASE_FIELDS_2026-11-19.md) |
-| 993 | [Bugs History](../project/BUGS_HISTORY.md) |
+| 1093 | [Bugs History](../project/BUGS_HISTORY.md) |
 | 969 | [Admin API 规范](../admin/ADMIN_API_SPEC.md) |
 | 858 | [Deploy Changelog — 生产发布与部署变更记录](../project/DEPLOY_CHANGELOG.md) |
 
@@ -76,12 +77,205 @@
 
 ## 非研究类断链
 
-无。
+| 文档 | 类型 | 目标 |
+|---|---|---|
+| `architecture/ADMIN_CONSUMER_MAP.md` | markdown | `refactor-results/admin-consumer-map-2026-10-30.json` |
+| `architecture/ADMIN_CONTENT_COMPATIBILITY.md` | markdown | `refactor-results/admin-content-refactor-2026-10-30.json` |
+| `architecture/ADMIN_DASHBOARD_COMPATIBILITY.md` | markdown | `refactor-results/admin-dashboard-retention-2026-10-30.json` |
+| `architecture/ADMIN_IDENTITY_COMPATIBILITY.md` | markdown | `refactor-results/admin-identity-retention-2026-10-30.json` |
+| `architecture/ADMIN_IMPORT_COMPATIBILITY.md` | markdown | `refactor-results/admin-import-retention-2026-10-30.json` |
+| `architecture/ADMIN_KNOWLEDGE_GOVERNANCE_COMPATIBILITY.md` | markdown | `refactor-results/admin-knowledge-governance-retention-2026-10-30.json` |
+| `architecture/ADMIN_OPERATIONS_COMPATIBILITY.md` | markdown | `refactor-results/admin-operations-retention-2026-10-30.json` |
+| `architecture/ADMIN_QUESTION_COMPATIBILITY.md` | markdown | `refactor-results/admin-question-retention-2026-10-30.json` |
+| `architecture/ADMIN_QUESTION_COMPATIBILITY.md` | markdown | `../debug/evidence/admin-question-feedback-2026-11-13.json` |
+| `architecture/AI_ANALYSIS_HISTORY.md` | markdown | `refactor-results/miniprogram-ai-retention-2026-10-30.json` |
+| `architecture/AI_ANALYSIS_HISTORY.md` | markdown | `refactor-results/wrong-detail-ai-availability-2026-11-01.json` |
+| `architecture/CLIENT_API_COMPATIBILITY.md` | markdown | `refactor-results/miniprogram-transport-retention-2026-10-30.json` |
+| `architecture/DASHBOARD_INSIGHTS_COMPATIBILITY.md` | markdown | `refactor-results/miniprogram-dashboard-insights-2026-10-30.json` |
+| `architecture/EXAM_ATTEMPT_COMPATIBILITY.md` | markdown | `refactor-results/miniprogram-exam-request-2026-10-30.json` |
+| `architecture/IDENTITY_SECURITY_COMPATIBILITY.md` | markdown | `refactor-results/miniprogram-identity-retention-2026-10-30.json` |
+| `architecture/KNOWLEDGE_DIAGNOSIS_COMPATIBILITY.md` | markdown | `refactor-results/knowledge-diagnosis-retention-2026-10-30.json` |
+| `architecture/KNOWLEDGE_GRAPH_COMPATIBILITY.md` | markdown | `refactor-results/miniprogram-knowledge-map-retention-2026-10-30.json` |
+| `architecture/LEARNING_DATA_HISTORY.md` | markdown | `refactor-results/miniprogram-pomodoro-retention-2026-10-30.json` |
+| `architecture/MINIPROGRAM_CONSUMER_MAP.md` | markdown | `../../prompts/tasks/project_global_refactor/closure-ledger.md` |
+| `architecture/MINIPROGRAM_CONSUMER_MAP.md` | markdown | `refactor-results/miniprogram-consumer-map-2026-10-30.json` |
+| `architecture/OCR_BACKGROUND_RETENTION.md` | markdown | `refactor-results/ocr-background-retention-2026-10-31.json` |
+| `architecture/OCR_CONSUMER_MAP.md` | markdown | `refactor-results/ocr-consumer-map-2026-10-30.json` |
+| `architecture/OCR_INTERFACE_RETENTION.md` | markdown | `refactor-results/ocr-interface-retention-2026-10-31.json` |
+| `architecture/REVIEW_STATS_HUB_ASSESSMENT.md` | markdown | `refactor-results/miniprogram-review-stats-hub-assessment-2026-10-30.json` |
+| `architecture/REVIEW_STATS_HUB_ASSESSMENT.md` | markdown | `refactor-results/review-stats-hub-closure-2026-10-30.json` |
+| `audit/AUDIT_INDEX.md` | markdown | `evidence/production-database-2026-11-19.json` |
+| `audit/AUDIT_INDEX.md` | markdown | `evidence/production-database-repair-result-2026-11-20.json` |
+| `audit/PRODUCTION_DATABASE_FIELDS_2026-11-19.md` | markdown | `evidence/production-database-2026-11-19.json` |
+| `audit/PRODUCTION_DATABASE_REPAIR_2026-11-19.md` | markdown | `evidence/production-database-repair-result-2026-11-20.json` |
+| `audit/PRODUCTION_DATABASE_REPAIR_2026-11-19.md` | markdown | `evidence/production-question-repair-manifest-2026-11-19.json` |
+| `audit/PRODUCTION_DATABASE_REPAIR_2026-11-19.md` | markdown | `evidence/production-vector-repair-manifest-2026-11-19.json` |
+| `audit/PRODUCTION_DATABASE_REPAIR_2026-11-19.md` | markdown | `evidence/production-database-repair-result-2026-11-20.json` |
+| `audit/PRODUCTION_DATABASE_REVIEW_2026-11-19.md` | markdown | `evidence/production-database-2026-11-19.json` |
+| `auth/AUTH_DOMAIN_PRODUCTION_2026-11-20.md` | markdown | `evidence/production-2026-11-20/production-evidence.json` |
+| `auth/AUTH_DOMAIN_PRODUCTION_2026-11-20.md` | markdown | `evidence/production-2026-11-20/production-domains-result.json` |
+| `auth/AUTH_DOMAIN_PRODUCTION_2026-11-20.md` | markdown | `evidence/production-2026-11-20/browser/acceptance.json` |
+| `auth/AUTH_DOMAIN_PRODUCTION_2026-11-20.md` | markdown | `evidence/production-2026-11-20/browser/root-routing.json` |
+| `auth/AUTH_DOMAIN_ROUND2_2026-11-20.md` | markdown | `evidence/2026-11-20-round2/` |
+| `auth/AUTH_DOMAIN_ROUND2_2026-11-20.md` | markdown | `evidence/2026-11-20-round2/login-desktop.png` |
+| `auth/AUTH_DOMAIN_ROUND2_2026-11-20.md` | markdown | `evidence/2026-11-20-round2/email-code-phone.png` |
+| `auth/AUTH_DOMAIN_ROUND2_2026-11-20.md` | markdown | `evidence/2026-11-20-round2/security-change-phone.png` |
+| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | markdown | `evidence/2026-11-20-round3/research/sources.json` |
+| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | markdown | `evidence/2026-11-20-round3/step-up-first.png` |
+| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | markdown | `evidence/2026-11-20-round3/verified-return-narrow.png` |
+| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | markdown | `evidence/2026-11-20-round3/login-desktop.png` |
+| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | markdown | `evidence/2026-11-20-round3/otp-error.png` |
+| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | markdown | `evidence/2026-11-20-round3/step-up-narrow.png` |
+| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | markdown | `evidence/2026-11-20-round3/verified-return-narrow.png` |
+| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | markdown | `evidence/2026-11-20-round3/backend.log` |
+| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | markdown | `evidence/2026-11-20-round3/yaml.log` |
+| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | markdown | `evidence/2026-11-20-round3/web.log` |
+| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | markdown | `evidence/2026-11-20-round3/impeccable.json` |
+| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | markdown | `evidence/2026-11-20-round3/metrics.json` |
+| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | markdown | `evidence/2026-11-20-round3/browser.log` |
+| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | markdown | `evidence/2026-11-20-round3/production-domains.json` |
+| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | markdown | `evidence/2026-11-20-round3/production-runtime.json` |
+| `auth/UNIFIED_WEB_PRODUCTION_2026-11-21.md` | markdown | `evidence/unified-web-2026-11-21/` |
+| `backend/FORMULA_GEOMETRY_IMPORT_2026-11-24.md` | markdown | `evidence/integral-geometry-import-2026-11-24/cards.json` |
+| `backend/FORMULA_GEOMETRY_IMPORT_2026-11-24.md` | markdown | `evidence/integral-geometry-import-2026-11-24/publication.json` |
+| `backend/FORMULA_GEOMETRY_IMPORT_2026-11-24.md` | markdown | `evidence/integral-geometry-import-2026-11-24/public-api-checks.json` |
+| `backend/FORMULA_GEOMETRY_IMPORT_2026-11-24.md` | markdown | `evidence/integral-geometry-import-2026-11-24/readback.json` |
+| `backend/FORMULA_GEOMETRY_IMPORT_2026-11-24.md` | markdown | `evidence/integral-geometry-import-2026-11-24/numerical-checks.json` |
+| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | markdown | `evidence/integral-geometry-review-2026-11-24/image-audit.json` |
+| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | markdown | `evidence/integral-geometry-review-2026-11-24/update-result.json` |
+| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | markdown | `evidence/integral-geometry-review-2026-11-24/public-readback.json` |
+| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | markdown | `evidence/integral-geometry-review-2026-11-24/database-verification.json` |
+| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | markdown | `evidence/integral-geometry-chapter-fix-2026-11-24/dry-run.json` |
+| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | markdown | `evidence/integral-geometry-chapter-fix-2026-11-24/apply.json` |
+| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | markdown | `evidence/integral-geometry-chapter-fix-2026-11-24/public-verification.json` |
+| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | markdown | `evidence/integral-geometry-chapter-fix-2026-11-24/database-verification.json` |
+| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | markdown | `evidence/integral-geometry-chapter-fix-2026-11-24/idempotency-check.json` |
+| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | markdown | `evidence/integral-geometry-chapter-fix-2026-11-24/fix.py` |
+| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | markdown | `evidence/integral-geometry-chapter-fix-2026-11-24/metadata-v5-dry-run.json` |
+| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | markdown | `evidence/integral-geometry-chapter-fix-2026-11-24/metadata-v5-apply.json` |
+| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | markdown | `evidence/integral-geometry-chapter-fix-2026-11-24/metadata-v5-idempotency.json` |
+| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | markdown | `evidence/integral-geometry-chapter-fix-2026-11-24/sync_versions.py` |
+| `backend/db/00-registry.md` | markdown | `../../audit/evidence/production-database-repair-result-2026-11-20.json` |
+| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | markdown | `evidence/mint-login-reading-2026-11-19/node-tests-final.txt` |
+| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | markdown | `evidence/mint-login-reading-2026-11-19/render-tests-final.txt` |
+| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | markdown | `evidence/mint-login-reading-2026-11-19/native-check.json` |
+| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | markdown | `evidence/mint-login-reading-2026-11-19/round-2/login-check.json` |
+| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | markdown | `evidence/mint-login-reading-2026-11-19/round-2/formula-check.json` |
+| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | markdown | `evidence/mint-login-reading-2026-11-19/ruff-app.txt` |
+| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | markdown | `evidence/mint-login-reading-2026-11-19/round-2/login-390.png` |
+| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | markdown | `evidence/mint-login-reading-2026-11-19/round-2/login-320.png` |
+| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | markdown | `evidence/mint-login-reading-2026-11-19/round-2/formula-long-tag-390.png` |
+| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | markdown | `evidence/mint-login-reading-2026-11-19/round-2/formula-back-end-320.png` |
+| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | markdown | `evidence/mint-login-reading-2026-11-19/round-2/formula-examples-end-320.png` |
+| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | markdown | `evidence/mint-login-reading-2026-11-19/task-paths.json` |
+| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | markdown | `evidence/mint-login-reading-2026-11-19/post-commit-check.json` |
+| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | markdown | `evidence/mint-login-reading-2026-11-19/bug-search.json` |
+| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | markdown | `evidence/mint-login-reading-2026-11-19/official-css-native.json` |
+| `frontend/MINT_UI_POLISH_2026-11-19.md` | markdown | `evidence/mint-polish-2026-11-19/resource-reference-check.json` |
+| `frontend/MINT_UI_POLISH_2026-11-19.md` | markdown | `evidence/mint-polish-2026-11-19/detail-cleanup.json` |
+| `frontend/MINT_UI_POLISH_2026-11-19.md` | markdown | `evidence/mint-polish-2026-11-19/round-2/login-390.png` |
+| `frontend/MINT_UI_POLISH_2026-11-19.md` | markdown | `evidence/mint-polish-2026-11-19/round-2/home-390.png` |
+| `frontend/MINT_UI_POLISH_2026-11-19.md` | markdown | `evidence/mint-polish-2026-11-19/round-2/practice-390.png` |
+| `frontend/MINT_UI_POLISH_2026-11-19.md` | markdown | `evidence/mint-polish-2026-11-19/round-2/knowledge-320.png` |
+| `frontend/MINT_UI_POLISH_2026-11-19.md` | markdown | `evidence/mint-polish-2026-11-19/round-2/knowledge-panel-390.png` |
+| `frontend/MINT_UI_POLISH_2026-11-19.md` | markdown | `evidence/mint-polish-2026-11-19/round-2/formula-long-scrolled-320.png` |
+| `frontend/MINT_UI_POLISH_2026-11-19.md` | markdown | `evidence/mint-polish-2026-11-19/round-2/browser-check.json` |
+| `frontend/MINT_UI_POLISH_2026-11-19.md` | markdown | `evidence/mint-polish-2026-11-19/native-check.json` |
+| `frontend/MINT_UI_POLISH_2026-11-19.md` | markdown | `evidence/mint-polish-2026-11-19/node-tests-final.txt` |
+| `frontend/MINT_UI_POLISH_2026-11-19.md` | markdown | `evidence/mint-polish-2026-11-19/backend-tests-final.txt` |
+| `frontend/MINT_UI_POLISH_2026-11-19.md` | markdown | `evidence/mint-polish-2026-11-19/task-paths.json` |
+| `frontend/MINT_UI_POLISH_2026-11-19.md` | markdown | `evidence/mint-polish-2026-11-19/post-commit-check.json` |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | markdown | `evidence/mint-2026-11-19/login-390.png` |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | markdown | `evidence/mint-2026-11-19/home-390.png` |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | markdown | `evidence/mint-2026-11-19/home-guest-390.png` |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | markdown | `evidence/mint-2026-11-19/home-long-390.png` |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | markdown | `evidence/mint-2026-11-19/formula-390.png` |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | markdown | `evidence/mint-2026-11-19/formula-flip-mid-390.png` |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | markdown | `evidence/mint-2026-11-19/formula-back-390.png` |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | markdown | `evidence/mint-2026-11-19/formula-back-scrolled-390.png` |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | markdown | `evidence/mint-2026-11-19/practice-390.png` |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | markdown | `evidence/mint-2026-11-19/runner-390.png` |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | markdown | `evidence/mint-2026-11-19/knowledge-390.png` |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | markdown | `evidence/mint-2026-11-19/browser-check.json` |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | markdown | `evidence/mint-2026-11-19/native-check.json` |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | markdown | `evidence/mint-2026-11-19/node-tests-summary.txt` |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | markdown | `evidence/mint-2026-11-19/preview.cjs` |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | markdown | `evidence/mint-2026-11-19/browser-check.cjs` |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | markdown | `evidence/mint-refine-2026-11-19/removed-resources.json` |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | markdown | `evidence/mint-refine-2026-11-19/home-css-cleanup.json` |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | markdown | `evidence/mint-refine-2026-11-19/round-2/login-390.png` |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | markdown | `evidence/mint-refine-2026-11-19/round-2/login-320.png` |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | markdown | `evidence/mint-refine-2026-11-19/round-2/login-checked-390.png` |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | markdown | `evidence/mint-refine-2026-11-19/round-2/home-390.png` |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | markdown | `evidence/mint-refine-2026-11-19/round-2/home-unavailable-390.png` |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | markdown | `evidence/mint-refine-2026-11-19/round-2/home-empty-390.png` |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | markdown | `evidence/mint-refine-2026-11-19/round-2/knowledge-390.png` |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | markdown | `evidence/mint-refine-2026-11-19/round-2/knowledge-selected-390.png` |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | markdown | `evidence/mint-refine-2026-11-19/round-2/knowledge-detail-390.png` |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | markdown | `evidence/mint-refine-2026-11-19/round-2/knowledge-panel-390.png` |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | markdown | `evidence/mint-refine-2026-11-19/native-check.json` |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | markdown | `evidence/mint-refine-2026-11-19/round-2/browser-check.json` |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | markdown | `evidence/mint-refine-2026-11-19/node-tests-summary.txt` |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | markdown | `evidence/mint-refine-2026-11-19/backend-tests.txt` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/node-tests-final.txt` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/render-tests-final.txt` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/ruff-app.txt` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/native-check.json` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/round-2/browser-check.json` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/login-reference-final/browser-check.json` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/task-paths.json` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/post-commit-check.json` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/login-reference-final/login-320.png` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/login-reference-final/login-390.png` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/login-reference-final/login-430.png` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/round-2/formula-back-390.png` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/round-2/formula-long-scrolled-320.png` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/round-2/formula-expanded-390.png` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/round-2/home-390.png` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/round-2/practice-390.png` |
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | markdown | `evidence/mint-water-type-2026-11-19/round-2/knowledge-390.png` |
+| `frontend/PRACTICE_SETUP_REFERENCE_2026-11-30.md` | markdown | `evidence/practice-setup-reference-2026-11-30/` |
+| `frontend/WRONG_DIAGNOSIS_SHEET_REFERENCE_2026-12-01.md` | markdown | `evidence/wrong-diagnosis-reference-2026-12-01/` |
+| `ocr/FEATURE_COMPLETION_2026-11-18.md` | markdown | `evidence/feature-completion-2026-11-18/verification.json` |
+| `ocr/STABILITY_REVIEW_2026-11-18.md` | markdown | `evidence/stability-2026-11-18/http-smoke.json` |
+| `ocr/STABILITY_REVIEW_2026-11-18.md` | markdown | `evidence/stability-2026-11-18/verification.json` |
+| `ocr/STABILITY_REVIEW_2026-11-18.md` | markdown | `evidence/stability-2026-11-18/research-sources.json` |
+| `project/BUGS_HISTORY.md` | markdown | `../debug/evidence/admin-question-feedback-2026-11-13.json` |
+| `project/DEPLOY_CHANGELOG.md` | markdown | `../audit/evidence/production-database-repair-result-2026-11-20.json` |
+| `project/ENV_ACCEPTANCE_PLAN_2026-10-31.md` | markdown | `../architecture/refactor-results/miniprogram-environment-acceptance-2026-10-31.json` |
+| `project/ENV_ACCEPTANCE_PLAN_2026-10-31.md` | markdown | `../architecture/refactor-results/env02-defect-fixes-2026-11-01.json` |
+| `project/ENV_ACCEPTANCE_PLAN_2026-10-31.md` | markdown | `../architecture/refactor-results/acceptance-commit-readiness-2026-11-01.json` |
+| `project/ENV_ACCEPTANCE_PLAN_2026-10-31.md` | markdown | `../architecture/refactor-results/acceptance-owned-identities-2026-11-01.json` |
+| `project/PRODUCTION_AI_ANALYSIS_AVAILABILITY_DEPLOY_2026-11-01.md` | markdown | `../architecture/refactor-results/wrong-detail-ai-availability-2026-11-01.json` |
+| `project/PRODUCTION_AI_ANALYSIS_DEPLOY_2026-11-01.md` | markdown | `../architecture/refactor-results/wrong-detail-ai-loading-fix-2026-11-01.json` |
+| `project/PRODUCTION_AI_ANALYSIS_DEPLOY_2026-11-01.md` | markdown | `../architecture/refactor-results/wrong-detail-ai-production-deploy-2026-11-01.json` |
+| `project/PRODUCTION_AI_MODEL_HEALTH_REVIEW_DEPLOY_2026-11-02.md` | markdown | `../architecture/refactor-results/wrong-detail-ai-health-review-deploy-2026-11-02.json` |
+| `project/PRODUCTION_RUNTIME_UPDATE_2026-11-01.md` | markdown | `../architecture/refactor-results/production-runtime-update-2026-11-01.json` |
+| `ui-refactor/project-audit.md` | markdown | `evidence/baseline.json` |
+| `ui-refactor/project-audit.md` | markdown | `evidence/login-1440.png` |
+| `ui-refactor/project-audit.md` | markdown | `evidence/login-768.png` |
+| `ui-refactor/project-audit.md` | markdown | `evidence/login-390.png` |
+| `_meta/history/INDEX_2026-11-04.md` | wiki | `docs/security/configure-github-security.sh` |
 
 ### 断链最多的文档
 
 | 文档 | 数量 |
 |---|---:|
+| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | 17 |
+| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | 16 |
+| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | 16 |
+| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | 15 |
+| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | 15 |
+| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | 14 |
+| `frontend/MINT_UI_POLISH_2026-11-19.md` | 14 |
+| `backend/FORMULA_GEOMETRY_IMPORT_2026-11-24.md` | 5 |
+| `audit/PRODUCTION_DATABASE_REPAIR_2026-11-19.md` | 4 |
+| `auth/AUTH_DOMAIN_PRODUCTION_2026-11-20.md` | 4 |
+| `auth/AUTH_DOMAIN_ROUND2_2026-11-20.md` | 4 |
+| `project/ENV_ACCEPTANCE_PLAN_2026-10-31.md` | 4 |
+| `ui-refactor/project-audit.md` | 4 |
+| `ocr/STABILITY_REVIEW_2026-11-18.md` | 3 |
+| `architecture/ADMIN_QUESTION_COMPATIBILITY.md` | 2 |
 
 ## 本地锚点失配
 
