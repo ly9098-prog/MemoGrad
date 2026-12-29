@@ -97,6 +97,38 @@ PENDING_RELEASE 从预检完成起持续保留。候选尚未写入且原业务�
 
 发布 JSON 记录使用同目录唯一的 0600 临时文件，完成文件 fsync 后原子发布，再 fsync 父目录；排他记录通过硬链接保证已有标记不被覆盖。写入失败时清理本次临时文件，旧版固定 `.tmp` 残留不会阻塞后续写入。磁盘故障仍会使本次发布失败，不自动删除历史文件或待处理标记。
 
+### 候选已写入后的一次性向前恢复
+
+`PENDING_RELEASE` 存在时，普通 `--execute` 和 `--check-only` 仍默认拒绝，错误为“an earlier release needs review”；网关只接受 `layers|upload-delta|upload|start|status`，没有创建或消费恢复授权的接口。只有在受信任主机上由 root 显式一次性核准“某个具体失败发布”和“某个具体后继提交”，后续正常 `main` Deploy 才可在原 `release.lock` 保护下接续。
+
+核准前必须同时满足：
+
+1. `PENDING_RELEASE` 是私有的规范文件，且其 `directory` 精确指向同目录 `actions-RUNID-ATTEMPT`；该失败目录的 `request.json`、`result.json` 和归档仍完整，`result.json` 为 `status=failed`、`new_writers_started=true`、`recovered=false`，`failed_stage` 只允许 `start-candidate-writers` 或 `restore-public-edge`。
+2. 实际 8 个 Deployment 均 1 副本且 `availableReplicas=readyReplicas=1`，无 `unavailableReplicas`；app/worker/scheduler 镜像完整 digest 等于失败请求的后端镜像，admin/web 等于前端镜像，五个角色 `memograd.io/source-revision` 等于失败请求 revision。公网健康检查通过。
+3. 数据库 `alembic_version` 可读且格式合法；后继镜像的 migration heads 仍由正常 Deploy 在停写前 schema probe 与数据库比对，不合规会在任何停机前失败。
+4. 失败发布窗口内存在成对的数据库和主机备份：请求文件 mtime 与结果文件 mtime 之间各至少一份 `sealed-*` 与 `sealed-host-*`，目录私有、文件恰为 `backup.tar.age`、`manifest.json`、`COMPLETE`，manifest 的 source 和 SHA-256 与实际密文一致，两者时间差不超过 300 秒。
+
+受信任主机操作顺序（本轮只记录，不代替协调方执行）：
+
+1. 在 `.generated/tools-forward-recovery-<UTC>/` 备份现有 `release.py`、`deploy_gateway.py` 和文件权限；核对备份可读、哈希一致后才允许替换。若服务器网关仍是旧版本，先按既有顺序更新 `release.py`，再更新 `deploy_gateway.py`；只替换 `release.py` 时不改网关。
+2. 将本提交的 `deploy/k3s/release.py` 以 root:root、0600 原子安装，执行 `sha256sum` 与交付记录核对，并运行 `python3 -m py_compile`。本提交对应 `86dcd27da30c8e86c83a74b81e4c8e1ae8cd0c8b`，`release.py` SHA-256 为 `a3b21287377b61cd8bacdf5e4841b2f71a1701b6d96d388f58fe82d645f82b12`；`deploy_gateway.py` 本次未改，应与当前 `810fc992f505e1eb1dd03f3f391d467fd70b107bdcda0dc5b23de514bc230d9f` 一致。不得通过网关或 Actions 上传服务器程序。
+3. 执行 `python3 -I /opt/22408-ai/deploy/k3s/release.py --approve-forward-recovery --failed-release <RUNID-ATTEMPT> --successor-revision <完整40位SHA>`。该命令自行获取 `release.lock`，重新执行上述 1–4 项只读检查，只写 `.generated/FORWARD_RECOVERY_APPROVAL`（root 0600），不修改 PENDING、Deployment、数据库、备份或 CURRENT；任一检查失败时不留下 partial approval。
+4. 核对 approval 的 `failed_release_id`、`failed_directory`、`failed_request_sha256`、`failed_result_sha256`、`successor_revision` 与现场一致；`PENDING_RELEASE`、失败目录和 `CURRENT_IMAGE_RELEASE` 均未变化。
+5. 对包含该后继 revision 的正式 tag 走正常 `main` Actions Deploy。服务器发布程序在获取原 `release.lock` 后再次完整校验，任何现场或备份变化都会在镜像准备、停写前失败，旧 PENDING 和 approval 保留。
+6. 校验通过后，在 `.generated/forward-recovery/actions-<失败ID>-by-actions-<后继ID>/` 保留旧 PENDING 内容、approval、原失败 request/result 哈希、实际镜像、schema 版本、备份名称与 SHA-256 的 `evidence.json`；随后用原子 rename 将 PENDING 替换为后继发布标记，整个过程不存在 PENDING 缺失窗口，最后删除 approval。随后才进入正常镜像导入、停写、备份、启动和 `record-release`。
+7. 只有后继发布真正通过公开健康、timer 恢复和 `record-release` 后才更新 `CURRENT_IMAGE_RELEASE`。任何提前失败都不会把失败候选写成 CURRENT，也不会自动运行旧候选镜像或恢复旧备份覆盖新写入。
+
+失败处理：
+
+- 核准检查失败：不生成 approval，PENDING、服务、备份和 CURRENT 不变；修正条件后重新核准。
+- 现场与 approval 不匹配、失败结果或备份哈希变化、后继 revision 不同：正常 Deploy 在停写前失败，PENDING 与 approval 保留；必须重新核对后重新核准，不能改 PENDING 或 approval 绕过。
+- PENDING 替换期间磁盘或 `os.replace` 失败：原子 rename 未完成，旧 PENDING 与 approval 保留；已完成的历史证据只读，修复存储后重试。
+- 替换完成但后继发布在写入前失败：按普通发布失败清理后继 PENDING，历史证据保留，approval 已一次性消耗；重试需重新核准。
+- 后继发布在候选可能写入后失败：关闭入口并保留新的 PENDING，不自动回退旧镜像或旧备份；按“候选可能已有写入”人工复核。
+- 另一个发布或核准持有 `release.lock`：命令立即失败，不写任何标记；不能并发放行。
+
+`ROLE_HEALTH_PROBE` 与当前集群兼容性：当前线上 app/worker/scheduler 镜像为失败候选 `fab61851...`，其 `app.core.role_health` 协议为 1，`schema-probe-env` 仅含 `DATABASE_URL`，数据库 `alembic_version=v38_notification_channels`；失败发布的 schema 阶段已在 7 秒内通过。本工具的 probe 只使用候选镜像自带模块、标准库和容器内临时目录，不启动应用启动钩子；后继镜像若缺少协议 1 仍会在停写前被拒绝。服务器工具更新后应先用只读 `kubectl exec` 在现有候选容器执行同一 probe，再走正式授权。
+
 ## 发布耗时与优化
 
 按 [GitHub 托管 runner 的 6 小时上限](https://docs.github.com/en/actions/reference/limits)，deploy job 最多运行 360 分钟。检出上限 5 分钟；从打包开始计时，打包与上传合计最多 280 分钟（打包步骤最多 40 分钟），余下时间留给 `start`、65 分钟监控和清理。offline 使用这段共享时间的余额，registry 仅上传元数据，上传仍最多 60 分钟。上传开始时记录实际可用秒数。以 406,560,435 字节为例，持续 27,000 字节/秒约需 251 分钟；若打包超过 29 分钟或带宽继续下降，仍可能超时。该调整不提高链路速率。
