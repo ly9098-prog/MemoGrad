@@ -1,7 +1,5 @@
 import { LegalPage } from "@/components/legal-page";
-
-const USER_AGREEMENT_VERSION =
-  process.env.NEXT_PUBLIC_USER_AGREEMENT_VERSION || "2026-11-20";
+import { USER_AGREEMENT_VERSION } from "@/lib/auth/consent-versions";
 
 export default function UserAgreementPage() {
   return (
@@ -9,7 +7,6 @@ export default function UserAgreementPage() {
       title="用户协议"
       intro="请在使用 MemoGrad 网页账号、题库浏览、账号中心与小程序学习服务前阅读以下说明。"
       version={USER_AGREEMENT_VERSION}
-      updated="2026 年 11 月 20 日更新"
       sections={[
         {
           title: "服务内容",

@@ -238,6 +238,12 @@ Page({
   },
 
   _loginErrorMessage(error) {
+    if (error && error.code === 'REGISTRATION_CONSENT_REQUIRED') {
+      return '请先阅读并同意用户协议和隐私政策'
+    }
+    if (error && error.code === 'REGISTRATION_CONSENT_OUTDATED') {
+      return '协议版本不一致，请更新小程序后重新阅读并同意；仍无法登录请联系支持'
+    }
     if (error && typeof error.message === 'string' && error.message.trim()) {
       return error.message.trim()
     }

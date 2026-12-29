@@ -76,8 +76,8 @@ async def main():
                 json={
                     "code": "smoke_user_001",
                     "accepted_terms": True,
-                    "agreement_version": "2026-11-20",
-                    "privacy_version": "2026-11-20",
+                    "agreement_version": "2026-12-26",
+                    "privacy_version": "2026-12-26",
                 },
             )
             assert r.status_code == 200, r.text

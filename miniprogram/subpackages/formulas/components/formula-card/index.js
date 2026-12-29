@@ -1,4 +1,5 @@
 const recallFlip = getApp().getRecallFlip()
+const readerTouch = require('./reader-touch')(recallFlip)
 const formulaContent = require('../../utils/formula-content')
 const { shouldAnimateReading } = require('../../utils/formula-reader-state')
 const { prepareReadingLayout, readingViewport } = require('../../utils/formula-reading-layout')
@@ -29,7 +30,7 @@ function reciteFrontBackgroundPatch(card, data) {
   var type = (rawType || String(card.studyCardTypeLabel || '')).toLowerCase().replace(/\s+/g, '')
   var variant = Object.prototype.hasOwnProperty.call(RECITE_FRONT_BG_VARIANTS, type)
     ? RECITE_FRONT_BG_VARIANTS[type] : 'celadon'
-  var src = RECITE_FRONT_BG_ROOT + 'bg-' + variant + '.webp'
+  var src = RECITE_FRONT_BG_ROOT + 'bg-' + variant + '.jpg'
   return data.reciteFrontBgVariant === variant && data.reciteFrontBgSrc === src
     ? {} : { reciteFrontBgVariant: variant, reciteFrontBgSrc: src }
 }
@@ -685,7 +686,7 @@ Component({
 
   data: {
     reciteFrontBgVariant: 'celadon',
-    reciteFrontBgSrc: RECITE_FRONT_BG_ROOT + 'bg-celadon.webp',
+    reciteFrontBgSrc: RECITE_FRONT_BG_ROOT + 'bg-celadon.jpg',
     activeSection: 'formula',
     answerToolsOpen: false,
     expandedExamples: {},
@@ -828,10 +829,10 @@ Component({
       this._sectionEpoch = (this._sectionEpoch || 0) + 1
       this.setData(recallFlip.nextFlipPatch(this.data))
     },
-    onCardTouchStart: recallFlip.onCardTouchStart,
-    onCardTouchMove: recallFlip.onCardTouchMove,
-    onCardTouchEnd: recallFlip.onCardTouchEnd,
-    onCardTouchCancel: recallFlip.onCardTouchCancel,
+    onCardTouchStart: readerTouch.onCardTouchStart,
+    onCardTouchMove: readerTouch.onCardTouchMove,
+    onCardTouchEnd: readerTouch.onCardTouchEnd,
+    onCardTouchCancel: readerTouch.onCardTouchCancel,
     cancelFormulaGesture() {
       if (!this._formulaTouchBlocksNavigation) return
       this._formulaTouchBlocksNavigation = false

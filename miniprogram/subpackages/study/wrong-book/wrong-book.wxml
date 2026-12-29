@@ -4,7 +4,7 @@
 <view class="page {{contentEntered ? 'route-enter-opacity' : ''}} {{batchMode ? 'page-batch-padding' : ''}} {{!loading && list.length === 0 && !showFilter && filterCount === 0 && !keyword && !searchInput && !listError ? 'page-empty' : ''}}" bindtouchstart="onPageInteraction">
 <view class="top-stage">
 <view wx:if="{{!guestMode && !batchMode && !filterCount && !pendingDays && !reportTopic}}" class="hero-backdrop" aria-hidden="true">
-  <image class="hero-landscape" src="/subpackages/study/assets/wrong-book/hero-landscape.webp" mode="aspectFill" />
+  <image class="hero-landscape" src="/subpackages/study/assets/wrong-book/hero-landscape.jpg" mode="aspectFill" />
   <view class="hero-veil"></view>
 </view>
 <premium-nav title="错题本" variant="forest" background-color="{{navSolid ? '#f3f6f5' : 'transparent'}}" elevated="{{navSolid}}" bind:back="goBack" />

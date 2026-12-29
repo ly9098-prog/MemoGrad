@@ -58,7 +58,7 @@ test('recitation cover pairs raw study types first, supports label-only cards, a
     for (const metadata of [{ study_card_type: type }, { studyCardType: type }, { studyCardTypeLabel: label }]) {
       changeCard(card, { id: 1, title: '背诵', ...metadata })
       assert.equal(card.data.reciteFrontBgVariant, expected, JSON.stringify(metadata))
-      assert.equal(card.data.reciteFrontBgSrc, `/subpackages/formulas/assets/folio/bg-${expected}.webp`)
+      assert.equal(card.data.reciteFrontBgSrc, `/subpackages/formulas/assets/folio/bg-${expected}.jpg`)
     }
   }
   for (const metadata of [
@@ -83,7 +83,7 @@ test('background updates share the card patch, preserve math nodes and remain st
   card.writes.length = 0
   changeCard(card, { ...card.data.card, study_card_type: 'definition' })
   assert.deepEqual(card.writes, [{
-    reciteFrontBgVariant: 'bamboo', reciteFrontBgSrc: '/subpackages/formulas/assets/folio/bg-bamboo.webp',
+    reciteFrontBgVariant: 'bamboo', reciteFrontBgSrc: '/subpackages/formulas/assets/folio/bg-bamboo.jpg',
   }])
   assert.equal(card.data.content, content, 'changing only type does not rebuild the math tree')
   card.writes.length = 0
@@ -314,6 +314,37 @@ function readerInstance() {
   }
 }
 const modeEvent = mode => ({ currentTarget: { dataset: { mode } } })
+
+test('component capture explicitly switches cards on both recitation faces and in browse mode', () => {
+  for (const [recitationMode, isFlipped] of [[false, false], [true, false], [true, true]]) {
+    const reader = readerInstance()
+    const moves = []
+    reader.goNext = () => moves.push('next')
+    reader.goPrev = () => moves.push('prev')
+    const card = cardInstance(recitationMode)
+    card.data.isFlipped = isFlipped
+    card.triggerEvent = (name, detail) => {
+      const handler = { readertouchstart: 'onReaderTouchStart', readertouchmove: 'onReaderTouchMove', readertouchend: 'onReaderTouchEnd', readertouchcancel: 'onReaderTouchCancel' }[name]
+      if (handler) reader[handler]({ detail })
+    }
+    for (const [start, end] of [[240, 80], [80, 240]]) {
+      card.onCardTouchStart({ touches: [{ clientX: start, clientY: 100 }] })
+      card.onCardTouchMove({ touches: [{ clientX: end, clientY: 102 }] })
+      card.onCardTouchEnd({ changedTouches: [{ clientX: end, clientY: 102 }] })
+    }
+    assert.deepEqual(moves, ['next', 'prev'])
+    assert.equal(card.data.isFlipped, isFlipped, 'a page swipe never flips the answer')
+    card.onCardTouchStart({ touches: [{ clientX: 240, clientY: 100 }] })
+    card.onCardTouchMove({ touches: [{ clientX: 100, clientY: 100 }, { clientX: 200, clientY: 110 }] })
+    card.onCardTouchEnd({ changedTouches: [{ clientX: 80, clientY: 102 }] })
+    assert.equal(moves.length, 2, 'multi-touch stays cancelled through touchend')
+  }
+  const component = fs.readFileSync(path.join(__dirname, '../subpackages/formulas/components/formula-card/index.wxml'), 'utf8')
+  assert.match(component, /capture-bind:touchstart="onCardTouchStart"/)
+  const reader = fs.readFileSync(path.join(__dirname, '../subpackages/formulas/reader/index.wxml'), 'utf8')
+  assert.match(reader, /bind:readertouchend="onReaderTouchEnd"/)
+  assert.doesNotMatch(reader, /bindtouchend="onReaderTouchEnd"/, 'one gesture has one navigation owner')
+})
 
 test('library mode changes preserve the list, filters and pagination', () => {
   const runtime = navigationRuntime()

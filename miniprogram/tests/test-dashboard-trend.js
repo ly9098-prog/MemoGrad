@@ -5,7 +5,7 @@ const vm = require('node:vm')
 const { createRequire } = require('node:module')
 const model = require('../pages/dashboard/dashboard.model')
 
-function makeDashboard(api, charts) {
+function makeDashboard(api, wx) {
   const filename = require.resolve('../pages/dashboard/dashboard')
   const localRequire = createRequire(filename)
   let page
@@ -13,9 +13,9 @@ function makeDashboard(api, charts) {
     Page(definition) { page = definition },
     require(name) {
       if (name === '../../utils/api') return api
-      if (name === './dashboard.charts' && charts) return charts
       return localRequire(name)
     },
+    wx,
     clearTimeout,
   })
   page.data.hero = model.buildHero({ total_questions: 20 })
@@ -31,7 +31,7 @@ function makeDashboard(api, charts) {
       }
       if (callback) callback()
     },
-    _scheduleTrendDraw: charts ? page._scheduleTrendDraw : () => {},
+    _scheduleTrendDraw: wx ? page._scheduleTrendDraw : () => {},
   })
 }
 
@@ -228,52 +228,53 @@ test('a failed tab switch keeps the visible series and retries the requested per
   assert.equal(page.data.trendError, null)
 })
 
-test('accuracy draws a real zero and leaves an inactive day blank', async () => {
-  const markers = new Map()
-  const lines = []
-  const ctx = new Proxy({
-    arc(x, y) { markers.set(x, y) },
-    lineTo(x, y) { lines.push([x, y]) },
-    createLinearGradient() { return { addColorStop() {} } },
-  }, { get: (target, key) => target[key] || (() => {}) })
-  const query = {
-    in() { return this }, select() { return this }, exec() {},
-    boundingClientRect(callback) { callback({ width: 300, height: 200 }); return this },
-  }
-  const chart = { exports: {} }
-  const filename = require.resolve('../pages/dashboard/dashboard.charts')
-  vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
-    module: chart,
-    wx: { createSelectorQuery: () => query, createCanvasContext: () => ctx },
-  })
-  chart.exports.drawTrendChart('trend-chart', {}, [
+test('accuracy shows a real zero, breaks inactive days and marks the last point once', () => {
+  const { buildTrendPlot } = require('../pages/dashboard/dashboard.charts')
+  const trend = model.buildTrends({ points: [
     { questions: 1, accuracy: 0 }, { questions: 0 }, { questions: 2, accuracy: 1 },
-  ])
-  await new Promise(resolve => setImmediate(resolve))
-  assert.deepEqual([...markers], [[38, 170], [282, 16]])
-  assert.equal(lines.length, 5, 'only horizontal gridlines should be drawn')
+  ] })
+  const plot = buildTrendPlot(trend, 'accuracy', 244, 154)
+  assert.deepEqual(plot.dots.map(p => [p.x, p.y]), [[0, 0], [244, 154]])
+  assert.equal(plot.lines.length, 0)
+  assert.equal(plot.fills.length, 0)
 })
 
-test('late canvas callbacks cannot swap the old metric over a newer selection', () => {
-  const draws = []
-  const page = makeDashboard({}, {
-    drawTrendChart(id, _page, _points, options) { draws.push({ id, ...options }) },
-  })
-  page._chartTrend = model.buildTrends({ points: [{ questions: 12 }] })
+test('metric switches replace geometry atomically and reject stale layout callbacks', () => {
+  const pending = []
+  const page = makeDashboard({}, { createSelectorQuery() { return {
+    in() { return this }, select() { return this }, exec() {},
+    boundingClientRect(callback) { pending.push(callback); return this },
+  } } })
+  const points = [{ questions: 12, correct: 6 }, { questions: 4, correct: 3 }]
+  page._chartTrend = model.buildTrends({ points, previous_points: points })
   page._scheduleTrendDraw()
-  page.onTrendMetric({ currentTarget: { dataset: { metric: 'questions' } } })
-  assert.equal(page.data.visibleChart, 0)
-  assert.equal(draws[1].id, 'trend-chart-1')
-  assert.equal(draws[1].metric, 'questions')
-  draws[0].onDrawn()
-  assert.equal(page.data.visibleChart, 0)
-  draws[1].onDrawn()
-  assert.equal(page.data.visibleChart, 1)
-  page._scheduleTrendDraw()
-  assert.equal(draws[2].id, 'trend-chart-0')
-  page._visible = false
-  draws[2].onDrawn()
-  assert.equal(page.data.visibleChart, 1)
+  const switchTo = metric => page.onTrendMetric({ currentTarget: { dataset: { metric } } })
+  switchTo('questions')
+  pending[1]({ width: 244, height: 154 })
+  pending[0]({ width: 120, height: 90 })
+  assert.equal(page.data.trendPlot.bars.length, 6)
+  assert.equal(page.data.trendPlot.lines.length, 0)
+  switchTo('accuracy')
+  assert.equal(page.data.trendPlot.bars.length, 0)
+  assert.equal(page.data.trendPlot.lines.length, 2)
+  assert.equal(page.data.trendPlot.dots.at(-1).x, 244)
+  assert.equal(pending.length, 2)
+
+})
+
+// Static template guards prevent native-layer regressions; they cannot prove
+// compositing or accessibility behavior on a real WeChat device.
+test('trend template avoids native canvas and gives the chart one accessible summary', () => {
+  const markup = fs.readFileSync(require('node:path').join(__dirname, '../pages/dashboard/dashboard.wxml'), 'utf8')
+  assert.doesNotMatch(markup, /<canvas\b|canvas-id=|chart-layer/)
+  const plot = markup.match(/<view class="trend-plot"[^>]+>/)[0]
+  assert.match(plot, /aria-role="img"/)
+  for (const field of ['trendDays', 'trendMetric', 'trend.avgAccuracyPct', 'trend.totalQuestions', 'trend.activeDays', 'trend.accuracyCompareText', 'trend.questionsCompareText']) {
+    assert.ok(plot.includes(field), 'accessible summary needs ' + field)
+  }
+  const primitives = markup.split('\n').filter(line => line.includes('wx:for="{{trendPlot.'))
+  assert.equal(primitives.length, 6)
+  assert.ok(primitives.every(line => line.includes('aria-hidden="true"')))
 })
 
 test('local filters slice adjacent periods without reloading the dashboard or changing the estimate', async () => {

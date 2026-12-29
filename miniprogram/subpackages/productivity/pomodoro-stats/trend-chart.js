@@ -127,6 +127,8 @@ function renderTrendBars(ctx, options) {
   const colors = light ? LIGHT_TREND_COLORS : DARK_TREND_COLORS
   const style = light ? LIGHT_STYLE : DARK_STYLE
   const matchedIndex = trends.findIndex(trend => trend.date && trend.date === selectedDate)
+  const selectedIndex = matchedIndex >= 0 ? matchedIndex
+    : (trends.some(trend => trend.date) ? -1 : trends.length - 1)
   const maximum = Math.max(1, ...trends.map(getDuration))
   const left = 34
   const right = w - 2
@@ -145,7 +147,7 @@ function renderTrendBars(ctx, options) {
   drawGrid(ctx, layout, style)
   trends.forEach((trend, index) => drawTrendBar(ctx, trend, index, {
     layout, style, colors, progress,
-    selectedIndex: matchedIndex >= 0 ? matchedIndex : trends.length - 1,
+    selectedIndex,
   }))
   ctx.restore()
 }

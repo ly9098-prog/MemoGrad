@@ -12,6 +12,8 @@ LABELS = (
     "org.opencontainers.image.revision",
     "org.opencontainers.image.version",
     "org.opencontainers.image.source",
+    "io.memograd.user-agreement-version",
+    "io.memograd.privacy-policy-version",
     "io.memograd.user-web-origin",
     "io.memograd.admin-web-origin",
 )

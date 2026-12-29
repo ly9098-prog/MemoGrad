@@ -59,8 +59,8 @@ async def login(
             agreement_version=data.agreement_version,
             privacy_version=data.privacy_version,
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except user_auth_service.RegistrationConsentError as exc:
+        raise HTTPException(status_code=422, detail={"code": exc.code}) from exc
 
     rate_key = _user_login_rate_key(request)
     try:

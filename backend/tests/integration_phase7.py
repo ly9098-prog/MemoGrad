@@ -130,8 +130,8 @@ async def login(client: httpx.AsyncClient) -> str:
         json={
             "code": "phase7-test-code",
             "accepted_terms": True,
-            "agreement_version": "2026-11-20",
-            "privacy_version": "2026-11-20",
+            "agreement_version": "2026-12-26",
+            "privacy_version": "2026-12-26",
         },
     )
     assert res.status_code == 200, res.text
@@ -151,8 +151,8 @@ async def case_health(client: httpx.AsyncClient) -> None:
         json={
             "code": "phase7-x",
             "accepted_terms": True,
-            "agreement_version": "2026-11-20",
-            "privacy_version": "2026-11-20",
+            "agreement_version": "2026-12-26",
+            "privacy_version": "2026-12-26",
         },
     )
     check("POST /auth/login 200", res.status_code == 200, res.text)

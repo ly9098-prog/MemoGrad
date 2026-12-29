@@ -40,6 +40,10 @@ function buildDateDataPatch(options, ctx) {
     effectiveDate, todayDate, effectiveHistory, daySessions } = ctx
   return {
     todaySessions: selectedSessionCount,
+    ...(Array.isArray(options.trends) ? {
+      trends: options.trends,
+      trendHasData: options.hasDistributionData(options.trends),
+    } : {}),
     ...(showDayDistribution ? buildDistributionPatch(options, subjectBreakdown) : {
       subjects: options.currentSubjects,
       distributionHasData: options.currentDistributionHasData,

@@ -86,8 +86,8 @@ def registration_payload(
         "password": TEST_PASSWORD,
         "captcha_ticket": "a" * 32,
         "accepted_terms": True,
-        "agreement_version": "2026-11-20",
-        "privacy_version": "2026-11-20",
+        "agreement_version": settings.USER_AGREEMENT_VERSION,
+        "privacy_version": settings.PRIVACY_POLICY_VERSION,
     }
 
 

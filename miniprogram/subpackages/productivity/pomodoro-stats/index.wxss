@@ -237,6 +237,7 @@
   font-size: 26rpx;
 }
 .chart-message { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.chart-empty-hint { font-size: 24rpx; line-height: 1.6; text-align: center; padding: 0 24rpx; }
 .empty-image, .history-empty-image { width: 200rpx; height: 164rpx; }
 .distribution-total, .legend-action, .subject-heading, .subject-values {
   display: flex;

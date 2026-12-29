@@ -59,8 +59,8 @@ module.exports = {
   debug: debugMode,
   DEBUG_QUESTION_ID: '',
   ENV: runtimeEnv,
-  AGREEMENT_VERSION: '2026-11-20',
-  PRIVACY_POLICY_VERSION: '2026-11-20',
+  AGREEMENT_VERSION: '2026-12-26',
+  PRIVACY_POLICY_VERSION: '2026-12-26',
   resolveRuntimeConfig,
   enableMathImage: false,
   // Wrong-book export entry for all users (backend capability check enabled).

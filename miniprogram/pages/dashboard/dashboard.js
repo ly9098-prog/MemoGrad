@@ -149,12 +149,12 @@ Page({
     showBudgetPanel: false,
     showEstimateDetails: false,
     scoreTicks: Array.from({ length: 26 }, (_, index) => index * 4),
-    visibleChart: 0,
     _animConsecutiveDays: 0,
     _animConsecutiveSegments: [],
     _animTodayQuestions: 0,
     _animTodayQuestionsSegments: [],
     trend: null,
+    trendPlot: null,
     trendError: null,
     subjects: null,
     choiceLossBudget: studyStrategy.buildChoiceLossBudget([]),
@@ -569,27 +569,28 @@ Page({
   },
 
   onResize() {
+    this._trendSize = null
     this._scheduleTrendDraw()
   },
 
+  _buildPlot(trend, metric = this.data.trendMetric) {
+    if (!trend || !trend.totalQuestions || !this._trendSize) return null
+    const { width, height } = this._trendSize
+    return charts.buildTrendPlot(trend, metric, width, height)
+  },
+
+  // Measure only the empty plotting area. Subsequent switches commit the new
+  // geometry and the matching summary together, without a second render pass.
   _scheduleTrendDraw() {
     const seq = ++this._trendDrawSeq
-    const { trendMetric, trendDays, visibleChart } = this.data
-    const trend = this._chartTrend
-    if (!this._alive || !this._visible || !trend || !trend.totalQuestions) return
-    const next = 1 - visibleChart
-    const isCurrent = () => this._visible && this._alive && seq === this._trendDrawSeq
-      && trendDays === this.data.trendDays && trendMetric === this.data.trendMetric
-    // Draw offscreen. Swap only after WeChat has committed the new canvas.
-    charts.drawTrendChart('trend-chart-' + next, this, trend.points, {
-      metric: trendMetric,
-      previousPoints: trend.previousPoints,
-      questionGroupDays: trend.questionGroupDays,
-      isCurrent,
-      onDrawn: () => {
-        if (isCurrent()) this.setData({ visibleChart: next })
-      },
-    })
+    if (!this._alive || !this._visible || !this._chartTrend || !this._chartTrend.totalQuestions) return
+    if (this._trendSize && this.data.trendPlot) return
+    wx.createSelectorQuery().in(this).select('.trend-plot').boundingClientRect(rect => {
+      if (!this._alive || !this._visible || seq !== this._trendDrawSeq) return
+      if (!rect || !rect.width || !rect.height) return
+      this._trendSize = { width: rect.width, height: rect.height }
+      this.setData({ trendPlot: this._buildPlot(this._chartTrend) })
+    }).exec()
   },
 
   _processDashboard(res, mode = 'initial', choiceSubjectStats = []) {
@@ -639,7 +640,7 @@ Page({
   },
 
   _trendSignatureChanged(trend) {
-    // Prevent canvas flicker: skip redraw if the series is unchanged.
+    // Skip geometry updates for unchanged series.
     const signature = this._trendSignature(trend)
     if (signature === this._trendHash) return false
     this._trendHash = signature
@@ -654,6 +655,7 @@ Page({
     this._chartTrend = trend
     this.setData({
       yearlyLoading: false,
+      ...(canRedrawTrend || mode === 'initial' ? { trendPlot: this._buildPlot(trend) } : {}),
       hero, trend: trendSummary(trend), subjects, choiceLossBudget, reviewRisk, growth, yearly,
       _animTodayQuestions: hero.todayQuestions || 0,
       _animConsecutiveDays: hero.consecutiveDays || 0,
@@ -696,7 +698,7 @@ Page({
   onTrendMetric(e) {
     const metric = e.currentTarget.dataset.metric
     if (!metric || metric === this.data.trendMetric) return
-    this.setData({ trendMetric: metric }, () => this._scheduleTrendDraw())
+    this.setData({ trendMetric: metric, trendPlot: this._buildPlot(this._chartTrend, metric) }, () => this._scheduleTrendDraw())
   },
 
   onTrendTab(e) {
@@ -727,6 +729,7 @@ Page({
       this._insights = null
       this.setData({
         trend: trendSummary(trend),
+        trendPlot: this._buildPlot(trend),
         'a1.weak': model.buildWeakTop3(null, this.data.subjects),
         'a1.matrix': model.buildCauseMatrix(null),
         selectedCause: 'all',

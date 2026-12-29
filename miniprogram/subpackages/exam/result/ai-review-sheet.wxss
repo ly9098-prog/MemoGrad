@@ -1,0 +1,104 @@
+.teacher-sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: 84vh;
+  min-height: 0;
+  width: 100%;
+  padding: 8rpx 28rpx calc(36rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  background: #F4F8F5;
+  color: #20392E;
+}
+.teacher-sheet-head {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 20rpx;
+  padding-bottom: 24rpx;
+  border-bottom: 1px solid #DFE7E1;
+}
+.teacher-sheet-title { flex: none; font-size: max(32rpx, 17px); font-weight: 600; line-height: 1.4; }
+.teacher-question-picker { flex: 1; min-width: 0; margin: 0; }
+.teacher-question-control { display: flex; align-items: center; gap: 8rpx; min-height: 44px; }
+.teacher-question-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 26rpx; line-height: 1.5; color: #65796F; }
+.teacher-question-chevron { flex: none; width: 28rpx; height: 28rpx; opacity: .7; }
+.teacher-sheet .teacher-sheet-close {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  line-height: 1;
+}
+.teacher-close-icon { width: 44rpx; height: 44rpx; }
+.teacher-sheet-scroll { flex: 0 1 auto; min-height: 0; }
+.teacher-lesson-title { display: block; padding-top: 24rpx; font-size: 30rpx; font-weight: 600; line-height: 1.5; }
+.teacher-sheet-loading, .teacher-sheet-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24rpx;
+  min-height: 200rpx;
+  padding: 24rpx;
+  font-size: 26rpx;
+  line-height: 1.6;
+  text-align: center;
+  color: #435E50;
+}
+.teacher-retry { margin-top: 24rpx; }
+.teacher-action-panel { width: 100%; padding-top: 20rpx; }
+.teacher-sheet .ai-deep-head { min-height: 64rpx; gap: 16rpx; }
+.teacher-sheet .ai-deep-title { font-size: 26rpx; line-height: 1.5; font-weight: 500; color: #65796F; }
+.teacher-sheet .ai-deep-desc, .teacher-sheet .ai-deep-action-arrow-icon { display: none; }
+.teacher-sheet .ai-deep-more {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 44px;
+  max-width: none;
+  min-height: 44px;
+  justify-content: flex-end;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 26rpx;
+  font-weight: 400;
+  line-height: 1.5;
+  color: #65796F;
+}
+.teacher-sheet .ai-deep-more-arrow-icon { width: 28rpx; height: 28rpx; opacity: .7; }
+.teacher-sheet .ai-deep-actions { display: flex; flex-direction: column; width: 100%; gap: 0; margin-top: 0; }
+.teacher-sheet .ai-deep-actions .ai-deep-action {
+  width: 100%;
+  min-width: 100%;
+  max-width: none;
+  flex: none;
+  align-self: stretch;
+  margin: 0;
+  min-height: max(78rpx, 48px);
+  padding: 16rpx 0;
+  gap: 16rpx;
+  border: 0;
+  border-bottom: 1px solid #DFE7E1;
+  border-radius: 0;
+  background: transparent;
+  transition: opacity 140ms ease-out;
+}
+.teacher-sheet .ai-deep-action:last-child { border-bottom: 0; }
+.teacher-sheet .ai-deep-action-icon { flex: 0 0 32rpx; width: 32rpx; height: 32rpx; }
+.teacher-sheet .ai-deep-action-label { font-size: max(28rpx, 14px); line-height: 1.5; font-weight: 600; color: #20392E; }
+.teacher-control-pressed, .teacher-sheet .ai-deep-action-pressed, .teacher-sheet .ai-more-pressed { opacity: .62; background: transparent; }
+.teacher-sheet .ai-deep-extra.is-expanded { margin-top: 8rpx; padding-top: 20rpx; border-top-color: #DFE7E1; }
+.teacher-sheet .ai-deep-extra-label { color: #65796F; }
+@media (prefers-reduced-motion: reduce) {
+  .teacher-sheet .ai-deep-action { transition: none; }
+}

@@ -10,7 +10,7 @@
 
 <view class="inbox">
   <view class="sky">
-    <image class="sky-art" src="./flight.webp" mode="scaleToFill" webp="{{true}}" aria-hidden="true" />
+    <image class="sky-art" src="./flight.jpg" mode="scaleToFill" aria-hidden="true" />
     <text class="inbox-title" aria-role="heading">消息中心</text>
   </view>
 

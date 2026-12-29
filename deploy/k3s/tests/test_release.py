@@ -219,7 +219,19 @@ def test_registry_request_preserves_immutable_images_without_archives(
 
 @pytest.mark.parametrize(
     "mismatch",
-    [None, "revision", "origins", "pull", "disk-before", "disk-between", "disk-after"],
+    [
+        None,
+        "revision",
+        "origins",
+        "pull",
+        "disk-before",
+        "disk-between",
+        "disk-after",
+        "agreement",
+        "privacy",
+        "missing-consent-label",
+        "defaults",
+    ],
 )
 def test_registry_pull_checks_candidate_labels_before_any_downtime(
     request_file, monkeypatch, mismatch
@@ -231,7 +243,12 @@ def test_registry_pull_checks_candidate_labels_before_any_downtime(
     origins = {
         "USER_WEB_BASE_URL": "https://web.test",
         "ADMIN_WEB_BASE_URL": "https://admin.test",
+        "USER_AGREEMENT_VERSION": "2026-12-26",
+        "PRIVACY_POLICY_VERSION": "2026-12-26",
     }
+    if mismatch == "defaults":
+        origins.pop("USER_AGREEMENT_VERSION")
+        origins.pop("PRIVACY_POLICY_VERSION")
     calls = []
     gibibyte = 1024**3
     free = iter(
@@ -279,11 +296,21 @@ def test_registry_pull_checks_candidate_labels_before_any_downtime(
                     if mismatch == "origins"
                     else origins["USER_WEB_BASE_URL"],
                     "io.memograd.admin-web-origin": origins["ADMIN_WEB_BASE_URL"],
+                    "io.memograd.user-agreement-version": (
+                        None
+                        if mismatch == "missing-consent-label"
+                        else "2026-11-20"
+                        if mismatch == "agreement"
+                        else "2026-12-26"
+                    ),
+                    "io.memograd.privacy-policy-version": (
+                        "2026-11-20" if mismatch == "privacy" else "2026-12-26"
+                    ),
                 }
             }
         },
     )
-    if mismatch:
+    if mismatch not in (None, "defaults"):
         with pytest.raises((ValueError, RuntimeError)):
             candidate.import_images()
         if mismatch.startswith("disk-"):

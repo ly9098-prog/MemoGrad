@@ -73,10 +73,6 @@
     show-scrollbar="{{false}}"
     scroll-top="{{readerScrollTop}}"
     scroll-with-animation="{{readerScrollAnimated}}"
-    bindtouchstart="onReaderTouchStart"
-    bindtouchmove="onReaderTouchMove"
-    bindtouchend="onReaderTouchEnd"
-    bindtouchcancel="onReaderTouchCancel"
   >
     <view class="fr-card-wrap {{recitationMode ? 'is-recite' : ''}}">
       <view class="fr-transition-stage {{transitionClass}}">
@@ -94,6 +90,10 @@
           bind:readingchange="onFormulaReadingChange"
           bind:formulastart="onFormulaGestureStart"
           bind:formulaend="onFormulaGestureEnd"
+          bind:readertouchstart="onReaderTouchStart"
+          bind:readertouchmove="onReaderTouchMove"
+          bind:readertouchend="onReaderTouchEnd"
+          bind:readertouchcancel="onReaderTouchCancel"
         />
       </view>
     </view>

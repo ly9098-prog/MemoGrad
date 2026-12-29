@@ -338,7 +338,7 @@ async def test_disjoint_target_and_future_range_use_union_bounds(runtime):
     )
     for load in runtime.loads:
         assert load[3:5] == (
-            study_day_utc_range(TODAY - timedelta(days=10), 0)[0],
+            study_day_utc_range(TODAY - timedelta(days=13), 0)[0],
             study_day_utc_range(TODAY + timedelta(days=5), 0)[1],
         )
     assert (
@@ -346,7 +346,45 @@ async def test_disjoint_target_and_future_range_use_union_bounds(runtime):
         == result["range_summary"]["duration_sec"]
         == 0
     )
-    assert result["trends"][-1]["duration_sec"] == 1800
+    assert result["trends"][-1]["date"] == (TODAY - timedelta(days=10)).isoformat()
+    assert all(point["duration_sec"] == 0 for point in result["trends"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("dsm", [0, 360])
+async def test_selected_day_anchors_trends_without_moving_today_stats(
+    runtime, monkeypatch, dsm
+):
+    runtime.state.dsm = dsm
+    target = TODAY - timedelta(days=20)
+
+    async def load(db, uid, start, end, **kwargs):
+        return [
+            _learning_session(
+                study_day_utc_range(day, dsm)[0] + timedelta(hours=1),
+                7,
+                "data_structure",
+                focus=True,
+            )
+            for day in (target, TODAY)
+        ]
+
+    monkeypatch.setattr(service, "_load_overlapping_sessions", load)
+    monkeypatch.setattr(
+        service, "_load_overlapping_practice_sessions", AsyncMock(return_value=[])
+    )
+    result = await _snapshot(runtime, target_date=target, trends_days=7)
+    assert [point["date"] for point in result["trends"]] == [
+        (target - timedelta(days=offset)).isoformat() for offset in range(6, -1, -1)
+    ]
+    assert (
+        result["trends"][-1]["duration_sec"]
+        == result["daily_summary"]["duration_sec"]
+        == 1200
+    )
+    assert sum(point["duration_sec"] for point in result["trends"]) == 1200
+    assert result["stats"]["today_date"] == TODAY.isoformat()
+    assert result["stats"]["today_duration_sec"] == 1200
 
 
 @pytest.mark.asyncio

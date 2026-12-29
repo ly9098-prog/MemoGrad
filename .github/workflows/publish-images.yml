@@ -80,6 +80,8 @@ jobs:
       publish_latest: ${{ steps.release.outputs.publish_latest }}
       user_web_base_url: ${{ steps.origins.outputs.user_web_base_url }}
       admin_web_base_url: ${{ steps.origins.outputs.admin_web_base_url }}
+      user_agreement_version: ${{ steps.consent.outputs.user_agreement_version }}
+      privacy_policy_version: ${{ steps.consent.outputs.privacy_policy_version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -131,6 +133,12 @@ jobs:
             fi
           fi
           printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve release consent versions
+        id: consent
+        env:
+          REVISION: ${{ steps.source.outputs.revision }}
+        run: python3 deploy/k3s/consent_versions.py --revision "$REVISION"
 
       - name: Validate frontend build origins
         id: origins
@@ -199,6 +207,8 @@ jobs:
               NEXT_PUBLIC_ADMIN_API_BASE_URL=/api/admin/v1
               NEXT_PUBLIC_USER_WEB_BASE_URL=${{ needs.prepare.outputs.user_web_base_url }}
               NEXT_PUBLIC_ADMIN_WEB_BASE_URL=${{ needs.prepare.outputs.admin_web_base_url }}
+              NEXT_PUBLIC_USER_AGREEMENT_VERSION=${{ needs.prepare.outputs.user_agreement_version }}
+              NEXT_PUBLIC_PRIVACY_POLICY_VERSION=${{ needs.prepare.outputs.privacy_policy_version }}
     steps:
       - name: Check out release source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -249,6 +259,8 @@ jobs:
           labels: |
             io.memograd.user-web-origin=${{ needs.prepare.outputs.user_web_base_url }}
             io.memograd.admin-web-origin=${{ needs.prepare.outputs.admin_web_base_url }}
+            io.memograd.user-agreement-version=${{ needs.prepare.outputs.user_agreement_version }}
+            io.memograd.privacy-policy-version=${{ needs.prepare.outputs.privacy_policy_version }}
             org.opencontainers.image.title=${{ matrix.title }}
             org.opencontainers.image.description=${{ matrix.description }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}

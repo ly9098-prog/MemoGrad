@@ -1,7 +1,5 @@
 import { LegalPage } from "@/components/legal-page";
-
-const PRIVACY_POLICY_VERSION =
-  process.env.NEXT_PUBLIC_PRIVACY_POLICY_VERSION || "2026-11-20";
+import { PRIVACY_POLICY_VERSION } from "@/lib/auth/consent-versions";
 
 export default function PrivacyPage() {
   return (
@@ -9,7 +7,6 @@ export default function PrivacyPage() {
       title="隐私政策"
       intro="我们仅在提供账号、题库浏览与学习服务所必需的范围内处理您的数据。本版本说明账号密码、GitHub、邮箱验证码、微信登录和网页会话的处理方式。"
       version={PRIVACY_POLICY_VERSION}
-      updated="2026 年 11 月 20 日更新"
       sections={[
         {
           title: "运营者与联系方式",

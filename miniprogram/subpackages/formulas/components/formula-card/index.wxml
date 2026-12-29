@@ -122,7 +122,7 @@
       style="{{recitationMode
         ? (readingHeight > 0 ? 'height:' + readingHeight + 'px;' : '')
         : ''}}"
-      bindtouchstart="onCardTouchStart" bindtouchmove="onCardTouchMove" bindtouchend="onCardTouchEnd" bindtouchcancel="onCardTouchCancel">
+      capture-bind:touchstart="onCardTouchStart" capture-bind:touchmove="onCardTouchMove" capture-bind:touchend="onCardTouchEnd" capture-bind:touchcancel="onCardTouchCancel">
       <recall-flip-card enabled="{{recitationMode}}" angle="{{flipAngle}}">
       <view wx:if="{{recitationMode}}" class="fc-flip-face fc-flip-front recall-face recall-front" aria-hidden="{{isFlipped}}">
         <image class="fc-front-bg" src="{{reciteFrontBgSrc}}" mode="aspectFill" aria-hidden="true" />

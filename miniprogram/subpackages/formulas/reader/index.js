@@ -569,6 +569,7 @@ Page({
   },
 
   onReaderTouchStart(e = {}) {
+    e = e.detail && e.detail.touches ? e.detail : e
     this._readerGesture = null
     if (this.data.loadingNext || this.data.formulaReadingExpanded || this._formulaGestureActive) return
     if (!e.touches || e.touches.length !== 1) return
@@ -584,6 +585,7 @@ Page({
   },
 
   onReaderTouchMove(e = {}) {
+    e = e.detail && e.detail.touches ? e.detail : e
     if (this._formulaGestureActive || !e.touches || e.touches.length !== 1) {
       this._readerGesture = null
       return
@@ -596,6 +598,7 @@ Page({
   },
 
   onReaderTouchEnd(e = {}) {
+    e = e.detail && e.detail.changedTouches ? e.detail : e
     const gesture = this._readerGesture
     this._readerGesture = null
     if (this._formulaGestureActive || !gesture || this.data.loadingNext || this.data.formulaReadingExpanded) return

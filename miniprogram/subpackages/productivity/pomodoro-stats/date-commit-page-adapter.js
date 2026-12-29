@@ -15,6 +15,8 @@ function buildDateCommitPageCapabilities(page) {
       page._loadDistributionForPeriod(period, animate)
     },
     getChartMode: () => page.data.chartMode,
+    initTrendCanvas: callback => page._initTrendCanvas(callback),
+    renderTrendBars: progress => page._renderTrendBars(progress),
     isPieReady: () => !!(page._pieCtx && page._pieRect),
     initCanvases: callback => page._initCanvases(callback),
     animatePieOnly: () => page._animatePieOnly(),

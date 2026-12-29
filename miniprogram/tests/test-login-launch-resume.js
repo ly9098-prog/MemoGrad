@@ -116,6 +116,15 @@ test('wechat one-click login still authenticates and follows the normal redirect
   assert.deepEqual(harness.navigations, ['/pages/home/home'])
 })
 
+test('login distinguishes consent failures using safe codes without exposing backend details', () => {
+  const { page } = fixture(undefined, { values: { token: '' } })
+  assert.match(page._loginErrorMessage({ code: 'REGISTRATION_CONSENT_REQUIRED', message: 'private value' }), /请先阅读并同意/)
+  const message = page._loginErrorMessage({ code: 'REGISTRATION_CONSENT_OUTDATED', message: 'private value' })
+  assert.match(message, /协议版本不一致/)
+  assert.match(message, /更新小程序/)
+  assert.doesNotMatch(message, /private value/)
+})
+
 test('first-time entry reveals consent and login instead of a stuck startup screen', async () => {
   const harness = fixture(undefined, { values: { token: '' }, agreed: false })
   await Promise.resolve()

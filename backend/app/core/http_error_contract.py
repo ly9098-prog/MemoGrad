@@ -22,6 +22,8 @@ _PUBLIC_HTTP_MESSAGES: dict[int, str] = {
 }
 
 _PUBLIC_ACCOUNT_MESSAGES = {
+    "REGISTRATION_CONSENT_REQUIRED": "请先阅读并同意用户协议和隐私政策",
+    "REGISTRATION_CONSENT_OUTDATED": "协议版本不一致，请更新客户端后重新阅读并同意；仍无法登录请联系支持",
     "ACCOUNT_CLIENT_UPDATE_REQUIRED": "请更新小程序并阅读新的账号合并说明后再确认",
     "ACCOUNT_SYNC_PENDING": "学习记录正在同步，请稍后再关联",
     "ACCOUNT_ACTIVITY_IN_PROGRESS": "Web 有未结束的练习、考试或计时，请先完成或结束后再关联",

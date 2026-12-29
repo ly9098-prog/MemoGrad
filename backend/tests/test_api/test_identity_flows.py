@@ -131,8 +131,8 @@ async def test_github_start_binds_browser_and_uses_pkce(flow):
         "/api/v1/auth/github/start",
         json={
             "accepted_terms": True,
-            "agreement_version": "2026-11-20",
-            "privacy_version": "2026-11-20",
+            "agreement_version": settings.USER_AGREEMENT_VERSION,
+            "privacy_version": settings.PRIVACY_POLICY_VERSION,
         },
     )
     assert response.status_code == 200
@@ -201,8 +201,8 @@ async def test_github_callback_rejects_another_browser_before_exchange(
         "/api/v1/auth/github/start",
         json={
             "accepted_terms": True,
-            "agreement_version": "2026-11-20",
-            "privacy_version": "2026-11-20",
+            "agreement_version": settings.USER_AGREEMENT_VERSION,
+            "privacy_version": settings.PRIVACY_POLICY_VERSION,
         },
     )
     state = response.json()["state"]
@@ -382,8 +382,8 @@ async def test_github_callback_creates_cookie_for_the_user_web(flow, monkeypatch
         "/api/v1/auth/github/start",
         json={
             "accepted_terms": True,
-            "agreement_version": "2026-11-20",
-            "privacy_version": "2026-11-20",
+            "agreement_version": settings.USER_AGREEMENT_VERSION,
+            "privacy_version": settings.PRIVACY_POLICY_VERSION,
         },
     )
     callback = await client.get(
@@ -625,8 +625,8 @@ async def test_browser_email_login_requires_a_slider_ticket(flow):
             "email": "reader@example.com",
             "captcha_ticket": ticket,
             "accepted_terms": True,
-            "agreement_version": "2026-11-20",
-            "privacy_version": "2026-11-20",
+            "agreement_version": settings.USER_AGREEMENT_VERSION,
+            "privacy_version": settings.PRIVACY_POLICY_VERSION,
         },
     )
     assert started.status_code == 200
@@ -643,8 +643,8 @@ async def test_miniprogram_email_login_is_rejected(flow):
             "email": "reader@example.com",
             "client": "miniprogram",
             "accepted_terms": True,
-            "agreement_version": "2026-11-20",
-            "privacy_version": "2026-11-20",
+            "agreement_version": settings.USER_AGREEMENT_VERSION,
+            "privacy_version": settings.PRIVACY_POLICY_VERSION,
         },
     )
     assert started.status_code == 422

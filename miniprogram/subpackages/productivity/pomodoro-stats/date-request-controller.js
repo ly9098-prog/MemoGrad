@@ -52,19 +52,20 @@ async function loadImpl(options, isCurrent, fetchEffectiveHistory, date) {
     const effectiveHistory = await fetchEffectiveHistory(requestDate, effectiveDate, viewingToday, reconciled, historyRes)
     if (!isCurrent(seq, false)) return
 
-    commitDateViewState(options, seq, options.getDistributionPeriod() === 'day', summary, effectiveHistory, effectiveDate)
+    commitDateViewState(options, seq, options.getDistributionPeriod() === 'day', summary, effectiveHistory, effectiveDate, responses[2])
   } catch (error) {
     options.handleDateFailure(error, { seq })
   }
 }
 
-function commitDateViewState(options, seq, showDayDistribution, summary, effectiveHistory, effectiveDate) {
+function commitDateViewState(options, seq, showDayDistribution, summary, effectiveHistory, effectiveDate, trends) {
   const viewState = options.buildDateViewState({
     summary,
     effectiveHistory,
     effectiveDate,
     todayDate: options.getTodayDate(),
     showDayDistribution,
+    trends,
   })
   options.setRawTodayDuration(viewState.selectedDurationSec)
   options.setDaySubjectsRaw(viewState.subjectBreakdown)

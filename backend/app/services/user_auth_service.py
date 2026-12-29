@@ -16,6 +16,12 @@ from app.services.user_activity_service import record_user_activity
 from app.services.user_security_event_service import record_user_security_event
 
 
+class RegistrationConsentError(ValueError):
+    def __init__(self, message: str, code: str):
+        super().__init__(message)
+        self.code = code
+
+
 async def authorize_email_change(
     *,
     user_id: int,
@@ -48,11 +54,17 @@ def validate_registration_consent(
     privacy_version: str | None,
 ) -> dict[str, str]:
     if not accepted_terms:
-        raise ValueError("请先阅读并同意用户协议和隐私政策")
+        raise RegistrationConsentError(
+            "请先阅读并同意用户协议和隐私政策", "REGISTRATION_CONSENT_REQUIRED"
+        )
     if agreement_version != settings.USER_AGREEMENT_VERSION:
-        raise ValueError("用户协议版本已更新，请重新阅读并同意")
+        raise RegistrationConsentError(
+            "用户协议版本已更新，请重新阅读并同意", "REGISTRATION_CONSENT_OUTDATED"
+        )
     if privacy_version != settings.PRIVACY_POLICY_VERSION:
-        raise ValueError("隐私政策版本已更新，请重新阅读并同意")
+        raise RegistrationConsentError(
+            "隐私政策版本已更新，请重新阅读并同意", "REGISTRATION_CONSENT_OUTDATED"
+        )
     return {
         "user_agreement": settings.USER_AGREEMENT_VERSION,
         "privacy_policy": settings.PRIVACY_POLICY_VERSION,

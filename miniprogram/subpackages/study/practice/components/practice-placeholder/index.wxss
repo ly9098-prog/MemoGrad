@@ -1,0 +1,12 @@
+:host { display: block; height: 100%; }
+.practice-placeholder { min-height: 100%; background: #f3fbf8; color: #47645e; }
+.placeholder-nav { display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 17px; color: #183e34; }
+.placeholder-back { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: transparent; }
+.placeholder-back::after { border: 0; }
+.placeholder-back-icon { width: 22px; height: 22px; }
+.placeholder-content { margin: 20px; padding: 24px; border-radius: 16px; background: #fff; }
+.placeholder-caption { margin-bottom: 24px; font-size: 14px; }
+.placeholder-line { height: 12px; margin-top: 12px; border-radius: 6px; background: #e8f1ed; }
+.placeholder-line-short { width: 58%; }
+.placeholder-options { margin-top: 28px; }
+.placeholder-option { height: 44px; margin-top: 14px; border-radius: 8px; background: #f0f6f3; }

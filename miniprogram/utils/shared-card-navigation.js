@@ -44,6 +44,7 @@ function open(page, event, url, title, isCurrent = () => true, callbacks = {}) {
     }
     routeTransition.navigateTo(request)
   }
+  if (url.startsWith('/subpackages/study/practice/')) return navigate(null)
   if (!id || !wx.createSelectorQuery) return navigate(null)
   wx.createSelectorQuery().in(page).select('#' + id).boundingClientRect(navigate).exec()
 }

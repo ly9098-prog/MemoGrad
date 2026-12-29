@@ -36,9 +36,9 @@ def requested_statistics_period(
         ranges.append((min(today_start, week_start), max(today_end, week_end)))
     if request.need_trends:
         trend_start, _ = day_range(
-            request.today - timedelta(days=request.trends_days - 1), dsm
+            request.target - timedelta(days=request.trends_days - 1), dsm
         )
-        _, trend_end = day_range(request.today, dsm)
+        _, trend_end = day_range(request.target, dsm)
         ranges.append((trend_start, trend_end))
     if request.need_daily_summary:
         ranges.append(day_range(request.target, dsm))

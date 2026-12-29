@@ -563,6 +563,24 @@ class Release:
                 != origins["ADMIN_WEB_BASE_URL"]
             ):
                 raise ValueError("frontend build origins differ from production")
+            if role == "frontend":
+                for key, label in (
+                    ("USER_AGREEMENT_VERSION", "io.memograd.user-agreement-version"),
+                    ("PRIVACY_POLICY_VERSION", "io.memograd.privacy-policy-version"),
+                ):
+                    version = labels.get(label)
+                    if not isinstance(version, str) or not re.fullmatch(
+                        r"\d{4}-\d{2}-\d{2}", version
+                    ):
+                        raise ValueError("frontend consent version label is missing")
+                    if (
+                        key in secret
+                        and base64.b64decode(secret[key], validate=True).decode()
+                        != version
+                    ):
+                        raise ValueError(
+                            "frontend consent versions differ from production"
+                        )
         if shutil.disk_usage(GENERATED).free < DISK_RESERVE:
             raise ValueError("insufficient disk reserve after image preparation")
 

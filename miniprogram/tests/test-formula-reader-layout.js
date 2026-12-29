@@ -597,7 +597,7 @@ if (process.argv[2]) {
     assert.equal(byClass(front, 'fc-formula-rich').length, 0, 'prompt does not expose answer content')
     const cover = byClass(front, 'fc-front-bg')
     assert.equal(cover.length, 1)
-    assert.equal(cover[0].attr.src, '/subpackages/formulas/assets/folio/bg-celadon.webp')
+    assert.equal(cover[0].attr.src, '/subpackages/formulas/assets/folio/bg-celadon.jpg')
     assert.equal(cover[0].attr.mode, 'aspectFill', 'the front cover crops without distortion')
     assert.equal(cover[0].attr.ariaHidden, 'true')
     assert.equal(byClass(back, 'fc-front-bg').length, 0, 'the answer never mounts a cover')
@@ -618,8 +618,8 @@ if (process.argv[2]) {
   assert.equal(byClass(tools, 'fc-anchor').length, 4)
   assert.equal(byClass(tools, 'fc-mastery')[0].attr.bindtap, 'requestMasteryToggle')
   const bamboo = renderCard({ ...fixtureData, recitationMode: true,
-    reciteFrontBgVariant: 'bamboo', reciteFrontBgSrc: '/subpackages/formulas/assets/folio/bg-bamboo.webp' })
-  assert.equal(byClass(bamboo, 'fc-front-bg')[0].attr.src, '/subpackages/formulas/assets/folio/bg-bamboo.webp')
+    reciteFrontBgVariant: 'bamboo', reciteFrontBgSrc: '/subpackages/formulas/assets/folio/bg-bamboo.jpg' })
+  assert.equal(byClass(bamboo, 'fc-front-bg')[0].attr.src, '/subpackages/formulas/assets/folio/bg-bamboo.jpg')
   const empty = { ...fixtureData, formulaBlocks: [], content: { ...structuredClone(definition.data.content) } }
   assert.equal(byClass(renderCard(empty), 'fc-content-empty').length, 1)
   const graph = { ...empty, card: { ...empty.card, card_type: 'function_graph' }, graphImageUrl: 'fixture-graph.png', displayGraphUrl: 'fixture-thumbnail.png' }
