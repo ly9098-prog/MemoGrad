@@ -106,6 +106,8 @@ async def start_wechat_login(
             agreement_version=data.agreement_version,
             privacy_version=data.privacy_version,
         )
+    except user_auth_service.RegistrationConsentError as exc:
+        raise HTTPException(status_code=422, detail={"code": exc.code}) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return await _start(

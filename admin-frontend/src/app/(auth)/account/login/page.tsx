@@ -43,6 +43,10 @@ import type {
   LearnerOtpStartResponse,
 } from "@/lib/api/types";
 import { useAuthStore } from "@/lib/auth/auth-store";
+import {
+  applyConsentFailure,
+  consentFailureMessage,
+} from "@/lib/auth/consent-errors";
 import { PRIVACY_POLICY_VERSION, USER_AGREEMENT_VERSION } from "@/lib/auth/consent-versions";
 import { safeLearnerNext } from "@/lib/auth/learner-next";
 import { useAuthBootstrap } from "@/lib/auth/use-auth-bootstrap";
@@ -105,6 +109,8 @@ type LoginMode = "password" | "email";
 type PendingAction = "password" | "register" | "github" | "wechat";
 
 function messageFor(error: unknown, mode: LoginMode = "password") {
+  const consentMessage = consentFailureMessage(error);
+  if (consentMessage) return consentMessage;
   if (error instanceof ApiError) {
     if (error.status === 401) {
       return mode === "email" ? "验证码不正确或已过期" : "账号或密码不正确";
@@ -190,6 +196,17 @@ export default function LearnerLoginPage() {
     pendingConsentRef.current = resume ?? null;
     setConsentOpen(true);
     return false;
+  }
+
+  function handleConsentFailure(error: unknown) {
+    applyConsentFailure(
+      error,
+      () => setAgreed(false),
+      () => {
+        pendingConsentRef.current = null;
+        setConsentOpen(true);
+      },
+    );
   }
 
   function begin(action: PendingAction) {
@@ -293,6 +310,7 @@ export default function LearnerLoginPage() {
       setSentEmail(registerEmail.trim());
       showToast("注册验证码已发送，5 分钟内有效。请勿转发给他人。", "info");
     } catch (submitError) {
+      handleConsentFailure(submitError);
       showToast(messageFor(submitError, "email"), "danger");
     } finally {
       finish();
@@ -381,6 +399,7 @@ export default function LearnerLoginPage() {
       });
       window.location.assign(response.authorization_url);
     } catch (submitError) {
+      handleConsentFailure(submitError);
       showToast(messageFor(submitError), "danger");
       finish();
     }
@@ -406,6 +425,7 @@ export default function LearnerLoginPage() {
       });
       window.location.assign(response.authorization_url);
     } catch (submitError) {
+      handleConsentFailure(submitError);
       showToast(messageFor(submitError), "danger");
       finish();
     }
@@ -727,7 +747,10 @@ export default function LearnerLoginPage() {
                 start={startEmailCode}
                 verify={verifyEmailCode}
                 onVerified={finishLogin}
-                formatError={(error) => messageFor(error, "email")}
+                formatError={(error) => {
+                  handleConsentFailure(error);
+                  return messageFor(error, "email");
+                }}
                 onError={(message) => showToast(message, "danger")}
                 onInfo={(message) => showToast(message, "info")}
                 onBusyChange={setEmailBusy}

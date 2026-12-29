@@ -23,6 +23,7 @@ from app.core.user_web_auth import (
 )
 from app.models.user import User
 from app.schemas.user import (
+    RETURN_TO_MAX_LENGTH,
     GithubLinkStartRequest,
     GithubStartRequest,
     GithubStartResponse,
@@ -68,7 +69,7 @@ def _safe_return_to(value: str) -> str:
         or any(ord(char) < 0x20 or ord(char) == 0x7F for char in candidate)
     ):
         return "/"
-    return candidate[:512]
+    return candidate[:RETURN_TO_MAX_LENGTH]
 
 
 def _with_verified_flag(target: str) -> str:
@@ -106,14 +107,17 @@ async def start_github_login(
             agreement_version=data.agreement_version,
             privacy_version=data.privacy_version,
         )
+    except user_auth_service.RegistrationConsentError as exc:
+        raise HTTPException(status_code=422, detail={"code": exc.code}) from exc
+    try:
         url, state = await github_oauth_service.start_github_oauth(
             mode="login",
             user_id=None,
             return_to=_safe_return_to(data.return_to),
             extra={"consent": consent},
         )
-    except (ValueError, github_oauth_service.GithubOAuthError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except github_oauth_service.GithubOAuthError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     _set_state_cookie(response, state, request)
     return GithubStartResponse(authorization_url=url, state=state)
 

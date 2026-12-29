@@ -2,6 +2,8 @@ from pydantic import Field, field_validator
 
 from app.schemas.base import BaseModel
 
+RETURN_TO_MAX_LENGTH = 2048
+
 
 class WechatLogin(BaseModel):
     code: str = Field(min_length=1, max_length=256)
@@ -188,4 +190,4 @@ class GithubStartRequest(BaseModel):
     accepted_terms: bool = False
     agreement_version: str | None = Field(default=None, max_length=32)
     privacy_version: str | None = Field(default=None, max_length=32)
-    return_to: str = Field(default="/", max_length=512)
+    return_to: str = Field(default="/", max_length=RETURN_TO_MAX_LENGTH)

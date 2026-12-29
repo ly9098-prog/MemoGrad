@@ -1,6 +1,7 @@
 export class ApiError extends Error {
   status: number;
   payload: unknown;
+  code?: string;
   traceId?: string;
   requestId?: string;
 
@@ -12,6 +13,7 @@ export class ApiError extends Error {
 
     if (payload && typeof payload === "object") {
       const meta = payload as Record<string, unknown>;
+      this.code = typeof meta.code === "string" ? meta.code : undefined;
       this.traceId = typeof meta.traceId === "string" ? meta.traceId : undefined;
       this.requestId = typeof meta.requestId === "string" ? meta.requestId : undefined;
     }
