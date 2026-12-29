@@ -7,11 +7,11 @@
 **排查步骤**:
 1. 查看后端日志: `grep pipeline_id logs/app.log`
 2. 检查 disk space: `df -h`（磁盘满会导致 artifact 写入失败）
-3. 检查系统资源: `top` / `free -h`（2C2G 服务器可能 OOM）
+3. 检查系统资源: `top` / `free -h` 及当前 K3s Pod limits（2026-12-27 迁移记录为单节点宿主机 4 vCPU / 约 3.57 GiB RAM，仍可能因容器限额或并发 OOM）
 4. 检查 AI API 可达性（Admin 后台 → AI Settings 中配置的网关地址）
 
 **解决方案**:
-- 内存不足：减少 chunk_size（环境变量 `PDF_CHUNK_SIZE=20`）
+- 内存不足：减少分块页数（设置 `IMPORT_PIPELINE_CHUNK_SIZE=20`；默认 40，`cloud_api` 下还会受 `PDF_RENDER_PAGE_WINDOW` 上限约束）
 - AI 超时：在 Admin 后台 AI Settings 中检查模型凭据（API Key / Base URL / model name，存于数据库 `admin_ai_model_configs`）
 - 进程 OOM：重启后端进程
 
@@ -28,7 +28,7 @@
 4. 查看 diagnostics 中的 OCR 失败页面列表
 
 **常见原因**:
-- PDF 为纯扫描版（需用图片模式处理）
+- PDF 为纯扫描版但身处 `cloud_api` 画像（前置 OCR 明确拒绝）、`OCR_ENABLED=false`、OCR 服务不可达，或整文件文本探测量未触发 OCR
 - 页面含有复杂水印遮挡文字
 - 源文件为照片翻拍（存在透视变形）
 - OCR 引擎对特定字体识别率低
@@ -45,7 +45,7 @@
    - `formula_uncertain`：公式截图是否正常？
    - `options_anomaly`：选项提取是否错位？
    - `answer_missing`：答案区域是否被截断？
-   - `watermark_noise`：水印是否混入题目正文？
+   - `watermark_noise_detected`：水印是否混入题目正文？
 3. 检查 text_normalizer 水印规则是否需要更新
 4. 检查 code_detector 是否误报（中文题干中出现编程关键词）
 
@@ -74,12 +74,12 @@
 1. 检查 artifact 目录: `ls .backend_cache/pipeline_artifacts/{pipeline_id}/`
 2. 检查关键标记文件：`.completed` / `.failed`
 3. 检查 source_sha256：源文件是否被修改？
-4. 检查 created_by：resume 用户是否与原创建者一致？
+4. 检查调用入口：App resume 必须由原创建用户发起；Admin 恢复入口要求 `import:write`，不以原创建者身份作为准入条件
 
 **解决方案**:
 - 源文件修改 → 重新上传新导入，勿 resume
 - artifact 被误删 → 更换 pipeline_id 重新导入
-- 权限问题 → 确认 resume 请求使用同一 admin 账号
+- 权限问题 → 用户侧确认原创建者身份；管理侧确认账号持有 `import:write`
 
 ---
 

@@ -1,6 +1,6 @@
 # Review Algorithm (SM-2)
 
-> 当前复习调度实现说明。最后更新：2026-10-23（API 清单按 `backend/app/api/v1/review.py` 实际路由修正）。
+> 当前复习调度实现说明。最后更新：2026-12-29（按当前 `review.py`、`sm2_service.py`、`review_scheduler.py` 与测试清单核对）。
 
 ## 实现入口
 
@@ -77,8 +77,11 @@ review_schedules
 ## 相关测试
 
 - `backend/tests/test_services/test_review_scheduler.py`
-- `backend/tests/test_services/test_sm2_service.py`
+- `backend/tests/test_services/test_review_scheduler_service.py`
+- `backend/tests/test_services/test_review_scheduler_projection_contract.py`
 - `backend/tests/test_api/test_review_api.py`
+- `backend/tests/test_api/test_review_master_api.py`
+- `backend/tests/test_services/test_e2e_review_flow.py`
 - `docs/backend/REVIEW_SMOKE_CHECKLIST.md`
 
 ---

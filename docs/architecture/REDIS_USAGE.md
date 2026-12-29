@@ -1,9 +1,10 @@
 # Redis 使用情况与稳定性设计
 
-> 状态：与当前代码同步（更新于 2026-09-29）
-> 适用范围：`backend/`、`deploy/`、`miniprogram/pages/pomodoro/`
+> 状态：2026-12-29 核验当前依赖、键空间与 readiness 边界；2026-09-28/29 的生产实测继续按历史日期理解
+> 适用范围：`backend/`、`deploy/` 及生产 K3s 配置
 > 事实依据：源码、K3s/旧 Compose 配置、生产只读探测。未执行过写操作/压测的内容会明确标注。
 > 2026-12-28 生产范围更新：Redis 仍在单节点 K3s 内运行，机制、键空间和稳定性约束继续适用；当前运行、只读检查与备份命令见 §8，当前运维入口见 [operations/README.md](../operations/README.md)。§2 表中的旧 Compose 服务名与 §9 的 `docker exec`/`deploy.sh` 命令仅用于旧 Compose 回退，不再代表当前生产操作。
+> 2026-12-29 源码说明：根 `/health/ready` 的 4 秒总 deadline、3 秒关键依赖检查、Alembic/staging 进程内 TTL 缓存及 250ms staging-space/queue probe 已随 `main@a064a942c` 提交并推送，但尚未部署，不代表当前生产已运行该实现。
 
 ## 1. 结论摘要
 
@@ -24,10 +25,10 @@ Redis 在本项目中不是可选缓存，而是生产环境的核心基础设�
 
 | 项目 | 现状 |
 |------|------|
-| 客户端库 | `redis[hiredis]==5.0.1`（`backend/requirements.txt`） |
+| 客户端库 | `redis[hiredis]==8.2.0`（`backend/requirements.txt`） |
 | 配置项 | 单一 `REDIS_URL`（`backend/app/core/config.py`） |
 | 默认（本地） | 空，未配置即禁用 Redis |
-| 生产默认 | `redis://redis:6379/0`（K3s Service 与旧 Compose 服务名一致） |
+| 生产配置 | 当前 K3s 通过 Secret 注入带 ACL 的用户连接；旧 Compose 回退默认使用 `redis://redis:6379/0` |
 | 生产校验 | 受限环境强制 `REDIS_URL` 且 PING 成功（`production_config_validator.py`） |
 | 服务镜像 | `redis:7-alpine`（生产实测 7.4.10） |
 
@@ -48,7 +49,7 @@ Redis 在本项目中不是可选缓存，而是生产环境的核心基础设�
 | `taskq:v2:ready:{type}` | List | 待执行队列 |
 | `taskq:v2:processing:{type}` | ZSet | 执行中，score=租约到期 |
 | `taskq:v2:retry:{type}` | ZSet | 重试，score=重试时间 |
-| `taskq:v2:dead:{type}` | List | 死信（LRIM） |
+| `taskq:v2:dead:{type}` | List | 死信（LTRIM 最多保留 1000 条） |
 | `taskq:v2:corrupt:{type}` | ZSet | 损坏任务 |
 | `taskq:v2:task:{id}` | Hash | 负载/元数据 |
 | `taskq:v2:heartbeat:{id}` | String | owner token，TTL=租约 |
@@ -88,7 +89,7 @@ Redis 在本项目中不是可选缓存，而是生产环境的核心基础设�
 | Admin JWT 黑名单 | `admin:jwt:blacklist:{jti}` | 503 fail-closed |
 | Admin 用户级失效 | `admin:user:nbf:{user_id}` | 503 fail-closed |
 | Admin refresh token 单次消费 | `admin:refresh:used:{jti}` | 503 fail-closed |
-| Admin 登录失败/锁定 | `admin:login:fail:{sha256(ip|username)}`、`admin:login:account_fail:{username}`、`admin:login:account_lock:{username}` | 503 fail-closed |
+| Admin 登录限流与失败监测 | `admin:login:fail:{sha256(ip\|username)}`、`admin:login:account_fail:{hmac(username)}`、`admin:login:alert:{hmac(username)}` | 限流/计数读取失败为 503；告警去重失败只记录警告，不锁号 |
 
 使用 `*_strict` 变体，确保多 web 实例共享且不会因 Redis 故障放宽吊销语义。
 
@@ -99,12 +100,14 @@ Admin 已实现的完整键空间（与代码同步）：
 | JWT 黑名单 | `admin:jwt:blacklist:{jti}` | 剩余 token 有效期 | 503 |
 | 用户级 nbf | `admin:user:nbf:{user_id}` | 30d，覆盖式 | 503 |
 | Refresh token 单次消费 | `admin:refresh:used:{jti}` | 剩余 refresh 有效期（最长 7d，消费标记不得早于 token 过期），值为 owner token | 503 |
-| 登录失败（IP + 用户名哈希） | `admin:login:fail:{sha256}` | 15min，计数 | 503 |
-| 账号级失败计数 | `admin:login:account_fail:{username}` | 15min，计数 | 503 |
-| 账号临时锁 | `admin:login:account_lock:{username}` | 15min，值为 1 | 503 |
+| 登录失败（IP + 用户名哈希） | `admin:login:fail:{sha256(ip\|username)}` | 15min，计数；达到阈值后仅对该 IP + 用户名返回 429 | 503 |
+| 账号级失败监测 | `admin:login:account_fail:{hmac(username)}` | 15min，计数；用于跨来源攻击告警，不锁定账号 | 503 |
+| 跨来源告警去重 | `admin:login:alert:{hmac(username)}` | 15min 锁；达到阈值后记录一次告警/审计 | 记录警告，不阻止登录流程 |
+| 登录限流审计去重 | `admin:login:blocked-audit:{rate_key}` | 15min 锁，避免同一限流键重复写审计 | 记录警告，不阻止 429 响应 |
 | Admin readiness 探针 | `admin:health:ping` | 10s，写后读校验 | 返回 `redis=degraded` |
-| Dashboard overview | `admin:dashboard:overview` | 300s ± 10% 抖动 | 直接查 DB，不缓存 |
-| Dashboard 防穿透锁 | `admin:dashboard:overview:lock` | 10s，严格获取；释放为 Lua compare-and-delete | 退化为本地锁/直接查 DB |
+| Dashboard overview | `admin:dashboard:overview:{YYYY-MM-DD}` | 按 Asia/Shanghai 当日分键，300s ± 10% 抖动 | 直接查 DB，不缓存 |
+| Dashboard 防穿透锁 | `admin:dashboard:overview:{YYYY-MM-DD}:lock` | 10s，`cache.acquire_lock()` 使用 Redis SET NX；释放为 Lua compare-and-delete | 退化为本地锁/直接查 DB |
+| Dashboard 题目分布 | `admin:dashboard:question-stats:v1` | 120s；`refresh=true` 跳过读取并重算 | 读取失败时直接查 DB |
 | AI enrich 任务状态 | `admin:ai:task:{task_id}` | 86400s，任务 JSON | 可能读不到；不替代 DB 权威记录 |
 | AI enrich 批次最新任务指针 | `admin:ai:batch:{batch_id}:task` | 86400s，task_id | 可能读不到；不替代 DB 权威记录 |
 | 调度任务心跳 | `admin:system-task:scheduler-heartbeat` | 75s，Hash；每 20s 更新 | 仅影响调度器状态观测 |
@@ -116,14 +119,15 @@ Admin 已实现的完整键空间（与代码同步）：
 | 幂等请求 | `admin:idempotency:{user_id}:{key}` | 执行中预约 3600s，完成响应 600s；路径/方法/请求体指纹绑定，同键并发返回 409 | 关键批量写返回 503（fail-closed） |
 | 限流豁免 | `admin:bypass:{sha256(token)}` | 30d（可自定义），经 `X-Admin-Bypass-Token` 提交；仅 `/dashboard/overview`、`/dashboard/daily`、`/redis/online` 可豁免限流，不豁免 JWT/RBAC | 视为无豁免（fail-closed）；增删需 system:write + critical 审计 |
 | OCR 任务进度快照 | `admin:ocr:task:{task_id}` | 3600s，轮询用 JSON；DB 仍为权威 | 快照读不到，接口回退 DB 记录 |
-| Dashboard daily 统计 | `admin:stats:daily:{from}:{to}` | 300s ± 10% 抖动（跨度 ≤31 天才缓存） | 直接查 DB |
+| Dashboard daily 统计 | `admin:stats:daily:v2:{from}:{to}` | 300s ± 10% 抖动（跨度 ≤31 天或恰为 364 天时缓存） | 直接查 DB |
 
 原规划中 `admin:perm:user:{userId}` 实现为按角色聚合的 `admin:perm:role:{roleId}`（同一角色权限集相同，命中率和失效成本更优；用户到角色的映射本就每次实时读取）。幂等当前仅接入 batch-delete 与 imports 批量 approve/reject；其余批量写端点可按需复用 `require_idempotency` 依赖。
 
 ### 3.5 AI 限流与 Token 预算
 
 - `core/ai_runtime_guard.py`：每用户固定窗口限流，受限环境 Redis 不可用即 fail-closed；AI 并发信号量仍为进程内。
-- `features/token_budget.py`：`memograd:{env}:ai:tokens:day:{date}`（TTL 3d）、`...:month:{month}`（TTL 40d）；受限环境 Redis 不可用时暂停 AI 调用。
+- `services/ai_token_budget.py`：普通用户 AI 调用按用户维度原子预留/结算 `memograd:{env}:ai:budget:day:{date}:user:{user_id}`（TTL 3d）与 `...:month:{month}:user:{user_id}`（TTL 40d）；Redis 不可用时返回准入失败而不是静默放行。
+- `features/token_budget.py`：独立承载 OCR/导入全局 token 预算，键为 `memograd:{env}:ai:tokens:day:{date}`（TTL 3d）与 `...:month:{month}`（TTL 40d）；受限环境 Redis 不可用时暂停 AI 调用。
 
 ### 3.6 OCR 并发与资源预留
 
@@ -165,15 +169,15 @@ Admin 已实现的完整键空间（与代码同步）：
 | SSE / 导出推送 | 降级 DB 轮询 |
 | Staging 引用计数 | 生产抛错，不删文件 |
 | 严格分布式锁 | 获取失败，任务跳过 |
-| `/health/ready` | 生产 503（2026-09-28 修复） |
+| `/health/ready` | Redis 是关键依赖，生产探测失败返回 503；队列/暂存空间等非关键探测只标记 `degraded` 并返回 200。`main@a064a942c` 的 4s/3s 有界 readiness 已提交但尚未部署 |
 
-## 5. 本次稳定性修复（2026-09-28）
+## 5. 2026-09-28 稳定性修复记录
 
-1. **readiness 真实探测**：`/health/ready` 的 `_check_redis()` 改用新增的 `cache.ping()`，不再被进程内缓存兜底；修复前 Redis 宕机仍可能返回 `redis: ok`。
+1. **readiness 真实探测**：2026-09-28 将 `/health/ready` 改为调用 `check_redis()` 真实探测而不是由组件自身缓存兜底；2026-12-29 `main@a064a942c` 进一步收敛为 4 秒总 deadline、3 秒关键检查、Alembic/staging 进程内 TTL 缓存和 250ms 非关键 space/queue probe，且远端 OCR 不参与流量准入。新 readiness 已提交并推送，但尚未部署。
 2. **持久化与内存策略**：生产 Redis 显式 `--appendonly yes --appendfsync everysec`，`--maxmemory 192mb --maxmemory-policy noeviction`，容器 `mem_limit` 由 128m 提升到 256m，给 AOF 重写/碎片留出余量。
 3. **备份与还原入口（当时旧 Compose）**：新增 `deploy/scripts/redis_backup.sh`（BGSAVE + 原生 RDB 归档 + 文件头校验 + 保留期清理）和 `deploy/scripts/redis_restore.sh`（AOF-safe 恢复）；当时的 `deploy.sh backup` 同时备份 PostgreSQL 与 Redis，另有 `backup-redis`、`redis-restore` 子命令。这些入口现在仅作旧 Compose 回退。
 4. **OCR 信号量语义对齐**：PaddleOCR-VL 在 production/cloud_api 下 Redis 失败改为抛错拒绝，只有本地开发降级。
-5. **番茄钟科目树缓存**：新增 `practice:subject_tree:*` 24h 共享缓存；Admin 科目创建/修改/删除后立即失效。小程序侧新增 `pomodoro_subject_cache_v1` 本地 24h 缓存，减少进入页面时的网络请求。
+5. **科目树缓存**：服务端保留 `practice:subject_tree:*` 24h 共享缓存，Admin 科目创建/修改/删除后立即失效。2026-09-28 当时新增的小程序侧 `pomodoro_subject_cache_v1` 本地缓存文件已在后续清理中移除，当前不再维护独立本地副本。
 6. **admin:refresh:used 堆积修复**：管理端前端将 access token 持久化到 sessionStorage，页面刷新复用未过期 token、减少 rotate；消费标记仍须保留至 refresh token 过期（最长 7 天），否则旧 token 可在标记过期后重放（修复前生产 329 条、约 35 万~53 万秒 TTL）。
 7. **REDIS_PLAN 规划键落地**：`admin:role:version:*`/`admin:perm:role:*`（角色权限缓存 + bump 失效）、`admin:online:*`（鉴权请求续期 + `/api/admin/v1/redis/online` 快照）、`admin:stats:daily:*`（daily 统计缓存）、`admin:ratelimit:*`（依赖注入式限流）、`admin:idempotency:*`（batch-delete、imports 批量 approve/reject，Redis 不可用 503）、`admin:bypass:*`（sha256 存储豁免 token，critical 审计）、`admin:ocr:task:*`（OCR job 轮询快照，DB 仍权威）。回归测试见 `backend/tests/test_api/test_admin_redis_plan.py`。
 
@@ -283,7 +287,7 @@ bash deploy/scripts/deploy.sh update      # 如仅 Redis 配置变更，可单�
 | 严格分布式锁 | `backend/app/core/distributed_lock.py` |
 | 资源预留 | `backend/app/core/resource_guard.py` |
 | AI 限流 | `backend/app/core/ai_runtime_guard.py` |
-| Token 预算 | `backend/app/features/token_budget.py` |
+| Token 预算 | `backend/app/services/ai_token_budget.py`（用户级）、`backend/app/features/token_budget.py`（OCR/导入全局） |
 | 任务队列 | `backend/app/services/task_queue_service.py` |
 | 任务队列 key 协议 | `backend/app/services/task_queue_keys.py` |
 | 任务队列 Lua 协议 | `backend/app/services/task_queue_lua_v1.py`、`task_queue_lua_v1_recovery.py`、`task_queue_lua_v2_claim.py`、`task_queue_lua_v2_transitions.py` |
@@ -292,7 +296,7 @@ bash deploy/scripts/deploy.sh update      # 如仅 Redis 配置变更，可单�
 | 安全态 | `backend/app/core/security.py`、`backend/app/core/admin_security.py` |
 | OCR 并发 | `backend/app/services/ocr_distributed_concurrency.py`、`backend/app/features/ocr_vl/paddleocr_vl_client.py` |
 | Staging 引用计数 | `backend/app/services/staging_storage.py` |
-| 科目树缓存 | `backend/app/services/subject_tree_cache.py`、`miniprogram/pages/pomodoro/utils/subject-cache.js` |
+| 科目树缓存 | `backend/app/services/subject_tree_cache.py`（旧 `miniprogram/pages/pomodoro/utils/subject-cache.js` 已移除） |
 | 当前 K3s 运维 | `deploy/k3s/ops.sh`、`deploy/k3s/backup.sh`、`deploy/k3s/snapshot_host.py`、`deploy/k3s/seal_backup.py`、[迁移运行手册](../operations/k3s-single-node-migration.md) |
 | 异机加密备份同步 | `deploy/k3s/sync_backups.py`、`deploy/k3s/memograd-backup-offsite.service`、`deploy/k3s/memograd-backup-offsite.timer`（目标待配置） |
 | 旧 Compose 回退 | `deploy/docker-compose.prod.yml` |

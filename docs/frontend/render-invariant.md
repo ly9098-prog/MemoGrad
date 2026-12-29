@@ -98,6 +98,7 @@ buildRenderModel(question, options)
 | `subpackages/study/practice` | 复用 quiz-runner | 同上 |
 | `subpackages/study/review-today` | 复用 quiz-runner | 同上 |
 | `subpackages/study/wrong-detail` | 复用 quiz-runner | 同上 |
+| `subpackages/exam/exam-runner` | 复用 exam 分包本地 `components/quiz-runner`（与 study 副本同步维护） | 同上 |
 | `subpackages/study/wrong-book` | 列表预览 | `toPlainInlineMathText` 摘要（非渲染模式） |
 
 ## 第三方渲染组件准入规则

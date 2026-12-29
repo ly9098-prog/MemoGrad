@@ -11,11 +11,11 @@ canonical: true
 # 当前实现快照（2026-12-29）
 
 > 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。
-> 核验对象：当前生产源码基线 `main@b6c2e3aaf`；release tag `v5.6.2` 指向 `b6c2e3aaf36c689143f159e3777beb8f5d3e7734`。此前的 CodeQL / Secret Scanning 整改已由 `c02319dec` 提交并随 `v5.6.1` 部署；`v5.6.2` 更新了 GitHub Actions 发布链路、K3s 工具测试与文档，不改变业务运行代码或 Schema。
-> 核验方式：静态扫描 `backend/`、`admin-frontend/`、`miniprogram/`、`deploy/`；读取依赖锁文件、ORM 模型、路由、配置与工作流；离线执行 `alembic heads`；通过 GitHub API 与公网探针核对版本门禁和生产发布结果。
-> **本轮边界**：本轮执行了 GitHub Actions 生产发布与公网验收；未直接查询生产数据库，未执行真实账号登录态全流程或小程序真机验收。因此“已实现”指源码可见；“已验证”只指版本化 CI、发布运行或本轮公网检查确认的事实。
-> 远端版本边界：`b6c2e3aaf` 的 CI `52355424644`、Reliability Gate `52355424648`、CodeQL `52355423614` 均成功；Deploy `52355473130` 已发布 `v5.6.2`。`v5.6.1` 与 Deploy `52205116984` 作为上一版回退基线保留；工作流成功不等于所有安全告警已由 GitHub 重扫关闭。
-> 生产工具补充核验：2026-12-29 已经独立安装 `b6c2e3aaf` 的新版 `release.py` 与 `deploy_gateway.py`，完成源码摘要、只读预检、网关状态及真实 systemd notify 冒烟检查。八个 Deployment 的 UID/generation/spec、定时器和业务发布标记保持不变；详见[发布工具升级记录](DEPLOY_CHANGELOG.md#2026-12-29--生产-k3s-发布工具独立升级b6c2e3aaf)。新工具的完整生产发布与 registry 拉取仍待后续验收。
+> **版本边界**：生产运行 revision 为 `b6c2e3aaf36c689143f159e3777beb8f5d3e7734`（annotated tag `v5.6.2`，Deploy `52355473130`）；核对时本地与 `origin/main` 均为 `a064a942c29fb7ead2126a9c6c573309dc9f90f0`，已包含健康检查、role health、OCR readiness 与 K3s 发布协议 1 改动，但这些提交尚未部署，不等于生产版本。
+> **核验方式（2026-12-29）**：静态扫描当前工作树的 `backend/`、`admin-frontend/`、`miniprogram/`、`deploy/` 与 `.github/workflows/`；直接导入路由并生成 OpenAPI，使用 AST/文件遍历统计测试与模型，离线执行 `alembic heads`。生产版本、CI 和公网结果沿用已有发布记录，本轮未重新查询生产数据库或公网服务。
+> **本轮边界**：当前实现仅完成静态核验与计数，未执行完整测试套件、真实账号登录态全流程、小程序真机或生产发布验收。“已实现”表示当前工作树源码存在；“已验证”只指已有 CI、发布运行或历史验收记录确认的事实。
+> **发布记录**：`b6c2e3aaf` 的 CI `52355424644`、Reliability Gate `52355424648`、CodeQL `52355423614` 均成功；Deploy `52355473130` 已发布 `v5.6.2`，此后未再部署当前分支后续提交。`v5.6.1` 与 Deploy `52205116984` 作为上一版回退基线保留；工作流成功不等于所有安全告警已由 GitHub 重扫关闭。
+> **服务器发布工具**：2026-12-29 已独立安装对应 `v5.6.2` 的 `release.py` 与 `deploy_gateway.py`，完成源码摘要、只读预检、网关状态及真实 systemd notify 冒烟检查；八个 Deployment 的 UID/generation/spec、定时器和业务发布标记保持不变。服务器上的 `release.py` 仍是 `b6c2e3aa` 基线，不包含 `a064a942c` 新增的 `ROLE_HEALTH_PROTOCOL=1` 预检；详见[发布工具升级记录](DEPLOY_CHANGELOG.md#2026-12-29--生产-k3s-发布工具独立升级b6c2e3aaf)。
 
 ## 1. 产品与服务面
 
@@ -55,15 +55,16 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 - Public API 前缀：`/api/v1`。
 - Admin API 前缀：`/api/admin/v1`。
 - 内部 OCR worker：`/api/internal/ocr-worker`。
-- 已挂载路由对象计数：Public 212（另有 2 条仅在非受限环境挂载的 RAG 条件路由，因此本地为 214）、Admin 269、内部 OCR worker 9、应用健康检查 4；不含 RAG 合计 494，含 RAG 合计 496。
-- 这些是当前路由对象计数，不等于运行时 OpenAPI operation 数量，也不代表每个部署都启用了对应能力。
+- **路由对象**（2026-12-29 静态导入 `router.routes`，含 WebSocket）：本地 `APP_ENV=test` 下 Public 214（213 HTTP + 1 导出 WebSocket，含 2 条仅本地档案挂载的 RAG 路由）、Admin 270、内部 OCR worker 9、应用健康检查 4，合计 497；`APP_ENV=production` + `DEPLOYMENT_PROFILE=cloud_api` 扣除 2 条 RAG 后 Public 为 212（211 HTTP + 1 WebSocket），合计 495。
+- **OpenAPI operation**（按 `path + HTTP method` 计数，不含 WebSocket 与静态挂载）：本地 `app.openapi()` 为 441 paths / 496 operations，其中 `/api/v1` 203/213、`/api/admin/v1` 225/270、内部 OCR worker 9/9、应用健康检查 4/4；`cloud_api` 为 439 paths / 494 operations（`/api/v1` 201/211）。
+- `app.routes` 本地共 505 项、`cloud_api` 共 499 项；上述合计外另有 4 个静态目录 `Mount`，本地还包含 `/openapi.json`、`/docs`、`/docs/oauth2-redirect`、`/redoc` 4 个开发路由。同一 path 可挂多个 HTTP method，所以 OpenAPI operation 数与 path 数不同；路由对象数也不能与 operation 数混用。
 
 证据：`backend/app/api/v1/router.py`、`backend/app/api/admin/router.py`、`backend/app/api/internal/ocr_worker.py`、`backend/app/main.py`。
 
 ### 数据库
 
-- ORM：54 个模型模块（排除 `__init__.py`），51 个含表，94 个不同 `__tablename__`。
-- Alembic：157 个迁移文件；离线 `alembic heads` 为 `v38_notification_channels (head)`。
+- ORM（2026-12-29 AST 静态计数）：54 个模型模块（排除 `__init__.py`），51 个含表，94 个不同 `__tablename__`。
+- Alembic：157 个迁移文件；离线 `alembic heads` 唯一 head 为 `v38_notification_channels (head)`。
 - 历史核验口径：2026-11-20 生产审查记录为 81 张物理表；2026-12-27 单节点 K3s 切换停写基线为 96 张 public 表、48,212 行，迁移版本已是 `v38_notification_channels`。这两个数字均为日期快照，本轮未直接连接生产库。
 - 主要数据域：身份/Admin/RBAC、题库/版本/知识点、导入/pipeline/batch、错题/复习/练习/行为、AI 日志/模型配置、番茄钟/水印/绑定/考试、通知与邮件投递、推荐/学习计划/导出/向量。
 
@@ -76,7 +77,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 - `users.openid` 是迁移兼容字段，不再是唯一身份来源。
 - Web 会话使用 access token + HttpOnly refresh cookie；用户与 Admin 使用隔离的 JWT/身份域。
 - Admin 使用独立用户名/密码，可选已验证邮箱 OTP、JWT、Cookie、RBAC 与审计。
-- 管理员与小程序学习账号的关联、普通用户小程序确认、Web 微信 OAuth/UnionID 均有代码路径，但受开关/部署状态控制。
+- Web 微信 OAuth/UnionID、普通用户 Web↔小程序显式账号统一、管理员 Web↔小程序学习账号关联均有独立代码路径与开关：`WECHAT_WEB_ENABLED`、`USER_MINI_BINDING_ENABLED`/`USER_MINI_BINDING_CLIENT_READY`、`ADMIN_MINI_BINDING_ENABLED`/`ADMIN_MINI_BINDING_CLIENT_READY`，源码默认均为 `false`，生产状态须查环境。账号统一仅在双方明确同意、冲突检查通过后迁移白名单数据；管理员关联不迁移学习数据、不签发 Admin JWT，但有效映射会经 `require_app_permission` 动态授予受限 App 路由权限，删除映射保留学习会话并立即使权限失效；所有流程都不得自动合并账号。
 - **当前管理端实现**：`admin-frontend/src/lib/api/client.ts` 将 access token 持久化到 `sessionStorage`（键 `admin_access_token`）。旧 UI 规则写成“只存内存”与实现不一致；本轮已修正文档并保留安全风险说明，未改代码。
 
 证据：`backend/app/models/user.py`、`user_auth.py`、`user_password.py`、`backend/app/api/v1/auth_password.py`、`auth_email.py`、`auth_oauth.py`、`admin-frontend/src/lib/api/client.ts`。
@@ -108,7 +109,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 - 导入链路：`question_imports` + `import_pipelines`/chunks + batch jobs + 人工审核；不存在纯 AI 自动入库。
 - OCR 纠错固定为 `PaddleOCR-VL → OpenAI-compatible LLM（Qwen/GLM 等由数据库配置选择）→ rule fallback`；每个候选经过安全/质量门禁。
 - AI 凭据不通过环境变量提供；`admin_ai_model_configs` 存加密 key，启用/软删除由 Admin API 管理；生产要求 `AI_CONFIG_ENCRYPT_KEY`。
-- 导入入口覆盖文本、Excel、PDF、批量图片、OCR；异步任务由 worker/scheduler/OCR daemon 承担。
+- 导入入口覆盖文本、Excel、PDF、批量图片、OCR；异步任务由 worker/scheduler/OCR daemon 承担。生产 `cloud_api` 的 PDF 只处理文本层，扫描 PDF 前置 OCR 由 `load_scanned_pdf()` 明确拒绝：非空 blocks 可继续，空 blocks 失败，且不会自动转交图片/批量图片的 `OCRGateway` 路径补扫。
 - 受部署配置控制的 AI/OCR/向量能力不可用时，核心刷题不依赖它们。
 
 证据：`backend/app/features/ocr_fix/router.py`、`pipeline_orchestrator.py`、`backend/app/services/model_config_resolver.py`、`production_config_validator.py`、`backend/app/models/admin_ai_config.py`。
@@ -117,37 +118,59 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 
 ### Admin
 
-- 50 个 `page.tsx`；其中 42 个位于 `(admin)` 分组，覆盖身份/权限、题库/导入、公式/知识治理、推荐/学习分析、系统任务与通知管理。
+- `admin-frontend/src/app` 共 50 个 `page.tsx`；其中 42 个位于 `(admin)` 分组，覆盖身份/权限、题库/导入、公式/知识治理、推荐/学习分析、系统任务与通知管理。
 - API client：统一 JSON/blob、60 秒超时、trace/request ID、`credentials: include`、401 refresh 重试；Admin/用户两个 base。
-- RBAC：前端定义 44 个 `PermissionKey`，`*` 通配；`adminRoutes` 与 `adminNavigation` 均为 24 项；通知权限为 `notification:read` / `notification:send`。客户端路由守卫在 `admin-shell.tsx`，根目录未发现 `middleware.ts`。
-- 249 个 Vitest 测试文件（静态计数），配置只包含 `src/**/*.test.ts`。
+- RBAC：前端定义 44 个 `PermissionKey`，`*` 通配；`adminRoutes` 为 24 项；`adminNavigation` 顶层为 6 项（1 个直接路由 + 5 个分组），展开后共 24 个路由项；通知权限为 `notification:read` / `notification:send`。客户端路由守卫在 `admin-shell.tsx`，应用根未发现 `middleware.ts`。
+- 253 个 Vitest 测试文件（2026-12-29 静态遍历 `src/**/*.test.ts`），Vitest 配置仅包含 `src/**/*.test.ts`；本轮未执行 `npm run check`。
 - 设计 token 源：`src/app/globals.css`；基础组件 `src/components/ui/`；布局 `src/components/layout/`。
 
 ### 小程序 / 用户 Web
 
 - 小程序：2 主包页面（`pages/home`、`pages/login`）+ 12 分包、26 分包页面，共 28 个注册页面；主包/分包边界是发布约束。
 - 分包：study 5、exam 4、account 3、agreement 3、formulas 2、knowledge 2、export 2；dashboard/pomodoro/animation/productivity/plan 各 1。`account` 分包提供通知列表与详情。
-- 测试：386 个顶层 `tests/test-*.js` 脚本，另含 helpers/support 的 JS 文件合计 402 个、7 个渲染 fixture；没有统一 `npm test`。
+- 测试（2026-12-29 静态计数）：395 个顶层 `tests/test-*.js` 脚本；`miniprogram/tests/` 下所有 `.js` 合计 412 个；`render_regression/` 有 7 个 JSON 渲染 fixture（另有 `run.js`）；没有统一 `npm test`。
 - 配置：`LOCAL_DEBUG=false`；体验/正式 API 都指向 `https://api.xzshub.top/api/v1`；`enableMathImage=false`；错题导出和导出 WebSocket 默认开启；用户 Web 与 Admin 共用 `admin-frontend/`，用户 Web 的根路径已改为 `/welcome`。
 - 设计 token 源：`miniprogram/styles/tokens.wxss`、`styles/components.wxss`、`app.wxss`；`app.json` 当前窗口背景 `#F4F4EE`。
 
 证据：`miniprogram/app.json`、`miniprogram/config.js`、`miniprogram/styles/`、`admin-frontend/src/app/`、`admin-frontend/src/lib/`。
 
-## 9. 部署与运行默认值
+## 9. 部署、健康检查与运行默认值
 
-- 生产入口：单节点 K3s v1.37.4+k3s1（单 server；内置 SQLite 仅作集群 datastore，应用数据为 PostgreSQL 15/pgvector 与 Redis 7）；GitHub Actions 经受限网关发布固定 digest 镜像，由服务器侧 `release.py` 导入并更新，见[迁移运行手册](../operations/k3s-single-node-migration.md)和 [GitHub Actions 发布](../operations/k3s-github-actions.md)。旧 `deploy/scripts/deploy.sh` 受 `deploy/k3s/.generated/ACTIVE` 标记拦截，仅保留作回退资料。
-- 当前生产目标：tag `v5.6.2`、revision `b6c2e3aaf`；Deploy run `52355473130` 已完成，后验健康检查与核心路由检查通过，详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。
+### 生产与发布基线
+
+- 生产入口：单节点 K3s v1.37.4+k3s1（单 server；内置 SQLite 仅作集群 datastore，应用数据为 PostgreSQL 15/pgvector 与 Redis 7）；8 个 Deployment 为 `postgres`、`redis`、`app`、`worker`、`scheduler`、`admin`、`web`、`nginx`。GitHub Actions 经受限网关发布固定 digest 镜像，由服务器侧 `release.py` 导入并更新，见[迁移运行手册](../operations/k3s-single-node-migration.md)和 [GitHub Actions 发布](../operations/k3s-github-actions.md)。旧 `deploy/scripts/deploy.sh` 受 `deploy/k3s/.generated/ACTIVE` 标记拦截，仅保留作回退资料。
+- 生产运行版本：tag `v5.6.2`、revision `b6c2e3aaf36c689143f159e3777beb8f5d3e7734`；Deploy run `52355473130` 已完成，后验健康检查与核心路由检查通过，详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。当前本地与 `origin/main` 的 `a064a942c` 不在该生产版本中。
 - GitHub workflow 共 4 个：`ci.yml`（主质量门禁）、`reliability.yml`、`deploy.yml`（tag + 固定 commit 发布）与 `publish-images.yml`（镜像构建/发布）。部署不自动执行 Schema 迁移。
 - 生产配置必须满足 `APP_ENV=production` 且 `DEPLOYMENT_PROFILE=cloud_api`。
-- 后端角色：`app`（HTTP）、`worker`（pipeline/reaper/AI prewarm）、`scheduler`（清理/导出/outbox/通知派发/邮件投递/推荐指标/健康监控）；可选 `ocr_worker.daemon` 独立轮询远程 OCR 并在子进程运行 PaddleOCR。
+- 后端角色：`app`（HTTP）、`worker`（pipeline/reaper/AI prewarm）、`scheduler`（清理/导出/outbox/通知派发/邮件投递/推荐指标/健康监控）；可选 `ocr_worker.daemon` 独立轮询远程 OCR 并在子进程运行 PaddleOCR。K3s 渲染器将 `worker` 的 `OCR_EXECUTION_BACKEND` 设为 `disabled`。
 - 本地默认 `APP_ENV` 是 `production`，`DATABASE_URL` 默认 SQLite；这只适用于本地兼容，不代表生产配置。
-- 常用能力默认：`OCR_ENABLED=False`、`VECTOR_ENABLED=False`、`VECTOR_MODE=off`、`WECHAT_WEB_ENABLED=False`、`AUTH_EMAIL_ENABLED=False`、`NOTIFICATION_EMAIL_ENABLED=False`、`USER_MINI_BINDING_ENABLED=False`、`ADMIN_MINI_BINDING_ENABLED=False`。
-- 导出/自适应：`EXPORT_DOCX_ENABLED=True`、`EXPORT_WEBSOCKET_ENABLED=True`；自适应学习相关标志默认开启。
+- 常用能力默认：`OCR_ENABLED=False`、`VECTOR_ENABLED=False`、`VECTOR_MODE=off`、`WECHAT_WEB_ENABLED=False`、`AUTH_EMAIL_ENABLED=False`、`NOTIFICATION_EMAIL_ENABLED=False`、`USER_MINI_BINDING_ENABLED=False`、`USER_MINI_BINDING_CLIENT_READY=False`、`ADMIN_MINI_BINDING_ENABLED=False`、`ADMIN_MINI_BINDING_CLIENT_READY=False`。
+- 导出/自适应：`EXPORT_DOCX_ENABLED=True`、`EXPORT_WEBSOCKET_ENABLED=True`；`ADAPTIVE_LEARNING_ENABLED`、`ADAPTIVE_INTERVAL_ENABLED`、`ADAPTIVE_DIFFICULTY_ENABLED`、`ADAPTIVE_PATH_ENABLED`、`ADAPTIVE_WEIGHT_ENABLED` 默认开启，`ADAPTIVE_DRY_RUN=False`。
 - 质量/安全：`UNIFIED_SAFETY_MODE=shadow`、`DOMAIN_QUALITY_GATE_MODE=off`、`QUALITY_GATE_ENFORCE_ENABLED=False`、`STRUCTURE_FREEZE_MODE=legacy`；生产是否覆盖需查环境，不能从代码默认值推断。
 
-证据：`backend/app/core/config.py`、`deployment_profile.py`、`production_config_validator.py`、`.github/workflows/deploy.yml`、`deploy/k3s/render.py`、`deploy/k3s/release.py`。
+### 健康检查与发布协议 1（已提交、未部署）
+
+- **状态边界**：以下改动已随 `main@a064a942c29fb7ead2126a9c6c573309dc9f90f0` 提交并推送至 `origin/main`，但尚未部署；生产仍运行 `v5.6.2`，普通 Deploy 只替换镜像，不会自动把新探针或新环境变量写入在线 Deployment。完整语义与升级顺序见[健康检查边界](../operations/k3s-github-actions.md#健康检查边界)。
+- **API readiness**：`/health/live` 只检查 HTTP 进程响应；`/health/ready` 总预算 4 秒，其中 DB、Redis、Alembic、staging 可写性、角色依赖与 OCR 静态配置共用 3 秒核心预算，超时取消并返回 503。核心通过后并行执行 staging 容量与队列诊断，每项 250 毫秒并发刷新预算；异常或超时返回 200、`degraded=true`。
+- **缓存与日志**：Alembic 版本、staging、容量与队列按进程缓存，正常 60 秒、失败/降级 5 秒并合并并发刷新；不可变 Alembic head 单独缓存，迁移目录解析与文件系统检查移出事件循环。队列不可用或容量失败标记降级；`app.readiness` 仅在状态变化时记录 `health.readiness.changed`，健康访问日志保留失败、首条恢复和至少 1 秒的慢请求，DEBUG 下完整输出。
+- **OCR readiness**：`/health/ready` 只校验 OCR 静态配置与云端隔离，不请求远端 PaddleOCR；无效云端 OCR 配置仍为 503。显式 PaddleX 连通性诊断统一请求同源 `/openapi.json` 且仅 2xx 成功；该路由不等于真实识别验收，也不作为核心刷题 API 的准入依赖。
+- **worker/scheduler 心跳**：角色健康协议版本为 `ROLE_HEALTH_PROTOCOL=1`。进程初始化后每 10 秒向 `ROLE_HEALTH_FILE` 原子写入协议、角色、PID/进程启动标识、单调更新时间及受管任务健康状态；校验脚本要求角色与 PID 匹配、受管常驻任务非空且未结束、标记不超过 45 秒。临时 I/O 失败持续重试并只记录首条警告与首次恢复，退出时清理标记。K3s 渲染器为 `worker`/`scheduler` 增加 `/tmp/memograd-{worker,scheduler}-health.json` 和 `python -m app.core.role_health --check <role>` exec 探针：startup 每 10 秒、最多失败 30 次；liveness/readiness 每 15 秒、最多失败 3 次；单次超时 5 秒。
+- **发布预检协议**：仓库 `deploy/k3s/release.py` 的只读预检 Pod 会先导入候选镜像的 `ROLE_HEALTH_PROTOCOL`，要求值为 1 且 `check_role_health` / `monitor_role_health` 可调用，再验证 Alembic head 与挂载权限；缺失模块、入口或协议不符会在暂停维护定时器和停止业务写入前阻断，`v5.6.2` 等旧镜像会被拒绝。服务器当前安装的 `release.py` 仍是 `b6c2e3aa` 基线，不包含这项新检查；上线该保护需另行授权更新服务器工具和构建含协议 1 的新镜像。
+
+证据：`backend/app/core/config.py`、`deployment_profile.py`、`production_config_validator.py`、`backend/app/main.py`、`backend/app/core/{readiness_cache,readiness_response,runtime_task_registry,role_health,ocr_health}.py`、`backend/app/services/{ocr_readiness,ocr_paddlex_http_client,readiness_dependency_probes}.py`、`.github/workflows/deploy.yml`、`deploy/k3s/render.py`、`deploy/k3s/release.py`。
 
 ## 10. 文档校正记录
+
+### 2026-12-29
+
+| 漂移 | 处理 |
+|---|---|
+| 本页将生产版本与当前源码边界混同，并一度把 `a064a942c` 写成 `822dd236b` 上的未提交改动 | 拆分生产 `v5.6.2@b6c2e3aa` 与本地/远端 `main@a064a942c`；明确 health/K3s 改动已提交但未部署，服务器发布工具仍是 `v5.6.2` 基线 |
+| 路由对象数与 OpenAPI operation 混用，且旧值为 Public 212/214、Admin 269、合计 494/496 | 2026-12-29 重新静态导入并调用 `app.openapi()`：明确路由对象与 path/method operation 两种口径，更新为本地 497 路由对象 / 441 paths / 496 operations，`cloud_api` 为 495 / 439 / 494 |
+| 后端、Admin 与小程序测试静态计数过期 | 更新为后端 971 个 `test_*.py`、11,098 个 AST `test_` 函数定义（3,090 async）；Admin 253 个 `.test.ts`；小程序 395 个顶层测试脚本、412 个测试目录 JS、7 个渲染 fixture，并注明统计方式与未运行边界 |
+| Admin 路由/导航计数未说明层级，页面归属表述不清 | 明确 50 个 `page.tsx`（42 个在 `(admin)`）、44 个权限键、24 项 `adminRoutes`；`adminNavigation` 顶层 6 项，展开后 24 个路由项 |
+| “当前工作树含未提交安全整改”是旧边界，未覆盖 readiness/role health/K3s 改动 | 改为 `a064a942c` 已提交、未部署状态，补充 4s/3s/250ms、60s/5s 缓存、OCR 不探测远端、worker/scheduler 心跳及旧协议拒绝语义 |
+| 生产工具升级被笼统写成已含全部新保护 | 明确服务器工具对应 `v5.6.2` 基线，不含 `a064a942c` 的协议 1 预检；服务器升级与生产部署仍需独立执行 |
 
 ### 2026-12-28
 
@@ -167,7 +190,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 | `PROJECT_RULES` 同时写“普通用户无密码”和“可选账号密码” | 标注旧轮次已被 2026-11-29 方案替代，更新当前口径 |
 | `ROADMAP` 把账号密码登录列为“不做” | 改为已实现的可选 Web 登录；保留管理员自注册/自动合并等禁止项 |
 | `STORAGE_DESIGN` 写“系统不保存密码” | 改为普通用户可选 `user_passwords`；Admin 独立密码域 |
-| `DB_SCHEMA` 设计原则写“无密码” | 在拆分后的 `backend/db/00-registry.md` 更正 |
+| `DB_SCHEMA` 设计原则写“无密码” | 在拆分后的 `docs/backend/db/00-registry.md` 更正 |
 | `ADMIN_UI_RULES` 写 access token 只存内存 | 改为当前 `sessionStorage` 实现，并标记安全治理风险 |
 | `COMPONENT_RULES` 页面背景/导航色过期 | 改为 `#F8FAFF → #EEF5FF` / `#F4F4EE`（导航窗口色） |
 | `ui-refactor/design-system.md` 引用不存在的工作树路径 | 改为当前仓库路径 |
@@ -177,14 +200,15 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 
 ## 11. 待确认 / 未验证
 
-- `backend/` 下共 970 个 `test_*.py`（`backend/tests/` 968 个，另 2 个在 `backend/scripts/`），静态匹配 11,076 个 `test_` 函数，其中 3,073 个为 async；本轮未重新运行 pytest。
+- `backend/` 下按工作树文件遍历共 971 个 `test_*.py`（`backend/tests/` 969 个，另 2 个在 `backend/scripts/`）；AST 遍历得到 11,098 个 `test_` 函数定义，其中 3,090 个为 async（不展开 parametrize）；本轮未重新运行 pytest。
 - `backend/pytest.ini` 的默认 `testpaths` 只覆盖子集；`tests/test_api`、`tests/core`、`tests/practice` 等需要按清单/显式路径运行。
 - `pytest.ini` 与 `pyproject.toml` 存在两套不同的 marker 定义；当前生效的是 `pytest.ini`，不要擅自合并。
-- 管理端 50 个页面、249 个测试文件是源码计数；本轮未执行 `npm run check`。已发布 commit 的 CI/Reliability 结果只能证明该 commit。
-- 小程序 28 个注册页面、386 个顶层测试脚本是静态计数；未用微信开发者工具编译，也未做模拟器/真机验收。
+- 管理端 50 个页面、42 个 `(admin)` 页面、44 个权限键、24 项 `adminRoutes`、253 个 `.test.ts` 文件均为 2026-12-29 源码计数；本轮未执行 `npm run check`。已发布 commit 的 CI/Reliability 结果只能证明该 commit。
+- 小程序 28 个注册页面、395 个顶层测试脚本、412 个测试目录 JS 和 7 个渲染 fixture 均为 2026-12-29 静态计数；未用微信开发者工具编译，也未做模拟器/真机验收。
 - 生产数据库、生产功能开关、SMTP/GitHub/微信平台、对象存储、OCR/AI 外部服务、真实邮件送达和备份恢复均未在本轮重新连接或实测。
+- `a064a942c` 的 readiness、role health、OCR readiness 与 K3s 协议 1 改动已提交并推送，但未部署；worker/scheduler 探针未应用到生产 Deployment，服务器 `release.py` 尚未安装协议预检，`v5.6.2` 旧镜像的生产拒绝行为也尚未实际触发验证。
 - `.gitignore` 当前放行 `docs/**/*.md`、`_meta/catalog.json`、`_meta/search-index.json` 和 `scripts/docs` 的维护文件；既有已跟踪的图片、日志、JSON 等证据不会因此自动取消跟踪。核验时 `docs/` 有 520 个已跟踪文件（365 个 Markdown 及 155 个既有证据/工具文件）。实际状态仍以 `git status` 和 `git ls-files docs` 为准。
-- 当前工作树含未提交的安全整改；在提交、推送和重扫前，不能把本地修复计入远端 CodeQL/Secret Scanning 结果。
+- 此前的 CodeQL / Secret Scanning 整改、Admin 权限边界修复已随 `v5.6.1` 发布并包含在 `v5.6.2` 生产基线中；`a064a942c` 是 2026-12-29 的 readiness/role health/K3s 发布协议提交，不应与旧安全整改或生产版本混同。
 
 ## 12. 继续阅读
 

@@ -1,12 +1,12 @@
 # 公式、函数图、知识图谱与导出
 
-> 主题导航，更新于 2026-12-12。公式与导出是独立内容域，不要混入刷题/复习核心链路。
+> 主题导航，更新于 2026-12-29。公式与导出是独立内容域，不要混入刷题/复习核心链路。
 
 ## 公式与知识图谱
 
 | 主题 | 文档 |
 |---|---|
-| 数学公式图片架构 | [MATH_IMAGE_ARCHITECTURE](../architecture/MATH_IMAGE_ARCHITECTURE.md) |
+| 数学公式图片架构（历史设计） | [MATH_IMAGE_ARCHITECTURE](../architecture/MATH_IMAGE_ARCHITECTURE.md)；当前 27 阶段管线见 [OCR_FLOW](../architecture/OCR_FLOW.md) |
 | 公式库兼容 | [FORMULA_LIBRARY_COMPATIBILITY](../architecture/FORMULA_LIBRARY_COMPATIBILITY.md) |
 | 公式导出兼容 | [FORMULA_EXPORT_COMPATIBILITY](../architecture/FORMULA_EXPORT_COMPATIBILITY.md) |
 | 公式阅读器 UI | [FORMULA_READER_UI](../frontend/FORMULA_READER_UI.md) |

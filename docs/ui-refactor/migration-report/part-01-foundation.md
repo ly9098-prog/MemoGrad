@@ -1,3 +1,8 @@
+---
+type: historical
+status: historical
+---
+
 # Admin UI 升级迁移与验证记录 · Part 1：基础接入与最终 QA
 
 [← 返回迁移报告索引](../migration-report.md)

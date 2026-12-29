@@ -1,6 +1,6 @@
 # 质量、审计、Bug 与历史
 
-> 主题导航，更新于 2026-12-28。历史结论是证据，不是当前承诺；先看日期、范围和方法。
+> 主题导航，更新于 2026-12-29。历史结论是证据，不是当前承诺；先看日期、范围和方法。
 
 ## 先读
 
@@ -45,8 +45,8 @@
 
 ## 测试与 CI
 
-- 后端静态计数：970 个 `test_*.py`、11,076 条 `test_` 函数（其中 3,073 条 async）；默认 pytest 只跑子集，完整验证按 CI 固定清单。
-- 管理端：249 个 Vitest 文件；`npm run check` = typecheck + lint + test + build。
-- 小程序：386 个顶层独立 Node 测试脚本（测试目录合计 402 个 JS）；没有统一 `npm test`。
+- 后端静态计数（2026-12-29 HEAD `a064a942c`，排除 `.venv` 等运行目录）：971 个 `test_*.py`、11,098 个 AST `test_` 函数定义（其中 3,090 个 async）；默认 pytest 只跑子集，完整验证按 CI 固定清单。
+- 管理端：253 个 Vitest 文件；`npm run check` = typecheck + lint + test + build。
+- 小程序：395 个顶层独立 Node 测试脚本（测试目录合计 412 个 JS）；没有统一 `npm test`。
 - GitHub workflow 当前 4 个：`ci.yml`、`reliability.yml`、`deploy.yml`、`publish-images.yml`；历史文档中的 `run_pipeline_ci.py` 三层 gate 已不再存在。
 - 架构测试清单在 `.github/workflows/ci.yml`；移动/新增测试文件必须同步清单。

@@ -1,5 +1,7 @@
 # 数学公式图片化架构（冻结版 v1.2）
 
+> **历史设计边界（2026-12-29 补充）**：本文是 2026-05-25 冻结的设计证据，不自动代表当前实现。文中的 `POST /api/v1/import/upload` 已彻底移除且没有 410 过渡路由；当前 App 上传入口为 `POST /api/v1/import/pipeline/upload`，Admin 导入走 `/api/admin/v1/imports/*`。公式/视觉区域能力已纳入 27 阶段管线（`layout_reconstruction`、`visual_region_detect`、`visual_region_assign`、`math_detect`、`table_detect`、`visual_region_crop` 等），当前事实以 [OCR_FLOW.md](OCR_FLOW.md)、`backend/app/features/pipeline_definition.py` 和 [CURRENT_STATE.md](../project/CURRENT_STATE.md) 为准；下文原设计内容保留作历史证据。
+>
 > **冻结版本 — 2026-05-25（第三轮修订）**
 > v1.1 经 Opus Critical Auditor 第二轮审计，针对 5 个新 BLOCK 全部修订。
 > 本文档为最终架构决策文件，DeepSeek 实现阶段不允许修改技术决策。

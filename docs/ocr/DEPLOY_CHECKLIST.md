@@ -21,7 +21,7 @@ OCR 相关:
 
 可选:
   REDIS_URL=                # Redis（用于 pipeline 状态缓存）
-  PDF_CHUNK_SIZE=40         # PDF 分块页数
+  IMPORT_PIPELINE_CHUNK_SIZE=40  # PDF/分块处理页数；cloud_api 还受 PDF_RENDER_PAGE_WINDOW 上限约束
   OCR_CACHE_ENABLED=true    # OCR 结果缓存
 ```
 

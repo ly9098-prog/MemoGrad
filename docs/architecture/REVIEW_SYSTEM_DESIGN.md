@@ -1,7 +1,15 @@
 # SM-2 复习调度系统设计
 
 > 基于代码真实状态的架构设计文档。描述当前系统边界、数据职责、同步策略与技术债。
-> 最后更新：2026-10-23（按当前代码复核：接口清单、ORM 字段表与时区策略修正；ReviewSchedule 仍为唯一数据源）
+> 最后更新：2026-12-29（按当前源码复核版本绑定、occurrence 序号、请求幂等与分组时长边界；ReviewSchedule 仍为唯一数据源）
+
+**2026-12-29 当前实现约束**：
+
+- `ReviewSchedule` 以 `(user_id, question_id)` 唯一，持有不可变 `question_version_id`、单调 `occurrence_seq`、`is_active` 与掌握状态；发题时可将待复习任务重绑定到最新题目版本和新的 occurrence。
+- `POST /review/grade-batch` 必须提交 `schedule_id`、`question_id`、`question_version_id`、`occurrence_seq`、`request_id` 和作答，单次 1–40 题。服务端先按 `(user_id, request_id)` 解析重放：仅相同请求完整重放返回存储结果；同键不同 `schedule_id`、题目/版本、occurrence、评分或答案会被拒绝，不能绕成第二次评分。
+- 成功提交在 `ReviewRecord` 记录前后 SM-2 快照；`(schedule_id, occurrence_seq)` 与 `(user_id, request_id)` 分别唯一，因此同一 occurrence 不能被重复消费。
+- `review_sessions` 单独记录今日复习分组学习时长，按 `(user_id, request_id)` 幂等，跨科目时按成功题数拆分；它只进入学习时长统计，不参与判题或 SM-2。
+- 第 6–7 节保留 2026-06-26 至 2026-10-23 的旧路径审计和修复过程；其中 `/review/submit`、`/wrong_questions/{id}/quality` 等均已移除，当前接口以第 5 节和 `backend/app/api/v1/review.py` 为准。
 
 ---
 

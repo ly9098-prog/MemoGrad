@@ -1,3 +1,8 @@
+---
+type: historical
+status: historical
+---
+
 # Admin 工作台 P0 项目审计
 
 > 审计日期：2026-11-14（Asia/Shanghai）。范围：本地 Admin 静态架构、现有质量检查、未登录浏览器基线。

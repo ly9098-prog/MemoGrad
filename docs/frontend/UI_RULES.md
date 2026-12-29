@@ -1,7 +1,7 @@
 # UI Rules
 
-> 2240AI 原生微信小程序设计规范。包含 Design System Token、组件库、页面结构、交互规则。
-> 2026-11-04：Token 表按 `miniprogram/styles/tokens.wxss` 当前实现修订；现行 Token 以工具类形式提供，不再使用 CSS 自定义属性。
+> 2240AI 原生微信小程序设计规范。包含基础样式、共享组件原语、页面结构、交互规则。
+> 2026-12-29 复核：`miniprogram/styles/tokens.wxss` 与 `styles/components.wxss` 已精简，旧颜色/间距/圆角/文字/阴影与按钮、卡片、标签等全局工具类不再存在；现行样式以 `app.wxss` 页面默认值、页面/组件局部 WXSS 与少量共享原语为准。
 > 适用范围：`miniprogram/` 的 WXML／WXSS／rpx；Web Admin 的 DOM、ARIA、表单和响应式规则见 [ADMIN_UI_RULES](ADMIN_UI_RULES.md)，两端不机械套用单位、组件接口或浏览器行为。
 
 ---
@@ -9,8 +9,8 @@
 ## 设计原则
 
 - **简洁**：去除冗余装饰，信息层级清晰
-- **稳定**：统一的 token 体系，避免风格漂移
-- **高效**：减少重复样式定义，优先使用全局 token
+- **稳定**：遵循现有视觉语言和局部样式边界，避免无依据的风格漂移
+- **高效**：优先复用现有组件与样式，不为单页重复创建共享抽象
 - **次要信息不使用长条矩形（用户明确偏好，2026-11-22）**：不把错因、辅助提示、数据来源说明和加载说明做成占满整行、带底色或边框的狭长圆角矩形。优先使用可换行的文字注记、留白及字重层级；详情入口用简短文字，保留原有点击与批量选择功能。练习结果的“错因 / 暂未分类 / 查看详情”已按此规则调整；番茄钟说明、AI 探测提示遵循同一偏好。必要的主要操作按钮和真实进度控件按功能设计，不以删除必要信息代替视觉优化。
 - **错题详情错因弹层（2026-12-01，用户参考图）**：白色底板，标题与“主错因／次级(n/3)”分段切换同排；八种错因共用双列四行网格，文字居中，选中项用浅绿底与绿边框、不额外显示勾选图标。次级模式保留主因位置并置灰，不能重复选择，最多三项。底部保留取消和保存按钮；保存期间锁定选项、标签及关闭，取消后重开恢复已保存值。释义只显示当前操作项，并按本次参考图使用局部浅色提示区，作为上述辅助提示规则的本弹层例外。错因枚举、接口与确认语义保持既有实现。验证边界见 [错因弹层重构记录](WRONG_DIAGNOSIS_SHEET_REFERENCE_2026-12-01.md)。
 - **卡片克制与同色系层次**：减少卡片堆叠，优先使用同色系层次构建视觉结构。避免过度使用独立卡片、边框、圆角和阴影来划分内容区域；优先通过背景明度、同色系渐变、间距、留白和排版层级区分模块。仅在需要强调信息分组、交互区域或重要数据时使用卡片容器。整体保持视觉连贯、轻盈、克制，避免界面碎片化。
@@ -29,6 +29,7 @@
 - 几何路径保留原资源；可按主题调整颜色和显示尺寸。小程序优先本地 `image` 引用，记录来源网址、上游版本或文件哈希及许可证，不在运行时依赖外站。
 - CSS／WXSS 仅负责布局、大小、色彩、状态及动效。图谱节点、连接线、函数曲线等真实内容几何、分隔线和标准加载反馈不属于图标；不得以装饰名义绕过本规则。
 - 本轮图谱、卡库、公式阅读与选科触及的操作图标使用联网取得的 Lucide 资源；来源与许可见 `miniprogram/assets/icons/mobile-controls/README.md`、`LICENSE`。历史其他页面按后续修改范围迁移，不据此声称全站既有图标已完成替换。
+- **受控历史例外（2026-12-29 核对）**：`styles/tokens.wxss:5-27` 仍保留 `.line-icon` 及 `check/chevron/close/exclamation/dot` 伪元素，供首页游客引导关闭按钮与 study/exam 的 `quiz-runner` 导航及选项状态使用。该实现属于既有遗留，不新增同类 CSS 手绘图标；修改相关区域时按本规则迁移为本地授权资源。
 
 ## 协议阅读与版本确认
 
@@ -37,161 +38,24 @@
 
 ---
 
-## 1. Color Tokens
+## 1. 现行样式组织（2026-12-29）
 
-现行颜色 Token 定义在 `miniprogram/styles/tokens.wxss`，以工具类提供。页面通过引入该文件后直接使用 `.color-*` / `.bg-*` 等类。
+- `miniprogram/app.wxss:1-16` 在全局引入字体、`tokens.wxss`、`components.wxss`、`route-transition.wxss` 与 `physical-motion.wxss`，并定义页面默认背景 `#F8FAFF → #EEF5FF`、正文 `#18233A`、字号 `28rpx`、行高 `1.5` 与全局盒模型。
+- `miniprogram/styles/tokens.wxss:1-36` 只保留 `.safe-bottom`、受控遗留的 `.line-icon` 与 `.motion-press`；不再提供 `.color-*`、`.bg-*`、`.p-*`、`.radius-*`、`.text-*`、`.shadow-*` 等全局工具类。
+- `miniprogram/styles/components.wxss:1-42` 只保留 `.stat-label`、`.subject-icon`、`.empty-state`、`.empty-title`、`.empty-desc` 与 `.section-title`；不再提供全局 `.card`、`.btn-*`、`.tag-*`、`.list-item`。
+- 2026-12-26 提交 `20060b481` 已移除上述无消费者的全局工具类。按钮、卡片、标签、列表和页面配色由对应页面或组件的局部 WXSS 实现；不得按旧表引用已不存在的全局类。
 
-| 类 | 值 | 用途 |
-|---|---|---|
-| `.color-primary` / `.bg-primary` | `#4F7FFF` | 主色：文字、按钮、激活态 |
-| `.bg-primary-gradient` | `135deg, #4F7FFF → #6EC1FF` | 主色渐变 |
-| `.bg-primary-light` | `#EEF4FF` | 主色浅背景 |
-| `.color-success` / `.bg-success` | `#22C55E` | 成功、已掌握、通过 |
-| `.bg-success-light` | `#ECFDF3` | 成功浅背景 |
-| `.color-warning` / `.bg-warning` | `#F59E0B` | 注意、待复习 |
-| `.bg-warning-light` | `#FFF7E8` | 警告浅背景 |
-| `.color-danger` / `.bg-danger` | `#EF4444` | 错误、有风险 |
-| `.bg-danger-light` | `#FEF2F2` | 危险浅背景 |
-| `.bg-wechat` | `#07C160` | 微信品牌绿 |
-| `.color-text-primary` | `#18233A` | 主文字 |
-| `.color-text-secondary` | `#617089` | 次要文字 |
-| `.color-text-hint` | `#8EA0BA` | 辅助文字 |
-| `.color-text-placeholder` | `#B7C4D8` | 占位文字 |
-| `.color-border` | `#E2EAF7` | 分割线、边框 |
-| `.bg-page` | `#F8FAFF → #EEF5FF` 渐变 | 页面背景 |
-| `.bg-card` / `.bg-input` / `.bg-surface` / `.bg-glass` | `#FFFFFF` / `#F3F7FF` / `#F6F9FF` / `rgba(255,255,255,.72)` | 卡片、输入、表面与毛玻璃背景 |
+## 2. 页面默认与布局约定
 
-### 语义对照
+- 页面默认背景为 `#F8FAFF → #EEF5FF` 渐变，默认正文 `#18233A`、字号 `28rpx`、行高 `1.5`；页面可在自身 WXSS 覆盖背景与主题色，需同步滚动底色与导航背景。
+- 微信窗口/导航默认背景为 `#F4F4EE`、黑色文字（`app.json`）；自定义导航以页面 JSON、`premium-nav` 和对应页面 WXSS 为准。
+- 内容最大宽度：`750rpx`；页面以 Flexbox 布局为主。卡片间距、标题间距、列表高度与底部操作栏 padding 由具体页面在局部 WXSS 约定，不依赖已删除的全局工具类。
+- 底部安全区优先使用共享 `.safe-bottom` 或页面局部 `env(safe-area-inset-bottom)`。
 
-| 场景 | 色值 | Token |
-|------|------|-------|
-| 导航栏/主色 | `#4F7FFF` | primary |
-| 答案正确 | `#22C55E` | success |
-| 待复习 | `#F59E0B` | warning |
-| 答错 | `#EF4444` | danger |
+## 3. 使用方式
 
----
-
-## 2. Spacing Scale (8pt base)
-
-间距同样以工具类提供，`.p-*` 控制四向 padding，`.m*-*` 控制方向性 margin，`.gap-*` 控制 flex/grid 间距。
-
-| 后缀 | 值 | 场景 |
-|---|---|---|
-| `xs` | `8rpx` | 极小间距、标签内边距 |
-| `sm` | `12rpx` | 元素间小间距、标签间距 |
-| `md` | `16rpx` | 内边距、选项间距 |
-| `lg` | `20rpx` | 区块间距、卡内边距 |
-| `xl` | `24rpx` | 卡内边距、选项内边距 |
-| `2xl` | `30rpx` | 卡边距、区块标题底部 |
-| `3xl` | `40rpx` | 大区块间距 |
-| `4xl` | `60rpx` | 页面顶部、底部留白 |
-
----
-
-## 3. Border Radius
-
-| 类 | 值 | 场景 |
-|---|---|---|
-| `.radius-sm` | `12rpx` | 小标签、按钮 |
-| `.radius-md` | `16rpx` | 输入框、中型卡片 |
-| `.radius-lg` | `24rpx` | 卡片、大区块 |
-| `.radius-xl` | `32rpx` | 弹窗、首屏卡片 |
-| `.radius-2xl` | `40rpx` | 超大圆角面板 |
-| `.radius-full` | `999rpx` | 胶囊、圆形元素 |
-
----
-
-## 4. Typography
-
-| 类 | Size | Weight | 场景 |
-|---|---|---|---|
-| `.text-h1` | `36rpx` | 800 | 页面标题 |
-| `.text-h2` | `32rpx` | 700 | 区块标题 |
-| `.text-body` | `28rpx` | 400 | 正文、选项、列表项 |
-| `.text-caption` | `24rpx` | 400 | 辅助信息、标签文字 |
-| `.text-small` | `22rpx` | 400 | 极简标注、徽标文字 |
-| `.text-stat` | `48rpx` | 800 | 统计数字（`tabular-nums`） |
-| `.text-stat-sm` | `40rpx` | 800 | 小号统计数字（`tabular-nums`） |
-
----
-
-## 5. Shadow
-
-| 类 | 值 | 场景 |
-|---|---|---|
-| `.shadow-card` | `0 8rpx 24rpx rgba(42,84,160,.08)` | 卡片阴影 |
-| `.shadow-card-hover` | `0 14rpx 36rpx rgba(42,84,160,.12)` | 卡片按压/悬停增强态 |
-
----
-
-## 6. Component Classes
-
-### Card (`.card`)
-
-- `bg: #FFFFFF`, `border-radius: 24rpx`, `padding: 30rpx`, `margin: 16rpx 24rpx`
-- `box-shadow: 0 8rpx 24rpx rgba(42,84,160,.08)`，带 `1rpx solid rgba(226,234,247,.92)` 边框
-
-### Button
-
-| 类名 | 样式 | 用途 |
-|------|------|------|
-| `.btn-primary` | 主色渐变（`#4F7FFF → #6EC1FF`）实心 | 主要操作 |
-| `.btn-secondary` | 主色浅底（`#EEF4FF`） | 次要操作 |
-| `.btn-text` | 纯文字 | 文字按钮 |
-| `.btn-danger` | 红色实心 | 危险操作 |
-| `.btn-block` | 宽度 100% | 全宽按钮 |
-
-所有按钮最小高度 88rpx，圆角 999rpx。
-
-### Tag
-
-| 类名 | 用途 |
-|------|------|
-| `.tag` | 默认标签 |
-| `.tag-success` | 正确/已掌握 |
-| `.tag-warning` | 待复习 |
-| `.tag-danger` | 错误 |
-| `.tag-primary` | 主色标签 |
-
-内联块，padding 6rpx 16rpx，圆角 999rpx，字号 22rpx。
-
-### List Item (`.list-item`)
-
-左右布局，padding 28rpx 30rpx，border-bottom 分割线，支持箭头指示可点击。
-
-### Stat Number (`.text-stat` / `.text-stat-sm`)
-
-字号 48rpx / 40rpx，字重 800，主色，启用 `tabular-nums`。
-
----
-
-## 7. 布局约定
-
-- 页面背景使用 `.bg-page`：`#F8FAFF → #EEF5FF` 渐变；需要纯色滚动底色时同步设置页面级 `background-color`
-- 主色导航/主操作使用 `#4F7FFF` 系；具体导航栏背景以页面 JSON 为准
-- 内容最大宽度：750rpx
-- 卡片间距：垂直 12-16rpx，水平 24rpx
-- 标题与内容间距：24rpx
-- 列表项高度：88rpx（含 padding）
-- 底部操作栏：padding 20rpx 30rpx 40rpx
-- 页面使用 Flexbox 布局
-
----
-
-## 8. 使用方式
-
-所有页面通过 `@import` 引入全局 token：
-
-```wxss
-/* 页面 wxss 顶部 */
-@import '../../styles/tokens.wxss';
-
-/* 只需写页面独有的样式 */
-.page-specific-class { ... }
-```
-
-全局组件样式在 `styles/components.wxss` 中定义。
+- `app.wxss` 已全局引入共享样式，页面不需要为了获得旧 Token 而重复 `@import`。
+- 页面 WXSS 只维护页面独有布局与视觉；共享组件使用其自身样式及相关 `.wxss`。需要提升为共享的样式必须存在真实复用，并同步 `tokens.wxss` 或 `components.wxss`。
 
 ---
 
@@ -214,9 +78,14 @@
 | 今日复习 | subpackages/study/review-today/review-today | 分组复习；每组结果复用 practice-result |
 | 公式库 / 阅读器 | subpackages/formulas/{library,reader}/index | 公式卡库与阅读 |
 | 专注统计 | subpackages/productivity/pomodoro-stats/index | 番茄钟统计 |
-| 导出配置 / 记录 | subpackages/export/{export-config,export-records}/ | 数据导出 |
+| 导出配置 / 记录 | subpackages/export/{export-config,export-records}/index | 数据导出 |
+| 通知与账号关联 | subpackages/account/{admin-binding,notifications}/index、subpackages/account/notifications/detail | 通知列表/详情与 Web 管理账号关联 |
+| 动画预览 | subpackages/animation/animation-index/animation-index | Lottie 动画入口 |
+| 学习计划 | subpackages/plan/index | 学习目标、日期与每日题量保存 |
+| 套卷列表 / 作答 / 结果 / 历史 | subpackages/exam/{paper-list,exam-runner,result,history}/index | 408 套卷练习与考试记录 |
+| 知识科目 / 详情 | subpackages/knowledge/{knowledge-subject,knowledge-detail}/index | 知识地图、章节与知识点详情 |
 
-**分包预下载**（`app.json` `preloadRule`）：首页→study + knowledge、数据看板→study + knowledge、番茄钟→productivity；formulas / animation / export 按需加载。
+**分包预下载**（`app.json` `preloadRule`）：首页→study + knowledge + plan、数据看板→study + knowledge、番茄钟→productivity；formulas / animation / export 按需加载。
 
 **动画资源**：`subpackages/animation/lottie-loader.js` 保留加载动画、番茄钟使用的 `excellent` / `award` / `thumbsUp` 庆祝动画，以及组件默认的 `steady`（与 `practice` 共用成功动画）。未使用的 `final` / `combo` / `group` / `focus` 动画数据和 `assets/animation` 中无引用的 1×1 占位图片已清理；无图片来源时仍使用组件内置静态降级。图标保留运行时使用的格式、主题及诊断选中态变体，已被 PNG 或共享图标替代的旧 SVG 不再打包。
 
@@ -225,14 +94,13 @@
 ## 10. 交互规则
 
 - **游客与自主登录**：无身份进入游客首页，浏览公式、搜索和随机试做均不要求登录。个人数据页允许进入游客空态；依赖账号数据的操作以锁定禁用态呈现。登录入口仅为首页顶部 profile-chip，不在空态页或其他页面提供登录链接。手机号、头像、昵称均不作为体验前置条件，资料仅主动编辑时自愿完善。接口和隐私边界见 [[docs/api/GUEST_EXPERIENCE_API.md|GUEST_EXPERIENCE_API]]。
-- **游客登录引导**：入口保持原生 `view.profile-chip` 与原登录事件，提供 `aria-role="button"`；不得替换为带默认满宽布局的 button。相对定位的 `.profile-entry` 使用 inline-flex 且不增长。气泡绝对定位在实际入口下方8px，宽216px、最大不超过窗口减32px，圆角12px，浅薄荷实底 #F1FAF3、细边 #CFE5D1 和轻阴影，箭头同色；标题“登录后保存学习记录”为13px/20px、600字重。登录操作为绿色12px文字及小箭头、44px透明触摸区，不使用大色块按钮；保留关闭图标。原生 mini button 会覆盖 display 和字号，行动按钮显式指定 display:flex、font-size:12px、line-height:20px；不依赖浏览器默认 button 推断小程序尺寸。箭头动画必须只在 `.login-guide:not(.login-guide-pending)` 下启动，避免测量完成前在隐藏状态播完；延迟160ms做两次520ms、4px的下沉回弹，不循环；减少动态效果时禁用。
-- **入口动效强调**：仅当游客气泡已显示且完成测量时，入口边框加深并浮现5px浅绿色光环；入口使用独立的 `loginEntryAttention` 状态和10秒计时，每轮5000ms、linear、播放两次。第6秒仅自动关闭气泡，入口继续强调至第10秒；主动关闭、外部点击、登录或离开页面提前停止，resize不重置计时。光环每轮在30%至55%保持强调，不改变入口大小、位置或箭头锚点。箭头随气泡存在，使用2800ms、延迟300ms、linear、两次的4px回弹（覆盖前述520ms节奏）。减少动态效果时使用 `animation: none !important` 同时禁用入口和箭头动画。
-- **引导定位与交互**：通过微信 selector query 获取实际入口和气泡矩形，保持16px屏幕边距、8px垂直间距和箭头对齐；测量完成前隐藏，空间不足或与原生胶囊冲突时收起。resize作废旧测量，在导航setData回调后重测；绝不增加祖先高度或正文间距。180ms仅内容淡入与底板4px位移，底板始终不透明，支持减少动态效果。测量完成显示后计时6秒，滚动不关闭、不重启计时，6秒内滚回入口仍可见；resize保持原计时。关闭按钮的44px触摸区距顶部8px、右侧4px，图标在触摸区内右对齐；`button` 原生内边距需用 `!important` 覆盖为右侧2px，使“×”右下移且仍保留可见间距。外部点击收起，无全屏遮罩，不阻断其他操作；显式关闭或PC Esc经storage记录 `preferences.home.loginHintDismissed`，超时/外部收起不改永久偏好，同次启动不重复。登录仍经 openProfileSheet → openLoginFromHome → loginGate.openLogin；隐藏/卸载清理计时器、监听与迟到回调，不在原生资料控件回调前setData。
-- **引导验证与参考**：2026-11-13 真实微信模拟器复现旧button入口184×29px拉长，恢复view后54×29px；气泡216×82px、行动字号12px。开/关两态问候标题top均118.80px、主卡片top均184.18px；外部点击及跳转登录页通过。后续6秒计时修复实测向下滚动并在约4.57秒返回时仍显示，6秒后隐藏，标题坐标仍一致。关闭按钮最终为top 8px、right 4px、图标右对齐，右侧内边距2px并覆盖原生button默认12px；原生实测“×”距气泡顶部约29px、距右侧约9px。浏览器此前补验280/320/375/390/430/768/1280px，每组91个正文元素及页面高度与开关态/原HEAD基线一致。回归执行 `node --test tests/test-home-login-guide.js`。真机与其他微信客户端尚未实测。设计参考：[TDesign小程序Popover](https://github.com/Tencent/tdesign-miniprogram/blob/develop/packages/components/popover/popover.less) 的light/brand主题、内容与箭头同色及独立锚点，[Ant Design Popover](https://github.com/ant-design/ant-design/blob/master/components/popover/style/index.ts) 的浮层层级和紧凑内容；未引入组件库依赖。
+- **游客登录引导（2026-12-29 核对）**：入口保持原生 `view.profile-chip` 与原登录事件，提供 `aria-role="button"`；不得替换为带默认满宽布局的 button。相对定位的 `.profile-entry` 使用 inline-flex 且不增长。气泡绝对定位在实际入口下方 8px，宽 216px、最大不超过窗口减 32px，圆角 12px，背景 `#F8FCFA`、边框 `#D7E5DE`、阴影 `0 4px 12px rgba(24,62,52,.06)`，箭头同色。标题“登录，保存学习记录”为 13px/20px、500 字重；行动区“立即登录”使用 12px/20px、600 字重与 `#28763B`，44px 透明触摸区，不使用大色块按钮。关闭按钮保留 44px 触摸区、顶部 8px／右侧 4px，当前使用 `.line-icon.icon-close` 受控遗留图标。原生 mini button 会覆盖 display 和字号，行动按钮显式指定 `display:flex`、`font-size:12px`、`line-height:20px`。
+- **引导定位、动效与计时**：通过微信 selector query 获取实际入口和气泡矩形，保持 16px 屏幕边距、8px 垂直间距和箭头对齐；测量完成前以 `.login-guide-pending` 隐藏，空间不足或与原生胶囊冲突时收起。resize 作废旧测量，在导航 `setData` 回调后重测并保留原计时；不增加祖先高度或正文间距。入场为 180ms `cubic-bezier(.16,1,.3,1)`、仅 `translateY(4px) → 0`，没有透明度首帧；减少动态效果时关闭。测量完成显示后计时 6 秒，滚动不关闭、不重启计时；显式关闭或 Esc 收起，显式关闭经 storage 记录 `preferences.home.loginHintDismissed`，超时收起不改永久偏好，同次启动不重复。当前没有旧版的入口光环、`loginEntryAttention` 10 秒计时或箭头回弹，不应按历史规则重新引入。登录仍经 `openProfileSheet → openLoginFromHome → loginGate.openLogin`；隐藏/卸载清理计时器、监听与迟到回调，不在原生资料控件回调前 `setData`。
+- **引导验证与参考（2026-11-13 历史记录）**：2026-11-13 真实微信模拟器复现旧 button 入口 184×29px 拉长，恢复 view 后 54×29px；气泡 216×82px、行动字号 12px。开/关两态问候标题 top 均 118.80px、主卡片 top 均 184.18px；外部点击及跳转登录页通过。后续 6 秒计时修复实测向下滚动并在约 4.57 秒返回时仍显示，6 秒后隐藏，标题坐标仍一致。关闭按钮最终为 top 8px、right 4px、图标右对齐，右侧内边距 2px 并覆盖原生 button 默认 12px；原生实测“×”距气泡顶部约 29px、距右侧约 9px。浏览器此前补验 280/320/375/390/430/768/1280px，每组 91 个正文元素及页面高度与开关态/原 HEAD 基线一致。回归执行 `node --test tests/test-home-login-guide.js`。真机与其他微信客户端尚未实测。上文视觉与计时以 2026-12-29 当前实现为准，本段保留 2026-11-13 当时的验证证据。设计参考：[TDesign小程序Popover](https://github.com/Tencent/tdesign-miniprogram/blob/develop/packages/components/popover/popover.less) 的 light/brand 主题、内容与箭头同色及独立锚点，[Ant Design Popover](https://github.com/ant-design/ant-design/blob/master/components/popover/style/index.ts) 的浮层层级和紧凑内容；未引入组件库依赖。
 - **游客空态与模块结构**：数据页游客态保留原页面模块与信息层级，由各卡片/图表/列表分别呈现空态（如专注统计的累计与当日为零值、时长分布与最近记录各自空态），不得整页替换为一两句说明文本，也不在空态内新增登录按钮或入口。
 - **锁定控件样式**：游客不可用的按钮/入口使用禁用态并加锁，锁图标统一引用 `assets/icons/lock.svg`（浅底）或 `assets/icons/lock-light.svg`（深底按钮），不再用 CSS 或字符绘制锁形。账号级设置与筛选（如专注统计的统计日、累计起始日、日期切换、分布周期）在游客态一并禁用，避免触发个人接口；首页“今日学习”只保留标题栏右上角一个随机练习入口。
 
-- **路由与页面过渡**：涉及页面跳转、冷启动恢复、加载完成或页面内主要视图切换时，应提供克制、连贯且方向明确的过渡反馈，避免突变、白屏、登录页闪现和重复动效。普通前进/返回优先沿用微信原生切页效果；缺少内容衔接的页面在内容就绪时使用一次短过渡，已有合理动效的页面不叠加。共享分类样式定义于 `styles/route-transition.wxss`，由 `app.wxss` 引入：普通页 `.route-enter-page`（250ms，Y 12rpx）、详情 `.route-enter-detail`（240ms，X 16rpx）、学习任务 `.route-enter-task`（180ms，Y 6rpx）、结果与固定定位/画布场景 `.route-enter-opacity`（160ms 仅透明度）。均使用缓出曲线与 `animation-fill-mode: backwards`，不移动导航、题卡底板与固定操作栏；带延迟的模块在等待期间保持初始帧，避免先闪现后重播。常规内容过渡宜为 150–250ms，复杂弹层沿用其现有时序；不为播放动画人为延迟请求、导航或可操作时机。
+- **路由与页面过渡**：涉及页面跳转、冷启动恢复、加载完成或页面内主要视图切换时，应提供克制、连贯且方向明确的过渡反馈，避免突变、白屏、登录页闪现和重复动效。普通前进/返回优先沿用微信原生切页效果；缺少内容衔接的页面在内容就绪时使用一次短过渡，已有合理动效的页面不叠加。共享分类样式定义于 `styles/route-transition.wxss`，由 `app.wxss` 引入：普通页 `.route-enter-page`（300ms，Y 16rpx，opacity 0.88→1）、学习任务 `.route-enter-task`（240ms，Y 12rpx，opacity 0.86→1）、固定定位/画布场景 `.route-enter-opacity`（220ms，opacity 0.84→1）、骨架 `.route-enter-skeleton`（200ms，Y 8rpx，opacity 0.62→1）与兼容类 `.route-enter`（220ms，opacity 0.84→1）。统一使用 `cubic-bezier(.22,.82,.22,1)` 与 `animation-fill-mode: backwards`；不移动导航、题卡底板与固定操作栏，带延迟的模块在等待期间保持初始帧，避免先闪现后重播。当前不存在 `.route-enter-detail` 类；常规内容过渡为 200–300ms，复杂弹层沿用其现有时序；不为播放动画人为延迟请求、导航或可操作时机。
 - **冷启动与降级**：默认入口为首页，已有身份先校验，再由 `launch-resume` 解析原有刷题/复习/番茄钟目标；身份失效展示游客首页，不调用 `wx.login()`，不因曾同意协议而自动登录。兼容登录入口保留原过渡态及失败返回入口；页面隐藏、卸载或账号变化后不得执行迟到跳转。原有个人恢复的用户隔离、返回确认和显式入口优先规则继续生效。
 - **动效边界与可访问性**：动效默认不隐藏内容，不依赖动画结束事件解锁业务；加载转正文的过渡应在正文就绪时触发，分页、计时和普通数据更新不得反复播放。优先动画化 opacity，必要的局部位移仅作用于不包含固定定位元素的内容层；禁止整页 transform 改变 fixed 弹窗/底栏定位，避免布局属性动画、持续模糊及无意义循环。支持 `prefers-reduced-motion: reduce`，减弱或关闭非必要运动并保留状态文字。不支持动效时页面仍完整、可操作；真机低性能设备与系统减少动态效果须单独验收。
 - **刷题配置点选与仪表盘（2026-12-01）**：科目弹层移除“确定选择”底栏，点末级科目或“选整科／选全部”立即保存选中范围并沿原物理动效收起；含下级的卡片仍只进入下级，滑动学科、返回上级或直接关闭不更改已选科目。题量仪表盘将固定刻度／轨道与可旋转弧线／指针分层，使用同步 360ms 缓出过渡，连续点击可从当前角度转向，无逐帧 `setData` 或换图闪跳；顺序模式隐藏手动指针，减少动态效果时直接更新终态。开始按钮显式覆盖原生默认宽度，文本保持单行居中、右侧箭头独立定位。30 题最高档使用完整 180° 半圆，消除末端残留底轨。独立 count-ruler 组件支持左滑增加、右滑减少一个档位，到达两端不循环；保留点击，排除竖向滚动、多指、取消及滑动后误点击，顺序模式禁用。600 项相关回归与包体检查、原生模板与样式编译、320／390／430 浏览器代理布局和动画中断检查通过；微信真机触摸及流畅度尚未验收。

@@ -1,5 +1,7 @@
 # OCR 导入运维手册
 
+> 2026-12-29 核对：当前导入管线为 27 个规范阶段，阶段顺序以 `backend/app/features/pipeline_definition.py` 为准；下文 2026-11-18 行为记录继续保留。
+
 ## 2026-11-18 上传与失败状态
 
 - 回执未确认的 503 包含任务标识。先查服务端状态；批量原始上传可使用相同 `request_id` 与原文件／参数重试，服务端对尚无 owner 的 queued 新任务按原 task_id 幂等补投。入队和拒绝补偿受同一 DB 写锁串行化；批量 `execution_status=enqueue_unknown` 表示历史存在不确定回执，即使随后一次 queue_full 也不能将其关闭。持续不确定的普通管线／恢复请求仍需队列对账，本轮没有新增自动 outbox；仅确定拒绝且不存在更早不确定交接时才写 failed／恢复旧 owner。
@@ -17,16 +19,20 @@
 ## 导入流程概述
 
 ```
-源文件 → [1.extract] → [2.normalize] → [3.ocr_correction] → [4.analyze_structure]
-  → [5.classify_pages] → [6.split] → [7.match] → [8.normalize_schema]
-  → [9.repair] → [10.ai_validation] → [11.similarity_match]
-  → [12.math_detect] → [13.table_detect] → [14.review]
+源文件 → extract → wangdao_preprocess → normalize_text → ocr_correction
+  → layout_reconstruction → layout_router → visual_region_detect
+  → analyze_structure → classify_pages → structure_freeze → split
+  → question_bbox → match → normalize_schema → code_language_noise_clean
+  → code_structure_reconstruct → classify_questions → batch_validation
+  → batch_dedup → repair → ai_validation → similarity_match
+  → visual_region_assign → math_detect → table_detect → visual_region_crop
+  → review
 
-总计 14 个处理 stage + artifact checkpoint + quality_report 输出。
-stage3 (ocr_correction) 使用 OCRFixRouter：PaddleOCR-VL → LLM 纠错（Qwen/GLM，OpenAI-compatible 网关）→ Rule。
-stage9 (repair) 高置信度题（>0.95）跳过 AI 修复。
-P5-2 已将 9 个 stage 拆至 `pipeline_stages/` 目录。
-P6 新增 quality_report + performance_profile + failure_analyzer 随 pipeline 返回。
+总计 27 个规范阶段；条件阶段按 runtime options 与默认值启用。显式可恢复 artifact 由
+`PipelineDefinition.resumable_artifacts()` 定义；阶段性能记录汇总为
+performance_profile，管线终态生成 quality_report，failure_analyzer 随 pipeline 返回。
+ocr_correction（第 4 阶段）使用 OCRFixRouter：PaddleOCR-VL → LLM 纠错
+（Qwen/GLM，OpenAI-compatible 网关）→ Rule；repair（第 20 阶段）高置信度题（>0.95）跳过 AI 修复。
 ```
 
 详见 `docs/architecture/OCR_FLOW.md`。
@@ -81,7 +87,7 @@ P6 新增 quality_report + performance_profile + failure_analyzer 随 pipeline �
 ## 清理流程
 
 ### 前置条件
-- 清理分两步：先 dry-run → 确认后执行
+- 需要 `import:write` 权限。推荐流程为先 dry-run、核对结果后再执行真实清理；服务端不保存“已确认”状态，调用方必须避免直接提交 `dry_run=false`。
 - dry-run **不删除任何文件**
 
 ### 执行清理
@@ -132,7 +138,7 @@ POST /api/admin/v1/imports/batches/{batch_id}/export-failure-cases?failure_type=
 > **重要**: expected_template 所有字段必须人工填写，禁止使用 AI 生成答案。
 
 ### 导出后处理
-导出的 JSON 可放置到 `tests/ocr_acceptance/local_cases/` 目录作为新的验收用例。人工补充 expected 后即可被 acceptance runner 识别。
+导出的 JSON 可放入 `tests/ocr_acceptance/cases/` 下对应样本目录作为新的验收用例；人工补充 expected 后即可被 acceptance runner 识别。真实样本按该目录的 `.gitignore` 规则保留在本地，不提交仓库。
 
 ---
 
@@ -140,13 +146,13 @@ POST /api/admin/v1/imports/batches/{batch_id}/export-failure-cases?failure_type=
 
 ```bash
 # 标准模式（需放置真实样本）
-python tests/ocr_acceptance/run_acceptance.py
+python tests/ocr_acceptance/run_acceptance.py --case-dir tests/ocr_acceptance/cases
 
 # 严格模式（发布前）
-python tests/ocr_acceptance/run_acceptance.py --strict
+python tests/ocr_acceptance/run_acceptance.py --case-dir tests/ocr_acceptance/cases --strict
 
 # 输出报告
-python tests/ocr_acceptance/run_acceptance.py --report report.json
+python tests/ocr_acceptance/run_acceptance.py --case-dir tests/ocr_acceptance/cases --report report.json
 ```
 
 ---
@@ -177,7 +183,7 @@ python scripts/ocr_preflight_check.py --json
 ```bash
 POST /api/admin/v1/imports/pipelines/{pipeline_id}/resume
 ```
-4. artfact 存在时自动跳过已完成 stage
+4. artifact 存在时自动跳过已完成 stage
 
 ---
 

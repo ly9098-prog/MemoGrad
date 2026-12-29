@@ -1,15 +1,23 @@
 # 用户 Web 认证入口
 
-> 更新时间：2026-11-20
-> 状态：2026-11-20 15:48:18 已部署至 `https://xzshub.top`；四域 11/11、生产浏览器登录入口通过。真实 GitHub 成功授权与邮箱验码仍待本人账号验收。最新证据见 [生产发布记录](../auth/AUTH_DOMAIN_PRODUCTION_2026-11-20.md)。
-
-> 2026-11-21：生产用户 Web 与 Admin 已于 21:40:47 切换同一 `admin-frontend/` 工程，21:56:24 补充跨域登录入口；域名、认证域及 host-only Cookie 继续隔离。用户随后明确否定“小程序确认绑定”方案：小程序仅微信一键登录，全部身份管理在 Web，微信 Web 绑定方式待定。相关绑定实现和旧 `web-frontend/` 已从本地源码移除，该纠正尚未发布。详见 [多身份认证与四域入口](../auth/multi-identity-auth.md)。
-
-2026-11-24 生产状态：统一工程的 `/` 均进入 `/dashboard`，页面根据认证身份呈现管理工作台或用户工作台预留内容。`/workbench` 已删除且两域均返回 404。未登录时，已配置的 Admin／用户站点分别进入 `/login`／`/account/login`；未配置或共用主机时，`/dashboard` 保留管理员登录入口。认证域和 Cookie 隔离保持既有实现。发布提交 `f8d46d9b`，生产隔离 fixture 验证通过。
+> 更新时间：2026-12-29
+> 当前实现（2026-12-29 源码核对）：
+> - 根路径按请求 `Host` 分流（`admin-frontend/src/app/page.tsx:8-17`）：Admin Host 进入 `/dashboard`，其他 Host 进入 `/welcome`。`/welcome` 为 Three.js + Theatre.js 四幕产品官网，未登录访客仍可通过页面入口进入用户登录/注册流程。
+> - 用户 `/account/login` 当前包含账号密码、邮箱验证码、注册、GitHub，以及由 `/auth/wechat/capabilities` 能力接口条件启用的微信 Web 登录；管理员 `/login` 支持用户名密码、已验证邮箱验证码与 `/forgot-password` 找回密码。
+> - 微信 Web OAuth 与“微信小程序账号关联”是两条独立能力。前者由 `useWechatWebEnabled` 读取服务端能力开关；后者位于 `/account/settings` 的“微信小程序账号”，能力开启时完成滑块验证生成一次性关联码，并在小程序显式确认后统一学习账号（以小程序账号为主合并，解绑不拆分记录），实现见 `admin-frontend/src/components/profile/user-mini-binding.tsx:37-68`。
+> - 能力开关与部署状态分开表述：源码已有路径不等于当前环境已启用；Web 微信 OAuth、用户/管理员小程序关联分别受对应服务端开关控制。相关实现与验收边界见 [Web 微信授权与 UnionID 关联](../auth/wechat-web-unionid_2026-11-28.md)、[用户小程序账号关联](../auth/user-mini-binding_2026-11-29.md)。
+>
+> **历史记录**：以下 2026-11-20 至 2026-11-27 的日期段落按原文保留；其中“根路径均进入 `/dashboard`”“微信 Web 绑定待定/无绑定接口或账号合并”等只代表当时状态，当前行为以上述核对及后续实现记录为准。
+>
+> **2026-11-20 历史状态：** 15:48:18 已部署至 `https://xzshub.top`；四域 11/11、生产浏览器登录入口通过。真实 GitHub 成功授权与邮箱验码仍待本人账号验收。最新证据见 [生产发布记录](../auth/AUTH_DOMAIN_PRODUCTION_2026-11-20.md)。
+>
+> **2026-11-21 历史状态：** 生产用户 Web 与 Admin 已于 21:40:47 切换同一 `admin-frontend/` 工程，21:56:24 补充跨域登录入口；域名、认证域及 host-only Cookie 继续隔离。用户随后明确否定“小程序确认绑定”方案：当时约定小程序仅微信一键登录，全部身份管理在 Web，微信 Web 绑定方式待定。相关旧绑定实现和旧 `web-frontend/` 已从本地源码移除；该纠正尚未发布的说法属于当日状态，后续能力见文首。详见 [多身份认证与四域入口](../auth/multi-identity-auth.md)。
+>
+> **2026-11-24 历史状态：** 统一工程的 `/` 均进入 `/dashboard`，页面根据认证身份呈现管理工作台或用户工作台预留内容；后期 `/welcome` 已替换用户根路径，见文首。`/workbench` 已删除且两域均返回 404。未登录时，已配置的 Admin／用户站点分别进入 `/login`／`/account/login`；未配置或共用主机时，`/dashboard` 保留管理员登录入口。认证域和 Cookie 隔离保持既有实现。发布提交 `f8d46d9b`，生产隔离 fixture 验证通过。
 
 ## 页面定位
 
-### 2026-11-21 当前实现（覆盖下文旧独立工程描述）
+### 2026-11-21 实现记录（历史；当前能力见文首）
 
 - 用户 `/account/login` 与管理员 `/login` 均位于 `admin-frontend/`，直接复用从管理员页面提取的 `LoginCard` 组件和同一 CSS module。共同的 `.stage` 最大宽度为 430px；输入外壳、输入文字、自动填充、按钮与响应式间距同源。
 - 用户登录保留账号密码、邮箱验证码和 GitHub；用户页底部不再显示管理员登录链接。管理员登录仍保留自己的独立身份域及已有入口。
@@ -28,6 +36,10 @@
 - 参考若依 `RuoYi-Vue v3.8.9` 的 [userInfo.vue](https://github.com/yangzongzhuan/RuoYi-Vue/blob/v3.8.9/ruoyi-ui/src/views/system/user/profile/userInfo.vue) 和 [userAvatar.vue](https://github.com/yangzongzhuan/RuoYi-Vue/blob/v3.8.9/ruoyi-ui/src/views/system/user/profile/userAvatar.vue)，沿用资料编辑、独立头像预览/上传、成功刷新资料的交互；不复制本项目不存在的手机号、性别等字段。
 
 本节为本地实现；本轮没有发布生产。前端 typecheck/Lint/192 files 2250 tests/build 均通过；后端资料与头像 29 项、隔离 SQLite HTTP 9 项通过；浏览器三档视口 15 个状态无溢出、无 pageerror。浏览器 API 使用模拟响应，实际 HTTP 使用隔离认证依赖与内存头像存储；不计为生产账号或真实邮箱/验证码验收。证据保存在 `/tmp/memograd-web-account-20261121`。下文保留旧独立工程的历史设计与验收，不作为当前页面规范。
+
+## 2026-11-20 初始登录页设计与验证（历史）
+
+以下保留 2026-11-20 初始用户登录页设计、参考和验收记录；当前登录页已增加注册、微信条件入口与双模式布局，结构和行为以文首与 `admin-frontend/src/app/(auth)/account/login/page.tsx` 为准。
 
 用户 Web 未登录页复用现有 Admin 登录的深色蓝灰背景、玻璃卡片、输入框和反馈语言，但按长期使用场景保持单列极简结构：
 
@@ -51,7 +63,7 @@
 ## 实现边界
 
 - 不新增图标或 UI 依赖；`lucide-react` 继续只用于页面已有的通用状态图标。
-- 用户与 Admin 共用的是视觉语言和交互习惯，不共用前端包、认证状态、JWT 或 Cookie。
+- 用户与 Admin 共用 `admin-frontend/` 工程、视觉语言和交互习惯，但认证状态、JWT、Cookie 和身份域继续隔离。
 - 登录页不展示 GitHub 稳定 ID、会话隔离、OTP 摘要等实现细节；这些事实保留在认证与隐私文档。
 - 移动端保持单列，320px 宽度不得出现横向滚动。
 
@@ -70,7 +82,7 @@
 
 2026-11-20 第三轮：先实读 Supabase、Cal.com、shadcn OTP 与 WAI 表单反馈，保持原有极简蓝灰登录和浅色工作台。协议、邮箱与验证码错误分别关联控件，服务失败不误标邮箱；“更换”邮箱后返回输入焦点并保留地址。安全验证完成后返回待换邮箱，长昵称与用户 ID 分行，反馈长邮箱正常换行；320px 成功提示从首次 498px 溢出修复为 320px。最终 `npm run check`（5 项 Vitest）、Impeccable `[]` 与 1280/768/390/320px 共 13 个浏览器状态通过，无 pageerror，API 为模拟响应。所测按钮和非 checkbox 输入高度至少 44px；真实第三方和生产登录仍待验收。详见 [第三轮记录及证据](../auth/AUTH_DOMAIN_ROUND3_2026-11-20.md)。
 
-## 生产发布补充（2026-11-20）
+## 生产发布补充（2026-11-20，历史）
 
 用户根路径未登录时直接呈现同一登录组件，`/login` 也可访问；管理端独立位于 `https://admin.xzshub.top`，www 301 到用户主域。生产 1280px／390px 登录与 Admin 两种登录方式共 6 个状态无横向溢出、无 pageerror；截图等待入场动画结束。
 
@@ -79,7 +91,9 @@
 真实 GitHub 发起、PKCE、浏览器 state Cookie 和取消回调通过，最终现网 token 无效 code 探针返回预期拒绝，authorize 为 302 到 GitHub 登录页；真实账号成功回调仍待验收。真实 SMTP 及生产邮箱 start 200 通过，收件箱和验码登录仍待验收。微信账号如何进入统一 Web 身份管理尚待确定；不再指引用户在小程序绑定邮箱，也不因首次 GitHub 登录自动合并旧账号。
 
 
-## 2026-11-23 用户端公式预览与账号绑定修复（2026-11-24 已发布）
+## 2026-11-23 用户端公式预览与账号绑定修复（2026-11-24 已发布，历史状态）
+
+> 本段保留 2026-11-23 当时状态；其后 2026-11-28/29 已增加 Web 微信 OAuth 能力开关与 Web/小程序显式账号关联，“微信绑定待定/无实际账号合并”不再代表当前实现，详见文首链接。
 
 - 主导航增加 `/dashboard` 工作台、`/practice` 刷题、`/mistakes` 错题本；当时用户内容共用占位组件，保留用户指定的“用户端相关功能敬请期待，完整功能使用暂时移步小程序端”文案（2026-11-27 已由下述 Web 学习端页面替换）。工作台与管理端复用同一地址和页面入口，普通用户不请求管理端运营数据；不再提供 `/workbench` 页面。
 - 普通用户可进入 `/formulas`，复用现有目录、列表、数学排版和预览；读取 `/api/v1/formulas/catalog`、`/api/v1/formulas`、`/api/v1/formulas/{id}` 的已发布投影，不扩展 Admin 接口白名单。用户路由校验禁止公式新建、分类管理与编辑路径。

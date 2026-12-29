@@ -1,12 +1,13 @@
 # RBAC 权限系统设计规范
 
-> 版本：v2.6（通知权限同步版） | 状态：已实施 | 更新：2026-12-28
+> 版本：v2.7（权限总数、默认 admin 与角色缓存现状同步版） | 状态：已实施 | 更新：2026-12-29
 > 修订自审计报告 C1（移除 normal_user）、C3（super_admin 走 role_permissions）、C4（删除方案 B）、I5（双维度限流）、I6（role-version）、I9（用户级 nbf）
 >
 > - **变更原因**：2026-05-30 同步 Phase 7 新增 `ai_setting:read` / `ai_setting:write` 权限、seed 覆盖与 AI 解析额度绕过语义。
 > - **变更原因**：2026-08-29 新增 `system:read` / `system:write` / `system:backup`，并将用户/Admin JWT 签名域隔离。
 > - **变更原因**：2026-11-21 明确普通用户读取不属于 Admin RBAC 角色；复用原 Admin 题库/图谱 API，但仅允许方法/路径白名单并返回安全投影。
 > - **变更原因**：2026-12-28 同步通知管理权限 `notification:read` / `notification:send`；`v35_station_notifications` 将其绑定到 `super_admin` 与默认 `admin`，不依赖 `app-user:read`。
+> - **变更原因**：2026-12-29 按 `ADMIN_PERMISSION_DEFINITIONS` 与 `ADMIN_ROLE_PERMISSION_NAMES` 核对为 **49 项权限**、默认 `admin` **32 项权限**，并同步按角色缓存键 `admin:perm:role:{roleId}`；旧 `admin:perm:user:{userId}` TypeScript 示例仅保留为历史伪代码。
 
 ---
 
@@ -42,6 +43,8 @@
 | `app-user:read` | 查看普通用户列表和详情 |
 | `app-user:write` | 编辑普通用户 |
 | `app-user:ban` | 封禁/解封普通用户 |
+| `learning:read` | 查看普通用户学情概览 |
+| `learning:detail` | 查看普通用户答题、错题与复习明细 |
 
 ### 后台管理员管理（AdminUser）
 | 权限标识 | 说明 |
@@ -87,6 +90,7 @@
 | 权限标识 | 说明 |
 |---------|------|
 | `audit:read` | 查看审计日志 |
+| `user-security:read` | 查看普通用户安全事件 |
 | `dashboard:read` | 查看统计概览 |
 
 ### 系统运维
@@ -113,13 +117,14 @@
 |---------|------|
 | `sync:write` | 执行本地到云端的数据同步 |
 | `knowledge:read` | 查看知识图谱与知识状态数据 |
+| `knowledge:write` | 管理考纲版本与知识点范围 |
 | `recommendation:read` | 查看推荐策略、实验、指标与报表 |
 | `formula:read` / `formula:create` / `formula:update` | 查看、创建、编辑公式 |
 | `formula:review` / `formula:publish` / `formula:delete` / `formula:import` | 审核、发布、删除、导入公式 |
 | `formula:ai-generate` | 使用 AI 生成公式 |
 | `formula-category:read` / `formula-category:write` | 查看与管理公式分类 |
 
-> 权限名称以 `backend/app/services/admin_bootstrap_service.py` 的 `ADMIN_PERMISSION_DEFINITIONS` 为准。本文早期版本中的下划线写法（如 `app_user:read`、`admin_user:write`）已废弃。
+> 当前 `backend/app/services/admin_bootstrap_service.py` 的 `ADMIN_PERMISSION_DEFINITIONS` 共定义 **49 项权限**。本文早期版本中的下划线写法（如 `app_user:read`、`admin_user:write`）已废弃。
 
 ---
 
@@ -130,7 +135,7 @@
 ### Seed 脚本逻辑
 
 ```python
-# backend/app/services/admin_auth_service.py / Alembic seed 逻辑（示意）
+# backend/app/services/admin_bootstrap_service.py（本地 bootstrap 示意；生产权限由迁移维护）
 def seed_roles_and_permissions(session):
     permissions = load_all_permission_names()
     super_admin = upsert_role(name="super_admin", is_system=True)
@@ -159,18 +164,20 @@ WHERE r.name = 'super_admin';
 admin = [
   app-user:read, app-user:write, app-user:ban,
   notification:read, notification:send,
-  question:read, question:write, question:review, question:batch_review,
-  subject:read, subject:write,
+  question:read, question:write, question:delete, question:review, question:batch_review,
+  subject:read, subject:write, subject:delete,
   import:read, import:write,
   system:read,
   audit:read,
   dashboard:read,
-  sync:write, knowledge:read, recommendation:read,
+  sync:write, knowledge:read, knowledge:write, recommendation:read,
   formula:read, formula:create, formula:update, formula:review,
   formula:publish, formula:delete, formula:import, formula:ai-generate,
   formula-category:read, formula-category:write,
 ]
 ```
+
+`ADMIN_ROLE_PERMISSION_NAMES` 当前共 32 项，不包含 `admin-user:*`、`role:*`、`permission:read`、`system:write`、`system:backup`、`ai_setting:*`、`user-security:read`、`learning:*`。`super_admin` 仍通过 `role_permissions` 显式绑定全部 49 项权限，由启动/bootstrap 与 Alembic 迁移共同维护。
 
 ---
 
@@ -190,7 +197,7 @@ async def create_import_enrich_task(
 ): ...
 ```
 
-执行顺序：`get_current_admin → require_role（如需要）→ require_permissions → 业务逻辑`
+执行顺序：`get_current_admin → require_roles（如需要）→ require_permissions → 业务逻辑`
 
 **关键**：权限依赖内部统一检查用户通过 `role_permissions` 获得的权限集合，不应有 `if (isSuperAdmin) return true` 分支。super_admin 之所以拥有全部权限，是因为 seed 阶段在 role_permissions 表中显式绑定了全部权限。
 
@@ -207,28 +214,24 @@ async def create_import_enrich_task(
 - 保存、设不限和恢复默认要求 `super_admin`、`ai_setting:write` 和 `app-user:read`。
 - 普通用户目录列表仍使用原 `app-user:read` 权限；缺少 AI 策略权限的管理员不应因此看到策略入口或让整个列表返回 403。
 
-### 4.2 页面级（Next.js Middleware + Layout）
+### 4.2 页面级（当前实现：AdminShell + route-access）
+
+当前仓库没有 `middleware.ts`、`withPermission` HOC 或 `PermissionGuard`。页面级可见性由 `admin-frontend/src/components/layout/admin-shell.tsx`、`sidebar.tsx`、`src/lib/routes.ts` 与 `src/lib/route-access.ts` 实现：
+
+- 未登录时由 `AdminShell` 跳转到 `/login` 或 `/account/login`。
+- `canViewRoute(route, permissions, isSuperAdmin)` 按路由的 `permission`、`anyPermission` 和 `superAdminOnly` 判断；无权限时跳转到第一个可见路由，缺省为 `/account`。
+- 这只是前端 UX 门禁；后端 `require_permissions` 始终是授权权威。
+
+以下早期 HOC 示例仅保留为历史伪代码，当前代码中不存在：
 
 ```typescript
-// middleware.ts — 未登录跳转 /login
-// (admin)/layout.tsx — 无对应权限跳转 /403
-
-// withPermission HOC
+// 历史伪代码：middleware.ts + withPermission HOC，当前已被 AdminShell/route-access 替代
 export default withPermission('app-user:read')(AppUsersPage)
 ```
 
 ### 4.3 按钮级（React 组件）
 
-```tsx
-<PermissionGuard permission="app-user:ban">
-  <Button>封禁用户</Button>
-</PermissionGuard>
-
-const { hasPermission } = usePermission()
-if (hasPermission('question:delete')) { ... }
-```
-
-前端权限列表来源：登录后调用 `GET /auth/me` 获取，缓存到 Zustand。
+当前页面从 `useAuthStore((state) => state.permissions)` 读取权限，并调用 `hasPermission(permissions, permissionKey)` 控制按钮和操作入口；部分页面仅允许 `super_admin` 时还会同时检查 `role.name`。后端仍对每个写操作独立授权，不能只依赖前端隐藏按钮。
 
 ---
 
@@ -365,15 +368,15 @@ async updateAdminUserRole(id: number, newRoleId: number) {
 ### 6.2 Token 生命周期
 
 - Access Token：`2h`，`type=admin`
-- Refresh Token：`7d`，`type=admin_refresh`（存储在 HttpOnly + Secure + SameSite=Strict Cookie）
+- Refresh Token：`7d`，`type=admin_refresh`（存储在 HttpOnly + Secure + SameSite=Lax Cookie）
 - 登出：将 access token 的 jti 写入 `admin:jwt:blacklist:{jti}`（TTL = 剩余有效期）
 - 密码修改：立即更新 `admin:user:nbf:{userId} = now()`，所有签发于此前的 token 失效
 
 ### 6.3 用户级强制失效（I9 新增）
 
 ```typescript
-// 强制踢出某用户的所有会话
-await redis.set(`admin:user:nbf:${userId}`, Date.now() / 1000);
+// 强制踢出某用户的所有会话；标记覆盖当前 access(2h) 与 refresh(7d) 的最长生命周期
+await redis.set(`admin:user:nbf:${userId}`, Date.now() / 1000, 'EX', 30 * 24 * 60 * 60);
 
 // JwtAuthGuard 校验
 const nbf = await redis.get(`admin:user:nbf:${userId}`);
@@ -382,114 +385,94 @@ if (nbf && jwt.iat < parseInt(nbf)) {
 }
 ```
 
+当前实现使用严格 Redis 读取/写入；Redis 不可用时鉴权与强制失效返回 `503`，不能降级为“无 nbf 标记”。
+
 应用场景：
 - 修改密码 / 重置密码
 - 怀疑账号被盗
 - 角色变更（敏感时启用）
 
-### 6.4 登录失败限流（I5 修订：双维度）
+### 6.4 登录失败限流（当前实现：按 `(IP, username)` 限流，账号级仅监测）
+
+当前实现位于 `backend/app/api/v1/admin_auth.py`：
 
 ```
-admin:login:fail:ip:{ip}        默认 TTL=15min, threshold=5
-admin:login:fail:user:{username} 默认 TTL=15min, threshold=5
+admin:login:fail:{sha256(ip|username)}      → 失败次数，TTL=ADMIN_LOGIN_WINDOW_SEC（默认 15min）
+admin:login:account_fail:{hmac(username)}   → 跨来源失败监测，TTL 同上，但不会硬锁定账号
+admin:login:alert:{hmac(username)}          → 跨来源告警去重锁，TTL 同上
 ```
 
 规则：
-- 任一维度达到阈值即返回 429，并带 `Retry-After`
-- 登录失败详情不泄露密码校验过程；成功后清除 IP、用户名失败计数
-- 具体阈值由 `ADMIN_LOGIN_MAX_FAILURES`、`ADMIN_LOGIN_WINDOW_SEC` 配置控制
+
+- 只有 `(IP, username)` 达到 `ADMIN_LOGIN_MAX_FAILURES`（默认 5）才返回 429 与 `Retry-After`；密码错误返回 401。
+- 账号级计数用于跨来源暴力尝试告警，不用于全局锁号，避免未认证调用者制造管理员登录 DoS；部署层另有 nginx 限流。
+- 登录成功后清除对应 `(IP, username)` 与账号级失败计数；错误响应不泄露密码校验过程。
+- 具体阈值由 `ADMIN_LOGIN_MAX_FAILURES`、`ADMIN_LOGIN_WINDOW_SEC` 控制。
+
+以下为早期独立 IP/账号锁定的历史伪代码，当前已由上面的实现替换：
 
 ```typescript
-async login(dto: LoginDto, ip: string) {
-  const userKey = `admin:login:fail:user:${dto.username}`;
-  const ipKey = `admin:login:fail:ip:${ip}`;
-
-  if ((await redis.get(userKey) || 0) >= 5) {
-    throw new UnauthorizedException('用户名或密码错误'); // 不暴露锁定
-  }
-  if ((await redis.get(ipKey) || 0) >= 10) {
-    throw new UnauthorizedException('用户名或密码错误');
-  }
-
-  const user = await this.prisma.adminUser.findUnique({ where: { username: dto.username } });
-  const ok = user && await bcrypt.compare(dto.password, user.passwordHash);
-
-  if (!ok) {
-    await redis.incr(userKey); await redis.expire(userKey, 1800);
-    await redis.incr(ipKey);   await redis.expire(ipKey, 600);
-    throw new UnauthorizedException('用户名或密码错误');
-  }
-
-  await redis.del(userKey);
-  return this.issueTokens(user);
-}
+// 历史伪代码，非当前实现
+const userKey = `admin:login:fail:user:${dto.username}`;
+const ipKey = `admin:login:fail:ip:${ip}`;
 ```
 
 ---
 
 ## 七、权限缓存一致性（I6 修订：role-version 机制）
 
-### 7.1 设计
+### 7.1 当前设计（2026-12-29 源码核对）
+
+当前实现位于 `backend/app/core/admin_security.py`，权限集按**角色**缓存，不再按用户缓存：
 
 ```
-admin:role:version:{roleId}      → uuid（角色每次更新时刷新）
-admin:perm:user:{userId}         → { version, permissions[] }，TTL=15min ± 抖动
+admin:role:version:{role_id}  → uuid（无 TTL，首次读取时懒创建，角色权限变更时覆盖）
+admin:perm:role:{role_id}     → { version, permissions[] }，TTL=900s ± 10%
 ```
 
-### 7.2 校验流程
+- 用户到角色的映射不缓存：每次鉴权都已从 DB 读取当前 `AdminUser`，`require_permissions` 使用该行的当前 `role_id`；因此用户换角色后会直接查询新角色的权限集。
+- 同一角色的管理员共享同一份权限集缓存；角色权限变更只需刷新一个 role version 并删除一个 role 缓存项。
+- `admin:role:version:{role_id}` 不存在时按需生成 uuid；缓存项只有在 `version` 与当前 role version 完全一致且 `permissions` 为列表时才命中。
+- Redis 不可用或 strict cache 读写失败时返回 `None` 并回退实时 DB 查询；认证/授权不会把不可用 Redis 当作“已有全部权限”。
 
-```typescript
-async getUserPermissions(userId: number): Promise<string[]> {
-  const cacheKey = `admin:perm:user:${userId}`;
-  const cached = await redis.get(cacheKey); // { version, permissions }
+### 7.2 当前读取流程
 
-  if (cached) {
-    const currentVersion = await redis.get(`admin:role:version:${cached.roleId}`);
-    if (cached.version === currentVersion) return cached.permissions;
-    // version 不匹配 → 视为缓存失效
-  }
-
-  // Cache miss / 失效 → 查 DB
-  const { roleId, permissions } = await this.loadFromDB(userId);
-  const version = await this.ensureRoleVersion(roleId);
-  await redis.set(cacheKey, JSON.stringify({ roleId, version, permissions }),
-                  'EX', 900 + Math.floor(Math.random() * 90)); // 15min ± 抖动
-  return permissions;
-}
-```
+1. `resolve_admin_token` 验证 JWT、黑名单与用户级 `nbf`，并从 DB 读取当前有效管理员行。
+2. `require_permissions` 调用 `_get_permission_names(db, current_admin.role_id)`。
+3. `_get_role_version(role_id)` 读取 `admin:role:version:{role_id}`；缺失时生成并写入 uuid，Redis 不可用时返回 `None`。
+4. version 可用时读取 `admin:perm:role:{role_id}`；版本匹配直接复用，失配或 miss 则从 `role_permissions`/`permissions` 查询。
+5. 查询成功后以 `900s ± 10%` 抖动 TTL 回写；任何缓存异常只降级为查 DB。
 
 ### 7.3 角色权限变更时
 
-```typescript
-async updateRolePermissions(roleId: number, permissionIds: number[]) {
-  await this.prisma.$transaction([
-    this.prisma.rolePermission.deleteMany({ where: { roleId } }),
-    this.prisma.rolePermission.createMany({
-      data: permissionIds.map(pid => ({ roleId, permissionId: pid }))
-    }),
-  ]);
-
-  // 刷新 version → 所有持有该 role 的用户缓存自动失效
-  await redis.set(`admin:role:version:${roleId}`, uuid());
-
-  // 写 audit log（critical）
-  await this.auditLog.write({
-    action: 'role.update_permissions',
-    severity: 'critical',
-    resourceType: 'role',
-    resourceId: roleId,
-    detail: { before, after, extra: { affectedUsers: '<count>' } },
-  });
-}
-```
-
-**无需 SCAN，无需枚举所有用户。**
+- 数据库中的 `role_permissions` 更新是权威事务；提交后调用 `bump_role_version(db, role_id)`。
+- 若 version 标记存在，使用新 uuid 覆盖并删除 `admin:perm:role:{role_id}`；若标记尚不存在，则没有可引用的缓存，无需额外无效化。
+- 失效动作是 best-effort：Redis 故障不影响已经提交的 DB 角色变更；若无效化因短暂故障失败，旧缓存最长受约 15 分钟 TTL 约束。
+- 该设计不需要 `SCAN`，也不需要枚举或逐个删除所有同角色用户缓存。
 
 ### 7.4 单个用户角色变更
 
+当前没有 `admin:perm:user:{userId}` 缓存项需要清理。管理员角色仍由管理员更新接口写入受保护字段；下次鉴权从 DB 读取新的 `role_id` 后自然使用新角色权限集。
+
+### 7.5 历史伪代码（旧按用户缓存方案，非当前实现）
+
+以下 TypeScript/NestJS 示例保留用于说明旧 `admin:perm:user:{userId}` 设计，已被 7.1–7.4 的按角色实现替代，不能作为现行实现或排障依据：
+
 ```typescript
-await redis.del(`admin:perm:user:${userId}`); // 立即清自己的缓存
-// 可选：同时更新 nbf 强制踢出（敏感场景）
+// 历史伪代码：旧版按用户缓存，当前已替换为 admin:perm:role:{roleId}
+async getUserPermissions(userId: number): Promise<string[]> {
+  const cacheKey = `admin:perm:user:${userId}`;
+  const cached = await redis.get(cacheKey);
+  if (cached) {
+    const currentVersion = await redis.get(`admin:role:version:${cached.roleId}`);
+    if (cached.version === currentVersion) return cached.permissions;
+  }
+  const { roleId, permissions } = await this.loadFromDB(userId);
+  const version = await this.ensureRoleVersion(roleId);
+  await redis.set(cacheKey, JSON.stringify({ roleId, version, permissions }),
+                  'EX', 900 + Math.floor(Math.random() * 90));
+  return permissions;
+}
 ```
 
 ---

@@ -1,8 +1,18 @@
 # 速记公式阅读与薄荷色主题
 
-更新日期：2026-11-20。当前交互以“悬浮切卡与图像稳定性追修”一节为准；较早的模式位置、固定卡高与控件规格仅用于追溯。
+更新日期：2026-12-29。当前实现见下节；其后 2026-11-20 及更早章节按日期保留为历史记录，其中切卡胶囊、5 秒隐藏、固定高度与旧配色已不再适用；阅读布局、展开、手势与 520ms 翻转等仍被当前源码继承的机制保留沿用。
 
-## 悬浮切卡与图像稳定性追修（2026-11-20，当前实现）
+## 当前实现（2026-12-29）
+
+- 公式库 `miniprogram/subpackages/formulas/library/index.wxml:1-72` 使用 `premium-nav variant="folio"` 与 `#E9F2EE` 导航背景；页头包含学科选择、当前学科名称和“续读”，搜索与筛选同排，底部提供“抽一题 / 待温”操作。搜索行不直接展示阅读模式；浏览/背诵切换位于筛选底部面板的“阅读模式”分组（`library/index.wxml:255-346`）。
+- 阅读器 `subpackages/formulas/reader/index.wxml:1-100` 使用 `premium-nav variant="handout" background-color="#E9F2EE"`；顶部为固定元信息行，集中显示当前浏览/背诵状态、上一张/下一张、序号/随机上下文与收藏按钮。页面不再有底部悬浮切卡胶囊或 5 秒无操作隐藏计时器。
+- 当前视觉基准：reader 页面背景 `#F3F6F4`、正文 `#13251F`、强调 `#1F6E59`，顶部/导航过渡为 `#E9F2EE`（`reader/index.wxss:3-25`、`reader/index.json`）；公式库主题与之对齐（`library/index.wxss:9-52`、`library/index.json`）。
+- 浏览模式显示完整公式、要点、易错、例题与函数图章节；背诵模式在同一主卡上翻转，题面与答案各自滚动。2026-12-28 后题面使用 folio 背景图：`formula` / `key_conclusion` / `complexity` / `protocol_rule` / `comparison` 等使用 `assets/folio/bg-celadon.webp`，`definition` / `confusable` / `trap` 使用 `assets/folio/bg-bamboo.webp`，未知或空类型回落到青瓷背景，映射见 `components/formula-card/index.js:13-35`。
+- 背诵阶段高度按实际窗口、导航与安全区计算：`reader/index.js:196-215` 产出 `recitationHeight`（下限 240px），卡片 `.fc-flip-stage.is-recite` 使用动态高度而非固定 760rpx；答案头部提供“答案目录与掌握状态”展开入口，内含章节导航和掌握切换（`formula-card/index.wxml:141-160`）。
+- 卡库结果稳定后以 `route-enter-opacity` 入场；reader 不使用 `route-enter-*`，切卡仅由 `.fr-transition-stage` 做透明度过渡（`reader/index.js:24-29`、`reader/index.wxss:50-58`），确保原生 rich-text 祖先保持无 transform。reduce-motion 下关闭过渡。翻转仍由 `miniprogram/styles/recall-flip.wxss:2` 提供 520ms 透视动画。
+- 放大阅读继续使用原生 `page-container` + `motion-sheet`（`formula-card/index.wxml:174-208`）；公式横滑隔离、打开前尺寸预计算、关闭不替换当前卡片等既有机制保留。真实微信运行时与真机验收仍需单独记录。
+
+## 历史：悬浮切卡与图像稳定性追修（2026-11-20）
 
 - 背诵卡舞台使用手机可用底部空间，仅预留安全区与 12px 外边距；切卡胶囊左下悬浮，与右侧显示答案／返回题面分开。
 - 5 秒无操作隐藏胶囊，触摸／滚动／切卡唤醒，持续触摸不隐藏。隐藏不改变舞台高度或拦截触摸，页面切后台暂停、返回重启，卸载清理。
@@ -26,7 +36,7 @@
 - 切卡胶囊可见表面缩至 34px 高，两个切卡点击区域保持 44px；题面短标题居中，长题面自然滚动，回想提示与显示答案保持可达，继续使用单张主卡的 3D 翻面。
 - 本轮原生模板编译及内容分支、公式数学渲染、行为回归和两轮合成视觉已通过；真实微信运行时／真机尚未验收。详情见 [公式与选科交互记录](MINIAPP_CARD_NAVIGATION_2026-11-20.md)。
 
-## 范围与配色依据
+## 范围与配色依据（2026-11-20，历史）
 
 - 修改范围为 `miniprogram/subpackages/formulas/` 的公式库、reader 和 formula-card。
 - 色调与 `miniprogram/subpackages/study/practice/practice.wxss` 协调：reader 页面背景
@@ -83,14 +93,14 @@
 - 按分组及窗口尺寸缓存排版，重复打开直接复用。内容改变时清空缓存，窗口尺寸或安全区
   改变时重新计算；关闭、换卡及组件卸载使未完成的测量回调失效。
 - 仅超宽内容展示横滑说明。短内容保持紧凑，长内容达到上限后内部纵向滚动。
-- 面板打开时，通过 `readingchange` 事件隐藏 reader 的切卡胶囊，避免遮挡公式。
+- 面板打开时，通过 `readingchange` 事件隐藏 reader 的切卡胶囊，避免遮挡公式（2026-11-20 历史行为；当前无悬浮切卡胶囊）。
 - 复用 `formulastart` / `formulaend` 手势隔离；展开期间不将公式横滑当作切卡。
 - 关闭不替换当前卡片、不重置 reader 滚动位置；原生 `afterleave` 与关闭图标共用幂等关闭。
 - 卡片内容发生变化时关闭旧的阅读面板，避免保留上一张公式。
 
 ## 3D 卡片翻转（2026-11-19）
 
-- 公式卡使用 560rpx 同尺寸双面舞台，保留 520ms 透视翻转与背面隐藏；减少动态效果时关闭过渡。
+- 公式卡使用 560rpx 同尺寸双面舞台，保留 520ms 透视翻转与背面隐藏；减少动态效果时关闭过渡（固定 560rpx 阶段为 2026-11-19 历史规格；当前朗读高度按窗口动态计算，520ms 翻转保留）。
 - 背面完整遍历预先准备的公式分组、显示行和分行片段，修复原来只显示首行首片段的遗漏。
   长公式可横向滚动，多组内容在背面纵向滚动，专用“翻回正面”入口与阅读手势分离。
 - 位移超过 10px、多指或取消手势会暂时阻止点击翻面；放大阅读期间不翻转。

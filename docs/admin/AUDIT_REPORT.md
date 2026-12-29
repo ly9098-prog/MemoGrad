@@ -1,5 +1,7 @@
 # 后台管理系统规划方案 — 生产环境级架构审计报告
 
+> **历史审计边界**：本报告完成于 2026-05-26，审计对象是当时由 Sonnet 生成的 9 份独立 Admin 规划稿；其中的 NestJS、Prisma、BullMQ、Next.js 15 与独立后台判断不代表当前架构。现行实现已经收敛为现有 FastAPI + SQLAlchemy + Alembic 与共享 `admin-frontend/`，请以 [ADMIN_ARCHITECTURE](ADMIN_ARCHITECTURE.md)、[ADMIN_API_SPEC](ADMIN_API_SPEC.md) 和 [RBAC_RULES](RBAC_RULES.md) 为准；下文保留原样用于追溯决策。
+
 > 审计日期：2026-05-26
 > 审计对象：Sonnet 生成的 9 份规划文档
 > 审计标准：长期运营型生产环境产品

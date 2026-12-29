@@ -1,12 +1,14 @@
 # AI 学习建议与预热执行兼容基线
 
-核对日期：2026-10-24。对应重构计划阶段 0；范围仅限 `ai_service.generate_advice`（学习建议生成）和 `prewarm_wrong_question_analysis`（错题分析预热），不表示学习域、OCR 导入或全栈阶段 0 完成。
+核对日期：2026-10-24；2026-12-29 校正入口路径与当前能力口径。对应重构计划阶段 0；范围仅限 `ai_service.generate_advice`（学习建议生成）和 `prewarm_wrong_question_analysis`（错题分析预热），不表示学习域、OCR 导入或全栈阶段 0 完成。
 
 ## 1. `generate_advice`
 
-入口 `POST /api/v1/ai/n` → `ai_service.generate_advice(db, user_id, subject_id)`。
+入口 `POST /api/v1/ai/study-advice` → `ai_service.generate_advice(db, user_id, subject_id)`。
 
 ### 1.1 无模型回退
+
+> 当前 `AICapability` 正式枚举不含 `analysis`，仅保留字符串兼容 shim；模型能力与回退链以 `backend/app/services/model_config_resolver.py` 为准。
 
 `resolve_llm_runtime_config(db, feature="analysis")` 返回 None → 立即返回 `get_fallback_advice()`，`from_fallback=True`、`model="fallback"`、`tokens_used=0`，不查询错题、不写 AiChat。
 
@@ -18,15 +20,16 @@
 
 ### 1.3 LLM 调用与持久化
 
-- `chat_with_db_model(db, messages, feature="analysis")` 调用；返回 None → 抛 `RuntimeError("AI分析模型未配置")`。
-- 任何异常 → 返回 `get_fallback_advice()`，`from_fallback=True`，不写 AiChat。
-- 成功 → 解析 JSON（失败时回退为 `{"overall_assessment": raw_content}`），写 `AiChat(session_type="study_advice")`，commit，返回 `from_fallback=False`。
+- 构建 messages 后调用 `reserve_token_budget(db, user_id, estimate_chat_token_reservation(messages))` 原子预留用户日/月额度；返回 None（额度不足或 Redis 准入失败）→ 返回 `get_fallback_advice()`，不调用模型；策略不可用等 `AIResourceRejectedError` 继续向统一资源拒绝处理抛出。
+- 通过 `chat_with_db_model(db, messages, feature="analysis", rate_limit=reservation.rpm_limit)` 调用；返回 None → 取消预留并返回 fallback。
+- `AIResourceRejectedError` → 取消预留并继续向上抛出，交给统一资源拒绝响应处理；其他模型调用异常 → 保留预占额度并返回 fallback（上游可能已经计费）。
+- 成功 → 解析 JSON（失败时回退为 `{"overall_assessment": raw_content}`），写 `AiChat(session_type="study_advice")`，commit，再按实际 `tokens_used` 结算预留，返回 `from_fallback=False`。
 
-不变量：无模型或调用失败时返回确定性回退且不持久化；成功时持久化完整响应。
+不变量：无模型、额度不足或普通调用失败时返回确定性回退且不持久化；资源拒绝保留为 typed error；成功时持久化完整响应并完成额度结算。
 
 ## 2. `prewarm_wrong_question_analysis`
 
-入口：worker task_type=`prewarm_analysis` → `prewarm_wrong_question_analysis(wrong_question_id, user_id, expected_revision, force_regenerate, baseline_generated_at)`。
+入口：worker task_type=`prewarm_analysis` → `prewarm_wrong_question_analysis(wrong_question_id, user_id, expected_revision, force_regenerate, baseline_generated_at)`；同步预热/恢复接口为 `POST /api/v1/ai/error-analysis/prewarm` 与 `POST /api/v1/ai/error-analysis/recover`。
 
 ### 2.1 独立会话
 

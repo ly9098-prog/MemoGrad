@@ -2,7 +2,7 @@
 
 ## 概述
 
-本地开发环境（i7 + RTX3060）执行大规模 OCR 导入后，通过增量同步将 `questions`、`tags` 以及题目知识点关联（`question_knowledge_points`）推送到云端生产服务器（2C2G PostgreSQL）。
+本地开发环境（i7 + RTX3060）执行大规模 OCR 导入后，通过增量同步将 `questions`、`tags` 以及题目知识点关联（`question_knowledge_points`）推送到生产环境（2026-12-27 迁移后的单节点 K3s，宿主机 4 vCPU / 约 3.57 GiB RAM + PostgreSQL，见[单节点迁移运行手册](../operations/k3s-single-node-migration.md)）。
 
 设计原则：
 - **单向同步**：仅本地→云端，不反向拉取
@@ -190,13 +190,15 @@ python3 -m scripts.sync_to_cloud --dry-run
 
 - API 端点受 Admin RBAC 保护，需要 `sync:write` 权限
 - 审核生命周期（2026-10-31 安全审计修复）：`review_status`/`is_active` 不再属于普通同步字段。仅同时持有 `question:review` 的调用方才会应用包内生命周期字段，且遵循 `_REVIEW_ALLOWED_TRANSITIONS`（仅 re_pending→approved/rejected、rejected→approved），激活仅限 approved；仅 `sync:write` 时新建题目一律落为 `re_pending` + `is_active=false`，已有题目保持原状态。每次成功提交写入 `sync.import` 审计记录（severity=important）。
-- JWT token 通过 `--token` 传入，不持久化
+- Admin JWT 通过 `--token` 传入，不持久化；至少需要 `sync:write`，若需同步审核生命周期字段还须持有 `question:review`
 - IntegrityError 捕获防止并发/重试导致的重复插入
-- Payload 大小限制防止 2C2G 服务器 OOM
+- Payload 大小限制防止生产 Pod/宿主机因单次大包 OOM（2026-12-27 迁移记录宿主机为 4 vCPU / 约 3.57 GiB RAM，仍受 Pod limits 约束）
 
 ---
 
 ## 验证清单
+
+> 以下勾选项与 `554 passed` 是历史批次验证记录，不是 2026-12-29 的重新执行结果。
 
 - [x] 本地 `init_db()` 自动补齐 sync 列
 - [x] 新建题目/标签自动获得 sync_uuid
@@ -206,7 +208,7 @@ python3 -m scripts.sync_to_cloud --dry-run
 - [x] 修改本地题目后重新同步 → 对应题目被 UPDATE
 - [x] 云端更新时间更新的记录 → SKIP + 冲突报告
 - [x] 题目知识点经关联表同步：导出 `load_question_kps`、云端 `sync_question_knowledge_points(source="sync", replace=True)` 重建映射（`sync_to_cloud.py` + `knowledge_point_service.py`）
-- [x] 现有测试全部通过（554 passed）
+- [x] 历史批次测试通过（554 passed）
 
 ---
 

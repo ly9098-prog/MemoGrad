@@ -148,7 +148,7 @@ k3s kubectl -n memograd rollout status deployment/admin --timeout=300s
 k3s kubectl -n memograd rollout status deployment/web --timeout=300s
 ~~~
 
-核对 worker/scheduler 的角色日志、数据库与 Redis 心跳、队列积压以及任务完成证据。它们没有 HTTP 探针，当前清单不把“进程活着”包装成任务链路健康；必须执行真实的异步任务与导出验收。API liveness 使用 /health/live，readiness 使用 /health/ready，均带生产 Host。
+核对 worker/scheduler 的角色日志、数据库与 Redis 心跳、队列积压以及任务完成证据。在线 `v5.6.2` 清单没有 worker/scheduler 的 HTTP 探针；`main@a064a942c` 已加入本地协议 1 exec 探针但尚未部署/应用到在线 Deployment。不能只把“进程活着”包装成任务链路健康，仍须执行真实的异步任务与导出验收。API liveness 使用 /health/live，readiness 使用 /health/ready，均带生产 Host。
 
 检查源 Nginx 已停止、80/443 空闲后，启动新入口。该动作会恢复公网访问；若需要封闭验收，应先在已授权入口/安全组策略下限制访问。
 
@@ -247,7 +247,7 @@ kerr app
 
 历史 PostgreSQL archive 由 17 版工具生成，15 版 pg_restore 报 archive header 1.16 不支持；核验改用现有备份镜像中的 PostgreSQL 17.12 客户端，且保留该镜像供后续恢复使用。旧 manifest 是历史备份记录，未为删除历史文件而覆盖其内容；服务器保存了独立清理计划与删除清单。
 
-清理后 9 个原容器的 ID、镜像、启动时间和重启计数均与清理前一致，HTTPS /health/live 返回正常。当前已满足约 0.79 GiB 源数据加 8 GiB 余量的磁盘复制门槛；预拉镜像后仍须重新检查。生产 K3s 安装、停写复制和切流尚未执行。
+清理后 9 个原容器的 ID、镜像、启动时间和重启计数均与清理前一致，HTTPS /health/live 返回正常。当时已满足约 0.79 GiB 源数据加 8 GiB 余量的磁盘复制门槛；预拉镜像后仍须重新检查。截至该清理时点（切换前），生产 K3s 安装、停写复制和切流尚未执行；当天后续结果见[实际切换与验收记录](#实际切换与验收记录2026-12-27)。
 
 - [单 server / SQLite 架构](https://docs.k3s.io/architecture)
 - [K3s 配置与版本固定](https://docs.k3s.io/installation/configuration)
@@ -302,7 +302,7 @@ GitHub 直连下载发生超时和限流，本次转为从同一官方 release �
 
 首次配置和逐阶段失败处理见 [GitHub Actions 发布说明](k3s-github-actions.md)。发布网关调用服务器预装的 `release.py`。
 
-当前 GitHub `Deploy` 工作流已切换到 K3s：测试与固定 digest 镜像发布通过后，只把 `request.json`、`backend.oci.tar`、`frontend.oci.tar` 三个数据文件上传到 `<deploy-root>/deploy/k3s/.generated/actions-<run_id>-<attempt>/`，再通过受保护 systemd-run 执行 `release.py`。脚本会暂停维护定时器，停止 Nginx 与业务写入，执行停写备份，导入并校验镜像，按 Recreate 应用候选 Deployment，检查就绪并恢复入口；失败时根据是否已有新写入执行恢复或保持入口关闭。工作流不会复制源码、文档、测试或本地缓存。
+当前 GitHub `Deploy` 工作流已切换到 K3s：默认 `offline` 模式在测试与固定 digest 镜像发布通过后上传 `request.json`、`backend.oci.tar`、`frontend.oci.tar` 三个数据文件；可选的 `registry` 模式只上传 `request.json`，由服务器在停写前拉取固定 digest。包上传至 `<deploy-root>/deploy/k3s/.generated/actions-<run_id>-<attempt>/` 后，通过受保护 systemd-run 执行 `release.py`；模式选择与服务器准备见 [GitHub Actions 发布说明](k3s-github-actions.md)。脚本会暂停维护定时器，停止 Nginx 与业务写入，执行停写备份，导入或拉取并校验镜像，按 Recreate 应用候选 Deployment，检查就绪并恢复入口；失败时根据是否已有新写入执行恢复或保持入口关闭。工作流不会复制源码、文档、测试或本地缓存。
 
 涉及配置、清单或 Schema 变更时，使用 ACTIVE 指向目录中的 compose-manual.json 和 inventory-k3s.json 作为配置基线，调用 `render.py` 生成新的私密 release 并执行 server dry-run；不能篡改旧快照。经过审核的 Schema 变更才显式执行迁移 Job，普通镜像更新不执行数据库迁移。初始应用清单为零副本，不要无检查地对在线环境全量 apply。备份和证书续期已按 K3s 运行；旧 Compose `deploy/scripts/deploy.sh` 仍由 ACTIVE 标记拒绝，Compose 镜像、容器与卷只作为回退资料保留。
 
@@ -310,4 +310,4 @@ GitHub 直连下载发生超时和限流，本次转为从同一官方 release �
 
 19:53（UTC+8）完成 `<deploy-root>` 最小化清理：移出并删除 110 项非部署文件，释放约 1.10 GB（1,096,408,281 字节）。清理后根目录只保留 `deploy/`、`backend/.env`、`cert/`、`certbot/`、`scripts/postgres_backup.py`、`logs/` 与 `.docker/`；Docker 回退卷、镜像、K3s 状态目录及 `<backup-dir>` 未改动。删除隔离期间及删除后复验：8 个 Deployment 均为 Running、重启次数未增加，9 个 PVC 为 Bound，`ops.sh health` 返回成功，`memograd-backup.timer` 保持 enabled/active。
 
-禁止把仓库根目录 `rsync` 到 `<deploy-root>`，不要使用整树 `--delete`，也不要把 `backend/`、`admin-frontend/`、`miniprogram/`、`sql/`、`static/`、`assets/`、`docs/`、`tests/`、`tasks/`、`tools/`、`utils/`、本地缓存、`.codebase-memory`、`.admin-runtime-*` 或旧备份重新同步到服务器。`.deployignore` 是人工同步运维工具时的 rsync 白名单过滤器，只允许 `deploy/` 与 `scripts/postgres_backup.py`；正常发布只走 GitHub Deploy 的三文件网关上传。服务器侧 `.env`、证书、`deploy/k3s/.generated/` 和 `<backup-dir>` 必须由服务器侧维护，不得被同步覆盖。
+禁止把仓库根目录 `rsync` 到 `<deploy-root>`，不要使用整树 `--delete`，也不要把 `backend/`、`admin-frontend/`、`miniprogram/`、`sql/`、`static/`、`assets/`、`docs/`、`tests/`、`tasks/`、`tools/`、`utils/`、本地缓存、`.codebase-memory`、`.admin-runtime-*` 或旧备份重新同步到服务器。`.deployignore` 是人工同步运维工具时的 rsync 白名单过滤器，只允许 `deploy/` 与 `scripts/postgres_backup.py`；正常发布走 GitHub Deploy 网关（默认 offline 三文件，registry 仅 request）。服务器侧 `.env`、证书、`deploy/k3s/.generated/` 和 `<backup-dir>` 必须由服务器侧维护，不得被同步覆盖。

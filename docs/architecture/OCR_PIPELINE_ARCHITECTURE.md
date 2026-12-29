@@ -3,14 +3,14 @@ title: OCR Pipeline 架构文档
 type: reference
 status: reference
 owner: ocr
-updated: 2026-12-28
+updated: 2026-12-29
 tags: [ocr, architecture, audit]
 canonical: true
 ---
 
 # OCR Pipeline 架构文档
 
-> 初版：2026-08-24（基于 `app.zip` 的静态代码审计）；2026-12-28 补充生命周期与已修复项说明。
+> 初版：2026-08-24（基于 `app.zip` 的静态代码审计）；2026-12-28 补充生命周期与已修复项说明；2026-12-29 补充 27 阶段规范与入口移除状态。
 > 审计参考：`docs/audit/OCR_PIPELINE_AUDIT_RECORDS.md`、`prompts/tasks/done/export-release-audit.md`
 >
 > **表格渲染约定**：表格控制在 2–3 列；长路径/标识符提供软换行点；复杂说明放到表格下方，避免 GitHub、文档站和窄屏预览横向溢出。
@@ -20,6 +20,10 @@ canonical: true
 > **2026-08-24 代码核对**：本地 OCR 仍以 **PP-OCRv4** 为版本指纹；OCR 纠错默认链已变为 `PaddleOCR-VL → OpenAI-compatible LLM → rule fallback`，`DeepSeekFixer` 仅保留为兼容别名。`PIPELINE_COORDINATOR_MODE` 默认仍为 `shadow`，`STRUCTURE_FREEZE_MODE` 默认仍为 `legacy`。
 
 > **2026-12-28 当前实现校正：** 当前“现在到底实现了什么”以 [CURRENT_STATE](../project/CURRENT_STATE.md) 为准；当前生产运行以[部署与运维](../operations/README.md)为准。2026-08-24 审计表中的两项 P1 已在当前源码修复：`ocr_service.get_ocr_cache_stats()` 现从 `ocr_cache_service.get_cache_stats` 读取并保留安全降级；`production_config_validator` 在 `OCR_EXECUTION_BACKEND=paddlex_http` 时要求有效 HTTPS `OCR_REMOTE_URL`，并拒绝凭据、查询参数和片段。下述 2026-08-24 表格保留为当时审计证据，不自动代表当前状态或未决项。
+>
+> **2026-12-29 规范管线补充：** 当前阶段定义是 `backend/app/features/pipeline_definition.py` 的 **27 阶段**；下文“19 阶段”等行数/阶段数均属于 2026-08-24 快照，不能据此判断当前阶段清单。显式 resumable artifact 以 `PipelineDefinition.resumable_artifacts()` 为准。
+>
+> **2026-12-29 部署画像补充：** 生产 `cloud_api` 的 PDF `extract` 只使用 PyMuPDF 文本层；文本不足 100 字符时，扫描 PDF 前置 OCR 入口会显式拒绝。非空 blocks 可继续管线，空 blocks 最终失败；该分支不会自动调用图片/批量图片使用的 `OCRGateway.recognize_pages()`。
 
 ---
 
@@ -90,7 +94,7 @@ canonical: true
 │         → import_pipeline_service.start_import_pipeline()           │
 │                                                                     │
 │  ✅ 双入口: App=小程序导入, Admin=后台导入, 共享 service 层           │
-│  ✅ 旧入口 410 Gone, OpenAPI 已清理                                  │
+│  ✅ 旧入口已从路由表彻底移除（无 410 过渡），OpenAPI 不含旧路径        │
 │  ✅ Coordinator Pipeline 接入 (2026-07-18)                          │
 │     └─ pipeline_coordinator_entry.run_pipeline() 三模式             │
 └──────────────────────────────┬──────────────────────────────────────┘
@@ -463,7 +467,7 @@ Input → Type/Safety → Native Text Probe → Page Renderer/Stream
 
 | 文件（快照行数） | 用途 | 状态 |
 |---|---|---|
-| <code>features/<wbr>pipeline_<wbr>orchestrator.py</code><br><sub>6557 行</sub> | 主编排器（19 阶段） | ✅ 生产 |
+| <code>features/<wbr>pipeline_<wbr>orchestrator.py</code><br><sub>6557 行</sub> | 主编排器（当前定义 27 阶段；行数为历史快照） | ✅ 生产 |
 | <code>features/<wbr>pipeline_<wbr>coordinator_<wbr>entry.py</code><br><sub>226 行</sub> | 统一 Pipeline 入口 | ✅ 2026-07-18 |
 | <code>features/<wbr>coordinator_<wbr>orchestrator.py</code><br><sub>303 行</sub> | Coordinator Pipeline | ✅ 新增 |
 | <code>features/<wbr>coordinators.py</code><br><sub>505 行</sub> | Stage Coordinator | ✅ 新增 |

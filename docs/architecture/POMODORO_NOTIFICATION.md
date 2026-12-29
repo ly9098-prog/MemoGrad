@@ -1,12 +1,12 @@
 # 番茄钟完成通知（字段保留、推送链路未实现）
 
-> 更新时间：2026-10-23
+> 更新时间：2026-12-29
 > 状态：本文只描述当前代码事实。微信订阅消息推送链路已于 2026-07-29（commit `0063f278`，fix(notify): remove deprecated WeChat subscribe message push feature）整体移除；`pomodoro_sessions` 的通知相关字段保留，但没有任何发送方读取它们。
 
 ## 当前事实（已确认实现）
 
 - 后端**不存在**通知调度器：`wechat_notify_service.py` 与 `pomodoro_scheduler_service.py` 已随 `0063f278` 删除；当前工作区无任何订阅消息发送代码。
-- 后端**不存在**番茄钟通知 tick：`app/services/runtime_periodic_tasks.py` 的周期任务只有 token_cleanup / staging_cleanup / export_processor / export_cleanup。
+- 后端**不存在**番茄钟通知 tick：`app/services/runtime_periodic_tasks.py` 不包含任何番茄钟任务。当前系统任务目录包含 `notification_email`、`notification_dispatch`、`refresh_token_cleanup`、`staging_cleanup`、`audit_log_cleanup`、`recommendation_metrics_daily`、`export_cleanup` 与由宿主机 systemd 调度的 `postgres_backup`；HTTP scheduler 还会启动导出处理、outbox 派发/对账、答题投影对账和任务健康监控，均与番茄钟通知无关。
 - 配置项 `POMODORO_NOTIFY_ENABLED` / `WECHAT_SUBSCRIBE_POMODORO_TEMPLATE_ID` / `POMODORO_NOTIFY_PAGE` / `POMODORO_SCHEDULER_INTERVAL_SEC` 已随功能移除，代码中无引用。
 - 小程序端无 `wx.requestSubscribeMessage` 调用。
 

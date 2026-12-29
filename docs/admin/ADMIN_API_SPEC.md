@@ -1,6 +1,6 @@
 # Admin API 规范
 
-> 版本：v2.15（通知管理） | 状态：Admin API 基础能力已上线，各批次发布时间见 `project/DEPLOY_CHANGELOG.md`；普通用户读取白名单为 2026-12-12 源码口径，通知管理按 2026-12-28 源码核对；目标环境是否启用以运行时 OpenAPI 和发布记录为准 | 更新：2026-12-28
+> 版本：v2.16（健康检查与发布边界修订） | 状态：Admin API 基础能力已上线，各批次发布时间见 `project/DEPLOY_CHANGELOG.md`；普通用户读取白名单为 2026-12-12 源码口径，通知管理按 2026-12-28 源码核对，健康端点按 2026-12-29 源码核对；目标环境是否启用以运行时 OpenAPI 和发布记录为准 | 更新：2026-12-29
 > 2026-12-12 说明：下文变更记录中的“本地实现/未部署”是当时批次状态，不代表示当前环境。当前路由、权限和响应以源码/运行时 OpenAPI 为准，发布状态见 `project/DEPLOY_CHANGELOG.md`。
 > 修订自审计报告 I8（统一 Stripe 风格）、I10（liveness/readiness）、C1（拆分 app-users 与 admin-users）
 >
@@ -16,6 +16,7 @@
 - **变更原因**：2026-11-20 新增独立 Admin 主机、邮箱 OTP、已验证邮箱密码恢复、临时密码首登改密与 host-only refresh Cookie。源码、迁移和本地测试已完成，未部署生产。
 - **变更原因**：2026-11-21 普通用户读取不再使用独立只读 JWT/Cookie 与 `/readonly/*` 业务副本。现改为复用原题库/图谱 Admin API，由后端按 Admin/普通用户身份域分别鉴权，并对普通用户限制方法/路径白名单、可见范围和响应投影；不进入 Admin RBAC，不涉及数据库迁移。
 - **变更原因**：2026-12-28 同步通知管理：Admin 端新增 `notification:read` / `notification:send` 权限与 `/api/admin/v1/notifications*` 路由，覆盖收件人搜索、预览、图片上传、立即/定时发布、编辑、删除、撤回及邮件投递状态；完整契约以[通知中心](../backend/notifications.md)为准。
+- **变更原因**：2026-12-29 按当前源码拆分 Admin 命名空间 `/api/admin/v1/health*` 与公开网关 `/health*`、`/api/v1/health`；修正 `/api/admin/v1/health/ready` 的 `dashboard:read` 鉴权与“进入 handler 后”的 HTTP 200 降级语义，并标明 `main@a064a942c` 的根 `/health/ready` 增强已提交但尚未部署。
 
 ---
 
@@ -37,7 +38,7 @@ Authorization: Bearer <access_token>
 
 Admin access token 的 `type` 必须为 `"admin"`，否则 401。普通用户 token 仍是用户身份域，不能作为 Admin token 使用；读取依赖先验证 Admin token，失败后独立验证普通用户 token，普通用户不持有 Admin Role 或 permission。
 
-公开认证入口包括用户名/密码登录、邮箱 OTP 登录、邮箱恢复和健康检查。`/auth/refresh` 使用 host-only refresh Cookie；`/auth/email/activate/*` 需要当前 Admin access token。带 Cookie 的认证入口校验 `Origin` 必须精确等于 `ADMIN_WEB_BASE_URL`，不能复用用户 Web Origin。
+公开认证入口包括用户名/密码登录、邮箱 OTP 登录和邮箱恢复；Admin 健康端点只有 `/api/admin/v1/health/live` 公开，`/health/ready` 与 `/health/export*` 需要 `dashboard:read`。`/auth/refresh` 使用 host-only refresh Cookie；`/auth/email/activate/*` 需要当前 Admin access token。带 Cookie 的认证入口校验 `Origin` 必须精确等于 `ADMIN_WEB_BASE_URL`，不能复用用户 Web Origin。
 
 ### 协议版本
 URL 携带 `/v1/`，后期升级为 `/v2/` 时保持向后兼容；不在 Header 中传版本号。
@@ -136,26 +137,45 @@ POST   /v1/auth/refresh
 - 用户退出、安全变更或封禁导致的 `user:jwt:nbf` 水位变化立即拒绝旧用户 access；用户 refresh、logout 继续沿用 `/api/v1/auth/web/*` 的既有语义。
 - 旧的独立只读方案仅作历史说明，见 [普通用户只读浏览：历史独立只读方案](../auth/ADMIN_READONLY_2026-11-21.md)。
 
-### 3.2 健康检查 `/health`（I10 修订）
+### 3.2 健康检查（I10 修订，2026-12-29 源码核对）
 
-| 方法 | 路径 | 描述 | 权限 |
-|------|------|------|------|
-| GET | `/health/live` | 进程存活（不依赖 DB/Redis） | 公开 |
-| GET | `/health/ready` | 可接收流量（DB 必须 OK） | 公开 |
-| GET | `/health` | 综合状态详情 | 公开（仅返回基础信息） |
+Admin 命名空间下的路径均以 `Base URL` 为前缀，即 `/api/admin/v1/health*`：
 
-**响应示例**：
+| 方法 | 路径 | 描述 | 权限 | HTTP 状态 |
+|------|------|------|------|-----------|
+| GET | `/health/live` | 进程存活，不访问 DB/Redis | 公开 | 恒为 200 |
+| GET | `/health/ready` | Admin DB/Redis 就绪摘要 | `dashboard:read` | 鉴权通过后 handler 返回 200；DB/Redis 探测异常通过响应体 `degraded` 表示；鉴权依赖可先返回 401/403/503/5xx |
+| GET | `/health/export` | 导出任务、数据库与 Pub/Sub 健康摘要；异常信息不对外暴露 | `dashboard:read` | 鉴权通过后 handler 返回 200；DB 异常时响应体 `degraded`；鉴权依赖可先返回 401/403/503/5xx |
+| GET | `/health/export/metrics` | 导出子系统指标 | `dashboard:read` | 200 |
+
+以下“HTTP 200 降级”仅适用于已经通过 `dashboard:read` 鉴权并进入 handler 的请求。鉴权依赖会先严格读取 Redis 黑名单/nbf 并查询 Admin 用户与权限：凭证错误或不满足权限返回 401/403，Redis 故障返回 503，数据库故障会在 handler 前以未处理异常中断，不能称为“恒为 200”或独立的免鉴权就绪探针。
+
+`/api/admin/v1/health/ready` 进入 handler 后只在 DB 正常时把状态判为 `ok`；其内部 Redis 探测失败不改变 `status=ok`，只把 `redis` 置为 `degraded`：
+
 ```json
-// /health/live
+// GET /api/admin/v1/health/live
 { "status": "ok" }
 
-// /health/ready
+// GET /api/admin/v1/health/ready（DB 与 Redis 均正常）
 { "status": "ok", "db": "ok", "redis": "ok" }
-// Redis 不可用但 DB 可用时仍返回 200
+
+// 鉴权通过且进入 handler 后，Redis 探测不可用但 DB 可用：HTTP 仍为 200
 { "status": "ok", "db": "ok", "redis": "degraded" }
-// DB 失败或关键 migration 未完成时返回 503
-{ "status": "fail", "db": "fail", "redis": "ok" }
+
+// 鉴权通过且进入 handler 后，DB 探测不可用：HTTP 仍为 200，响应体降级
+{ "status": "degraded", "db": "unavailable", "redis": "degraded" }
 ```
+
+公开网关探针不属于 Admin Base URL：
+
+| 方法 | 完整路径 | 描述 | 权限 | HTTP 状态 |
+|------|----------|------|------|-----------|
+| GET | `/health` | 旧版轻量存活响应 | 公开 | 200，`{"status":"ok"}` |
+| GET | `/health/live` | 容器存活探针，不依赖外部服务 | 公开 | 200，`{"status":"ok"}` |
+| GET | `/health/ready` | DB、Redis、Alembic head、staging、角色依赖、OCR 配置、队列与 draining 的综合 readiness | 公开 | 关键依赖失败为 503；退化但不影响接流时为 200 且 `degraded=true` |
+| GET | `/api/v1/health` | 用户 API 域公开健康摘要 | 公开 | DB/Redis 正常为 200，否则 503；只返回 `status`、`version`、`timestamp` |
+
+生产模式下根 `/health/ready` 只返回 `status` 与 `degraded`，不暴露依赖拓扑或内部错误；非生产环境附带 `checks`。`main@a064a942c` 为根 readiness 增加了 4 秒总超时、3 秒关键依赖超时、Alembic/staging/queue 短时缓存、远端 OCR 排除及 staging 空间不足降级；该提交已推送 `origin/main`，但尚未部署，不能把这些源码行为视为当前生产事实。生产发布状态以 `project/DEPLOY_CHANGELOG.md` 和实际镜像为准。
 
 ### 3.2.1 系统运维 `/system` 与任务 `/tasks`
 
@@ -468,7 +488,7 @@ POST   /v1/auth/refresh
 - 每个分组项结构为 `{ "name": string, "count": number }`
 
 **实现备注**：
-- `overview` 使用 `admin:dashboard:overview` 缓存键、`admin:dashboard:overview:lock` 防穿透锁，Redis 不可用时直接查 DB
+- `overview` 使用按上海日期分键的 `admin:dashboard:overview:{YYYY-MM-DD}` 与 `...:{date}:lock` 10 秒防穿透锁，Redis 不可用时直接查 DB；`daily` 使用 `admin:stats:daily:v2:{from}:{to}`，题目分布使用 `admin:dashboard:question-stats:v1`（120 秒），`refresh=true` 跳过读取并重算
 - 当前实现为请求触发缓存 + 锁，不依赖 BullMQ 主动刷新
 
 ### 3.12 AI 解析设置 `/ai-settings`（Phase 7 实现，2026-05-30）
@@ -581,18 +601,20 @@ POST   /v1/auth/refresh
 ```
 
 **约束**：
-- 不存在的 config_key 静默忽略（仅更新 `_DEFAULT_CONFIGS` 中定义的 17 个 key）。
+- 不存在的 config_key 静默忽略（仅更新 `_DEFAULT_CONFIGS` 中定义的 20 个 key）。键可写不等于每项都被运行时消费；当前 OCR 侧生效边界见 [OCR 使用说明](../architecture/OCR_USAGE.md#51-ocr-纠错相关配置)。
 - `ocr_correction_prompt` 和 `completion_prompt` 字段 max_length=5000，超长返回 422。
 - 写入审计日志 `action=ai_config.update, severity=normal`。
 
-**Seed 默认 config_key 清单（17 个）**：
+**Seed 默认 config_key 清单（20 个）**：
 ```
 ocr_correction_prompt, ocr_strategy_math_formula, ocr_strategy_punctuation,
 ocr_strategy_digit_letter, ocr_strategy_space_newline, ocr_structure_question_type,
 ocr_structure_options, ocr_structure_answer, ocr_structure_analysis,
 ocr_filter_max_chars, ocr_filter_max_tokens, ocr_filter_sensitive,
+ocr_fix_model, ocr_fix_strategy,
 completion_prompt, completion_auto_stem, completion_auto_options,
-completion_auto_answer_reasoning, completion_auto_knowledge_tags
+completion_auto_answer_reasoning, completion_auto_knowledge_tags,
+completion_repair_structure
 ```
 
 ### 3.15 公式卡 `/formulas`（2026-08-10 同步）

@@ -2,7 +2,7 @@
 
 > 2240AI 的 OCR 策略：可选、轻量、AI 辅助、规则优先。
 >
-> 更新于 2026-06-21（P8 功能冻结）。OCR 管线已进入生产验证阶段，核心策略不变，AI 视觉能力已从 DeepSeek VL 切换为 PaddleOCR-VL 外部 API。
+> 2026-06-21 的 P8 功能冻结为历史基线；2026-12-29 已按当前 27 阶段管线、PaddleOCR 2.10 依赖和 OCR capability 口径核对。AI 视觉能力已从 DeepSeek VL 切换为 PaddleOCR-VL 外部 API。
 
 ---
 
@@ -14,9 +14,9 @@ OCR 是**可选增强模块**，不是核心功能。通过 `OCR_ENABLED` 配置
 
 ## 图片导入状态
 
-- `GET /api/v1/import/pipelines/{pipeline_id}` 状态读取顺序：legacy `get_pipeline_status` → Redis `import:image:pipeline:{pipeline_id}` → 同进程 `_image_pipeline_store`。
-- 只有 legacy 与 image 状态都缺失时返回 404。
-- 图片上传会在入队前校验 `OCR_ENABLED` 与 PaddleOCR 是否可用，缺失时直接返回可读错误。
+- `GET /api/v1/import/pipelines/{pipeline_id}` 先校验当前用户拥有 `ImportPipeline`；不存在和非本人 pipeline 统一返回 404，随后读取 orchestrator/DB 状态，缺失时才回退 Redis `import:image:pipeline:{pipeline_id}` 与同进程 `_image_pipeline_store`。
+- 只有持久状态与 image 状态都缺失时返回 404。
+- 图片上传会在入队前按 runtime backend 校验 `OCR_ENABLED` 与 OCR 可用性：`paddlex_http` 远程模式不要求本地 PaddleOCR，缺失时返回可读错误。
 - 图片状态写入先更新内存，再 best-effort 写入 Redis，TTL 86400 秒。
 - Redis 用于跨 worker 短期状态共享与 TTL 内重启恢复；`REDIS_URL` 未配置或不可用时仅保留同进程内存回退，不保证跨 worker / 重启恢复。
 - 终态：`completed`、`failed`；非终态：`queued`、`ocr_running`、`parsing`。前端只应在终态停止轮询。
@@ -31,19 +31,19 @@ OCR 是**可选增强模块**，不是核心功能。通过 `OCR_ENABLED` 配置
 
 ## 图片 OCR 预处理与清洗
 
-- 图片 / 扫描页 OCR 统一先做预处理：宽度小于 1000 像素时按比例放大到 1000，再灰度化 + autocontrast，并在转 RGB 前执行 `ImageOps.exif_transpose()` 后交给 PaddleOCR。
-- `ocr_pages_with_boxes()` 与普通 OCR 复用同一预处理链路，避免小图含框 OCR 直接走未处理图。
-- `clean_ocr_text()` 会在“参考答案 / 正确答案 / 答案:”前补换行，减少选项与答案标记粘连导致的解析失败。
-- 裸上标修正规则限定为空格 / Tab，不跨换行，避免 `A\n2.` 这类内容被误改后破坏题号切分。
+- 当前由 `OCRGateway` 按 `OCR_EXECUTION_BACKEND` 路由到本地 `OcrEngine`/进程池或 PaddleX HTTP；`services/ocr_service.py` 仅保留兼容包装，`cloud_api` 禁止旧本地回退路径。
+- 本地 `OcrEngine._prepare_image()` 依次执行 EXIF 方向校正与 RGB 载入、内容边距裁剪、倾斜校正、最小宽度缩放与最大边长 3000 限制，再按质量指标启停 `autocontrast`、中值降噪和锐化。最小宽度由 `OCR_MIN_IMAGE_WIDTH` 或 profile 回退值提供。
+- 练习区域检测的轻量 OCR 只做 `autocontrast` + 缩放且 `cls=False`；普通 OCR 与带框 OCR 使用同一 runtime 配置。
+- `normalize_ocr_text()`（`clean_ocr_text()` 的当前委托实现）会在“参考答案 / 正确答案 / 答案:”前补换行；裸上标修正规则限定为空格 / Tab、不跨换行，避免误伤题号切分。
 
 ---
 
 ## 技术选型
 
-### 当前（2026-06-21）
+### 当前基线（2026-12-29 核对）
 
 - **PaddleOCR**（Windows GPU 服务）：本地导入由 WSL 后端通过 `httpx` 调用 Windows 侧 PaddleOCR/PaddleX 服务；生产不运行本地 PaddleOCR
-- **PaddleOCR-VL**（外部高精 OCR API）：OCR 纠错路由链首 + 本地 OCR 全失败回退，凭证由 DB 动态管理
+- **PaddleOCR-VL**（外部高精 OCR API）：OCR 纠错路由链首，并用于已有可用 blocks 的下游纠错/视觉重建回退；不能挽回 PDF `extract` 的空 blocks，凭证由 DB 动态管理
 - **LLM 纠错（Qwen / GLM，OpenAI-compatible 网关）**：纯文本纠错回退（OCRFixRouter 第二位），凭据存于数据库 `admin_ai_model_configs`
 - **PyMuPDF**：PDF 转图片
 - **ThreadPoolExecutor**：并发处理多页
@@ -59,32 +59,36 @@ OCR 是**可选增强模块**，不是核心功能。通过 `OCR_ENABLED` 配置
 
 ---
 
-## 触发逻辑（2026-06-21 更新）
+## 触发逻辑（2026-12-29 核对）
 
 ```
-上传 PDF → pypdf 提取文本
-  └→ 文本 < 100字符？→ 判定扫描版 → OCR_ENABLED？
-       ├─ YES → 本地部署画像通过 `paddlex_http` 调用 Windows GPU OCR 服务 → 清洗 → 16 阶段管线
-       │    └─ 本地 OCR 全失败？→ PaddleOCR-VL 外部 API 回退
-       └─ NO  → 报错"扫描版PDF，OCR未启用"
+上传 PDF → PyMuPDF 提取文本层并汇总字符数
+  ├─ 全文 >= 100 字符 → 直接进入文本管线
+  └─ 全文 < 100 字符 → OCR_ENABLED？
+       ├─ YES 且非 cloud_api → 按 profile 批大小渲染 → OCR runtime → 规则清洗 → 27 阶段管线
+       │    └─ OCR 空结果/质量失败且仍有可用 blocks → 下游 ocr_correction 经 OCRFixRouter 尝试 PaddleOCR-VL
+       ├─ YES 且 cloud_api → load_scanned_pdf() 明确拒绝（RuntimeError），保留文本层 blocks
+       │    ├─ blocks 非空（即使文本稀疏）→ 继续管线；下游纠错不会据此自动触发整页视觉重建
+       │    └─ blocks 为空 → extract_pdf_content() 抛 ValueError，导入失败
+       └─ NO → 记录警告；无文本层时导入失败
 ```
 
-图片上传直接进入 PaddleOCR 识别，不经过 pypdf。
+图片/批量图片上传按 `OCR_EXECUTION_BACKEND` 进入本地 PaddleOCR、PaddleX HTTP 或外部 VL 路径，不经过 PDF 渲染；`OCRGateway.recognize_pages()` 与 PDF 文本提取分支相互独立，不会自动为 `cloud_api` 扫描 PDF 补做 OCR。长 PDF 的外层分块页数由 `IMPORT_PIPELINE_CHUNK_SIZE` 控制，并由 `PDF_RENDER_PAGE_WINDOW` 限制同时保留在内存中的页面。
 
 ---
 
 ## 管线架构（当前）
 
 ```
-PaddleOCR → text_normalizer（13 步规则清洗）
-  → OCRFixRouter（PaddleOCR-VL → LLM（Qwen/GLM）→ Rule）
-    → 结构分析 → 题目切分 → 答案匹配 → 标准化
-      → AI Repair（可选，低置信度触发）
-        → 相似匹配 → 公式检测 → 表格检测
-          → 审核暂存区 → 人工审核 → 入库
+OCR / 文本提取 → normalize_text → OCRFixRouter（PaddleOCR-VL → LLM → Rule）
+  → 版面重建与路由 → 视觉区域检测 → 结构分析 / 分类 / 冻结
+  → 切题 → 坐标与答案匹配 → schema 标准化 → 代码噪声与结构处理
+  → 题型分类 / 批量校验 / 去重 → AI Repair（可选）→ AI 验证
+  → 相似匹配 → 视觉区域分配 → 公式/表格检测 → 视觉区域裁剪
+  → 审核暂存区（question_imports）→ 人工审核 → 发布
 ```
 
-所有 16 个阶段支持 checkpoint + artifact resume。
+当前规范管线为 27 个阶段，完整顺序见 [OCR_FLOW.md](../architecture/OCR_FLOW.md)；显式 resumable artifact 由 `PipelineDefinition.resumable_artifacts()` 定义，checkpoint/artifact resume 会跳过已完成工作而非重跑 OCR。
 
 ---
 
@@ -117,11 +121,11 @@ PaddleOCR → text_normalizer（13 步规则清洗）
 
 > 2026-11-02 注：表中的“项目原则”引用的是 2026-06-02 评估时的背景，不自动延续为现行决策依据；当前依赖决策按生产期稳定性、安全、维护成本和可回退性评估。
 
-当前 `paddleocr==2.7.3` 已包含 `ppstructure` 模块但未使用。如未来需处理含表格/图片的混合版面文档，可重新评估。
+当前运行脚本 `run.sh` 以 `--no-deps` 安装 `paddleocr==2.10.0`，其依赖由 `backend/requirements-ocr.txt` 显式管理；`requirements-ocr.txt` 本身不硬编码 PaddleOCR 版本。`ppstructure` 未作为当前管线入口；如未来需处理更复杂的混合版面，可重新评估。
 
 ---
 
-## 未来方向（2026-06-21 更新）
+## 历史展望（2026-06-21，非当前计划清单）
 
 - ✅ PaddleOCR-VL 已接入（替代 DeepSeek VL 视觉能力），凭证由 DB 动态管理
 - ✅ 数学公式截图已实现（math_detect），以图片形式保留公式区域

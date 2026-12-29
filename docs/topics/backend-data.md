@@ -1,6 +1,6 @@
 # 后端、API 与数据库
 
-> 主题导航，更新于 2026-12-28。路由/字段的最终事实是代码与运行时 OpenAPI；本文只负责找入口。
+> 主题导航，更新于 2026-12-29。路由/字段的最终事实是代码与运行时 OpenAPI；本文只负责找入口。
 
 ## 先读
 
@@ -22,7 +22,7 @@
 | 番茄钟、408、公式、游客、健康 | [06-pomodoro-exam-formula-guest](../backend/api/06-pomodoro-exam-formula-guest.md) |
 | Admin API | [ADMIN_API_SPEC](../admin/ADMIN_API_SPEC.md) |
 
-Public 前缀 `/api/v1`；Admin 前缀 `/api/admin/v1`；内部 OCR worker 前缀 `/api/internal/ocr-worker`。已挂载路由对象计数为 Public 212 + 2 条条件 RAG、Admin 269、内部 OCR worker 9、应用健康检查 4；不含 RAG 合计 494，含 RAG 合计 496，不等于运行时 operation 数。
+Public 前缀 `/api/v1`；Admin 前缀 `/api/admin/v1`；内部 OCR worker 前缀 `/api/internal/ocr-worker`。2026-12-29 本地 `APP_ENV=test` 静态导入为 497 个路由对象（含 WebSocket）和 496 个 OpenAPI operation；`cloud_api` 为 495 个路由对象、494 个 operation。旧接口已从路由表移除，不再提供 410 兼容层；两种计数口径和路径分布见 [CURRENT_STATE](../project/CURRENT_STATE.md#路由)。
 
 ## 数据库分册
 

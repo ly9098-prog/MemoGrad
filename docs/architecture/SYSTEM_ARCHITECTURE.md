@@ -1,6 +1,6 @@
 # 2240AI 系统架构
 
-> 基于代码与运行时索引（Codebase Memory）整理，不含未来设计。全篇核对：2026-09-02；2026-10-19/20 补充分批职责拆分说明；2026-10-23 修正模块清单文件名、services 文件数、grade_batch 端点与时区表述；2026-12-27 生产运行已迁移到单节点 K3s；2026-12-28 校正 FastAPI 版本、普通用户多身份口径、服务目录描述与当前生产入口。历史批次明细只证明当时范围，不代表全篇重新完成运行验收。
+> 基于代码与运行时索引（Codebase Memory）整理，不含未来设计。全篇核对：2026-09-02；2026-10-19/20 补充分批职责拆分说明；2026-10-23 修正模块清单文件名、services 文件数、grade_batch 端点与时区表述；2026-12-27 生产运行已迁移到单节点 K3s；2026-12-28 校正 FastAPI 版本、普通用户多身份口径、服务目录描述与当前生产入口；2026-12-29 校正 PyMuPDF 版本、批量图片服务位置、27 阶段 OCR 管线和当前 PaddleOCR-VL 纠错链。历史批次明细只证明当时范围，不代表全篇重新完成运行验收。
 
 ---
 
@@ -83,7 +83,7 @@ OCR 架构测试 `backend/tests/architecture/test_architecture_boundaries.py` �
 | 数据库(生产) | PostgreSQL 15+ | asyncpg |
 | AI | OpenAI-compatible Gateway | 模型配置由 Admin API 管理 |
 | OCR | PaddleOCR / PaddleOCR-VL | 本地进程或远程 HTTP，按部署画像选择 |
-| PDF | PyMuPDF | ≥1.26.7 (fitz)，见 `backend/requirements.txt`；生产锁文件 `requirements.lock` 当前为 `pymupdf==2.0` |
+| PDF | PyMuPDF | `>=2.2` (fitz)，见 `backend/requirements.txt`；生产锁文件 `requirements.lock` 当前为 `pymupdf==2.2` |
 | Excel | openpyxl | 3.1.5 |
 | 前端（学员） | 微信小程序 | 原生框架 |
 | 管理端 | Next.js 16.4.6 + React 19.3.1 | TypeScript, React Query, Zustand, Tailwind 4 |
@@ -128,8 +128,8 @@ postgraduate-ai/
 | AI 学习建议 | ✅ 完成 | (同上) |
 | 题库导入 | ✅ 完成 | imports.py, import_service.py |
 | AI 辅助导题 | ✅ 完成 | ai_import.py, ai_import_service.py |
-| OCR 扫描 PDF | ✅ 已接入 | `features/ocr_*`, `ocr_worker/`, PDF 页面流 |
-| 批量图片导入 | ✅ 完成 | batch_image_import_service.py |
+| OCR 扫描 PDF | ✅ 非 `cloud_api` 已接入；生产 `cloud_api` 仅文本层 | `features/ocr_*`, `ocr_worker/`, PDF 页面流 |
+| 批量图片导入 | ✅ 完成 | `backend/app/features/batch_image_import_service.py` |
 | 批量图片 SSE 流式追踪 | ✅ 完成 | sse.ts, admin_imports.py |
 | 学习统计 | ✅ 完成 | stats.py, stats_service.py |
 | 答题行为记录 | ✅ 完成 | behavior.py, behavior_service.py |
@@ -161,15 +161,20 @@ postgraduate-ai/
 ### OCR 架构
 
 ```
-PDF → pdf_classifier (逐页判断)
+文件 / 图片输入 → 文本提取与非 cloud_api OCR → OCRGateway / 27 阶段管线
   ├─ 文本页 → 直接提取
-  └─ 扫描页 → PaddleOCR → 文本清洗 → 结构化
+  ├─ 非 cloud_api 扫描 PDF 页 → 本地 PaddleOCR 或受控远程 OCR
+  ├─ cloud_api 扫描 PDF → 禁止前置 OCR；仅保留文本层，空层失败
+  └─ OCR 结果 → 27 阶段 durable pipeline → 质量报告/人工审核
+OCR 纠错：PaddleOCR-VL → OpenAI-compatible LLM → rule fallback
 ```
+
+当前入口、阶段和恢复边界以 [OCR_FLOW.md](OCR_FLOW.md)、`backend/app/features/pipeline_definition.py` 和 `pipeline_orchestrator.py` 为准。
 
 ### 导入流水线
 
 ```
-上传 → 文本提取 → 结构分析 → 题目切分 → 答案匹配 → 标准化 → 暂存区 → 人工审核 → 题库
+上传 → OCR/文本提取 → 27 阶段管线 → question_imports 暂存区 → Admin 人工审核 → questions 题库
 ```
 
 ### SM-2 复习调度架构
@@ -219,7 +224,7 @@ PDF → pdf_classifier (逐页判断)
   ├─ 上传完成 → 服务端创建 ImportBatchJob + ImportBatchJobItem (status=pending)
   ├─ 返回 job_id → 管理端打开 SSE 连接
   ├─ 后台 Worker (asyncio, 信号量限并发)
-  │   ├─ PaddleOCR → 文本清洗 → TXT 导入流水线
+  │   ├─ OCRGateway → 27 阶段 durable pipeline
   │   └─ 状态变更 + trace event 同 DB 事务写入
   ├─ SSE 通道推送:
   │   event: trace { seq, step, status, message }  → 前端追加到 task.traceEvents

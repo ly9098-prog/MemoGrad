@@ -59,7 +59,7 @@
 | 小程序 UI / 组件 / 设计系统 | [UI_RULES](frontend/UI_RULES.md)、[COMPONENT_RULES](frontend/COMPONENT_RULES.md)、[DESIGN_SYSTEM](frontend/DESIGN_SYSTEM.md) |
 | 渲染不变性 / 路由转场 / 冷启动 | [render-invariant](frontend/render-invariant.md)、[ROUTE_TRANSITIONS](frontend/ROUTE_TRANSITIONS.md)、[LAUNCH_RESUME](frontend/LAUNCH_RESUME.md) |
 | Admin UI / 迁移 / 设计系统实施 | [ADMIN_UI_RULES](frontend/ADMIN_UI_RULES.md)、[design-system](ui-refactor/design-system.md)、[migration-report](ui-refactor/migration-report.md) |
-| 公式 / 函数图 / 导出 | [MATH_IMAGE_ARCHITECTURE](architecture/MATH_IMAGE_ARCHITECTURE.md)、[FORMULA_READER_UI](frontend/FORMULA_READER_UI.md)、[EXPORT_PDF](EXPORT_PDF.md) |
+| 公式 / 函数图 / 导出 | [当前 OCR 流程](architecture/OCR_FLOW.md)、[历史 MATH_IMAGE_ARCHITECTURE](architecture/MATH_IMAGE_ARCHITECTURE.md)、[FORMULA_READER_UI](frontend/FORMULA_READER_UI.md)、[EXPORT_PDF](EXPORT_PDF.md) |
 
 ### 运维和历史
 

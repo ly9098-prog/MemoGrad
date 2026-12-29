@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T04:13:02+08:00",
+  "generated_at": "2026-12-29T06:14:29+08:00",
   "root": "docs",
   "count": 360,
   "documents": [
@@ -306,7 +306,7 @@
       "area": "root",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "1. 错题本页面 → 选择/全选 → 底部悬浮胶囊 → 导出按钮 → 导出设置页 2. 错题本页面 → 顶部操作栏 → 导出记录按钮 → 导出记录列表页 3. 导出设置页面 → 底部固定操作栏 → 导出记录入口",
+      "summary": "更新：2026-12-29。本文描述当前导出功能；生产已迁移到单节点 K3s，普通发布不自动迁移 Schema，历史 Compose 命令仅在明确回退时使用。完整发布与迁移边界见GitHub Actions 发布单节点 K3s和单节点 K3s 迁移运行手册",
       "tags": [],
       "headings": [
         "功能入口",
@@ -329,14 +329,14 @@
         "测试命令",
         "部署注意事项",
         "文件有效期",
-        "当前采用轮询",
-        "后续可升级",
+        "状态同步",
+        "后续演进边界",
         "DOCX",
         "相关链接"
       ],
-      "lines": 203,
-      "bytes": 7042,
-      "updated": "2026-12-28",
+      "lines": 212,
+      "bytes": 9152,
+      "updated": "2026-12-29",
       "topics": [
         "formula-export"
       ]
@@ -385,8 +385,8 @@
         "6. 归档"
       ],
       "lines": 122,
-      "bytes": 9716,
-      "updated": "2026-12-28",
+      "bytes": 9771,
+      "updated": "2026-12-29",
       "topics": [
         "uncategorized"
       ]
@@ -416,9 +416,9 @@
         "14. 性能验收口径",
         "15. 迁移遗留与待办"
       ],
-      "lines": 251,
-      "bytes": 15081,
-      "updated": "2026-12-28",
+      "lines": 252,
+      "bytes": 15393,
+      "updated": "2026-12-29",
       "topics": [
         "uncategorized"
       ]
@@ -454,9 +454,9 @@
         "维护规则",
         "相关链接"
       ],
-      "lines": 28,
-      "bytes": 1100,
-      "updated": "2026-06-21",
+      "lines": 29,
+      "bytes": 1284,
+      "updated": "2026-12-29",
       "topics": [
         "import-ai"
       ]
@@ -780,7 +780,7 @@
       "area": "admin",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "版本：v2.15（通知管理） | 状态：Admin API 基础能力已上线，各批次发布时间见 project/DEPLOYCHANGELOG.md；普通用户读取白名单为 2026-12-12 源码口径，通知管理按 2026-12-28 源码核对；目标环境是否启用以运行时 OpenAPI 和发布记录为准 | 更新：2026-12-28 2026-12-12 说明：下文变更记录中的“本地实现/未部署”是当时批次状态，不代表示当前环境。当前路由、权限和响应以源码/运行时 OpenA…",
+      "summary": "版本：v2.16（健康检查与发布边界修订） | 状态：Admin API 基础能力已上线，各批次发布时间见 project/DEPLOYCHANGELOG.md；普通用户读取白名单为 2026-12-12 源码口径，通知管理按 2026-12-28 源码核对，健康端点按 2026-12-29 源码核对；目标环境是否启用以运行时 OpenAPI 和发布记录为准 | 更新：2026-12-29 2026-12-12 说明：下文变更记录中的“本地实现/未部署”是当时批次状态，不代表…",
       "tags": [],
       "headings": [
         "一、基础规范",
@@ -794,7 +794,7 @@
         "三、完整 API 列表",
         "3.1 认证 `/auth`",
         "3.1.1 普通用户读取白名单",
-        "3.2 健康检查 `/health`（I10 修订）",
+        "3.2 健康检查（I10 修订，2026-12-29 源码核对）",
         "3.2.1 系统运维 `/system` 与任务 `/tasks`",
         "3.3 普通用户管理 `/app-users`（C1：与 admin-users 严格区分）",
         "3.4 后台管理员管理 `/admin-users`（C1）",
@@ -829,9 +829,9 @@
         "规范知识点标签管理（2026-11-18）",
         "2026-11-23 普通用户 AI 额度批量与初始默认值"
       ],
-      "lines": 947,
-      "bytes": 64927,
-      "updated": "2026-12-28",
+      "lines": 969,
+      "bytes": 68315,
+      "updated": "2026-12-29",
       "topics": [
         "backend-data",
         "admin"
@@ -843,7 +843,7 @@
       "area": "admin",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "版本：v2.4（运维 RBAC 与安全边界同步版） | 状态：核心 Admin 能力已实施 | 更新：2026-09-02 修订自审计报告 C1/C2、模块拆分调整；2026-05-29 根据维护者确认收敛为现有 FastAPI 后端内实现。 - 变更原因：Admin Backend 已确认遵循 docs/PROJECTRULES.md，并入现有 FastAPI + SQLAlchemy + Alembic 技术栈；不再采用独立 NestJS + Prisma + BullM…",
+      "summary": "版本：v2.5（当前前端/权限/能力边界同步版） | 状态：核心 Admin 能力已实施 | 更新：2026-12-29 修订自审计报告 C1/C2、模块拆分调整；2026-05-29 根据维护者确认收敛为现有 FastAPI 后端内实现。 - 变更原因：Admin Backend 已确认遵循 docs/PROJECTRULES.md，并入现有 FastAPI + SQLAlchemy + Alembic 技术栈；不再采用独立 NestJS + Prisma + BullMQ…",
       "tags": [],
       "headings": [
         "一、系统定位",
@@ -862,9 +862,9 @@
         "十一、不在本系统范围内（明确排除）",
         "相关链接"
       ],
-      "lines": 360,
-      "bytes": 20556,
-      "updated": "2026-12-12",
+      "lines": 357,
+      "bytes": 23252,
+      "updated": "2026-12-29",
       "topics": [
         "admin"
       ]
@@ -916,7 +916,7 @@
       "area": "admin",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "审计日期：2026-05-26 审计对象：Sonnet 生成的 9 份规划文档 审计标准：长期运营型生产环境产品 审计目标：避免 3-6 个月后被迫大重构",
+      "summary": "历史审计边界：本报告完成于 2026-05-26，审计对象是当时由 Sonnet 生成的 9 份独立 Admin 规划稿；其中的 NestJS、Prisma、BullMQ、Next.js 15 与独立后台判断不代表当前架构。现行实现已经收敛为现有 FastAPI + SQLAlchemy + Alembic 与共享 admin-frontend/，请以 ADMINARCHITECTURE、ADMINAPISPEC 和 RBACRULES 为准；下文保留原样用于追溯决策",
       "tags": [],
       "headings": [
         "当前架构等级",
@@ -984,9 +984,9 @@
         "I. 必须严格遵守的提问时机",
         "相关链接"
       ],
-      "lines": 710,
-      "bytes": 33022,
-      "updated": "2026-12-12",
+      "lines": 712,
+      "bytes": 33512,
+      "updated": "2026-12-29",
       "topics": [
         "admin",
         "quality-history"
@@ -1030,9 +1030,9 @@
         "八、明确不实现（避免 DeepSeek 误加）",
         "相关链接"
       ],
-      "lines": 709,
-      "bytes": 36144,
-      "updated": "2026-12-28",
+      "lines": 710,
+      "bytes": 36413,
+      "updated": "2026-12-29",
       "topics": [
         "backend-data",
         "admin"
@@ -1044,7 +1044,7 @@
       "area": "admin",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "版本：v2.0（审计修订版） | 状态：永久约束 | 更新：2026-05-26 本文档的所有规则适用于 Admin 系统开发的全部阶段，不可违反",
+      "summary": "版本：v2.0（审计修订版） | 状态：历史方案草案，非现行施工规范 | 更新：2026-05-26 2026-12-29 历史边界：本文保存早期独立 Admin（NestJS + Prisma + BullMQ）方案的设计约束，仅用于了解当时的评审依据。当前实现已收敛为现有 FastAPI + SQLAlchemy + Alembic、Redis 任务体系与共享 admin-frontend/；不得依据本文的 Prisma migration、BullMQ、旧权限缓存或非法…",
       "tags": [],
       "headings": [
         "一、首要原则",
@@ -1096,9 +1096,9 @@
         "十三、Git 工作流（O10）",
         "相关链接"
       ],
-      "lines": 427,
-      "bytes": 13038,
-      "updated": "2026-12-12",
+      "lines": 428,
+      "bytes": 13682,
+      "updated": "2026-12-29",
       "topics": [
         "admin"
       ]
@@ -1171,8 +1171,8 @@
         "相关链接"
       ],
       "lines": 557,
-      "bytes": 29281,
-      "updated": "2026-12-28",
+      "bytes": 30549,
+      "updated": "2026-12-29",
       "topics": [
         "admin"
       ]
@@ -1183,7 +1183,7 @@
       "area": "admin",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "版本：v2.6（通知权限同步版） | 状态：已实施 | 更新：2026-12-28 修订自审计报告 C1（移除 normaluser）、C3（superadmin 走 rolepermissions）、C4（删除方案 B）、I5（双维度限流）、I6（role-version）、I9（用户级 nbf） - 变更原因：2026-05-30 同步 Phase 7 新增 aisetting:read / aisetting:write 权限、seed 覆盖与 AI 解析额度绕过语义",
+      "summary": "版本：v2.7（权限总数、默认 admin 与角色缓存现状同步版） | 状态：已实施 | 更新：2026-12-29 修订自审计报告 C1（移除 normaluser）、C3（superadmin 走 rolepermissions）、C4（删除方案 B）、I5（双维度限流）、I6（role-version）、I9（用户级 nbf） - 变更原因：2026-05-30 同步 Phase 7 新增 aisetting:read / aisetting:write 权限、seed…",
       "tags": [],
       "headings": [
         "一、角色定义",
@@ -1205,7 +1205,7 @@
         "admin 角色初始权限",
         "四、三层权限控制实现",
         "4.1 接口级（FastAPI dependencies）",
-        "4.2 页面级（Next.js Middleware + Layout）",
+        "4.2 页面级（当前实现：AdminShell + route-access）",
         "4.3 按钮级（React 组件）",
         "五、Super Admin 初始化方案（C4 修订）",
         "5.1 安全设计原则",
@@ -1216,18 +1216,19 @@
         "6.1 JWT Payload（最小集）",
         "6.2 Token 生命周期",
         "6.3 用户级强制失效（I9 新增）",
-        "6.4 登录失败限流（I5 修订：双维度）",
+        "6.4 登录失败限流（当前实现：按 `(IP, username)` 限流，账号级仅监测）",
         "七、权限缓存一致性（I6 修订：role-version 机制）",
-        "7.1 设计",
-        "7.2 校验流程",
+        "7.1 当前设计（2026-12-29 源码核对）",
+        "7.2 当前读取流程",
         "7.3 角色权限变更时",
         "7.4 单个用户角色变更",
+        "7.5 历史伪代码（旧按用户缓存方案，非当前实现）",
         "八、敏感操作二次验证（预留位）",
         "相关链接"
       ],
-      "lines": 515,
-      "bytes": 19970,
-      "updated": "2026-12-28",
+      "lines": 498,
+      "bytes": 23337,
+      "updated": "2026-12-29",
       "topics": [
         "admin"
       ]
@@ -1238,18 +1239,18 @@
       "area": "admin",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "本目录包含 2240AI 后台管理系统（Admin Dashboard）的所有设计文档。 当前文档版本：v2.16（通知管理与当前实现口径，2026-12-28） 当前状态：Admin Backend 已并入现有 FastAPI 后端，在 /api/admin/v1 命名空间实现；实际 route 文件位于 backend/app/api/v1/admin.py，由 backend/app/api/admin/router.py 聚合。ORM 使用 SQLAlchemy，迁移…",
+      "summary": "本目录包含 2240AI 后台管理系统（Admin Dashboard）的所有设计文档。 当前文档版本：v2.16（健康检查与发布边界，2026-12-29） 当前状态：Admin Backend 已并入现有 FastAPI 后端，在 /api/admin/v1 命名空间实现；实际 route 文件位于 backend/app/api/v1/admin.py，由 backend/app/api/admin/router.py 聚合。ORM 使用 SQLAlchemy，迁移使用…",
       "tags": [],
       "headings": [
         "文档列表",
-        "各阶段必读文档",
+        "历史阶段必读清单（归档）",
         "文档状态",
         "主要修订点（v1 → v2）",
         "相关链接"
       ],
-      "lines": 111,
-      "bytes": 9754,
-      "updated": "2026-12-28",
+      "lines": 114,
+      "bytes": 10301,
+      "updated": "2026-12-29",
       "topics": [
         "admin"
       ]
@@ -1283,9 +1284,9 @@
         "七、不变式（Invariants）",
         "相关链接"
       ],
-      "lines": 448,
-      "bytes": 16016,
-      "updated": "2026-12-28",
+      "lines": 449,
+      "bytes": 16593,
+      "updated": "2026-12-29",
       "topics": [
         "admin",
         "deployment-data"
@@ -1340,8 +1341,8 @@
         "相关链接"
       ],
       "lines": 125,
-      "bytes": 5841,
-      "updated": "2026-12-12",
+      "bytes": 5869,
+      "updated": "2026-12-29",
       "topics": [
         "architecture"
       ]
@@ -1378,7 +1379,7 @@
       "area": "ai",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "OpenAI-compatible 网关直连方案（Qwen / GLM 等，模型由 Admin API 配置于数据库 adminaimodelconfigs），无 langchain/llamaindex，一次请求一次调用",
+      "summary": "OpenAI-compatible 网关直连方案（Qwen / GLM 等，模型由 Admin API 配置于数据库 adminaimodelconfigs），无 langchain/llamaindex，一次请求一次调用。 2026-12-29 核对：导入管线当前为 27 阶段；错题复盘走 POST /api/v1/ai/error-analysis 与当前 grounded Prompt；用户侧计费 AI 入口经用户 Token 预算预留，导入 OCR/修复使用独立全局预…",
       "tags": [],
       "headings": [
         "当前实现",
@@ -1386,22 +1387,22 @@
         "模块分布",
         "关键细节",
         "已实现但边界需注意",
-        "存在问题",
-        "下一阶段扩展方案",
+        "当前边界（2026-12-29）",
+        "历史扩展草案（2026-06，不作为当前计划）",
         "Phase 1 — 基础 AI 服务补齐（1-2 天）",
         "Phase 2 — 功能完善（1-2 天）",
         "Phase 3 — 体验优化（持续）",
         "导入管线 AI 架构",
-        "设计原则（from new_task.md）",
-        "管线中的 AI 模块（2026-06-21 更新：16 阶段管线）",
+        "设计原则",
+        "管线中的 AI 模块（2026-12-29 更新：27 阶段管线）",
         "AI 触发流程",
         "Token 控制策略",
         "明确不做的（2026-06-21 更新）",
         "相关链接"
       ],
       "lines": 205,
-      "bytes": 11549,
-      "updated": "2026-12-12",
+      "bytes": 12808,
+      "updated": "2026-12-29",
       "topics": [
         "import-ai"
       ]
@@ -1412,26 +1413,26 @@
       "area": "ai",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "2240AI 的 OCR 策略：可选、轻量、AI 辅助、规则优先。 更新于 2026-06-21（P8 功能冻结）。OCR 管线已进入生产验证阶段，核心策略不变，AI 视觉能力已从 DeepSeek VL 切换为 PaddleOCR-VL 外部 API",
+      "summary": "2240AI 的 OCR 策略：可选、轻量、AI 辅助、规则优先。 2026-06-21 的 P8 功能冻结为历史基线；2026-12-29 已按当前 27 阶段管线、PaddleOCR 2.10 依赖和 OCR capability 口径核对。AI 视觉能力已从 DeepSeek VL 切换为 PaddleOCR-VL 外部 API",
       "tags": [],
       "headings": [
         "当前定位",
         "图片导入状态",
         "图片 OCR 预处理与清洗",
         "技术选型",
-        "当前（2026-06-21）",
+        "当前基线（2026-12-29 核对）",
         "已移除",
-        "触发逻辑（2026-06-21 更新）",
+        "触发逻辑（2026-12-29 核对）",
         "管线架构（当前）",
         "不做的事（2026-06-21 更新）",
         "技术评估记录",
         "PP-StructureV2 版面分析（2026-06-02 评估）",
-        "未来方向（2026-06-21 更新）",
+        "历史展望（2026-06-21，非当前计划清单）",
         "相关链接"
       ],
-      "lines": 141,
-      "bytes": 6792,
-      "updated": "2026-12-28",
+      "lines": 145,
+      "bytes": 8670,
+      "updated": "2026-12-29",
       "topics": [
         "import-ai"
       ]
@@ -1442,7 +1443,7 @@
       "area": "ai",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "题目可能来自 OCR PDF、AI 解析、Word、Excel、手动导入。所有入口都走唯一管线 backend/app/features/questionpipeline.py 中的 processquestionpipeline()（P5-3 已将 AI 补全/丰富/草稿/导入操作拆至 4 个子模块，主文件保留 QuestionNormalizer + 向后兼容重导出）， 统一标准化、校验、去重，再转换成现有 DB 兼容字段",
+      "summary": "2026-12-29 核对：当前导入管线为 27 阶段，Phase 1 去重仍以标准化 hash 精确匹配为准；题目 embedding 与向量检索已作为独立能力实现，不替代 Level 1 完全重复拦截。数据库内容既支持传统 text/images，也支持 rendermode=\"segments\" + segments",
       "tags": [],
       "headings": [
         "架构（单 pipeline）",
@@ -1456,9 +1457,9 @@
         "质量报告与失败归因（P6 新增）",
         "相关链接"
       ],
-      "lines": 191,
-      "bytes": 8225,
-      "updated": "2026-12-12",
+      "lines": 197,
+      "bytes": 9447,
+      "updated": "2026-12-29",
       "topics": [
         "import-ai"
       ]
@@ -1504,7 +1505,7 @@
       "area": "api",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "生成时间：2026-07-04 范围：导入、审核、AI 补全相关路由",
+      "summary": "生成时间：2026-07-04 2026-12-29 更正：本页保留 2026-07-04 的迁移审计背景；当时计划中的 410 过渡层最终没有部署，旧路径均从路由表删除并返回 404。当前路由事实以 APIROUTERSTRUCTURE 和运行时 OpenAPI 为准。 范围：导入、审核、AI 补全相关路由",
       "tags": [],
       "headings": [
         "审计方法",
@@ -1518,9 +1519,9 @@
         "结构性问题",
         "相关链接"
       ],
-      "lines": 102,
-      "bytes": 5281,
-      "updated": "2026-12-12",
+      "lines": 103,
+      "bytes": 5567,
+      "updated": "2026-12-29",
       "topics": [
         "backend-data",
         "quality-history"
@@ -1578,8 +1579,8 @@
         "相关链接"
       ],
       "lines": 102,
-      "bytes": 4354,
-      "updated": "2026-12-12",
+      "bytes": 4432,
+      "updated": "2026-12-29",
       "topics": [
         "backend-data",
         "import-ai"
@@ -1647,8 +1648,8 @@
         "相关链接"
       ],
       "lines": 49,
-      "bytes": 5050,
-      "updated": "2026-12-12",
+      "bytes": 5387,
+      "updated": "2026-12-29",
       "topics": [
         "architecture",
         "admin",
@@ -1672,8 +1673,8 @@
         "相关链接"
       ],
       "lines": 56,
-      "bytes": 8444,
-      "updated": "2026-12-28",
+      "bytes": 8500,
+      "updated": "2026-12-29",
       "topics": [
         "architecture",
         "auth",
@@ -1787,7 +1788,7 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "核对日期：2026-10-24。对应重构计划阶段 0；范围仅限 aiservice.generateadvice（学习建议生成）和 prewarmwrongquestionanalysis（错题分析预热），不表示学习域、OCR 导入或全栈阶段 0 完成",
+      "summary": "核对日期：2026-10-24；2026-12-29 校正入口路径与当前能力口径。对应重构计划阶段 0；范围仅限 aiservice.generateadvice（学习建议生成）和 prewarmwrongquestionanalysis（错题分析预热），不表示学习域、OCR 导入或全栈阶段 0 完成",
       "tags": [],
       "headings": [
         "1. `generate_advice`",
@@ -1805,9 +1806,9 @@
         "5. 未完成和未验证",
         "相关链接"
       ],
-      "lines": 93,
-      "bytes": 5647,
-      "updated": "2026-12-12",
+      "lines": 96,
+      "bytes": 6598,
+      "updated": "2026-12-29",
       "topics": [
         "architecture"
       ]
@@ -1834,14 +1835,16 @@
         "2.4 能力解析",
         "2.5 禁用与跳过",
         "3. 令牌预算模块",
+        "3.1 错题复盘的用户预算",
+        "3.2 OCR/导入的全局预算",
         "4. 可执行基线",
         "5. 未完成和未验证",
         "拆分内容索引（2026-11-08）",
         "相关链接"
       ],
-      "lines": 146,
-      "bytes": 10734,
-      "updated": "2026-12-12",
+      "lines": 155,
+      "bytes": 12586,
+      "updated": "2026-12-29",
       "topics": [
         "architecture"
       ]
@@ -1885,7 +1888,7 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "当前 API Router 三层结构。最后核对：2026-09-02（Codebase Memory 索引含 326 个 Route 节点）",
+      "summary": "当前 API Router 三层结构。最后核对：2026-12-29（源码聚合关系与本地运行时 OpenAPI）。 计数口径：APPENV=test DEPLOYMENTPROFILE=localimport 下 app.openapi() 共 496 个 operation；其中 Public /api/v1 213、Admin /api/admin/v1 270、内部 OCR worker 9、根健康检查 4。生产受限画像不挂载 2 条 RAG 路由，因此为 494。路由…",
       "tags": [],
       "headings": [
         "目标架构",
@@ -1896,14 +1899,13 @@
         "关键变更",
         "Service 抽离",
         "交叉引用消除",
-        "废弃接口处理",
-        "Admin 前缀统一",
+        "旧接口与 Admin 前缀收敛",
         "路由配额",
         "相关链接"
       ],
-      "lines": 153,
-      "bytes": 5568,
-      "updated": "2026-12-12",
+      "lines": 130,
+      "bytes": 5622,
+      "updated": "2026-12-29",
       "topics": [
         "architecture"
       ]
@@ -1990,7 +1992,7 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "2026-11-12 修正：本地 GPU 不是 WSL 内 CUDA。WSL GPU 不可用；本地 GPU 由 Windows 侧 PaddleX GPU 服务提供，WSL 后端通过 httpx 调用它。WSL 内的 OCR 服务仅支持 CPU。生产服务仍只调用轻量外部 HTTPS OCR API",
+      "summary": "2026-12-29 核对：profile 数值与部署档案选择已按 backend/app/core/ocrprofile.py、deploymentprofile.py 更正；生产主机以当前单节点 K3s 迁移记录为准。 2026-11-12 修正：本地 GPU 不是 WSL 内 CUDA。WSL GPU 不可用；本地 GPU 由 Windows 侧 PaddleX GPU 服务提供，WSL 后端通过 httpx 调用它。WSL 内的 OCR 服务仅支持 CPU。生产服务仍…",
       "tags": [],
       "headings": [
         "目标",
@@ -1999,14 +2001,14 @@
         "`app/core/ocr_profile.py`",
         "`app/services/upload_validator.py`",
         "修改文件",
-        "审计修复",
+        "初始实现审计记录（历史）",
         "已知遗留",
         "验证方式",
         "相关链接"
       ],
-      "lines": 100,
-      "bytes": 5057,
-      "updated": "2026-12-12",
+      "lines": 107,
+      "bytes": 8078,
+      "updated": "2026-12-29",
       "topics": [
         "architecture",
         "import-ai",
@@ -2328,7 +2330,7 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "冻结版本 — 2026-05-25（第三轮修订） v1.1 经 Opus Critical Auditor 第二轮审计，针对 5 个新 BLOCK 全部修订。 本文档为最终架构决策文件，DeepSeek 实现阶段不允许修改技术决策。 所有开发必须严格按照本文档执行",
+      "summary": "历史设计边界（2026-12-29 补充）：本文是 2026-05-25 冻结的设计证据，不自动代表当前实现。文中的 POST /api/v1/import/upload 已彻底移除且没有 410 过渡路由；当前 App 上传入口为 POST /api/v1/import/pipeline/upload，Admin 导入走 /api/admin/v1/imports/。公式/视觉区域能力已纳入 27 阶段管线（layoutreconstruction、visualregion…",
       "tags": [],
       "headings": [
         "0. 核心方向",
@@ -2377,9 +2379,9 @@
         "11.6 OCR 返回结构兼容（对应 §5.4）",
         "相关链接"
       ],
-      "lines": 621,
-      "bytes": 22221,
-      "updated": "2026-12-12",
+      "lines": 623,
+      "bytes": 22932,
+      "updated": "2026-12-29",
       "topics": [
         "architecture",
         "formula-export"
@@ -2488,7 +2490,7 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "当前支持 Excel、PDF（文本型+扫描型） 和 图片 OCR 导入。扫描版 PDF 自动触发 PaddleOCR 识别或 PaddleOCR-VL 外部 API 回退。所有导入结果必须经过人工审核，不接受纯 AI 自动入库。 2026-06-21 的 P8 功能冻结为历史基线；2026-11-18 按用户明确授权补齐并发幂等与 OCR 文本下载，范围见下文及功能补齐记录。管线支持 checkpoint + artifact resume、质量报告、性能 Profile 和…",
+      "summary": "当前支持 Excel、TXT、PDF（文本型；扫描型限非 cloudapi 画像） 和 图片 OCR 导入。非 cloudapi 的扫描版 PDF 会尝试 OCR runtime；生产 cloudapi 只处理 PDF 文本层，文本层为空时导入失败。所有导入结果必须经过人工审核，不接受纯 AI 自动入库。 2026-06-21 的 P8 功能冻结为历史基线；2026-11-18 按用户明确授权补齐并发幂等与 OCR 文本下载，范围见下文及功能补齐记录。管线支持 checkpo…",
       "tags": [],
       "headings": [
         "2026-11-18 管理端恢复补充",
@@ -2501,25 +2503,25 @@
         "图片导入状态链路",
         "图片 OCR 预处理",
         "状态语义",
-        "文本标准化层（新增）",
+        "文本标准化层",
         "数据流（当前）",
-        "数据流（当前 — 完整导入管线，16 阶段）",
+        "数据流（当前 — 完整导入管线，27 阶段）",
         "Excel 解析 (`_parse_excel` + `_raw_to_parsed`)",
-        "PDF 解析 (`_parse_pdf`)",
+        "PDF 提取与扫描 OCR（`extract`）",
         "QuestionImport 暂存区",
         "批量审批 (`batch_approve`)",
         "API 总结",
-        "存在问题",
-        "下一阶段扩展方案（2026-06-21 更新：大部分已完成）",
+        "当前边界与历史问题记录",
+        "2026-06-21 历史扩展记录（非当前实现清单）",
         "✅ Phase 1 — 体验提升（已完成）",
         "✅ Phase 2 — 文件级去重（已完成）",
         "✅ Phase 3 — OCR 接入（已完成，远超初始范围）",
         "明确不做的（2026-06-21 更新）",
         "相关链接"
       ],
-      "lines": 236,
-      "bytes": 16580,
-      "updated": "2026-12-12",
+      "lines": 263,
+      "bytes": 21390,
+      "updated": "2026-12-29",
       "topics": [
         "architecture",
         "import-ai"
@@ -2619,7 +2621,7 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "初版：2026-08-24（基于 app.zip 的静态代码审计）；2026-12-28 补充生命周期与已修复项说明。 审计参考：docs/audit/OCRPIPELINEAUDITRECORDS.md、prompts/tasks/done/export-release-audit.md 表格渲染约定：表格控制在 2–3 列；长路径/标识符提供软换行点；复杂说明放到表格下方，避免 GitHub、文档站和窄屏预览横向溢出。 里程碑状态：Sprint 0–3 的主要能力已落地…",
+      "summary": "初版：2026-08-24（基于 app.zip 的静态代码审计）；2026-12-28 补充生命周期与已修复项说明；2026-12-29 补充 27 阶段规范与入口移除状态。 审计参考：docs/audit/OCRPIPELINEAUDITRECORDS.md、prompts/tasks/done/export-release-audit.md 表格渲染约定：表格控制在 2–3 列；长路径/标识符提供软换行点；复杂说明放到表格下方，避免 GitHub、文档站和窄屏预览横向溢…",
       "tags": [
         "ocr",
         "architecture",
@@ -2656,9 +2658,9 @@
         "7. 审计范围与后续验证",
         "相关链接"
       ],
-      "lines": 568,
-      "bytes": 44603,
-      "updated": "2026-12-28",
+      "lines": 572,
+      "bytes": 45368,
+      "updated": "2026-12-29",
       "topics": [
         "architecture",
         "import-ai"
@@ -2670,7 +2672,7 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "面向管理员和操作者，说明如何通过图片/PDF OCR 导入题目，以及系统如何自动纠错。 更新于 2026-06-21（P8 功能冻结）。OCR 导入管线已进入功能冻结，后续仅进行 bugfix",
+      "summary": "面向管理员和操作者，说明如何通过图片/PDF OCR 导入题目，以及系统如何自动纠错。 2026-06-21 的 P8 功能冻结为历史基线；2026-12-29 已按当前 27 阶段管线、OCR capability 与 Admin 配置键核对更新",
       "tags": [],
       "headings": [
         "1. 概述",
@@ -2691,9 +2693,9 @@
         "6. 注意事项",
         "相关链接"
       ],
-      "lines": 185,
-      "bytes": 8408,
-      "updated": "2026-12-12",
+      "lines": 194,
+      "bytes": 10950,
+      "updated": "2026-12-29",
       "topics": [
         "architecture",
         "import-ai"
@@ -2761,7 +2763,7 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "更新时间：2026-10-23 状态：本文只描述当前代码事实。微信订阅消息推送链路已于 2026-07-29（commit 0063f278，fix(notify): remove deprecated WeChat subscribe message push feature）整体移除；pomodorosessions 的通知相关字段保留，但没有任何发送方读取它们",
+      "summary": "更新时间：2026-12-29 状态：本文只描述当前代码事实。微信订阅消息推送链路已于 2026-07-29（commit 0063f278，fix(notify): remove deprecated WeChat subscribe message push feature）整体移除；pomodorosessions 的通知相关字段保留，但没有任何发送方读取它们",
       "tags": [],
       "headings": [
         "当前事实（已确认实现）",
@@ -2771,8 +2773,8 @@
         "相关链接"
       ],
       "lines": 59,
-      "bytes": 4002,
-      "updated": "2026-10-23",
+      "bytes": 4332,
+      "updated": "2026-12-29",
       "topics": [
         "architecture",
         "learning"
@@ -2883,7 +2885,7 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "状态：与当前代码同步（更新于 2026-09-29） 适用范围：backend/、deploy/、miniprogram/pages/pomodoro/ 事实依据：源码、K3s/旧 Compose 配置、生产只读探测。未执行过写操作/压测的内容会明确标注。 2026-12-28 生产范围更新：Redis 仍在单节点 K3s 内运行，机制、键空间和稳定性约束继续适用；当前运行、只读检查与备份命令见 §8，当前运维入口见 operations/README.md。§2 表中的旧…",
+      "summary": "状态：2026-12-29 核验当前依赖、键空间与 readiness 边界；2026-09-28/29 的生产实测继续按历史日期理解 适用范围：backend/、deploy/ 及生产 K3s 配置 事实依据：源码、K3s/旧 Compose 配置、生产只读探测。未执行过写操作/压测的内容会明确标注。 2026-12-28 生产范围更新：Redis 仍在单节点 K3s 内运行，机制、键空间和稳定性约束继续适用；当前运行、只读检查与备份命令见 §8，当前运维入口见 opera…",
       "tags": [],
       "headings": [
         "1. 结论摘要",
@@ -2898,7 +2900,7 @@
         "3.7 通用缓存与订阅",
         "3.8 暂存引用计数",
         "4. 失败降级矩阵",
-        "5. 本次稳定性修复（2026-09-28）",
+        "5. 2026-09-28 稳定性修复记录",
         "6. 生产配置与实测",
         "7. 遗留风险与后续建议",
         "答题投影 Redis 容量监控",
@@ -2907,9 +2909,9 @@
         "10. 相关文件",
         "相关链接"
       ],
-      "lines": 312,
-      "bytes": 23213,
-      "updated": "2026-12-28",
+      "lines": 316,
+      "bytes": 25131,
+      "updated": "2026-12-29",
       "topics": [
         "architecture",
         "deployment-data"
@@ -2946,7 +2948,7 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "当前复习调度实现说明。最后更新：2026-10-23（API 清单按 backend/app/api/v1/review.py 实际路由修正）",
+      "summary": "当前复习调度实现说明。最后更新：2026-12-29（按当前 review.py、sm2service.py、reviewscheduler.py 与测试清单核对）",
       "tags": [],
       "headings": [
         "实现入口",
@@ -2957,9 +2959,9 @@
         "相关测试",
         "相关链接"
       ],
-      "lines": 92,
-      "bytes": 3666,
-      "updated": "2026-12-12",
+      "lines": 95,
+      "bytes": 3888,
+      "updated": "2026-12-29",
       "topics": [
         "architecture",
         "learning"
@@ -3019,7 +3021,7 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "基于代码真实状态的架构设计文档。描述当前系统边界、数据职责、同步策略与技术债。 最后更新：2026-10-23（按当前代码复核：接口清单、ORM 字段表与时区策略修正；ReviewSchedule 仍为唯一数据源）",
+      "summary": "基于代码真实状态的架构设计文档。描述当前系统边界、数据职责、同步策略与技术债。 最后更新：2026-12-29（按当前源码复核版本绑定、occurrence 序号、请求幂等与分组时长边界；ReviewSchedule 仍为唯一数据源）",
       "tags": [],
       "headings": [
         "目录",
@@ -3057,9 +3059,9 @@
         "P2 — 已完成",
         "相关链接"
       ],
-      "lines": 469,
-      "bytes": 26457,
-      "updated": "2026-12-12",
+      "lines": 477,
+      "bytes": 27744,
+      "updated": "2026-12-29",
       "topics": [
         "architecture",
         "learning"
@@ -3131,7 +3133,7 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "基于代码与运行时索引（Codebase Memory）整理，不含未来设计。全篇核对：2026-09-02；2026-10-19/20 补充分批职责拆分说明；2026-10-23 修正模块清单文件名、services 文件数、gradebatch 端点与时区表述；2026-12-27 生产运行已迁移到单节点 K3s；2026-12-28 校正 FastAPI 版本、普通用户多身份口径、服务目录描述与当前生产入口。历史批次明细只证明当时范围，不代表全篇重新完成运行验收",
+      "summary": "基于代码与运行时索引（Codebase Memory）整理，不含未来设计。全篇核对：2026-09-02；2026-10-19/20 补充分批职责拆分说明；2026-10-23 修正模块清单文件名、services 文件数、gradebatch 端点与时区表述；2026-12-27 生产运行已迁移到单节点 K3s；2026-12-28 校正 FastAPI 版本、普通用户多身份口径、服务目录描述与当前生产入口；2026-12-29 校正 PyMuPDF 版本、批量图片服务位置…",
       "tags": [],
       "headings": [
         "总体架构",
@@ -3148,9 +3150,9 @@
         "批量图片导入 + SSE 流式追踪",
         "相关链接"
       ],
-      "lines": 244,
-      "bytes": 46239,
-      "updated": "2026-12-28",
+      "lines": 249,
+      "bytes": 46874,
+      "updated": "2026-12-29",
       "topics": [
         "architecture"
       ]
@@ -3666,7 +3668,7 @@
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "解决三个长期问题：依赖 wx.login() 续签、无服务端吊销能力、python-jose 停止维护",
+      "summary": "历史设计声明（2026-12-29）：整篇已被当前多身份认证与 Token 实现替代，不得作为现行实现规范。 当前事实以 backend/app/core/security.py、adminsecurity.py、services/tokenservice.py、docs/auth/multi-identity-auth.md 与运行时 OpenAPI 为准：普通用户已采用多身份认证域；JWTEXPIREDAYS=1；PyJWT 为 2.15.1；DB refresh tok…",
       "tags": [],
       "headings": [
         "问题定义",
@@ -3674,7 +3676,7 @@
         "问题 2：无服务端吊销能力",
         "问题 3：`python-jose` 包停止维护",
         "设计决策",
-        "决策 1：JWT 保持 30 天，不缩短",
+        "决策 1（已废止）：JWT 保持 30 天，不缩短",
         "决策 2：Opaque refresh token，DB 存储，90 天有效",
         "决策 3：吊销依赖 refresh token，放弃 `token_valid_from`",
         "决策 4：迁移 `python-jose` → `PyJWT 2.x`",
@@ -3684,7 +3686,7 @@
         "`POST /api/v1/auth/refresh`（新增）",
         "`POST /api/v1/auth/login` 内部逻辑",
         "`POST /api/v1/auth/refresh` 内部逻辑",
-        "**60 秒宽限期**",
+        "**60 秒宽限期（已废止，当前实现明确拒绝）**",
         "小程序端改造",
         "storage.js",
         "api.js `_refreshToken()`",
@@ -3696,8 +3698,8 @@
         "相关链接"
       ],
       "lines": 250,
-      "bytes": 8725,
-      "updated": "2026-12-28",
+      "bytes": 9615,
+      "updated": "2026-12-29",
       "topics": [
         "architecture"
       ]
@@ -4952,7 +4954,7 @@
       "area": "auth",
       "lifecycle": "audit",
       "authority": "supporting",
-      "summary": "2026-11-20；工作树：<workspace。 本地提交：ed186da34d68a35c90f08f6f9fed6b6533fa4e96；分支 codex/auth-domain-platform；提交后工作树干净。 用户授权范围：代码审查、一轮界面优化、本地提交。尚未推送、部署、执行生产迁移或开通第三方服务",
+      "summary": "2026-11-20；工作树：<workspace。 本地提交：ed186da34d68a35c90f08f6f9fed6b6533fa4e96；分支 codex/auth-domain-platform；提交后工作树干净。 用户授权范围：代码审查、一轮界面优化、本地提交。尚未推送、部署、执行生产迁移或开通第三方服务。 后续更正（文档扫描 2026-12-29）：下表“解绑必须证明保留身份”描述的是 2026-11-20 当时实现。2026-11-29 账号安全流程简化后，当…",
       "tags": [],
       "headings": [
         "发现与修复",
@@ -4962,9 +4964,9 @@
         "模块边界",
         "核验来源"
       ],
-      "lines": 68,
-      "bytes": 8734,
-      "updated": "2026-12-28",
+      "lines": 69,
+      "bytes": 9315,
+      "updated": "2026-12-29",
       "topics": [
         "auth",
         "learning"
@@ -5198,9 +5200,9 @@
         "微信原生按钮宽度与生产current404修复（2026-11-28）",
         "关联滑块遮罩与失效会话恢复（2026-11-29，Asia/Shanghai）"
       ],
-      "lines": 181,
-      "bytes": 37201,
-      "updated": "2026-12-28",
+      "lines": 183,
+      "bytes": 38151,
+      "updated": "2026-12-29",
       "topics": [
         "auth"
       ]
@@ -5328,21 +5330,26 @@
       "area": "auth",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "2026-11-28 最新范围修订：仅管理员 Web 与小程序学习账号的自助关联改为双端确认，允许专用小程序确认页和短码入口，无需网站应用或 UnionID。管理员最终确认与解绑仍在 Web，学习数据不合并，小程序不签发 Admin JWT、不新增登录方式。实施与发布要求见 管理员双端确认关联。下文“不做任何小程序确认”是历史约束，已在本功能范围内被替代；普通用户网站 OAuth/UnionID 不随本轮改变",
+      "summary": "更新时间：2026-12-29（当前源码核对） 当前范围： - 普通用户与 Admin 仍是彼此隔离的身份域；Admin 不通过小程序关联、网站 OAuth 或 UnionID 获得登录能力或权限。 - 网站微信 OAuth + UnionID 已实现，WECHATWEBENABLED 默认关闭；开启后用于网站微信登录、已登录 Web 用户绑定及微信 step-up。网站 AppID 对应 wechatweb 身份，不得与小程序的 wechat 身份混用",
       "tags": [],
       "headings": [
         "1. 身份边界",
         "2. 普通用户入口",
         "2.1 普通用户类型与活跃端",
+        "2.2 网站微信 OAuth 与 UnionID（已实现，默认开关关闭）",
+        "2.3 用户 Web 与小程序账号统一（显式合并，双端确认）",
+        "2.4 Admin 与小程序学习账号关联（双端确认，不合并学习数据）",
         "3. OTP",
         "4. Admin 生命周期",
         "5. 域名与会话",
         "6. 迁移与部署",
-        "7. 本地验证边界"
+        "6.1 当前身份相关迁移与部署状态（2026-12-29 核对）",
+        "6.2 v24/v26 历史发布记录（按日期保留）",
+        "7. 历史验证边界（2026-11-20 至 2026-11-22，按日期保留）"
       ],
-      "lines": 145,
-      "bytes": 16556,
-      "updated": "2026-11-20",
+      "lines": 192,
+      "bytes": 26718,
+      "updated": "2026-12-29",
       "topics": [
         "auth"
       ]
@@ -5375,7 +5382,7 @@
       "area": "auth",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "最新范围：本文的网站 OAuth/UnionID 机制继续用于普通用户网站微信登录与身份绑定。管理员关联学习账号已改用 Web 与小程序双端确认，本地新实现独立于网站应用配置。下文旧管理员网站授权及“不增加小程序确认页”只保留为历史事实。新流程未随本轮提交或部署，不能将历史生产发布视为新方案已上线",
+      "summary": "2026-12-29 状态校正：网站 OAuth/UnionID 机制继续用于普通用户网站微信登录与身份绑定，但当前生产 WECHATWEBENABLED=false，真实网站应用与跨端账号验收仍未完成。管理员关联学习账号已改用独立的 Web 与小程序双端确认，不依赖网站应用配置；2026-11-29 生产记录已确认普通用户统一与管理员关联两组开关为 true、Schema 为 v33detachedwechat，见账号边界发布证据。本文 2026-11-28 当时“新流程未…",
       "tags": [],
       "headings": [
         "范围",
@@ -5387,8 +5394,8 @@
         "官方依据"
       ],
       "lines": 91,
-      "bytes": 9446,
-      "updated": "2026-12-28",
+      "bytes": 10043,
+      "updated": "2026-12-29",
       "topics": [
         "auth"
       ]
@@ -5529,7 +5536,7 @@
       "area": "backend",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "开发者手工验证步骤。每次修改复习调度相关逻辑后执行，确保核心流程不退化。最后更新：2026-10-23（接口按当前路由修正：schedule-submit / grade-submit 已移除，提交统一走 grade-batch）",
+      "summary": "开发者手工验证步骤。每次修改复习调度相关逻辑后执行，确保核心流程不退化。最后更新：2026-12-29（接口与回归测试清单按当前源码核对；练习提交走 batch-submit，复习评分统一走 grade-batch）",
       "tags": [],
       "headings": [
         "前置条件",
@@ -5538,17 +5545,17 @@
         "2. 今日待复习可查到",
         "3. SM-2 评分规则（rating 直接行为）",
         "4. 自动批改（grade-batch，单条）",
-        "6. 批量自动批改",
-        "7. 标记已掌握",
-        "8. 取消已掌握",
-        "9. 当前复习接口",
-        "10. 复习统计合理",
+        "5. 批量自动批改",
+        "6. 标记已掌握",
+        "7. 取消已掌握",
+        "8. 当前复习接口",
+        "9. 复习统计合理",
         "回归边界",
         "相关链接"
       ],
-      "lines": 170,
-      "bytes": 4902,
-      "updated": "2026-12-12",
+      "lines": 220,
+      "bytes": 8069,
+      "updated": "2026-12-29",
       "topics": [
         "backend-data",
         "learning",
@@ -5588,7 +5595,7 @@
       "area": "backend",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "本地开发环境（i7 + RTX3060）执行大规模 OCR 导入后，通过增量同步将 questions、tags 以及题目知识点关联（questionknowledgepoints）推送到云端生产服务器（2C2G PostgreSQL）",
+      "summary": "本地开发环境（i7 + RTX3060）执行大规模 OCR 导入后，通过增量同步将 questions、tags 以及题目知识点关联（questionknowledgepoints）推送到生产环境（2026-12-27 迁移后的单节点 K3s，宿主机 4 vCPU / 约 3.57 GiB RAM + PostgreSQL，见单节点迁移运行手册）",
       "tags": [],
       "headings": [
         "概述",
@@ -5609,9 +5616,9 @@
         "验证清单",
         "相关链接"
       ],
-      "lines": 218,
-      "bytes": 7525,
-      "updated": "2026-12-12",
+      "lines": 220,
+      "bytes": 7986,
+      "updated": "2026-12-29",
       "topics": [
         "backend-data",
         "deployment-data"
@@ -5619,13 +5626,19 @@
     },
     {
       "path": "backend/ai-prompts.md",
-      "title": "AI Prompts 参考文档",
+      "title": "AI Prompts 当前索引",
       "area": "backend",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "当前代码中硬编码的所有系统提示词（system prompt）。这些是配置 UI 的默认值来源。 文件位置：app/ai/prompts.py、app/ai/promptslearning.py、app/features/ocrservice.py",
+      "summary": "最后核对：2026-12-29。运行时 Prompt 的权威来源是 backend/app/ai/prompts.py 与调用它们的 service；adminaiconfigs 中可读写的键只有在调用方实际读取并传入时才会覆盖，不能仅按配置表里存在该键推断生效。本页只维护索引、版本与用途，不再复制容易漂移的大段模板正文",
       "tags": [],
       "headings": [
+        "当前版本与来源",
+        "`SYSTEM_PROMPTS` 索引（`app/ai/prompts.py`）",
+        "学习域 Prompt（`app/ai/prompts_learning.py`）",
+        "408 专项老师固定动作（`app/ai/prompts_408_teacher.py`）",
+        "维护约束",
+        "2026-06-21 历史 Prompt 快照（非现行）",
         "1. OCR 纠错 Prompt",
         "2. 题目修复 Prompt",
         "3. 题目补全 Prompt",
@@ -5637,12 +5650,12 @@
         "9. 错题解析 Prompt",
         "10. 学习建议 Prompt",
         "11. 知识点总结 Prompt",
-        "12. 视觉 OCR Prompt（扫描版 PDF）",
+        "12. 视觉 OCR Prompt（扫描版 PDF，已不存在）",
         "相关链接"
       ],
-      "lines": 331,
-      "bytes": 13736,
-      "updated": "2026-12-12",
+      "lines": 380,
+      "bytes": 18295,
+      "updated": "2026-12-29",
       "topics": [
         "backend-data",
         "import-ai"
@@ -5662,8 +5675,8 @@
         "错误码"
       ],
       "lines": 94,
-      "bytes": 5990,
-      "updated": "2026-12-28",
+      "bytes": 6344,
+      "updated": "2026-12-29",
       "topics": [
         "backend-data"
       ]
@@ -5683,8 +5696,8 @@
         "PUT `/users/me`"
       ],
       "lines": 83,
-      "bytes": 4382,
-      "updated": "2026-12-28",
+      "bytes": 5067,
+      "updated": "2026-12-29",
       "topics": [
         "backend-data"
       ]
@@ -5793,9 +5806,9 @@
         "GET `/stats/dashboard`",
         "GET `/stats/growth`"
       ],
-      "lines": 449,
-      "bytes": 20984,
-      "updated": "2026-12-28",
+      "lines": 451,
+      "bytes": 21443,
+      "updated": "2026-12-29",
       "topics": [
         "backend-data"
       ]
@@ -5861,12 +5874,12 @@
         "游客体验",
         "408 智能学习中心的掌握度",
         "健康检查",
-        "GET `/health`",
+        "根健康端点",
         "相关链接"
       ],
-      "lines": 282,
-      "bytes": 12657,
-      "updated": "2026-12-12",
+      "lines": 291,
+      "bytes": 13629,
+      "updated": "2026-12-29",
       "topics": [
         "backend-data",
         "learning",
@@ -5886,12 +5899,13 @@
         "完整物理表注册表（2026-11-19 核实）",
         "PostgreSQL 专用 `question_embeddings`",
         "状态表语义边界",
+        "当前 ORM 身份与账号关联六表（2026-12-29 补齐）",
         "设计原则",
         "相关链接"
       ],
-      "lines": 176,
-      "bytes": 17914,
-      "updated": "2026-12-28",
+      "lines": 199,
+      "bytes": 22035,
+      "updated": "2026-12-29",
       "topics": [
         "backend-data"
       ]
@@ -5907,8 +5921,14 @@
       "headings": [
         "users",
         "user_auth_identities",
+        "user_wechat_union_bindings",
+        "user_detached_wechat_identities",
+        "user_password_credentials",
         "user_identity_tombstones",
         "user_consent_acceptances",
+        "user_mini_binding_requests",
+        "admin_mini_binding_requests",
+        "user_security_events",
         "refresh_tokens",
         "admin_users / roles / permissions",
         "roles",
@@ -5917,9 +5937,9 @@
         "admin_users",
         "audit_logs"
       ],
-      "lines": 277,
-      "bytes": 10573,
-      "updated": "2026-12-28",
+      "lines": 456,
+      "bytes": 18638,
+      "updated": "2026-12-29",
       "topics": [
         "backend-data",
         "auth"
@@ -5948,8 +5968,8 @@
         "knowledge_points"
       ],
       "lines": 320,
-      "bytes": 11814,
-      "updated": "2026-12-12",
+      "bytes": 12178,
+      "updated": "2026-12-29",
       "topics": [
         "backend-data"
       ]
@@ -5992,6 +6012,7 @@
         "wrong_questions",
         "变更记录",
         "review_schedules / review_records",
+        "调度日期与提交入口（2026-12-29 核对）",
         "review_schedules",
         "索引",
         "review_records",
@@ -6005,9 +6026,9 @@
         "ai_generation_logs",
         "tags（轻量标签，知识点体系已迁移至 knowledge_points）"
       ],
-      "lines": 389,
-      "bytes": 14452,
-      "updated": "2026-12-12",
+      "lines": 395,
+      "bytes": 15147,
+      "updated": "2026-12-29",
       "topics": [
         "backend-data",
         "learning"
@@ -6671,7 +6692,7 @@
       "area": "frontend",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "版本：v1.37（当前实现一致性修订） | 更新：2026-12-12 本文件包含现行规则与注明日期的历史记录；新增 §17 为后续 UI 变更的交付要求，不代表全站已完成该基线验收。实现及验收状态见 docs/ui-refactor/migration-report.md。 布局补充：已移除外壳的 1680px、共享 ManagementPage 的 1580px 和仪表盘根容器的 1680px 默认限宽。页面根容器铺满可用空间，不用居中或改成左对齐掩盖遗留限宽；正文、表单…",
+      "summary": "版本：v1.38（当前实现一致性修订） | 更新：2026-12-29 本文件包含现行规则与注明日期的历史记录；新增 §17 为后续 UI 变更的交付要求，不代表全站已完成该基线验收。实现及验收状态见 docs/ui-refactor/migration-report.md。 布局补充：已移除外壳的 1680px、共享 ManagementPage 的 1580px 和仪表盘根容器的 1680px 默认限宽。页面根容器铺满可用空间，不用居中或改成左对齐掩盖遗留限宽；正文、表单…",
       "tags": [],
       "headings": [
         "1. 适用范围",
@@ -6680,7 +6701,7 @@
         "1.2 规则归属与使用顺序",
         "2. 技术与数据流约束",
         "3. 登录页 `/login`",
-        "3.1 登录页视觉实现（2026-11-15）",
+        "3.1 登录页视觉实现（2026-11-15，历史记录）",
         "4. 后台壳子与侧边栏",
         "4.1 参考式导航布局（2026-11-15）",
         "4.2 内容工作区主题与优先页面（2026-11-15）",
@@ -6726,9 +6747,9 @@
         "2026-11-23 用户明确 UI 偏好",
         "2026-11-23 AI 额度编辑"
       ],
-      "lines": 577,
-      "bytes": 81923,
-      "updated": "2026-12-28",
+      "lines": 580,
+      "bytes": 83157,
+      "updated": "2026-12-29",
       "topics": [
         "admin",
         "clients"
@@ -6815,10 +6836,7 @@
       "headings": [
         "图标",
         "命名约定",
-        "组件类",
-        "Card (`.card`)",
-        "Button",
-        "Tag",
+        "共享样式与局部组件类（2026-12-29）",
         "布局约定",
         "交互规则",
         "全局样式引用",
@@ -6836,8 +6854,8 @@
         "冷启动会话还原",
         "相关链接"
       ],
-      "lines": 294,
-      "bytes": 18872,
+      "lines": 268,
+      "bytes": 19473,
       "updated": "2026-12-29",
       "topics": [
         "clients"
@@ -6869,17 +6887,13 @@
       "area": "frontend",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "2240AI 设计令牌。2026-11-04 按 miniprogram/styles/tokens.wxss 与 miniprogram/styles/components.wxss 当前实现修订；现行 Token 以工具类形式提供。 本文仅维护原生微信小程序 Token；Web Admin 的 CSS 变量、主题及页面例外见 Admin 设计系统，通用 Web UI 交付规则见 ADMINUIRULES",
+      "summary": "2240AI 小程序设计系统。2026-12-29 按 miniprogram/app.wxss、styles/tokens.wxss 与 styles/components.wxss 复核；旧全局颜色/间距/圆角/文字/阴影工具类已在 20060b481 移除，现行基础样式由页面默认与页面/组件局部 WXSS 共同承担。 本文仅维护原生微信小程序 Token；Web Admin 的 CSS 变量、主题及页面例外见 Admin 设计系统，通用 Web UI 交付规则见 ADM…",
       "tags": [],
       "headings": [
         "视觉层次与卡片克制",
         "页面切换动效",
-        "Color Tokens",
-        "Spacing (8pt base)",
-        "Border Radius",
-        "Typography",
-        "Shadow",
-        "主题变体（premium-review）",
+        "现行基础样式（2026-12-29）",
+        "主题现状（mist-review 与历史 premium-review）",
         "刷题主题变体（practice-mint）",
         "今日复习提交约束（2026-10-08）",
         "练习结果错因回显（2026-10-08）",
@@ -6887,9 +6901,9 @@
         "相关链接",
         "练习结果参考报告（2026-12-01）"
       ],
-      "lines": 235,
-      "bytes": 20922,
-      "updated": "2026-12-12",
+      "lines": 157,
+      "bytes": 19726,
+      "updated": "2026-12-29",
       "topics": [
         "clients"
       ]
@@ -6900,13 +6914,14 @@
       "area": "frontend",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "更新日期：2026-11-20。当前交互以“悬浮切卡与图像稳定性追修”一节为准；较早的模式位置、固定卡高与控件规格仅用于追溯",
+      "summary": "更新日期：2026-12-29。当前实现见下节；其后 2026-11-20 及更早章节按日期保留为历史记录，其中切卡胶囊、5 秒隐藏、固定高度与旧配色已不再适用；阅读布局、展开、手势与 520ms 翻转等仍被当前源码继承的机制保留沿用",
       "tags": [],
       "headings": [
-        "悬浮切卡与图像稳定性追修（2026-11-20，当前实现）",
+        "当前实现（2026-12-29）",
+        "历史：悬浮切卡与图像稳定性追修（2026-11-20）",
         "手机阅读空间与搜索简化（2026-11-20）",
         "卡库设置与切卡修复（2026-11-20）",
-        "范围与配色依据",
+        "范围与配色依据（2026-11-20，历史）",
         "浏览／背诵与第二轮精修（2026-11-20）",
         "阅读布局",
         "展开阅读与手势",
@@ -6918,9 +6933,9 @@
         "展开性能回归",
         "相关链接"
       ],
-      "lines": 169,
-      "bytes": 14620,
-      "updated": "2026-11-20",
+      "lines": 179,
+      "bytes": 17463,
+      "updated": "2026-12-29",
       "topics": [
         "clients",
         "formula-export"
@@ -7494,18 +7509,18 @@
       "area": "frontend",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "2026-11-16 按 miniprogram/styles/route-transition.wxss、25 个注册页面与 miniprogram/tests/test-route-transition-contract.js 更新。本文只记录当前实现；微信开发者工具/真机视觉验收仍未完成",
+      "summary": "2026-12-29 按 miniprogram/styles/route-transition.wxss、miniprogram/app.json 的 28 个注册页面与 miniprogram/tests/test-route-transition-contract.js 复核；当前共享样式以提交 1103d6ac4 后的实现为准。微信开发者工具/真机视觉验收仍未完成",
       "tags": [],
       "headings": [
         "1. 目标与边界",
         "2. 共享类",
         "3. 页面映射",
-        "4. 批次记录",
+        "4. 历史批次记录（2026-11-16）",
         "5. 验证"
       ],
-      "lines": 71,
-      "bytes": 5439,
-      "updated": "2026-12-12",
+      "lines": 77,
+      "bytes": 6895,
+      "updated": "2026-12-29",
       "topics": [
         "clients"
       ]
@@ -7516,34 +7531,23 @@
       "area": "frontend",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "2240AI 原生微信小程序设计规范。包含 Design System Token、组件库、页面结构、交互规则。 2026-11-04：Token 表按 miniprogram/styles/tokens.wxss 当前实现修订；现行 Token 以工具类形式提供，不再使用 CSS 自定义属性。 适用范围：miniprogram/ 的 WXML／WXSS／rpx；Web Admin 的 DOM、ARIA、表单和响应式规则见 ADMINUIRULES，两端不机械套用单位、组件接…",
+      "summary": "2240AI 原生微信小程序设计规范。包含基础样式、共享组件原语、页面结构、交互规则。 2026-12-29 复核：miniprogram/styles/tokens.wxss 与 styles/components.wxss 已精简，旧颜色/间距/圆角/文字/阴影与按钮、卡片、标签等全局工具类不再存在；现行样式以 app.wxss 页面默认值、页面/组件局部 WXSS 与少量共享原语为准。 适用范围：miniprogram/ 的 WXML／WXSS／rpx；Web Admi…",
       "tags": [],
       "headings": [
         "设计原则",
         "图标来源与实现（2026-11-20 用户规则）",
         "协议阅读与版本确认",
-        "1. Color Tokens",
-        "语义对照",
-        "2. Spacing Scale (8pt base)",
-        "3. Border Radius",
-        "4. Typography",
-        "5. Shadow",
-        "6. Component Classes",
-        "Card (`.card`)",
-        "Button",
-        "Tag",
-        "List Item (`.list-item`)",
-        "Stat Number (`.text-stat` / `.text-stat-sm`)",
-        "7. 布局约定",
-        "8. 使用方式",
+        "1. 现行样式组织（2026-12-29）",
+        "2. 页面默认与布局约定",
+        "3. 使用方式",
         "9. 页面结构",
         "10. 交互规则",
         "11. 命名约定",
         "相关链接"
       ],
-      "lines": 289,
-      "bytes": 41442,
-      "updated": "2026-12-12",
+      "lines": 157,
+      "bytes": 39025,
+      "updated": "2026-12-29",
       "topics": [
         "clients"
       ]
@@ -7554,21 +7558,22 @@
       "area": "frontend",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "更新时间：2026-11-20 状态：2026-11-20 15:48:18 已部署至 https://xzshub.top；四域 11/11、生产浏览器登录入口通过。真实 GitHub 成功授权与邮箱验码仍待本人账号验收。最新证据见 生产发布记录",
+      "summary": "更新时间：2026-12-29 当前实现（2026-12-29 源码核对）： - 根路径按请求 Host 分流（admin-frontend/src/app/page.tsx:8-17）：Admin Host 进入 /dashboard，其他 Host 进入 /welcome。/welcome 为 Three.js + Theatre.js 四幕产品官网，未登录访客仍可通过页面入口进入用户登录/注册流程。 - 用户 /account/login 当前包含账号密码、邮箱验证码…",
       "tags": [],
       "headings": [
         "页面定位",
-        "2026-11-21 当前实现（覆盖下文旧独立工程描述）",
+        "2026-11-21 实现记录（历史；当前能力见文首）",
+        "2026-11-20 初始登录页设计与验证（历史）",
         "参考与选用",
         "实现边界",
         "本地验证",
-        "生产发布补充（2026-11-20）",
-        "2026-11-23 用户端公式预览与账号绑定修复（2026-11-24 已发布）",
+        "生产发布补充（2026-11-20，历史）",
+        "2026-11-23 用户端公式预览与账号绑定修复（2026-11-24 已发布，历史状态）",
         "2026-11-27 用户 Web 学习端（/dashboard、/practice、/mistakes）"
       ],
-      "lines": 99,
-      "bytes": 16453,
-      "updated": "2026-11-20",
+      "lines": 113,
+      "bytes": 18920,
+      "updated": "2026-12-29",
       "topics": [
         "clients"
       ]
@@ -8026,8 +8031,8 @@
         "刷题与考试题目适配职责（2026-10-28）",
         "相关链接"
       ],
-      "lines": 409,
-      "bytes": 27932,
+      "lines": 410,
+      "bytes": 28062,
       "updated": "2026-12-29",
       "topics": [
         "clients"
@@ -8064,8 +8069,8 @@
         "相关链接"
       ],
       "lines": 179,
-      "bytes": 4894,
-      "updated": "2026-12-28",
+      "bytes": 4960,
+      "updated": "2026-12-29",
       "topics": [
         "import-ai",
         "deployment-data"
@@ -8121,7 +8126,7 @@
       "area": "ocr",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "- 回执未确认的 503 包含任务标识。先查服务端状态；批量原始上传可使用相同 requestid 与原文件／参数重试，服务端对尚无 owner 的 queued 新任务按原 taskid 幂等补投。入队和拒绝补偿受同一 DB 写锁串行化；批量 executionstatus=enqueueunknown 表示历史存在不确定回执，即使随后一次 queuefull 也不能将其关闭。持续不确定的普通管线／恢复请求仍需队列对账，本轮没有新增自动 outbox；仅确定拒绝且不存在更早…",
+      "summary": "2026-12-29 核对：当前导入管线为 27 个规范阶段，阶段顺序以 backend/app/features/pipelinedefinition.py 为准；下文 2026-11-18 行为记录继续保留",
       "tags": [],
       "headings": [
         "2026-11-18 上传与失败状态",
@@ -8144,9 +8149,9 @@
         "目录安全",
         "相关链接"
       ],
-      "lines": 198,
-      "bytes": 8876,
-      "updated": "2026-12-12",
+      "lines": 204,
+      "bytes": 9740,
+      "updated": "2026-12-29",
       "topics": [
         "import-ai"
       ]
@@ -8194,8 +8199,8 @@
         "相关链接"
       ],
       "lines": 106,
-      "bytes": 3598,
-      "updated": "2026-12-12",
+      "bytes": 4035,
+      "updated": "2026-12-29",
       "topics": [
         "import-ai"
       ]
@@ -8345,13 +8350,14 @@
         "首次配置",
         "使用方法",
         "服务器发布顺序",
+        "健康检查边界",
         "失败处理",
         "发布耗时与优化",
         "启用 registry 增量拉取",
         "验证与限制"
       ],
-      "lines": 127,
-      "bytes": 24968,
+      "lines": 144,
+      "bytes": 29830,
       "updated": "2026-12-29",
       "topics": [
         "deployment-data"
@@ -8385,7 +8391,7 @@
         "生产目录边界与清理记录（2026-12-27）"
       ],
       "lines": 313,
-      "bytes": 33104,
+      "bytes": 33624,
       "updated": "2026-12-29",
       "topics": [
         "deployment-data"
@@ -8446,7 +8452,7 @@
       "area": "planning",
       "lifecycle": "plan",
       "authority": "supporting",
-      "summary": "配套文档：docs/architecture/MATHIMAGEARCHITECTURE.md（架构决策，冻结版 v1.2） 总工期估算：14-17 天",
+      "summary": "状态（2026-12-29）：历史规划，不是当前排期或施工授权。 图片导入能力已实现；现行产品范围和优先级以项目路线图与代码为准。下文保留原计划，便于追溯阶段设计和验收思路。 配套文档：docs/architecture/MATHIMAGEARCHITECTURE.md（架构决策，冻结版 v1.2） 总工期估算：14-17 天",
       "tags": [],
       "headings": [
         "Stage 0：Feature Flag + 存储后端骨架",
@@ -8495,9 +8501,9 @@
         "阶段依赖关系",
         "相关链接"
       ],
-      "lines": 364,
-      "bytes": 15421,
-      "updated": "2026-12-12",
+      "lines": 366,
+      "bytes": 15694,
+      "updated": "2026-12-29",
       "topics": [
         "roadmap-archive"
       ]
@@ -8782,6 +8788,9 @@
       "summary": "历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准",
       "tags": [],
       "headings": [
+        "2026-12-29 · 发布启动窗口与诊断慢取消的再次修复",
+        "2026-12-29 · 健康检查复审中的超时、心跳恢复与发布协议",
+        "2026-12-29 · 健康探针重复请求外部 OCR 与就绪检查负载",
         "2026-12-29 · 小程序全量静态清理",
         "2026-12-29 · 消息条目点击展开时的临时浅绿底色",
         "2026-12-29 · 首页消息弹层首帧闪动与入场期间高度跳变",
@@ -8909,8 +8918,8 @@
         "2026-05-31 — users.is_banned 缺列导致登录/用户查询失败（已修复）",
         "相关链接"
       ],
-      "lines": 970,
-      "bytes": 169143,
+      "lines": 993,
+      "bytes": 173836,
       "updated": "2026-12-29",
       "topics": [
         "governance",
@@ -8926,6 +8935,7 @@
       "summary": "记录项目重大变更",
       "tags": [],
       "headings": [
+        "2026-12-29：健康检查与角色健康协议 1（`a064a942c`，尚未部署）",
         "2026-12-29：v5.6.2 发布链路优化与生产更新",
         "2026-12-28：v5.6.1 生产更新与 Admin 权限边界修复",
         "2026-12-28：v5.6.0、通知中心、官网与单节点 K3s 发布",
@@ -8965,8 +8975,8 @@
         "更早",
         "相关链接"
       ],
-      "lines": 592,
-      "bytes": 67903,
+      "lines": 601,
+      "bytes": 69769,
       "updated": "2026-12-29",
       "topics": [
         "governance",
@@ -8979,7 +8989,7 @@
       "area": "project",
       "lifecycle": "active",
       "authority": "canonical",
-      "summary": "用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 核验对象：当前生产源码基线 main@b6c2e3aaf；release tag v5.6.2 指向 b6c2e3aaf36c689143f159e3777beb8f5d3e7734。此前的 CodeQL / Secret Scanning 整改已由 c02319dec 提交并随 v5.6.1 部署；v5.6.2 更新了 GitHub Actions 发布链路、K3s 工具…",
+      "summary": "用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 b6c2e3aaf36c689143f159e3777beb8f5d3e7734（annotated tag v5.6.2，Deploy 52355473130）；核对时本地与 origin/main 均为 a064a942c29fb7ead2126a9c6c573309dc9f90f0，已包含健康检查、role health、OC…",
       "tags": [
         "current",
         "architecture",
@@ -9002,15 +9012,18 @@
         "8. Admin 与客户端",
         "Admin",
         "小程序 / 用户 Web",
-        "9. 部署与运行默认值",
+        "9. 部署、健康检查与运行默认值",
+        "生产与发布基线",
+        "健康检查与发布协议 1（已提交、未部署）",
         "10. 文档校正记录",
+        "2026-12-29",
         "2026-12-28",
         "2026-12-12（历史校正记录）",
         "11. 待确认 / 未验证",
         "12. 继续阅读"
       ],
-      "lines": 197,
-      "bytes": 19243,
+      "lines": 221,
+      "bytes": 27171,
       "updated": "2026-12-29",
       "topics": [
         "governance"
@@ -9181,7 +9194,7 @@
         "相关链接"
       ],
       "lines": 532,
-      "bytes": 78362,
+      "bytes": 78544,
       "updated": "2026-12-29",
       "topics": [
         "governance",
@@ -9345,17 +9358,17 @@
       "area": "project",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "原最小可行产品清单。2026-09-23 改掉「导入管线开发中 / OCR 仅代码就绪」的过时状态。 现行产品范围见 docs/project/ROADMAP.md，不要把本文件当成还在做的阶段计划",
+      "summary": "原最小可行产品清单。2026-09-23 改掉「导入管线开发中 / OCR 仅代码就绪」的过时状态。 现行产品范围见 docs/project/ROADMAP.md，不要把本文件当成还在做的阶段计划。 历史边界（2026-12-29）： 本页保留早期 MVP 范围与当时判断，不是当前实现、导入格式或部署说明。当前生产运行于单节点 K3s，旧 Compose 仅作回退资料；当前导入入口、扫描 PDF 部署画像和能力边界见 CURRENTSTATE、OCRFLOW 与 ROADM…",
       "tags": [],
       "headings": [
-        "核心功能（已完成）",
-        "原「增强功能」",
+        "核心功能（2026-09 历史清单）",
+        "原「增强功能」（2026-09 历史清单）",
         "非 MVP",
         "相关链接"
       ],
-      "lines": 47,
-      "bytes": 1752,
-      "updated": "2026-12-12",
+      "lines": 48,
+      "bytes": 2163,
+      "updated": "2026-12-29",
       "topics": [
         "governance"
       ]
@@ -9582,6 +9595,9 @@
       "summary": "2026-12-27 已按用户授权将现有 4 核 / 约 4 GB 单机部署迁移到 K3s v1.37.4+k3s1，18:40（UTC+8）恢复公网访问。采用单 server / SQLite，保留现有业务角色和身份域，不扩大为微服务或三节点高可用。后续生产变更仍按维护窗口单独授权。执行、备份与验收见 迁移运行手册。原 Docker 运行时已停用，旧容器和源卷保留作迁移前副本；ACTIVE 标记拦截旧 Compose 发布入口，新写入后回退必须以新数据为准",
       "tags": [],
       "headings": [
+        "当前认证与账号统一口径",
+        "认证能力开关",
+        "历史决策记录（按后续决策理解）",
         "明确不做什么",
         "核心约束",
         "开发阶段定位（2026-11-02）",
@@ -9595,9 +9611,9 @@
         "Git 提交",
         "相关链接"
       ],
-      "lines": 126,
-      "bytes": 12137,
-      "updated": "2026-11-21",
+      "lines": 141,
+      "bytes": 16154,
+      "updated": "2026-12-29",
       "topics": [
         "governance"
       ]
@@ -9608,7 +9624,7 @@
       "area": "project",
       "lifecycle": "plan",
       "authority": "canonical",
-      "summary": "2026-09-23 重写，2026-12-28 按 v5.6.0、通知中心和单节点 K3s 现状校正。旧版仍写着「MVP 完成 + 导入管线开发中」，和现行代码不符。 能力细节以仓库根目录 README.md、docs/project/CHANGELOG.md 和代码为准。本文件只说明现在做到哪，以及哪些旧文档不能再当施工单",
+      "summary": "2026-09-23 重写，2026-12-29 按 v5.6.2、通知中心和单节点 K3s 现状校正。旧版仍写着「MVP 完成 + 导入管线开发中」，和现行代码不符。 能力细节以仓库根目录 README.md、docs/project/CHANGELOG.md 和代码为准。本文件只说明现在做到哪，以及哪些旧文档不能再当施工单",
       "tags": [],
       "headings": [
         "当前阶段",
@@ -9619,8 +9635,8 @@
         "相关链接"
       ],
       "lines": 80,
-      "bytes": 5884,
-      "updated": "2026-12-28",
+      "bytes": 6158,
+      "updated": "2026-12-29",
       "topics": [
         "governance",
         "roadmap-archive"
@@ -9678,12 +9694,12 @@
       "area": "security",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "1. 禁止未经授权删除重要文件。 2. 禁止未经授权修改 LICENSE、SECURITY.md。 3. 禁止修改 GitHub Actions 安全工作流。 4. 修改依赖必须说明原因。 5. 禁止执行 git push --force。 6. 禁止直接向 main 分支提交代码。 7. 禁止未经人工确认执行破坏性数据库迁移。 8. 删除目录、批量删除文件必须先获得人工批准。 9. 不得通过 git reset --hard、git clean -fd 等命令绕过文件保护",
+      "summary": "默认安全边界适用于仓库全部 Agent 工作。仅当前用户在本任务中明确授权的范围可以构成例外；历史任务授权、旧对话或惯例不能替代当前明确授权。获授权修改时仍须遵守根 AGENTS.md、只改授权范围、保留可审查 diff 并执行相关验证",
       "tags": [],
       "headings": [],
-      "lines": 16,
-      "bytes": 622,
-      "updated": "2026-12-12",
+      "lines": 18,
+      "bytes": 1154,
+      "updated": "2026-12-29",
       "topics": [
         "governance"
       ]
@@ -9716,7 +9732,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-28。Admin 与用户身份域隔离；权限和审计不能由前端自造",
+      "summary": "主题导航，更新于 2026-12-29。Admin 与用户身份域隔离；权限和审计不能由前端自造",
       "tags": [],
       "headings": [
         "先读",
@@ -9724,9 +9740,9 @@
         "规则入口",
         "当前实现注意"
       ],
-      "lines": 49,
-      "bytes": 3130,
-      "updated": "2026-12-28",
+      "lines": 50,
+      "bytes": 3432,
+      "updated": "2026-12-29",
       "topics": [
         "uncategorized"
       ]
@@ -9737,7 +9753,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-28。架构事实以代码、K3s 清单和运行时配置为准",
+      "summary": "主题导航，更新于 2026-12-29。架构事实以代码、K3s 清单和运行时配置为准",
       "tags": [],
       "headings": [
         "先读",
@@ -9746,9 +9762,9 @@
         "兼容性记录怎么读",
         "决策记录"
       ],
-      "lines": 44,
-      "bytes": 2593,
-      "updated": "2026-12-28",
+      "lines": 45,
+      "bytes": 2970,
+      "updated": "2026-12-29",
       "topics": [
         "uncategorized"
       ]
@@ -9759,7 +9775,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-28。安全边界以代码、当前授权和专项 auth 记录为准",
+      "summary": "主题导航，更新于 2026-12-29。安全边界以代码、当前授权和专项 auth 记录为准",
       "tags": [],
       "headings": [
         "先读",
@@ -9769,8 +9785,8 @@
         "历史证据"
       ],
       "lines": 42,
-      "bytes": 2648,
-      "updated": "2026-12-28",
+      "bytes": 2812,
+      "updated": "2026-12-29",
       "topics": [
         "uncategorized"
       ]
@@ -9781,7 +9797,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-28。路由/字段的最终事实是代码与运行时 OpenAPI；本文只负责找入口",
+      "summary": "主题导航，更新于 2026-12-29。路由/字段的最终事实是代码与运行时 OpenAPI；本文只负责找入口",
       "tags": [],
       "headings": [
         "先读",
@@ -9791,8 +9807,8 @@
         "变更检查"
       ],
       "lines": 53,
-      "bytes": 3369,
-      "updated": "2026-12-28",
+      "bytes": 3500,
+      "updated": "2026-12-29",
       "topics": [
         "uncategorized"
       ]
@@ -9803,18 +9819,18 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-28。小程序和 Web 共享后端，但页面/渲染/交互规则不同，不要互相套用",
+      "summary": "主题导航，更新于 2026-12-29。小程序和 Web 共享后端，但页面/渲染/交互规则不同，不要互相套用",
       "tags": [],
       "headings": [
         "先读",
         "客户端形状",
         "关键规则",
-        "当前 token（节选）",
+        "当前基础样式（节选）",
         "验证边界"
       ],
       "lines": 47,
-      "bytes": 3203,
-      "updated": "2026-12-28",
+      "bytes": 3533,
+      "updated": "2026-12-29",
       "topics": [
         "uncategorized"
       ]
@@ -9825,7 +9841,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-28。生产操作必须单独授权；本文不是执行授权",
+      "summary": "主题导航，更新于 2026-12-29。生产操作必须单独授权；本文不是执行授权",
       "tags": [],
       "headings": [
         "先读",
@@ -9834,9 +9850,9 @@
         "快速定位",
         "读发布记录的规则"
       ],
-      "lines": 48,
-      "bytes": 3240,
-      "updated": "2026-12-28",
+      "lines": 49,
+      "bytes": 3618,
+      "updated": "2026-12-29",
       "topics": [
         "deployment-data"
       ]
@@ -9847,7 +9863,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-12。公式与导出是独立内容域，不要混入刷题/复习核心链路",
+      "summary": "主题导航，更新于 2026-12-29。公式与导出是独立内容域，不要混入刷题/复习核心链路",
       "tags": [],
       "headings": [
         "公式与知识图谱",
@@ -9855,8 +9871,8 @@
         "当前边界"
       ],
       "lines": 34,
-      "bytes": 2353,
-      "updated": "2026-12-12",
+      "bytes": 2439,
+      "updated": "2026-12-29",
       "topics": [
         "formula-export"
       ]
@@ -9867,7 +9883,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-28。本页不复制规则正文；改动前以根 AGENTS.md、项目规则和当前授权为准",
+      "summary": "主题导航，更新于 2026-12-29。本页不复制规则正文；改动前以根 AGENTS.md、项目规则、当前源码/环境开关和当前授权为准",
       "tags": [],
       "headings": [
         "先读",
@@ -9875,9 +9891,9 @@
         "当前口径（易冲突点）",
         "变更时"
       ],
-      "lines": 35,
-      "bytes": 2154,
-      "updated": "2026-12-28",
+      "lines": 41,
+      "bytes": 4617,
+      "updated": "2026-12-29",
       "topics": [
         "uncategorized"
       ]
@@ -9888,7 +9904,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-28。OCR/AI 是辅助能力；不可用时核心刷题必须继续工作",
+      "summary": "主题导航，更新于 2026-12-29。OCR/AI 是辅助能力；不可用时核心刷题必须继续工作",
       "tags": [],
       "headings": [
         "先读",
@@ -9897,9 +9913,9 @@
         "当前事实",
         "读历史时注意"
       ],
-      "lines": 47,
-      "bytes": 2787,
-      "updated": "2026-12-28",
+      "lines": 48,
+      "bytes": 3062,
+      "updated": "2026-12-29",
       "topics": [
         "import-ai"
       ]
@@ -9931,7 +9947,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-28。历史结论是证据，不是当前承诺；先看日期、范围和方法",
+      "summary": "主题导航，更新于 2026-12-29。历史结论是证据，不是当前承诺；先看日期、范围和方法",
       "tags": [],
       "headings": [
         "先读",
@@ -9941,8 +9957,8 @@
         "测试与 CI"
       ],
       "lines": 52,
-      "bytes": 3163,
-      "updated": "2026-12-28",
+      "bytes": 3239,
+      "updated": "2026-12-29",
       "topics": [
         "uncategorized"
       ]
@@ -9953,7 +9969,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-28。计划不是施工单；未实现内容不得写成承诺",
+      "summary": "主题导航，更新于 2026-12-29。计划不是施工单；未实现内容不得写成承诺",
       "tags": [],
       "headings": [
         "先读",
@@ -9962,8 +9978,8 @@
         "常用入口"
       ],
       "lines": 43,
-      "bytes": 2265,
-      "updated": "2026-12-28",
+      "bytes": 2456,
+      "updated": "2026-12-29",
       "topics": [
         "governance",
         "roadmap-archive"
@@ -9973,8 +9989,8 @@
       "path": "ui-refactor/admin-governance-workspace.md",
       "title": "Admin 题库治理工作区",
       "area": "ui-refactor",
-      "lifecycle": "reference",
-      "authority": "reference",
+      "lifecycle": "historical",
+      "authority": "supporting",
       "summary": "范围：/imports/questions、/imports/maintenance、/subjects、/exams、/syllabus、/coverage。模式为 Operate，沿用已确认的 Dashboard 视觉系统。设计与验收记录归入现有 docs/，不另建平行的产品规则",
       "tags": [],
       "headings": [
@@ -9984,9 +10000,9 @@
         "用户验收补充：章节化与交互修正（2026-11-17）",
         "2026-11-18：可操作选择、标签管理与筛选修复"
       ],
-      "lines": 90,
-      "bytes": 12308,
-      "updated": "2026-12-12",
+      "lines": 95,
+      "bytes": 12353,
+      "updated": "2026-12-29",
       "topics": [
         "uncategorized"
       ]
@@ -9995,8 +10011,8 @@
       "path": "ui-refactor/design-system.md",
       "title": "Admin 设计系统实施记录",
       "area": "ui-refactor",
-      "lifecycle": "reference",
-      "authority": "reference",
+      "lifecycle": "historical",
+      "authority": "supporting",
       "summary": "日期：2026-11-15。状态：历史 P1–P4 语义 Token 收敛记录保留；本轮在 codex/admin-ui-refactor 完成 Dashboard／Questions 内容工作区重构、P3 代表性页面交互回归与可访问性收尾。完整写操作/真实数据验收、独立 QA、生产管理员登录后的验收与生产发布仍未完成。 事实来源：admin-frontend/src/app/globals.css、admin-frontend/src/components/ui/、admi…",
       "tags": [],
       "headings": [
@@ -10060,9 +10076,9 @@
         "23.2 接入范围",
         "23.3 验收口径"
       ],
-      "lines": 558,
-      "bytes": 83636,
-      "updated": "2026-12-28",
+      "lines": 563,
+      "bytes": 83681,
+      "updated": "2026-12-29",
       "topics": [
         "uncategorized"
       ]
@@ -10176,8 +10192,8 @@
       "path": "ui-refactor/migration-report/part-01-foundation.md",
       "title": "Admin UI 升级迁移与验证记录 · Part 1：基础接入与最终 QA",
       "area": "ui-refactor",
-      "lifecycle": "reference",
-      "authority": "reference",
+      "lifecycle": "historical",
+      "authority": "supporting",
       "summary": "日期：2026-11-16。状态：历史 P1–P4 基础接入与全入口语义 Token 收敛完成；内容工作区 P1／P2 完成、P3 已完成代表性交互回归与可访问性收尾。静态门禁全通过；实现者本地隔离环境完成登录、题目工作台、可逆保存、受限角色、/roles、三档视口、合成文本导入审核/发布、CSV 文件上传、批量部分失败、题库 CSV 下载、用户封禁/解封/导出、管理员创建/编辑/重置/强退/停用、科目启停保护、审计日志筛选/详情/分页，以及历史 PaddleX 图片/PDF…",
       "tags": [],
       "headings": [
@@ -10204,9 +10220,9 @@
         "7.1 状态分类",
         "7.2 状态矩阵"
       ],
-      "lines": 231,
-      "bytes": 39937,
-      "updated": "2026-12-28",
+      "lines": 236,
+      "bytes": 39982,
+      "updated": "2026-12-29",
       "topics": [
         "uncategorized"
       ]
@@ -10215,8 +10231,8 @@
       "path": "ui-refactor/migration-report/part-02-auth-content.md",
       "title": "Admin UI 升级迁移与验证记录 · Part 2：登录、内容工作区与焦点收尾",
       "area": "ui-refactor",
-      "lifecycle": "reference",
-      "authority": "reference",
+      "lifecycle": "historical",
+      "authority": "supporting",
       "summary": "- 修复公式创建／编辑页因布局例外而强制折叠侧栏的问题；桌面悬停、键盘焦点均可展开，并可访问子导航与唯一登出按钮。 - 修复旧 hovered 状态压过显式菜单激活的问题；点击或键盘激活另一父项时清除旧悬停，仍只展开一组。 - 知识图谱的 overlay 全屏降级复用 BodyPortal，脱离页面入场动画的 transform 包含块；正常与原生全屏保留原位，Escape 恢复普通面板。1440×900 下实测面板 left/top 为 12px、bottom 为 888p…",
       "tags": [],
       "headings": [
@@ -10253,9 +10269,9 @@
         "14.3 门禁与提交",
         "14.4 独立审查边界"
       ],
-      "lines": 237,
-      "bytes": 31065,
-      "updated": "2026-12-28",
+      "lines": 242,
+      "bytes": 31110,
+      "updated": "2026-12-29",
       "topics": [
         "uncategorized"
       ]
@@ -10264,8 +10280,8 @@
       "path": "ui-refactor/migration-report/part-03-dashboard-qa.md",
       "title": "Admin UI 升级迁移与验证记录 · Part 3：真实写入、独立 QA 与 Dashboard",
       "area": "ui-refactor",
-      "lifecycle": "reference",
-      "authority": "reference",
+      "lifecycle": "historical",
+      "authority": "supporting",
       "summary": "- 使用开发库副本 /tmp/ui-refactor-write-test-20261115.db，后端隔离运行于 <ip>:8001，Admin 前端隔离运行于 <ip>:3001；前端通过同源 rewrite 访问隔离后端，未连接 :8000 开发服务或生产环境。 - 浏览器认证态从本地开发会话迁移到隔离端口，仅用于本次测试；未记录、输出或提交 Token、密码和用户数据",
       "tags": [],
       "headings": [
@@ -10299,9 +10315,9 @@
         "19.2 验证",
         "19.3 证据与边界"
       ],
-      "lines": 208,
-      "bytes": 31309,
-      "updated": "2026-12-28",
+      "lines": 213,
+      "bytes": 31354,
+      "updated": "2026-12-29",
       "topics": [
         "clients"
       ]
@@ -10310,8 +10326,8 @@
       "path": "ui-refactor/migration-report/part-04-workbench.md",
       "title": "Admin UI 升级迁移与验证记录 · Part 4：工作台重构与视觉修订",
       "area": "ui-refactor",
-      "lifecycle": "reference",
-      "authority": "reference",
+      "lifecycle": "historical",
+      "authority": "supporting",
       "summary": "- 实现位于 <workspace/admin-frontend/src/app/(admin)/dashboard；AnalyticsBento/ContributionSkyline 到真实 Admin 字段的映射、PRODUCT TRUTH、冻结边界与质量标准见 design-system.md §12.1–12.3。本轮只扩展 Dashboard，保留既有蓝灰世界，不新增依赖或推广全局系统。 - 原六个查询为 overview、7/30 日 daily、questio…",
       "tags": [],
       "headings": [
@@ -10359,9 +10375,9 @@
         "29.2 实际检查",
         "29.3 交付边界"
       ],
-      "lines": 427,
-      "bytes": 57502,
-      "updated": "2026-12-28",
+      "lines": 432,
+      "bytes": 57547,
+      "updated": "2026-12-29",
       "topics": [
         "uncategorized"
       ]
@@ -10370,8 +10386,8 @@
       "path": "ui-refactor/migration-report/part-05-governance.md",
       "title": "Admin UI 升级迁移与验证记录 · Part 5：题库治理、导入恢复与清理",
       "area": "ui-refactor",
-      "lifecycle": "reference",
-      "authority": "reference",
+      "lifecycle": "historical",
+      "authority": "supporting",
       "summary": "用户指定使用 Impeccable 与 Unslop，将 /imports/questions、/imports/maintenance、/subjects、/exams、/syllabus、/coverage 重构到已确认 Dashboard 的通透冰蓝方向，并要求按 0–100 自评、以 98 分以上为目标。本轮实际替换了六页的标题、统计、筛选和数据布局，而非在原卡片外覆盖一层 CSS",
       "tags": [],
       "headings": [
@@ -10396,9 +10412,9 @@
         "33.3 前端死代码清理",
         "33.4 验证与边界"
       ],
-      "lines": 183,
-      "bytes": 27204,
-      "updated": "2026-12-12",
+      "lines": 188,
+      "bytes": 27249,
+      "updated": "2026-12-29",
       "topics": [
         "uncategorized"
       ]
@@ -10429,8 +10445,8 @@
       "path": "ui-refactor/project-audit.md",
       "title": "Admin 工作台 P0 项目审计",
       "area": "ui-refactor",
-      "lifecycle": "reference",
-      "authority": "reference",
+      "lifecycle": "historical",
+      "authority": "supporting",
       "summary": "审计日期：2026-11-14（Asia/Shanghai）。范围：本地 Admin 静态架构、现有质量检查、未登录浏览器基线。 基准 HEAD：0a6024536748ab60f4736d7f3fd4977e775b217f。 状态：P0 时点静态审计已完成；登录后视觉/真实业务基线 BLOCKED；P1–P5 当时未执行（P1–P4 的后续状态见 currenttask.md）。 修订方案见 implementation-plan.md，机器可读结果见 baseline.…",
       "tags": [],
       "headings": [
@@ -10447,9 +10463,9 @@
         "8. 接入方案与预计文件",
         "9. 本轮交付与下一阶段边界"
       ],
-      "lines": 216,
-      "bytes": 21666,
-      "updated": "2026-12-12",
+      "lines": 221,
+      "bytes": 21711,
+      "updated": "2026-12-29",
       "topics": [
         "quality-history"
       ]

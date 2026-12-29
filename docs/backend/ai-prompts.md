@@ -1,11 +1,60 @@
-# AI Prompts 参考文档
+# AI Prompts 当前索引
 
-> 当前代码中硬编码的所有系统提示词（system prompt）。这些是配置 UI 的默认值来源。
-> 文件位置：`app/ai/prompts.py`、`app/ai/prompts_learning.py`、`app/features/ocr_service.py`
+> 最后核对：2026-12-29。运行时 Prompt 的权威来源是 `backend/app/ai/prompts*.py` 与调用它们的 service；`admin_ai_configs` 中可读写的键只有在调用方实际读取并传入时才会覆盖，不能仅按配置表里存在该键推断生效。本页只维护索引、版本与用途，不再复制容易漂移的大段模板正文。
+
+## 当前版本与来源
+
+| 能力 | 版本 / 常量 | 源码与 builder |
+|------|-------------|----------------|
+| 错题复盘 | `AI_ANALYSIS_PROMPT_VERSION = "v5-grounded-regeneration"` | `app/ai/prompts.py`：`SYSTEM_PROMPTS["error_analysis"]`、`build_error_analysis()`；服务端注入已核验作答事实，并配合 `build_visual_evidence_probe()` |
+| 错题本 AI 洞察 | `WRONG_BOOK_INSIGHT_VERSION = "v2"` | `app/ai/prompts_learning.py`：`SYSTEM_WRONG_BOOK_INSIGHT`、`build_wrong_book_insight_prompt()` |
+| 408 专项 AI 老师 | `PROMPT_VERSION = "408-teacher-v10-complete-points"` | `app/ai/prompts_408_teacher.py`：`build_408_teacher_prompt()`；只允许 7 个固定动作，不接受自由 Prompt |
+| 学习建议 / summary / 导入辅助 | 无独立版本常量 | `app/ai/prompts.py` 对应 `SYSTEM_PROMPTS` 项与 builder |
+| 学习引擎（讲解/错因/报告） | 无独立版本常量 | `app/ai/prompts_learning.py`：`SYSTEM_EXPLAIN`、`SYSTEM_MISTAKE_ANALYSIS`、`SYSTEM_REPORT` |
+| Dashboard AI 摘要 | 动态业务 Prompt | `app/services/stats_ai_projection.py::build_dashboard_ai_prompt()` |
+
+## `SYSTEM_PROMPTS` 索引（`app/ai/prompts.py`）
+
+当前共 11 项：
+
+| Key | Builder / 消费方 | 用途与边界 |
+|-----|-------------------|------------|
+| `error_analysis` | `build_error_analysis()` / `ai_service` | 错题复盘；服务端答案事实为唯一真相，Prompt 版本随缓存和预热 revision 校验 |
+| `study_advice` | `build_study_advice()` | `/api/v1/ai/study-advice` 学习建议 |
+| `summary` | `build_summary()` | 知识点总结；当前无对应 `/ai/summary` 路由 |
+| `enrich_question` | `build_enrich_question()` | 题目学科/章节/知识点/难度/题型富化 |
+| `generate_questions` | `build_generate_questions()` | 题目草稿生成，仍进入人工审核 |
+| `question_repair` | `build_repair_question()`、`build_batch_repair_prompt()` | 规则解析失败题目修复 |
+| `text_structure` | `build_text_structure()`、`build_text_structure_batch()` | OCR 文本结构化 |
+| `ocr_correction` | `build_ocr_correction(system_prompt=...)` | LLM OCR 纠错；builder 支持自定义 system prompt，但当前 OpenAI-compatible 适配器只调用 `build_ocr_correction(ocr_text)`，`admin_ai_configs.ocr_correction_prompt` 可持久化却未在该链路生效 |
+| `roman_repair_decision` | `build_roman_decision_prompt()` | Roman 候选修复的约束决策，代码机械应用结果 |
+| `complete_question` | `build_complete_question()`、`build_batch_complete_question()` | 缺字段补全；Admin `completion_prompt` 可覆盖 |
+| `code_structure_reconstruct` | `build_code_structure_reconstruct()` | 代码结构完整性重建 |
+
+## 学习域 Prompt（`app/ai/prompts_learning.py`）
+
+- `SYSTEM_WRONG_BOOK_INSIGHT` / `build_wrong_book_insight_prompt()`：v2 证据契约；只引用输入 topic/evidence ID，区分记录判错与复习次数，无作答过程不得断言具体错因，规则降级不得冒充模型分析。
+- `SYSTEM_EXPLAIN` / `build_explain_prompt()`：题目讲解；支持 `solution` / `mistake` / `knowledge` focus。
+- `SYSTEM_MISTAKE_ANALYSIS` / `build_mistake_analysis_prompt()`：错因分析。
+- `SYSTEM_REPORT` / `build_report_prompt()`：学习报告。
+
+## 408 专项老师固定动作（`app/ai/prompts_408_teacher.py`）
+
+`ACTION_DEFINITIONS` 当前为：`explain_correct`、`explain_options`、`core_concept`、`similar_question`、`harder_question`、`connect_knowledge`、`high_frequency_traps`。所有动作共用约束性 system prompt，并要求特定 JSON schema；`explain_options` 逐项返回选项解释，生成题与知识串联不得编造证据。
+
+## 维护约束
+
+- 修改 `AI_ANALYSIS_PROMPT_VERSION`、`WRONG_BOOK_INSIGHT_VERSION`、`PROMPT_VERSION` 或缓存相关 Prompt 时，必须同步缓存签名/预热 revision 与回归测试。
+- `ocr_service.py` 中的 `_call_ocr_api()` 内联视觉 Prompt 已不存在；OCR/VL 模型由数据库能力配置与对应客户端承载。
+- 本文下方内容为 2026-06-21 历史快照，仅用于追溯 Prompt 演进，**不得作为当前默认配置或源码事实**。
 
 ---
 
-## 1. OCR 纠错 Prompt
+## 2026-06-21 历史 Prompt 快照（非现行）
+
+> 以下旧正文保留作历史证据；其中旧 `error_analysis`、旧模型名称、学科枚举与已经不存在的视觉 OCR 内联 Prompt 均不代表当前实现。
+
+### 1. OCR 纠错 Prompt
 
 **来源**: `app/ai/prompts.py` → `SYSTEM_PROMPTS["ocr_correction"]`
 **构建器**: `build_ocr_correction(block_text)`
@@ -47,7 +96,7 @@
 
 ---
 
-## 2. 题目修复 Prompt
+### 2. 题目修复 Prompt
 
 **来源**: `app/ai/prompts.py` → `SYSTEM_PROMPTS["question_repair"]`
 **构建器**: `build_repair_question(raw_text, existing)`
@@ -80,7 +129,7 @@ type_detected / analysis_extracted / answer_filled
 
 ---
 
-## 3. 题目补全 Prompt
+### 3. 题目补全 Prompt
 
 **来源**: `app/ai/prompts.py` → `SYSTEM_PROMPTS["complete_question"]`
 **构建器**: `build_complete_question(qi, missing_fields)` / `build_batch_complete_question(qi, target_fields, strategy)`
@@ -137,7 +186,7 @@ type_detected / analysis_extracted / answer_filled
 
 ---
 
-## 4. 题目富化 Prompt
+### 4. 题目富化 Prompt
 
 **来源**: `app/ai/prompts.py` → `SYSTEM_PROMPTS["enrich_question"]`
 **构建器**: `build_enrich_question(qi)`
@@ -166,7 +215,7 @@ type_detected / analysis_extracted / answer_filled
 
 ---
 
-## 5. 题目生成 Prompt
+### 5. 题目生成 Prompt
 
 **来源**: `app/ai/prompts.py` → `SYSTEM_PROMPTS["generate_questions"]`
 **构建器**: `build_generate_questions(subject, knowledge_points, difficulty, count, question_type, extra_hint)`
@@ -197,7 +246,7 @@ subject": "math2",
 
 ---
 
-## 6. 题目讲解 Prompt
+### 6. 题目讲解 Prompt
 
 **来源**: `app/ai/prompts_learning.py` → `SYSTEM_EXPLAIN`
 **构建器**: `build_explain_prompt(stem, options, answer, analysis, knowledge_points, ...)`
@@ -215,7 +264,7 @@ subject": "math2",
 
 ---
 
-## 7. 错因分析 Prompt
+### 7. 错因分析 Prompt
 
 **来源**: `app/ai/prompts_learning.py` → `SYSTEM_MISTAKE_ANALYSIS`
 **构建器**: `build_mistake_analysis_prompt(stem, options, correct_answer, user_answer, analysis)`
@@ -232,7 +281,7 @@ subject": "math2",
 
 ---
 
-## 8. 学习报告 Prompt
+### 8. 学习报告 Prompt
 
 **来源**: `app/ai/prompts_learning.py` → `SYSTEM_REPORT`
 **构建器**: `build_report_prompt(subject, days, total, accuracy, knowledge_point_stats)`
@@ -250,7 +299,7 @@ subject": "math2",
 
 ---
 
-## 9. 错题解析 Prompt
+### 9. 错题解析 Prompt
 
 **来源**: `app/ai/prompts.py` → `SYSTEM_PROMPTS["error_analysis"]`
 **构建器**: `build_error_analysis(question, user_answer, correct_answer)`
@@ -271,7 +320,7 @@ suggestion 总结快速解题方法和常见考法，最多 100 字。
 
 ---
 
-## 10. 学习建议 Prompt
+### 10. 学习建议 Prompt
 
 **来源**: `app/ai/prompts.py` → `SYSTEM_PROMPTS["study_advice"]`
 **构建器**: `build_study_advice(subject_stats, weak_points, recent_wrong)`
@@ -289,7 +338,7 @@ suggestion 总结快速解题方法和常见考法，最多 100 字。
 
 ---
 
-## 11. 知识点总结 Prompt
+### 11. 知识点总结 Prompt
 
 **来源**: `app/ai/prompts.py` → `SYSTEM_PROMPTS["summary"]`
 **构建器**: `build_summary(knowledge_points)`
@@ -308,7 +357,7 @@ suggestion 总结快速解题方法和常见考法，最多 100 字。
 
 ---
 
-## 12. 视觉 OCR Prompt（扫描版 PDF）
+### 12. 视觉 OCR Prompt（扫描版 PDF，已不存在）
 
 **来源**: `app/features/ocr_service.py` → `_call_ocr_api()` 内联
 **用途**: 识别扫描版 PDF 图片中的文字（当前暂不可用）

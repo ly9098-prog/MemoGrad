@@ -1,3 +1,8 @@
+---
+type: historical
+status: historical
+---
+
 # Admin UI 升级迁移与验证记录 · Part 3：真实写入、独立 QA 与 Dashboard
 
 [← 返回迁移报告索引](../migration-report.md)

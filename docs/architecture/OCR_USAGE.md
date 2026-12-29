@@ -2,21 +2,23 @@
 
 > 面向管理员和操作者，说明如何通过图片/PDF OCR 导入题目，以及系统如何自动纠错。
 >
-> 更新于 2026-06-21（P8 功能冻结）。OCR 导入管线已进入功能冻结，后续仅进行 bugfix。
+> 2026-06-21 的 P8 功能冻结为历史基线；2026-12-29 已按当前 27 阶段管线、OCR capability 与 Admin 配置键核对更新。
 
 ---
 
 ## 1. 概述
 
-系统支持通过图片（PNG/JPG）和 PDF（文本型/扫描型）导入题目，完整流程：
+系统支持通过图片（PNG/JPG/WebP）和 PDF（文本型/扫描型）导入题目，完整流程：
 
 ```
-上传图片/PDF → PaddleOCR 识别 → 规则清洗 → AI 纠错 → 结构分析
-  → 题目切分 → 答案匹配 → 标准化 → AI 修复（可选）→ 公式截图 → 表格检测
-  → 审核暂存区 → 人工审核 → 入库
+上传图片/PDF → OCR 后端识别（本地 PaddleOCR / PaddleX HTTP / PaddleOCR-VL）→ 规则清洗 → AI 纠错 → 结构分析
+  → 版面重建 → 视觉区域检测/分配/裁剪 → 题目切分 → 答案匹配 → 标准化
+  → AI 修复（可选）→ 公式检测 → 表格检测 → 审核暂存区 → 人工审核 → 入库
 ```
 
-总共 16 个阶段（extract → review），支持 checkpoint + artifact resume（中断后从已完成阶段恢复，不重跑 OCR）。
+总共 27 个规范阶段（`extract` → `review`），阶段顺序与条件开关以 `backend/app/features/pipeline_definition.py` 为准；显式 resumable artifact 由 `PipelineDefinition.resumable_artifacts()` 定义，checkpoint/artifact resume 可跳过已完成工作。
+
+> **部署画像边界**：扫描 PDF 的前置 OCR 只允许非 `cloud_api` 画像。生产 `cloud_api` 仅从 PDF 提取文本层；文本不足 100 字符时前置 OCR 入口会拒绝，非空文本层 blocks 继续后续管线，空文本层则导入失败。图片与批量图片的 `OCRGateway.recognize_pages()` 路径不会自动为扫描 PDF 补做 OCR。
 
 所有导入的题目**必须经过人工确认**才能进入正式题库。
 
@@ -87,8 +89,9 @@ GET /api/admin/v1/imports/batch-image/{job_id}
 PaddleOCR-VL（外部高精 OCR API：看图纠错） → LLM 纠错（Qwen/GLM，OpenAI-compatible 网关：文本修复） → 规则降级（原样返回）
 ```
 
-- **PaddleOCR-VL**（链首）：外部高精 OCR API，接收原图做视觉识别，凭证由 DB 动态管理（`resolve_active_model(feature="vision")`），admin UI 可配置
-- **LLM 纠错（Qwen/GLM）**（回退）：纯文本纠错，修复 OCR 常见错字、错位等，含 length 越界检查（0.5x~2x）和题干丢失保护
+- **主配置解析**：`pipeline_ocr_router_config.py` 通过 `AIModelConfigResolver` 优先解析 `AICapability.OCR_FIX`；provider 以 `paddleocr` 开头时映射为 VL token/base/model，否则映射为 OpenAI-compatible `llm_*`
+- **PaddleOCR-VL**（链首）：外部高精 OCR API，接收原图做视觉识别，凭证由数据库动态管理，admin UI 可配置；专用 VL 路径通过 `AICapability.OCR_VL` 解析
+- **LLM 纠错（Qwen/GLM）**（回退）：纯文本纠错，修复 OCR 常见错字、错位等，含 length 越界检查（0.5x~2x）和题干丢失保护；若 `OCR_FIX` 未解析出 OpenAI-compatible 文本配置，则复用 `AICapability.AI_REPAIR` 回退
 - **规则降级**（最终 fallback）：所有 AI 不可用时原样返回，不阻塞流程
 - **AI Safety Gate**（`ai_safety.py`）：每次 AI 编辑记录变更前后 diff，保护代码符号/中文比例/选项数，所有编辑可审计追溯
 
@@ -141,26 +144,32 @@ OCR 结果看起来正常（无乱码），但只有 A/B/C 三个选项。传统
 
 ### 5.1 OCR 纠错相关配置
 
-在 `admin_ai_configs` 表中可配置：
+`admin_ai_configs` 可读写以下键，但“持久化配置”不等于“当前消费者会生效”：
 
-| 配置项 | 默认值 | 说明 |
-|--------|--------|------|
-| `ocr_fix_feature_flag` | true | false 时降级，仅使用规则纠错 |
-| `ocr_correction_prompt` | (内置) | 自定义纠错 Prompt（仅 LLM 文本纠错使用） |
-| `ocr_filter_max_chars` | 2000 | 超过此长度的文本跳过 AI 纠错 |
-| `ocr_filter_max_tokens` | 4096 | 超过此 token 估计值的文本跳过 AI 纠错 |
-| `vision_enabled` | true | 是否启用 PaddleOCR-VL 视觉纠错（链首） |
+| 配置项 | 默认值 | 2026-12-29 当前实际作用 |
+|--------|--------|--------------------------|
+| `ocr_correction_prompt` | (内置) | 可持久化，但 OpenAI-compatible 适配器当前仍调用内置 `build_ocr_correction()`，没有把该数据库值传入 Prompt |
+| `ocr_fix_model` | `openai-compatible` | 仅当流水线调用 `options` 显式提供时进入 router config；`admin_ai_configs` 中的值不会被注入。实际模型由 `admin_ai_model_configs` 的 `OCR_FIX`/`AI_REPAIR` resolver 决定 |
+| `ocr_fix_strategy` | `auto` | 同上，仅在调用 `options` 提供时生效；`manual` 才按指定 adapter 构造单元素调用链 |
+| `ocr_filter_sensitive` | `true` | 当前生效：在纠错输出后过滤手机号、邮箱、网址、广告词等敏感内容 |
+| `ocr_filter_max_chars` | 2000 | 当前仅载入 `router_config`，没有消费者据此跳过超长文本 |
+| `ocr_filter_max_tokens` | 4096 | 当前仅载入 `router_config`，没有消费者执行 Token 估算门禁 |
+
+因此不要依赖 `ocr_correction_prompt`、`ocr_fix_model`、`ocr_fix_strategy` 的后台配置值或两项长度门禁来改变当前行为；真正生效的是模型能力配置、调用 `options` 中显式提供的路由策略以及 `ocr_filter_sensitive` 输出过滤。
+
+> 早期文档中的 `ocr_fix_feature_flag`、`vision_enabled` 不是当前配置键；OCR 路由是否启用以及候选模型切换以 `admin_ai_model_configs` 能力配置和上述实际键为准。
 
 ### 5.2 模型配置
 
-纠错使用的 AI 模型在 `admin_ai_model_configs` 表中配置：
+纠错使用的 AI 模型在 `admin_ai_model_configs` 表中配置，当前正式能力枚举为 `ocr_lightweight`、`ocr_vl`、`ocr_fix`、`ai_repair`、`text_correction`、`text_structuring`、`completion`、`embedding`（`analysis` 仅保留兼容 shim）：
 
-| Feature | 模型 | 用途 | 说明 |
-|---------|------|------|------|
-| `vision` | PaddleOCR-VL-1.6 | 视觉纠错（路由链首） | 外部高精 OCR API，凭证通过 admin UI 配置 |
-| `ocr` | Qwen / GLM（OpenAI-compatible 网关） | 文本纠错回退 | 路由链第二位，凭据存于数据库 `admin_ai_model_configs`，经 admin UI 配置 |
+| Capability | 典型模型 | 用途 | 说明 |
+|------------|----------|------|------|
+| `ocr_fix` | PaddleOCR-VL 或 Qwen/GLM（OpenAI-compatible） | OCRFixRouter 主配置 | provider 为 `paddleocr*` 时映射 VL，否则映射 OpenAI-compatible 文本模型 |
+| `ocr_vl` | PaddleOCR-VL | 专用 VL OCR / OCR 回退路径 | 由 `PaddleOCRVLClient` 等入口按能力解析 |
+| `ai_repair` | Qwen / GLM（OpenAI-compatible） | 文本纠错回退与 AI 修复 | `OCR_FIX` 未解析或无法提供 OpenAI-compatible 文本配置时复用 |
 
-PaddleOCR-VL 凭证通过 `resolve_active_model(feature="vision")` 从 DB 动态获取，管理端 AI 设置页面可切换。pipeline `_run_extract` 中本地 OCR 全失败时也会自动触发 PaddleOCR-VL 回退。
+管理端 AI 设置页面可切换相应能力配置；凭据存于数据库 `admin_ai_model_configs` 并由 `AI_CONFIG_ENCRYPT_KEY` 加密。本地 OCR 返回空块或质量不足且管线仍有可用原始块时，下游 `ocr_correction` 或布局路由触发的 VL 重建可尝试 PaddleOCR-VL 回退。
 
 ---
 

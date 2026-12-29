@@ -48,14 +48,14 @@ GitHub：
 - 回调固定于 `USER_WEB_BASE_URL` 下的 `/api/v1/auth/github/callback`，使用稳定 GitHub 数字 ID 登录/注册；发起浏览器的 host-only state Cookie、S256 PKCE 和服务端一次性 state 同时校验。
 - 绑定入口只允许已登录用户调用；状态绑定用途与用户上下文。
 
-身份管理接口见 `/users/me/identities/*`。更换邮箱、解绑、首次绑定邮箱和绑定 GitHub 均要求一次性有效 step-up；解绑必须证明准备保留的具体身份。GitHub step-up 使用 `/users/me/identities/github/step-up/start` 与 `/result`；邮箱更换/绑定重发可提交原有效 `challenge_id`，仅能继续同一已授权变更。邮箱绑定 start 在 step-up 校验前不查询目标邮箱归属，其他账号已绑定的地址只在 verify 返回统一冲突，因此 start 不能用于枚举邮箱。GitHub 绑定 start 的请求体必须携带 `step_up_token`，回调状态由该已授权 start 创建。邮箱绑定验证仅接受 `client=web`；身份变更后撤销既有 access/refresh 会话，至少保留一种身份。
+身份管理接口见 `/users/me/identities/*`。更换邮箱、解绑、首次绑定邮箱、绑定 GitHub 以及密码设置/删除均要求一次性有效 `step_up_token`；修改密码改为校验有效 access token 与当前密码，重置密码需要单次操作授权。当前 Web 主流程通过 `/auth/account-approval/captcha/slider/start|verify` 与 `POST /auth/account-approval` 获取授权：后端校验有效 access token、同用户 HttpOnly refresh Cookie、滑块票据及可保留的已验证身份后签发单次会话操作授权；它不代表重新证明待保留身份的所有权。新增邮箱仍须 OTP，第三方绑定仍须 OAuth，旧 GitHub/微信身份 step-up 接口继续兼容。GitHub step-up 使用 `/users/me/identities/github/step-up/start` 与 `/result`；邮箱更换/绑定重发可提交原有效 `challenge_id`，仅能继续同一已授权变更。邮箱绑定 start 在操作授权校验前不查询目标邮箱归属，其他账号已绑定的地址只在 verify 返回统一冲突，因此 start 不能用于枚举邮箱。GitHub 绑定 start 的请求体必须携带 `step_up_token`，回调状态由该已授权 start 创建。邮箱绑定验证仅接受 `client=web`；身份变更后撤销既有 access/refresh 会话，至少保留一种身份。
 
 账号密码（provider `password`）：
 
 - `POST /auth/password/login` 接受用户名或邮箱作为 `account`，与邮箱 OTP、GitHub、微信身份共用同一用户；不存在的账号执行等成本 bcrypt 模拟，响应不区分账号状态。
 - `POST /auth/password/register/start` 需滑块票据、协议同意和满足强度策略（≥12 位、含大写/小写/数字、≤72 字节）的密码；`/register/verify` 消费邮箱 OTP 后才做用户名/邮箱冲突检查。
 - `POST /auth/password/change` 需要有效 access token 和当前密码，成功后撤销全部用户会话并删除 refresh Cookie。
-- `POST /auth/password/reset` 需要有效 access token 与已绑身份签发的 step-up token，成功后撤销全部用户会话并删除 refresh Cookie；仅持有被盗 access token 不能重置密码。
+- `POST /auth/password/reset` 需要有效 access token 与单次操作授权；当前 Web 流程由 `/auth/account-approval` 在有效 access token、同用户 HttpOnly refresh Cookie 和滑块校验后签发，旧版身份 step-up token 仍可兼容。成功后撤销全部用户会话并删除 refresh Cookie；仅持有被盗 access token 不能重置密码。
 
 普通用户只读浏览：
 

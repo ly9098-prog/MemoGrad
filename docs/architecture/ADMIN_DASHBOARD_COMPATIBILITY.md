@@ -22,9 +22,9 @@
 - 六个 query 均使用 `isAuthenticated && !isBootstrapping`；这不代表浏览器细粒度 RBAC 已验收。仪表盘读取要求 `dashboard:read`，任务诊断仍要求 `system:read`。
 - daily 的 7/30 日窗口按上海日期包含今天及前 6/29 日；AI 指标始终请求 `days=7`。query key、staleTime 和 health/AI/task 的 retry 设置保持。
 - 手动刷新并行调用六个 refetch，使用 `Promise.allSettled` 等待全部结束；单项失败不提前结束 busy 状态，最后清除刷新状态。
-- 概览缓存仍使用 `admin:dashboard:overview`、UUID 锁值和 10 秒锁；抢锁失败等待 0.1 秒后重读，未命中再计算；持锁分支缓存 TTL 为 300 秒并抖动，`finally` 释放原锁。
-- daily 参数仍拒绝倒置或相差超过 365 天的区间，SQL 按上海日界取数、补齐空日。日期差不超过 31 天时缓存日期序列，序列化/恢复与缓存异常容忍保持；SQLite 和 PostgreSQL 分桶实现不改。
-- 题库分组仍按 subject_id/review_status/difficulty 聚合，空分组名为 `unknown`。Admin ready 的数据库失败返回 degraded；数据库成功、Redis 失败仍可返回整体 ok 与 Redis degraded，不更改该既有诊断协议。
+- 概览缓存使用按上海日期分键的 `admin:dashboard:overview:{YYYY-MM-DD}`、UUID 锁值和对应 `...:{date}:lock` 10 秒锁；抢锁失败等待 0.1 秒后重读，未命中再计算；持锁分支缓存 TTL 为 300 秒并抖动，`finally` 以 Lua compare-and-delete 释放原锁。
+- daily 参数仍拒绝倒置或相差超过 365 天的区间，SQL 按上海日界取数、补齐空日。缓存键为 `admin:stats:daily:v2:{from}:{to}`，日期差不超过 31 天或恰为 364 天时缓存日期序列，序列化/恢复与缓存异常容忍保持；SQLite 和 PostgreSQL 分桶实现不改。题目分布键为 `admin:dashboard:question-stats:v1`（120 秒），`refresh=true` 跳过缓存读取。
+- 题库分组仍按 subject_id/review_status/difficulty 聚合，空分组名为 `unknown`。Admin ready 需要先通过 JWT 与 `dashboard:read` 鉴权；鉴权依赖自身可返回 401/403、Redis 503 或数据库故障，进入 handler 后才由内部探测返回 200 的 `degraded` 响应，不能描述为无条件 200。
 
 ## 验证与限制
 

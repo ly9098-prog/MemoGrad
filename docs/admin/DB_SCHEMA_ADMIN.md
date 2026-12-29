@@ -377,7 +377,7 @@ model QuestionVersion {
 ---
 ### 2.11 admin_ai_configs（AI 配置键值表，2026-06-10 新增）
 
-> 键值对表，存储 AI Prompts 文本、OCR 策略开关、补全策略开关等 17 个配置项。默认值同步自 `app/ai/prompts.py`。
+> 键值对表，存储 AI Prompt、OCR 策略与补全策略等 20 个当前默认配置项；默认值定义在 `admin_ai_config_service._DEFAULT_CONFIGS`。其中部分 OCR 历史键只持久化、当前没有运行消费者，实际生效边界见 [OCR 使用说明](../architecture/OCR_USAGE.md#51-ocr-纠错相关配置)。
 
 核心字段：
 - `config_key`：主键，字符串（如 `ocr_correction_prompt`、`ocr_strategy_math_formula`）。
@@ -385,18 +385,19 @@ model QuestionVersion {
 - `updated_by`：最近更新管理员 ID。
 - `updated_at`。
 
-默认 config_key 清单（17 个）：
+当前默认 config_key 清单（20 个）：
 ```
 OCR 管线相关：   ocr_correction_prompt, ocr_strategy_math_formula,
                 ocr_strategy_punctuation, ocr_strategy_digit_letter,
                 ocr_strategy_space_newline, ocr_structure_question_type,
                 ocr_structure_options, ocr_structure_answer,
                 ocr_structure_analysis, ocr_filter_max_chars,
-                ocr_filter_max_tokens, ocr_filter_sensitive
+                ocr_filter_max_tokens, ocr_filter_sensitive,
+                ocr_fix_model, ocr_fix_strategy
 
 题目补全相关：   completion_prompt, completion_auto_stem,
                 completion_auto_options, completion_auto_answer_reasoning,
-                completion_auto_knowledge_tags
+                completion_auto_knowledge_tags, completion_repair_structure
 ```
 
 ---

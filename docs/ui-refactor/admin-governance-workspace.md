@@ -1,3 +1,8 @@
+---
+type: historical
+status: historical
+---
+
 # Admin 题库治理工作区
 
 范围：`/imports/questions`、`/imports/maintenance`、`/subjects`、`/exams`、`/syllabus`、`/coverage`。模式为 Operate，沿用已确认的 Dashboard 视觉系统。设计与验收记录归入现有 `docs/`，不另建平行的产品规则。

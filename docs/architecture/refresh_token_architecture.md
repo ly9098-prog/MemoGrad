@@ -1,5 +1,7 @@
 # Refresh Token 系统架构
 
+> **历史设计声明（2026-12-29）：整篇已被当前多身份认证与 Token 实现替代，不得作为现行实现规范。** 当前事实以 `backend/app/core/security.py`、`admin_security.py`、`services/token_service.py`、`docs/auth/multi-identity-auth.md` 与运行时 OpenAPI 为准：普通用户已采用多身份认证域；`JWT_EXPIRE_DAYS=1`；PyJWT 为 `2.15.1`；DB refresh token 为 90 天且单次消费，代码明确拒绝 60 秒宽限期；用户/Admin 均有独立签名域、`nbf`/吊销机制，Admin refresh 另有 `admin:refresh:used:{jti}` 防重放。原设计正文仅保留为历史决策证据。
+>
 > 解决三个长期问题：依赖 wx.login() 续签、无服务端吊销能力、python-jose 停止维护
 
 ---
@@ -24,7 +26,7 @@ jose 库最后更新于 2021 年，存在潜在安全风险。需迁移到活跃
 
 ## 设计决策
 
-### 决策 1：JWT 保持 30 天，不缩短
+### 决策 1（已废止）：JWT 保持 30 天，不缩短
 
 与审计建议相反，决定保持 30 天 JWT 不变。理由：
 - 30 天 JWT 是天然缓存 —— 即使 DB / 刷新端点临时故障，现有 JWT 仍正常工作
@@ -49,7 +51,7 @@ jose 库最后更新于 2021 年，存在潜在安全风险。需迁移到活跃
 ### 决策 4：迁移 `python-jose` → `PyJWT 2.x`
 
 API 基本兼容，需注意：
-- `jwt.encode()` 在 pyjwt 2.8.0 返回 `str`，无需 `.decode()`
+- `jwt.encode()` 在当时的 PyJWT 2.8.0 返回 `str`，无需 `.decode()`（当前 `backend/requirements.txt` 已升级为 `pyjwt==2.15.1`）
 - 异常基类为 `PyJWTError` 而非 `JWTError`
 - `cryptography` 依赖不可移除（passlib bcrypt 使用）
 
@@ -118,11 +120,9 @@ class RefreshToken(Base):
 5. 签发新 JWT（`create_token(user_id)`）
 6. 返回 `(access_token, expires_at, new_refresh_token_raw)`
 
-### **60 秒宽限期**
+### **60 秒宽限期（已废止，当前实现明确拒绝）**
 
-在 `POST /auth/refresh` 中，如果 token_hash 匹配的行 `revoked_at IS NOT NULL`
-但 `revoked_at > now() - 60s`，视为有效。
-解决两个客户端同时使用同一 refresh token 导致的竞争条件。
+原设计拟在 `POST /auth/refresh` 中允许 `revoked_at > now() - 60s` 的已旋转 token 再次通过，以缓解双客户端竞争。当前 `token_service.rotate_refresh_token()` 在 `revoked_at IS NOT NULL` 时直接拒绝，因为宽限窗口会造成 refresh token 重放；客户端并发刷新改由 single-flight 控制。
 
 ---
 

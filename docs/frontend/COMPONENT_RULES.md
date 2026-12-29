@@ -9,6 +9,8 @@
 
 遵守 [UI_RULES](UI_RULES.md)「图标来源与实现」：所有图标须联网取得并记录来源许可，禁止 CSS／WXSS 手绘和字符拼图。组件通过 `image` 复用本地官方资源。
 
+受控历史例外：`styles/tokens.wxss` 仍保留 `.line-icon` 及 `check/chevron/close/exclamation/dot` 伪元素，供首页游客引导关闭按钮与 study/exam 的 `quiz-runner` 实际使用；不得新增同类手绘图标，修改相关组件时再迁移为本地授权资源。
+
 ---
 
 ## 命名约定
@@ -20,52 +22,29 @@
 
 ---
 
-## 组件类
-
-### Card (`.card`)
+## 共享样式与局部组件类（2026-12-29）
 
 卡片不是默认分区手段；仅在需要强调信息分组、交互区域或重要数据时使用。模块优先通过背景明度、同色系渐变、间距、留白和排版层级区分，遵守 `UI_RULES.md`「卡片克制与同色系层次」。
 
-- `background: #FFFFFF`
-- `border-radius: 20rpx`
-- `padding: 30rpx`
-- `margin: 20rpx 30rpx`
-- `box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.06)`
-
-### Button
+`miniprogram/styles/components.wxss` 当前只提供以下共享类：
 
 | 类名 | 用途 |
 |------|------|
-| `.btn-primary` | 主色实心，主要操作 |
-| `.btn-secondary` | 主色浅底，次要操作 |
-| `.btn-text` | 纯文字 |
-| `.btn-danger` | 红色实心，危险操作 |
-| `.btn-block` | 宽度 100%，全宽 |
+| `.stat-label` | 统计标签 |
+| `.subject-icon` | 科目图标 |
+| `.empty-state` / `.empty-title` / `.empty-desc` | 空状态容器、标题与说明 |
+| `.section-title` | 区块标题 |
 
-所有按钮高度统一 88rpx，圆角 12rpx。
-
-### Tag
-
-| 类名 | 用途 |
-|------|------|
-| `.tag` | 默认标签 |
-| `.tag-success` | 正确/已掌握 |
-| `.tag-warning` | 待复习 |
-| `.tag-danger` | 错误 |
-| `.tag-primary` | 主色标签 |
-
-内联块，padding 6rpx 16rpx，圆角 6rpx，字号 22rpx。
+2026-12-26 提交 `20060b481` 已移除全局 `.card`、`.btn-*`、`.tag-*`、`.list-item` 等无消费者组件类。按钮、标签、卡片与列表由对应页面或组件在局部 WXSS 中实现；新增共享类前必须确认真实复用，避免把页面风格上升为全局契约。
 
 ---
 
 ## 布局约定
 
-- 页面背景：`#F8FAFF → #EEF5FF` 渐变（`app.wxss` / `styles/tokens.wxss`）
+- 页面背景：默认 `#F8FAFF → #EEF5FF` 渐变（`app.wxss`）；页面可在自身 WXSS 覆盖
 - 微信窗口/导航背景：`#F4F4EE`，文字黑色（`app.json` 的 `window`）；页面内自定义导航以 `UI_RULES` 和对应组件为准
 - 内容最大宽度：750rpx
-- 卡片间距：垂直 12-20rpx，水平 30rpx
-- 列表项高度：88rpx（含 padding）
-- 底部操作栏：padding 20rpx 30rpx 40rpx
+- 卡片间距、列表项高度与底部操作栏 padding 由具体页面或组件局部 WXSS 约定
 - 页面使用 Flexbox 布局
 
 ---
@@ -84,13 +63,7 @@
 
 ## 全局样式引用
 
-```wxss
-/* 页面 wxss 顶部 */
-@import '../../styles/tokens.wxss';
-/* 只写页面独有样式 */
-```
-
-全局组件样式在 `styles/components.wxss` 中定义。
+`miniprogram/app.wxss` 已全局引入 `styles/tokens.wxss`、`styles/components.wxss`、`styles/route-transition.wxss` 与 `styles/physical-motion.wxss`。页面 WXSS 主要维护页面独有样式，不应依赖已删除的全局颜色、间距、按钮、卡片或标签工具类。
 
 ---
 
@@ -150,9 +123,9 @@
 
 ## 组件契约：quiz-runner（统一答题 UI）
 
-`miniprogram/subpackages/study/components/quiz-runner/` 是 practice、review-today、wrong-detail 共用的统一答题组件。
+`miniprogram/subpackages/study/components/quiz-runner/` 与 `miniprogram/subpackages/exam/components/quiz-runner/` 是两份同步维护的统一答题组件，分别供 study 的 practice、review-today、wrong-detail 与 exam 的 exam-runner 使用，不跨普通分包同步引用。
 
-- **属性**：`theme`（`default` / `premium-review`）、`mode`（`practice` / `review` / `wrong-detail`）、`flowLayout`（页面内嵌不用自身滚动）、`compactReviewMode`（隐藏深色 hero）、`externalSwitchAnimation`（外层统一动画切题时组件只上报事件不自己加动画类）、`readonly`（只读复盘高亮正确/错误）、`heroCollapseEnabled`（滚动折叠 header 开关）
+- **属性**：`theme`（页面可传字符串；当前调用点使用 `default` 与 `mist-review`，`premium-review` 仅保留历史 CSS）、`mode`（`practice` / `review` / `wrong-detail` / `exam`）、`flowLayout`（页面内嵌不用自身滚动）、`compactReviewMode`（隐藏深色 hero）、`externalSwitchAnimation`（外层统一动画切题时组件只上报事件不自己加动画类）、`readonly`（只读复盘高亮正确/错误）等；完整属性见组件 `properties`
 - **状态分离**：可变答题状态通过 `answerState` 属性传入，与不可变的 `currentQuestion`/渲染负载分离；兼容旧调用方在 `currentQuestion._optionList/_blankOptionGroups` 上提供作用域字段
 - **渲染**：复用题干渲染不变性——`SEGMENTS / RICH_TEXT / CODE / LATEX / MIXED` 分支见 `render-invariant.md`；`CODE` 走 `scroll-view` + `<text>`（零 HTML），`MIXED` 内部按块独立渲染
 - **事件**：`selectoption` / `selectblankoption` / `prev` / `next` / `jump` / `submit` / `master` / `exit` / `toggleanswercard`
@@ -248,8 +221,9 @@ study、exam 的 `latex/index.js`、Parser、组件模板和样式保留各自�
 转 rich-text 与 exam 的 HTML 解析存在语义差异，不能合并包装器或替换整套组件。
 2026-11-01 当前规则：普通分包不得把主包 vendor 作为运行时依赖；如再次提取主包 vendor，必须保持至少一个主包直接消费者，并重新验证微信打包扫描。
 这次曾把 study 源码降至 1,124,220 字节；2026-11-01 恢复本地副本后，按 `packOptions.ignore`
-排除文件的 study 源码为 1,485,461 字节（1450.6 KiB）。当前源码预算为 1.45 MiB
-（整数上限 1,520,435 字节），余量为 34,974 字节；源码预算通过不能证明微信编译包通过。
+排除文件的 study 源码为 1,485,461 字节（1450.6 KiB）。当时采用 1.45 MiB 临时预算
+（整数上限 1,520,435 字节），余量为 34,974 字节；后续 2026-12-03 起 study 按 1.50 MiB
+预算管理，精确值与守卫以 `miniprogram/tests/test-main-package-size.js` 为准。
 
 历史测试曾有主包 vendor 哈希与六转发入口检查；`test-katex-main-vendor.js` 已删除。
 当前语法/一致性与 vendor runtime 检查均覆盖 study/exam/formulas 三份副本。

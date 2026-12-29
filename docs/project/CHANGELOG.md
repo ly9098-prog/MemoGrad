@@ -4,12 +4,21 @@
 
 ---
 
+## 2026-12-29：健康检查与角色健康协议 1（`a064a942c`，尚未部署）
+
+- **源码提交**：`a064a942c` 已推送至 `origin/main`。该提交不属于生产 `v5.6.2`，未触发 Deploy；服务器 `release.py` 仍是 `v5.6.2` 基线。
+- **API readiness**：根 `/health/ready` 增加 4 秒总预算、3 秒关键依赖预算、队列/暂存容量 250 毫秒并行诊断与 60 秒/5 秒分级缓存；远端 OCR 不再参与流量准入，显式 PaddleX 诊断改用同源 `/openapi.json` 且仅 2xx 成功。健康访问日志过滤常规成功，保留失败、恢复与慢请求。
+- **角色健康**：worker/scheduler 增加协议版本 1 的本地心跳和 startup/liveness/readiness exec 探针；发布预检会验证候选镜像的协议、心跳、CLI 与退出清理，缺少协议的历史镜像在停写前被拒绝。
+- **验证与边界**：提交记录中的后端定向回归 614 项、K3s 工具回归 406 项及 119 个 subtest 通过，Ruff、compileall、actionlint 通过。生产生效仍需新镜像、服务器 `release.py` 与角色探针清单配合发布；细节见 [BUGS_HISTORY](BUGS_HISTORY.md) 和[健康检查边界](../operations/k3s-github-actions.md#健康检查边界)。
+
 ## 2026-12-29：v5.6.2 发布链路优化与生产更新
 
 - **部署编排**：Deploy 将测试拆分为 architecture、api、services 三组并行执行，同时构建候选镜像；测试与 K3s 工具门禁全部通过后才提升正式版本与 SHA 标签。上传增加字节进度、120 秒停滞检测、60 分钟总时限和进程组清理，Actions 以 65 分钟上限监控服务器发布。
 - **兼容与安全**：offline 包继续兼容生产现有网关和发布程序；registry 增量拉取保留为需服务器配套安装后的显式选项。annotated tag 改为安全强制刷新，避免 Release 自动触发 Publish 时因本地 tag 形态不同而拒绝更新；正式标签写入继续使用 digest、revision、version、source 与 origin 门禁。
 - **生产发布**：推送 `main` `b6c2e3aaf` 并创建 tag `v5.6.2`；Deploy run `52355473130` 全阶段成功，新流程将发布 job 耗时由上一版约 76 分钟缩短到约 6 分 45 秒。本次部署使用 406,558,387 字节 offline OCI 包，上传 290 秒、排队 2 秒、服务器监控 66 秒；详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。
 - **门禁与验收**：`b6c2e3aaf` 的 CI、Reliability Gate、CodeQL 与 Deploy 均成功；API 健康、用户 `/welcome`、Admin `/login` 与 `/welcome` 均返回 200，用户根路径按预期 307 跳转 `/welcome`，Admin 用户汇总接口在未认证时返回 401。本次无 Alembic 迁移或小程序上传。
+- **GitHub Release**：创建并发布 `v5.6.2`，为非 Draft、非 Pre-release 的 Latest Release；Release 自动触发的 Publish Container Images `52373586532` 成功发布 `5.6.2`、`5.6`、`5`、`v5.6.2`、`sha-b6c2e3aa` 与 `latest` 镜像标签。Release 构建未再次部署生产。
+- **后续门禁修复**：`main` 提交 `72129ccca` 修复 Reliability Gate `52367257304` 暴露的小程序分包/媒体体积超限，优化公式背景 WebP 并去重 quiz-runner 模块，未放宽预算。修复后 CI `52371142245`、Reliability Gate `52371142257`、CodeQL `52371141312` 均成功；该提交晚于并独立于 `v5.6.2` tag。
 
 ## 2026-12-28：v5.6.1 生产更新与 Admin 权限边界修复
 
@@ -25,7 +34,7 @@
 - **通知中心**：新增站内通知、邮件通知与双通道发送，支持广播/定向、定时发布、编辑/删除待发送通知、撤回、已读/未读、富文本块、图片上传、收件人预览与邮件投递状态；迁移为 `v35_station_notifications` 至 `v38_notification_channels`，前端补齐 Web、小程序和 Admin 通知管理入口。
 - **产品官网与品牌**：用户 Web 根路径进入 `/welcome` 四幕 3D 产品官网，采用 Three.js + Theatre.js，支持桌面/触屏巡游、降级路径及奶蛙打招呼/连点逗笑彩蛋；README 预览图、品牌标识和彩蛋动图同步更新。
 - **文档与质量门禁**：补齐 K3s 发布/回退、通知中心、v5.6.0 发布记录；刷新 `CURRENT_STATE`、路线图、主题导航、数据库注册表与历史文档生命周期。干净提交 `f106e294e` 的 CI、Reliability Gate 与 CodeQL 工作流均成功。
-- **本地安全整改（未纳入上述发布）**：已本地处理一批 CodeQL 与 Secret Scanning 发现，包括将文档和项目配置中的微信 AppID 替换为占位符；改动尚未提交、推送或部署，远端重扫结果仍以提交后的 Security 页面为准。
+- **本地安全整改（当时状态，后续已发布）**：v5.6.0 发布时，一批 CodeQL 与 Secret Scanning 发现仍在本地处理且尚未部署；后续由 `c02319dec` 提交并随 `v5.6.1` 发布。具体重扫结论仍以对应提交后的 Security 页面为准。
 
 ## 2026-12-12：项目知识库重构与检索收敛（本地文档）
 
@@ -34,7 +43,7 @@
 - 长文拆分：API（1,562 行 → 索引 + 7 分册）、DB Schema（1,712 行 → 索引 + 6 分册）、PDF 审计（2,071 行 → 索引 + 5 案例分册）、OCR 案例（2,030 行 → 索引 + 6 案例）、Admin UI 迁移日志（1,272 行 → 索引 + 5 分册）、AI 数据审计附录（4 个附录）、Dashboard 规划（索引 + 5 分册）。原文证据保留。
 - 新增 [CURRENT_STATE](CURRENT_STATE.md) 静态实现快照与 [MAINTENANCE](../MAINTENANCE.md) 维护规范；修正账号密码、React 版本、存储设计、Admin 部署状态、UI 配色、sessionStorage 规则、Alembic head 等文档漂移。
 - 校验：`python3 scripts/docs/kb.py build` + `check --strict` 通过；非研究类本地断链 0、锚点失配 0；研究资料缺失链接 159 条单独统计。未运行后端/前端/小程序测试，未做生产查询或发布。
-- 说明：`docs/` 仍受 `.gitignore` 忽略，KB 新增文件默认不在普通 `git status` 中；是否选择性跟踪由维护者排除生产地址、凭据和证据资产后决定。
+- 说明：本条记录的是当时的忽略状态；后续 `docs/**/*.md` 与 `_meta` 目录文件和检索工具已纳入 Git 跟踪，当前边界见 [MAINTENANCE](../MAINTENANCE.md)。
 
 ## 2026-12-03：修复 GitHub CI 迁移回归版本断言（1faa28ad）
 

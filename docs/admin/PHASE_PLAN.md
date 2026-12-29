@@ -9,6 +9,7 @@
 > - **2026-10-25 状态校正**：已入库题目 `re_pending` 重审工作台、单题/批量重审及版本回滚已实现；下文相关早期预留描述不代表当前缺失。
 
 > **阅读口径**：本文件保留了各 Phase 的原始验收清单，`DeepSeek 应完成`、`禁止修改` 和部分验收命令属于当时的实施计划。当前实现以 `backend/app/api/v1/admin_*.py`、`backend/app/api/admin/router.py`、`backend/app/services/admin_*.py`、`backend/app/schemas/admin_*.py`、`backend/app/models/` 及 `backend/alembic/versions/` 为准。
+> **2026-12-29 校正**：下文的技术栈和健康检查属于阶段计划语境，不是当前实现要求。当前前端为 Next.js 16.4.6 / React 19.3.1，列表未使用 `@tanstack/react-table`，Admin API 默认同源 `/api/admin/v1`，access token 当前存 `sessionStorage`；Admin `/api/admin/v1/health/ready` 需要 `dashboard:read`，进入 handler 后探测失败通过 200 `degraded` 响应表示，但鉴权依赖自身可先返回 401/403，Redis 故障返回 503，DB 故障会中断请求，因此不是无条件 200；公开根 `/health/ready` 才是不带 Admin 鉴权的关键依赖探针。Admin 登录按 `(IP, username)` 限流，不做账号级硬锁定。当前契约见 `ADMIN_ARCHITECTURE.md`、`ADMIN_API_SPEC.md` 和 `RBAC_RULES.md`。
 
 ---
 
@@ -89,9 +90,8 @@
    ```
 
 9. **健康检查（I10）**
-   - `GET /health/live`
-   - `GET /health/ready`
-   - `GET /health`
+   - Admin：`GET /api/admin/v1/health/live`（公开）与 `GET /api/admin/v1/health/ready`（`dashboard:read`）
+   - 公开网关：`GET /health/live`、`GET /health/ready`；原计划中的 `GET /health` 现为轻量兼容存活入口
 
 10. **Seed 入口**
     - 当前由应用 bootstrap（`backend/app/services/admin_bootstrap_service.py`）在本地导入档案初始化角色、权限和开发管理员；Alembic revisions 负责表结构
@@ -99,9 +99,9 @@
 
 ### 验收标准
 - `alembic upgrade head` 在干净 DB 上一次性成功；生产启动前 revision 与 Alembic head 一致
-- `GET /health/ready`：DB OK 时返回 200；Redis OK 返回 `{ status: "ok", db: "ok", redis: "ok" }`；Redis 不可用但 DB OK 时仍返回 200 且 `redis: "degraded"`
-- DB 失败或关键 migration 未完成时，`GET /health/ready` 返回 503
-- `GET /health/live` 在 DB/Redis 挂掉时仍返回 200
+- Admin `/api/admin/v1/health/ready`：凭证与 `dashboard:read` 鉴权通过且鉴权依赖正常后，handler 在 DB OK 时返回 200，Redis OK 返回 `{ status: "ok", db: "ok", redis: "ok" }`；handler 内 Redis 探测失败仍返回 200 且 `redis: "degraded"`，handler 内 DB 探测异常返回 200 且响应体 `degraded`。鉴权依赖自身可能先返回 401/403、Redis 503 或 DB 500，不能将此路由描述为无条件 200
+- 公开根 `/health/ready`：DB/Redis 等关键依赖失败返回 503；非关键诊断退化返回 200 且 `degraded=true`
+- `GET /health/live` 与 `GET /api/admin/v1/health/live` 在 DB/Redis 挂掉时仍返回 200
 - 审计日志同步写入能力可用（Phase 0/1 不要求 BullMQ queue/worker）
 - 错误响应格式符合 `{ error: { type, message } }`
 - 项目可启动，无报错
@@ -165,7 +165,7 @@
 9. **AuditLogService**（同步事务内 + 同步重试 + 异步队列 + fire-forget）
 
 ### 验收标准
-- 登录失败达到 `ADMIN_LOGIN_MAX_FAILURES`（默认 5；用户名与 IP 维度）→ 返回 429，并带 `Retry-After`
+- 登录失败达到 `ADMIN_LOGIN_MAX_FAILURES`（默认 5；按 `(IP, username)` 维度）→ 返回 429，并带 `Retry-After`
 - token 携带 type=app 访问 → 401
 - 登出后立即失效
 - super_admin 拥有所有权限（DB 查询验证，非代码硬编码）
@@ -376,9 +376,9 @@ Next.js 完整后台 UI，仅消费现有 FastAPI Admin API `/api/admin/v1`，�
 ### 实际完成（2026-05-30）
 
 1. **项目与技术栈**
-   - 前端位于 `admin-frontend`，使用 Next.js 16.2.6、React 19.2.4、TypeScript、Tailwind CSS 4。（16.2.6 为 2026-05-30 完成时版本；2026-11-14 核对 `admin-frontend/package.json` 当前为 `next 16.4.6`、`react`/`react-dom` 19.2.4、`eslint-config-next` 16.4.6。）
-   - 数据请求使用原生 `fetch` 封装 + React Query；列表能力使用 TanStack Table；会话状态使用 Zustand；图表使用 Recharts。
-   - API base 默认 `http://localhost:8000/api/admin/v1`，可通过 `NEXT_PUBLIC_ADMIN_API_BASE_URL` 覆盖。
+   - 前端位于 `admin-frontend`，使用 Next.js 16.4.6、React 19.3.1、TypeScript、Tailwind CSS 4。（16.2.6 / React 19.2.4 是 2026-05-30 完成时的历史版本。）
+   - 数据请求使用统一 API client + React Query；列表能力使用共享表格或页面原生 `<table>`，未安装 `@tanstack/react-table`；会话状态使用 Zustand；图表使用 Recharts。
+   - API base 默认同源 `/api/admin/v1`，可通过 `NEXT_PUBLIC_ADMIN_API_BASE_URL` 覆盖；access token 当前存 `sessionStorage`。
 
 2. **认证与壳子**
    - `/login` 使用后台用户名/密码登录，不接入微信登录。

@@ -8,6 +8,8 @@
 >
 > 2026-12-28 当前源码基线：`backend/app/models/` 有 54 个模型模块、51 个含 `__tablename__`、94 个不同表名；Alembic 共 157 个迁移文件，head 为 **`v38_notification_channels`**。相较 2026-11-19 的 79 表快照，后续新增了身份、账号边界、AI 策略、通知等结构与数据变更；“完整物理表注册表（2026-11-19）”仍按当时日期保留，不重写为现状。当前生产物理表待独立查询，2026-12-27 切换记录曾核对 96 张 public 表。
 >
+> 2026-12-29 注册表补齐：按当前 ORM 静态核对，上述 94 张唯一表中此前正文未登记的 6 张身份/账号关联表已补入下方“当前 ORM 身份与账号关联六表”；文档现覆盖全部 94 个 ORM 表名。该结论来自模型声明，不等同于对当前生产库的现场查询。
+>
 > 2026-11-21 日期快照（非当前 schema 声明）：多身份认证与账号密码登录已发布，生产数据库为 **`v25_user_password_auth`**；普通用户 Web 与 Admin 共用统一前端工程。
 >
 > 2026-11-22生产状态：普通用户端类型与活跃来源治理已发布，生产数据库为 **`v26_user_client_boundary`**；新增 `registration_source`、`last_active_client`、`last_active_at`。空 SQLite 已验证 `v25 → v26 → v25`，生产使用包含 v26 的新镜像执行迁移，`alembic current/heads` 与 `alembic check` 均通过。
@@ -32,6 +34,12 @@
 | user_auth_identities | 普通用户登录身份权威表 | user_id, provider, namespace, subject |
 | user_identity_tombstones | 已注销身份防重复注册 | provider, namespace, subject_digest |
 | user_consent_acceptances | 用户协议与隐私版本接受记录 | user_id, document_type, document_version |
+| user_wechat_union_bindings | 微信 UnionID 到普通用户的可信跨端归属 | user_id, namespace, unionid（两项组合唯一） |
+| user_detached_wechat_identities | 已解绑微信身份摘要，防静默重新注册 | user_id, provider, namespace, subject_digest |
+| user_security_events | 普通用户认证与账号安全事件 | actor/target, action, severity, status, detail |
+| user_password_credentials | 普通用户可选账号密码凭据 | identity_id（唯一）, password_hash, password_changed_at |
+| admin_mini_binding_requests | Admin Web 与小程序学习账号双端确认请求 | id, code_digest, admin_user_id, state, expires_at |
+| user_mini_binding_requests | Web 与小程序普通用户账号统一请求 | id, code_digest, web_user_id, user_id, state, expires_at |
 | refresh_tokens | JWT 刷新令牌 | token_hash, expires_at |
 | admin_users | 后台管理员 | username (唯一), 角色 RBAC |
 | roles | 管理员角色 | name, display_name |
@@ -137,11 +145,24 @@ SQLAlchemy 的规范注册入口是 `app.models`，当前共 **79 张 ORM 表**�
 - `question_knowledge_points` 是当前题目关联事实源；`question_version_knowledge_points` 是历史版本快照。
 - `practice_sessions` 记录刷题会话，`review_sessions` 记录今日复习分组时长；两者都进入学习时长统计，但保持独立来源和幂等键。
 
+### 当前 ORM 身份与账号关联六表（2026-12-29 补齐）
+
+以下六表的字段、外键、唯一约束和索引均以对应 SQLAlchemy 模型为源，完整字段表见 [身份、认证与后台权限](01-identity-admin.md)：
+
+| 表名 | 用途 | 关键约束或事实源 |
+|------|------|------------------|
+| user_wechat_union_bindings | 小程序 `wechat` 与网站 `wechat_web` 共享 Open Platform UnionID 时确认同一普通用户归属；不是登录方式 | `(namespace, unionid)` 唯一；`(user_id, namespace)` 唯一；`user_id → users.id ON DELETE CASCADE` |
+| user_detached_wechat_identities | 记录已解绑微信身份的不可逆摘要，阻止旧身份静默注册 | `(provider, namespace, subject_digest, user_id)` 唯一；不保存明文 OpenID/UnionID |
+| user_security_events | 普通用户认证、身份绑定/解绑、管理员操作等安全事实 | actor/target 可为空并 `SET NULL`；状态、来源、严重级别有 CHECK；按时间/动作/目标/操作者建索引 |
+| user_password_credentials | `password` 身份的独立密码凭据，不写 `users` | `identity_id` 唯一外键 `user_auth_identities.id ON DELETE CASCADE`；保存密码哈希与修改时间 |
+| admin_mini_binding_requests | Admin Web 与管理端所选小程序学习账号的双端确认状态机 | 32 位高熵 `id` PK；`code_digest` 唯一；`(admin_user_id, state)` 索引；管理员删级联，用户/身份删置空 |
+| user_mini_binding_requests | Web 与小程序普通用户显式账号统一请求及迁移核对快照 | 32 位高熵 `id` PK；`code_digest` 唯一；`(web_user_id, state)` 索引；Web 源用户删级联，目标用户删置空 |
+
 ## 设计原则
 
-- **用户身份模型**：`users.id` 是学习数据归属；`user_auth_identities` 是登录身份权威来源；可选 `password` provider 通过 `user_passwords` 实现；`users.openid` 仅用于迁移兼容。
+- **用户身份模型**：`users.id` 是学习数据归属；`user_auth_identities` 是登录身份权威来源；可选 `password` provider 的凭据保存在 `user_password_credentials`；`users.openid` 仅用于迁移兼容。网站微信登录另用 `wechat_web` 身份和 `user_wechat_union_bindings`，小程序账号统一与管理员关联分别使用两张请求表，不能与普通身份绑定混为一谈。
 - **Admin 密码独立**：Admin 使用独立认证域，`admin_users` 保存 `password_hash`；普通用户密码不写入 `users` 表。
-- `content` 为 JSON：`{"text":"...", "images":["url"], "latex":"..."}`
+- `content` 为 JSON：纯文本/旧数据可含 `text`、`images`、`latex`；当前混合题构建器在存在公式/视觉区域时写入 `render_mode: "segments"` 与 `segments` 数组（`text`、带 `url/alt/display` 的 `math_image`、`newline` 等），同时保留重建后的 `text`。`options` 同样可保存 `{key: {"text": ..., "segments": [...]}}` 富格式，不能把 `content` 仅描述成三个旧字段。
 - 题目知识点关系以 `question_knowledge_points` 关联表为唯一事实源（`questions.knowledge_points` JSON 列已移除）。`normalized_name` 只做非唯一索引，同科目允许同名节点（迁移 `r408kpunique20260912`）
 - 不拆选择题/填空题子表，用 `question_type` 区分
 - `source_type` + `source_file` + `import_batch_id` 三位一体追溯来源
@@ -151,16 +172,18 @@ SQLAlchemy 的规范注册入口是 `app.models`，当前共 **79 张 ORM 表**�
 - SM-2 复习调度以 `review_schedules` 为唯一数据源；`WrongQuestion` 不再持有 efactor/interval/repetitions/next_review_date/quality 等旧字段，仅保留错题分析相关状态
 - SM-2 rating 合法范围是 0-5，其中 0 是合法评分（完全不会，重置 repetitions=0），不应抛出异常
 - 自动批改未提供用户自评 rating 时默认映射：is_correct=True → rating=4，is_correct=False → rating=1
-- 复习日期统一使用 `utcnow().date()`，避免服务器本地时区导致日期偏移
-- 复习 API 使用 `/review/today`、`/review/schedule-submit`、`/review/schedule-stats` 等当前端点；旧 `/review/due`、`/review/submit`、`/review/stats` 已移除
+- 产品日期统一使用 `shanghai_today()`（Asia/Shanghai 日历日），DB 时间戳保持 naive UTC；跨日范围用 `shanghai_date_utc_range()`/`shanghai_today_boundaries()` 转换，禁止用服务器本地时区或 `utcnow().date()` 推导“今天”
+- 复习 API 当前包括 `/review/today`、`/review/today/overview`、`/review/today/next-batch`、`/review/today/result`、`/review/history`、`/review/schedule-stats`、批量自动批改 `/review/grade-batch` 与 `/review/{schedule_id}/master|unmaster`；旧 `/review/due`、`/review/submit`、`/review/stats`、`/review/schedule-submit`、`/review/batch-submit`、`/review/grade-submit` 均已移除
 - 每次答题一条记录（`practice_records`），每题一条，支持多次作答
 - `session_type` 区分 AI 对话场景
 - **RBAC 权限系统**：`admin_users` → `roles` ↔ `permissions`（多对多），所有管理操作记入 `audit_logs`
 - **批量导入**：`import_batch_jobs` 管理多图片任务，`import_pipeline` 管理 PDF 分片任务，各自独立
-- **番茄钟**：`pomodoro_sessions` 单表记录完整生命周期，`pomodoro_pause_intervals` 为暂停时长唯一真相源，支持微信订阅通知；学习时长统计合并 `practice_sessions.duration_sec` 与 `review_sessions.duration_sec`
+- **番茄钟**：`pomodoro_sessions` 单表记录完整生命周期，`pomodoro_pause_intervals` 为暂停时长唯一真相源；通知相关字段只作历史留痕，当前没有发送方或调度器，详见 [番茄钟完成通知](../../architecture/POMODORO_NOTIFICATION.md)。学习时长统计合并 `practice_sessions.duration_sec` 与 `review_sessions.duration_sec`
 - **增量同步**：`questions.sync_uuid/sync_version`、`tags.sync_uuid` 支持本地-云端增量同步
 
-> 上次更新：2026-09-27 — 补齐完整 ORM 表注册表、review_sessions、pgvector 专用表边界与状态表事实源；完成 Schema 一致性修复。
+> 当前更新：2026-12-29 — 补齐当前 ORM 缺失的六张身份/账号关联表，修正 `content.segments`、Asia/Shanghai 产品日期与复习提交入口；依据模型静态核对，不代表生产库现场盘点。
+>
+> 历史更新：2026-09-27 — 补齐完整 ORM 表注册表、review_sessions、pgvector 专用表边界与状态表事实源；完成 Schema 一致性修复。
 >
 > 历史更新：2026-09-23 — 补齐 408 考试四表（public_id、deleted_at、attempt 状态）；知识点 (subject_id, normalized_name) 改为非唯一索引。2026-09-19 的多空题型拆分仍然有效。
 >

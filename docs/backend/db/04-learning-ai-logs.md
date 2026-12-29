@@ -52,6 +52,12 @@ class WrongQuestion(Base):
 
 独立的复习调度表。**复习调度的唯一主数据源**。WrongQuestion 不再持有 SM-2 字段（P2-2 已移除）。
 
+### 调度日期与提交入口（2026-12-29 核对）
+
+- 产品“今天”与复习日期使用 Asia/Shanghai 日历日的 `shanghai_today()`；`next_review_at` 存入 `shanghai_date_utc_range(next_date)[0]`，即上海日界线对应的 naive UTC 瞬时。所有 DB `DateTime` 仍保存 naive UTC。
+- 当前批量自动批改入口是 `POST /api/v1/review/grade-batch`（每次 1–40 题，每题独立 `request_id`）；服务按作答正误映射 `rating=4/1`，再驱动 SM-2 并写入 `review_records`。
+- 旧 `/review/schedule-submit`、`/review/batch-submit`、`/review/grade-submit` 及 `/review/due`、`/review/submit`、`/review/stats` 均已移除，不能作为现行接口。
+
 ### review_schedules
 
 ```python

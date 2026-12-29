@@ -1,5 +1,7 @@
 # 错题导出为试卷 PDF
 
+> 更新：2026-12-29。本文描述当前导出功能；生产已迁移到单节点 K3s，普通发布不自动迁移 Schema，历史 Compose 命令仅在明确回退时使用。完整发布与迁移边界见[GitHub Actions 发布单节点 K3s](operations/k3s-github-actions.md)和[单节点 K3s 迁移运行手册](operations/k3s-single-node-migration.md)。
+
 ## 功能入口
 
 1. **错题本页面** → 选择/全选 → 底部悬浮胶囊 → **导出**按钮 → 导出设置页
@@ -22,7 +24,7 @@
    - 解析位置（不打印/紧跟题后/集中末尾）
    - 答题空间（紧凑/标准/宽松）
 5. 确认题数后提交（0道禁止，1-100道允许，超过100道禁止）
-6. 自动跳转到导出记录页，轮询任务状态
+6. 自动跳转到导出记录页，通过 WebSocket 接收状态事件，并以数据库校准轮询兜底
 7. 完成后可预览、保存、分享、重新导出或删除
 8. 失败后可重试
 
@@ -33,11 +35,13 @@
 cd backend
 alembic upgrade head
 
-# 生产环境
+# 旧 Compose 回退环境（仅获明确回退授权时）
 cd <deploy-root> && bash deploy/scripts/deploy.sh migrate
 ```
 
 迁移文件: `backend/alembic/versions/v10_export_tasks.py`
+
+当前 K3s 生产不在普通 `Deploy` 中自动迁移。涉及导出表的 Schema 变更须按[单节点 K3s 迁移运行手册](operations/k3s-single-node-migration.md)重新生成并审核显式迁移 Job，备份后执行；普通镜像发布只替换应用镜像。
 
 ### 新增表
 
@@ -56,10 +60,16 @@ cd <deploy-root> && bash deploy/scripts/deploy.sh migrate
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
 | `EXPORT_POLL_INTERVAL_SEC` | 5 | 后台处理器轮询间隔 |
-| `EXPORT_PROCESSING_TIMEOUT_SEC` | 900 | 单任务最大处理时间 |
-| `EXPORT_MAX_CONCURRENT` | 1 | 同时处理的导出任务数 |
-| `EXPORT_DIR` | `static/exports` | PDF 存储目录 |
+| `EXPORT_PROCESSING_TIMEOUT_SEC` | 900 | 心跳失联后的 Zombie 回收阈值 |
+| `EXPORT_TASK_TIMEOUT_SEC` | 600 | 单任务总墙钟时限 |
+| `EXPORT_HEARTBEAT_INTERVAL_SEC` | 30 | 处理中心跳刷新间隔 |
+| `EXPORT_MAX_CONCURRENT` | 2 | 同时处理的导出任务数 |
+| `EXPORT_MAX_PER_USER` | 2 | 每用户 pending/processing 任务上限 |
+| `EXPORT_MAX_QUESTIONS` | 100 | 单任务题目上限 |
+| `EXPORT_DIR` | `var/exports` | 导出文件本地根目录或 COS 对象前缀 |
 | `PRODUCT_NAME` | `MemoGrad` | 试卷头部产品名称 |
+| `EXPORT_RETENTION_DAYS` | 7 | 已完成文件保留天数 |
+| `EXPORT_DOCX_ENABLED` / `EXPORT_WEBSOCKET_ENABLED` | `true` / `true` | DOCX 与 WebSocket 能力开关 |
 
 ## PDF 依赖
 
@@ -95,11 +105,12 @@ cd backend
 source .venv/bin/activate
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
-# 异步任务处理器随 scheduler 角色自动启动:
+# 生产角色由 scheduler 运行导出处理器；本地 APP_ENV=development/test/dev/local
+# 的 web 进程也会启动单进程导出处理器回退：
 PROCESS_ROLE=scheduler uvicorn app.main:app --reload
 
 # 运行测试
-python3 -m pytest tests/test_export.py -v
+python3 -m pytest tests/export -v
 ```
 
 ## 异步任务
@@ -108,10 +119,11 @@ python3 -m pytest tests/test_export.py -v
 
 ### 启动方式
 
-处理器在 `PROCESS_ROLE=scheduler` 或 `all` 时自动启动:
-- `backend/app/main.py` → `_periodic_export_processor()`
+处理器在 `PROCESS_ROLE=scheduler` 或 `all` 时自动启动；本地/测试环境的 web 角色还会启动单进程回退处理器，生产环境仍保持 web 与 scheduler 拆分：
+- `backend/app/services/runtime_periodic_tasks.py` → `run_export_processor_loop()`
 - 轮询间隔: `EXPORT_POLL_INTERVAL_SEC`（默认 5 秒）
-- 单任务超时: `EXPORT_PROCESSING_TIMEOUT_SEC`（默认 15 分钟）
+- 单任务墙钟时限: `EXPORT_TASK_TIMEOUT_SEC`（默认 10 分钟）
+- Zombie 回收阈值: `EXPORT_PROCESSING_TIMEOUT_SEC`（默认 15 分钟无心跳）
 
 ### 任务领取机制
 
@@ -140,7 +152,7 @@ python3 -m pytest tests/test_export.py -v
 ## 对象存储配置
 
 PDF 文件复用项目现有 `StorageBackend`:
-- 本地存储: `static/exports/{task_id}/{filename}`
+- 本地存储: `EXPORT_DIR/{task_id}/{filename}`，默认根目录 `backend/var/exports/`
 - COS: 通过 `COS_*` 环境变量配置
 - 切换方式: `STORAGE_BACKEND=cos`
 
@@ -148,19 +160,19 @@ PDF 文件复用项目现有 `StorageBackend`:
 
 ```bash
 # 导出功能单元测试
-python3 -m pytest tests/test_export.py -v
+python3 -m pytest tests/export -v
 
 # 现有错题相关测试（确保无回归）
-python3 -m pytest tests/test_wrong_question_batch.py -v
+python3 -m pytest tests/test_features/test_wrong_question_batch.py -v
 python3 -m pytest tests/test_services/test_wrong_question_service.py -v
 ```
 
 ## 部署注意事项
 
 1. 确保生产服务器安装了中文字体（`fonts-wqy-zenhei`）
-2. 处理器只在 scheduler 角色中运行，普通 web 实例不启动
+2. 生产处理器只在 scheduler 角色中运行，普通 web 实例不启动；本地/测试环境存在 web 单进程回退
 3. 多实例部署时使用 DB 层面的心跳检测（heartbeat_at 字段），无需 Redis
-4. PDF 文件默认存储在本地 `static/exports/`，通过鉴权接口 `/api/v1/exports/{id}/file` 提供下载。**不要**配置公开的 Nginx 静态文件路由，否则将导致越权访问。
+4. 导出文件默认存储在 `backend/var/exports/`（由 `EXPORT_DIR` 控制），通过鉴权接口 `/api/v1/exports/{id}/file` 提供下载。**不要**配置公开的 Nginx 静态文件路由，否则将导致越权访问。
 5. 如使用 COS，需配置 `COS_ALLOW_LOCAL_FALLBACK` 和 `COS_*` 环境变量
 6. 生产环境建议设置 `PROCESS_ROLE` 分开 web 和 scheduler
 
@@ -172,19 +184,16 @@ python3 -m pytest tests/test_services/test_wrong_question_service.py -v
 - 可通过"重新导出"基于原快照和配置创建新任务
 - 新任务重新计算 7 天有效期
 
-## 当前采用轮询
+## 状态同步
 
-- 导出记录页面每 2-3 秒查询未完成任务
-- 页面隐藏或离开后停止轮询
-- 所有任务进入终态后停止轮询
-- 防止重复定时器和页面销毁后的状态更新
-- 状态刷新层已封装在 `miniprogram/services/export.js` 的 `pollTaskStatus()` 中
+- 导出记录页优先使用 `WS /api/v1/exports/ws` 接收任务状态事件，WebSocket 默认启用，并通过 `bearer,<token>` 子协议鉴权。
+- WebSocket 正常时仍保留数据库校准轮询（约 12 秒），用于恢复跨进程丢失、后端重启或页面后台期间错过的事件；WebSocket 不可用或达到重连上限时切换为约 3 秒的轮询兜底。
+- 页面隐藏时暂停连接和计时器，返回后立即校准并重连；所有任务进入终态后停止同步。延迟响应不能覆盖较新的终态。
+- 状态同步层位于 `miniprogram/subpackages/export/services/export_status_sync.js`，数据库记录始终是最终事实源。
 
-## 后续可升级
+## 后续演进边界
 
-- WebSocket 或 SSE 实时推送
-- 订阅消息通知
-- 导出完成后推送更高效的状态通知
+- SSE、订阅消息或更强的推送通道属于单独立项，不是当前已实现能力；WebSocket 事件和兜底轮询已覆盖当前导出记录页。
 
 ## DOCX
 

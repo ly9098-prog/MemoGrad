@@ -111,7 +111,7 @@ canonical: true
 - `updated` 是最后实质更新时间，不是文件复制时间；
 - `owner` 用模块名（`backend`、`admin`、`frontend`、`ocr`、`deploy`），不用个人姓名；
 - `canonical: true` 只给当前正文；历史/证据文件不要标；
-- 现有仅 4 篇文档带 front matter，且均未完整包含 `title/type/status/updated`；历史文档不强制回填，新增文档尽量使用上述字段。
+- 2026-12-29 静态核验：19 篇文档带 front matter，其中 7 篇已包含 `title/type/status/updated`；外部参考兼容页和本轮历史标记可能只保留部分字段。历史文档不强制回填，新增 canonical/reference 文档应尽量使用完整字段。
 
 ## 7. 写作结构
 
@@ -166,6 +166,7 @@ canonical: true
 - `audit/PRODUCTION_DATABASE_FIELDS_2026-11-19.md`：按表排列的逐字段查阅清单，拆开反而增加跨表查找成本；它是历史快照，不是当前 schema。
 - `admin/ADMIN_API_SPEC.md`：仍在 800 行阈值附近，且大量内部锚点被引用；先保持单文件，若继续增长再按认证/导入/题库/运维拆分。
 - `project/DEPLOY_CHANGELOG.md`：按日期追加的发布历史；拆成季度文件会破坏现有日期检索，先用发布日期和目录检索。
+- `project/BUGS_HISTORY.md`：按日期追加的跨模块缺陷历史；拆分历史正文会破坏稳定锚点，先用日期、标题和检索定位，再定期评估是否改为索引加分册。
 
 ## 9. 链接与命名
 

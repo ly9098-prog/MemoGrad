@@ -1,6 +1,7 @@
 # API Router 审计报告
 
 > 生成时间：2026-07-04
+> 2026-12-29 更正：本页保留 2026-07-04 的迁移审计背景；当时计划中的 410 过渡层最终没有部署，旧路径均从路由表删除并返回 404。当前路由事实以 [API_ROUTER_STRUCTURE](../architecture/API_ROUTER_STRUCTURE.md) 和运行时 OpenAPI 为准。
 > 范围：导入、审核、AI 补全相关路由
 
 ---

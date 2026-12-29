@@ -7,6 +7,7 @@
 > 版本：v2.1（FastAPI 方案确认版） | 状态：历史设计参考（运行时以实现清单为准） | 更新：2026-09-28
 > 修订自审计报告 I4（TTL 抖动 + 防穿透锁）、I5（双维度限流）、I6（role-version）、I9（用户级 nbf）
 >
+> - **2026-12-29 当前差异补注**：下文保留 2026-09-28 设计原文。当前 `admin:user:nbf:{user_id}` 为 30 天覆盖式 TTL；登录限流使用 `(IP, username)` 哈希键并辅以账号级监测；权限缓存按角色聚合为 `admin:perm:role:{role_id}`；Dashboard 使用 `admin:dashboard:overview:{YYYY-MM-DD}`、对应 `:lock`、`admin:dashboard:question-stats:v1` 与 `admin:stats:daily:v2:{from}:{to}`。完整键名、TTL 和 Redis 故障语义以 [REDIS_USAGE](../architecture/REDIS_USAGE.md) §3.4–§4 为准，不得直接按下方历史表实现。
 > - **变更原因**：2026-05-29 同步 Admin Backend Phase 4 导入管理实现，补充 `admin:ai:batch:{batchId}:task` 最新任务指针，并将 AI enrich 任务 TTL 校正为当前代码使用的 86400 秒。
 
 ---

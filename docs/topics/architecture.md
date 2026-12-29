@@ -1,6 +1,6 @@
 # 架构与运行时
 
-> 主题导航，更新于 2026-12-28。架构事实以代码、K3s 清单和运行时配置为准。
+> 主题导航，更新于 2026-12-29。架构事实以代码、K3s 清单和运行时配置为准。
 
 ## 先读
 
@@ -16,6 +16,7 @@
 - 2026-12-27 起生产运行在单节点 K3s；Nginx 负责 TLS/域名路由，业务包含 Web/Admin、PostgreSQL 15、Redis 7、备份与后端三角色。旧 Compose 编排仅保留作回退资料，见[部署与运维 MOC](deployment-data.md)。
 - K3s 8 个 Deployment：`postgres`、`redis`、`app`、`worker`、`scheduler`、`admin`、`web`、`nginx`。`app` 是 HTTP 后端；内置 SQLite 只作 K3s 控制面 datastore，业务数据仍是 PostgreSQL 15/pgvector 与 Redis 7。
 - 可选 `ocr_worker.daemon` 在独立环境轮询远程任务并在子进程运行 PaddleOCR；不在当前 8 个 Deployment 中，当前 `worker` 的 `OCR_EXECUTION_BACKEND=disabled`。
+- `main@a064a942c` 新增 readiness 预算、worker/scheduler 心跳和角色健康协议 1 预检；该提交已推送但尚未部署或应用到在线 Deployment，不能与生产现状混同，见 [CURRENT_STATE](../project/CURRENT_STATE.md#健康检查与发布协议-1已提交未部署) 与 [健康检查边界](../operations/k3s-github-actions.md#健康检查边界)。
 - 缓存/队列/限流/幂等/权限缓存使用 Redis；不可用时按功能降级或返回结构化错误。
 - `PRODUCTION_ARCH.md` 前半部分是当前生产摘要；其后原文为 2026-06-24 三层 CI Gate / 四层 Pipeline 历史记录，不再描述现行 CI 或 OCR 状态。
 

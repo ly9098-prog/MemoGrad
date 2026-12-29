@@ -1,3 +1,8 @@
+---
+type: historical
+status: historical
+---
+
 # Admin UI 升级迁移与验证记录 · Part 5：题库治理、导入恢复与清理
 
 [← 返回迁移报告索引](../migration-report.md)

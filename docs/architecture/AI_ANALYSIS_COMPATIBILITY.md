@@ -6,7 +6,7 @@
 
 ## 1. 错题复盘 `analyze_error`
 
-入口 `GET /api/v1/wrong-questions/{id}/analysis` → `ai_service.analyze_error(db, user_id, wrong_question_id, force_regenerate)`。
+入口 `POST /api/v1/ai/error-analysis` → `ai_service.analyze_error(db, user_id, wrong_question_id, force_regenerate)`。相关端点包括 `GET /api/v1/ai/error-analysis/status/{wrong_question_id}`、`POST /api/v1/ai/error-analysis/prewarm` 和 `POST /api/v1/ai/error-analysis/recover`；不存在 `/api/v1/wrong-questions/{id}/analysis`。
 
 ### 1.1 版本守卫（revision guard）
 
@@ -43,12 +43,13 @@
 
 ### 1.5 回退
 
-- LLM 不可用或所有模型被隔离 → `get_fallback_analysis` 返回确定性回退诊断。
-- 回退是 typed worker failure（`error_code="ai_analysis_failed"`、`retryable=True`），不是静默空结果。
+- LLM 不可用或所有模型被隔离 → 在 `prepare_analysis` 的版本守卫之后，handler 调用 `build_any_cached_error_analysis_response()`；只要已保存 `ai_analysis` 结构有效，就保留该分析并标记 `cache_preserved=True`、`from_cache=True`。该不可用分支不要求匹配当前 Prompt、模型或输入签名，比 provider 失败时的匹配缓存路径更宽；没有可保留内容时返回 `error_code="ai_service_unavailable"` 的确定性回退，`retryable` 由可用性状态决定。
+- provider 认证、限流、超时或其他失败 → 按 `classify_ai_provider_exception()` 返回稳定 `error_code`/`retryable` 的回退结果；强制重生成时若旧缓存可证明仍匹配，会保留旧缓存并标记 `cache_preserved=True`。
+- 预热任务不能把上述同步回退当成功，会转换成携带 `error_code`、`retryable` 的 `PrewarmAnalysisError`，由 durable/local worker 决定重试。
 
 ## 2. AI 修复 `repair_questions`
 
-入口：导入流水线 stage5 后调用 `ai_repair.repair_questions(questions, config, db, roman_diagnostics)`。
+入口：27 阶段导入流水线的 `repair` 阶段（当前序号 20）调用 `ai_repair.repair_questions(questions, config, db, roman_diagnostics)`。
 
 ### 2.1 两阶段
 
@@ -86,6 +87,14 @@ Layer 4 规则（`repair_questions` 内）：
 - 高置信题目（≥ threshold）跳过；低风险跳过（`low_risk_skip_enabled`）对完整题目跳过。
 
 ## 3. 令牌预算模块
+
+### 3.1 错题复盘的用户预算
+
+- `analyze_error` 在缓存/版本守卫未命中后、调用模型前执行 `reserve_token_budget(db, user_id, _ERROR_ANALYSIS_QUOTA_ESTIMATE)`，采用 `user_ai_policy_defaults` / `user_ai_policy_overrides` 的用户日/月上限，并在 Redis `memograd:{env}:ai:budget:*` 中以 TTL 3d/40d 原子预留。
+- `reserve_token_budget` 返回 None（额度不足或 Redis 不可用）时返回 `error_code="ai_quota_exceeded"`、`retryable=False` 的确定性 fallback，不调用模型；用户策略不可用等 `AIResourceRejectedError` 继续按统一资源拒绝语义抛出。
+- 调用结果返回后按响应 `tokens_used` 结算并退还多余预占；资源拒绝会取消预占并抛出。provider 失败返回的 fallback/保留缓存通常携带 0 tokens，因此会全额退回预占。
+
+### 3.2 OCR/导入的全局预算
 
 `token_budget.py`：
 

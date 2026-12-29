@@ -1,8 +1,10 @@
 # OCR & 题目导入流程
 
-> 当前支持 **Excel**、**PDF（文本型+扫描型）** 和 **图片 OCR 导入**。扫描版 PDF 自动触发 PaddleOCR 识别或 PaddleOCR-VL 外部 API 回退。所有导入结果必须经过人工审核，不接受纯 AI 自动入库。
+> 当前支持 **Excel**、**TXT**、**PDF（文本型；扫描型限非 `cloud_api` 画像）** 和 **图片 OCR 导入**。非 `cloud_api` 的扫描版 PDF 会尝试 OCR runtime；生产 `cloud_api` 只处理 PDF 文本层，文本层为空时导入失败。所有导入结果必须经过人工审核，不接受纯 AI 自动入库。
 >
 > 2026-06-21 的 P8 功能冻结为历史基线；2026-11-18 按用户明确授权补齐并发幂等与 OCR 文本下载，范围见下文及功能补齐记录。管线支持 checkpoint + artifact resume、质量报告、性能 Profile 和失败自动归因。
+>
+> 2026-12-29 核对：当前导入管线定义为 **27 个规范阶段**（`backend/app/features/pipeline_definition.py`）；App 只保留上传、模板/批次、状态查询/恢复与数学预览入口，人工审核、批量图片和失败重传集中在 Admin API。下文旧接口路径仅保留为历史说明。
 
 ---
 
@@ -32,7 +34,7 @@ Admin 的失败手动恢复使用 `POST /api/admin/v1/imports/pipelines/{id}/res
 
 CPU 阶段只使用该请求剩余的总时间预算，保留原图、页号、文字框和坐标变换；结果 payload、图片 OCR 诊断与预提取 blocks 记录实际后端及降级原因。关闭客户端后不再创建本地进程池，取消继续使用原有进程池的终止机制。
 
-生产、`cloud_api` 和未明确指定的档案保留纯 HTTP 执行；云端 Gateway 也拒绝注入带 CPU 降级能力的客户端。该策略覆盖现有单图、批量图片、扫描页的通用 worker 调用；`recognize_page()` 的 DocumentIR 适配器路由、PaddleOCR-VL 纠错路由及人工审核门禁保持原有策略。
+生产、`cloud_api` 和未明确指定的档案保留纯 HTTP 执行；云端 Gateway 也拒绝注入带 CPU 降级能力的客户端。该策略覆盖现有单图、批量图片及非 `cloud_api` 扫描页的通用 worker 调用；`cloud_api` 的扫描 PDF 前置 OCR 另由 `load_scanned_pdf()` 直接拒绝，`recognize_page()` 的 DocumentIR 适配器路由、PaddleOCR-VL 纠错路由及人工审核门禁保持原有策略。
 
 2026-11-18 在隔离测试脚本中模拟远程连接拒绝，使用本机缓存模型执行真实 WSL CPU OCR：最终合成 PNG 返回成功、5 行有效文本和 5 个文字框，约 5.18 秒。未停止 Windows OCR 服务，未重跑用户原始失败图片，未执行真实题目入库或 AI 全链。验证证据保存在本机 `/tmp/ocr-cpu-fallback-smoke-final-20261118.json`。相关回归 231 项通过，最终代码定向复验 57 项通过；关闭取消与迟到成功两项并发问题经独立复审闭环。该验证不等于完整后端测试套件通过。
 
@@ -50,11 +52,10 @@ Excel/PDF 上传 → 解析模块 → 文本标准化层 → Level 1 重复检�
 
 ### 图片导入状态链路
 
-- `GET /api/v1/import/pipelines/{pipeline_id}` 先读 legacy `get_pipeline_status`
-- 再读 Redis key `import:image:pipeline:{pipeline_id}`
-- 最后回退到同进程 `_image_pipeline_store`
-- 只有 legacy 与 image 状态都不存在时返回 404
-- 图片上传会在入队前校验 `OCR_ENABLED` 与 PaddleOCR 依赖可用性，避免后台任务启动后才失败。
+- `GET /api/v1/import/pipelines/{pipeline_id}` 先按当前用户校验 `ImportPipeline` 归属；不存在和非本人 pipeline 统一返回 404，避免枚举他人 pipeline ID
+- 归属校验通过后读取 orchestrator/DB pipeline 状态；若没有，再回退读取 Redis `import:image:pipeline:{pipeline_id}` 与进程内 `_image_pipeline_store`
+- 只有持久状态与 image 状态都不存在时才返回 404
+- 图片上传会在入队前按标准 OCR mode 校验 `OCR_ENABLED` 与对应 runtime backend：`paddlex_http` 远程模式不要求本地 PaddleOCR 已安装，实际后端与 CPU 降级由 runtime config 决定。
 - `PipelineStatusResponse` 会带回 OCR 运行时、文本与切题诊断信息：`ocr_enabled`、`paddleocr_available`、原始/清洗后文本长度、行数、预览、长度/行数差值、OCR stats，以及切题阶段的 `normalized_block_count`、`text_block_count`、`raw_question_count`、`raw_questions_preview`、`fallback_created`、`failure_reason`。
 - 图片导入失败会按可排查原因分类：`ocr_empty_text`、`text_present_but_split_failed`、`missing_options`、`pipeline_failed`；切题 fallback 会进一步标记 `text_present_but_no_question_boundary` 或 `no_text_blocks`。
 
@@ -64,10 +65,10 @@ Excel/PDF 上传 → 解析模块 → 文本标准化层 → Level 1 重复检�
 
 ### 图片 OCR 预处理
 
-- 图片 / 扫描页 OCR 统一先走 `_prepare_ocr_image()`：宽度小于 1000 像素时按比例放大到 1000，再转灰度并做 autocontrast，随后先执行 `ImageOps.exif_transpose()` 再交给 PaddleOCR。
-- `ocr_pages_with_boxes()` 复用同一预处理链路，避免带框 OCR 走未处理原图。
-- `clean_ocr_text()` 会在“参考答案 / 正确答案 / 答案:”前补换行，避免 D 选项与答案标记粘连。
-- 裸上标修正规则只允许空格 / Tab 作为连接，不跨换行，避免题号与公式切分被误伤。
+- 当前 OCR 执行经 `OCRGateway` 路由到本地 `OcrEngine`/进程池或 `paddlex_http` 客户端；`services/ocr_service.py` 的同步函数仅保留兼容包装并委托 Gateway，`cloud_api` 拒绝旧本地回退路径。
+- 本地 `OcrEngine._prepare_image()` 依次执行 EXIF 方向校正与 RGB 载入、内容边距裁剪、倾斜校正、最小宽度缩放与最大边长 3000 限制，再按图像质量启停 `autocontrast`、中值降噪和锐化。最小宽度读取 `OCR_MIN_IMAGE_WIDTH`，未配置时回退部署 profile 值。
+- 练习区域检测的轻量 OCR 只做 `autocontrast` + 缩放并使用 `cls=False`，不执行裁边与纠偏；带框 OCR 与普通文本 OCR 共用远端或本地 runtime 配置。
+- `normalize_ocr_text()`（`clean_ocr_text()` 的当前委托实现）会在“参考答案 / 正确答案 / 答案:”前补换行，避免选项与答案标记粘连；裸上标修正只允许空格 / Tab 作为连接，不跨换行。
 
 ### 状态语义
 
@@ -76,7 +77,7 @@ Excel/PDF 上传 → 解析模块 → 文本标准化层 → Level 1 重复检�
 
 前端轮询仅在 `completed` / `failed` 后停止。
 
-### 文本标准化层（新增）
+### 文本标准化层
 
 `ImportTextNormalizer`（`backend/app/features/text_normalizer.py`）位于解析模块与暂存区之间：
 
@@ -90,40 +91,54 @@ Excel/PDF 上传 → 解析模块 → 文本标准化层 → Level 1 重复检�
 ### 数据流（当前）
 
 ```
-POST /api/v1/import/upload
-  → import_service.import_excel() / import_pdf()
-    → 解析生成 batch_id
-    → 文本标准化 / Question 标准化
-    → 生成 question_hash 并标记 duplicate_status
-    → 写入 QuestionImport 表（status=pending）
-    → 返回 {batch_id, count}
+App：POST /api/v1/import/pipeline/upload
+  → 创建 durable pipeline / batch 任务 → worker 执行 OCR + 27 阶段管线
+  → 结果写入 question_imports（绝不直接入库）
+  → GET /api/v1/import/pipelines/{pipeline_id} 查询状态
+  → POST /api/v1/import/pipelines/{pipeline_id}/resume 恢复可恢复失败任务
 
-PUT /api/v1/import/questions/{id}          ← 单题审批/拒绝，发布前按 subject + question_hash 拦截完全重复
-POST /api/v1/import/batches/{id}/approve  ← 批量审批，缺字段跳过，发布前按 subject + question_hash 拦截完全重复
+Admin：POST /api/admin/v1/imports/upload | /batch-image/upload
+  → 上传原文件、任务排序/恢复/重试、OCR 文本查看与人工审核
+  → 发布前按 subject + question_hash 执行 Level 1 完全重复拦截
+
+旧 POST /api/v1/import/upload、image/upload 及 App 审核路由已彻底移除，不提供 410 过渡层。
 ```
 
-### 数据流（当前 — 完整导入管线，16 阶段）
+### 数据流（当前 — 完整导入管线，27 阶段）
 
 ```
-文件上传 → OCR 识别 → 16 阶段管线（pipeline_orchestrator.py）
+文件上传 → OCR 识别 → 27 阶段管线（pipeline_orchestrator.py）
   │
-  ├─ [1] extract         — PaddleOCR 文本提取
-  ├─ [2] normalize       — text_normalizer 规则清洗
-  ├─ [3] ocr_correction  — OCRFixRouter 纠错路由（PaddleOCR-VL → LLM 纠错（Qwen/GLM）→ Rule fallback）
-  ├─ [4] analyze_structure — DocumentStructureAnalyzer
-  ├─ [5] classify_pages  — PageClassifier
-  ├─ [6] split           — QuestionSplitter
-  ├─ [7] match           — AnswerMatcher
-  ├─ [8] normalize_schema — QuestionNormalizer + BatchValidation + BatchDedup
-  ├─ [9] repair          — AIRepairService（可选，低置信度题触发）
-  ├─ [10] ai_validation  — AI 验证
-  ├─ [11] similarity_match — SimilarityMatcher（题库相似匹配建议）
-  ├─ [12] math_detect    — MathImportProfile 公式区域检测 + 截图裁剪
-  ├─ [13] table_detect   — TableRegionDetector 表格 Markdown 转换
-  ├─ [14] review         — 提交审核队列（question_imports）
+  ├─ [1] extract         — 文件/PDF 文本提取；非 cloud_api 的扫描页走 OCR runtime
+  ├─ [2] wangdao_preprocess — 王道格式预处理（条件启用）
+  ├─ [3] normalize_text  — text_normalizer 规则清洗
+  ├─ [4] ocr_correction  — OCRFixRouter（PaddleOCR-VL → LLM → Rule）
+  ├─ [5] layout_reconstruction — 版面与阅读顺序重建
+  ├─ [6] layout_router   — 标准/增强/VL 路由
+  ├─ [7] visual_region_detect — 表格、图形、公式等视觉区域检测
+  ├─ [8] analyze_structure — DocumentStructureAnalyzer
+  ├─ [9] classify_pages  — PageClassifier
+  ├─ [10] structure_freeze — 冻结选项与结构边界
+  ├─ [11] split          — QuestionSplitter
+  ├─ [12] question_bbox  — 题目坐标绑定
+  ├─ [13] match          — AnswerMatcher
+  ├─ [14] normalize_schema — QuestionNormalizer / Schema 标准化
+  ├─ [15] code_language_noise_clean — 代码语言噪声清理
+  ├─ [16] code_structure_reconstruct — 代码结构完整性修复
+  ├─ [17] classify_questions — 题型分类
+  ├─ [18] batch_validation — 结构一致性校验
+  ├─ [19] batch_dedup    — 批内去重
+  ├─ [20] repair         — AIRepairService（可选，低置信度题触发）
+  ├─ [21] ai_validation  — AI 验证
+  ├─ [22] similarity_match — 题库相似匹配建议
+  ├─ [23] visual_region_assign — 视觉区域分配给题目
+  ├─ [24] math_detect    — 公式区域检测与记录
+  ├─ [25] table_detect   — 表格检测与 Markdown 转换
+  ├─ [26] visual_region_crop — 视觉区域裁剪
+  ├─ [27] review         — 提交审核队列（question_imports）
   │
-  └─ 各阶段支持 checkpoint + artifact resume（pipeline_artifacts.py）
-     每阶段完成后输出 quality_report + performance_profile（P6）
+  └─ 显式 resumable artifact 由 PipelineDefinition.resumable_artifacts() 定义
+     阶段性能记录汇总为 performance_profile；管线终态生成 quality_report（P6）
 ```
 
 ### Excel 解析 (`_parse_excel` + `_raw_to_parsed`)
@@ -132,20 +147,15 @@ POST /api/v1/import/batches/{id}/approve  ← 批量审批，缺字段跳过，�
 - 自动识别第一行为表头，支持中英文列名映射
 - 支持的列：`subject` / `question_type` / `stem` / `options` / `answer` / `explanation` / `difficulty` / `tags`
 - 选项解析：自动识别 `A:内容`、`A.内容`、`A内容` 三种格式（`\n` 分隔）
-- 科目映射：`数学二→math2`、`408→exam408`、`英语→english`
-- 题型映射：`选择题→choice`、`填空题→fill`、`主观题→subjective`
+- 兼容映射：中文/简称科目归一到 `math2` / `exam408` / `english` 及子科目；题型最终归一到 `single_choice` / `fill_blank` / `subjective` 等 canonical 值
 
-### PDF 解析 (`_parse_pdf`)
+### PDF 提取与扫描 OCR（`extract`）
 
-- 用 `pypdf.PdfReader` 逐页提取文本
-- 按题号正则 `(\d+[.、)])` 切分题目
-- 逐题解析：
-  - 选项行识别：`A. xxx` / `A: xxx` → 存入 `options` 字典
-  - 答案行识别：`【答案】` / `参考答案：` / `正确答案：` 等 4 种格式
-  - 解析行识别：`【解析】` / `解答：`
-- 题干清理：去掉前导题号标记和 `(单选题)` 等题型标签
-- 科目猜测：关键词打分（exam408 / math2 / english 三组），要求至少命中 2 个关键词
-- 示例数据输出模板：`GET /api/v1/import/template`
+- 主流水线 `extract` 阶段由 PyMuPDF (`fitz`) 提取 PDF 文本层并保留页码块（OCR 路径再补充文字框坐标）；当全文件可提取文本不足 100 字符且 `OCR_ENABLED=true` 时尝试扫描 PDF OCR。该阈值属于当前 `pipeline_extract_pdf.py` 契约，不等同于逐页分类。
+- 在非 `cloud_api` 画像中，扫描页按 profile `max_workers` 分批渲染/OCR，避免同时保留全部页面图像；长 PDF 外层分块页数由 `IMPORT_PIPELINE_CHUNK_SIZE` 控制，并被 `PDF_RENDER_PAGE_WINDOW` 进一步封顶。图像经 runtime 路由到本地或 PaddleX HTTP OCR；若 OCR 未返回 blocks 但文本层仍非空，管线可继续并由下游 `ocr_correction` 按条件尝试 PaddleOCR-VL。
+- 在生产 `cloud_api` 画像中，`pipeline_scanned_inputs.load_scanned_pdf()` 会明确抛出 `RuntimeError`，`attempt_pdf_ocr()` 捕获后保留原文本层 blocks。只要 blocks 非空，管线仍继续；稀疏文本不会自动触发整页视觉重建。若文本层为空，`extract_pdf_content()` 最终抛出 `ValueError`，PDF 导入失败；图片/批量图片的 `OCRGateway.recognize_pages()` 路径与这个 PDF 分支相互独立，不会自动补接。
+- 非 `cloud_api` OCR 路径的结果或 `cloud_api` 的 PDF 文本层 blocks 进入 `raw_blocks`；有 blocks 时，练习题区域检测复用已有文本，随后由 27 阶段管线完成版面、切题、答案匹配、标准化和审核暂存。旧兼容解析辅助仍保留题号切分、选项/答案/解析识别和科目猜测能力，不作为 durable pipeline 的替代入口。
+- 批量图片和单文件上传的当前入口分别是 Admin `/api/admin/v1/imports/batch-image/upload` 与 App `/api/v1/import/pipeline/upload`；示例数据输出模板仍由 `GET /api/v1/import/template` 提供。
 
 ### QuestionImport 暂存区
 
@@ -163,15 +173,28 @@ POST /api/v1/import/batches/{id}/approve  ← 批量审批，缺字段跳过，�
 | 接口 | 功能 |
 |---|---|
 | `GET /api/v1/import/template` | 下载 Excel 模板 |
-| `POST /api/v1/import/upload` | 上传 Excel/PDF（自动识别） |
+| `POST /api/v1/import/pipeline/upload` | App 上传文件并创建 durable pipeline |
 | `GET /api/v1/import/batches` | 批次列表（含统计） |
 | `GET /api/v1/import/batches/{id}` | 批次详情 |
-| `PUT /api/v1/import/questions/{id}` | 单题审核（通过或拒绝） |
-| `POST /api/v1/import/batches/{id}/approve` | 批量通过 |
+| `GET /api/v1/import/pipelines/{pipeline_id}` | 管线状态与诊断 |
+| `POST /api/v1/import/pipelines/{pipeline_id}/resume` | 恢复可恢复任务 |
+| `GET /api/v1/import/math-preview/{import_id}` | 数学区域预览 |
+| `/api/admin/v1/imports/*` | 上传、批量图片、审核、发布、重试、恢复与 OCR 文本下载 |
 
 ---
 
-## 存在问题
+## 当前边界与历史问题记录
+
+当前边界：
+
+- 图片、文本型文件以及非 `cloud_api` 画像中的扫描 PDF 可进入 durable pipeline；`cloud_api` 扫描 PDF 仅保留文本层并在空层时失败。OCR/AI 不可用时核心刷题不受影响，但相关导题能力受部署配置与质量门禁约束。
+- OCR/AI 输出始终进入 `question_imports`，必须经 Admin 人工审核后才能发布；Level 1 完全重复检测在审核/发布前最终拦截。
+- 复杂版面、低清扫描件、混合题型或跨页切分仍依赖质量报告与人工复核，不能视为全自动入库。
+
+以下旧问题清单仅保留作 2026-06-21 评估记录，不再作为当前缺陷账本：同步解析、缺少图片嵌入和“所有导入题无图”等描述已被 durable pipeline、视觉区域裁剪/分配和公式图片链路替代。
+
+<details>
+<summary>2026-06-21 历史问题清单（原文保留）</summary>
 
 1. **图片 OCR 导入已进入主链路，但仍保留人工审核** — 当前已支持图片/截图 OCR 文本提取并进入 question_imports；扫描版 PDF 使用 PaddleOCR 或 PaddleOCR-VL 回退处理
 2. **PDF 科目猜测不稳定** — 简单关键词打分，混合科目文档（如数学卷子带英文题）可能猜错
@@ -182,9 +205,13 @@ POST /api/v1/import/batches/{id}/approve  ← 批量审批，缺字段跳过，�
 7. **文件级重复检测未实现** — Level 1 题目内容 hash 已用于导入标记和发布拦截，但同一文件重复上传仍会新建 batch_id，没有基于文件内容 SHA256 的上传级去重
 8. **导入管线同步阻塞** — 16 阶段管线在单线程中同步执行，大文件导入 HTTP 连接超时风险（已在 P4 引入分块 runner 缓解）
 
+</details>
+
 ---
 
-## 下一阶段扩展方案（2026-06-21 更新：大部分已完成）
+## 2026-06-21 历史扩展记录（非当前实现清单）
+
+> 以下 Phase 1–3 与“明确不做”保留作当时规划/验收背景；当前入口、27 阶段管线、能力配置和边界以本文顶部及 [CURRENT_STATE.md](../project/CURRENT_STATE.md) 为准，旧 `import_service` 示例不作为当前路由或服务接口说明。
 
 ### ✅ Phase 1 — 体验提升（已完成）
 
@@ -209,7 +236,7 @@ POST /api/v1/import/batches/{id}/approve  ← 批量审批，缺字段跳过，�
 - 公式截图裁剪（`math_detect`）：高数题自动检测公式区域并截图保留
 - 表格 Markdown 转换（`table_detect`）：408 调度表/Cache 表保留行列结构
 - OCR 结果缓存（`ocr_cache_service.py`）：SHA256 哈希 + config_hash，避免重复 OCR
-- 16 阶段完整管线，含 checkpoint + artifact resume
+- 27 阶段完整管线；显式可恢复 artifact 与 checkpoint 支持中断恢复
 - 质量报告（`quality_report`）/ 性能 Profile / 失败自动归因（`ocr_failure_analyzer.py`）
 - PaddleOCR-VL → LLM（Qwen/GLM）→ Rule 三层纠错路由（旧版 Qwen-VL 已移除）
 - Pipeline artifact 真断点恢复，幂等入库

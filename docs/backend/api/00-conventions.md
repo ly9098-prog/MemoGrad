@@ -12,13 +12,13 @@
 >
 > 2026-11-05 更新原因：按微信审核整改开放公式公共读取与游客试做，补充匿名/可选身份边界和游客接口。
 >
-> 2026-11-18 更新原因：补登记既有 PDF 手动恢复入口；修复新旧任务 fence 的原子交接与入队失败补偿，接口请求／响应和创建者权限不变。本轮仅本地实现。
+> 2026-11-18 更新原因：补登记既有 PDF 手动恢复入口；修复新旧任务 fence 的原子交接与入队失败补偿，接口请求／响应和创建者权限不变。该段是当时本地实现状态，后续发布以 [DEPLOY_CHANGELOG](../../project/DEPLOY_CHANGELOG.md) 为准。
 >
-> 2026-11-19 本地安全修复：收紧题目审批/版本与进行中考试答案边界、App 写权限、AI 额度及反馈/预热输入；`/ai/error-analysis/prewarm` 接受 1–50 个正整数 ID 并按 ID 去重，反馈 detail 最大 2000 字符、每用户每分钟 20 次。完整实现与未验证边界见 [现有安全问题修复记录](../../security/MINIPROGRAM_SECURITY_FIXES_2026-11-19.md)。未部署。
+> 2026-11-19 本地安全修复：收紧题目审批/版本与进行中考试答案边界、App 写权限、AI 额度及反馈/预热输入；`/ai/error-analysis/prewarm` 接受 1–50 个正整数 ID 并按 ID 去重，反馈 detail 最大 2000 字符、每用户每分钟 20 次。完整实现与未验证边界见 [现有安全问题修复记录](../../security/MINIPROGRAM_SECURITY_FIXES_2026-11-19.md)；“未部署”仅为记录时状态，后续发布见 [DEPLOY_CHANGELOG](../../project/DEPLOY_CHANGELOG.md)。
 >
-> 2026-11-20 多身份认证：普通用户支持邮箱 OTP、GitHub 和小程序微信并显式绑定；`users.id` 保持学习数据所有者，`user_auth_identities` 为登录身份权威。完整契约见 [多身份认证与四域入口](../../auth/multi-identity-auth.md)。本轮源码与本地迁移已实现，未部署。
+> 2026-11-20 多身份认证：普通用户支持邮箱 OTP、GitHub 和小程序微信并显式绑定；`users.id` 保持学习数据所有者，`user_auth_identities` 为登录身份权威。完整契约见 [多身份认证与四域入口](../../auth/multi-identity-auth.md)。该批已随 2026-11-20 四域认证与 `v24_multi_identity_auth` 发布上线。
 >
-> 2026-11-21 普通用户只读浏览：不新增只读业务 API 或独立只读 JWT/Cookie；普通用户继续使用用户 token 与 `/auth/web/refresh`，由 Admin 读取依赖对题库/图谱开放明确的方法/路径白名单并返回安全投影。完整边界见 [普通用户只读浏览：历史独立只读方案](../../auth/ADMIN_READONLY_2026-11-21.md)。未部署。
+> 2026-11-21 普通用户只读浏览：不新增只读业务 API 或独立只读 JWT/Cookie；普通用户继续使用用户 token 与 `/auth/web/refresh`，由 Admin 读取依赖对题库/图谱开放明确的方法/路径白名单并返回安全投影。完整边界见 [普通用户只读浏览：历史独立只读方案](../../auth/ADMIN_READONLY_2026-11-21.md)。该方案已随 2026-11-21 统一 Web 与四域入口发布上线。
 >
 > 2026-11-22 普通用户分类：`/api/admin/v1/app-users` 管理全部普通用户，按身份集合返回 `user_type`、`registration_source`、`last_active_client`、`last_active_at` 与脱敏身份摘要；邮箱 OTP/身份邮箱验证仅接受 `client=web`，小程序只保留微信一键登录。
 >
@@ -89,6 +89,6 @@ Authorization: Bearer <jwt_token>
 拒绝来源不会获得 `Access-Control-Allow-Origin`。生产模式继续设置 HSTS，认证路径
 继续设置 `Cache-Control: no-store` 与 `Pragma: no-cache`。CORS 预检也有安全头和
 关联编号，但由外层 CORS 提前返回，不再产生原 access start/finish 日志。
-此修复尚未部署，不表示生产行为已经改变。
+该段保留 2026-11-19 的记录时状态；后续发布批次与生产基线见 [DEPLOY_CHANGELOG](../../project/DEPLOY_CHANGELOG.md)。
 
 ---

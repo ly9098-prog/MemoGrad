@@ -1,6 +1,8 @@
 # API Router 架构说明
 
-> 当前 API Router 三层结构。最后核对：2026-09-02（Codebase Memory 索引含 326 个 Route 节点）。
+> 当前 API Router 三层结构。最后核对：2026-12-29（源码聚合关系与本地运行时 OpenAPI）。
+>
+> 计数口径：`APP_ENV=test DEPLOYMENT_PROFILE=local_import` 下 `app.openapi()` 共 **496 个 operation**；其中 Public `/api/v1` 213、Admin `/api/admin/v1` 270、内部 OCR worker 9、根健康检查 4。生产受限画像不挂载 2 条 RAG 路由，因此为 494。路由对象数量不等于 operation 数量，新增/删除路由后仍应以运行时 OpenAPI 为准。
 
 ---
 
@@ -12,53 +14,33 @@ app/main.py
         └── app/api/router.py
               ├── include_router(public_api_router)
               │     └── app/api/v1/router.py
-              │           ├── auth_router
-              │           ├── questions_router
-              │           ├── practice_router
-              │           ├── wrong_questions_router
-              │           ├── ai_router
-              │           ├── rag_router
-              │           ├── imports_router
-              │           ├── behavior_router
-              │           ├── review_router
-              │           ├── stats_router
-              │           ├── knowledge_points_router
-              │           ├── ai_import_router
-              │           ├── cache_router
-              │           ├── health_router
-              │           ├── pomodoro_router
-              │           ├── sync_router
-              │           ├── knowledge_mastery_router
-              │           ├── knowledge_path_router
-              │           ├── study_report_router
-              │           ├── adaptive_learning_router
-              │           ├── exports_router
-              │           └── formulas_router
+              │           ├── auth / auth_email / auth_oauth / auth_wechat_web
+              │           ├── mini_admin_binding / user_mini_binding / notifications
+              │           ├── auth_password
+              │           ├── questions / practice / wrong_questions / ai
+              │           ├── rag（仅非受限部署画像挂载）
+              │           ├── imports / behavior / review / stats
+              │           ├── knowledge_points / knowledge_mastery / knowledge_map
+              │           ├── knowledge_path / ai_import / cache / health
+              │           ├── pomodoro / sync / study_report / study_hub
+              │           ├── study_plan / adaptive_learning / exports
+              │           └── exams / formulas / guest
               │
               ├── include_router(admin_api_router)
               │     └── app/api/admin/router.py
-              │           ├── admin_auth_router
-              │           ├── admin_ai_settings_router
-              │           ├── admin_app_users_router
-              │           ├── admin_audit_logs_router
-              │           ├── admin_dashboard_router
-              │           ├── admin_health_router
-              │           ├── admin_imports_router
-              │           ├── admin_questions_router
-              │           ├── admin_rbac_router
-              │           ├── admin_subjects_router
-              │           ├── admin_users_router
-              │           ├── admin_watermark_rules_router
-              │           ├── admin_ai_config_router
-              │           ├── admin_vector_config_router
-              │           ├── admin_system_health_router
-              │           ├── admin_knowledge_router
-              │           ├── admin_recommendation_router
-              │           ├── admin_formulas_router
-              │           └── admin_metadata_router
+              │           ├── auth / auth_email / wechat_binding
+              │           ├── ai_settings / app_users / audit_logs
+              │           ├── user_security_events / dashboard / coverage / exams
+              │           ├── health / imports / questions / rbac
+              │           ├── subjects / syllabus / users / watermark_rules
+              │           ├── ai_config / system_health / tasks / knowledge
+              │           ├── learning_analytics / recommendation / redis
+              │           └── formulas / metadata / notifications / vector_config
               │
               └── include_router(ocr_worker_router)
                     └── app/api/internal/ocr_worker.py
+
+app/main.py 另直接注册根探针 /health、/health/live、/health/ready、/health/metrics。
 ```
 
 ---
@@ -119,18 +101,11 @@ app/main.py
 - `admin_imports.py` 不再 `from app.api.v1.imports import *`
 - 所有共享逻辑通过 `app.services.import_pipeline_service` 调用
 
-### 废弃接口处理
+### 旧接口与 Admin 前缀收敛
 
-旧接口统一返回 410 Gone，`include_in_schema=False`：
-- `POST /api/v1/import/upload` → 410
-- `POST /api/v1/import/image/upload` → 410
-- App 侧审核接口（PUT/POST 共 8 个）→ 410（含 submit-review、review-queue）
-- AI Import 丰富/补全（3 个）→ 410
-
-### Admin 前缀统一
-
-- `/api/v1/admin/watermark-rules` → `/api/admin/v1/watermark-rules`
-- 旧路径保留为 410 Gone 过渡
+- 旧 `/api/v1/import/upload`、`/api/v1/import/image/upload`、App 侧审核接口及 AI Import 丰富/补全旧路径已从路由表彻底移除，**不保留 410 过渡路由**；调用会得到 404。
+- 当前 App 导入入口仅保留 `GET /api/v1/import/template`、`GET /api/v1/import/batches`、`GET /api/v1/import/batches/{batch_id}`、`POST /api/v1/import/pipeline/upload`、`GET /api/v1/import/pipelines/{pipeline_id}`、`POST /api/v1/import/pipelines/{pipeline_id}/resume`、`GET /api/v1/import/math-preview/{import_id}`；人工审核、批量图片与失败重传集中在 Admin `/api/admin/v1/imports/*`。
+- Admin API 统一挂载在 `/api/admin/v1`；旧 `/api/v1/admin/watermark-rules` 路径已删除，不存在 410 兼容层。
 
 ---
 
@@ -138,11 +113,13 @@ app/main.py
 
 | 分类 | 数量 |
 |------|------|
-| Route 节点（索引快照） | 326 |
-| App (public) 路由 | 以运行时 OpenAPI 为准 |
-| Admin 路由 | 以运行时 OpenAPI 为准 |
-| Legacy 410 路由 | ~10 |
-| 健康检查/文档 | 5 |
+| OpenAPI operation 合计 | 496 |
+| Public `/api/v1` operation | 213 |
+| Admin `/api/admin/v1` operation | 270 |
+| 内部 OCR worker operation | 9 |
+| 根健康检查 operation | 4 |
+| 受限生产画像 operation（不含 2 条 RAG） | 494 |
+| Legacy 410 路由 | 0 |
 
 ---
 

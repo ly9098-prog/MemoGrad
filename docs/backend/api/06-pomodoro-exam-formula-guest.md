@@ -264,14 +264,23 @@
 
 ## 健康检查
 
-### GET `/health`
+### 根健康端点
+
+| 方法 | 路径 | 当前行为 |
+|------|------|----------|
+| GET | `/health` | 仅返回 `{"status":"ok"}`，用于兼容旧探针，不披露环境 |
+| GET | `/health/live` | 仅确认进程可响应，不访问数据库或 Redis |
+| GET | `/health/ready` | 检查关键依赖；`main@a064a942c` 采用 4 秒总 deadline、3 秒关键检查、Alembic/staging 进程内 TTL 缓存和 250ms space/queue probe，OCR 远端探测不参与准入；关键依赖失败返回 503，非关键 queue/staging-space 问题只标 `degraded` 并返回 200。该实现已提交并推送，但尚未部署 |
+| GET | `/health/metrics` | Prometheus 风格指标，受 `OBSERVABILITY_TOKEN` 保护，不是公开端点 |
 
 ```json
+// GET /health
 {
-  "status": "ok",
-  "env": "production"
+  "status": "ok"
 }
 ```
+
+业务 API 前缀下另有 `GET /api/v1/health`（检查 DB/Redis，失败返回 503 与 `degraded`）和 `GET /api/v1/version`。生产环境中根 `/health/ready` 隐藏内部详细检查；实现与 Redis 边界见 [REDIS_USAGE](../../architecture/REDIS_USAGE.md)。
 
 ---
 

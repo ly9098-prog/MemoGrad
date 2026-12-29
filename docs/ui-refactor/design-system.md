@@ -1,3 +1,8 @@
+---
+type: historical
+status: historical
+---
+
 # Admin 设计系统实施记录
 
 > 日期：2026-11-15。状态：历史 P1–P4 语义 Token 收敛记录保留；本轮在 `codex/admin-ui-refactor` 完成 Dashboard／Questions 内容工作区重构、P3 代表性页面交互回归与可访问性收尾。完整写操作/真实数据验收、独立 QA、生产管理员登录后的验收与生产发布仍未完成。

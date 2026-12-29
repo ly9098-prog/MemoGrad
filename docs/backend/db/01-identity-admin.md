@@ -56,7 +56,7 @@ class UserAuthIdentity(Base):
     __tablename__ = "user_auth_identities"
     id: int
     user_id: int
-    provider: str          # wechat / email / github
+    provider: str          # wechat / wechat_web / email / github / password
     namespace: str         # AppID、邮箱域或 provider 命名空间
     subject: str           # openid、规范化邮箱或 GitHub 稳定数字 ID
     verified_at: datetime?
@@ -75,6 +75,75 @@ class UserAuthIdentity(Base):
 | created_at / updated_at | DateTime | NOT NULL, server default |
 
 `(provider, namespace, subject)` 与 `(user_id, provider, namespace)` 分别唯一。相同邮箱不会自动把 GitHub、微信或另一普通用户账号合并；身份已属于其他用户时拒绝绑定。
+
+## user_wechat_union_bindings
+
+```python
+class UserWechatUnionBinding(Base):
+    __tablename__ = "user_wechat_union_bindings"
+    id: int
+    user_id: int           # FK → users.id（索引）
+    namespace: str         # 稳定 Open Platform namespace
+    unionid: str
+    created_at: datetime
+```
+
+| 字段 | 类型 | 约束 |
+|------|------|------|
+| id | Integer | PK, autoincrement |
+| user_id | Integer | FK `users.id` `ON DELETE CASCADE`, NOT NULL, INDEX |
+| namespace | String(96) | NOT NULL |
+| unionid | String(256) | NOT NULL |
+| created_at | DateTime | NOT NULL, server default |
+
+`(namespace, unionid)` 唯一（`uq_wechat_union_subject`），`(user_id, namespace)` 唯一（`uq_wechat_union_owner`）。该表只保存经服务端网站 OAuth 验证后的跨端归属，不是独立登录方式；同一 UnionID 命中不同既有用户时返回冲突，不自动合并。
+
+## user_detached_wechat_identities
+
+```python
+class UserDetachedWechatIdentity(Base):
+    __tablename__ = "user_detached_wechat_identities"
+    id: int
+    user_id: int           # FK → users.id（索引）
+    provider: str          # wechat / wechat_web
+    namespace: str
+    subject_digest: str    # 不可逆摘要，不存明文 openid/unionid
+    created_at: datetime
+```
+
+| 字段 | 类型 | 约束 |
+|------|------|------|
+| id | Integer | PK, autoincrement |
+| user_id | Integer | FK `users.id` `ON DELETE CASCADE`, NOT NULL, INDEX |
+| provider | String(32) | NOT NULL |
+| namespace | String(96) | NOT NULL |
+| subject_digest | String(64) | NOT NULL |
+| created_at | DateTime | NOT NULL, server default |
+
+`(provider, namespace, subject_digest, user_id)` 唯一（`uq_detached_wechat_subject`）。微信解绑与摘要写入同事务，防止同一微信静默重新注册；该表按用户清理解绑摘要，迁移 `v33_detached_wechat` 在有记录时拒绝破坏性降级。
+
+## user_password_credentials
+
+```python
+class UserPasswordCredential(Base):
+    __tablename__ = "user_password_credentials"
+    id: int
+    identity_id: int       # FK → user_auth_identities.id（唯一）
+    password_hash: str
+    password_changed_at: datetime
+    created_at: datetime
+    updated_at: datetime
+```
+
+| 字段 | 类型 | 约束 |
+|------|------|------|
+| id | Integer | PK, autoincrement |
+| identity_id | Integer | FK `user_auth_identities.id` `ON DELETE CASCADE`, NOT NULL, UNIQUE |
+| password_hash | String(256) | NOT NULL |
+| password_changed_at | DateTime | NOT NULL, server default |
+| created_at / updated_at | DateTime | NOT NULL, server default |
+
+每条普通用户可选账号密码凭据只挂在一个 `password` 身份上；普通用户密码不写入 `users`，Admin 密码仍保存在独立 `admin_users` 域。
 
 ## user_identity_tombstones
 
@@ -99,6 +168,116 @@ class UserAuthIdentity(Base):
 | accepted_at | DateTime | NOT NULL, server default |
 
 `(user_id, document_type, document_version)` 唯一。登录或注册前必须提交当前协议版本；GitHub 与邮箱首次创建用户成功后写入同意事实。
+
+---
+
+## user_mini_binding_requests
+
+```python
+class UserMiniBindingRequest(Base):
+    __tablename__ = "user_mini_binding_requests"
+    id: str                 # String(32), 高熵请求 ID
+    code_digest: str        # String(64), 六位码 HMAC 摘要（唯一）
+    web_user_id: int        # FK → users.id（CASCADE）
+    web_context: dict       # JSON，源 Web 会话/身份快照
+    state: str              # 持久化 pending / bound / cancelled；过期状态由读取时按 expires_at 计算
+    created_at: datetime
+    expires_at: datetime
+    user_id: int?           # FK → users.id（SET NULL），确认的小程序目标
+    mini_context: dict?     # JSON，小程序确认身份摘要
+    bound_at: datetime?
+```
+
+| 字段 | 类型 | 约束 |
+|------|------|------|
+| id | String(32) | PK |
+| code_digest | String(64) | UNIQUE, NOT NULL |
+| web_user_id | Integer | FK `users.id` `ON DELETE CASCADE`, NOT NULL |
+| web_context | JSON | NOT NULL |
+| state | String(20) | NOT NULL；服务层持久化 `pending` / `bound` / `cancelled`，读取接口在 `pending` 超时后投影为 `expired` |
+| created_at / expires_at | DateTime | NOT NULL |
+| user_id | Integer | FK `users.id` `ON DELETE SET NULL`, NULLABLE |
+| mini_context | JSON | NULLABLE |
+| bound_at | DateTime | NULLABLE |
+
+索引 `ix_user_mini_binding_owner_state(web_user_id, state)`。迁移 `v32_user_mini_binding` 使用该表记录 Web→小程序显式账号统一，并新增 PostgreSQL 写保护触发器，拒绝继续写入已 `merged` 的源用户归属数据；目标用户被删除时保留请求审计但将目标外键置空。
+
+## admin_mini_binding_requests
+
+```python
+class AdminMiniBindingRequest(Base):
+    __tablename__ = "admin_mini_binding_requests"
+    id: str                 # String(32), 高熵请求 ID
+    code_digest: str        # String(64), 六位码 HMAC 摘要（唯一）
+    admin_user_id: int      # FK → admin_users.id（CASCADE）
+    admin_context: dict     # JSON，原管理会话与角色权限快照
+    state: str              # pending / mini_confirmed / bound / cancelled / expired
+    created_at: datetime
+    expires_at: datetime
+    user_id: int?           # FK → users.id（SET NULL）
+    identity_id: int?       # FK → user_auth_identities.id（SET NULL）
+    mini_context: dict?     # JSON，小程序侧确认快照
+    confirmed_at: datetime?
+    bound_at: datetime?
+```
+
+| 字段 | 类型 | 约束 |
+|------|------|------|
+| id | String(32) | PK |
+| code_digest | String(64) | UNIQUE, NOT NULL |
+| admin_user_id | Integer | FK `admin_users.id` `ON DELETE CASCADE`, NOT NULL |
+| admin_context | JSON | NOT NULL |
+| state | String(20) | NOT NULL；`pending` / `mini_confirmed` / `bound` / `cancelled` / `expired` |
+| created_at / expires_at | DateTime | NOT NULL |
+| user_id | Integer | FK `users.id` `ON DELETE SET NULL`, NULLABLE |
+| identity_id | Integer | FK `user_auth_identities.id` `ON DELETE SET NULL`, NULLABLE |
+| mini_context | JSON | NULLABLE |
+| confirmed_at / bound_at | DateTime | NULLABLE |
+
+索引 `ix_admin_mini_binding_owner_state(admin_user_id, state)`。管理员删除级联清理请求，学习和身份记录删除仅置空外键；状态机用于 Admin Web 与小程序学习账号双端确认，不新增 Admin 登录方式。
+
+## user_security_events
+
+```python
+class UserSecurityEvent(Base):
+    __tablename__ = "user_security_events"
+    id: int
+    actor_type: str          # user / anonymous / system
+    actor_user_id: int?      # FK → users.id（SET NULL）
+    actor_label: str?
+    target_user_id: int?     # FK → users.id（SET NULL）
+    target_label: str?
+    action: str
+    severity: str            # critical / important / normal / low
+    status: str              # success / failed / blocked
+    client_source: str?      # web / miniprogram / admin / system / unknown
+    auth_provider: str?
+    reason_code: str?
+    request_id: str?
+    ip: str?
+    user_agent: str?
+    detail: dict?
+    occurred_at / created_at: datetime
+    error_message: str?
+```
+
+| 字段 | 类型 | 约束 |
+|------|------|------|
+| id | BigInteger（SQLite: Integer） | PK, autoincrement |
+| actor_type | String(16) | NOT NULL；CHECK `user` / `anonymous` / `system` |
+| actor_user_id / target_user_id | Integer | FK `users.id` `ON DELETE SET NULL`, NULLABLE |
+| actor_label / target_label | String(64) | NULLABLE |
+| action | String(128) | NOT NULL |
+| severity | String(16) | NOT NULL, default=`normal`；CHECK `critical` / `important` / `normal` / `low` |
+| status | String(16) | NOT NULL, default=`success`；CHECK `success` / `failed` / `blocked` |
+| client_source | String(16) | NULLABLE；非空时 CHECK `web` / `miniprogram` / `admin` / `system` / `unknown` |
+| auth_provider / reason_code / request_id | String(32/64/64) | NULLABLE |
+| ip / user_agent | String(45/256) | NULLABLE |
+| detail | JSON | NULLABLE |
+| occurred_at / created_at | DateTime | NOT NULL, server default |
+| error_message | Text | NULLABLE |
+
+创建时间为列级索引，并建有 `(created_at, action)`、`(target_user_id, created_at)`、`(actor_user_id, created_at)` 三个组合索引，支撑管理员安全事件筛选与分页。该表由 `v31_audit_learning_analytics` 引入。
 
 ---
 
@@ -251,7 +430,7 @@ class AuditLog(Base):
     action: str         # 操作名（索引）
     resource_type: str?
     resource_id: str?
-    severity: str       # normal / warning / critical（索引）
+    severity: str       # low / normal / important / critical（索引）
     detail: dict?       # JSON
     ip: str?
     user_agent: str?
@@ -268,7 +447,7 @@ class AuditLog(Base):
 | action | String(128) | NOT NULL, INDEX |
 | resource_type | String(64) | NULLABLE |
 | resource_id | String(64) | NULLABLE |
-| severity | String(16) | NOT NULL, default="normal", INDEX |
+| severity | String(16) | NOT NULL, default="normal", INDEX；现用级别含 `low` / `normal` / `important` / `critical` |
 | detail | JSON | NULLABLE |
 | ip | String(45) | NULLABLE |
 | user_agent | String(256) | NULLABLE |

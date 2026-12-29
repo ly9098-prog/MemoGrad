@@ -1,3 +1,8 @@
+---
+type: historical
+status: historical
+---
+
 # Admin UI 升级迁移与验证记录 · Part 4：工作台重构与视觉修订
 
 [← 返回迁移报告索引](../migration-report.md)

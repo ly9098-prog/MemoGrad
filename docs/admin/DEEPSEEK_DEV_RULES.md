@@ -1,7 +1,8 @@
 # 给 DeepSeek V4 Pro 的开发规则
 
-> 版本：v2.0（审计修订版） | 状态：永久约束 | 更新：2026-05-26
-> **本文档的所有规则适用于 Admin 系统开发的全部阶段，不可违反。**
+> 版本：v2.0（审计修订版） | 状态：**历史方案草案，非现行施工规范** | 更新：2026-05-26
+> **2026-12-29 历史边界**：本文保存早期独立 Admin（NestJS + Prisma + BullMQ）方案的设计约束，仅用于了解当时的评审依据。当前实现已收敛为现有 FastAPI + SQLAlchemy + Alembic、Redis 任务体系与共享 `admin-frontend/`；不得依据本文的 Prisma migration、BullMQ、旧权限缓存或非法接口规则开工。现行约束见 [ADMIN_ARCHITECTURE](ADMIN_ARCHITECTURE.md)、[ADMIN_API_SPEC](ADMIN_API_SPEC.md)、[RBAC_RULES](RBAC_RULES.md)、[AUDIT_LOG](AUDIT_LOG.md) 与 [PROJECT_RULES](../project/PROJECT_RULES.md)。
+> 原文以下内容保留作历史资料，其中的“永久约束”“不可违反”“全阶段”均只属于当时方案。
 
 ---
 

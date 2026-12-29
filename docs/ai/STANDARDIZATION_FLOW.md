@@ -1,20 +1,26 @@
 # Question Normalization
 
+> 2026-12-29 核对：当前导入管线为 27 阶段，Phase 1 去重仍以标准化 hash 精确匹配为准；题目 embedding 与向量检索已作为独立能力实现，不替代 Level 1 完全重复拦截。数据库内容既支持传统 `text/images`，也支持 `render_mode="segments"` + `segments`。
+
 ## 架构（单 pipeline）
 
-题目可能来自 OCR PDF、AI 解析、Word、Excel、手动导入。所有入口都走唯一管线
+题目可能来自 OCR/PDF、纯文本、Excel、AI 解析和手动编辑。所有入口都走唯一管线
 `backend/app/features/question_pipeline.py` 中的 `process_question_pipeline()`（P5-3 已将 AI 补全/丰富/草稿/导入操作拆至 4 个子模块，主文件保留 `QuestionNormalizer` + 向后兼容重导出），
 统一标准化、校验、去重，再转换成现有 DB 兼容字段。
 
 ```text
 Excel / PDF / OCR / AI / 手动编辑
   ↓
-16 阶段管线（pipeline_orchestrator.py，P5-2 已拆分 9 个 stage 到 pipeline_stages/）
-  ├─ extract → normalize → ocr_correction → analyze_structure → classify_pages
-  ├─ split → match → normalize_schema（含 batch_validation + batch_dedup）
-  ├─ repair（AI 修复，可选低置信度触发）→ ai_validation
-  ├─ similarity_match → math_detect → table_detect → review
-  └─ 各阶段支持 checkpoint + artifact resume + quality_report
+27 阶段管线（pipeline_definition.py 为阶段元数据 SSOT，pipeline_orchestrator.py 执行）
+  ├─ extract → wangdao_preprocess → normalize_text → ocr_correction
+  ├─ layout_reconstruction → layout_router → visual_region_detect
+  ├─ analyze_structure → classify_pages → structure_freeze → split
+  ├─ question_bbox → match → normalize_schema → code_language_noise_clean
+  ├─ code_structure_reconstruct → classify_questions → batch_validation
+  ├─ batch_dedup → repair（AI 修复，可选）→ ai_validation
+  ├─ similarity_match → visual_region_assign → math_detect → table_detect
+  ├─ visual_region_crop → review
+  └─ 显式 resumable artifacts + quality_report + performance_profile
   ↓
 process_question_pipeline(raw, source_type, source)
   → QuestionNormalizer（同文件类，保留向后兼容）
@@ -138,13 +144,13 @@ Level 1 去重为“标准化内容 + Hash 完全匹配”，不做语义相似�
 
 日志格式统一使用 `[DuplicateCheck]`，记录题目/导入 ID、hash、检测结果和命中 ID。
 
-暂不实现：Embedding、AI 语义相似度、SimHash、Elasticsearch、向量数据库。
+Level 1 完全重复检测仍不依赖 Embedding、AI 语义相似度、SimHash 或 Elasticsearch。题目 embedding 与 pgvector 检索已作为独立的向量能力实现（见 `question_embeddings`、`VectorRetrievalService` 与 Admin embeddings 端点），但只用于相关能力/检索，不替代 Level 1 hash 发布拦截。
 
 ## 数据库兼容
 
 DB 兼容字段：
 
-- `Question.content = {"text": stem}`
+- `Question.content`：传统路径可保存 `{"text": stem, "images": [...]}`；结构化路径保存 `{"render_mode": "segments", "segments": [...]}`，可包含文本、代码、公式/图表图片等区块；保留 `text` 供旧消费者读取
 - `Question.options = {"A": "..."}`
 - `Question.answer = "A"` 或 `"A,C"`
 - `Question.question_hash = "<md5>"`（用于完全重复检测）
@@ -156,13 +162,13 @@ DB 兼容字段：
 
 ## 与 OCR / AI 的关系
 
-- OCR 与 PDF 解析（`pdf_classifier` + `ocr_service` + `pdf_text_normalizer`）只负责文本提取、分页、初步切题。
+- OCR 与 PDF 提取（`pipeline_extract_pdf.py` + `OCRGateway`/`OcrEngine` + `normalize_text`）只负责文本提取、页面分块与初始清洗；旧 `pdf_classifier`/`ocr_service` 包装仅保留兼容用途。
 - AI Parser（OpenAI-compatible 网关，Qwen/GLM）输出题型、知识点、难度、答案建议，结果同样进入 pipeline。
 - 图片 OCR 导入也必须先经过 `question_imports` 暂存与人工审核，不会因为诊断信息更完整而变成自动入库。
 - AI 不可用时 pipeline 仍可正常工作，导入和刷题不依赖 AI。
 - 所有 AI 编辑经过 `ai_safety.py` 安全门禁：变更前后 diff + 代码符号保护 + 中文比例检查 + 选项数保护 + 可审计 `AIEditTrace`。
 
-> 2026-06-21 更新：同步 16 阶段管线、P5 拆分、质量报告和 AI Safety Gate。
+> 2026-12-29 更新：同步 27 阶段规范、显式 resumable artifacts、质量报告、AI Safety Gate 与内容 segments 兼容口径。早期 16 阶段记录仅作历史背景。
 
 ## 质量报告与失败归因（P6 新增）
 

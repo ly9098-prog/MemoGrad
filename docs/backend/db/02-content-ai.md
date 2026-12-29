@@ -158,8 +158,8 @@ class Question(Base):
     id: int                    # PK
     subject_id: int            # FK → subjects.id（NOT NULL、索引、ON DELETE RESTRICT）
     question_type: str         # choice / fill / subjective / multi_blank_choice / multi_blank_multiple_choice / true_false
-    content: dict              # JSON: {"text":"...", "images":["url"], "latex":"..."}
-    options: dict?             # JSON: {"A":"...", "B":"..."}（支持富格式 {key: {"text":..., "segments":[...]}}）
+    content: dict              # JSON: {"text":"..."}；存在公式/视觉区域时额外含 segments 与 render_mode="segments"；旧数据可含 images/latex
+    options: dict?             # JSON: {"A":"...", "B":"..."}（也支持 {key: {"text":..., "segments":[...]}} 富格式）
     answer: str                # 标准答案（Text 类型，支持长答案）
     question_hash: str?        # Level 1 完全重复检测 hash（MD5，32 位）
     analysis: str?             # 解析
@@ -188,7 +188,7 @@ class Question(Base):
 | id | Integer | PK, autoincrement |
 | subject_id | Integer | FK(subjects.id, ondelete=RESTRICT), NOT NULL, INDEX |
 | question_type | String(32) | NOT NULL, default="choice" |
-| content | JSON | NOT NULL |
+| content | JSON | NOT NULL；当前结构化形态含 `segments`（`text` / `math_image(url, alt, display)` / `newline` 等）并保留重建后的 `text`，兼容旧 `text/images/latex` 行 |
 | options | JSON | NULLABLE |
 | answer | Text | NOT NULL |
 | question_hash | String(32) | NULLABLE, INDEX；subject_id + question_hash 用于发布/审核通过阶段完全重复拦截 |
@@ -217,7 +217,7 @@ class QuestionVersion(Base):
     id: int                # PK (BigInteger, SQLite 回退 Integer)
     question_id: int       # FK → questions.id（索引）
     version: int
-    content: dict          # JSON
+    content: dict          # JSON，与当次题目 `content` 同形的不可变版本快照
     options: dict?         # JSON
     answer: str
     analysis: str?
@@ -233,7 +233,7 @@ class QuestionVersion(Base):
 | id | BigInteger(SQLite: Integer) | PK, autoincrement |
 | question_id | Integer | NOT NULL, INDEX |
 | version | Integer | NOT NULL |
-| content | JSON | NOT NULL |
+| content | JSON | NOT NULL；按版本保存纯文本或 `segments` 结构化内容快照 |
 | options | JSON | NULLABLE |
 | answer | Text | NOT NULL |
 | analysis | Text | NULLABLE |

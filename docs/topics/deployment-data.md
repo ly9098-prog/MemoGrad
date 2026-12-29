@@ -1,6 +1,6 @@
 # 部署、环境与数据安全
 
-> 主题导航，更新于 2026-12-28。生产操作必须单独授权；本文不是执行授权。
+> 主题导航，更新于 2026-12-29。生产操作必须单独授权；本文不是执行授权。
 
 ## 先读
 
@@ -12,7 +12,8 @@
 
 ## 生产形状
 
-- 当前生产入口：`deploy/k3s/` 的单 server K3s 与内置 SQLite；镜像由 GitHub Actions 按 release tag 发布，运行与回退见[迁移运行手册](../operations/k3s-single-node-migration.md)。
+- 当前生产入口：`deploy/k3s/` 的单 server K3s 与内置 SQLite；当前运行 `v5.6.2` / `b6c2e3aaf`，GitHub Release 已触发 Publish `52373586532` 发布正式镜像，运行与回退见[迁移运行手册](../operations/k3s-single-node-migration.md)。
+- 当前本地与 `origin/main` 为 `a064a942c`，包含健康探针与角色健康协议 1 改动；该提交尚未部署，服务器 `release.py` 仍是 `v5.6.2` 基线，不能把仓库预检语义当成在线事实。
 - 生产 K3s 运行 Web/Admin、Nginx、PostgreSQL 15 + pgvector、Redis 7 与 `app`/`worker`/`scheduler`；备份由宿主机 systemd timer 执行。K3s 使用内置 SQLite 作为集群 datastore，不以 SQLite 替代业务 PostgreSQL。
 - 生产必须 `APP_ENV=production`、`DEPLOYMENT_PROFILE=cloud_api`，真实凭据由运维提供。
 - 旧 Compose 容器、镜像与数据卷仅保留作回退资料；`deploy/k3s/.generated/ACTIVE` 会拦截旧发布入口。
@@ -32,7 +33,7 @@
 |---|---|
 | 架构、流程、环境变量 | [DEPLOY_PLAN](../project/DEPLOY_PLAN.md) |
 | K3s 迁移、回退与发布 | [operations/README.md](../operations/README.md) |
-| GitHub Actions 发布 | [k3s-github-actions.md](../operations/k3s-github-actions.md) |
+| GitHub Actions 发布与健康边界 | [k3s-github-actions.md](../operations/k3s-github-actions.md)（含[健康检查边界](../operations/k3s-github-actions.md#健康检查边界)） |
 | 发布批次、镜像、回滚标签 | [DEPLOY_CHANGELOG](../project/DEPLOY_CHANGELOG.md) |
 | 部署故障历史 | [DEPLOY_BUGS_HISTORY](../project/DEPLOY_BUGS_HISTORY.md) |
 | 数据库备份/恢复 | [postgres_backup](../postgres_backup.md) |

@@ -1,6 +1,6 @@
 # 认证、身份与账号安全
 
-> 主题导航，更新于 2026-12-28。安全边界以代码、当前授权和专项 auth 记录为准。
+> 主题导航，更新于 2026-12-29。安全边界以代码、当前授权和专项 auth 记录为准。
 
 ## 先读
 
@@ -16,7 +16,7 @@
 - `users.openid` 是迁移兼容字段，不再是唯一身份。
 - 用户与 Admin 是隔离身份域；不共用 JWT、Cookie 或权限。
 - 管理员使用用户名/密码，可选已验证邮箱 OTP；管理员与小程序学习账号的关联是独立能力。
-- Web 会话使用 access token + HttpOnly refresh cookie；用户小程序只保留微信一键登录（除管理员关联确认页）。
+- Web 会话使用 access token + HttpOnly refresh cookie；小程序普通用户登录仍只有微信，管理员关联确认和用户显式账号统一使用独立专用流程，不新增普通登录方式，也不签发 Admin JWT。
 
 ## 绑定与统一
 
@@ -33,7 +33,7 @@
 ## 当前实现注意
 
 - 管理端 `admin-frontend/src/lib/api/client.ts` 把 access token 存在 `sessionStorage`。这与“只存内存”的旧规则不同，属于待治理的实现事实；不要据此扩大持久化范围。
-- 功能开关默认关闭：`WECHAT_WEB_ENABLED`、`AUTH_EMAIL_ENABLED`、`USER_MINI_BINDING_ENABLED`、`ADMIN_MINI_BINDING_ENABLED`。生产是否开启必须查环境。
+- 功能开关默认关闭：`WECHAT_WEB_ENABLED`、`AUTH_EMAIL_ENABLED`、`USER_MINI_BINDING_ENABLED`/`USER_MINI_BINDING_CLIENT_READY`、`ADMIN_MINI_BINDING_ENABLED`/`ADMIN_MINI_BINDING_CLIENT_READY`。生产是否开启必须查环境。
 - 不允许因邮箱相同自动合并账号；不允许静默覆盖学习数据；不允许小程序签发 Admin JWT。
 - 普通用户可选密码不等于开放管理员自注册。
 

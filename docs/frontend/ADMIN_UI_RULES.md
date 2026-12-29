@@ -1,6 +1,6 @@
 # Admin UI Rules
 
-> 版本：v1.37（当前实现一致性修订） | 更新：2026-12-12
+> 版本：v1.38（当前实现一致性修订） | 更新：2026-12-29
 > 本文件包含现行规则与注明日期的历史记录；新增 §17 为后续 UI 变更的交付要求，不代表全站已完成该基线验收。实现及验收状态见 `docs/ui-refactor/migration-report.md`。
 > 布局补充：已移除外壳的 1680px、共享 `ManagementPage` 的 1580px 和仪表盘根容器的 1680px 默认限宽。页面根容器铺满可用空间，不用居中或改成左对齐掩盖遗留限宽；正文、表单字段等内部局部限宽不受影响。
 > 变更原因：移除全局顶栏，桌面侧栏默认收为图标栏并在悬停或键盘聚焦时展开，父级分组悬停展开子项、离开模块自动收起；用户信息移入侧栏底部，主内容改为圆角内嵌面板。保留权限过滤和单一登出入口；侧栏最新配色见 §4.1。登录页沿用独立石墨蓝灰玻璃视觉。
@@ -92,7 +92,7 @@ Skill 只用于补足分析、设计与质量审查，不得绕过现有架构�
 
 ## 2. 技术与数据流约束
 
-- Admin UI 使用 Next.js 16.4.6、React 19.3.1、TypeScript、Tailwind CSS 4；数据请求使用统一 API client + React Query；列表能力可使用 TanStack Table；图表可使用 Recharts；全局会话状态使用 Zustand。精确版本以当前 `package.json` 与锁文件为准；外部规则不构成升级依赖的授权。
+- Admin UI 使用 Next.js 16.4.6、React 19.3.1、TypeScript、Tailwind CSS 4；数据请求使用统一 API client + React Query；图表可使用 Recharts；全局会话状态使用 Zustand。当前依赖未安装 `@tanstack/react-table`，列表使用共享表格或页面原生 `<table>`；不得在文档或实现中假定 TanStack Table 可用。精确版本以当前 `package.json` 与锁文件为准；外部规则不构成升级依赖的授权。
 - API base URL 默认指向 `/api/admin/v1` 对应服务，可通过 `NEXT_PUBLIC_ADMIN_API_BASE_URL` 覆盖。
 - **当前实现（2026-12-12 核验）**：`admin-frontend/src/lib/api/client.ts` 将 access token 写入 `sessionStorage`（键 `admin_access_token`），用于页面刷新时复用仍有效的 token，避免每次刷新触发 refresh rotation。refresh token 仍依赖 HttpOnly cookie。该实现与旧“只存内存”规则不一致，属于待治理的安全项；不得进一步扩展到 `localStorage`、URL、日志或跨标签共享。后续若改为内存态，应同步 bootstrap/refresh 行为与测试。
 - 所有 API 请求统一走 API client 封装，自动携带 `Authorization: Bearer <access>` 与 `credentials: include`。
@@ -104,13 +104,16 @@ Skill 只用于补足分析、设计与质量审查，不得绕过现有架构�
 
 ## 3. 登录页 `/login`
 
-- 登录页只包含后台账号用户名、密码与提交入口，不接入微信登录。
-- 登录失败统一提示“用户名或密码错误”或等价泛化错误；不得展示具体锁定维度，避免账号枚举。
-- 登录成功后写入认证状态：`accessToken`（当前实现另存 `sessionStorage`，见 §2）、`user`、`role`、`permissions`，再跳转 `next` 或 `/dashboard`。
+- 当前提供“密码登录 / 邮箱验证码”双模式：管理员可使用用户名与密码，或使用已绑定并验证的邮箱接收验证码登录。管理员仍不接入微信登录，也不提供管理员自注册。
+- 密码模式失败统一提示“用户名或密码错误”或等价泛化错误，不展示具体锁定维度；验证码模式按验证码无效/过期、限流、验证码发送失败等分别给出可执行反馈，避免泄露多余账号信息。密码显隐、输入焦点和错误关联继续按可访问表单实现。
+- 密码模式提供“忘记密码”入口，指向 `/forgot-password`：完成滑块验证后按已验证邮箱发送验证码，再进入新密码设置。修改密码页面为 `/change-password`，调用后端 `/auth/change-password`；登录响应要求改密时或已登录用户满足条件时都必须触发旧 token 失效语义。
+- 登录成功后写入认证状态：`accessToken`（当前实现另存 `sessionStorage`，见 §2）、`user`、`role`、`permissions`。响应 `must_change_password` 为真时跳转 `/change-password?next=<destination>`，否则跳转安全的 `next` 或 `/dashboard`。
 - 登录按钮必须有 loading/disabled 态，避免重复提交。
 - 登录页不得展示后台菜单；已登录访问登录页可跳转 Dashboard。
 
-### 3.1 登录页视觉实现（2026-11-15）
+### 3.1 登录页视觉实现（2026-11-15，历史记录）
+
+> 以下保留 2026-11-15 当轮登录页视觉重构与验收记录，其中“只保留用户名/密码登录、不引入邮箱登录或找回密码”仅描述当时状态；当前双模式、邮箱 OTP、滑块与忘记密码能力见上文及 `admin-frontend/src/app/(auth)/login/page.tsx`。
 
 - 按用户提供的玻璃登录卡片代码参考重构，采用石墨蓝灰环境光背景、单列居中玻璃卡片、细边框流光、白色提交按钮；顶部保留 MemoGrad 标识，底部保留版权与备案链接。原双栏宣传区不再渲染。
 - 布局与交互位于 `src/app/(auth)/login/page.tsx`，登录专用 CSS 和 `--login-*` 变量收敛到同目录 `login.module.css`；已清理 `globals.css` 中无消费者的旧登录专用样式，保留其余共享规则。
@@ -129,7 +132,7 @@ Skill 只用于补足分析、设计与质量审查，不得绕过现有架构�
 - Admin Shell 负责会话 bootstrap；未完成 bootstrap 时展示轻量加载态，未认证时不渲染业务页面。
 - 侧边栏必须基于当前 `permissions` 动态显示菜单；隐藏仅用于体验，不能替代后端 RBAC。
 - 菜单最少覆盖：工作台、普通用户、管理员、题库、审核工作台、角色权限、审计日志、AI 设置。工作台继续使用 `/dashboard` 路由与 `dashboard:read` 权限。
-- 不渲染全局顶栏；当前 admin 用户、头像和角色统一放在侧栏底部，角色通过会话区可访问名称／提示提供；登出只保留一个入口，键盘与移动导航同样可达。如实现改密入口，必须走 `/auth/change-password` 并触发旧 token 失效语义。
+- 不渲染全局顶栏；当前 admin 用户、头像和角色统一放在侧栏底部，角色通过会话区可访问名称／提示提供；登出只保留一个入口，键盘与移动导航同样可达。改密页面路由为 `/change-password`，对应请求走 `/auth/change-password`，并触发旧 token 失效语义。
 - 桌面保持清晰的信息密度；窄屏必须支持登录、导航及当前页面的核心操作，适配规则见 §4.1、§4.3 与 §17.3。
 - `ManagementPage` 使用 `isolate` 建立页面 stacking context；需要覆盖页面壳的全屏抽屉、模态框和全局 Toast 必须 Portal 到 `document.body`，并保留服务端静态渲染回退。禁止用页面内更高的 `z-index` 试图穿透独立 stacking context。
 - 导入审核等列表在窄屏必须允许行内徽标与操作换行，题干不得被压缩为 0 宽或把操作列推出视口；表格视图必须在自身容器内横向滚动，不能通过父级裁切隐藏操作。

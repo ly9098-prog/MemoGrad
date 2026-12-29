@@ -1,3 +1,8 @@
+---
+type: historical
+status: historical
+---
+
 # Admin UI 升级迁移与验证记录 · Part 2：登录、内容工作区与焦点收尾
 
 [← 返回迁移报告索引](../migration-report.md)

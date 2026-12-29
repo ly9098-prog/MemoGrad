@@ -1,6 +1,6 @@
 # 设计系统 (Design System)
 
-> 2240AI 设计令牌。2026-11-04 按 `miniprogram/styles/tokens.wxss` 与 `miniprogram/styles/components.wxss` 当前实现修订；现行 Token 以工具类形式提供。
+> 2240AI 小程序设计系统。2026-12-29 按 `miniprogram/app.wxss`、`styles/tokens.wxss` 与 `styles/components.wxss` 复核；旧全局颜色/间距/圆角/文字/阴影工具类已在 `20060b481` 移除，现行基础样式由页面默认与页面/组件局部 WXSS 共同承担。
 > 本文仅维护原生微信小程序 Token；Web Admin 的 CSS 变量、主题及页面例外见 [Admin 设计系统](../ui-refactor/design-system.md)，通用 Web UI 交付规则见 [ADMIN_UI_RULES](ADMIN_UI_RULES.md)。
 
 ---
@@ -11,104 +11,26 @@
 
 ## 页面切换动效
 
-页面切换动效统一遵循 [[docs/frontend/UI_RULES.md|UI_RULES]]「交互规则」与 [[docs/frontend/ROUTE_TRANSITIONS.md|ROUTE_TRANSITIONS]]：原生路由负责前进/返回，缺少衔接的正文使用 `styles/route-transition.wxss` 的分类类（普通页/详情/学习任务/仅透明度，150–250ms），统一使用 `animation-fill-mode: backwards` 避免延迟模块首帧闪现。不设置初始隐藏，不移动固定操作栏，不增加 JS 动画计时器；减少动态效果时关闭该动效。加载型页面在正文就绪后接入，已有入场效果的页面保持单一动效。
+页面切换动效统一遵循 [[docs/frontend/UI_RULES.md|UI_RULES]]「交互规则」与 [[docs/frontend/ROUTE_TRANSITIONS.md|ROUTE_TRANSITIONS]]：原生路由负责前进/返回，缺少衔接的正文使用 `styles/route-transition.wxss` 的分类类（普通页 300ms、学习任务 240ms、仅透明度 220ms、骨架 200ms），统一使用 `cubic-bezier(.22,.82,.22,1)` 与 `animation-fill-mode: backwards` 避免延迟模块首帧闪现。不设置初始隐藏，不移动固定操作栏，不增加 JS 动画计时器；减少动态效果时关闭该动效。加载型页面在正文就绪后接入，已有入场效果的页面保持单一动效。
 
-## Color Tokens
+## 现行基础样式（2026-12-29）
 
-现行颜色 Token 定义在 `miniprogram/styles/tokens.wxss`，以 `.color-*`、`.bg-*` 工具类提供。
+- `miniprogram/app.wxss:1-16` 全局引入字体、`tokens.wxss`、`components.wxss`、`route-transition.wxss` 与 `physical-motion.wxss`，并提供页面默认背景 `#F8FAFF → #EEF5FF`、正文 `#18233A`、字号 `28rpx`、行高 `1.5` 及盒模型。
+- `miniprogram/styles/tokens.wxss:1-36` 只保留 `.safe-bottom`、受控遗留的 `.line-icon` 与 `.motion-press`；不再提供 `.color-*`、`.bg-*`、`.p-*`、`.m*-*`、`.gap-*`、`.radius-*`、`.text-*`、`.shadow-*` 等全局工具类。
+- `miniprogram/styles/components.wxss:1-42` 只保留 `.stat-label`、`.subject-icon`、`.empty-state`、`.empty-title`、`.empty-desc`、`.section-title`；不再提供全局 `.card`、`.btn-*`、`.tag-*` 或 `.list-item`。
+- `miniprogram/app.json:6-13` 的微信窗口/导航默认背景为 `#F4F4EE`、黑色文字；具体页面通过自身 WXSS、页面 JSON 和 `premium-nav` 定义局部配色。
+- 页面可在局部 WXSS 定义自己的颜色、间距、字号、圆角和阴影；需要共享的样式必须存在真实复用，并同步 `tokens.wxss` 或 `components.wxss`。不要从已删除的 2026-11-04 Token 表新增类名。
 
-| 类 | 值 | 用途 |
-|---|---|---|
-| `.color-primary` / `.bg-primary` | `#4F7FFF` | 主色：按钮、链接、激活态 |
-| `.bg-primary-gradient` | `135deg, #4F7FFF → #6EC1FF` | 主色渐变 |
-| `.bg-primary-light` | `#EEF4FF` | 主色浅背景 |
-| `.color-success` / `.bg-success` | `#22C55E` | 成功、已掌握、通过 |
-| `.bg-success-light` | `#ECFDF3` | 成功浅背景 |
-| `.color-warning` / `.bg-warning` | `#F59E0B` | 注意、待复习 |
-| `.bg-warning-light` | `#FFF7E8` | 警告浅背景 |
-| `.color-danger` / `.bg-danger` | `#EF4444` | 错误、有风险 |
-| `.bg-danger-light` | `#FEF2F2` | 危险浅背景 |
-| `.bg-wechat` | `#07C160` | 微信品牌绿 |
-| `.color-text-primary` | `#18233A` | 主文字 |
-| `.color-text-secondary` | `#617089` | 次要文字 |
-| `.color-text-hint` | `#8EA0BA` | 辅助文字 |
-| `.color-text-placeholder` | `#B7C4D8` | 占位文字 |
-| `.color-border` | `#E2EAF7` | 分割线、边框 |
-| `.bg-page` | `#F8FAFF → #EEF5FF` 渐变 | 页面背景 |
-| `.bg-card` / `.bg-input` / `.bg-surface` / `.bg-glass` | `#FFFFFF` / `#F3F7FF` / `#F6F9FF` / `rgba(255,255,255,.72)` | 卡片、输入、表面与毛玻璃背景 |
+## 主题现状（mist-review 与历史 premium-review）
 
----
+2026-12-29 核对当前 `quiz-runner` 调用点：
 
-## Spacing (8pt base)
+- `subpackages/study/wrong-detail/wrong-detail.wxml:137-139` 使用 `theme="mist-review" mode="wrong-detail"`，配套样式在 `components/quiz-runner/mist-review.wxss`。
+- `subpackages/study/review-today/review-today.wxml:119-121` 使用 `theme="default" mode="review"`，属于下方 `practice-mint` 方案；复习设置页的状态标签继续使用局部 `mint`/`mist` 导航变体。
+- `subpackages/study/practice/practice.wxml:200-202` 与 `subpackages/exam/exam-runner/index.wxml:17-19` 使用默认主题，不传 `premium-review`。
+- `subpackages/study/practice-result/` 使用独立的浅薄荷纵向报告，不使用深色 `premium-review` 主题。
 
-间距以 `.p-*`、方向性 `.m*-*` 和 `.gap-*` 工具类提供。
-
-| 后缀 | 值 | 场景 |
-|---|---|---|
-| `xs` | `8rpx` | 极小间距 |
-| `sm` | `12rpx` | 小间距 |
-| `md` | `16rpx` | 内边距 |
-| `lg` | `20rpx` | 区块间距 |
-| `xl` | `24rpx` | 卡内边距 |
-| `2xl` | `30rpx` | 卡边距 |
-| `3xl` | `40rpx` | 大区块间距 |
-| `4xl` | `60rpx` | 页面顶部留白 |
-
----
-
-## Border Radius
-
-| 类 | 值 | 场景 |
-|---|---|---|
-| `.radius-sm` | `12rpx` | 小标签 |
-| `.radius-md` | `16rpx` | 输入框、中型卡片 |
-| `.radius-lg` | `24rpx` | 卡片 |
-| `.radius-xl` | `32rpx` | 弹窗 |
-| `.radius-2xl` | `40rpx` | 超大圆角面板 |
-| `.radius-full` | `999rpx` | 胶囊、圆形 |
-
----
-
-## Typography
-
-| 类 | Size | Weight | 场景 |
-|---|---|---|---|
-| `.text-h1` | `36rpx` | 800 | 页面标题 |
-| `.text-h2` | `32rpx` | 700 | 区块标题 |
-| `.text-body` | `28rpx` | 400 | 正文 |
-| `.text-caption` | `24rpx` | 400 | 辅助信息 |
-| `.text-small` | `22rpx` | 400 | 极简标注 |
-| `.text-stat` | `48rpx` | 800 | 统计数字 |
-| `.text-stat-sm` | `40rpx` | 800 | 小号统计数字 |
-
----
-
-## Shadow
-
-| 类 | 值 | 场景 |
-|---|---|---|
-| `.shadow-card` | `0 8rpx 24rpx rgba(42,84,160,.08)` | 卡片阴影 |
-| `.shadow-card-hover` | `0 14rpx 36rpx rgba(42,84,160,.12)` | 卡片按压/悬停增强态 |
-
----
-
-## 主题变体（premium-review）
-
-学习流程页（review-today、wrong-detail、practice-result、`quiz-runner theme="premium-review"`）使用深墨绿 + 荧光绿主题，独立于上方基础 token：
-
-| 语义 | 色值 | 用途 |
-|------|------|------|
-| 深墨绿 | `#183528` / `#10251A` / `#09170F` | 顶部深色区、导航、主操作按钮 |
-| 荧光绿 | `#B7E82A` / `#D1F55B` | 强调色、进度点、箭头、正确标记 |
-| 暖米背景 | `#F4F4EE` / `#F7F7F2` / `#F4F2EC` | 页面背景 |
-
-该主题没有集中 Token 文件；色值分布在 quiz-runner、页面 WXSS 与页面 JSON 中。修改前先读取对应调用方样式，不要把它误当作 `.bg-*` 基础 Token。
-
-关键布局事实：
-
-- review-today 概览：记忆轨迹弧线装饰（`trail-arc`）+ 独立操作 dock（主按钮不放入带 transform 动画的容器，避免 iOS/微信 WebView 对 `position: fixed` 按动画容器定位）+ `page-meta` 锁定 overview 阶段 100vh
-- practice-result：采用下述独立的浅薄荷纵向报告，不使用此历史深色主题。
-- wrong-detail：深色导航 + 荧光绿当前题进度点、底部主操作胶囊
+`quiz-runner.wxss` 中仍保留 `.runner-theme-premium-review` 历史样式块，但当前 WXML 调用点没有 `theme="premium-review"`。如需修改当前流程，应读取对应调用方和局部样式；不要继续把 `premium-review` 写作 review-today、wrong-detail 或 practice-result 的现行主题。`wrong-detail` 的导航与底部操作布局以其页面 WXSS 和 `mist-review` 样式为准；review-today 概览仍保留 `trail-arc`、独立操作 dock 与 `page-meta` 100vh 约束。
 
 
 ## 刷题主题变体（practice-mint）

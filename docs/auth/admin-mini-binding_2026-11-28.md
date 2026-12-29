@@ -2,6 +2,8 @@
 
 日期：2026-11-28，Asia/Shanghai。最新重构提交 `5ccae6fd` 已于22:04完成生产核验，资料弹层和六格关联页已同步Windows；新发起请求在小程序一次明确确认后直接绑定，无需返回Web。生产两个绑定开关保持true，使用新版开发/体验版验收。生产同时保留独立学习分析发布 `7a79807e` 及v31迁移，全局版本标记不覆盖。本轮真实微信闭环仍待用户操作验收。此前双端确认、中断及恢复发布内容均为历史记录，最新状态见末节。
 
+> 2026-11-29 后续状态更正：本文记录 2026-11-28 发布时的边界，当时只提供 Admin Web 密码解绑。当前实现另支持小程序账号所有者通过 `POST /api/v1/auth/admin-binding/unlink` 提交当前用户会话、新鲜 `wx.login` 与关联摘要，以 `kind=admin` 解除管理映射或以 `kind=user` 解除普通 Web 身份关联。删除管理映射会保留学习会话，只让 `require_app_permission` 动态检查的 App 侧权限立即失效；只有 `kind=user` 解除普通 Web 身份关联才撤销既有用户会话。有效映射可授予对应启用 Admin 账号的当前 RBAC App 侧能力（如 imports 路由），但不签发 Admin JWT、不能访问 `/api/admin/v1`。两条解绑路径的当前完整边界见 [多身份认证与四域入口](multi-identity-auth.md) 和[关联操作发布记录](../operations/releases/profile-binding-layout-avatar-2026-11-29.md)。下文旧表述按日期保留。
+
 ## 流程与边界
 
 Web 个人中心完成滑块验证后，生成 5 分钟请求与 6 位易辨字母数字码；自助解绑仍要求密码。滑块票据绑定当前管理员 access 会话、专用用途及 IP，只能消费一次。新请求在原管理会话快照内保存 completion_mode=mini，发码即授权此码对应的小程序确认完成关联；仍复核管理 access/refresh 撤销、截止时间和权限快照，不签发管理登录凭据。

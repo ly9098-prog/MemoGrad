@@ -10,8 +10,8 @@
 
 | 旧接口 | HTTP | 替代接口 | 当前行为 |
 |--------|------|----------|----------|
-| /api/v1/import/upload | POST | /api/v1/import/pipeline/upload 或 /api/admin/v1/imports/upload | 410 Gone |
-| /api/v1/import/image/upload | POST | /api/v1/import/pipeline/upload 或 /api/admin/v1/imports/batch-image/upload | 410 Gone |
+| /api/v1/import/upload | POST | /api/v1/import/pipeline/upload 或 /api/admin/v1/imports/upload | 已移除（404） |
+| /api/v1/import/image/upload | POST | /api/v1/import/pipeline/upload 或 /api/admin/v1/imports/batch-image/upload | 已移除（404） |
 
 ### App 侧审核（全部迁移至 Admin）
 
@@ -54,11 +54,11 @@
 | GET | /api/v1/import/template | 下载模板 |
 | GET | /api/v1/import/batches | 批次列表 |
 | GET | /api/v1/import/batches/{batch_id} | 批次详情 |
-| POST | /api/v1/import/submit-review | 提交审核队列 |
-| GET | /api/v1/import/review-queue | 获取审核队列 |
 | GET | /api/v1/import/math-preview/{import_id} | 公式预览 |
 | POST | /api/v1/ai-import/generate | AI 生成草稿题目 |
 | GET | /api/v1/ai-import/logs | AI 调用日志 |
+
+App 侧旧 `submit-review` 与 `review-queue` 入口已移除，调用返回 404；人工审核统一使用 `/api/admin/v1/imports/review-queue` 与对应审核/发布接口。
 
 ### Admin 侧导入/审核
 
