@@ -50,6 +50,12 @@
   <a href="assets/miniprogram-overview.webp"><img src="assets/miniprogram-overview.webp" alt="MemoGrad 微信小程序总览：25 张手机预览，展示学习首页、计划、学习报告、专项练习、错题复习、408 真题、知识图谱、速记卡浏览与背诵、番茄钟和消息" width="100%" /></a>
 </p>
 
+<p align="center">
+  <img src="assets/qr_code.jpg" alt="MemoGrad 微信小程序码" width="144" />
+</p>
+
+<p align="center">微信扫码体验小程序，或打开 <a href="https://xzshub.top">Web 学习端</a>。交流与反馈请加入 QQ 群：<strong>1134716283</strong>。</p>
+
 ### Web 学习端
 
 在大屏上回看学习趋势、练习地形、学科表现和薄弱知识点，让下一次练习更有方向。
@@ -57,12 +63,6 @@
 <p align="center">
   <a href="assets/user-web-dashboard.webp"><img src="assets/user-web-dashboard.webp" alt="MemoGrad 用户学习工作台：消息通知、每日学习目标、学习趋势、三维练习地形、学科表现和薄弱知识点" width="100%" /></a>
 </p>
-
-<p align="center">
-  <img src="assets/qr_code.jpg" alt="MemoGrad 微信小程序码" width="144" />
-</p>
-
-<p align="center">微信扫码体验小程序，或打开 <a href="https://xzshub.top">Web 学习端</a>。交流与反馈请加入 QQ 群：<strong>1134716283</strong>。</p>
 
 <a id="contents"></a>
 ## 导航
