@@ -6,6 +6,15 @@
 
 ---
 
+## 2026-12-30 — 测试通知物理清理（通知 ID 2–6）
+
+- **授权与时间**：按用户“帮我清理这些发送给 id=1 的用户的测试邮件，物理删除”执行。操作时间为 2026-12-30 00:39–00:40（Asia/Shanghai；UTC 2026-12-29 16:39–16:40）。
+- **目标记录**：通知 ID 2–6，标题依次为“测试邮件”“测试邮件2”“测试邮件3”“测试邮件333”“测试邮件555”；五条记录均为 `audience=selected`、`status=revoked`、`recipient_count=1`，唯一收件人为 `user_id=1`。
+- **执行**：在受信任主机以单个 PostgreSQL 事务并带保护条件执行 `DELETE FROM notifications WHERE id IN (2,3,4,5,6)`。外键 `ON DELETE CASCADE` 同步清理 `notification_recipients` 5 行、`notification_read_receipts` 4 行和 `notification_email_deliveries` 4 行；同时删除通知 ID 4 引用的孤儿图片 `/app/static/notification-images/ba6bac8173734fa499df898423c6b80f.jpg`（46,095 字节）。
+- **删除前备份**：服务器目录 `/var/backups/memograd-k3s/manual-notification-cleanup-20261229T163947Z/` 为 `root:root`、目录权限 0700、文件权限 0600，包含 `notification_tables.dump`（四张通知表的 PostgreSQL custom 格式备份，18,443 字节；`pg_restore --list` 已确认包含 4 项 `TABLE DATA`）、`rows_before.txt`、原图片副本和 `SHA256SUMS`。需要时可据此恢复四张表和图片；本次未做恢复演练。
+- **保留范围**：通知 ID 1（QQ 交流群广播，`audience=all`、`status=sent`、`recipient_count=29`）及其 3 条已读回执未删除；`audit_logs` 中 11 条通知相关审计记录全部保留。此次无 Schema 迁移、容器镜像变更或应用重启。
+- **删除后验收**：`notifications` 仅剩 ID 1；`notification_recipients` 0 行、`notification_email_deliveries` 0 行、`notification_read_receipts` 3 行且均属 ID 1；数据库无图片引用。应用日志无新增错误，公网 `/health/live`、`/api/v1/health`、Admin 登录页 `/login` 和欢迎页 `/welcome` 均返回 200。
+
 ## 2026-12-30 — v5.6.4 Release 与镜像发布（3f34d6ee4 / Publish 52563691265）
 
 - **正式 Release**：创建并发布 GitHub Release `v5.6.4`，指向 annotated tag `v5.6.4` 对应的 revision `3f34d6ee477647eb9c0bf8ec9dcf147cea9a55f2`；Release 为公开、非预发布且设为 Latest。Release 自动触发的 Publish Container Images `52563691265` 全部 job 成功，已发布 `5.6.4`、`5.6`、`5`、`v5.6.4`、`sha-3f34d6ee` 与 `latest` 镜像标签。固定镜像为 backend `ghcr.io/ly9098-prog/postgraduate-exam-ai-backend@sha256:a62989cbbc4367f1c927c1a4e6aa3290fe0d5a6fa37f7438a1b6aeddee911a48`、frontend `ghcr.io/ly9098-prog/postgraduate-exam-ai-admin@sha256:c038f13b310a772aa15059ec48d64b3d879586b90cee8ee6e292ca3453cb1621`。
