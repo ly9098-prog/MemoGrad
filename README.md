@@ -40,8 +40,6 @@
   </a>
 </p>
 
-<p align="center"><sub>真实页面录制 · 四幕连续演示 · 点击进入互动体验</sub></p>
-
 不止有导览，奶蛙还藏了两个小动作：[点开看看大笑与翻滚彩蛋](#frog-easter-eggs)。
 
 ### 微信小程序
@@ -52,10 +50,6 @@
   <a href="assets/miniprogram-overview.webp"><img src="assets/miniprogram-overview.webp" alt="MemoGrad 微信小程序总览：25 张手机预览，展示学习首页、计划、学习报告、专项练习、错题复习、408 真题、知识图谱、速记卡浏览与背诵、番茄钟和消息" width="100%" /></a>
 </p>
 
-<p align="center"><sub>25 张预览 · 覆盖 24 / 28 个注册页面（85.7%） · 速记卡浏览与背诵分别展示 · 点击查看 3600 像素宽无损原图</sub></p>
-
-预览按五个学习流程分组，每张均使用统一手机外壳；学习报告折线图使用七天模拟练习数据。[覆盖清单与生成方法](scripts/readme-miniapp/README.md) · [截图及源码校验清单](assets/miniprogram-overview/manifest.json)。
-
 ### Web 学习端
 
 在大屏上回看学习趋势、练习地形、学科表现和薄弱知识点，让下一次练习更有方向。
@@ -63,10 +57,6 @@
 <p align="center">
   <a href="assets/user-web-dashboard.webp"><img src="assets/user-web-dashboard.webp" alt="MemoGrad 用户学习工作台：消息通知、每日学习目标、学习趋势、三维练习地形、学科表现和薄弱知识点" width="100%" /></a>
 </p>
-
-<p align="center"><sub>用户学习工作台 · 消息通知 · 学习趋势 · 练习地形；点击查看 2880 像素宽原图</sub></p>
-
-> 小程序预览更新于 2026-12-29：使用当前源码的原生 WXML 编译产物、WXSS 与合成数据，通过浏览器适配渲染，以 2 倍分辨率采集页面后合成为 3600 像素宽总览；不是真机截图，示例数字不代表线上用户或运营数据。Web 学习端与官网预览更新于 2026-12-28：Web 从本地页面以 2 倍分辨率采集；官网动画为 `/welcome` 四幕实录，提供动态 WebP、GIF 回退及减少动态效果偏好的静态海报。静态预览采用无损 WebP。
 
 <p align="center">
   <img src="assets/qr_code.jpg" alt="MemoGrad 微信小程序码" width="144" />
@@ -352,8 +342,6 @@ node tests/render_regression/run.js
 - **跑步翻滚**：在第三幕「错题复盘」中，快速连点两下奶蛙，看它翻个跟头再出发。
 
 [去官网亲手试试 →](https://xzshub.top/welcome)
-
-<p align="center"><sub>真实页面交互 · 无声演示 · 高清动态 WebP / GIF 回退 · 减少动态效果时显示静态海报</sub></p>
 
 </details>
 
