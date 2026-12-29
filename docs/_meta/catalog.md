@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**365**
-- 生成时间：2026-12-29T21:41:43+08:00
+- 生成时间：2026-12-30T00:18:47+08:00
 
 ## 根目录入口（29）
 
@@ -27,7 +27,7 @@
 | [错题导出为试卷 PDF](../EXPORT_PDF.md) | reference | 2026-12-29 | 更新：2026-12-29。本文描述当前导出功能；生产已迁移到单节点 K3s，普通发布不自动迁移 Schema，历史 Compose 命令仅在明确回退时使用。完整发布与迁移边界见GitHub Actions 发布单节点 K3s和单节点 K3s 迁移运行手册 |
 | [术语表](../GLOSSARY.md) | reference | 2026-12-29 | 统一项目文档中的高频术语。定义是导航用的短解释；完整契约见链接正文 |
 | [文档总索引](../INDEX.md) | reference | 2026-12-29 | 面向人和 Agent 的策展入口。完整清单在 生成目录；查询命令见 README。 当前实现以代码、运行时配置和 CURRENTSTATE 为准。历史、计划、审计不得覆盖当前事实。 维护规范：MAINTENANCE。本页只保留高层路由，不逐篇罗列全部文件 |
-| [知识库维护规范](../MAINTENANCE.md) | reference | 2026-12-29 | 适用对象：项目维护者、文档维护 Agent、代码审查者。 生效日期：2026-12-12。本文定义“怎么写、放哪里、何时更新、如何验证”，不复制业务正文 |
+| [知识库维护规范](../MAINTENANCE.md) | reference | 2026-12-30 | 适用对象：项目维护者、文档维护 Agent、代码审查者。 生效日期：2026-12-12。本文定义“怎么写、放哪里、何时更新、如何验证”，不复制业务正文 |
 | [Memory System](../MEMORY_SYSTEM.md) | stub | 2026-12-29 | 一级目录兼容入口。权威正文见 记忆系统架构（2026-10-29 已复核模型、缓存判定与模块归属）。请在该正文维护实现说明 |
 | [OCR & 题目导入流程](../OCR_FLOW.md) | stub | 2026-12-29 | 一级目录兼容入口。权威内容请维护 /docs/architecture/OCRFLOW.md |
 | [OCR 导入使用说明](../OCR_USAGE.md) | stub | 2026-06-21 | 一级目录兼容入口。权威内容请维护 /docs/architecture/OCRUSAGE.md |
@@ -233,9 +233,9 @@
 | [多身份认证与四域入口](../auth/multi-identity-auth.md) | reference | 2026-12-29 | 更新时间：2026-12-29（当前源码核对） 当前范围： - 普通用户与 Admin 仍是彼此隔离的身份域；Admin 不通过小程序关联、网站 OAuth 或 UnionID 获得登录能力或权限。 - 网站微信 OAuth + UnionID 已实现，WECHATWEBENABLED 默认关闭；开启后用于网站微信登录、已登录 Web 用户绑定及微信 step-up。网站 AppID 对应 wechatweb 身份，不得与小程序的 wechat 身份混用 |
 | [用户 Web 与小程序显式账号统一](../auth/user-mini-binding_2026-11-29.md) | reference | 2026-12-29 | 日期：2026-11-29，Asia/Shanghai。方案经用户“开始实施”授权 |
 | [Web 微信授权与 UnionID 关联](../auth/wechat-web-unionid_2026-11-28.md) | reference | 2026-12-29 | 2026-12-29 状态校正：网站 OAuth/UnionID 机制继续用于普通用户网站微信登录与身份绑定，但当前生产 WECHATWEBENABLED=false，真实网站应用与跨端账号验收仍未完成。管理员关联学习账号已改用独立的 Web 与小程序双端确认，不依赖网站应用配置；2026-11-29 生产记录已确认普通用户统一与管理员关联两组开关为 true、Schema 为 v33detachedwechat，见账号边界发布证据。本文 2026-11-28 当时“新流程未… |
-| [visual-review](../auth/evidence/binding-1c-2026-11-28/visual-review.md) | evidence | 2026-12-29 |  |
-| [visual-review](../auth/evidence/binding-dialog-session-2026-11-28/visual-review.md) | evidence | 2026-12-29 |  |
-| [visual-review](../auth/evidence/profile-native-current-fix-2026-11-28/visual-review.md) | evidence | 2026-12-29 |  |
+| [visual-review](../auth/evidence/binding-1c-2026-11-28/visual-review.md) | evidence | 2026-11-29 |  |
+| [visual-review](../auth/evidence/binding-dialog-session-2026-11-28/visual-review.md) | evidence | 2026-11-29 |  |
+| [visual-review](../auth/evidence/profile-native-current-fix-2026-11-28/visual-review.md) | evidence | 2026-11-29 |  |
 
 ## 后端契约（`backend/`，25）
 
@@ -287,7 +287,7 @@
 
 | 文档 | 类型 | 更新 | 摘要 |
 |---|---|---|---|
-| [小程序代码审查与死代码清理 · 2026-12-28](../development/MINIPROGRAM_REVIEW_CLEANUP_2026-12-28.md) | reference | 2026-12-29 | 基于 codex/miniprogram-practice-performance 当前工作树审查，保留进入本轮前所有未提交业务改动。修改前扫描 miniprogram/ 全部 1,481 个文件，删除一份无引用资源后为 1,480 个；不包含安装依赖的 nodemodules/ 和隐藏文件 |
+| [小程序代码审查与死代码清理 · 2026-12-28](../development/MINIPROGRAM_REVIEW_CLEANUP_2026-12-28.md) | reference | 2026-12-30 | 基于 codex/miniprogram-practice-performance 当前工作树审查，保留进入本轮前所有未提交业务改动。修改前扫描 miniprogram/ 全部 1,481 个文件，删除一份无引用资源后为 1,480 个；不包含安装依赖的 nodemodules/ 和隐藏文件 |
 
 ## 工程协作与过程记录（`engineering/`，12）
 

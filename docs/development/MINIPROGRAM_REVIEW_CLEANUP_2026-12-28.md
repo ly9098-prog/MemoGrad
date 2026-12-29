@@ -4,7 +4,7 @@
 
 基于 `codex/miniprogram-practice-performance` 当前工作树审查，保留进入本轮前所有未提交业务改动。修改前扫描 `miniprogram/` 全部 1,481 个文件，删除一份无引用资源后为 1,480 个；不包含安装依赖的 `node_modules/` 和隐藏文件。
 
-扫描包括 1,038 个 JavaScript、77 个 JSON、68 个 WXML、99 个 WXSS、6 个 WXS，以及静态资源、说明和许可证。通过当前源码核对 28 个注册页面、组件注册、WXML 事件、模块依赖、异步加载与样式类拼接。没有发现缺失的静态模块依赖、缺失的字面量事件处理器或全局无使用的组件注册。完整文件清单及 SHA-256 见 [files.json](evidence/miniprogram-review-2026-12-28/files.json)，清理明细见 [scan-summary.json](evidence/miniprogram-review-2026-12-28/scan-summary.json)。
+扫描包括 1,038 个 JavaScript、77 个 JSON、68 个 WXML、99 个 WXSS、6 个 WXS，以及静态资源、说明和许可证。通过当前源码核对 28 个注册页面、组件注册、WXML 事件、模块依赖、异步加载与样式类拼接。没有发现缺失的静态模块依赖、缺失的字面量事件处理器或全局无使用的组件注册。完整文件清单及 SHA-256 见当时工作树本地扫描产物 `evidence/miniprogram-review-2026-12-28/files.json`，清理明细见 `evidence/miniprogram-review-2026-12-28/scan-summary.json`。更正（2026-12-30）：这两份 JSON 位于被 `.gitignore` 排除的证据目录，未纳入版本库，当前仓库与工作树中均不存在，原相对链接已失效；是否另行归档待确认。
 
 图谱为 `practice-performance-5962` / generation `2026-12-27T09:54:56Z`，早于当前改动且不覆盖部分资源、脚本、样式；图谱只用于候选定位，删除与修复决定均回到当前源码和跨文件引用核实。这里的“全量”指文件清单与静态扫描，不代表逐行穷尽全部业务路径或已在微信真机执行全部路径。
 

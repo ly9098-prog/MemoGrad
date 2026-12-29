@@ -12,10 +12,12 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -724,12 +726,38 @@ def _anchors_for(path: Path) -> set[str]:
     return anchors
 
 
+@lru_cache(maxsize=None)
+def _is_gitignored(path: Path) -> bool:
+    """Return True for an untracked path excluded by .gitignore rules.
+
+    ``git check-ignore`` skips tracked files, so tracked docs that happen to
+    match an ignore pattern are never misclassified as local evidence.
+    """
+    try:
+        rel = path.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+    except ValueError:
+        return False
+    completed = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "check-ignore", "-q", "--", rel],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    return completed.returncode == 0
+
+
 def check_links(
     documents: list[Document],
-) -> tuple[list[dict[str, object]], list[dict[str, object]], list[dict[str, object]]]:
+) -> tuple[
+    list[dict[str, object]],
+    list[dict[str, object]],
+    list[dict[str, object]],
+    list[dict[str, object]],
+]:
     broken: list[dict[str, object]] = []
     research: list[dict[str, object]] = []
     anchor_broken: list[dict[str, object]] = []
+    local_evidence: list[dict[str, object]] = []
     for document in documents:
         source = DOCS_ROOT / document.path
         text = source.read_text(encoding="utf-8", errors="replace")
@@ -752,8 +780,21 @@ def check_links(
                     )
                     continue
                 resolved = _resolve_link(source, target)
-            if resolved is None or resolved.exists():
-                if resolved is None:
+            if resolved is None:
+                continue
+            ignored = _is_gitignored(resolved)
+            resolved_rel = str(resolved.relative_to(REPO_ROOT))
+            if resolved.exists():
+                if ignored:
+                    local_evidence.append(
+                        {
+                            "source": document.path,
+                            "kind": kind,
+                            "target": target,
+                            "resolved": resolved_rel,
+                            "present": True,
+                        }
+                    )
                     continue
                 if fragment and resolved.suffix == ".md":
                     if fragment not in _anchors_for(resolved):
@@ -763,7 +804,7 @@ def check_links(
                                 "kind": "anchor",
                                 "target": target,
                                 "fragment": fragment,
-                                "resolved": str(resolved.relative_to(REPO_ROOT)),
+                                "resolved": resolved_rel,
                             }
                         )
                 continue
@@ -771,24 +812,32 @@ def check_links(
                 "source": document.path,
                 "kind": kind,
                 "target": target,
-                "resolved": str(resolved.relative_to(REPO_ROOT)),
+                "resolved": resolved_rel,
             }
             if target.startswith(RESEARCH_PREFIXES):
                 research.append(record)
+            elif ignored:
+                local_evidence.append({**record, "present": False})
             else:
                 broken.append(record)
-    return broken, research, anchor_broken
+    return broken, research, anchor_broken, local_evidence
 
 
 def _write_health(
     documents: list[Document],
-) -> tuple[list[dict[str, object]], list[dict[str, object]], list[dict[str, object]]]:
+) -> tuple[
+    list[dict[str, object]],
+    list[dict[str, object]],
+    list[dict[str, object]],
+    list[dict[str, object]],
+]:
     link_documents = documents + [
         load_document(path)
         for path in iter_markdown_files(include_meta=True)
         if META_DIR in path.parents and path.name != "health.md"
     ]
-    broken, research, anchor_broken = check_links(link_documents)
+    broken, research, anchor_broken, local_evidence = check_links(link_documents)
+    local_missing = [item for item in local_evidence if not item.get("present")]
     long_docs = sorted(
         (document for document in documents if document.lines > 800),
         key=lambda document: document.lines,
@@ -815,6 +864,8 @@ def _write_health(
         f"- 非研究类本地断链：**{len(broken)}**",
         f"- 本地锚点失配：**{len(anchor_broken)}**",
         f"- 研究资料相对链接（单独统计）：**{len(research)}**",
+        f"- 本地证据链接（未入库，单独统计）：**{len(local_evidence)}**"
+        f"（本工作树缺失 {len(local_missing)}）",
         f"- 超过 800 行的长文：**{len(long_docs)}**",
         f"- 重复标题：**{len(duplicate_titles)}**",
         "",
@@ -897,21 +948,42 @@ def _write_health(
             "",
             f"共 {len(research)} 条，主要是 Apple HIG 第三方研究副本的缺失图片与页面路径。",
             "",
+            "## 本地证据链接（未入库，不计入项目导航门禁）",
+            "",
+            f"共 {len(local_evidence)} 条，指向被 `.gitignore` 排除、未纳入版本库的本地证据文件；"
+            f"本工作树缺失 {len(local_missing)} 条，"
+            "缺失条目说明证据尚未归档到该工作树，不阻断门禁但应在对应文档或归档位置补充说明。",
+            "",
         ]
     )
+    if local_missing:
+        lines.extend(
+            [
+                "| 文档 | 本工作树缺失目标 |",
+                "|---|---|",
+            ]
+        )
+        for record in local_missing:
+            lines.append(f"| `{record['source']}` | `{record['target']}` |")
+    else:
+        lines.append("本工作树全部可解析。")
+    lines.append("")
     (META_DIR / "health.md").write_text("\n".join(lines), encoding="utf-8")
-    return broken, research, anchor_broken
+    return broken, research, anchor_broken, local_evidence
 
 
 def command_build(_: argparse.Namespace) -> int:
     META_DIR.mkdir(parents=True, exist_ok=True)
     documents = collect_documents()
     _write_catalog(documents)
-    broken, research, anchor_broken = _write_health(documents)
+    broken, research, anchor_broken, local_evidence = _write_health(documents)
+    local_missing = sum(1 for item in local_evidence if not item.get("present"))
     print(
         f"built {len(documents)} documents; "
         f"broken links={len(broken)}, anchor mismatches={len(anchor_broken)}, "
-        f"research links={len(research)}"
+        f"research links={len(research)}, "
+        f"local-evidence links={len(local_evidence)} "
+        f"(missing here={local_missing})"
     )
     print(f"catalog: {META_DIR / 'catalog.md'}")
     print(f"health:  {META_DIR / 'health.md'}")
@@ -1046,11 +1118,17 @@ def command_list(args: argparse.Namespace) -> int:
 
 def command_check(args: argparse.Namespace) -> int:
     documents = collect_documents(include_meta=True)
-    broken, research, anchor_broken = check_links(documents)
+    broken, research, anchor_broken, local_evidence = check_links(documents)
+    local_missing = [item for item in local_evidence if not item.get("present")]
     if args.json:
         print(
             json.dumps(
-                {"broken": broken, "research": research, "anchors": anchor_broken},
+                {
+                    "broken": broken,
+                    "research": research,
+                    "anchors": anchor_broken,
+                    "local_evidence": local_evidence,
+                },
                 ensure_ascii=False,
                 indent=2,
             )
@@ -1060,10 +1138,20 @@ def command_check(args: argparse.Namespace) -> int:
         print(f"broken non-research local links: {len(broken)}")
         print(f"local anchor mismatches: {len(anchor_broken)}")
         print(f"research-reference links: {len(research)}")
+        print(
+            f"local-evidence links (gitignored, untracked): {len(local_evidence)} "
+            f"(missing in this checkout: {len(local_missing)})"
+        )
         for record in broken[: args.limit]:
             print(f"- {record['source']} -> {record['target']} ({record['kind']})")
         if len(broken) > args.limit:
             print(f"... {len(broken) - args.limit} more; run with --json")
+        for record in local_missing[: args.limit]:
+            print(
+                f"- [local evidence missing] {record['source']} -> {record['target']}"
+            )
+        if len(local_missing) > args.limit:
+            print(f"... {len(local_missing) - args.limit} more; run with --json")
         for record in anchor_broken[: args.limit]:
             print(
                 f"- {record['source']} -> {record['target']} "

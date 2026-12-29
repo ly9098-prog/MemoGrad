@@ -174,7 +174,7 @@ canonical: true
 - Obsidian wiki link 可用于已有笔记，但新增 canonical 导航优先 Markdown，便于 GitHub/脚本解析；
 - 根目录兼容入口用 `docs/...` 绝对仓库路径；
 - 标题锚点使用稳定英文或明确中文，不用“1.2.3”临时编号作为唯一锚点；
-- 图片/证据链接必须相对当前文档可解析；第三方研究副本的缺失链接单独统计，不混入项目导航；
+- 图片/证据链接必须相对当前文档可解析；指向被 `.gitignore` 排除且未纳入版本库的本地证据文件时单独统计为“本地证据链接”，不计入断链门禁，当前工作树缺失的条目会列在 `health.md` 中；第三方研究副本的缺失链接单独统计，不混入项目导航；
 - 文件名使用小写 kebab-case；日期快照用 `_YYYY-MM-DD` 或目录名；`operations/releases/` 发布记录沿用 release ID 的 `-YYYY-MM-DD` 后缀，避免标题里堆版本号。
 
 ## 10. 更新触发矩阵
@@ -209,12 +209,13 @@ python3 scripts/docs/kb.py list --lifecycle reference
 - `docs/_meta/catalog.json`：机器目录；
 - `docs/_meta/search-index.json`：检索元数据；
 - `docs/_meta/catalog.md`：按目录的全量可读目录；
-- `docs/_meta/health.md`：断链、超长文、重复标题、生命周期分布。
+- `docs/_meta/health.md`：断链、锚点失配、本地证据链接（未入库，含本工作树缺失列表）、研究资料断链、超长文、重复标题、生命周期分布。
 - `docs/_meta/agent-index.md`：Agent 最小阅读集、主题 MOC 和 canonical 文档清单。
 
 门禁：
 
 - 非研究类本地断链和本地锚点失配必须为 0；
+- 指向未跟踪且被 `.gitignore` 排除文件的本地证据链接单独统计，不阻断门禁；`health.md` 中的“本工作树缺失”条目应核对证据是否已归档，长期未归档的在正文注明本地留存位置或待确认状态；
 - 新增/修改的 canonical 文档必须有标题、状态和入口；
 - 超过阈值的长文必须拆分或登记豁免原因；
 - 生成的 catalogue/health 必须与当前 Markdown 同步。

@@ -21,4 +21,8 @@ python3 scripts/docs/kb.py check --strict
 
 The search reads Markdown content live, so no full-text copy is persisted. `check`
 separates project-local broken links from third-party research artifacts under
-`wiki/`, `projects/`, and Apple HIG evidence paths.
+`wiki/`, `projects/`, and Apple HIG evidence paths. Links to untracked files that
+are excluded by `.gitignore` (typically `*/evidence/` screenshots and JSON
+captures) are reported as `local_evidence` with a `present` flag; they do not
+fail `--strict`, but missing entries are listed under `health.md` so evidence
+that was never archived stays visible.

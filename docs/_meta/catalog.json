@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T21:41:43+08:00",
+  "generated_at": "2026-12-30T00:18:47+08:00",
   "root": "docs",
   "count": 365,
   "documents": [
@@ -416,9 +416,9 @@
         "14. 性能验收口径",
         "15. 迁移遗留与待办"
       ],
-      "lines": 253,
-      "bytes": 15711,
-      "updated": "2026-12-29",
+      "lines": 254,
+      "bytes": 16268,
+      "updated": "2026-12-30",
       "topics": [
         "uncategorized"
       ]
@@ -5284,7 +5284,7 @@
       "headings": [],
       "lines": 15,
       "bytes": 1136,
-      "updated": "2026-12-29",
+      "updated": "2026-11-29",
       "topics": [
         "auth",
         "learning"
@@ -5301,7 +5301,7 @@
       "headings": [],
       "lines": 11,
       "bytes": 1216,
-      "updated": "2026-12-29",
+      "updated": "2026-11-29",
       "topics": [
         "auth",
         "learning"
@@ -5318,7 +5318,7 @@
       "headings": [],
       "lines": 11,
       "bytes": 1168,
-      "updated": "2026-12-29",
+      "updated": "2026-11-29",
       "topics": [
         "auth",
         "learning"
@@ -6380,8 +6380,8 @@
         "仍存在的既有门禁问题"
       ],
       "lines": 74,
-      "bytes": 6680,
-      "updated": "2026-12-29",
+      "bytes": 6889,
+      "updated": "2026-12-30",
       "topics": [
         "learning"
       ]
