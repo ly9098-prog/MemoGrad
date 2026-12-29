@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-29T15:29:05+08:00",
-  "count": 363,
+  "generated_at": "2026-12-29T16:05:57+08:00",
+  "count": 364,
   "documents": [
     {
       "path": "AI_DATA_AUDIT.md",
@@ -7485,6 +7485,32 @@
       ]
     },
     {
+      "path": "operations/client-consent-release.md",
+      "title": "客户端协议版本与登录发布检查",
+      "area": "operations",
+      "lifecycle": "active",
+      "authority": "canonical",
+      "summary": "适用于小程序、用户 Web、Admin 共用前端工程和后端的发布、回退与登录排障。每次发布都核对协议兼容性；只有协议内容或明确的同意要求发生变化时才评审升级协议版本，不随应用 tag、发布日期或普通 UI 修改自动更新",
+      "tags": [
+        "auth",
+        "deploy",
+        "miniprogram",
+        "admin"
+      ],
+      "headings": [
+        "版本含义与身份边界",
+        "版本来源与当前保护边界",
+        "每次发布前的必填检查",
+        "协议升级与回退",
+        "发布后验收与故障处理",
+        "本地验证入口",
+        "复发依据与维护"
+      ],
+      "topics": [
+        "deployment-data"
+      ]
+    },
+    {
       "path": "operations/k3s-github-actions.md",
       "title": "GitHub Actions 发布单节点 K3s",
       "area": "operations",
@@ -7544,7 +7570,7 @@
       "area": "operations",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "刷题入口、错题本图片与微信登录 422 已完成源码修复。已确认当前线上接受两份协议的 2026-12-26 版本。小程序需重新编译预览，真实微信身份交换仍待真机复测。未更改生产配置、上传小程序或发布镜像",
+      "summary": "本页保留当次故障与验证证据；后续协议版本、构建和部署检查按客户端协议版本与登录发布检查执行，“当前线上”等表述仅代表本次记录时点",
       "tags": [],
       "headings": [
         "当前状态",
@@ -7927,6 +7953,7 @@
       "summary": "历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准",
       "tags": [],
       "headings": [
+        "2026-12-29 · GitHub 登录启动返回通用 HTTP 422（已提交并合入 main；生产待发布复验）",
         "2026-12-29 · 发布启动窗口与诊断慢取消的再次修复",
         "2026-12-29 · 健康检查复审中的超时、心跳恢复与发布协议",
         "2026-12-29 · 健康探针重复请求外部 OCR 与就绪检查负载",
@@ -8190,6 +8217,7 @@
       "summary": "2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md",
       "tags": [],
       "headings": [
+        "2026-12-29 客户端协议与部署版本错配的复发防范（文档与规范）",
         "2026-12-29 v5.6.3 离线复用镜像层",
         "2026-12-29 v5.6.3 离线包持续传输仍触发上传超时",
         "2026-12-29 Reliability Gate 小程序体积预算修复",
@@ -8703,6 +8731,7 @@
       "headings": [
         "当前认证与账号统一口径",
         "认证能力开关",
+        "客户端协议与登录发布约束",
         "历史决策记录（按后续决策理解）",
         "明确不做什么",
         "核心约束",

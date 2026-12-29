@@ -185,6 +185,7 @@ canonical: true
 | Admin API | `admin/ADMIN_API_SPEC.md` |
 | ORM/迁移/字段 | `backend/DB_SCHEMA.md` + 分册；Admin 表同步 Admin Schema |
 | 认证/身份/绑定 | `auth/multi-identity-auth.md` + 当期 auth 记录 + `PROJECT_RULES` 的当前口径 |
+| 用户协议/隐私版本、登录构建参数或协议发布预检 | `operations/client-consent-release.md` 唯一正文 + 根/前端 `AGENTS.md` + 相关 auth/运维入口；记录目标 SHA、实际包与镜像版本、后端有效值、旧客户端兼容/回退及三端登录验收，不以健康检查替代 |
 | OCR/AI/导入 | `architecture/OCR_FLOW.md`、`ai/*`、`ocr/OPERATIONS.md` |
 | 刷题/错题/复习 | 对应 architecture 兼容/历史文件、`backend` API 分册 |
 | UI/设计系统/渲染 | `frontend/UI_RULES.md`、`COMPONENT_RULES`、`DESIGN_SYSTEM`、`render-invariant` |

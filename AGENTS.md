@@ -69,6 +69,10 @@
 - **AI**　核心刷题须能在 AI 不可用时运行。实际模型、地址和凭据经 Admin API 管理，存于 `admin_ai_model_configs`，密钥由 `AI_CONFIG_ENCRYPT_KEY` 加密。模型软删除并保持 ID 稳定。运行时 Prompt 在 `backend/app/ai/prompts*.py`，变更时同步版本、缓存兼容与回归测试。开发 Prompt 在 `prompts/`。
 - **范围**　遵守项目规则中的明确禁项，包括擅自引入 LangChain、LlamaIndex、微服务、集群扩张、社区和排行榜。保持现有单节点部署边界。
 
+## 客户端协议与登录发布
+
+小程序、用户 Web、Admin 共用工程或后端涉及协议、登录、构建及部署时，先读[客户端协议版本与登录发布检查](docs/operations/client-consent-release.md)。每次发布固定 tag 的完整 SHA，核对实际客户端包、前端构建参数/镜像标签、后端有效配置及服务器预检工具版本；未知或不匹配先解决再发布。协议日期不随应用版本自动递增，`NEXT_PUBLIC_*` 不能靠运行时改环境修正。协议升级先评审旧客户端兼容、维护切换与回退组合，保留用户主动重新同意。发布后分别验收小程序、用户 Web 和 Admin 实际登录及受保护页面；健康检查 200 不代表登录通过，普通用户协议校验也不等于 Admin 登录契约。
+
 ## 按改动选择验证
 
 依赖安装与本地启动见 [README 本地启动](README.md#quick-start)。在对应模块目录运行命令，使用隔离测试环境、合成数据和测试配置。后端测试依赖可在虚拟环境执行 `python -m pip install -e ".[test]"` 安装。

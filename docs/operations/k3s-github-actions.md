@@ -30,6 +30,8 @@ Environment、Secrets、Variables 应在首次发布前核实。安全加固后�
 
 ## 使用方法
 
+每次发布先完成[客户端协议版本与登录发布检查](client-consent-release.md)：记录目标 SHA、实际客户端包、前端构建版本/镜像标签、后端有效配置及服务器工具版本。不匹配或未知先解决再发布；协议升级需先评审旧包兼容、维护切换和回退。发布后分别验收小程序、用户 Web 和 Admin 登录，健康 200 仅证明可达。
+
 1. 将经过审查的代码及工作流合并到 main，在 main 历史中的目标提交创建语义化版本 tag，例如 `v3.6.7`。
 2. Actions → Deploy → Run workflow，选择 main、填写 tag 和 image_transport，必要时填写两个构建 origin。默认 `offline` 自动尝试复用镜像层，`offline-full` 强制上传完整包，`registry` 的启用条件见下文。
 3. 流程预检配置，固定 tag 的完整 commit SHA，确认它属于 origin/main 历史。Python 3.11 的 architecture、api、services 三个 Runner 完整分配该 revision 的 CI 回归清单。清单中的精确 pytest node ID、就绪边界集成参数和云 OCR 环境分别保留；不支持或缺失的参数与文件会阻断发布。发布源码与当前工具使用独立 checkout 目录。pip 下载缓存按依赖文件变化失效；K3s 工具、age 加密回归与严格 Kubernetes schema 验证在独立 tooling job 执行。
@@ -46,7 +48,7 @@ Deploy 的 promote 与独立 Publish 的正式镜像写入，按镜像仓库共�
 
 `release.py` 保留当前在线 Deployment 的配置、角色命令、资源和 PVC 绑定，仅替换应用及其数据检查 initContainer 的镜像。不更新 PostgreSQL/Redis Deployment、Secret 或持久化存储定义。
 
-协议版本从发布 tag 对应的 `miniprogram/config.js` 读取，显式传给前端两个 `NEXT_PUBLIC_*_VERSION` 构建参数，并写入镜像标签；复用、提升候选镜像时也核对这两个标签。跨端契约测试核对 API 默认值、Web、小程序及实际 Publish 工作流。新版 `release.py` 在停写前将前端镜像标签与 `app-env` 的协议版本比对，不一致或标签缺失直接失败，不会改写生产配置。启用该服务器校验需要通过现有运维流程更新 root 管理的 `release.py`；仅更新仓库或发布应用镜像不会自动安装服务器工具。协议版本升级需同步更新三端源码并经维护流程调整服务器配置后再发布。
+协议版本从发布 tag 的完整 SHA 对应的 `miniprogram/config.js` 读取，作为前端构建参数和镜像标签参与构建、复用与提升。仓库 `release.py` 在停写前检查前端协议标签，并与 `app-env` 中已显式配置的对应字段比较；缺标签或值不匹配则失败，不改写生产配置。字段未设置时仍需核对后端镜像默认值。服务器 `release.py` 须独立安装并核验，更新网关或应用镜像不代表此检查已在线生效。具体来源、现有保护边界、协议升级顺序及验收以[协议发布检查](client-consent-release.md)为唯一正文；不得先单改生产版本再等待客户端跟进。
 
 停机前完成包权限/摘要、磁盘余量、当前健康、CRI digest、源码 revision、前端 origin 和 server dry-run 核验。offline 导入归档，registry 经 `k3s crictl pull` 拉取固定 digest 并复用 containerd 已有层。registry 预检为每个镜像保守预留 4 GiB 下载与解压预算，再保留 4 GiB 备份/运行余量，首次拉取前合计要求至少 12 GiB。每次拉取前按剩余镜像数重新检查，两个镜像准备完成后继续要求至少 4 GiB。该预算是固定估算，尚未读取真实镜像解压大小，也不因层缓存命中而调低。offline 保留按归档大小计算的空间预检。两种模式都在停写前验证镜像及剩余空间。预检 Pod 使用独立 `schema-probe-env` Secret，其中只有 PostgreSQL 只读角色的连接串。它读取 alembic_version，要求等于镜像 migration heads，并只读挂载文件卷核对候选 UID/目录权限。Schema 变更仍使用单独维护的 `schema-migration-env` 与维护窗口。
 

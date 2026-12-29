@@ -4,8 +4,8 @@
 
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
-- 文档数：**363**
-- 生成时间：2026-12-29T15:29:05+08:00
+- 文档数：**364**
+- 生成时间：2026-12-29T16:05:57+08:00
 
 ## 根目录入口（29）
 
@@ -384,14 +384,15 @@
 | [案例六：结构体代码块与遍历序列](../ocr/ocr_fix_cases/case-06.md) | reference | 2026-12-29 | 修复：questionsplitter.py frozen option stem stripping + codeintegrity.py 乱码检测 + answermatcher.py 显式答案提取 + questionnormalizer.py qualitystatus 单调性 |
 | [指定 code-reviewer 最终复核记录](../ocr/evidence/feature-completion-2026-11-18/reviewer-final.md) | evidence | 2026-12-29 | 收尾日期：2026-11-19。Agent 类型：code-reviewer；ID：01a1ef2b-8d0b-7562-a208-a86da788bd0d。全程只读，未修改源码、测试或文档 |
 
-## 部署与运维（`operations/`，5）
+## 部署与运维（`operations/`，6）
 
 | 文档 | 类型 | 更新 | 摘要 |
 |---|---|---|---|
 | [部署与运维文档](../operations/README.md) | reference | 2026-12-29 | 本目录集中维护当前生产运行手册、发布记录和机器证据。生产操作必须先获得单独授权 |
+| [客户端协议版本与登录发布检查](../operations/client-consent-release.md) | active | 2026-12-29 | 适用于小程序、用户 Web、Admin 共用前端工程和后端的发布、回退与登录排障。每次发布都核对协议兼容性；只有协议内容或明确的同意要求发生变化时才评审升级协议版本，不随应用 tag、发布日期或普通 UI 修改自动更新 |
 | [GitHub Actions 发布单节点 K3s](../operations/k3s-github-actions.md) | reference | 2026-12-29 | .github/workflows/deploy.yml 的 Deploy 工作流提供按 release tag 手动发布镜像的入口，不再调用 Compose，不在生产主机构建，不公开 Kubernetes API，也不执行数据库 Schema 迁移 |
 | [单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md) | reference | 2026-12-29 | 决策日期：2026-12-27。已复用现有 4 vCPU / 约 3.57 GiB / 40 GB 单机，迁移到一个 K3s server 与内置 SQLite。生产已于当日 18:40（UTC+8）恢复公网访问；本次实际执行与验收见文末记录。以下分阶段命令作为迁移步骤保留，不代表需要再次执行 |
-| [小程序真机问题与登录 422 · 2026-12-29](../operations/miniapp-device-regressions_2026-12-29.md) | reference | 2026-12-29 | 刷题入口、错题本图片与微信登录 422 已完成源码修复。已确认当前线上接受两份协议的 2026-12-26 版本。小程序需重新编译预览，真实微信身份交换仍待真机复测。未更改生产配置、上传小程序或发布镜像 |
+| [小程序真机问题与登录 422 · 2026-12-29](../operations/miniapp-device-regressions_2026-12-29.md) | reference | 2026-12-29 | 本页保留当次故障与验证证据；后续协议版本、构建和部署检查按客户端协议版本与登录发布检查执行，“当前线上”等表述仅代表本次记录时点 |
 | [个人中心关联操作、排版与默认头像发布记录](../operations/releases/profile-binding-layout-avatar-2026-11-29.md) | historical | 2026-12-29 | - 发布日期：2026-11-29（Asia/Shanghai） - 功能提交：aeac415f，小程序控制器整理：860fd58d - 分支：codex/account-binding-boundaries - 生产证据：<backup-dir/profile-binding-20261129 |
 
 ## 规划（`planning/`，6）
