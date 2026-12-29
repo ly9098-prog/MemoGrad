@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T18:39:04+08:00",
+  "generated_at": "2026-12-29T18:43:03+08:00",
   "root": "docs",
   "count": 364,
   "documents": [
@@ -8438,7 +8438,7 @@
         "验证与限制"
       ],
       "lines": 194,
-      "bytes": 39431,
+      "bytes": 39374,
       "updated": "2026-12-29",
       "topics": [
         "deployment-data"
@@ -9192,7 +9192,7 @@
         "相关链接"
       ],
       "lines": 229,
-      "bytes": 28539,
+      "bytes": 28725,
       "updated": "2026-12-29",
       "topics": [
         "governance",

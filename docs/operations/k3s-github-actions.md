@@ -111,7 +111,7 @@ PENDING_RELEASE 从预检完成起持续保留。候选尚未写入且原业务�
 受信任主机操作顺序（本轮只记录，不代替协调方执行）：
 
 1. 在 `.generated/tools-forward-recovery-<UTC>/` 备份现有 `release.py`、`deploy_gateway.py` 和文件权限；核对备份可读、哈希一致后才允许替换。若服务器网关仍是旧版本，先按既有顺序更新 `release.py`，再更新 `deploy_gateway.py`；只替换 `release.py` 时不改网关。
-2. 将本提交的 `deploy/k3s/release.py` 以 root:root、0600 原子安装，执行 `sha256sum` 与交付记录核对，并运行 `python3 -m py_compile`。本提交对应 `86dcd27da30c8e86c83a74b81e4c8e1ae8cd0c8b`，`release.py` SHA-256 为 `a3b21287377b61cd8bacdf5e4841b2f71a1701b6d96d388f58fe82d645f82b12`；`deploy_gateway.py` 本次未改，应与当前 `810fc992f505e1eb1dd03f3f391d467fd70b107bdcda0dc5b23de514bc230d9f` 一致。不得通过网关或 Actions 上传服务器程序。
+2. 将 `e452e9686` 的 `deploy/k3s/release.py` 以 root:root、0600 原子安装，执行 `sha256sum` 与交付记录核对，并运行 `python3 -m py_compile`。`release.py` SHA-256 为 `2e5feebfa7d7621335f0455c8751f006e2fac07f023e861941f4fde7bab32a31`；`deploy_gateway.py` 本次未改，应与当前 `810fc992f505e1eb1dd03f3f391d467fd70b107bdcda0dc5b23de514bc230d9f` 一致。不得通过网关或 Actions 上传服务器程序。
 3. 执行 `python3 -I /opt/22408-ai/deploy/k3s/release.py --approve-forward-recovery --failed-release <RUNID-ATTEMPT> --successor-revision <完整40位SHA>`。该命令自行获取 `release.lock`，重新执行上述 1–4 项只读检查，只写 `.generated/FORWARD_RECOVERY_APPROVAL`（root 0600），不修改 PENDING、Deployment、数据库、备份或 CURRENT；任一检查失败时不留下 partial approval。
 4. 核对 approval 的 `failed_release_id`、`failed_directory`、`failed_request_sha256`、`failed_result_sha256`、`successor_revision` 与现场一致；`PENDING_RELEASE`、失败目录和 `CURRENT_IMAGE_RELEASE` 均未变化。
 5. 对包含该后继 revision 的正式 tag 走正常 `main` Actions Deploy。服务器发布程序在获取原 `release.lock` 后再次完整校验，任何现场或备份变化都会在镜像准备、停写前失败，旧 PENDING 和 approval 保留。
