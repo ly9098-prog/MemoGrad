@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T00:18:47+08:00",
+  "generated_at": "2026-12-30T00:33:38+08:00",
   "count": 365,
   "documents": [
     {
@@ -8282,6 +8282,7 @@
       "summary": "2026-11-08 自 docs/project/DEPLOYPLAN.md 拆分（原 §0.1–0.3、§6–§8），章节编号沿用原文件，外部引用按号检索仍有效。 现行部署架构、流程与环境变量见 docs/project/DEPLOYPLAN.md；部署问题与修复记录见 docs/project/DEPLOYBUGSHISTORY.md。 2026-10-23 变更：移除原 §9.6/§9.7 两条生产补录番茄钟记录（一次性运维操作，留痕移至 docs/project/C…",
       "tags": [],
       "headings": [
+        "2026-12-30 — v5.6.4 Release 与镜像发布（3f34d6ee4 / Publish 52563691265）",
         "2026-12-29 — v5.6.3 生产事故恢复与受控接续发布（cce2f3863 / Deploy 52506927563）",
         "2026-12-29 — v5.6.2 Release、镜像发布与发布门禁修复（b6c2e3aaf / 72129ccca）",
         "2026-12-29 — 生产 K3s 发布工具独立升级（b6c2e3aaf）",

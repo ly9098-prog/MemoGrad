@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-30 — v5.6.4 Release 与镜像发布（3f34d6ee4 / Publish 52563691265）
+
+- **正式 Release**：创建并发布 GitHub Release `v5.6.4`，指向 annotated tag `v5.6.4` 对应的 revision `3f34d6ee477647eb9c0bf8ec9dcf147cea9a55f2`；Release 为公开、非预发布且设为 Latest。Release 自动触发的 Publish Container Images `52563691265` 全部 job 成功，已发布 `5.6.4`、`5.6`、`5`、`v5.6.4`、`sha-3f34d6ee` 与 `latest` 镜像标签。固定镜像为 backend `ghcr.io/ly9098-prog/postgraduate-exam-ai-backend@sha256:a62989cbbc4367f1c927c1a4e6aa3290fe0d5a6fa37f7438a1b6aeddee911a48`、frontend `ghcr.io/ly9098-prog/postgraduate-exam-ai-admin@sha256:c038f13b310a772aa15059ec48d64b3d879586b90cee8ee6e292ca3453cb1621`。
+- **内容范围**：`v5.6.3..v5.6.4` 包含小程序学习报告与复盘交互修复（`1cb472933`）、打包副本媒体一致性校验（`824e77e4d`）、README 小程序预览总览更新（`0c55b954b` 等）以及知识库本地未入库证据链接分类与失效链接修复（`3f34d6ee4`）；无数据库迁移、后端接口、部署工作流或发布工具变更。
+- **验证与边界**：这次 Release 仅发布镜像，未再次执行生产部署，生产仍以上一次 `v5.6.3` Deploy `52506927563` 为准；`v5.6.4` 生产升级需按手册手动选择 tag 运行 Deploy。目标 revision 的 CodeQL `52563484386` 成功；CI `52563484864` 在记录时仍在运行（`docker-build`、`lint-and-audit`），最终结果以 GitHub Actions 为准。知识库 `check --strict` 为非研究类本地断链 0、锚点失配 0。
+
 ## 2026-12-29 — v5.6.3 生产事故恢复与受控接续发布（cce2f3863 / Deploy 52506927563）
 
 - **授权与范围**：按“继续 v5.6.3 紧急生产恢复／向前恢复”执行。先恢复既有生产入口并保护现场，再以保留实际业务数据和失败记录的向前恢复路径完成 `v5.6.3` 发布。目标 tag 为 `v5.6.3`，完整 revision 为 `cce2f38636c2d146b92c5ce4dfaa178ac9ee2c9a`；发布范围仅为应用镜像，无数据库 Schema 迁移。
