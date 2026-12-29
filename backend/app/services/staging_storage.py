@@ -61,6 +61,7 @@ _CLEANUP_INTERVAL_SEC = 3600  # 1 hour
 _METADATA_SUFFIX = ".meta.json"
 _LEASE_SUFFIX = ".lease"
 _ORPHAN_GRACE_SEC = 3600  # never delete a partial write younger than one hour
+_MIGRATION_MARKER = ".memograd-migrated"  # durable volume migration sentinel
 
 # Default lease TTL for objects referenced by active tasks
 _DEFAULT_LEASE_SEC = 86400 * 7  # 7 days — covers terminal retention
@@ -1035,6 +1036,8 @@ def sweep_temp_files() -> int:
 
     if _STAGING_DIR.is_dir():
         for entry in _STAGING_DIR.iterdir():
+            if entry.name == _MIGRATION_MARKER:
+                continue
             if entry.is_file() and entry.stat().st_mtime < cutoff:
                 entry.unlink()
                 removed += 1

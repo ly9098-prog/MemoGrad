@@ -100,7 +100,7 @@ async def _collect_critical_probes(
         alembic_ok = await alembic_probe_cache.get(
             check_alembic_head,
             async_session,
-            script_location=os.path.join(os.path.dirname(__file__), "../alembic"),
+            script_location=os.path.join(os.path.dirname(__file__), "../../alembic"),
         )
         staging_ok = await staging_probe_cache.get(check_staging)
         role_ok = await check_role_dependencies(settings)

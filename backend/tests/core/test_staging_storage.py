@@ -690,6 +690,25 @@ class TestStagingCleanup:
         finally:
             os.unlink(tmp.name)
 
+    def test_sweep_preserves_migration_marker_while_removing_stale_temp(
+        self, tmp_path, monkeypatch
+    ):
+        """The durable-volume sentinel must survive startup cleanup."""
+        from app.services import staging_storage
+
+        stale = tmp_path / "stale.tmp"
+        stale.write_bytes(b"stale temp")
+        marker = tmp_path / ".memograd-migrated"
+        marker.write_text("verified offline copy")
+        old = time.time() - 90000
+        os.utime(stale, (old, old))
+        os.utime(marker, (old, old))
+        monkeypatch.setattr(staging_storage, "_STAGING_DIR", tmp_path)
+
+        assert sweep_temp_files() == 1
+        assert not stale.exists()
+        assert marker.read_text() == "verified offline copy"
+
 
 class TestStagingEdgeCases:
     """Edge cases and error handling."""

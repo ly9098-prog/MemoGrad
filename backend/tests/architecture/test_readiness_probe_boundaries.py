@@ -53,7 +53,7 @@ def test_main_consumes_actual_probe_definitions_without_old_private_forwarders()
         assert not hasattr(http_readiness, "_" + name)
     source = (APP / "services/http_readiness.py").read_text()
     assert (
-        'script_location=os.path.join(os.path.dirname(__file__), "../alembic")'
+        'script_location=os.path.join(os.path.dirname(__file__), "../../alembic")'
         in source
     )
 

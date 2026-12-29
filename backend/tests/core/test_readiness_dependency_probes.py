@@ -184,6 +184,17 @@ async def test_alembic_discovery_error_is_false(monkeypatch):
     )
 
 
+def test_http_readiness_alembic_location_points_to_backend_alembic():
+    """The HTTP readiness probe must resolve the real Alembic scripts directory."""
+    from pathlib import Path
+
+    from app.services import http_readiness
+
+    location = (Path(http_readiness.__file__).parent / "../../alembic").resolve()
+    assert location == (Path(__file__).resolve().parents[2] / "alembic").resolve()
+    assert (location / "env.py").is_file()
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("writable", [False, True])
 async def test_staging_probe_creates_directory_then_checks_write_access(
