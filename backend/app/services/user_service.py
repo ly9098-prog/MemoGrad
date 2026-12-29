@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.error_codes import ApiError, ErrorCode
 from app.core.log_context import get_trace_headers
 from app.core.security import issue_user_token, read_user_nbf
 from app.core.wechat_redaction import install_wechat_http_redaction
@@ -31,6 +32,22 @@ AVATAR_SIZE = 512
 AVATAR_JPEG_QUALITY = 88
 MAX_AVATAR_DIMENSION = 4096
 MAX_AVATAR_PIXELS = 4096 * 4096
+_INVALID_WECHAT_CODE_ERRCODES = frozenset({"40029", "40163"})
+
+
+def _wechat_login_code_invalid() -> ApiError:
+    return ApiError(
+        ErrorCode.WECHAT_LOGIN_CODE_INVALID,
+        message="微信登录凭证无效",
+    )
+
+
+def _wechat_login_unavailable() -> ApiError:
+    return ApiError(
+        ErrorCode.WECHAT_LOGIN_UNAVAILABLE,
+        message="微信登录服务暂不可用",
+        retryable=True,
+    )
 
 
 def _dev_openid(code: str) -> str:
@@ -41,7 +58,7 @@ def _dev_openid(code: str) -> str:
 async def _resolve_wechat_session(code: str) -> dict[str, str]:
     code = code.strip()
     if not code:
-        raise ValueError("微信登录凭证不能为空")
+        raise _wechat_login_code_invalid()
 
     has_app_id = bool(
         settings.WECHAT_APP_ID and settings.WECHAT_APP_ID != "your-app-id-here"
@@ -69,15 +86,17 @@ async def _resolve_wechat_session(code: str) -> dict[str, str]:
                 resp.raise_for_status()
                 data = resp.json()
         except (httpx.HTTPError, ValueError) as exc:
-            raise ValueError("微信登录服务暂时不可用") from exc
+            raise _wechat_login_unavailable() from exc
 
-        if (
-            not isinstance(data, dict)
-            or data.get("errcode")
-            or not isinstance(data.get("openid"), str)
-            or not data["openid"].strip()
-        ):
-            raise ValueError("微信登录凭证无效")
+        if not isinstance(data, dict):
+            raise _wechat_login_unavailable()
+        provider_error_code = data.get("errcode")
+        if provider_error_code is not None and str(provider_error_code) != "0":
+            if str(provider_error_code) in _INVALID_WECHAT_CODE_ERRCODES:
+                raise _wechat_login_code_invalid()
+            raise _wechat_login_unavailable()
+        if not isinstance(data.get("openid"), str) or not data["openid"].strip():
+            raise _wechat_login_unavailable()
         return {
             "openid": data["openid"],
             "unionid": data.get("unionid")
@@ -88,7 +107,7 @@ async def _resolve_wechat_session(code: str) -> dict[str, str]:
         # 开发环境：从 code 派生 openid
         return {"openid": _dev_openid(code), "unionid": ""}
     # 生产环境禁止回退到可预测的开发身份。
-    raise ValueError("微信登录服务未配置")
+    raise _wechat_login_unavailable()
 
 
 async def _resolve_wechat_openid(code: str) -> str:

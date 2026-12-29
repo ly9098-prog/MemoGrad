@@ -22,6 +22,8 @@ _PUBLIC_HTTP_MESSAGES: dict[int, str] = {
 }
 
 _PUBLIC_ACCOUNT_MESSAGES = {
+    "WECHAT_LOGIN_CODE_INVALID": "微信登录凭证已失效，请重新点击微信登录",
+    "WECHAT_LOGIN_UNAVAILABLE": "微信登录服务暂不可用，请稍后重新点击登录",
     "REGISTRATION_CONSENT_REQUIRED": "请先阅读并同意用户协议和隐私政策",
     "REGISTRATION_CONSENT_OUTDATED": "协议版本不一致，请更新客户端后重新阅读并同意；仍无法登录请联系支持",
     "ACCOUNT_CLIENT_UPDATE_REQUIRED": "请更新小程序并阅读新的账号合并说明后再确认",
@@ -117,6 +119,9 @@ def _public_error_content(
 
 
 _API_ERROR_STATUS_GROUPS: dict[int, set[ErrorCode]] = {
+    401: {
+        ErrorCode.WECHAT_LOGIN_CODE_INVALID,
+    },
     503: {
         ErrorCode.QUEUE_UNAVAILABLE,
         ErrorCode.DB_UNAVAILABLE,
@@ -126,6 +131,7 @@ _API_ERROR_STATUS_GROUPS: dict[int, set[ErrorCode]] = {
         ErrorCode.AI_USER_POLICY_UNAVAILABLE,
         ErrorCode.RESOURCE_MEMORY_LOW,
         ErrorCode.RESOURCE_DISK_LOW,
+        ErrorCode.WECHAT_LOGIN_UNAVAILABLE,
     },
     429: {
         ErrorCode.QUEUE_FULL,

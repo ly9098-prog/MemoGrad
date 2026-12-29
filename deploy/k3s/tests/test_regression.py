@@ -48,6 +48,30 @@ def test_current_manifest_is_partitioned_without_omissions_or_duplicates():
     assert [suite for suite, *_ in plan["services"]][-1] == regression.SUITES[2]
 
 
+def test_auth_start_error_contract_is_in_ci_and_deploy_api_plan():
+    workflow = manifest()
+    path = "tests/test_api/test_auth_start_error_contract.py"
+    fixed_manifest = [
+        token
+        for step in workflow["jobs"]["lint-and-audit"]["steps"]
+        if step.get("name") == regression.SUITES[0]
+        for token in shlex.split(
+            step["run"].replace("\\\n", ""), comments=True
+        )
+        if token.startswith("tests/")
+    ]
+    assert fixed_manifest.count(path) == 1
+
+    plan = regression.regression_plan(workflow, ROOT / "backend")
+    by_shard = {
+        shard: [entry for _, paths, _, _ in jobs for entry in paths]
+        for shard, jobs in plan.items()
+    }
+    assert by_shard["api"].count(path) == 1
+    assert path not in by_shard["architecture"]
+    assert path not in by_shard["services"]
+
+
 @pytest.mark.parametrize(
     "command",
     [

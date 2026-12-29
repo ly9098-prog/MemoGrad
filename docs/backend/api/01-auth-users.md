@@ -35,6 +35,8 @@
 
 首次微信身份验证自动创建用户。响应字段以 `TokenResponse` 和 `UserResponse` 为准。
 
+登录错误使用统一 `{"error": {"code", "message", "retryable"}}` 契约：微信 code 无效或已消费时返回 `401 WECHAT_LOGIN_CODE_INVALID`（`retryable=false`），提示用户重新点击微信登录；微信登录配置缺失、网络失败或上游服务异常返回 `503 WECHAT_LOGIN_UNAVAILABLE`，`retryable=true`，提示检查网络后重新发起。错误响应不包含微信上游详情、AppSecret 或原始异常。code 是一次性凭证，客户端不得在网络或服务故障后自动重放同一 code。
+
 邮箱登录/注册：
 
 1. `POST /auth/email/start` 提交邮箱（`client=web`）、协议同意与版本，返回 `challenge_id`、`expires_in`、`resend_after`。

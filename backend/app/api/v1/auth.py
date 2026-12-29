@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.cache import CacheUnavailableError, cache
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.error_codes import ApiError, ErrorCode
 from app.core.runtime_paths import API_V1_PREFIX
 from app.core.security import (
     get_current_user,
@@ -47,6 +48,26 @@ def _user_login_rate_key(request: Request) -> str:
     client_ip = request.client.host if request.client else "unknown"
     digest = hashlib.sha256(client_ip.encode("utf-8")).hexdigest()
     return f"user:login:fail:{digest}"
+
+
+async def _record_invalid_wechat_code(request: Request, rate_key: str) -> None:
+    await record_user_security_event_safely(
+        action=UserSecurityAction.AUTH_FAILED,
+        actor_type="anonymous",
+        status="failed",
+        severity="normal",
+        client_source="miniprogram",
+        auth_provider="wechat",
+        reason_code="invalid_wechat_code",
+        request=request,
+    )
+    try:
+        await cache.increment_strict(rate_key, ttl=settings.USER_LOGIN_WINDOW_SEC)
+    except CacheUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service temporarily unavailable",
+        ) from exc
 
 
 @router.post("/auth/login", response_model=TokenResponse)
@@ -103,24 +124,13 @@ async def login(
         raise HTTPException(
             409, {"error_code": "WECHAT_IDENTITY_DETACHED", "message": str(exc)}
         ) from exc
+    except ApiError as exc:
+        if exc.code != ErrorCode.WECHAT_LOGIN_CODE_INVALID:
+            raise
+        await _record_invalid_wechat_code(request, rate_key)
+        raise
     except ValueError as e:
-        await record_user_security_event_safely(
-            action=UserSecurityAction.AUTH_FAILED,
-            actor_type="anonymous",
-            status="failed",
-            severity="normal",
-            client_source="miniprogram",
-            auth_provider="wechat",
-            reason_code="invalid_wechat_code",
-            request=request,
-        )
-        try:
-            await cache.increment_strict(rate_key, ttl=settings.USER_LOGIN_WINDOW_SEC)
-        except CacheUnavailableError as cache_exc:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Authentication service temporarily unavailable",
-            ) from cache_exc
+        await _record_invalid_wechat_code(request, rate_key)
         raise HTTPException(status_code=401, detail=str(e))
 
     try:

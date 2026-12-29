@@ -71,6 +71,10 @@ class ErrorCode(StrEnum):
     INTERNAL_ERROR = "INTERNAL_ERROR"
     VALIDATION_ERROR = "VALIDATION_ERROR"
 
+    # ── WeChat mini-program login ──
+    WECHAT_LOGIN_CODE_INVALID = "WECHAT_LOGIN_CODE_INVALID"
+    WECHAT_LOGIN_UNAVAILABLE = "WECHAT_LOGIN_UNAVAILABLE"
+
 
 class ApiError(Exception):
     """Unified API error with structured error code.

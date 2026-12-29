@@ -13,6 +13,7 @@ import asyncio
 import uuid
 from datetime import datetime
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -72,6 +73,137 @@ def _login(code=None):
 
 def _auth_header(token):
     return {"Authorization": f"Bearer {token}"}
+
+
+def _wechat_login_payload(code: str) -> dict[str, object]:
+    return {
+        "code": code,
+        "accepted_terms": True,
+        "agreement_version": settings.USER_AGREEMENT_VERSION,
+        "privacy_version": settings.PRIVACY_POLICY_VERSION,
+    }
+
+
+def _mock_wechat_exchange(
+    monkeypatch: pytest.MonkeyPatch,
+    response_data: object | None = None,
+    error: Exception | None = None,
+) -> list[tuple[tuple[object, ...], dict[str, object]]]:
+    requests = []
+
+    class FakeResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> object:
+            return response_data
+
+    class FakeAsyncClient:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            pass
+
+        async def __aenter__(self) -> "FakeAsyncClient":
+            return self
+
+        async def __aexit__(self, *_args: object) -> bool:
+            return False
+
+        async def get(
+            self, *args: object, **kwargs: object
+        ) -> FakeResponse:
+            requests.append((args, kwargs))
+            if error is not None:
+                raise error
+            return FakeResponse()
+
+    monkeypatch.setattr(
+        auth_api.user_service.httpx, "AsyncClient", FakeAsyncClient
+    )
+    return requests
+
+
+@pytest.mark.parametrize(
+    ("provider_error_code", "status_code", "error_code", "retryable"),
+    [
+        (40029, 401, "WECHAT_LOGIN_CODE_INVALID", False),
+        (40163, 401, "WECHAT_LOGIN_CODE_INVALID", False),
+        (45011, 503, "WECHAT_LOGIN_UNAVAILABLE", True),
+    ],
+)
+def test_wechat_provider_errors_have_safe_distinct_contract(
+    monkeypatch: pytest.MonkeyPatch,
+    provider_error_code: int,
+    status_code: int,
+    error_code: str,
+    retryable: bool,
+) -> None:
+    secret = "fixture-wechat-secret"
+    requests = _mock_wechat_exchange(
+        monkeypatch,
+        {
+            "errcode": provider_error_code,
+            "errmsg": f"private upstream detail {secret}",
+        },
+    )
+    monkeypatch.setattr(settings, "WECHAT_APP_ID", "fixture-wechat-app-id")
+    monkeypatch.setattr(settings, "WECHAT_APP_SECRET", secret)
+
+    response = client.post(
+        "/api/v1/auth/login", json=_wechat_login_payload("one-use-proof")
+    )
+
+    assert response.status_code == status_code
+    error = response.json()["error"]
+    assert error["code"] == error_code
+    assert error["retryable"] is retryable
+    assert error["message"] == {
+        "WECHAT_LOGIN_CODE_INVALID": "微信登录凭证已失效，请重新点击微信登录",
+        "WECHAT_LOGIN_UNAVAILABLE": "微信登录服务暂不可用，请稍后重新点击登录",
+    }[error_code]
+    assert "one-use-proof" not in response.text
+    assert secret not in response.text
+    assert "private upstream detail" not in response.text
+    assert len(requests) == 1
+
+
+def test_wechat_network_failure_is_retryable_and_does_not_replay_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    requests = _mock_wechat_exchange(
+        monkeypatch, error=httpx.ConnectError("private upstream detail")
+    )
+    monkeypatch.setattr(settings, "WECHAT_APP_ID", "fixture-wechat-app-id")
+    monkeypatch.setattr(settings, "WECHAT_APP_SECRET", "fixture-wechat-secret")
+
+    response = client.post(
+        "/api/v1/auth/login", json=_wechat_login_payload("one-use-proof")
+    )
+
+    assert response.status_code == 503
+    error = response.json()["error"]
+    assert error["code"] == "WECHAT_LOGIN_UNAVAILABLE"
+    assert error["retryable"] is True
+    assert "one-use-proof" not in response.text
+    assert "fixture-wechat-secret" not in response.text
+    assert "private upstream detail" not in response.text
+    assert len(requests) == 1
+
+
+def test_wechat_missing_server_configuration_is_retryable_503(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    monkeypatch.setattr(settings, "WECHAT_APP_ID", "")
+    monkeypatch.setattr(settings, "WECHAT_APP_SECRET", "")
+
+    response = client.post(
+        "/api/v1/auth/login", json=_wechat_login_payload("one-use-proof")
+    )
+
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "WECHAT_LOGIN_UNAVAILABLE"
+    assert response.json()["error"]["retryable"] is True
+    assert "one-use-proof" not in response.text
 
 
 def _security_actions(factory, user_id):

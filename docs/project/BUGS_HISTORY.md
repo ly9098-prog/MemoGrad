@@ -2,6 +2,14 @@
 
 > 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和运行时证据为准。
 
+## 2026-12-30 · 微信登录上游故障误报凭证无效，认证回归文件漏入 Deploy 计划（本地修复，未提交/部署）
+
+- 原因与影响：小程序 `/auth/login` 的微信 code 交换把网络、配置、微信上游错误与无效/已消费 code 都转成 `ValueError`，登录路由统一回 401 并把服务故障计入凭证失败；小程序因此显示会话失效类通用文案。`test_auth_start_error_contract.py` 已有 14 项回归但不在 CI 认证固定清单，Deploy 的 `regression_plan` 因而不会运行它。
+- 处理：新增 `WECHAT_LOGIN_CODE_INVALID`（仅微信明确无效/已消费 errcode 40029、40163，401 且不可重试）与 `WECHAT_LOGIN_UNAVAILABLE`（未配置、传输/响应解析错误及其他微信 errcode，503 且可重试）的安全错误契约；公开文案固定，不暴露上游 errmsg、AppSecret、原始异常或 login code。仅无效凭证仍记录认证失败与限流计数。小程序登录沿用匿名请求和关闭 401 自动重试；服务故障显示可重新点击的独立提示，后续点击重新取得 code，不自动重放一次性 code。CI 固定清单加入既有错误契约文件，Deploy 回归测试要求其唯一进入 API 分片。
+- 外部核对：GitHub 同类 [微信小程序 401 根因追踪](https://github.com/star8592/Kangaroo-Practice-Simulator/pull/69) 将 40029/40163 与配置、白名单及服务故障分开，未照搬其实现；Stack Overflow 对精确查询无结果，Reddit 请求被重置；微信官方 `wx.login` 文档可访问（[官方文档](https://developers.weixin.qq.com/miniprogram/dev/api/open-api/login/wx.login.html)），尝试的 `code2Session` 文档路径返回 404。分类依据本地隔离 mock 和本项目错误边界，不宣称已验证微信实时行为。
+- 验证：后端 `APP_ENV=test python3 -m pytest tests/test_api/test_auth_session.py tests/test_api/test_auth_start_error_contract.py tests/core/test_http_error_contract.py tests/architecture/test_http_error_boundaries.py -q` 为 107 项通过；另有微信 OAuth/身份/UnionID 与依赖方向测试 100 项通过。相关 app Ruff、改动 Python 文件严格 Ruff、`compileall -q app` 通过。小程序 API 契约 36 项、登录页 19 项通过，三处 `node --check` 通过。Deploy 全套 445 项通过、5 项跳过、119 个 subtests 通过；回归计划独立测试 13 项通过。工作树 YAML 可解析，计划从 origin/main 的 593 项增至 594 项（固定清单 590 项，另有 3+1 专项项）；目标文件只进入 API 分片一次。未发送真实微信/OAuth 请求、未上传小程序、未部署。
+- 当前状态：所有改动仅在 `fix-login-gates-wechat-errors` 工作树；未提交、未推送。
+
 ## 2026-12-29 · app 就绪恒 503 与 staging 迁移标记被启动清理删除（P0）
 
 - 原因：`71f729181` 将 HTTP readiness 抽到 `app.services.http_readiness` 时保留了 `../alembic` 相对路径；模块从 `app/main.py`（`/app/app/main.py`）下移到 `/app/app/services/` 后，路径解析为不存在的 `/app/app/alembic`，`check_alembic_head` 恒失败，生产 `/health/ready` 持续 503（`degraded=false`，数据库/Redis/staging/role/OCR 均正常）。同时 `staging_storage.sweep_temp_files` 会删除 staging 根目录下超过 24 小时的任意普通文件，包括迁移哨兵 `.memograd-migrated`；哨兵被删后，重新创建的 app Pod 在 `require-migrated-data` init 阶段 BackOff。

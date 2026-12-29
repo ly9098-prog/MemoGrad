@@ -21,6 +21,7 @@
 - 相关性：`_traceId` 先被剥离，再按 `_normalizeCorrelationId(_extractTraceId(data), 'tr')` 归一（合法正则 `^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$`，不合法则重新生成），请求头固定带 `X-Trace-ID`、`X-Request-ID`、`Content-Type: application/json`，仅当存在 token 时附加 `Authorization: Bearer <token>`。
 - 主动续签：`/auth/login` 跳过（`_skipProactiveRefresh`）；无 token 直接返回 `false`（不发请求）；无过期信息视为有效；剩余有效期 ≤ 3600 秒触发续签，失败时等待 1500ms 再试一次，仍失败返回 `false` 并由 `request` 抛 `AUTH_REQUIRED` 阻止无鉴权请求。
 - 401 重试：记录 `API_401_REFRESH`，先 `forceRefreshToken`（并发合并为同一次刷新），成功后改写 `Authorization`、生成新的 `X-Request-ID` 重试原请求一次；续签失败直接抛 `AUTH_REQUIRED`，不重试原请求。
+- 小程序 `POST /auth/login` 明确使用匿名鉴权并关闭 401 自动重试，即使本机存有旧会话也不附加旧 token、不续签、不清除旧会话；用户每次点击都先取得新的 `wx.login` code。`WECHAT_LOGIN_CODE_INVALID` 显示凭证失效提示，`WECHAT_LOGIN_UNAVAILABLE` 的 503 显示可重新发起的服务故障提示；网络/服务故障不得自动重放一次性 code。
 - 网络失败：记录 `API_ERROR`，除非 `options.suppressNetworkToast` 否则 toast「网络异常」，抛 `NETWORK_ERROR`（`statusCode: 0`，`raw` 保留原始错误）。
 - 响应：`_updateServerClock` 先更新时钟，再按响应头（回退请求 id）记录 `API_RESPONSE` 与调试快照；`statusCode >= 400` 时抛 `ApiError`（`raw: undefined`，`detail` 为安全 meta），否则返回 `res.data`。
 - 重定向：`_clearAuthAndRedirect` 调用 `clearSession({ preservePrivacyAcceptance: true, includeDebugSnapshots: true })`，并用 `_redirecting` 锁保证同一轮只 `reLaunch('/pages/login/login')` 一次；`resetRedirecting()` 供登录成功后解锁。

@@ -238,6 +238,12 @@ Page({
   },
 
   _loginErrorMessage(error) {
+    if (error && error.code === 'WECHAT_LOGIN_CODE_INVALID') {
+      return '微信登录凭证已失效，请重新点击微信登录'
+    }
+    if (error && error.code === 'WECHAT_LOGIN_UNAVAILABLE') {
+      return '微信登录服务暂不可用，请检查网络后稍后重新点击登录'
+    }
     if (error && error.code === 'REGISTRATION_CONSENT_REQUIRED') {
       return '请先阅读并同意用户协议和隐私政策'
     }

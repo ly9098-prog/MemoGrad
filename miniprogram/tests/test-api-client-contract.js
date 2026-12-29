@@ -636,6 +636,29 @@ test('WeChat proof rejection never refreshes a stale session or retries the one-
   }
 })
 
+test('WeChat service outage keeps its code and does not attach auth or replay the one-use code', async () => {
+  reset({ token: 'stale-access', refresh_token: 'stale-refresh', token_expires_at: 1 }, {
+    routes: { 'POST /auth/login': { statusCode: 503, data: {
+      error: { code: 'WECHAT_LOGIN_UNAVAILABLE', retryable: true },
+    }, header: {} } },
+  })
+  const originalLogin = wx.login
+  wx.login = async () => ({ code: 'unavailable-one-use-proof' })
+  try {
+    await assert.rejects(auth.wechatLogin(), error => {
+      assert.equal(error.code, 'WECHAT_LOGIN_UNAVAILABLE')
+      assert.equal(error.statusCode, 503)
+      assert.equal(error.detail.retryable, true)
+      return true
+    })
+    assert.deepEqual(calls.requests.map(call => call.url), ['/auth/login'])
+    assert.equal(calls.requests[0].header.Authorization, undefined)
+    assert.equal(memory.get('token'), 'stale-access')
+  } finally {
+    wx.login = originalLogin
+  }
+})
+
 test('failed session persistence rolls back all four auth keys', () => {
   reset({ privacy_acceptance: 'keep' })
   const originalWrite = wx.setStorageSync

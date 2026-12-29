@@ -123,6 +123,17 @@ test('login distinguishes consent failures using safe codes without exposing bac
   assert.match(message, /协议版本不一致/)
   assert.match(message, /更新小程序/)
   assert.doesNotMatch(message, /private value/)
+  const invalidCode = page._loginErrorMessage({
+    code: 'WECHAT_LOGIN_CODE_INVALID', message: 'private value',
+  })
+  assert.match(invalidCode, /凭证已失效/)
+  assert.doesNotMatch(invalidCode, /private value/)
+  const unavailable = page._loginErrorMessage({
+    code: 'WECHAT_LOGIN_UNAVAILABLE', message: 'private value',
+  })
+  assert.match(unavailable, /暂不可用/)
+  assert.match(unavailable, /重新点击登录/)
+  assert.doesNotMatch(unavailable, /登录状态已失效|private value/)
 })
 
 test('first-time entry reveals consent and login instead of a stuck startup screen', async () => {
