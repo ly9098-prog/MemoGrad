@@ -19,6 +19,7 @@ PUBLISH = yaml.load(
     (ROOT / ".github/workflows/publish-images.yml").read_text(), Loader=yaml.BaseLoader
 )
 REVISION = "c" * 40
+FIXED_CLOCK = "unset EPOCHSECONDS\nEPOCHSECONDS=100000\n"
 sys.path.insert(0, str(ROOT / "deploy/k3s"))
 import deploy_gateway  # noqa: E402
 
@@ -427,10 +428,9 @@ def test_offline_budget_covers_slow_v563_upload_and_detached_monitor(tmp_path):
     deadline = next(
         line for line in package["run"].splitlines() if "UPLOAD_DEADLINE=" in line
     )
-    started = int(time.time())
-    checked = run(deadline, tmp_path, {"GITHUB_ENV": str(env_file)})
+    checked = run(FIXED_CLOCK + deadline, tmp_path, {"GITHUB_ENV": str(env_file)})
     assert checked.returncode == 0
-    shared_seconds = int(env_file.read_text().split("=")[1]) - started
+    shared_seconds = int(env_file.read_text().split("=")[1]) - 100_000
     job_seconds = int(job["timeout-minutes"]) * 60
     assert job_seconds <= 6 * 3600
     checkout_seconds = int(checkout["timeout-minutes"]) * 60
@@ -455,16 +455,17 @@ def test_upload_failure_never_queues_release(tmp_path, budget, exit_code, messag
     executable(tmp_path / "ssh-keygen", "pass\n")
     executable(
         tmp_path / "timeout",
-        "import sys\nwith open('calls', 'a') as calls:\n"
+        "import sys\nif sys.argv[-1].startswith('layers '): raise SystemExit(2)\n"
+        "with open('calls', 'a') as calls:\n"
         "    print(sys.argv[-1], file=calls)\n"
         f"raise SystemExit({exit_code})\n",
     )
     checked = run(
-        transport(),
+        FIXED_CLOCK + transport(),
         tmp_path,
         {
             "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
-            "UPLOAD_DEADLINE": str(int(time.time()) + budget),
+            "UPLOAD_DEADLINE": str(100_000 + budget),
             "RUNNER_TEMP": str(tmp_path),
             "DEPLOY_HOST": "host.test",
             "DEPLOY_USER": "memograd-deploy",
@@ -842,7 +843,7 @@ def test_preflight_names_missing_configuration_without_values(tmp_path, missing)
         (0, "running", "999-2", 1),
     ],
 )
-@pytest.mark.parametrize("image_transport", ["offline", "registry"])
+@pytest.mark.parametrize("image_transport", ["offline", "offline-full", "registry"])
 def test_transport_requires_both_successful_unit_and_successful_matching_result(
     tmp_path, unit_exit, result_status, release_id, expected, image_transport
 ):
@@ -850,7 +851,7 @@ def test_transport_requires_both_successful_unit_and_successful_matching_result(
     package_dir.mkdir()
     names = (
         ("request.json", "backend.oci.tar", "frontend.oci.tar")
-        if image_transport == "offline"
+        if image_transport != "registry"
         else ("request.json",)
     )
     for name in names:
@@ -872,10 +873,12 @@ def test_transport_requires_both_successful_unit_and_successful_matching_result(
 from pathlib import Path
 with open(os.environ['CALLS'], 'a') as log:
     log.write(json.dumps(sys.argv[1:]) + '\n')
+if sys.argv[-1].startswith('layers '):
+    raise SystemExit(2)
 if sys.argv[-1].startswith('upload '):
     with tarfile.open(fileobj=sys.stdin.buffer, mode='r|') as archive:
         names = [item.name for item in archive]
-    expected = ['request.json', 'backend.oci.tar', 'frontend.oci.tar'] if os.environ['IMAGE_TRANSPORT'] == 'offline' else ['request.json']
+    expected = ['request.json'] if os.environ['IMAGE_TRANSPORT'] == 'registry' else ['request.json', 'backend.oci.tar', 'frontend.oci.tar']
     assert names == expected
     raise SystemExit(0)
 if sys.argv[-1].startswith('status '):
@@ -913,7 +916,7 @@ raise SystemExit(subprocess.run([
     )
     calls = tmp_path / "calls.jsonl"
     checked = run(
-        transport(),
+        FIXED_CLOCK + transport(),
         tmp_path,
         {
             "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
@@ -925,7 +928,7 @@ raise SystemExit(subprocess.run([
             "RELEASE_ID": "123-2",
             "CALLS": str(calls),
             "UNIT_EXIT": str(unit_exit),
-            "UPLOAD_DEADLINE": str(int(time.time()) + 16_000),
+            "UPLOAD_DEADLINE": "116000",
             "RESULT": json.dumps(
                 {
                     "status": result_status,
@@ -949,12 +952,15 @@ raise SystemExit(subprocess.run([
     if image_transport == "registry":
         assert limit == 3600
     else:
-        assert 15_990 <= limit <= 16_000
+        assert limit == 16_000
     assert "Upload progress:" in checked.stderr
     if expected == 0:
         assert "preflight: 2s" in checked.stdout
         assert "import-and-verify-images: 10s" in checked.stdout
     invocations = [json.loads(line) for line in calls.read_text().splitlines()]
+    if image_transport == "offline":
+        assert invocations.pop(0)[-1] == "layers 123-2"
+        assert "using full offline upload" in checked.stdout
     assert len(invocations) == (5 if unit_exit == 0 and expected == 0 else 4)
     assert invocations[0][-1] == "upload 123-2"
     assert invocations[1][-1] == "start 123-2"

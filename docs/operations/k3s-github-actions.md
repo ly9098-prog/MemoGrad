@@ -15,7 +15,7 @@
 | `DEPLOY_KEY` | 专用无口令 SSH 私钥，禁止提交仓库 |
 | `DEPLOY_KNOWN_HOSTS` | 从可信管理渠道取得并核对的服务器 OpenSSH known_hosts 记录，包含与 DEPLOY_HOST 匹配的主机标识 |
 
-SSH 开启 StrictHostKeyChecking，使用可信渠道确认的 known_hosts 与专用私钥。以 root 所有、0755 权限安装 `deploy-ssh.sh`。部署用户的 authorized_keys 使用 `restrict,command="<deploy-root>/deploy/k3s/deploy-ssh.sh"`。sudoers 仅允许 `/usr/bin/python3 -I <deploy-root>/deploy/k3s/deploy_gateway.py *`。wrapper、gateway、release.py 及其父目录由 root 管理，部署用户无写权限。网关仅接受 `upload RUNID-ATTEMPT`、`start RUNID-ATTEMPT` 和 `status RUNID-ATTEMPT`，拒绝 shell、端口转发、源码和可执行文件上传。
+SSH 开启 StrictHostKeyChecking，使用可信渠道确认的 known_hosts 与专用私钥。以 root 所有、0755 权限安装 `deploy-ssh.sh`。部署用户的 authorized_keys 使用 `restrict,command="<deploy-root>/deploy/k3s/deploy-ssh.sh"`。sudoers 仅允许 `/usr/bin/python3 -I <deploy-root>/deploy/k3s/deploy_gateway.py *`。wrapper、gateway、release.py 及其父目录由 root 管理，部署用户无写权限。新版网关仅接受 `layers`、`upload-delta`、`upload`、`start` 和 `status`，每个命令都要求 `RUNID-ATTEMPT` 参数，拒绝 shell、端口转发、源码和可执行文件上传。
 
 在仓库 Actions Variables 配置两个前端构建 origin：
 
@@ -31,7 +31,7 @@ Environment、Secrets、Variables 应在首次发布前核实。安全加固后�
 ## 使用方法
 
 1. 将经过审查的代码及工作流合并到 main，在 main 历史中的目标提交创建语义化版本 tag，例如 `v3.6.7`。
-2. Actions → Deploy → Run workflow，选择 main、填写 tag 和 image_transport，必要时填写两个构建 origin。image_transport 默认 offline；registry 的启用条件见下文。
+2. Actions → Deploy → Run workflow，选择 main、填写 tag 和 image_transport，必要时填写两个构建 origin。默认 `offline` 自动尝试复用镜像层，`offline-full` 强制上传完整包，`registry` 的启用条件见下文。
 3. 流程预检配置，固定 tag 的完整 commit SHA，确认它属于 origin/main 历史。Python 3.11 的 architecture、api、services 三个 Runner 完整分配该 revision 的 CI 回归清单。清单中的精确 pytest node ID、就绪边界集成参数和云 OCR 环境分别保留；不支持或缺失的参数与文件会阻断发布。发布源码与当前工具使用独立 checkout 目录。pip 下载缓存按依赖文件变化失效；K3s 工具、age 加密回归与严格 Kubernetes schema 验证在独立 tooling job 执行。
 4. 与测试并行复用 Publish Container Images，checkout 固定 SHA 构建两个 linux/amd64 候选镜像，仅推送 candidate-RUNID-ATTEMPT 标签。已有发布镜像的完整 revision、version、source 和两个 origin 标签全部匹配时复用其 digest。候选构建和复用均经三组测试与 tooling 门禁后，promote 再次检查 Git tag、镜像标签并复制原 manifest/index 发布正式版本及 SHA 标签；保留原 digest 和附属证明。两个镜像仓库的标签提升分别执行，某一角色提升失败会阻断服务器部署，重跑仍重新验证两角色。
 5. 收集实际 digest 并核对 revision。offline 模式在 Runner 用 skopeo 导出 OCI 包，保留镜像索引与附属证明并计算归档 SHA-256。registry 模式只生成含两个 GHCR digest、完整 revision、release_id 和空 archives 的 request.json。
@@ -118,6 +118,16 @@ Runner 的 `upload_release.py` 监督 tar、pv、SSH 三个进程。每 15 秒�
 2026-12-29 的 Deploy `52355473130` 首次使用新工作流完成 `v5.6.2` 发布。整个 run 约 14 分 58 秒；deploy job 从 18:21:00 UTC 到 18:27:45 UTC，共约 6 分 45 秒。三组后端回归并行执行，最慢的 api 分片约 6 分 57 秒；两个候选镜像构建约 1 分 9 秒，通过全部门禁后提升正式标签。Runner 打包约 35 秒，offline 包为 406,558,387 字节，上传 290 秒（约 1.40 MB/s），排队 2 秒，服务器监控 66 秒。生产旧网关仍按 offline 协议接收并成功发布；该轮服务器工具未升级，因此没有服务端分阶段计时，registry 增量拉取也尚未实测。
 
 CI 的后端使用 Python 3.12，Deploy 回归使用 Python 3.11，本轮保留发布回归，不直接以 CI 成功替代。若后续复用测试证明，必须核对同一完整 SHA、可信工作流、测试范围及运行环境。缓存机制见 [setup-python 官方说明](https://github.com/actions/setup-python#caching-packages-dependencies)，并行门禁语义见 [GitHub jobs.needs](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idneeds)。
+
+## 离线复用镜像层
+
+在获授权的维护窗口经受信任渠道安装并核验新版 `deploy_gateway.py`。Runner 使用 main 上的工作流与 `oci_delta.py`。服务器仅需配套网关，沿用现有发布程序和 SSH wrapper。首次验收选择 `offline`，核对 Actions Summary 的 `Offline delta` 复用数量、节省字节数、上传耗时和最终发布结果。旧网关、查询超过 30 秒、基线缺失、校验失败或无可复用层时，Runner 在上传前自动选择全量包。
+
+`layers` 只返回 `CURRENT_IMAGE_RELEASE` 指向的成功发布中两个私有归档的 [OCI blob](https://github.com/opencontainers/image-spec/blob/main/image-layout.md#blobs) 摘要。每个归档先验证 SHA-256，最多选取 256 个至少 1 MiB 的 blob。Runner 仅省去同一角色中摘要相同的内容，保留 tar 头、填充、索引和其余数据。传输仍使用原三个文件名，两个差量文件各以一行 JSON 记录待填回的偏移和摘要。
+
+`upload-delta` 按还原后的大小检查 2 GiB 单文件上限和 4 GiB 磁盘余量。网关从当前归档填回数据，核对两个完整归档的 SHA-256 后才写入 `UPLOADED`。传输中途若基线丢失、归档损坏或校验失败，本次上传失败。按失败处理核实状态后，可选 `offline-full` 重新 dispatch。后续发布可用这次成功的完整包作为基线。
+
+本地合成验证中，前后端两包共 387 MiB 镜像内容，假定其中 370 MiB 可复用。含外层 tar 的传输量从 405,831,680 降至 17,858,560 字节，两个归档还原后通过发布程序校验。新版网关已按校验和基线原子安装；经受限部署用户执行 `layers 52355473130-1`，当前成功基线两个归档各返回 7 个可复用 blob。线上节省量取决于实际镜像层命中情况，真实差量发布仍待下一次 Deploy 验收。
 
 ## 启用 registry 增量拉取
 

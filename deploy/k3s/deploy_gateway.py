@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fixed SSH command for uploading data and running the installed publisher."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,11 +12,14 @@ import stat
 import subprocess
 import sys
 import tarfile
+from typing import BinaryIO
 
 ROOT = Path("/opt/22408-ai/deploy/k3s")
-FILES = {"request.json", "backend.oci.tar", "frontend.oci.tar"}
+ARCHIVES = ("backend.oci.tar", "frontend.oci.tar")
+FILES = {"request.json", *ARCHIVES}
 MAX_ARCHIVE = 2 * 1024**3
 RESERVE = 4 * 1024**3
+MAX_LAYERS = 256
 PUBLIC_STAGES = {
     "preflight",
     "import-and-verify-images",
@@ -43,8 +47,112 @@ def private_root(path):
         raise ValueError("protected deployment directory required")
 
 
-def upload(directory, stream):
+def layer_offsets(handle: BinaryIO) -> dict[str, tuple[int, int]]:
+    layers = {}
+    with tarfile.open(fileobj=handle, mode="r:") as archive:
+        for member in archive:
+            digest = re.fullmatch(
+                r"blobs/sha256/([0-9a-f]{64})", member.name.removeprefix("./")
+            )
+            if (
+                digest
+                and member.isreg()
+                and not member.issparse()
+                and member.size >= 1024**2
+            ):
+                layers[digest[1]] = (member.offset_data, member.size)
+                if len(layers) == MAX_LAYERS:
+                    break
+    return layers
+
+
+def current_package(generated: Path) -> Path:
+    private_root(generated)
+    record = json.loads((generated / "CURRENT_IMAGE_RELEASE").read_text())
+    directory = Path(record["directory"])
+    match = re.fullmatch(r"actions-([0-9]{1,20}-[0-9]{1,6})", directory.name)
+    if not match or directory.parent != generated:
+        raise ValueError("invalid baseline directory")
+    private_root(directory)
+    if public_result(directory, match[1])["status"] != "succeeded":
+        raise ValueError("baseline release incomplete")
+    for name in ARCHIVES:
+        info = (directory / name).lstat()
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.geteuid()
+            or info.st_mode & 0o077
+            or not 0 < info.st_size <= MAX_ARCHIVE
+        ):
+            raise ValueError("invalid baseline archive")
+    return directory
+
+
+def layer_inventory(generated: Path) -> dict[str, list[str]]:
+    directory = current_package(generated)
+    request = json.loads((directory / "request.json").read_text())
+    inventory = {}
+    for name in ARCHIVES:
+        expected = request["archives"][name.split(".")[0]]["sha256"]
+        with (directory / name).open("rb") as handle:
+            if hashlib.file_digest(handle, "sha256").hexdigest() != expected:
+                raise ValueError("invalid baseline checksum")
+            handle.seek(0)
+            inventory[name] = list(layer_offsets(handle))
+    return inventory
+
+
+def copy_exact(source: BinaryIO, target: BinaryIO, count: int) -> None:
+    if count < 0:
+        raise ValueError("overlapping layers")
+    while count:
+        chunk = source.read(min(count, 1024**2))
+        if not chunk:
+            raise ValueError("truncated archive")
+        target.write(chunk)
+        count -= len(chunk)
+
+
+def restore_archive(
+    directory: Path, source: BinaryIO, member: tarfile.TarInfo, baseline: Path
+) -> None:
+    header = source.readline(65536)
+    plan = json.loads(header)
+    if (
+        not header.endswith(b"\n")
+        or not isinstance(plan, list)
+        or len(plan) > MAX_LAYERS
+    ):
+        raise ValueError("invalid reuse plan")
+    request = json.loads((directory / "request.json").read_text())
+    expected = request["archives"][member.name.split(".")[0]]["sha256"]
+    with (baseline / member.name).open("rb") as original:
+        layers = layer_offsets(original)
+        size = member.size - len(header) + sum(layers[key][1] for _, key in plan)
+        if (
+            not 0 < size <= MAX_ARCHIVE
+            or shutil.disk_usage(directory).free < size + RESERVE
+        ):
+            raise ValueError("insufficient space for reconstructed archive")
+        with (directory / member.name).open("xb+") as target:
+            for offset, key in plan:
+                if type(offset) is not int or offset > size:
+                    raise ValueError("invalid layer offset")
+                copy_exact(source, target, offset - target.tell())
+                position, length = layers[key]
+                original.seek(position)
+                copy_exact(original, target, length)
+            copy_exact(source, target, size - target.tell())
+            target.flush()
+            os.fsync(target.fileno())
+            target.seek(0)
+            if hashlib.file_digest(target, "sha256").hexdigest() != expected:
+                raise ValueError("reconstructed archive checksum mismatch")
+
+
+def upload(directory, stream, *, incremental=False):
     private_root(directory.parent)
+    baseline = current_package(directory.parent) if incremental else None
     directory.mkdir(mode=0o700)
     try:
         received = set()
@@ -68,16 +176,21 @@ def upload(directory, stream):
                 if shutil.disk_usage(directory).free < member.size + RESERVE:
                     raise ValueError("insufficient disk reserve")
                 source = archive.extractfile(member)
-                with (directory / member.name).open("xb") as target:
-                    shutil.copyfileobj(source, target, length=1024 * 1024)
-                    target.flush()
-                    os.fsync(target.fileno())
+                if incremental and member.name in ARCHIVES:
+                    restore_archive(directory, source, member, baseline)
+                else:
+                    with (directory / member.name).open("xb") as target:
+                        shutil.copyfileobj(source, target, length=1024 * 1024)
+                        target.flush()
+                        os.fsync(target.fileno())
                 received.add(member.name)
         request = json.loads((directory / "request.json").read_text())
         if not isinstance(request, dict):
             raise ValueError("invalid release request")
         transport = request.get("transport", "offline")
-        if transport not in ("offline", "registry"):
+        if transport not in ("offline", "registry") or (
+            incremental and transport != "offline"
+        ):
             raise ValueError("unknown image transport")
         expected = {"request.json"} if transport == "registry" else FILES
         if received != expected:
@@ -226,14 +339,19 @@ def main():
     )
     if os.geteuid() != 0 or len(sys.argv) != 2:
         return 2
-    match = re.fullmatch(r"(upload|start|status) ([0-9]{1,20}-[0-9]{1,6})", sys.argv[1])
+    match = re.fullmatch(
+        r"(layers|upload-delta|upload|start|status) ([0-9]{1,20}-[0-9]{1,6})",
+        sys.argv[1],
+    )
     if not match:
         return 2
     operation, release_id = match.groups()
     directory = ROOT / ".generated" / ("actions-" + release_id)
     try:
-        if operation == "upload":
-            upload(directory, sys.stdin.buffer)
+        if operation == "layers":
+            print(json.dumps(layer_inventory(directory.parent)))
+        elif operation in ("upload", "upload-delta"):
+            upload(directory, sys.stdin.buffer, incremental=operation == "upload-delta")
         elif operation == "start":
             start(directory, release_id)
         else:

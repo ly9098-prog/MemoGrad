@@ -16,11 +16,11 @@ on:
         required: false
         type: string
       image_transport:
-        description: "Registry reuses server image layers and requires preconfigured server-side GHCR access"
+        description: "Offline reuses cached OCI layers when available. Offline-full forces a full upload. Registry requires server GHCR access."
         required: true
         default: offline
         type: choice
-        options: [offline, registry]
+        options: [offline, offline-full, registry]
 
 permissions: {}
 
@@ -284,7 +284,7 @@ jobs:
               --release-id "$RELEASE_ID" --output "$package" --transport registry
             exit 0
           fi
-          [[ "$IMAGE_TRANSPORT" == offline ]]
+          [[ "$IMAGE_TRANSPORT" == offline || "$IMAGE_TRANSPORT" == offline-full ]]
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends skopeo pv
           auth_dir="$(mktemp -d "$RUNNER_TEMP/k3s-auth.XXXXXX")"
@@ -339,7 +339,7 @@ jobs:
           if [[ "$transport" == registry ]]; then
             expected_files="request.json "
             upload_files=(request.json)
-          elif [[ "$transport" == offline ]]; then
+          elif [[ "$transport" == offline || "$transport" == offline-full ]]; then
             expected_files="backend.oci.tar frontend.oci.tar request.json "
             upload_files=(request.json backend.oci.tar frontend.oci.tar)
           else
@@ -349,6 +349,17 @@ jobs:
           if [[ "$package_files" != "$expected_files" ]]; then
             echo '::error::Release package contains unexpected files'
             exit 1
+          fi
+          upload_command="upload $RELEASE_ID"
+          if [[ "$transport" == offline ]]; then
+            if timeout --kill-after=5s 30s ssh -n "${ssh_options[@]}" "$target" "layers $RELEASE_ID" \
+                >"$ssh_dir/layers.json" 2>/dev/null &&
+              python3 deploy/k3s/oci_delta.py "$package" "$ssh_dir/layers.json" "$ssh_dir/delta"; then
+              package="$ssh_dir/delta"
+              upload_command="upload-delta $RELEASE_ID"
+            else
+              echo 'No reusable OCI layers available, using full offline upload'
+            fi
           fi
           package_bytes="$(python3 - "$package" "${upload_files[@]}" <<'PY'
           from pathlib import Path
@@ -374,7 +385,7 @@ jobs:
           done
           timeout --signal=TERM --kill-after=15s "${upload_limit}s" \
             python3 deploy/k3s/upload_release.py "${upload_args[@]}" -- \
-            "${ssh_options[@]}" "$target" "upload $RELEASE_ID" || {
+            "${ssh_options[@]}" "$target" "$upload_command" || {
             upload_status=$?
             reason=failed
             if (( upload_status == 124 )); then reason='timed out'; fi

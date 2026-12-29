@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T14:53:40+08:00",
+  "generated_at": "2026-12-29T15:29:05+08:00",
   "count": 363,
   "documents": [
     {
@@ -7499,6 +7499,7 @@
         "健康检查边界",
         "失败处理",
         "发布耗时与优化",
+        "离线复用镜像层",
         "启用 registry 增量拉取",
         "验证与限制"
       ],
@@ -8189,6 +8190,7 @@
       "summary": "2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md",
       "tags": [],
       "headings": [
+        "2026-12-29 v5.6.3 离线复用镜像层",
         "2026-12-29 v5.6.3 离线包持续传输仍触发上传超时",
         "2026-12-29 Reliability Gate 小程序体积预算修复",
         "2026-12-29 annotated tag 发布与上传超时清理修复",

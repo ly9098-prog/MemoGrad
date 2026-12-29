@@ -8,6 +8,7 @@
 
 - `render.py`：从生产 Compose 的已解析 JSON 生成 Kubernetes JSON 清单，无第三方 Python 依赖；保留角色配置与现有 Nginx 模板。
 - `package_release.py`：从 GHCR 拉取固定 digest 镜像并生成本地私有 OCI 发布包（`backend.oci.tar`、`frontend.oci.tar`、`request.json`）。
+- `oci_delta.py`：Runner 根据当前成功发布的镜像层摘要生成离线差量包，受限网关在服务器还原并核对完整归档。
 - `release.py`：在主机侧校验私有包、候选 Schema 与预检结果，暂停维护定时器、停写并备份，导入镜像后按 Recreate 更新 Deployment；失败时按写入状态恢复或保持入口关闭，不自动迁移数据库。
 - `migrate_data.py inventory`：只读记录实际 Docker 卷和基础镜像 digest。
 - `migrate_data.py copy`：拒绝运行中的源卷、已有目标和空间不足；离线复制并验证文件内容、权限和属主。
@@ -38,7 +39,7 @@
 - `logs/`、`.docker/`：旧 `postgres-backup.service` 的日志与配置目录。
 - 每日备份输出在 `<backup-dir>`，不在仓库同步范围内。
 
-GitHub `Deploy` 经受限网关只上传 `request.json`、`backend.oci.tar`、`frontend.oci.tar` 三个数据文件。`release.py` 由 root 独立安装和更新。运维文件按精确文件清单更新，服务器侧 `.env`、证书、`.generated/` 或备份使用各自的维护流程。
+GitHub `Deploy` 的离线模式经受限网关上传 `request.json`、`backend.oci.tar`、`frontend.oci.tar`。默认 `offline` 优先复用镜像层，`offline-full` 强制传完整包，`registry` 仅传请求。`deploy_gateway.py` 和 `release.py` 由 root 独立安装和更新。运维文件按精确文件清单更新，服务器侧 `.env`、证书、`.generated/` 或备份使用各自的维护流程。
 
 ## 安全维护与恢复
 
