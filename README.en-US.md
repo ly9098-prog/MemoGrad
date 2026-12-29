@@ -59,34 +59,24 @@ There is more to discover: [meet the frog's laughter and tumble Easter eggs](#fr
 
 ### WeChat Mini Program
 
+From daily goals through focused exercises, mistake review, exam papers, formula recall, and focus timers—see the main study flow in one image.
+
 <p align="center">
-  <a href="assets/miniprogram-preview.webp"><img src="assets/miniprogram-preview.webp" alt="High-resolution Mini Program preview: learning home, daily goals, formula recall, and topic exercises" width="100%" /></a>
+  <a href="assets/miniprogram-overview.webp"><img src="assets/miniprogram-highlights.webp" alt="MemoGrad WeChat Mini Program highlights: learning home, study report, focused exercises, mistake review, 408 exam papers, knowledge detail, formula library, and Pomodoro statistics" width="100%" /></a>
 </p>
 
 <p align="center">
-  <a href="assets/miniprogram-review.webp"><img src="assets/miniprogram-review.webp" alt="High-resolution Mini Program preview: mistake review, blind recall, due reviews, and 408 exam papers" width="100%" /></a>
+  <img src="assets/qr_code.jpg" alt="MemoGrad Mini Program QR code" width="144" />
 </p>
 
-<p align="center"><sub>Learning home · Topic exercises · Mistake review · Exam papers. Click an image for the lossless original.</sub></p>
+<p align="center">Scan to try the WeChat Mini Program, or open the <a href="https://xzshub.top">Web learner</a>.</p>
 
 ### Web Learner
 
+Review study trends, activity landscape, subject performance, and weak knowledge points on the big screen to plan what to study next.
+
 <p align="center">
   <a href="assets/user-web-dashboard.webp"><img src="assets/user-web-dashboard.webp" alt="MemoGrad learner dashboard: notifications, study trends, 3D activity landscape, subject performance, and weak knowledge points" width="100%" /></a>
-</p>
-
-<p align="center">
-  <sub>Learner dashboard · Notifications, study trends, activity landscape, and subject performance. Click for the 2880-pixel-wide original.</sub>
-</p>
-
-> Updated on 2026-12-28 from the current working tree and illustrative sample data. Mini Program previews use compiled WXML rendered at 3× resolution; the Web dashboard is captured locally at 2× resolution. Static previews use lossless WebP. The welcome tour is recorded from the real `/welcome` page, with animated WebP, GIF fallback, and a still poster for reduced-motion preferences. Mini Program previews are not device screenshots. No real user data is shown.
-
-<p align="center">
-  <img src="assets/qr_code.jpg" alt="MemoGrad Mini Program QR code" width="132" />
-</p>
-
-<p align="center">
-  <sub>Scan to try the WeChat Mini Program</sub>
 </p>
 
 <a id="features"></a>
@@ -687,8 +677,6 @@ Take a short break between exercises. This silent recording shows two real inter
 - **Watch it tumble:** quickly click the frog twice in scene 3, “错题复盘” (mistake review), and watch it get back on its feet.
 
 [Try it yourself on the welcome page →](https://xzshub.top/welcome)
-
-<p align="center"><sub>Real page interactions · Silent recording · Animated WebP with GIF fallback · Static poster for reduced motion</sub></p>
 
 </details>
 

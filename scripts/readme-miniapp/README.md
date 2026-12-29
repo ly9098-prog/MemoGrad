@@ -1,6 +1,6 @@
 # 小程序 README 总览图
 
-在仓库根目录运行。最终图是 [miniprogram-overview.webp](../../assets/miniprogram-overview.webp)，可在本地打开 [index.html](../../assets/miniprogram-overview/index.html) 查看排版源文件，逐张原图在同目录的 [screens](../../assets/miniprogram-overview/screens/)。
+在仓库根目录运行。README 使用 [8 张精选图](../../assets/miniprogram-highlights.webp)，点击后打开 [完整 25 张总览](../../assets/miniprogram-overview.webp)。精选图直接复用逐张原图，由 `generate-highlights.py` 生成；可在本地打开 [index.html](../../assets/miniprogram-overview/index.html) 查看完整图排版源文件，原图在同目录的 [screens](../../assets/miniprogram-overview/screens/)。
 
 ## 生成与检查
 
@@ -25,7 +25,9 @@ python3 scripts/readme-miniapp/verify.py
 
 不带参数会重新采集全部页面并生成最终图。`--compose-only` 校验页面源码、资源、数据夹具、适配器与截图哈希；它只允许复用未改变的采集结果。修改 `sheet.css` 后可以直接重排，修改小程序源码、`fixtures.cjs`、`runtime.css` 或渲染适配器后需重新采集。已保存的图像与清单可仅用 `verify.py` 检查，不需要浏览器或开发者工具。
 
-生成器使用临时目录保存 PNG 和编译中间结果，完成后仅移除自己创建的临时目录。原有 `assets/miniprogram-preview.webp`、`miniprogram-review.webp` 保留，英文 README 仍引用它们。
+完整总览素材更新后，用 `python3 scripts/readme-miniapp/generate-highlights.py` 重建 README 精选图和校验清单。精选页为学习首页、学习报告、专项练习、错题本、408 真题、知识点详情、速记卡库和番茄钟统计。
+
+生成器使用临时目录保存 PNG 和编译中间结果，完成后仅移除自己创建的临时目录。原有 `assets/miniprogram-preview.webp`、`miniprogram-review.webp` 保留为历史素材，中英文 README 均改用本总览图。
 
 ## 来源与边界
 

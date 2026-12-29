@@ -47,7 +47,7 @@
 从每日目标、专项练习与错题复盘，到真题套卷、知识速记和专注计时，一张图看完主要学习流程。
 
 <p align="center">
-  <a href="assets/miniprogram-overview.webp"><img src="assets/miniprogram-overview.webp" alt="MemoGrad 微信小程序总览：25 张手机预览，展示学习首页、计划、学习报告、专项练习、错题复习、408 真题、知识图谱、速记卡浏览与背诵、番茄钟和消息" width="100%" /></a>
+  <a href="assets/miniprogram-overview.webp"><img src="assets/miniprogram-highlights.webp" alt="MemoGrad 微信小程序精选页面：学习首页、学习报告、专项练习、错题复盘、408 真题、知识点详情、速记卡库和番茄钟统计" width="100%" /></a>
 </p>
 
 <p align="center">

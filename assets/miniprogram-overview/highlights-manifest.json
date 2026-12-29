@@ -1,0 +1,61 @@
+{
+  "output": "assets/miniprogram-highlights.webp",
+  "dimensions": [
+    3600,
+    4560
+  ],
+  "sha256": "769527270578a53e556cac479dcdbe4d40ac10af6b9fbb5b627c39351547fdb6",
+  "bytes": 2022444,
+  "sourceManifestSha256": "f80f70cff57499b327f1f587ab20f55bc8bc50e73357076cd33fd4782d2145f6",
+  "generatorSha256": "a955368fbf32e1b57ab7e735c47fca0a6ecb3da9bea9404e4b3515ec2a928428",
+  "pages": [
+    {
+      "id": "home",
+      "label": "学习首页",
+      "screenshot": "assets/miniprogram-overview/screens/home.webp",
+      "sha256": "b56d0a0cce010c349f499b241a8f227bb46e05f1577e44a2569b6fe7ddc8cd5a"
+    },
+    {
+      "id": "dashboard",
+      "label": "学习报告",
+      "screenshot": "assets/miniprogram-overview/screens/dashboard.webp",
+      "sha256": "fc88a5c676a89fb22dbd9bc59b71870677627d33ee05310527eb1fe90cbc20ad"
+    },
+    {
+      "id": "practice",
+      "label": "专项练习",
+      "screenshot": "assets/miniprogram-overview/screens/practice.webp",
+      "sha256": "bde005243edace72a08aed89334f92b4d321fc453f761f2d4ba99487747db85f"
+    },
+    {
+      "id": "wrong-book",
+      "label": "错题复盘",
+      "screenshot": "assets/miniprogram-overview/screens/wrong-book.webp",
+      "sha256": "b4a92fe7f3e4531146697525140b49e88b4b46e359c76077f78fcba3f7724f71"
+    },
+    {
+      "id": "papers",
+      "label": "408 真题",
+      "screenshot": "assets/miniprogram-overview/screens/papers.webp",
+      "sha256": "db414f63409596e0472b28eedab578e5a279e1861f0e38a1a8849c157a4648cf"
+    },
+    {
+      "id": "knowledge-detail",
+      "label": "知识点详情",
+      "screenshot": "assets/miniprogram-overview/screens/knowledge-detail.webp",
+      "sha256": "3b19f9f0289f00f5de3a3627614e22b93e04dc6728b245a455620b6dc311bae8"
+    },
+    {
+      "id": "formulas",
+      "label": "速记卡库",
+      "screenshot": "assets/miniprogram-overview/screens/formulas.webp",
+      "sha256": "e01d96882b09c5b7ef17f7c80ce56be6ad1fada08f4d44d1a4c777de71b2cbf6"
+    },
+    {
+      "id": "pomodoro-stats",
+      "label": "番茄钟统计",
+      "screenshot": "assets/miniprogram-overview/screens/pomodoro-stats.webp",
+      "sha256": "20f5829c54845e4101b07e1399080c733ad39d0bfb6a2f4f38c8aab85df95f58"
+    }
+  ]
+}

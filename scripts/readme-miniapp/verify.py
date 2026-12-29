@@ -54,9 +54,30 @@ def main() -> None:
         assert decoded.width >= (1000 if args.draft else 2400)
     assert digest(final) == manifest["output"]["sha256"]
     assert final.stat().st_size == manifest["output"]["bytes"]
+    highlights_manifest_path = output / "highlights-manifest.json"
+    highlights_manifest = json.loads(highlights_manifest_path.read_text())
+    highlights_generator = Path(__file__).parent / "generate-highlights.py"
+    assert digest(highlights_generator) == highlights_manifest["generatorSha256"]
+    assert digest(output / "manifest.json") == highlights_manifest["sourceManifestSha256"]
+    assert len(highlights_manifest["pages"]) == 8
+    for item in highlights_manifest["pages"]:
+        assert digest(repo / item["screenshot"]) == item["sha256"], item["screenshot"]
+    highlights = repo / highlights_manifest["output"]
+    with Image.open(highlights) as decoded:
+        decoded.load()
+        assert list(decoded.size) == highlights_manifest["dimensions"]
+        assert decoded.width >= 2400
+    assert digest(highlights) == highlights_manifest["sha256"]
+    assert highlights.stat().st_size == highlights_manifest["bytes"]
     source = (output / "index.html").read_text()
     assert source.count('class="phone"') == len(pages)
-    for name, text in [(output / "index.html", source), (repo / "README.md", (repo / "README.md").read_text())]:
+    for name, text in [
+        (output / "index.html", source),
+        (repo / "README.md", (repo / "README.md").read_text()),
+        (repo / "README.en-US.md", (repo / "README.en-US.md").read_text()),
+    ]:
+        if name.name in {"README.md", "README.en-US.md"}:
+            assert 'href="assets/miniprogram-overview.webp"><img src="assets/miniprogram-highlights.webp"' in text
         for link in re.findall(r'(?:src|srcset|href)="([^"]+)"', text):
             parsed = urlsplit(link)
             if parsed.scheme or not parsed.path or link.startswith("//"):
@@ -67,8 +88,8 @@ def main() -> None:
             parsed = urlsplit(link)
             if not parsed.scheme and parsed.path:
                 assert (name.parent / unquote(parsed.path)).exists(), link
-    print(f"PASS: {len(pages)} decoded screenshots; {len(covered)}/{len(routes)} routes ({manifest['coverage']['percent']}%); "
-          f"{len(manifest['sources'])} source hashes; distinct browse/recite; HTML/README links; "
+    print(f"PASS: {len(pages)} full previews, {len(highlights_manifest['pages'])} selected; {len(covered)}/{len(routes)} routes ({manifest['coverage']['percent']}%); "
+          f"{len(manifest['sources'])} source hashes; distinct browse/recite; HTML/READMEs links; "
           f"{manifest['output']['width']}×{manifest['output']['height']} output")
 
 
