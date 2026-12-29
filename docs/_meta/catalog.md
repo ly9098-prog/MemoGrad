@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**364**
-- 生成时间：2026-12-29T16:05:57+08:00
+- 生成时间：2026-12-29T18:14:08+08:00
 
 ## 根目录入口（29）
 
@@ -233,9 +233,9 @@
 | [多身份认证与四域入口](../auth/multi-identity-auth.md) | reference | 2026-12-29 | 更新时间：2026-12-29（当前源码核对） 当前范围： - 普通用户与 Admin 仍是彼此隔离的身份域；Admin 不通过小程序关联、网站 OAuth 或 UnionID 获得登录能力或权限。 - 网站微信 OAuth + UnionID 已实现，WECHATWEBENABLED 默认关闭；开启后用于网站微信登录、已登录 Web 用户绑定及微信 step-up。网站 AppID 对应 wechatweb 身份，不得与小程序的 wechat 身份混用 |
 | [用户 Web 与小程序显式账号统一](../auth/user-mini-binding_2026-11-29.md) | reference | 2026-12-29 | 日期：2026-11-29，Asia/Shanghai。方案经用户“开始实施”授权 |
 | [Web 微信授权与 UnionID 关联](../auth/wechat-web-unionid_2026-11-28.md) | reference | 2026-12-29 | 2026-12-29 状态校正：网站 OAuth/UnionID 机制继续用于普通用户网站微信登录与身份绑定，但当前生产 WECHATWEBENABLED=false，真实网站应用与跨端账号验收仍未完成。管理员关联学习账号已改用独立的 Web 与小程序双端确认，不依赖网站应用配置；2026-11-29 生产记录已确认普通用户统一与管理员关联两组开关为 true、Schema 为 v33detachedwechat，见账号边界发布证据。本文 2026-11-28 当时“新流程未… |
-| [visual-review](../auth/evidence/binding-1c-2026-11-28/visual-review.md) | evidence | 2026-11-29 |  |
-| [visual-review](../auth/evidence/binding-dialog-session-2026-11-28/visual-review.md) | evidence | 2026-11-29 |  |
-| [visual-review](../auth/evidence/profile-native-current-fix-2026-11-28/visual-review.md) | evidence | 2026-11-29 |  |
+| [visual-review](../auth/evidence/binding-1c-2026-11-28/visual-review.md) | evidence | 2026-12-29 |  |
+| [visual-review](../auth/evidence/binding-dialog-session-2026-11-28/visual-review.md) | evidence | 2026-12-29 |  |
+| [visual-review](../auth/evidence/profile-native-current-fix-2026-11-28/visual-review.md) | evidence | 2026-12-29 |  |
 
 ## 后端契约（`backend/`，25）
 

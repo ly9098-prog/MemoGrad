@@ -2,6 +2,14 @@
 
 > 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和运行时证据为准。
 
+## 2026-12-29 · app 就绪恒 503 与 staging 迁移标记被启动清理删除（P0）
+
+- 原因：`71f729181` 将 HTTP readiness 抽到 `app.services.http_readiness` 时保留了 `../alembic` 相对路径；模块从 `app/main.py`（`/app/app/main.py`）下移到 `/app/app/services/` 后，路径解析为不存在的 `/app/app/alembic`，`check_alembic_head` 恒失败，生产 `/health/ready` 持续 503（`degraded=false`，数据库/Redis/staging/role/OCR 均正常）。同时 `staging_storage.sweep_temp_files` 会删除 staging 根目录下超过 24 小时的任意普通文件，包括迁移哨兵 `.memograd-migrated`；哨兵被删后，重新创建的 app Pod 在 `require-migrated-data` init 阶段 BackOff。
+- 影响面：v5.6.3 候选 app 无法就绪，Deploy `52486148175` 在 `start-candidate-writers` 失败；DNS/入口 Pod 被关闭，公网 443 中断。数据卷和业务库未删除，迁移状态 `COMPLETE` 保留。
+- 处理：`3ed28724f` 将 readiness 的 Alembic 路径改为 `../../alembic`；`sweep_temp_files` 显式跳过 `.memograd-migrated`。现场以最小可逆方式恢复：补回 staging 卷哨兵、在运行容器内临时链接 `/app/app/alembic -> /app/alembic` 使现有候选 app 就绪，并恢复 nginx 到 1 副本；未删除 `PENDING_RELEASE`、未回退旧镜像或旧库。
+- 验证：`tests/core/test_staging_storage.py`、`test_readiness_dependency_probes.py`、`test_runtime_staging_startup.py`、`test_health_polling.py` 与相关 architecture 文件共 178 项通过；`tests/integration/test_readiness.py` 59 项按既有条件跳过。`compileall`、`ruff check app/ --ignore I001,F401,N818`、改动文件严格 ruff 通过；`ruff format --check` 对改动 app 文件通过（测试文件既有格式漂移未处理）。生产现场：8 个 Deployment 均 Available，app/nginx 1/1；域名根 307、www 301、admin 307、api `/health/live` 200、根 `/health/live` 200、`/health` 200。
+- 发布状态：源码修复 `3ed28724f` 已提交；尚未创建新版本标签或再次 Deploy。生产当前运行候选 `2803928fe`/v5.6.3 镜像，带上述现场缓解；`PENDING_RELEASE` 保留待新版本发布统一收口。
+
 ## 2026-12-29 · GitHub 登录启动返回通用 HTTP 422（已提交并合入 main；生产待发布复验）
 
 - 证据边界：用户给出的 `req_b598c33b34fc42c48b7bd42c` 只有 HTTP 422、通用文案和 `retryable=false`，没有原始请求体或访问日志，不能直接断定本次请求命中哪条分支。生产 v5.6.2（tag 指向 `b6c2e3aaf36c689143f159e3777beb8f5d3e7734`，见 `DEPLOY_CHANGELOG`、`CURRENT_STATE`）的 Web 登录页与 `miniprogram/config.js` 均为 `2026-11-20`，且 v5.6.2 的 `publish-images.yml` 未向 Web 构建传入协议版本参数，因此镜像按源码默认值 `2026-11-20` 构建；`docs/operations/miniapp-device-regressions_2026-12-29.md` 记录迁移时生产 Compose 解析出的 `app` 协议版本为 `2026-12-26`，并为另一请求（微信 code 登录）记录旧版本返回 `HTTP_422`、新版本返回 `HTTP_401`。据此，协议版本不一致是本次 `HTTP_422` 的强候选，但同一 422 分支也承接 `GithubOAuthError`（未配置或缓存不可用），没有该请求日志时不能完全排除。

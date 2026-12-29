@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-29 Deploy 52486148175 候选写作者启动失败（已现场恢复，待新版本收口）
+
+- 现场证据：`actions-52486148175-1/result.json` 为 `failed`，`failed_stage=start-candidate-writers`，`new_writers_started=true`、`recovered=false`；`start-candidate-writers` 耗时 180 秒，`backup-with-writers-stopped` 16 秒已完成。候选 app Pod `0/1`，`require-migrated-data` 曾因缺少 staging `.memograd-migrated` BackOff；补回标记重建后 app 启动，但 `17:59:25 staging.sweep count=1` 再次删除标记，`17:59:27` 起 `/health/ready` 持续 503。
+- 根因：readiness 的 Alembic 脚本路径在 `71f729181` 抽离后错误解析到 `/app/app/alembic`；同时 staging 启动清理把迁移哨兵当旧临时文件删除。两项共同使候选 app 无法就绪，发布按“候选可能已写入”策略关闭入口并保留 `PENDING_RELEASE`。
+- 恢复：在现有数据卷上补回 `/var/lib/memograd-k3s/staging_data/.memograd-migrated`，对运行中的候选 app 做可逆路径链接使 readiness 返回 200，再手动将 nginx 恢复为 1 副本；未删除 `PENDING_RELEASE`、未运行旧镜像、未恢复迁移前卷、未重发 Deploy。核实结果：8 个 Deployment Available，app/nginx 1/1，域名根 307、www 301、admin 307、api `/health/live` 200、根 `/health/live` 200、`/health` 200；备份定时器 active，磁盘余量 11G。
+- 永久修复：`3ed28724f` 修正 readiness 路径为 `../../alembic`，清除 staging 清理对 `.memograd-migrated` 的删除，并补精确回归；178 项相关测试通过。当前 `CURRENT_IMAGE_RELEASE` 仍指向 v5.6.2 的 `52355473130-1`，候选镜像 `2803928fe` 未形成新成功发布记录；由协调方创建新版本标签并走 Deploy 收口，现场缓解不替代正式发布。
+
+---
+
 ## 2026-12-29 客户端协议与部署版本错配的复发防范（文档与规范）
 
 既有邮箱、微信及 GitHub 登录记录显示，客户端源码、构建参数、实际包和后端运行配置分别维护，单端测试或健康检查不能证明登录兼容。已证实的 `2026-11-20`/`2026-12-26` 错配与个别仅有通用 422 的待定请求，继续按 [BUGS_HISTORY](BUGS_HISTORY.md) 和[真机记录](../operations/miniapp-device-regressions_2026-12-29.md)保留证据边界。
