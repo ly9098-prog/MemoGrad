@@ -148,7 +148,7 @@ k3s kubectl -n memograd rollout status deployment/admin --timeout=300s
 k3s kubectl -n memograd rollout status deployment/web --timeout=300s
 ~~~
 
-核对 worker/scheduler 的角色日志、数据库与 Redis 心跳、队列积压以及任务完成证据。在线 `v5.6.2` 清单没有 worker/scheduler 的 HTTP 探针；`main@a064a942c` 已加入本地协议 1 exec 探针但尚未部署/应用到在线 Deployment。不能只把“进程活着”包装成任务链路健康，仍须执行真实的异步任务与导出验收。API liveness 使用 /health/live，readiness 使用 /health/ready，均带生产 Host。
+核对 worker/scheduler 的角色日志、数据库与 Redis 心跳、队列积压以及任务完成证据。`a064a942c` 已加入本地协议 1 exec 探针并随 `v5.6.3` 部署镜像；普通 Deploy 只替换镜像，在线 worker/scheduler 的 exec 探针清单须以实际 Deployment 为准。不能只把“进程活着”包装成任务链路健康，仍须执行真实的异步任务与导出验收。API liveness 使用 /health/live，readiness 使用 /health/ready，均带生产 Host。
 
 检查源 Nginx 已停止、80/443 空闲后，启动新入口。该动作会恢复公网访问；若需要封闭验收，应先在已授权入口/安全组策略下限制访问。
 

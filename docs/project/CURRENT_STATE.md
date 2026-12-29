@@ -11,11 +11,11 @@ canonical: true
 # 当前实现快照（2026-12-29）
 
 > 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。
-> **版本边界**：生产运行 revision 为 `b6c2e3aaf36c689143f159e3777beb8f5d3e7734`（annotated tag `v5.6.2`，Deploy `52355473130`）；核对时本地与 `origin/main` 均为 `a064a942c29fb7ead2126a9c6c573309dc9f90f0`，已包含健康检查、role health、OCR readiness 与 K3s 发布协议 1 改动，但这些提交尚未部署，不等于生产版本。
+> **版本边界**：生产运行 revision 为 `cce2f38636c2d146b92c5ce4dfaa178ac9ee2c9a`（annotated tag `v5.6.3`，Deploy `52506927563`，release_id `52506927563-1`）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 已随该版本部署。`v5.6.3` 发布时本地与 `origin/main` 均为该 revision；后续文档提交不改写生产版本。
 > **核验方式（2026-12-29）**：静态扫描当前工作树的 `backend/`、`admin-frontend/`、`miniprogram/`、`deploy/` 与 `.github/workflows/`；直接导入路由并生成 OpenAPI，使用 AST/文件遍历统计测试与模型，离线执行 `alembic heads`。生产版本、CI 和公网结果沿用已有发布记录，本轮未重新查询生产数据库或公网服务。
 > **本轮边界**：当前实现仅完成静态核验与计数，未执行完整测试套件、真实账号登录态全流程、小程序真机或生产发布验收。“已实现”表示当前工作树源码存在；“已验证”只指已有 CI、发布运行或历史验收记录确认的事实。
-> **发布记录**：`b6c2e3aaf` 的 CI `52355424644`、Reliability Gate `52355424648`、CodeQL `52355423614` 均成功；Deploy `52355473130` 已发布 `v5.6.2`，此后未再部署当前分支后续提交。`v5.6.1` 与 Deploy `52205116984` 作为上一版回退基线保留；工作流成功不等于所有安全告警已由 GitHub 重扫关闭。
-> **服务器发布工具**：2026-12-29 已独立安装对应 `v5.6.2` 的 `release.py` 与 `deploy_gateway.py`，完成源码摘要、只读预检、网关状态及真实 systemd notify 冒烟检查；八个 Deployment 的 UID/generation/spec、定时器和业务发布标记保持不变。服务器上的 `release.py` 仍是 `b6c2e3aa` 基线，不包含 `a064a942c` 新增的 `ROLE_HEALTH_PROTOCOL=1` 预检；详见[发布工具升级记录](DEPLOY_CHANGELOG.md#2026-12-29--生产-k3s-发布工具独立升级b6c2e3aaf)。
+> **发布记录**：`cce2f3863` 的 CI `52503547529`、Reliability Gate `52503547593`、CodeQL `52503546793` 均成功；Deploy `52506927563` 已发布 `v5.6.3`，此前失败的 Deploy `52486148175-1` 经一次性向前恢复核准接续并归档旧 PENDING/approval/evidence。`v5.6.2` 与 Deploy `52355473130` 作为上一版基线保留；工作流成功不等于所有安全告警已由 GitHub 重扫关闭。
+> **服务器发布工具**：2026-12-29 在 `.generated/tools-forward-recovery-20261229T110010Z/` 备份旧工具后，root 0600 安装含角色健康协议 1 预检与受控向前恢复的 `release.py`（SHA-256 `2e5feebf…`）并完成编译；`deploy_gateway.py` 保持 `810fc992…` 未改。相关一次性核准已随 `v5.6.3` 成功发布消耗并归档，详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md#2026-12-29--v563-生产事故恢复与受控接续发布cce2f3863--deploy-52506927563)。
 
 ## 1. 产品与服务面
 
@@ -139,7 +139,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 ### 生产与发布基线
 
 - 生产入口：单节点 K3s v1.37.4+k3s1（单 server；内置 SQLite 仅作集群 datastore，应用数据为 PostgreSQL 15/pgvector 与 Redis 7）；8 个 Deployment 为 `postgres`、`redis`、`app`、`worker`、`scheduler`、`admin`、`web`、`nginx`。GitHub Actions 经受限网关发布固定 digest 镜像，由服务器侧 `release.py` 导入并更新，见[迁移运行手册](../operations/k3s-single-node-migration.md)和 [GitHub Actions 发布](../operations/k3s-github-actions.md)。旧 `deploy/scripts/deploy.sh` 受 `deploy/k3s/.generated/ACTIVE` 标记拦截，仅保留作回退资料。
-- 生产运行版本：tag `v5.6.2`、revision `b6c2e3aaf36c689143f159e3777beb8f5d3e7734`；Deploy run `52355473130` 已完成，后验健康检查与核心路由检查通过，详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。当前本地与 `origin/main` 的 `a064a942c` 不在该生产版本中。
+- 生产运行版本：tag `v5.6.3`、revision `cce2f38636c2d146b92c5ce4dfaa178ac9ee2c9a`；Deploy run `52506927563` 已完成，后验健康检查、readiness、核心路由与镜像 digest 核对通过，详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。
 - GitHub workflow 共 4 个：`ci.yml`（主质量门禁）、`reliability.yml`、`deploy.yml`（tag + 固定 commit 发布）与 `publish-images.yml`（镜像构建/发布）。部署不自动执行 Schema 迁移。
 - 生产配置必须满足 `APP_ENV=production` 且 `DEPLOYMENT_PROFILE=cloud_api`。
 - 后端角色：`app`（HTTP）、`worker`（pipeline/reaper/AI prewarm）、`scheduler`（清理/导出/outbox/通知派发/邮件投递/推荐指标/健康监控）；可选 `ocr_worker.daemon` 独立轮询远程 OCR 并在子进程运行 PaddleOCR。K3s 渲染器将 `worker` 的 `OCR_EXECUTION_BACKEND` 设为 `disabled`。
@@ -148,14 +148,14 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 - 导出/自适应：`EXPORT_DOCX_ENABLED=True`、`EXPORT_WEBSOCKET_ENABLED=True`；`ADAPTIVE_LEARNING_ENABLED`、`ADAPTIVE_INTERVAL_ENABLED`、`ADAPTIVE_DIFFICULTY_ENABLED`、`ADAPTIVE_PATH_ENABLED`、`ADAPTIVE_WEIGHT_ENABLED` 默认开启，`ADAPTIVE_DRY_RUN=False`。
 - 质量/安全：`UNIFIED_SAFETY_MODE=shadow`、`DOMAIN_QUALITY_GATE_MODE=off`、`QUALITY_GATE_ENFORCE_ENABLED=False`、`STRUCTURE_FREEZE_MODE=legacy`；生产是否覆盖需查环境，不能从代码默认值推断。
 
-### 健康检查与发布协议 1（已提交、未部署）
+### 健康检查与发布协议 1（已随 v5.6.3 部署）
 
-- **状态边界**：以下改动已随 `main@a064a942c29fb7ead2126a9c6c573309dc9f90f0` 提交并推送至 `origin/main`，但尚未部署；生产仍运行 `v5.6.2`，普通 Deploy 只替换镜像，不会自动把新探针或新环境变量写入在线 Deployment。完整语义与升级顺序见[健康检查边界](../operations/k3s-github-actions.md#健康检查边界)。
+- **状态边界**：以下改动已随 `v5.6.3`（`cce2f3863`，Deploy `52506927563`）部署，生产 `/health/ready` 返回 200 且 `degraded=false`；普通 Deploy 只替换镜像，不会自动把新探针或新环境变量写入在线 Deployment，在线角色探针以实际 Deployment 清单为准。完整语义与升级顺序见[健康检查边界](../operations/k3s-github-actions.md#健康检查边界)。
 - **API readiness**：`/health/live` 只检查 HTTP 进程响应；`/health/ready` 总预算 4 秒，其中 DB、Redis、Alembic、staging 可写性、角色依赖与 OCR 静态配置共用 3 秒核心预算，超时取消并返回 503。核心通过后并行执行 staging 容量与队列诊断，每项 250 毫秒并发刷新预算；异常或超时返回 200、`degraded=true`。
 - **缓存与日志**：Alembic 版本、staging、容量与队列按进程缓存，正常 60 秒、失败/降级 5 秒并合并并发刷新；不可变 Alembic head 单独缓存，迁移目录解析与文件系统检查移出事件循环。队列不可用或容量失败标记降级；`app.readiness` 仅在状态变化时记录 `health.readiness.changed`，健康访问日志保留失败、首条恢复和至少 1 秒的慢请求，DEBUG 下完整输出。
 - **OCR readiness**：`/health/ready` 只校验 OCR 静态配置与云端隔离，不请求远端 PaddleOCR；无效云端 OCR 配置仍为 503。显式 PaddleX 连通性诊断统一请求同源 `/openapi.json` 且仅 2xx 成功；该路由不等于真实识别验收，也不作为核心刷题 API 的准入依赖。
 - **worker/scheduler 心跳**：角色健康协议版本为 `ROLE_HEALTH_PROTOCOL=1`。进程初始化后每 10 秒向 `ROLE_HEALTH_FILE` 原子写入协议、角色、PID/进程启动标识、单调更新时间及受管任务健康状态；校验脚本要求角色与 PID 匹配、受管常驻任务非空且未结束、标记不超过 45 秒。临时 I/O 失败持续重试并只记录首条警告与首次恢复，退出时清理标记。K3s 渲染器为 `worker`/`scheduler` 增加 `/tmp/memograd-{worker,scheduler}-health.json` 和 `python -m app.core.role_health --check <role>` exec 探针：startup 每 10 秒、最多失败 30 次；liveness/readiness 每 15 秒、最多失败 3 次；单次超时 5 秒。
-- **发布预检协议**：仓库 `deploy/k3s/release.py` 的只读预检 Pod 会先导入候选镜像的 `ROLE_HEALTH_PROTOCOL`，要求值为 1 且 `check_role_health` / `monitor_role_health` 可调用，再验证 Alembic head 与挂载权限；缺失模块、入口或协议不符会在暂停维护定时器和停止业务写入前阻断，`v5.6.2` 等旧镜像会被拒绝。服务器当前安装的 `release.py` 仍是 `b6c2e3aa` 基线，不包含这项新检查；上线该保护需另行授权更新服务器工具和构建含协议 1 的新镜像。
+- **发布预检协议**：仓库 `deploy/k3s/release.py` 的只读预检 Pod 会先导入候选镜像的 `ROLE_HEALTH_PROTOCOL`，要求值为 1 且 `check_role_health` / `monitor_role_health` 可调用，再验证 Alembic head 与挂载权限；缺失模块、入口或协议不符会在暂停维护定时器和停止业务写入前阻断，`v5.6.2` 等旧镜像会被拒绝。服务器当前安装的 `release.py`（`2e5feebf…`）已包含这项检查，并由 `v5.6.3` 候选镜像于停写前实际验证通过。
 
 证据：`backend/app/core/config.py`、`deployment_profile.py`、`production_config_validator.py`、`backend/app/main.py`、`backend/app/core/{readiness_cache,readiness_response,runtime_task_registry,role_health,ocr_health}.py`、`backend/app/services/{ocr_readiness,ocr_paddlex_http_client,readiness_dependency_probes}.py`、`.github/workflows/deploy.yml`、`deploy/k3s/render.py`、`deploy/k3s/release.py`。
 
@@ -165,6 +165,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 
 | 漂移 | 处理 |
 |---|---|
+| v5.6.3 发布后本页仍写生产 `v5.6.2` 与“未部署” | 更新生产为 `v5.6.3@cce2f3863`、Deploy `52506927563`；健康检查与协议 1 已部署，服务器 `release.py` 已更新为 `2e5feebf…` 并通过发布实际验证 |
 | 本页将生产版本与当前源码边界混同，并一度把 `a064a942c` 写成 `822dd236b` 上的未提交改动 | 拆分生产 `v5.6.2@b6c2e3aa` 与本地/远端 `main@a064a942c`；明确 health/K3s 改动已提交但未部署，服务器发布工具仍是 `v5.6.2` 基线 |
 | 路由对象数与 OpenAPI operation 混用，且旧值为 Public 212/214、Admin 269、合计 494/496 | 2026-12-29 重新静态导入并调用 `app.openapi()`：明确路由对象与 path/method operation 两种口径，更新为本地 497 路由对象 / 441 paths / 496 operations，`cloud_api` 为 495 / 439 / 494 |
 | 后端、Admin 与小程序测试静态计数过期 | 更新为后端 971 个 `test_*.py`、11,098 个 AST `test_` 函数定义（3,090 async）；Admin 253 个 `.test.ts`；小程序 395 个顶层测试脚本、412 个测试目录 JS、7 个渲染 fixture，并注明统计方式与未运行边界 |
@@ -206,7 +207,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 - 管理端 50 个页面、42 个 `(admin)` 页面、44 个权限键、24 项 `adminRoutes`、253 个 `.test.ts` 文件均为 2026-12-29 源码计数；本轮未执行 `npm run check`。已发布 commit 的 CI/Reliability 结果只能证明该 commit。
 - 小程序 28 个注册页面、395 个顶层测试脚本、412 个测试目录 JS 和 7 个渲染 fixture 均为 2026-12-29 静态计数；未用微信开发者工具编译，也未做模拟器/真机验收。
 - 生产数据库、生产功能开关、SMTP/GitHub/微信平台、对象存储、OCR/AI 外部服务、真实邮件送达和备份恢复均未在本轮重新连接或实测。
-- `a064a942c` 的 readiness、role health、OCR readiness 与 K3s 协议 1 改动已提交并推送，但未部署；worker/scheduler 探针未应用到生产 Deployment，服务器 `release.py` 尚未安装协议预检，`v5.6.2` 旧镜像的生产拒绝行为也尚未实际触发验证。
+- `a064a942c` 的 readiness、role health、OCR readiness 与 K3s 协议 1 改动已随 `v5.6.3` 部署；服务器 `release.py` 已安装协议预检并经 `v5.6.3` 发布实际验证。普通 Deploy 只替换镜像，是否已将 worker/scheduler exec 探针写入在线 Deployment 清单需以实际清单核验，本页不据渲染器源码断言。
 - `.gitignore` 当前放行 `docs/**/*.md`、`_meta/catalog.json`、`_meta/search-index.json` 和 `scripts/docs` 的维护文件；既有已跟踪的图片、日志、JSON 等证据不会因此自动取消跟踪。核验时 `docs/` 有 520 个已跟踪文件（365 个 Markdown 及 155 个既有证据/工具文件）。实际状态仍以 `git status` 和 `git ls-files docs` 为准。
 - 此前的 CodeQL / Secret Scanning 整改、Admin 权限边界修复已随 `v5.6.1` 发布并包含在 `v5.6.2` 生产基线中；`a064a942c` 是 2026-12-29 的 readiness/role health/K3s 发布协议提交，不应与旧安全整改或生产版本混同。
 

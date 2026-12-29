@@ -16,7 +16,7 @@
 - **变更原因**：2026-11-20 新增独立 Admin 主机、邮箱 OTP、已验证邮箱密码恢复、临时密码首登改密与 host-only refresh Cookie。源码、迁移和本地测试已完成，未部署生产。
 - **变更原因**：2026-11-21 普通用户读取不再使用独立只读 JWT/Cookie 与 `/readonly/*` 业务副本。现改为复用原题库/图谱 Admin API，由后端按 Admin/普通用户身份域分别鉴权，并对普通用户限制方法/路径白名单、可见范围和响应投影；不进入 Admin RBAC，不涉及数据库迁移。
 - **变更原因**：2026-12-28 同步通知管理：Admin 端新增 `notification:read` / `notification:send` 权限与 `/api/admin/v1/notifications*` 路由，覆盖收件人搜索、预览、图片上传、立即/定时发布、编辑、删除、撤回及邮件投递状态；完整契约以[通知中心](../backend/notifications.md)为准。
-- **变更原因**：2026-12-29 按当前源码拆分 Admin 命名空间 `/api/admin/v1/health*` 与公开网关 `/health*`、`/api/v1/health`；修正 `/api/admin/v1/health/ready` 的 `dashboard:read` 鉴权与“进入 handler 后”的 HTTP 200 降级语义，并标明 `main@a064a942c` 的根 `/health/ready` 增强已提交但尚未部署。
+- **变更原因**：2026-12-29 按当前源码拆分 Admin 命名空间 `/api/admin/v1/health*` 与公开网关 `/health*`、`/api/v1/health`；修正 `/api/admin/v1/health/ready` 的 `dashboard:read` 鉴权与“进入 handler 后”的 HTTP 200 降级语义，并同步 `a064a942c` 的根 `/health/ready` 增强已随 `v5.6.3` 部署。
 
 ---
 
@@ -175,7 +175,7 @@ Admin 命名空间下的路径均以 `Base URL` 为前缀，即 `/api/admin/v1/h
 | GET | `/health/ready` | DB、Redis、Alembic head、staging、角色依赖、OCR 配置、队列与 draining 的综合 readiness | 公开 | 关键依赖失败为 503；退化但不影响接流时为 200 且 `degraded=true` |
 | GET | `/api/v1/health` | 用户 API 域公开健康摘要 | 公开 | DB/Redis 正常为 200，否则 503；只返回 `status`、`version`、`timestamp` |
 
-生产模式下根 `/health/ready` 只返回 `status` 与 `degraded`，不暴露依赖拓扑或内部错误；非生产环境附带 `checks`。`main@a064a942c` 为根 readiness 增加了 4 秒总超时、3 秒关键依赖超时、Alembic/staging/queue 短时缓存、远端 OCR 排除及 staging 空间不足降级；该提交已推送 `origin/main`，但尚未部署，不能把这些源码行为视为当前生产事实。生产发布状态以 `project/DEPLOY_CHANGELOG.md` 和实际镜像为准。
+生产模式下根 `/health/ready` 只返回 `status` 与 `degraded`，不暴露依赖拓扑或内部错误；非生产环境附带 `checks`。`a064a942c` 为根 readiness 增加了 4 秒总超时、3 秒关键依赖超时、Alembic/staging/queue 短时缓存、远端 OCR 排除及 staging 空间不足降级；该实现已随 `v5.6.3` 部署生产。生产发布状态以 `project/DEPLOY_CHANGELOG.md` 和实际镜像为准。
 
 ### 3.2.1 系统运维 `/system` 与任务 `/tasks`
 

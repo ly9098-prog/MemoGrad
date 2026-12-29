@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**364**
-- 生成时间：2026-12-29T18:43:03+08:00
+- 生成时间：2026-12-29T19:48:36+08:00
 
 ## 根目录入口（29）
 
@@ -413,7 +413,7 @@
 | [OCR识别异常](../project/BUGS.md) | reference | 2026-12-29 | 本轮修复已全面处理以下 5 个案例 + 5 个系统性架构问题（P0-P1）， 详见下方各案例标记和文末修复总结 |
 | [Bugs History](../project/BUGS_HISTORY.md) | historical | 2026-12-29 | 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准 |
 | [变更日志](../project/CHANGELOG.md) | historical | 2026-12-29 | 记录项目重大变更 |
-| [当前实现快照（2026-12-29）](../project/CURRENT_STATE.md) | active | 2026-12-29 | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 b6c2e3aaf36c689143f159e3777beb8f5d3e7734（annotated tag v5.6.2，Deploy 52355473130）；核对时本地与 origin/main 均为 a064a942c29fb7ead2126a9c6c573309dc9f90f0，已包含健康检查、role health、OC… |
+| [当前实现快照（2026-12-29）](../project/CURRENT_STATE.md) | active | 2026-12-29 | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 cce2f38636c2d146b92c5ce4dfaa178ac9ee2c9a（annotated tag v5.6.3，Deploy 52506927563，releaseid 52506927563-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 已随该版本部署。v5.6.3 发布… |
 | [Deploy Bugs History — 部署问题与修复记录](../project/DEPLOY_BUGS_HISTORY.md) | historical | 2026-12-29 | 2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md |
 | [Deploy Changelog — 生产发布与部署变更记录](../project/DEPLOY_CHANGELOG.md) | historical | 2026-12-29 | 2026-11-08 自 docs/project/DEPLOYPLAN.md 拆分（原 §0.1–0.3、§6–§8），章节编号沿用原文件，外部引用按号检索仍有效。 现行部署架构、流程与环境变量见 docs/project/DEPLOYPLAN.md；部署问题与修复记录见 docs/project/DEPLOYBUGSHISTORY.md。 2026-10-23 变更：移除原 §9.6/§9.7 两条生产补录番茄钟记录（一次性运维操作，留痕移至 docs/project/C… |
 | [部署方案：K3s 当前入口与旧 Compose 回退参考](../project/DEPLOY_PLAN.md) | reference | 2026-12-29 | 更新时间：2026-12-29（当前生产入口与迁移 head；历史发布条目保留原日期） 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 operations/README.md、GitHub Actions 发布单节点 K3s 和单节点 K3s 迁移运行手册。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／deploy.sh 命令仅在明确回退时使用。 当前迁移事实（2026-12-28 离线核验）：Alembic hea… |

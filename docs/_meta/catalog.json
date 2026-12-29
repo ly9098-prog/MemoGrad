@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T18:43:03+08:00",
+  "generated_at": "2026-12-29T19:48:36+08:00",
   "root": "docs",
   "count": 364,
   "documents": [
@@ -830,7 +830,7 @@
         "2026-11-23 普通用户 AI 额度批量与初始默认值"
       ],
       "lines": 969,
-      "bytes": 68315,
+      "bytes": 68236,
       "updated": "2026-12-29",
       "topics": [
         "backend-data",
@@ -1249,7 +1249,7 @@
         "相关链接"
       ],
       "lines": 114,
-      "bytes": 10301,
+      "bytes": 10299,
       "updated": "2026-12-29",
       "topics": [
         "admin"
@@ -2910,7 +2910,7 @@
         "相关链接"
       ],
       "lines": 316,
-      "bytes": 25131,
+      "bytes": 25061,
       "updated": "2026-12-29",
       "topics": [
         "architecture",
@@ -5903,7 +5903,7 @@
         "相关链接"
       ],
       "lines": 291,
-      "bytes": 13629,
+      "bytes": 13621,
       "updated": "2026-12-29",
       "topics": [
         "backend-data",
@@ -8437,8 +8437,8 @@
         "启用 registry 增量拉取",
         "验证与限制"
       ],
-      "lines": 194,
-      "bytes": 39374,
+      "lines": 195,
+      "bytes": 39867,
       "updated": "2026-12-29",
       "topics": [
         "deployment-data"
@@ -8472,7 +8472,7 @@
         "生产目录边界与清理记录（2026-12-27）"
       ],
       "lines": 313,
-      "bytes": 33624,
+      "bytes": 33651,
       "updated": "2026-12-29",
       "topics": [
         "deployment-data"
@@ -9052,7 +9052,7 @@
         "相关链接"
       ],
       "lines": 1166,
-      "bytes": 214511,
+      "bytes": 214620,
       "updated": "2026-12-29",
       "topics": [
         "governance",
@@ -9068,7 +9068,7 @@
       "summary": "记录项目重大变更",
       "tags": [],
       "headings": [
-        "2026-12-29：健康检查与角色健康协议 1（`a064a942c`，尚未部署）",
+        "2026-12-29：健康检查与角色健康协议 1（`a064a942c`，已随 v5.6.3 部署）",
         "2026-12-29：v5.6.2 发布链路优化与生产更新",
         "2026-12-28：v5.6.1 生产更新与 Admin 权限边界修复",
         "2026-12-28：v5.6.0、通知中心、官网与单节点 K3s 发布",
@@ -9109,7 +9109,7 @@
         "相关链接"
       ],
       "lines": 601,
-      "bytes": 69769,
+      "bytes": 69937,
       "updated": "2026-12-29",
       "topics": [
         "governance",
@@ -9122,7 +9122,7 @@
       "area": "project",
       "lifecycle": "active",
       "authority": "canonical",
-      "summary": "用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 b6c2e3aaf36c689143f159e3777beb8f5d3e7734（annotated tag v5.6.2，Deploy 52355473130）；核对时本地与 origin/main 均为 a064a942c29fb7ead2126a9c6c573309dc9f90f0，已包含健康检查、role health、OC…",
+      "summary": "用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 cce2f38636c2d146b92c5ce4dfaa178ac9ee2c9a（annotated tag v5.6.3，Deploy 52506927563，releaseid 52506927563-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 已随该版本部署。v5.6.3 发布…",
       "tags": [
         "current",
         "architecture",
@@ -9147,7 +9147,7 @@
         "小程序 / 用户 Web",
         "9. 部署、健康检查与运行默认值",
         "生产与发布基线",
-        "健康检查与发布协议 1（已提交、未部署）",
+        "健康检查与发布协议 1（已随 v5.6.3 部署）",
         "10. 文档校正记录",
         "2026-12-29",
         "2026-12-28",
@@ -9155,8 +9155,8 @@
         "11. 待确认 / 未验证",
         "12. 继续阅读"
       ],
-      "lines": 221,
-      "bytes": 27171,
+      "lines": 222,
+      "bytes": 27472,
       "updated": "2026-12-29",
       "topics": [
         "governance"
@@ -9171,7 +9171,7 @@
       "summary": "2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md",
       "tags": [],
       "headings": [
-        "2026-12-29 Deploy 52486148175 候选写作者启动失败（已现场恢复，待新版本收口）",
+        "2026-12-29 Deploy 52486148175 候选写作者启动失败（已现场恢复并由 v5.6.3 受控接续收口）",
         "2026-12-29 客户端协议与部署版本错配的复发防范（文档与规范）",
         "2026-12-29 v5.6.3 离线复用镜像层",
         "2026-12-29 v5.6.3 离线包持续传输仍触发上传超时",
@@ -9191,8 +9191,8 @@
         "9.4 容器时区与北京时间时差",
         "相关链接"
       ],
-      "lines": 229,
-      "bytes": 28725,
+      "lines": 230,
+      "bytes": 30184,
       "updated": "2026-12-29",
       "topics": [
         "governance",
@@ -9209,6 +9209,7 @@
       "summary": "2026-11-08 自 docs/project/DEPLOYPLAN.md 拆分（原 §0.1–0.3、§6–§8），章节编号沿用原文件，外部引用按号检索仍有效。 现行部署架构、流程与环境变量见 docs/project/DEPLOYPLAN.md；部署问题与修复记录见 docs/project/DEPLOYBUGSHISTORY.md。 2026-10-23 变更：移除原 §9.6/§9.7 两条生产补录番茄钟记录（一次性运维操作，留痕移至 docs/project/C…",
       "tags": [],
       "headings": [
+        "2026-12-29 — v5.6.3 生产事故恢复与受控接续发布（cce2f3863 / Deploy 52506927563）",
         "2026-12-29 — v5.6.2 Release、镜像发布与发布门禁修复（b6c2e3aaf / 72129ccca）",
         "2026-12-29 — 生产 K3s 发布工具独立升级（b6c2e3aaf）",
         "2026-12-29 — v5.6.2 发布链路优化与生产更新（b6c2e3aaf）",
@@ -9284,8 +9285,8 @@
         "8.6 服务器 .env 推荐值（完整版）",
         "相关链接"
       ],
-      "lines": 858,
-      "bytes": 150783,
+      "lines": 869,
+      "bytes": 155846,
       "updated": "2026-12-29",
       "topics": [
         "governance",
@@ -9331,7 +9332,7 @@
         "相关链接"
       ],
       "lines": 532,
-      "bytes": 78544,
+      "bytes": 78505,
       "updated": "2026-12-29",
       "topics": [
         "governance",
@@ -9901,7 +9902,7 @@
         "决策记录"
       ],
       "lines": 45,
-      "bytes": 2970,
+      "bytes": 2987,
       "updated": "2026-12-29",
       "topics": [
         "uncategorized"
@@ -9989,7 +9990,7 @@
         "读发布记录的规则"
       ],
       "lines": 49,
-      "bytes": 3618,
+      "bytes": 3570,
       "updated": "2026-12-29",
       "topics": [
         "deployment-data"
@@ -10052,7 +10053,7 @@
         "读历史时注意"
       ],
       "lines": 48,
-      "bytes": 3062,
+      "bytes": 3043,
       "updated": "2026-12-29",
       "topics": [
         "import-ai"

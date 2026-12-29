@@ -4,7 +4,7 @@
 > 适用范围：`backend/`、`deploy/` 及生产 K3s 配置
 > 事实依据：源码、K3s/旧 Compose 配置、生产只读探测。未执行过写操作/压测的内容会明确标注。
 > 2026-12-28 生产范围更新：Redis 仍在单节点 K3s 内运行，机制、键空间和稳定性约束继续适用；当前运行、只读检查与备份命令见 §8，当前运维入口见 [operations/README.md](../operations/README.md)。§2 表中的旧 Compose 服务名与 §9 的 `docker exec`/`deploy.sh` 命令仅用于旧 Compose 回退，不再代表当前生产操作。
-> 2026-12-29 源码说明：根 `/health/ready` 的 4 秒总 deadline、3 秒关键依赖检查、Alembic/staging 进程内 TTL 缓存及 250ms staging-space/queue probe 已随 `main@a064a942c` 提交并推送，但尚未部署，不代表当前生产已运行该实现。
+> 2026-12-29 发布说明：根 `/health/ready` 的 4 秒总 deadline、3 秒关键依赖检查、Alembic/staging 进程内 TTL 缓存及 250ms staging-space/queue probe 已随 `v5.6.3`（`cce2f3863`）部署生产。
 
 ## 1. 结论摘要
 
@@ -169,11 +169,11 @@ Admin 已实现的完整键空间（与代码同步）：
 | SSE / 导出推送 | 降级 DB 轮询 |
 | Staging 引用计数 | 生产抛错，不删文件 |
 | 严格分布式锁 | 获取失败，任务跳过 |
-| `/health/ready` | Redis 是关键依赖，生产探测失败返回 503；队列/暂存空间等非关键探测只标记 `degraded` 并返回 200。`main@a064a942c` 的 4s/3s 有界 readiness 已提交但尚未部署 |
+| `/health/ready` | Redis 是关键依赖，生产探测失败返回 503；队列/暂存空间等非关键探测只标记 `degraded` 并返回 200。`a064a942c` 的 4s/3s 有界 readiness 已随 `v5.6.3` 部署 |
 
 ## 5. 2026-09-28 稳定性修复记录
 
-1. **readiness 真实探测**：2026-09-28 将 `/health/ready` 改为调用 `check_redis()` 真实探测而不是由组件自身缓存兜底；2026-12-29 `main@a064a942c` 进一步收敛为 4 秒总 deadline、3 秒关键检查、Alembic/staging 进程内 TTL 缓存和 250ms 非关键 space/queue probe，且远端 OCR 不参与流量准入。新 readiness 已提交并推送，但尚未部署。
+1. **readiness 真实探测**：2026-09-28 将 `/health/ready` 改为调用 `check_redis()` 真实探测而不是由组件自身缓存兜底；2026-12-29 `main@a064a942c` 进一步收敛为 4 秒总 deadline、3 秒关键检查、Alembic/staging 进程内 TTL 缓存和 250ms 非关键 space/queue probe，且远端 OCR 不参与流量准入。新 readiness 已随 `v5.6.3` 部署生产。
 2. **持久化与内存策略**：生产 Redis 显式 `--appendonly yes --appendfsync everysec`，`--maxmemory 192mb --maxmemory-policy noeviction`，容器 `mem_limit` 由 128m 提升到 256m，给 AOF 重写/碎片留出余量。
 3. **备份与还原入口（当时旧 Compose）**：新增 `deploy/scripts/redis_backup.sh`（BGSAVE + 原生 RDB 归档 + 文件头校验 + 保留期清理）和 `deploy/scripts/redis_restore.sh`（AOF-safe 恢复）；当时的 `deploy.sh backup` 同时备份 PostgreSQL 与 Redis，另有 `backup-redis`、`redis-restore` 子命令。这些入口现在仅作旧 Compose 回退。
 4. **OCR 信号量语义对齐**：PaddleOCR-VL 在 production/cloud_api 下 Redis 失败改为抛错拒绝，只有本地开发降级。

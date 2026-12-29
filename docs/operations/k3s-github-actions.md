@@ -62,7 +62,7 @@ Deploy 的 promote 与独立 Publish 的正式镜像写入，按镜像仓库共�
 
 ## 健康检查边界
 
-2026-12-29 已随 `main@a064a942c` 提交并推送，尚未部署：
+2026-12-29 已随 `main@a064a942c` 提交，并经 `v5.6.3`（`cce2f3863`）生产部署；以下为当前已上线语义：
 
 - API `/health/live` 仅检查 HTTP 进程响应。`/health/ready` 总等待预算为 4 秒，其中数据库、Redis、Alembic、staging 可写性、角色依赖和 OCR 静态配置共用 3 秒核心检查预算，超时返回 503 并取消检查。随后并行执行容量和队列诊断，每项刷新预算 250 毫秒。核心检查通过时，非核心诊断异常或超时返回 200、`degraded=true`。
 - Alembic 版本、staging 可写性/容量和队列诊断按进程缓存，正常结果 60 秒，失败或降级结果 5 秒，并发刷新合并。镜像内不可变的 Alembic head 单独缓存，迁移目录解析和文件系统检查移出事件循环。存储故障最迟可能等待当前正常缓存到期才被发现。容量统计失败返回 `status=unavailable` 并标记降级。
@@ -75,7 +75,7 @@ Deploy 的 promote 与独立 Publish 的正式镜像写入，按镜像仓库共�
 
 **发布边界**：普通 Deploy 仅替换现有 Deployment 镜像，不会自动加入新环境变量和 exec 探针。API 的健康检查修复随新镜像生效；worker/scheduler 探针需先发布包含 `app.core.role_health` 的镜像，再单独审查并应用对应角色的清单差异，不能直接全量覆盖在线 Secret、PVC、镜像或其他运行配置。当前生产探针状态不得仅按渲染器源码推断。
 
-仓库 `deploy/k3s/release.py` 的预检 Pod 会先要求候选镜像的 `ROLE_HEALTH_PROTOCOL` 为 1，在容器私有临时目录分别验证 worker/scheduler 的真实心跳、健康 CLI、退出清理及过期标记拒绝，再只读验证数据库 schema 和挂载权限。缺少模块、入口、心跳、协议版本不符或 CLI 行为异常时，在暂停维护任务和停止业务前阻断发布。该检查对每次发布生效，`v5.6.2` 等缺少协议的历史镜像会被拒绝；回退业务变更需基于包含协议 1 的源码构建新版本。当前服务器 root 管理的 `release.py` 仍是 `v5.6.2` 基线，不包含该协议预检；上线这项保护时须另行更新服务器工具，生产升级记录单独登记。
+仓库 `deploy/k3s/release.py` 的预检 Pod 会先要求候选镜像的 `ROLE_HEALTH_PROTOCOL` 为 1，在容器私有临时目录分别验证 worker/scheduler 的真实心跳、健康 CLI、退出清理及过期标记拒绝，再只读验证数据库 schema 和挂载权限。缺少模块、入口、心跳、协议版本不符或 CLI 行为异常时，在暂停维护任务和停止业务前阻断发布。该检查对每次发布生效，`v5.6.2` 等缺少协议的历史镜像会被拒绝；回退业务变更需基于包含协议 1 的源码构建新版本。2026-12-29 生产已安装包含该协议预检的 `release.py`（SHA-256 `2e5feebf…`，root 0600），并由 `v5.6.3` Deploy 实际执行通过；`deploy_gateway.py` 保持 `810fc992…` 未改。
 
 ## 失败处理
 
@@ -175,6 +175,7 @@ CI 的后端使用 Python 3.12，Deploy 回归使用 Python 3.11，本轮保留�
 
 ## 验证与限制
 
+- 2026-12-29 `v5.6.3` Deploy `52506927563` 完成首次生产受控向前恢复接续与新版服务器工具验收：12 个 job 全部成功，服务器侧耗时 63 秒（非停机时长，含完整阶段计时），旧失败 `52486148175-1` 归档证据并接续为 `52506927563-1`；新镜像 readiness、公网入口、timer 与备份均通过，且 `CURRENT_IMAGE_RELEASE` 仅在成功 `record-release` 后更新。
 - 2026-12-29 发布链路收口批次通过完整 K3s 回归 393 项、119 个 subtest，无跳过。新增 annotated tag 强制刷新与轻量本地 tag 替换回归、上传子进程忽略 SIGTERM 时的外层超时回收回归，并验证已回收进程不会再次收到进程组信号。Deploy job 现为 180 分钟、上传总时限 60 分钟且外层强杀宽限 15 秒；Actionlint v1.7.12（未启用 ShellCheck）、Ruff lint/format、Python 编译和严格文档链接检查通过。随后由 Deploy `52355473130` 在生产完成验证；服务器配套工具升级已于同日晚些时候独立完成。
 - 2026-12-29 已通过 Deploy `52355473130` 发布 tag `v5.6.2`、revision `b6c2e3aaf`。工作流记录 `K3s release succeeded`；公网 API 健康、用户 `/welcome`、Admin `/login` 与 `/welcome` 及 Admin 受保护接口 401 边界均通过。整体 run 约 14 分 58 秒，deploy job 约 6 分 45 秒；服务器仍使用旧工具，仅记录 Actions 侧上传、排队与监控耗时。
 - 2026-12-29 深度审查修复批次通过完整 K3s 回归 389 项、119 个 subtest，无跳过。新增真实命令等待期间的 SIGTERM/SIGINT、收尾关闭入口、待处理标记恢复、JSON 写入失败重试/持久化、timer 状态快照及正式标签并发组契约验证。Actionlint（未启用 ShellCheck）、Ruff lint/format、30 个 Python 文件编译和严格文档链接检查通过。服务器工具已独立安装；仍需下一轮生产 Deploy 验收新工具的实际阶段耗时，registry 的 GHCR 联合链路也尚未启用。

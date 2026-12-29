@@ -12,8 +12,8 @@
 
 ## 生产形状
 
-- 当前生产入口：`deploy/k3s/` 的单 server K3s 与内置 SQLite；当前运行 `v5.6.2` / `b6c2e3aaf`，GitHub Release 已触发 Publish `52373586532` 发布正式镜像，运行与回退见[迁移运行手册](../operations/k3s-single-node-migration.md)。
-- 当前本地与 `origin/main` 为 `a064a942c`，包含健康探针与角色健康协议 1 改动；该提交尚未部署，服务器 `release.py` 仍是 `v5.6.2` 基线，不能把仓库预检语义当成在线事实。
+- 当前生产入口：`deploy/k3s/` 的单 server K3s 与内置 SQLite；当前运行 `v5.6.3` / `cce2f3863`（Deploy `52506927563`），运行与回退见[迁移运行手册](../operations/k3s-single-node-migration.md)。
+- `a064a942c` 的健康探针与角色健康协议 1 改动已随 `v5.6.3` 部署；服务器 `release.py` 已更新为 `2e5feebf…` 并经该次发布验证，在线角色探针清单以实际 Deployment 为准。
 - 生产 K3s 运行 Web/Admin、Nginx、PostgreSQL 15 + pgvector、Redis 7 与 `app`/`worker`/`scheduler`；备份由宿主机 systemd timer 执行。K3s 使用内置 SQLite 作为集群 datastore，不以 SQLite 替代业务 PostgreSQL。
 - 生产必须 `APP_ENV=production`、`DEPLOYMENT_PROFILE=cloud_api`，真实凭据由运维提供。
 - 旧 Compose 容器、镜像与数据卷仅保留作回退资料；`deploy/k3s/.generated/ACTIVE` 会拦截旧发布入口。

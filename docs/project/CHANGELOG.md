@@ -4,12 +4,12 @@
 
 ---
 
-## 2026-12-29：健康检查与角色健康协议 1（`a064a942c`，尚未部署）
+## 2026-12-29：健康检查与角色健康协议 1（`a064a942c`，已随 v5.6.3 部署）
 
-- **源码提交**：`a064a942c` 已推送至 `origin/main`。该提交不属于生产 `v5.6.2`，未触发 Deploy；服务器 `release.py` 仍是 `v5.6.2` 基线。
+- **源码提交与发布**：`a064a942c` 已推送至 `origin/main`；相关实现已随 `v5.6.3`（`cce2f3863`，Deploy `52506927563`）部署，服务器 `release.py` 已包含角色健康协议 1 预检并经该次发布验证。
 - **API readiness**：根 `/health/ready` 增加 4 秒总预算、3 秒关键依赖预算、队列/暂存容量 250 毫秒并行诊断与 60 秒/5 秒分级缓存；远端 OCR 不再参与流量准入，显式 PaddleX 诊断改用同源 `/openapi.json` 且仅 2xx 成功。健康访问日志过滤常规成功，保留失败、恢复与慢请求。
 - **角色健康**：worker/scheduler 增加协议版本 1 的本地心跳和 startup/liveness/readiness exec 探针；发布预检会验证候选镜像的协议、心跳、CLI 与退出清理，缺少协议的历史镜像在停写前被拒绝。
-- **验证与边界**：提交记录中的后端定向回归 614 项、K3s 工具回归 406 项及 119 个 subtest 通过，Ruff、compileall、actionlint 通过。生产生效仍需新镜像、服务器 `release.py` 与角色探针清单配合发布；细节见 [BUGS_HISTORY](BUGS_HISTORY.md) 和[健康检查边界](../operations/k3s-github-actions.md#健康检查边界)。
+- **验证与边界**：提交记录中的后端定向回归 614 项、K3s 工具回归 406 项及 119 个 subtest 通过，Ruff、compileall、actionlint 通过。生产新镜像与服务器 `release.py` 已随 `v5.6.3` 生效；普通 Deploy 不会自动把角色 exec 探针写入在线 Deployment，清单状态以实际 Deployment 为准。细节见 [BUGS_HISTORY](BUGS_HISTORY.md) 和[健康检查边界](../operations/k3s-github-actions.md#健康检查边界)。
 
 ## 2026-12-29：v5.6.2 发布链路优化与生产更新
 

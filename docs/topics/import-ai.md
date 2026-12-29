@@ -38,7 +38,7 @@ OCR 纠错：PaddleOCR-VL → OpenAI-compatible LLM → rule fallback
 - OCR 路由链在 `backend/app/features/ocr_fix/router.py`；Qwen/GLM 是模型配置选项，不是硬编码厂商。
 - 导入 pipeline、批量图片、文本导入和审核分属 Public/Admin API；失败恢复与重传有既有边界。
 - `OCR_ENABLED`、`VECTOR_ENABLED`、`VECTOR_MODE` 默认关闭；`UNIFIED_SAFETY_MODE=shadow`、`DOMAIN_QUALITY_GATE_MODE=off`、`QUALITY_GATE_ENFORCE_ENABLED=False` 是默认值，不是生产承诺。
-- 2026-12-29 `main@a064a942c` 的 readiness 只校验 OCR 静态配置与云端隔离，不请求远端 PaddleOCR；该改动已提交并推送，但尚未部署，详细预算与失败边界见 [健康检查边界](../operations/k3s-github-actions.md#健康检查边界)。
+- 2026-12-29 `a064a942c` 的 readiness 只校验 OCR 静态配置与云端隔离，不请求远端 PaddleOCR；该改动已随 `v5.6.3` 部署，详细预算与失败边界见 [健康检查边界](../operations/k3s-github-actions.md#健康检查边界)。
 
 ## 读历史时注意
 

@@ -5,7 +5,7 @@
 > **当前状态：Admin Backend 已并入现有 FastAPI 后端，在 `/api/admin/v1` 命名空间实现；实际 route 文件位于 `backend/app/api/v1/admin_*.py`，由 `backend/app/api/admin/router.py` 聚合。ORM 使用 SQLAlchemy，迁移使用 Alembic，不采用独立 NestJS + Prisma + BullMQ 后端。Admin Frontend 使用 Next.js 16.4.6 + React 19.3.1；AI 配置、题目图片/公式卡、导入审核、通知管理、系统任务与备份管理均已有对应实现；页面与权限计数见 [CURRENT_STATE](../project/CURRENT_STATE.md)。**
 >
 > - **更新时间**：2026-12-29
-> - **变更原因**：同步 Admin 健康检查命名空间与公开根探针边界、当前 RBAC/架构/UI 文档版本，并明确历史计划与运行时参考的分工；健康检查源码已提交但尚未部署，详见 [CURRENT_STATE](../project/CURRENT_STATE.md)。
+> - **变更原因**：同步 Admin 健康检查命名空间与公开根探针边界、当前 RBAC/架构/UI 文档版本，并明确历史计划与运行时参考的分工；健康检查实现已随 `v5.6.3` 部署，详见 [CURRENT_STATE](../project/CURRENT_STATE.md)。
 > - **变更原因**：同步通知管理（`notification:read` / `notification:send`、站内/邮件/双通道发送、定时、撤回与邮件投递状态）、v35–v38 通知迁移、当前页面/路由计数和文档版本；通知正文契约见[通知中心](../backend/notifications.md)。
 > - **变更原因**：普通用户只读浏览改为复用原 Admin 题库/知识图谱 API，仅开放方法/路径白名单并返回安全投影；不新增独立只读 JWT/`/readonly/*`，不改变 Admin RBAC 角色，无数据库迁移。
 > - **变更原因**：原文件手动重传、失败单图恢复与统一处理历史已在本地实现；API 契约见 ADMIN_API_SPEC v2.11，前端验证与外部 OCR 验证边界见迁移记录 §32。
