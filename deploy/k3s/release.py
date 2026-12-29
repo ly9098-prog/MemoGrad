@@ -28,6 +28,9 @@ import time
 ROOT = Path("/opt/22408-ai/deploy/k3s")
 GENERATED = ROOT / ".generated"
 LOCK = GENERATED / "release.lock"
+BACKUP_ROOT = Path("/var/backups/memograd-k3s")
+FORWARD_FAILED_STAGES = {"start-candidate-writers", "restore-public-edge"}
+BACKUP_SET = re.compile(r"sealed-(host-)?\d{8}T\d{6}Z-[A-Za-z0-9_]{6,8}")
 TIMERS = (
     "memograd-backup.timer",
     "memograd-backup-offsite.timer",
@@ -42,6 +45,7 @@ ROLES = ("app", "worker", "scheduler", "admin", "web")
 ALL_ROLES = ("postgres", "redis", *ROLES, "nginx")
 IMAGE = re.compile(r"ghcr\.io/[a-z0-9][a-z0-9._/-]*@sha256:[0-9a-f]{64}")
 HEX = re.compile(r"[0-9a-f]{64}")
+HEX40 = re.compile(r"[0-9a-f]{40}")
 DISK_RESERVE = 4 * 1024**3
 REGISTRY_IMAGE_BUDGET = 4 * 1024**3
 
@@ -163,6 +167,74 @@ def real_path(path, *, directory=False):
         raise ValueError("release inputs must be private real files/directories")
     if info.st_uid != os.geteuid():
         raise ValueError("release inputs must belong to root")
+
+
+def file_sha256(path):
+    real_path(path)
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def read_private_json(path):
+    real_path(path)
+    data = json.loads(path.read_text())
+    if not isinstance(data, dict):
+        raise ValueError("private JSON object required")
+    return data
+
+
+def pending_release():
+    path = GENERATED / "PENDING_RELEASE"
+    data = read_private_json(path)
+    directory_value = data.get("directory")
+    if not isinstance(directory_value, str):
+        raise ValueError("invalid pending release record")
+    directory = Path(directory_value)
+    match = re.fullmatch(r"actions-([0-9]+-[0-9]+)", directory.name)
+    if set(data) != {"directory"} or match is None or directory.parent != GENERATED:
+        raise ValueError("invalid pending release record")
+    real_path(directory, directory=True)
+    return {
+        "path": path,
+        "data": data,
+        "directory": directory,
+        "release_id": match[1],
+    }
+
+
+def forward_approval_path():
+    return GENERATED / "FORWARD_RECOVERY_APPROVAL"
+
+
+def forward_history_path():
+    return GENERATED / "forward-recovery"
+
+
+def preserve_private_file(source, target):
+    real_path(source)
+    content = source.read_bytes()
+    if target.exists():
+        real_path(target)
+        if target.read_bytes() != content:
+            raise ValueError("existing recovery evidence differs")
+        return
+    real_path(target.parent, directory=True)
+    os.link(source, target)
+    descriptor = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def exact_private_json(path, value, *, exclusive=True):
+    serialized = json.dumps(value, indent=2) + "\n"
+    if path.exists():
+        real_path(path)
+        if path.read_text() != serialized:
+            raise ValueError("existing recovery evidence differs")
+        return
+    private_json(path, value, exclusive=exclusive)
 
 
 def validate_request(path):
@@ -294,6 +366,8 @@ class Release:
         self.paused_timers = []
         self.write_diagnostics = True
         self.probe_name = "release-probe-" + request["release_id"]
+        self.pending_owned = False
+        self.forward_recovery = None
 
     def result(self, status):
         if status == "failed" and self.failed_stage is None:
@@ -430,8 +504,12 @@ class Release:
     def preflight(self):
         for name in ("ACTIVE", "CURRENT_RELEASE"):
             real_path(GENERATED / name)
+        self.forward_recovery = None
         if (GENERATED / "PENDING_RELEASE").exists():
-            raise ValueError("an earlier release needs review")
+            self.forward_recovery = self.review_forward_recovery(
+                self.request["revision"],
+                approval=self.load_forward_approval(),
+            )
         self.health()
         sources = json.loads(self.kubectl("get", "deployments", "-o", "json"))["items"]
         deployments = {item["metadata"]["name"]: item for item in sources}
@@ -456,6 +534,231 @@ class Release:
         if shutil.disk_usage(GENERATED).free < image_budget + DISK_RESERVE:
             raise ValueError("insufficient import and backup disk reserve")
         return deployments
+
+    def load_forward_approval(self):
+        if not forward_approval_path().exists():
+            raise ValueError("an earlier release needs review")
+        return read_private_json(forward_approval_path())
+
+    def schema_versions(self):
+        output = self.kubectl(
+            "exec",
+            "deployment/postgres",
+            "--",
+            "sh",
+            "-ec",
+            'export PGPASSWORD="$POSTGRES_PASSWORD"; '
+            'exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -XAt '
+            '-v ON_ERROR_STOP=1 -c "SELECT version_num FROM alembic_version;"',
+        )
+        versions = [line.strip() for line in output.splitlines() if line.strip()]
+        if not versions or any(
+            not re.fullmatch(r"[A-Za-z0-9_.-]+", version) for version in versions
+        ):
+            raise ValueError("current schema version is unavailable")
+        return versions
+
+    def recovery_backup(self, request_path, result_path):
+        if not BACKUP_ROOT.exists():
+            raise ValueError("release backup directory is unavailable")
+        real_path(BACKUP_ROOT, directory=True)
+        request_time = request_path.stat().st_mtime
+        result_time = result_path.stat().st_mtime
+        found = {"database": [], "host": []}
+        for entry in BACKUP_ROOT.iterdir():
+            if not BACKUP_SET.fullmatch(entry.name) or entry.is_symlink():
+                continue
+            if (
+                not entry.is_dir()
+                or not request_time <= entry.stat().st_mtime <= result_time
+            ):
+                continue
+            real_path(entry, directory=True)
+            entries = list(entry.iterdir())
+            if {item.name for item in entries} != {
+                "backup.tar.age",
+                "manifest.json",
+                "COMPLETE",
+            }:
+                raise ValueError("incomplete release backup set")
+            for item in entries:
+                real_path(item)
+            manifest = read_private_json(entry / "manifest.json")
+            source_name = entry.name.removeprefix("sealed-")
+            if (
+                manifest.get("source") != source_name
+                or not isinstance(manifest.get("files"), dict)
+                or not manifest["files"]
+                or not isinstance(manifest.get("sha256"), str)
+                or not HEX.fullmatch(manifest["sha256"])
+                or file_sha256(entry / "backup.tar.age") != manifest["sha256"]
+            ):
+                raise ValueError("release backup integrity verification failed")
+            kind = "host" if entry.name.startswith("sealed-host-") else "database"
+            found[kind].append(
+                {
+                    "name": entry.name,
+                    "mtime": int(entry.stat().st_mtime),
+                    "sha256": manifest["sha256"],
+                }
+            )
+        if not found["database"] or not found["host"]:
+            raise ValueError("no complete release backup matches the failed release")
+        database = sorted(found["database"], key=lambda item: item["mtime"])[-1]
+        host = sorted(found["host"], key=lambda item: item["mtime"])[-1]
+        if abs(database["mtime"] - host["mtime"]) > 300:
+            raise ValueError("database and host release backups are not paired")
+        return {"database": database, "host": host}
+
+    def review_forward_recovery(
+        self, successor_revision, *, approval=None, expected_failed_release=None
+    ):
+        if not isinstance(successor_revision, str) or not HEX40.fullmatch(
+            successor_revision
+        ):
+            raise ValueError("successor revision must be immutable")
+        pending = pending_release()
+        failed_id = pending["release_id"]
+        if expected_failed_release is not None and failed_id != expected_failed_release:
+            raise ValueError("failed release does not match the pending record")
+        for name in ("ACTIVE", "CURRENT_RELEASE"):
+            real_path(GENERATED / name)
+        directory = pending["directory"]
+        current_path = GENERATED / "CURRENT_IMAGE_RELEASE"
+        if current_path.exists() and read_private_json(current_path).get(
+            "directory"
+        ) == str(directory):
+            raise ValueError("failed release is already the current image release")
+        request_path = directory / "request.json"
+        result_path = directory / "result.json"
+        failed_request = validate_request(request_path)
+        if failed_request["release_id"] != failed_id:
+            raise ValueError("failed request does not match the pending record")
+        failed_revision = failed_request["revision"]
+        if successor_revision == failed_revision:
+            raise ValueError("successor revision must differ from the failed release")
+        result = read_private_json(result_path)
+        if (
+            result.get("status") != "failed"
+            or result.get("release_id") != failed_id
+            or result.get("new_writers_started") is not True
+            or result.get("recovered") is not False
+            or result.get("failed_stage") not in FORWARD_FAILED_STAGES
+        ):
+            raise ValueError("failed release is not eligible for forward recovery")
+        request_sha256 = file_sha256(request_path)
+        result_sha256 = file_sha256(result_path)
+        if approval is not None:
+            if (
+                set(approval)
+                != {
+                    "protocol",
+                    "failed_release_id",
+                    "failed_directory",
+                    "failed_request_sha256",
+                    "failed_result_sha256",
+                    "successor_revision",
+                }
+                or approval.get("protocol") != 1
+                or approval.get("failed_release_id") != failed_id
+                or approval.get("failed_directory") != str(directory)
+                or approval.get("failed_request_sha256") != request_sha256
+                or approval.get("failed_result_sha256") != result_sha256
+                or approval.get("successor_revision") != successor_revision
+            ):
+                raise ValueError(
+                    "forward recovery approval does not match this release"
+                )
+        self.health()
+        sources = json.loads(self.kubectl("get", "deployments", "-o", "json"))["items"]
+        deployments = {item["metadata"]["name"]: item for item in sources}
+        if set(deployments) != set(ALL_ROLES):
+            raise ValueError("unexpected namespace topology during forward recovery")
+        live_images = {}
+        for role in ALL_ROLES:
+            item = deployments[role]
+            status_data = item.get("status", {})
+            if (
+                item["spec"]["replicas"] != 1
+                or status_data.get("availableReplicas") != 1
+                or status_data.get("readyReplicas") != 1
+                or status_data.get("unavailableReplicas", 0) != 0
+            ):
+                raise ValueError("failed candidate is not fully available")
+            container = item["spec"]["template"]["spec"]["containers"][0]
+            live_images[role] = container["image"]
+            if role in ROLES:
+                image = failed_request["images"][
+                    "backend" if role in ROLES[:3] else "frontend"
+                ]
+                revision = (
+                    item["spec"]["template"]
+                    .get("metadata", {})
+                    .get("annotations", {})
+                    .get("memograd.io/source-revision")
+                )
+                if container["image"] != image or revision != failed_revision:
+                    raise ValueError("live workload does not match the failed release")
+        versions = self.schema_versions()
+        backups = self.recovery_backup(request_path, result_path)
+        return {
+            "failed_release_id": failed_id,
+            "failed_directory": str(directory),
+            "failed_revision": failed_revision,
+            "failed_stage": result["failed_stage"],
+            "failed_request_sha256": request_sha256,
+            "failed_result_sha256": result_sha256,
+            "successor_release_id": self.request["release_id"],
+            "successor_revision": successor_revision,
+            "schema_versions": versions,
+            "live_images": live_images,
+            "backups": backups,
+        }
+
+    def archive_forward_recovery(self):
+        if self.forward_recovery is None:
+            raise ValueError("forward recovery evidence is unavailable")
+        evidence = copy.deepcopy(self.forward_recovery)
+        evidence["approval"] = copy.deepcopy(self.load_forward_approval())
+        success_id = self.request["release_id"]
+        history = forward_history_path()
+        directory = history / (
+            "actions-" + evidence["failed_release_id"] + "-by-actions-" + success_id
+        )
+        if not history.exists():
+            history.mkdir(mode=0o700)
+        real_path(history, directory=True)
+        if not directory.exists():
+            directory.mkdir(mode=0o700)
+        real_path(directory, directory=True)
+        pending = GENERATED / "PENDING_RELEASE"
+        preserve_private_file(pending, directory / "PENDING_RELEASE.json")
+        preserve_private_file(forward_approval_path(), directory / "approval.json")
+        exact_private_json(directory / "evidence.json", evidence)
+
+    def activate_pending(self):
+        previous = self.cleaning_up
+        self.cleaning_up = True
+        try:
+            pending = GENERATED / "PENDING_RELEASE"
+            if self.forward_recovery is not None:
+                self.archive_forward_recovery()
+                private_json(pending, {"directory": str(self.directory)})
+                self.pending_owned = True
+                try:
+                    forward_approval_path().unlink(missing_ok=True)
+                except OSError:
+                    pass
+            else:
+                private_json(
+                    pending,
+                    {"directory": str(self.directory)},
+                    exclusive=True,
+                )
+                self.pending_owned = True
+        finally:
+            self.cleaning_up = previous
+        self.check_interrupted()
 
     def image_config(self, image):
         prefix = ["k3s", "ctr", "--namespace", "k8s.io"]
@@ -801,12 +1104,8 @@ class Release:
     def execute(self):
         self.progress("preflight")
         self.preflight()
-        private_json(
-            GENERATED / "PENDING_RELEASE",
-            {"directory": str(self.directory)},
-            exclusive=True,
-        )
         try:
+            self.activate_pending()
             private_json(
                 self.directory / "previous-deployments.json",
                 self.previous,
@@ -934,7 +1233,7 @@ class Release:
                 raise ReleaseInterrupted("release interrupted")
             if status == "failed":
                 self.result("failed")
-                if not self.quiesced or self.recovered:
+                if self.pending_owned and (not self.quiesced or self.recovered):
                     (GENERATED / "PENDING_RELEASE").unlink(missing_ok=True)
         # Commit only after maintenance timers are restored and verified.
         # CURRENT_RELEASE still points at the original full render bundle.
@@ -971,12 +1270,48 @@ class Release:
             self.recovered = False
 
 
+def approve_forward_recovery(failed_release, successor_revision):
+    if not isinstance(failed_release, str) or not re.fullmatch(
+        r"[0-9]+-[0-9]+", failed_release
+    ):
+        raise ValueError("invalid failed release identifier")
+    if not isinstance(successor_revision, str) or not HEX40.fullmatch(
+        successor_revision
+    ):
+        raise ValueError("successor revision must be immutable")
+    if forward_approval_path().exists():
+        raise ValueError("a forward recovery approval already exists")
+    pending = pending_release()
+    if pending["release_id"] != failed_release:
+        raise ValueError("failed release does not match the pending record")
+    request_path = pending["directory"] / "request.json"
+    request = validate_request(request_path)
+    inspector = Release(request_path, request)
+    inspector.write_diagnostics = False
+    evidence = inspector.review_forward_recovery(
+        successor_revision, expected_failed_release=failed_release
+    )
+    approval = {
+        "protocol": 1,
+        "failed_release_id": failed_release,
+        "failed_directory": str(pending["directory"]),
+        "failed_request_sha256": evidence["failed_request_sha256"],
+        "failed_result_sha256": evidence["failed_result_sha256"],
+        "successor_revision": successor_revision,
+    }
+    private_json(forward_approval_path(), approval, exclusive=True)
+    return approval
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--request", type=Path, required=True)
+    parser.add_argument("--request", type=Path)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--execute", action="store_true")
     mode.add_argument("--check-only", action="store_true")
+    mode.add_argument("--approve-forward-recovery", action="store_true")
+    parser.add_argument("--failed-release")
+    parser.add_argument("--successor-revision")
     args = parser.parse_args()
     os.umask(0o077)
     release = None
@@ -984,6 +1319,22 @@ def main():
     try:
         if os.geteuid() != 0:
             raise ValueError("root is required")
+        if args.approve_forward_recovery:
+            if args.request is not None or not (
+                args.failed_release and args.successor_revision
+            ):
+                raise ValueError(
+                    "forward recovery approval must name the failed release and successor revision"
+                )
+            with LOCK.open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                approve_forward_recovery(args.failed_release, args.successor_revision)
+            print(
+                "Forward recovery approval recorded for the named failed release and successor revision."
+            )
+            return 0
+        if args.request is None:
+            raise ValueError("a release request is required")
         request = validate_request(args.request)
         release = Release(args.request, request)
         if args.check_only:
@@ -1007,10 +1358,16 @@ def main():
                 release.result("failed")
             except Exception:
                 pass
-        print(
-            "K3s release failed; inspect result.json and private server diagnostics.",
-            file=sys.stderr,
-        )
+        if args.approve_forward_recovery:
+            print(
+                "Forward recovery approval failed; inspect private server state.",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                "K3s release failed; inspect result.json and private server diagnostics.",
+                file=sys.stderr,
+            )
         return 1
 
 

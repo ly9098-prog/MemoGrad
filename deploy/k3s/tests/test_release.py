@@ -470,6 +470,157 @@ def simulated(path, failure=None):
     return SimulatedRelease(path, json.loads(path.read_text()), failure)
 
 
+def make_request(generated, release_id, revision):
+    directory = generated / ("actions-" + release_id)
+    directory.mkdir(mode=0o700)
+    request = {
+        "release_id": release_id,
+        "revision": revision,
+        "images": {"backend": BACKEND, "frontend": FRONTEND},
+        "archives": {},
+    }
+    for role in request["images"]:
+        path = directory / (role + ".oci.tar")
+        with tarfile.open(path, "w") as archive:
+            for name in ("index.json", "oci-layout"):
+                entry = tarfile.TarInfo(name)
+                content = b"{}"
+                entry.size = len(content)
+                archive.addfile(entry, io.BytesIO(content))
+        path.chmod(0o600)
+        request["archives"][role] = {
+            "file": path.name,
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        }
+    path = directory / "request.json"
+    release.private_json(path, request, exclusive=True)
+    return path
+
+
+def private_file(path, content):
+    path.write_bytes(content)
+    path.chmod(0o600)
+
+
+def prepare_failed_release(request_file):
+    directory = request_file.parent
+    result_path = directory / "result.json"
+    release.private_json(
+        result_path,
+        {
+            "status": "failed",
+            "stage": "restore-maintenance-timers",
+            "release_id": "42-1",
+            "new_writers_started": True,
+            "recovered": False,
+            "elapsed_seconds": 224,
+            "stage_durations": {"start-candidate-writers": 180},
+            "failed_stage": "start-candidate-writers",
+        },
+        exclusive=True,
+    )
+    return result_path
+
+
+def write_sealed_backup(root, name, source_name, mtime):
+    directory = root / name
+    directory.mkdir(mode=0o700)
+    archive = b"sealed backup payload"
+    private_file(directory / "backup.tar.age", archive)
+    private_file(directory / "COMPLETE", b"Encrypted backup completed.\n")
+    release.private_json(
+        directory / "manifest.json",
+        {
+            "source": source_name,
+            "sha256": hashlib.sha256(archive).hexdigest(),
+            "files": {"postgres.dump": {"bytes": 1}},
+        },
+        exclusive=True,
+    )
+    os.utime(directory, (mtime, mtime))
+    return directory
+
+
+def prepare_forward_recovery(request_file, monkeypatch, successor_revision):
+    generated = request_file.parent.parent
+    failed_request = json.loads(request_file.read_text())
+    result_path = prepare_failed_release(request_file)
+    request_time = 1_800_000_000
+    result_time = request_time + 100
+    os.utime(request_file, (request_time, request_time))
+    os.utime(result_path, (result_time, result_time))
+    backup_root = request_file.parent / "backups"
+    backup_root.mkdir(mode=0o700)
+    write_sealed_backup(
+        backup_root,
+        "sealed-20261229T094834Z-fbAGec",
+        "20261229T094834Z-fbAGec",
+        request_time + 50,
+    )
+    write_sealed_backup(
+        backup_root,
+        "sealed-host-20261229T094847Z-qlstsci1",
+        "host-20261229T094847Z-qlstsci1",
+        request_time + 51,
+    )
+    deployments = []
+    for role in release.ALL_ROLES:
+        document = source_deployment(role)
+        container = document["spec"]["template"]["spec"]["containers"][0]
+        container["image"] = (
+            failed_request["images"]["backend"]
+            if role in release.ROLES[:3]
+            else failed_request["images"]["frontend"]
+            if role in release.ROLES
+            else "registry.local/" + role + "@sha256:" + "9" * 64
+        )
+        document["spec"]["template"]["metadata"].setdefault("annotations", {})[
+            "memograd.io/source-revision"
+        ] = failed_request["revision"]
+        document["status"] = {
+            "availableReplicas": 1,
+            "readyReplicas": 1,
+            "replicas": 1,
+        }
+        deployments.append(document)
+    monkeypatch.setattr(
+        release.Release,
+        "kubectl",
+        lambda self, *args, **kwargs: (
+            json.dumps({"items": deployments})
+            if args[:2] == ("get", "deployments")
+            else pytest.fail("unexpected kubectl call")
+        ),
+    )
+    monkeypatch.setattr(release.Release, "health", lambda self: None)
+    monkeypatch.setattr(
+        release.Release, "schema_versions", lambda self: ["v38_notification_channels"]
+    )
+    monkeypatch.setattr(release, "BACKUP_ROOT", backup_root)
+    successor_path = make_request(generated, "43-1", successor_revision)
+    release.private_json(
+        release.GENERATED / "PENDING_RELEASE",
+        {"directory": str(request_file.parent)},
+        exclusive=True,
+    )
+    for name in ("ACTIVE", "CURRENT_RELEASE"):
+        path = release.GENERATED / name
+        path.write_text("private server path\n")
+        path.chmod(0o600)
+    return {
+        "failed_request": failed_request,
+        "result_path": result_path,
+        "successor_path": successor_path,
+        "backup_root": backup_root,
+    }
+
+
+class ForwardSimulatedRelease(SimulatedRelease):
+    def preflight(self):
+        self.action("preflight")
+        release.Release.preflight(self)
+
+
 @pytest.mark.parametrize(
     "mutation",
     [
@@ -1586,3 +1737,171 @@ def test_cri_cache_delay_retries_but_wrong_digest_fails_immediately(
     else:
         candidate.image_config(BACKEND)
         assert len(inspected) == 2
+
+
+SUCCESSOR_REVISION = "e" * 40
+
+
+def test_forward_recovery_release_consumes_approval_and_preserves_failure_evidence(
+    request_file, monkeypatch
+):
+    prepared = prepare_forward_recovery(request_file, monkeypatch, SUCCESSOR_REVISION)
+    approval = release.approve_forward_recovery("42-1", SUCCESSOR_REVISION)
+    assert (
+        approval["failed_result_sha256"]
+        == hashlib.sha256(prepared["result_path"].read_bytes()).hexdigest()
+    )
+    pending_before = (release.GENERATED / "PENDING_RELEASE").read_bytes()
+    failed_result_before = prepared["result_path"].read_bytes()
+    successor = ForwardSimulatedRelease(
+        prepared["successor_path"],
+        json.loads(prepared["successor_path"].read_text()),
+    )
+    successor.deploy()
+    assert successor.new_writers_started and successor.recovered is False
+    assert not (release.GENERATED / "PENDING_RELEASE").exists()
+    assert not (release.GENERATED / "FORWARD_RECOVERY_APPROVAL").exists()
+    assert prepared["result_path"].read_bytes() == failed_result_before
+    current = json.loads((release.GENERATED / "CURRENT_IMAGE_RELEASE").read_text())
+    assert current["directory"] == str(prepared["successor_path"].parent)
+    assert current["revision"] == SUCCESSOR_REVISION
+    history = release.GENERATED / "forward-recovery" / "actions-42-1-by-actions-43-1"
+    assert (history / "PENDING_RELEASE.json").read_bytes() == pending_before
+    evidence = json.loads((history / "evidence.json").read_text())
+    assert evidence["successor_release_id"] == "43-1"
+    assert evidence["successor_revision"] == SUCCESSOR_REVISION
+    assert evidence["failed_release_id"] == "42-1"
+    assert evidence["failed_result_sha256"] == approval["failed_result_sha256"]
+    assert evidence["backups"]["database"]["name"].startswith("sealed-2026")
+    assert evidence["schema_versions"] == ["v38_notification_channels"]
+
+
+def test_forward_recovery_rejects_unapproved_and_mismatched_approval(
+    request_file, monkeypatch
+):
+    prepared = prepare_forward_recovery(request_file, monkeypatch, SUCCESSOR_REVISION)
+    unapproved = release.Release(
+        prepared["successor_path"],
+        json.loads(prepared["successor_path"].read_text()),
+    )
+    with pytest.raises(ValueError, match="an earlier release needs review"):
+        unapproved.preflight()
+
+    release.approve_forward_recovery("42-1", "f" * 40)
+    mismatched = release.Release(
+        prepared["successor_path"],
+        json.loads(prepared["successor_path"].read_text()),
+    )
+    with pytest.raises(ValueError, match="approval does not match"):
+        mismatched.preflight()
+    assert (release.GENERATED / "PENDING_RELEASE").exists()
+    assert (release.GENERATED / "FORWARD_RECOVERY_APPROVAL").exists()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda result: result.update(new_writers_started=False),
+        lambda result: result.update(recovered=True),
+        lambda result: result.update(failed_stage="apply-candidate-deployments"),
+    ],
+)
+def test_forward_recovery_rejects_ineligible_failed_release(
+    request_file, monkeypatch, change
+):
+    prepared = prepare_forward_recovery(request_file, monkeypatch, SUCCESSOR_REVISION)
+    result = json.loads(prepared["result_path"].read_text())
+    change(result)
+    release.private_json(prepared["result_path"], result)
+    with pytest.raises(ValueError, match="not eligible"):
+        release.approve_forward_recovery("42-1", SUCCESSOR_REVISION)
+
+
+def test_forward_recovery_rejects_missing_or_umsatched_backup(
+    request_file, monkeypatch
+):
+    prepared = prepare_forward_recovery(request_file, monkeypatch, SUCCESSOR_REVISION)
+    host_backup = prepared["backup_root"] / "sealed-host-20261229T094847Z-qlstsci1"
+    host_backup.rename(prepared["backup_root"] / "sealed-host-other")
+    with pytest.raises(ValueError, match="no complete release backup"):
+        release.approve_forward_recovery("42-1", SUCCESSOR_REVISION)
+    assert not (release.GENERATED / "FORWARD_RECOVERY_APPROVAL").exists()
+
+
+def test_forward_recovery_failed_replace_leaves_pending_approval_and_evidence(
+    request_file, monkeypatch
+):
+    prepared = prepare_forward_recovery(request_file, monkeypatch, SUCCESSOR_REVISION)
+    release.approve_forward_recovery("42-1", SUCCESSOR_REVISION)
+    successor = release.Release(
+        prepared["successor_path"],
+        json.loads(prepared["successor_path"].read_text()),
+    )
+    successor.preflight()
+    pending = release.GENERATED / "PENDING_RELEASE"
+    pending_before = pending.read_bytes()
+    original_replace = release.os.replace
+
+    def fail_pending(temporary, target):
+        if Path(target).name == "PENDING_RELEASE":
+            raise OSError("private replace failure")
+        return original_replace(temporary, target)
+
+    monkeypatch.setattr(release.os, "replace", fail_pending)
+    with pytest.raises(OSError):
+        successor.activate_pending()
+    assert pending.read_bytes() == pending_before
+    assert (release.GENERATED / "FORWARD_RECOVERY_APPROVAL").exists()
+    history = release.GENERATED / "forward-recovery" / "actions-42-1-by-actions-43-1"
+    assert (history / "PENDING_RELEASE.json").read_bytes() == pending_before
+    assert (history / "evidence.json").is_file()
+
+
+def test_forward_recovery_interruption_after_handoff_keeps_protected_state(
+    request_file, monkeypatch
+):
+    prepared = prepare_forward_recovery(request_file, monkeypatch, SUCCESSOR_REVISION)
+    release.approve_forward_recovery("42-1", SUCCESSOR_REVISION)
+    successor = release.Release(
+        prepared["successor_path"],
+        json.loads(prepared["successor_path"].read_text()),
+    )
+    successor.preflight()
+    successor.interrupted = True
+    with pytest.raises(release.ReleaseInterrupted):
+        successor.activate_pending()
+    pending = json.loads((release.GENERATED / "PENDING_RELEASE").read_text())
+    assert pending["directory"] == str(prepared["successor_path"].parent)
+    assert successor.pending_owned
+    assert not (release.GENERATED / "FORWARD_RECOVERY_APPROVAL").exists()
+    assert (
+        release.GENERATED
+        / "forward-recovery"
+        / "actions-42-1-by-actions-43-1"
+        / "PENDING_RELEASE.json"
+    ).is_file()
+
+
+def test_forward_recovery_approval_obeys_release_lock(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(release, "LOCK", tmp_path / "release.lock")
+    monkeypatch.setattr(release.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "release.py",
+            "--approve-forward-recovery",
+            "--failed-release",
+            "42-1",
+            "--successor-revision",
+            SUCCESSOR_REVISION,
+        ],
+    )
+
+    def locked(*args, **kwargs):
+        raise BlockingIOError()
+
+    monkeypatch.setattr(release.fcntl, "flock", locked)
+    assert release.main() == 1
+    assert not (release.GENERATED / "FORWARD_RECOVERY_APPROVAL").exists()
+    assert "Forward recovery approval failed" in str(capsys.readouterr())
