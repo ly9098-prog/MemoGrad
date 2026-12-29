@@ -15,7 +15,8 @@ test('all folio buttons participate in the scoped native-button reset', () => {
   assert.ok(controls.length >= 10)
   for (const classes of controls) {
     assert.ok(classes.split(/\s+/).includes('fl-button'), classes)
-    assert.ok(styles.includes('.fl-page .' + classes.split(/\s+/)[0]), classes + ' must override the scoped reset')
+    const control = classes.split(/\s+/)[0]
+    assert.ok(styles.includes((control === 'fl-mode-tab' ? '.fl-more-sheet .' : '.fl-page .') + control), classes + ' must override the scoped reset')
   }
   assert.match(styles, /\.fl-page \.fl-button\s*\{[^}]*width: auto;[^}]*margin: 0;[^}]*padding: 0;/)
   assert.match(styles, /\.fl-page \.fl-continue\s*\{[^}]*width: 77px;[^}]*max-width: 77px;/)

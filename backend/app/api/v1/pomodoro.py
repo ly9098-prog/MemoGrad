@@ -223,7 +223,7 @@ async def get_stats(
 async def get_statistics_overview(
     date: str | None = Query(
         None,
-        description="Study day (YYYY-MM-DD) for the daily summary, defaults to the current study day",
+        description="Study day (YYYY-MM-DD) for the daily summary and seven-day trend end, defaults to the current study day",
     ),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),

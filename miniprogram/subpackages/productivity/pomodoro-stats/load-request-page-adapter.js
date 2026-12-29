@@ -1,4 +1,4 @@
-const { requestSummary } = require('./summary-request')
+const { requestOverview } = require('./overview-request')
 /**
  * Adapt page state and lifecycle methods to the load-request controller.
  * The controller contract remains explicit; this module only owns the page
@@ -8,7 +8,7 @@ function buildLoadRequestPageCapabilities(page, dependencies) {
   return {
     ...buildLifecycleCapabilities(page),
     ...buildRequestStateCapabilities(page),
-    ...buildNetworkCapabilities(dependencies),
+    ...buildNetworkCapabilities(page, dependencies),
     ...buildViewCapabilities(page),
   }
 }
@@ -45,11 +45,14 @@ function buildRequestStateCapabilities(page) {
   }
 }
 
-function buildNetworkCapabilities(dependencies) {
+function buildNetworkCapabilities(page, dependencies) {
   const { api, normalizeOverview } = dependencies
   return {
-    getInitialResponses: (requestedDate, viewingToday) =>
-      requestSummary(api, '/pomodoro/statistics-overview', requestedDate, viewingToday),
+    getInitialResponses: (requestedDate, viewingToday) => {
+      const sequence = page._requestId
+      return requestOverview(api, requestedDate, viewingToday,
+        () => page._alive && sequence === page._requestId && requestedDate === page.data.selectedDate)
+    },
     getHistory: date => api.get('/pomodoro/history', {
       page: 1,
       page_size: 20,

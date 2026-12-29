@@ -76,6 +76,7 @@ test('native templates keep the trend/empty state visible and the exam actions o
       assert.deepEqual(buttons.map(node => node.attr['data-action']),
         ['explain_options', 'core_concept', 'explain_correct', 'connect_knowledge'])
       assert.ok(buttons.every(node => node.attr.bindtap === 'select408TeacherAction'))
+      assert.ok(buttons.every(node => node.attr.size === 'mini'), 'avoid native fixed-width default buttons')
       assert.equal(nodes.find(node => has(node, 'ai-deep-more')).attr.bindtap, 'toggleTeacherActions')
     }
     if (state.teacherErrorText) assert.equal(nodes.find(node => has(node, 'teacher-retry')).attr.bindtap, 'retry408Teacher')

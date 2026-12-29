@@ -112,37 +112,28 @@ button:focus-visible { outline: 2px solid #1F6E59; outline-offset: 3px; }
 
 /* The mode selector remains available inside the existing filter sheet. */
 .fl-reading-tools { width: 100%; margin: 2px 0 0; box-sizing: border-box; }
-.fl-mode-switch { display: flex; position: relative; border-bottom: 1px solid #D3DFDA; border-radius: 0; background: transparent; }
-.fl-page .fl-mode-tab {
+.fl-mode-switch { display: flex; position: relative; gap: 4px; padding: 4px; border: 1px solid #D3DFDA; border-radius: 6px; background: #E9F0ED; }
+.fl-more-sheet .fl-mode-tab {
   display: flex;
   align-items: center;
   justify-content: center;
   flex: 1;
+  width: 0;
+  max-width: none;
+  margin: 0;
   position: relative;
   min-width: 0;
   min-height: 44px;
-  padding: 0 8px 2px;
-  color: #667B73;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #476158;
   font-size: 15px;
   font-weight: 500;
   letter-spacing: 1px;
 }
-.fl-page .fl-mode-tab::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -1px;
-  width: 26px;
-  height: 2px;
-  margin-left: -13px;
-  border-radius: 2px 2px 0 0;
-  background: #1F6E59;
-  opacity: 0;
-  transform: scaleX(.35);
-  transition: opacity 160ms ease, transform 220ms cubic-bezier(.22,1,.36,1);
-}
-.fl-page .fl-mode-tab.is-active { color: #13251F; font-weight: 600; }
-.fl-page .fl-mode-tab.is-active::after { opacity: 1; transform: scaleX(1); }
+.fl-more-sheet .fl-mode-tab.is-active { background: #1F6E59; color: #FFFFFF; font-weight: 600; }
 .fl-list { margin: 0 40rpx; background: transparent; }
 .fl-list-entry { position: relative; }
 .fl-list-entry + .fl-list-entry::before, .fl-list-entry + .fl-list-entry::after {
@@ -489,7 +480,7 @@ button:focus-visible { outline: 2px solid #1F6E59; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   .fl-page .fl-button, .fl-subject-select, .fl-subject-switch-icon, .fl-library-tab, .fl-library-tab.active::after,
   .fl-favorite-btn, .fl-search-clear, .fl-sheet-close, .fl-subject-sheet-close, .fl-subject-option, .fl-search-row, .fl-filter-surface,
-  .fl-mode-tab, .fl-mode-tab::after {
+  .fl-mode-tab {
     transition: none !important;
     animation: none !important;
   }

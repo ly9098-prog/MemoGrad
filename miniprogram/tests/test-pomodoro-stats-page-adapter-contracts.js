@@ -85,7 +85,13 @@ function fakeApi(calls) {
   return {
     get: (path, params) => {
       calls.push(['api', path, params])
-      return Promise.resolve({ path, params })
+      return Promise.resolve(path === '/pomodoro/statistics-overview' ? {
+        daily_summary: { path, params, date: params.date || '2026-10-24' },
+        trends: Array.from({ length: 7 }, (_, index) => ({
+          date: require('../subpackages/productivity/pomodoro-stats/date-utils').shiftDate(params.date || '2026-10-24', index - 6),
+          duration_sec: 0,
+        })),
+      } : { path, params })
     },
   }
 }

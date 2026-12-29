@@ -1,14 +1,14 @@
 <template name="analysisHeading">
   <view class="analysis-heading {{open ? 'is-open' : ''}}" bindtap="onToggleAnalysis" data-section="{{section}}"
     aria-role="button" aria-expanded="{{open}}" hover-class="surface-pressed">
-    <image class="analysis-icon" src="/assets/icons/home-study/{{icon}}.png" mode="aspectFit" aria-hidden="true" />
+    <image class="analysis-icon" src="/assets/icons/dashboard/analysis-{{icon}}.svg" mode="aspectFit" aria-hidden="true" />
     <text class="analysis-title">{{title}}</text>
     <text class="analysis-preview">{{preview}}</text>
     <image class="deep-analysis-chevron" src="/assets/icons/dashboard/chevron-right-dark.svg" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
 
-<premium-nav title="学习报告" variant="forest" elevated="{{navElevated}}" bind:back="goBack" />
+<premium-nav title="学习报告" variant="forest" background-color="#F2F7F5" elevated="{{navElevated}}" bind:back="goBack" />
 <app-dialog id="appDialog" theme="mint"></app-dialog>
 <view class="dashboard-page route-enter-opacity">
   <view class="dashboard-loading route-enter-skeleton" wx:if="{{initialLoading && !pageReady}}" aria-label="正在加载学习报告" aria-busy="true">
@@ -38,58 +38,60 @@
           <image class="chevron" src="/assets/icons/dashboard/chevron-right-emerald.svg" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
-      <view class="score-reading">
-        <view class="score-toggle" bindtap="onToggleEstimate" aria-role="button" aria-expanded="{{showEstimateDetails}}"
-          aria-label="累计正确率 {{hero.totalAccuracyPct}}%，408 预估分 {{a1.conversion.hasScore ? a1.conversion.estTotal + ' 分' : a1.conversion.scoreCaption}}，{{showEstimateDetails ? '收起' : '查看'}}答题明细" hover-class="surface-pressed">
-          <view class="score-column">
-            <text class="score-label">累计正确率</text>
-            <view class="score-line">
-              <text class="score-value">{{hero.totalAccuracyPct}}</text><text class="accuracy-unit">%</text>
+      <view class="report-hero-card">
+        <view class="score-reading">
+          <view class="score-toggle" bindtap="onToggleEstimate" aria-role="button" aria-expanded="{{showEstimateDetails}}"
+            aria-label="累计正确率 {{hero.totalAccuracyPct}}%，408 预估分 {{a1.conversion.hasScore ? a1.conversion.estTotal + ' 分' : a1.conversion.scoreCaption}}，{{showEstimateDetails ? '收起' : '查看'}}答题明细" hover-class="surface-pressed">
+            <view class="score-column">
+              <text class="score-label">累计正确率</text>
+              <view class="score-line">
+                <text class="score-value">{{hero.totalAccuracyPct}}</text><text class="accuracy-unit">%</text>
+              </view>
+            </view>
+            <view class="score-column">
+              <view class="score-label">408 预估分<image class="chevron {{showEstimateDetails ? 'is-open' : ''}}" src="/assets/icons/dashboard/chevron-right-emerald.svg" aria-hidden="true" /></view>
+              <view class="score-line">
+                <text class="score-value">{{a1.conversion.hasScore ? a1.conversion.estTotal : '—'}}</text>
+                <text class="score-unit">{{a1.conversion.scoreCaption}}</text>
+              </view>
             </view>
           </view>
-          <view class="score-column">
-            <view class="score-label">408 预估分<image class="chevron {{showEstimateDetails ? 'is-open' : ''}}" src="/assets/icons/dashboard/chevron-right-emerald.svg" aria-hidden="true" /></view>
-            <view class="score-line">
-              <text class="score-value">{{a1.conversion.hasScore ? a1.conversion.estTotal : '—'}}</text>
-              <text class="score-unit">{{a1.conversion.scoreCaption}}</text>
+          <view class="score-help" bindtap="onEstimateHelp" aria-role="button" aria-label="查看正确率与 408 预估分的计算说明" hover-class="surface-pressed">
+            <image class="score-help-icon" src="/assets/icons/wrong-detail/circle-question-mark.svg" mode="aspectFit" aria-hidden="true" />
+          </view>
+        </view>
+        <view class="score-details {{showEstimateDetails ? 'expanded' : ''}}" aria-hidden="{{!showEstimateDetails}}">
+          <view class="analysis-clip">
+            <view class="estimate-details">
+              <view class="accuracy-breakdown">
+                <text>累计 {{hero.totalQuestions}} 题</text><text>答对 {{hero.totalCorrect}}</text><text>答错 {{hero.totalWrong}}</text>
+              </view>
+              <view wx:if="{{a1.conversion.hasScore}}" class="score-scale" aria-hidden="true">
+                <view wx:for="{{scoreTicks}}" wx:key="*this" class="scale-tick {{item % 20 == 0 ? 'major' : ''}} {{item <= a1.conversion.scorePct ? 'filled' : ''}}"></view>
+                <view class="score-marker" style="left:{{a1.conversion.scorePct}}%;"></view>
+              </view>
             </view>
           </view>
         </view>
-        <view class="score-help" bindtap="onEstimateHelp" aria-role="button" aria-label="查看正确率与 408 预估分的计算说明" hover-class="surface-pressed">
-          <image class="score-help-icon" src="/assets/icons/wrong-detail/circle-question-mark.svg" mode="aspectFit" aria-hidden="true" />
-        </view>
-      </view>
-      <view class="score-details {{showEstimateDetails ? 'expanded' : ''}}" aria-hidden="{{!showEstimateDetails}}">
-        <view class="analysis-clip">
-          <view class="estimate-details">
-            <view class="accuracy-breakdown">
-              <text>累计 {{hero.totalQuestions}} 题</text><text>答对 {{hero.totalCorrect}}</text><text>答错 {{hero.totalWrong}}</text>
+        <view class="overview">
+          <view class="daily-goal">
+            <view class="goal-total" aria-label="今日答题数量 {{hero.todayQuestions}}，目标 {{a1.dailyGoal.goal}} 题">
+              <text class="goal-label">今日刷题</text>
+              <view class="goal-value _animTodayQuestionsSegments {{_animTodayQuestionsSegmentsPlaying ? 'number-reveal-playing' : ''}}">
+                <block wx:for="{{_animTodayQuestionsSegments}}" wx:key="key">
+                  <text class="reveal-digit reveal-digit-{{item.direction}}" style="animation-delay: {{item.delay}}ms;">{{item.text}}</text>
+                </block>
+                <text wx:if="{{!_animTodayQuestionsSegments.length}}">{{hero.todayQuestions}}</text>
+              </view>
+              <text class="goal-unit">/ {{a1.dailyGoal.goal}} 题</text>
+              <text class="goal-duration" wx:if="{{hero.todayDurationSec}}">{{hero.todayDurationText}}</text>
             </view>
-            <view wx:if="{{a1.conversion.hasScore}}" class="score-scale" aria-hidden="true">
-              <view wx:for="{{scoreTicks}}" wx:key="*this" class="scale-tick {{item % 20 == 0 ? 'major' : ''}} {{item <= a1.conversion.scorePct ? 'filled' : ''}}"></view>
-              <view class="score-marker" style="left:{{a1.conversion.scorePct}}%;"></view>
+            <view class="goal-track" aria-label="今日进度 {{a1.dailyGoal.donePct}}%">
+              <view class="goal-fill" style="width: {{a1.dailyGoal.donePct}}%;"></view>
             </view>
           </view>
+          <button id="dashboard-practice-action" class="practice-action" size="mini" bindtap="goPractice" hover-class="surface-pressed">{{a1.dailyGoal.ctaLabel}}</button>
         </view>
-      </view>
-      <view class="overview">
-        <view class="daily-goal">
-          <view class="goal-total" aria-label="今日答题数量 {{hero.todayQuestions}}，目标 {{a1.dailyGoal.goal}} 题">
-            <text class="goal-label">今日刷题</text>
-            <view class="goal-value _animTodayQuestionsSegments {{_animTodayQuestionsSegmentsPlaying ? 'number-reveal-playing' : ''}}">
-              <block wx:for="{{_animTodayQuestionsSegments}}" wx:key="key">
-                <text class="reveal-digit reveal-digit-{{item.direction}}" style="animation-delay: {{item.delay}}ms;">{{item.text}}</text>
-              </block>
-              <text wx:if="{{!_animTodayQuestionsSegments.length}}">{{hero.todayQuestions}}</text>
-            </view>
-            <text class="goal-unit">/ {{a1.dailyGoal.goal}} 题</text>
-            <text class="goal-duration" wx:if="{{hero.todayDurationSec}}">{{hero.todayDurationText}}</text>
-          </view>
-          <view class="goal-track" aria-label="今日进度 {{a1.dailyGoal.donePct}}%">
-            <view class="goal-fill" style="width: {{a1.dailyGoal.donePct}}%;"></view>
-          </view>
-        </view>
-        <button id="dashboard-practice-action" class="practice-action" bindtap="goPractice" hover-class="surface-pressed">{{a1.dailyGoal.ctaLabel}}</button>
       </view>
     </view>
 
@@ -113,10 +115,13 @@
         </view>
       </view>
       <view class="trend-stage" aria-busy="{{trendLoading}}">
-        <view class="trend-plot" hidden="{{!trend || !trend.totalQuestions}}">
-          <view wx:for="{{[0, 1]}}" wx:key="*this" class="chart-layer {{visibleChart == item ? 'visible' : ''}}" aria-hidden="{{visibleChart != item}}">
-            <canvas class="trend-canvas" canvas-id="trend-chart-{{item}}" id="trend-chart-{{item}}" aria-label="{{trendMetric == 'accuracy' ? '正确率变化' : '做题量变化'}}"></canvas>
-          </view>
+        <view class="trend-plot" wx:if="{{trend && trend.totalQuestions}}" aria-role="img" aria-label="近 {{trendDays}} 天{{trendMetric == 'accuracy' ? '正确率趋势，平均正确率 ' + trend.avgAccuracyPct + '%' : '做题量趋势，共完成 ' + trend.totalQuestions + ' 题'}}，练习 {{trend.activeDays}} 天{{trend.previousTotalQuestions ? '。' + (trendMetric == 'accuracy' ? trend.accuracyCompareText : trend.questionsCompareText) : ''}}">
+          <view wx:for="{{trendPlot.ticks}}" wx:key="label" aria-hidden="true" class="trend-grid" style="bottom:{{item.bottom}}%;"><text class="trend-tick">{{item.label}}</text></view>
+          <text wx:for="{{trendPlot.labels}}" wx:key="x" aria-hidden="true" class="trend-date" style="left:{{item.x}}px;">{{item.text}}</text>
+          <view wx:for="{{trendPlot.fills}}" wx:key="x" aria-hidden="true" class="trend-fill" style="left:{{item.x}}px;width:{{item.width}}px;clip-path:polygon(0 {{item.left}}px,100% {{item.right}}px,100% 100%,0 100%);"></view>
+          <view wx:for="{{trendPlot.lines}}" wx:key="id" aria-hidden="true" class="trend-line {{item.prior ? 'prior' : ''}}" style="left:{{item.x}}px;bottom:{{item.y}}px;width:{{item.length}}px;transform:rotate({{item.angle}}deg);"></view>
+          <view wx:for="{{trendPlot.dots}}" wx:key="id" aria-hidden="true" class="trend-dot {{item.prior ? 'prior' : ''}} {{item.latest ? 'latest' : ''}}" style="left:{{item.x}}px;bottom:{{item.y}}px;"></view>
+          <view wx:for="{{trendPlot.bars}}" wx:key="x" aria-hidden="true" class="trend-bar {{item.key}}" style="left:{{item.x}}px;width:{{item.width}}px;height:{{item.height}}px;"></view>
         </view>
         <view class="trend-empty" wx:if="{{!trendLoading && (!trend || !trend.totalQuestions)}}">近 {{trendDays}} 天暂无练习记录</view>
         <view class="trend-message" wx:if="{{trendLoading}}">更新中…</view>
@@ -180,12 +185,15 @@
     </view>
 
     <view class="a1-section weak-section" wx:if="{{a1 && a1.weak.hasData}}">
-      <text class="a1-section-title">{{a1.weak.items[0].hasTopic ? '薄弱考点' : '待加强科目'}}</text>
+      <view class="weak-section-head">
+        <text class="a1-section-title">{{a1.weak.items[0].hasTopic ? '薄弱考点' : '待加强科目'}}</text>
+        <text class="weak-section-count">{{a1.weak.items.length}}{{a1.weak.items[0].hasTopic ? ' 个待攻克' : ' 科待加强'}}</text>
+      </view>
       <view class="weak-row" wx:for="{{a1.weak.items}}" wx:key="rankText" data-topic="{{item.rawName}}"
         data-subject-id="{{item.subjectId}}" data-has-topic="{{item.hasTopic}}" data-in-book="{{item.inBook}}"
         data-knowledge-point-id="{{item.knowledgePointId}}" data-unmastered-only="{{item.unmasteredOnly}}"
         bindtap="onWeakTap" aria-role="button" aria-disabled="{{item.inBook === false}}" hover-class="{{item.inBook === false ? 'none' : 'surface-pressed'}}">
-        <text class="weak-rank" aria-hidden="true">{{item.rankText}}</text>
+        <text class="weak-rank weak-rank-{{index}}" aria-hidden="true">{{item.rankText}}</text>
         <view class="weak-copy">
           <view class="weak-heading">
             <text class="weak-name">{{item.name}}</text>
@@ -197,7 +205,7 @@
             <text wx:if="{{item.inBook === false}}">暂无在册错题</text>
           </view>
         </view>
-        <image wx:if="{{item.inBook !== false}}" class="chevron" src="/assets/icons/dashboard/chevron-right-slate.svg" mode="aspectFit" aria-hidden="true" />
+        <image wx:if="{{item.inBook !== false}}" class="chevron" src="/assets/icons/dashboard/chevron-right-orange.svg" mode="aspectFit" aria-hidden="true" />
       </view>
     </view>
 
@@ -258,7 +266,7 @@
       </view>
 
       <view class="analysis-section {{analysisOpen.subjects ? 'expanded' : ''}}" id="analysis-subjects">
-        <template is="analysisHeading" data="{{section: 'subjects', icon: 'book', title: '科目表现', open: analysisOpen.subjects,
+        <template is="analysisHeading" data="{{section: 'subjects', icon: 'radar-chart', title: '科目表现', open: analysisOpen.subjects,
           preview: subjects.focusItem ? (subjects.itemsByWeak.length > 1 ? '最低 ' : '') + subjects.focusItem.accuracyPct + '% · ' + subjects.focusItem.shortName : '暂无练习记录'}}" />
         <view class="analysis-clip" aria-hidden="{{!analysisOpen.subjects}}">
           <view class="analysis-panel">
@@ -288,7 +296,7 @@
       </view>
 
       <view class="analysis-section {{analysisOpen.memory ? 'expanded' : ''}}" id="analysis-memory">
-        <template is="analysisHeading" data="{{section: 'memory', icon: 'clock-circle', title: '记忆效率', open: analysisOpen.memory, preview: memoryCompare.riskLabel}}" />
+        <template is="analysisHeading" data="{{section: 'memory', icon: 'history', title: '记忆效率', open: analysisOpen.memory, preview: memoryCompare.riskLabel}}" />
         <view class="analysis-clip" aria-hidden="{{!analysisOpen.memory}}">
           <view class="analysis-panel">
             <view class="risk-comparison" wx:if="{{reviewRisk}}">
@@ -327,7 +335,7 @@
       </view>
 
       <view class="analysis-section {{analysisOpen.ai ? 'expanded' : ''}}" id="analysis-ai">
-        <template is="analysisHeading" data="{{section: 'ai', icon: 'bulb', title: 'AI 诊断', open: analysisOpen.ai,
+        <template is="analysisHeading" data="{{section: 'ai', icon: 'experiment', title: 'AI 诊断', open: analysisOpen.ai,
           preview: llmAnalysisLoading ? '分析中…' : llmAnalysisError ? '生成失败' : '近 ' + (llmAnalysisDays || trendDays) + ' 天' + (llmAnalysis ? ' · 已生成' : '')}}" />
         <view class="analysis-clip" aria-hidden="{{!analysisOpen.ai}}">
           <view class="analysis-panel">

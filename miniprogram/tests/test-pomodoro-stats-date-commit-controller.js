@@ -15,6 +15,8 @@ function createHarness(overrides = {}) {
     distributionPeriod: 'day',
     patches: [],
     initPieCallbacks: [],
+    initTrendCallbacks: [],
+    trendRenders: [],
   }
 
   const viewState = {
@@ -48,6 +50,8 @@ function createHarness(overrides = {}) {
     isPieReady: () => state.pieReady,
     initCanvases: callback => state.initPieCallbacks.push(callback),
     animatePieOnly: () => { state.pieAnimation = true },
+    initTrendCanvas: callback => state.initTrendCallbacks.push(callback),
+    renderTrendBars: progress => state.trendRenders.push(progress),
     ...overrides,
   }
 
@@ -132,5 +136,29 @@ test('stops stale, dead, or hidden commits before side effects', () => {
     assert.equal(harness.state.distributionLoad, undefined)
     assert.equal(harness.state.pieAnimation, undefined)
     assert.equal(harness.state.initPieCallbacks.length, 0)
+  }
+})
+
+test('changing dates redraws the mounted trend in every distribution period', () => {
+  for (const showDayDistribution of [true, false]) {
+    const h = createHarness()
+    h.state.chartMode = 'bar'
+    h.context.showDayDistribution = showDayDistribution
+    h.controller.commit(h.viewState, h.context)
+    assert.equal(h.state.initTrendCallbacks.length, 1)
+    h.state.initTrendCallbacks[0]()
+    assert.deepEqual(h.state.trendRenders, [1])
+    assert.equal(h.state.pieAnimation, undefined)
+  }
+})
+
+test('a late trend canvas callback cannot draw after another date, mode or lifecycle change', () => {
+  for (const patch of [{ dateSeq: 7 }, { chartMode: 'pie' }, { alive: false }, { visible: false }]) {
+    const h = createHarness()
+    h.state.chartMode = 'bar'
+    h.controller.commit(h.viewState, h.context)
+    Object.assign(h.state, patch)
+    h.state.initTrendCallbacks[0]()
+    assert.deepEqual(h.state.trendRenders, [])
   }
 })

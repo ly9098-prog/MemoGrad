@@ -1,4 +1,5 @@
 const recallFlip = getApp().getRecallFlip()
+const readerTouch = require('./reader-touch')(recallFlip)
 const formulaContent = require('../../utils/formula-content')
 const { shouldAnimateReading } = require('../../utils/formula-reader-state')
 const { prepareReadingLayout, readingViewport } = require('../../utils/formula-reading-layout')
@@ -828,10 +829,10 @@ Component({
       this._sectionEpoch = (this._sectionEpoch || 0) + 1
       this.setData(recallFlip.nextFlipPatch(this.data))
     },
-    onCardTouchStart: recallFlip.onCardTouchStart,
-    onCardTouchMove: recallFlip.onCardTouchMove,
-    onCardTouchEnd: recallFlip.onCardTouchEnd,
-    onCardTouchCancel: recallFlip.onCardTouchCancel,
+    onCardTouchStart: readerTouch.onCardTouchStart,
+    onCardTouchMove: readerTouch.onCardTouchMove,
+    onCardTouchEnd: readerTouch.onCardTouchEnd,
+    onCardTouchCancel: readerTouch.onCardTouchCancel,
     cancelFormulaGesture() {
       if (!this._formulaTouchBlocksNavigation) return
       this._formulaTouchBlocksNavigation = false

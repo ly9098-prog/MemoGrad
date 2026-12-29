@@ -90,6 +90,12 @@ test('legacy trends without full dates highlight the last entry', () => {
   assert.ok(log.some(item => item.type === 'text' && item.text === '12-22'))
 })
 
+test('a date outside the last seven days does not falsely highlight today', () => {
+  const { log } = render({ selectedDate: '2026-11-01' })
+  assert.ok(bars(log).every(bar => bar.color === '#688f82'))
+  assert.equal(log.some(item => item.type === 'fill' && item.color === '#e1f2eb'), false)
+})
+
 test('grows bars proportionally and fades labels before the final frame', () => {
   const half = render({ progress: 0.75 })
   const full = render({ progress: 1 })

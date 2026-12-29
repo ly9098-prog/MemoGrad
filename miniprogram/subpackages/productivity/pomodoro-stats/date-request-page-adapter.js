@@ -1,4 +1,4 @@
-const { requestSummary } = require('./summary-request')
+const { requestOverview } = require('./overview-request')
 const { buildDateViewState } = require('./date-view-state')
 const overviewMapping = require('./overview-mapping')
 
@@ -27,8 +27,13 @@ function buildDateRequestStateCapabilities(page) {
 
 function buildDateRequestNetworkCapabilities(page, api) {
   return {
-    getInitialResponses: (requestDate, viewingToday) =>
-      requestSummary(api, '/pomodoro/daily-summary', requestDate, viewingToday),
+    getInitialResponses: async (requestDate, viewingToday) => {
+      const seq = page._dateRequestSeq
+      const [overview, history] = await requestOverview(api, requestDate, viewingToday,
+        () => page._alive && page._isVisible && seq === page._dateRequestSeq)
+      const normalized = overviewMapping.normalizeOverview(overview)
+      return [normalized.summary, history, normalized.trends]
+    },
     getHistory: date => api.get('/pomodoro/history', {
       page: 1,
       page_size: 20,

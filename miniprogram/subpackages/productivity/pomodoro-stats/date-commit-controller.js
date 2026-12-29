@@ -14,6 +14,14 @@ function createDateCommitController(options) {
           viewState.selectedSessionCount
         )
 
+        // The summary and the seven-day window commit together for this date.
+        if (options.getChartMode() === 'bar') {
+          options.initTrendCanvas(() => {
+            if (options.isAlive() && options.isVisible() && context.seq === options.getDateRequestSeq() &&
+                options.getChartMode() === 'bar') options.renderTrendBars(1)
+          })
+        }
+
         if (!context.showDayDistribution) {
           options.loadDistributionForPeriod(options.getDistributionPeriod(), true)
           return

@@ -1560,7 +1560,7 @@ def _initial_snapshot_state(
     range_end: date | None,
 ) -> tuple[StatisticsAccumulationState, dict[date, dict[str, int]], date, date]:
     week_start_date, week_end_date = _statistics_week_dates(dsm)
-    trend_agg = _initial_trends(today, trends_days) if need_trends else {}
+    trend_agg = _initial_trends(target, trends_days) if need_trends else {}
     state = _initial_accumulation_state(
         need_stats=need_stats,
         need_trends=need_trends,

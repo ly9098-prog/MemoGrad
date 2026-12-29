@@ -3,7 +3,8 @@
   flex-direction: column;
   max-height: 84vh;
   min-height: 0;
-  padding: 0 28rpx calc(36rpx + env(safe-area-inset-bottom));
+  width: 100%;
+  padding: 8rpx 28rpx calc(36rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
   background: #F4F8F5;
   color: #20392E;
@@ -13,10 +14,10 @@
   align-items: center;
   flex: none;
   gap: 20rpx;
-  padding-bottom: 16rpx;
+  padding-bottom: 24rpx;
   border-bottom: 1px solid #DFE7E1;
 }
-.teacher-sheet-title { flex: none; font-size: 32rpx; font-weight: 600; line-height: 1.4; }
+.teacher-sheet-title { flex: none; font-size: max(32rpx, 17px); font-weight: 600; line-height: 1.4; }
 .teacher-question-picker { flex: 1; min-width: 0; margin: 0; }
 .teacher-question-control { display: flex; align-items: center; gap: 8rpx; min-height: 44px; }
 .teacher-question-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 26rpx; line-height: 1.5; color: #65796F; }
@@ -54,7 +55,7 @@
   color: #435E50;
 }
 .teacher-retry { margin-top: 24rpx; }
-.teacher-action-panel { padding-top: 16rpx; }
+.teacher-action-panel { width: 100%; padding-top: 20rpx; }
 .teacher-sheet .ai-deep-head { min-height: 64rpx; gap: 16rpx; }
 .teacher-sheet .ai-deep-title { font-size: 26rpx; line-height: 1.5; font-weight: 500; color: #65796F; }
 .teacher-sheet .ai-deep-desc, .teacher-sheet .ai-deep-action-arrow-icon { display: none; }
@@ -75,8 +76,14 @@
   color: #65796F;
 }
 .teacher-sheet .ai-deep-more-arrow-icon { width: 28rpx; height: 28rpx; opacity: .7; }
-.teacher-sheet .ai-deep-actions { display: flex; flex-direction: column; gap: 0; margin-top: 0; }
-.teacher-sheet .ai-deep-action {
+.teacher-sheet .ai-deep-actions { display: flex; flex-direction: column; width: 100%; gap: 0; margin-top: 0; }
+.teacher-sheet .ai-deep-actions .ai-deep-action {
+  width: 100%;
+  min-width: 100%;
+  max-width: none;
+  flex: none;
+  align-self: stretch;
+  margin: 0;
   min-height: max(78rpx, 48px);
   padding: 16rpx 0;
   gap: 16rpx;
@@ -88,7 +95,7 @@
 }
 .teacher-sheet .ai-deep-action:last-child { border-bottom: 0; }
 .teacher-sheet .ai-deep-action-icon { flex: 0 0 32rpx; width: 32rpx; height: 32rpx; }
-.teacher-sheet .ai-deep-action-label { font-size: 26rpx; line-height: 1.5; font-weight: 600; color: #20392E; }
+.teacher-sheet .ai-deep-action-label { font-size: max(28rpx, 14px); line-height: 1.5; font-weight: 600; color: #20392E; }
 .teacher-control-pressed, .teacher-sheet .ai-deep-action-pressed, .teacher-sheet .ai-more-pressed { opacity: .62; background: transparent; }
 .teacher-sheet .ai-deep-extra.is-expanded { margin-top: 8rpx; padding-top: 20rpx; border-top-color: #DFE7E1; }
 .teacher-sheet .ai-deep-extra-label { color: #65796F; }

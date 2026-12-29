@@ -169,7 +169,7 @@
       <view wx:if="{{teacherLoading}}" class="teacher-sheet-loading"><view class="state-spinner" aria-hidden="true"></view><text>正在结合本题作答生成讲解</text></view>
       <view wx:elif="{{teacherErrorText}}" class="teacher-sheet-error"><text user-select="true">{{teacherErrorText}}</text><button class="teacher-retry secondary-action" bindtap="retry408Teacher">重新尝试</button></view>
       <block wx:elif="{{teacherResult}}"><text class="teacher-lesson-title">{{teacherResult.title}}</text><template is="ai-teacher-content" data="{{teacherResult, generatedNote: '内容由 AI 深入讲解生成，仅用于本次考试复盘。'}}" /><button wx:if="{{teacherResult.fromFallback}}" class="teacher-retry secondary-action" bindtap="retry408Teacher">重新尝试</button></block>
-      <view class="teacher-action-panel" wx:if="{{!teacherLoading}}"><template is="ai-teacher-actions" data="{{teacherPrimaryActions, teacherMoreActions, teacherActionsExpanded, aiAvailabilityEnabled: true, actionHandler: 'select408TeacherAction'}}" /></view>
+      <view class="teacher-action-panel" wx:if="{{!teacherLoading}}"><template is="ai-teacher-actions" data="{{teacherPrimaryActions, teacherMoreActions, teacherActionsExpanded, aiAvailabilityEnabled: true, actionHandler: 'select408TeacherAction', actionButtonSize: 'mini'}}" /></view>
     </fit-scroll>
   </view>
 </motion-sheet>
