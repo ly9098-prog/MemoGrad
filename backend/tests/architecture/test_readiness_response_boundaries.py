@@ -13,16 +13,27 @@ APP = Path(__file__).resolve().parents[2] / "app"
 def test_readiness_projection_is_neutral_and_within_budget():
     graph, _ = scan_application(APP)
     assert graph["app.core.readiness_response"] == set()
-    assert "app.core.readiness_response" in graph["app.main"]
+    assert "app.core.readiness_response" in graph["app.services.http_readiness"]
+    assert "app.services.http_readiness" in graph["app.main"]
     source = (APP / "core/readiness_response.py").read_text()
     assert len(source.splitlines()) <= 300
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             assert node.end_lineno - node.lineno + 1 <= 50, node.name
-    main = ast.parse((APP / "main.py").read_text())
-    endpoint = next(n for n in main.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "_ready_health_response")
+    http_readiness = (APP / "services/http_readiness.py").read_text()
+    assert len(http_readiness.splitlines()) <= 300
+    for node in ast.walk(ast.parse(http_readiness)):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            assert node.end_lineno - node.lineno + 1 <= 50, node.name
+    readiness = ast.parse(http_readiness)
+    endpoint = next(
+        n
+        for n in readiness.body
+        if isinstance(n, ast.AsyncFunctionDef) and n.name == "_ready_health_response"
+    )
     called = [
-        node.func.id for node in ast.walk(endpoint)
+        node.func.id
+        for node in ast.walk(endpoint)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
     ]
     assert called.count("build_readiness_response") == 1
@@ -39,7 +50,10 @@ for name in ('app.main', 'app.core.config', 'app.core.database', 'fastapi',
     assert name not in sys.modules, name
 """
     result = subprocess.run(
-        [sys.executable, "-c", probe], cwd=APP.parent,
-        capture_output=True, text=True, check=False,
+        [sys.executable, "-c", probe],
+        cwd=APP.parent,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stderr

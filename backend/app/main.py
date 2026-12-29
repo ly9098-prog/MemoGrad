@@ -5,7 +5,7 @@ import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
 from app.api.router import api_router
@@ -22,17 +22,15 @@ from app.core.http_runtime_policy import (
     prepare_http_runtime_role,
     report_http_startup_failure,
 )
-from app.core.log_context import log_event
 from app.core.logging_config import setup_logging
 from app.core.observability_access import require_observability_access
 from app.core.ocr_isolation import (
     is_restricted_ocr_environment,
     loaded_local_ocr_modules,
 )
-from app.core.readiness_cache import CachedProbe
-from app.core.readiness_response import ReadinessSnapshot, build_readiness_response
 from app.core.runtime_http_shutdown import (
     raise_after_http_shutdown,
+    run_shutdown_step,
     stop_export_processor,
     stop_lag_monitor,
 )
@@ -55,21 +53,17 @@ from app.core.runtime_task_shutdown import cancel_and_wait_runtime_tasks
 from app.core.sentry import init_sentry
 from app.services.admin_bootstrap_service import ensure_dev_super_admin
 from app.services.export.schema_compatibility import repair_export_idempotency_schema
-from app.services.ocr_readiness import OcrReadinessState, check_ocr_config
+from app.services.http_readiness import (
+    close_probe_caches,
+    open_probe_caches,
+    ready_health_response,
+)
+from app.services.ocr_readiness import OcrReadinessState
 from app.services.production_config_validator import (
     validate_production_config,
     validate_production_config_async,
 )
-from app.services.readiness_dependency_probes import (
-    check_alembic_head,
-    check_database,
-    check_queue,
-    check_redis,
-    check_staging,
-    check_staging_space,
-    get_db_pool_metrics,
-)
-from app.services.role_readiness import check_role_dependencies
+from app.services.readiness_dependency_probes import get_db_pool_metrics
 from app.services.runtime_http_scheduler_startup import (
     HttpSchedulerTasks,
     start_http_scheduler_tasks,
@@ -116,6 +110,11 @@ init_sentry()
 logger = logging.getLogger("postgraduate-ai")
 
 
+def _is_local_web_export_processor(role: str) -> bool:
+    """Local web development runs one export processor; production keeps the split."""
+    return role == "web" and is_local_app_env(settings.APP_ENV)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     role = prepare_http_runtime_role(settings, resolve_effective_process_role)
@@ -127,12 +126,6 @@ async def lifespan(app: FastAPI):
     shutdown_error: Exception | None = None
 
     try:
-        # A local web process (no LOCAL_ASYNC_RUNTIME_ENABLED) still needs a runnable
-        # export processor; production keeps the web/scheduler split.
-        local_web_export_processor = role == "web" and is_local_app_env(
-            settings.APP_ENV
-        )
-
         # ── Common startup (all roles) ──
         validate_production_config()
         await validate_production_config_async()
@@ -178,9 +171,8 @@ async def lifespan(app: FastAPI):
             except Exception as e:
                 report_http_startup_failure("OCR Gateway", e, _production_mode)
 
-        # Local web development still needs a runnable export processor; starting
-        # only this one keeps the single-process uvicorn workflow functional.
-        if local_web_export_processor:
+        # Local web still needs a runnable export processor in single-process mode.
+        if _is_local_web_export_processor(role):
             scheduler_tasks.export_processor_task = asyncio.create_task(
                 run_export_processor_loop(logger), name="export-processor-local"
             )
@@ -206,9 +198,7 @@ async def lifespan(app: FastAPI):
 
         # Start resource reservation orphan reconciler (all roles)
         await start_resource_reconciler()
-
-        staging_space_probe_cache.open()
-        queue_probe_cache.open()
+        open_probe_caches()
 
         # ── Yield — application serves requests ──
         yield
@@ -218,10 +208,7 @@ async def lifespan(app: FastAPI):
         # ══════════════════════════════════════════
         logger.info("=== Shutdown sequence started (role=%s) ===", role)
 
-        try:
-            await asyncio.gather(staging_space_probe_cache.close(), queue_probe_cache.close())
-        except Exception as error:
-            shutdown_error = shutdown_error or error
+        shutdown_error = await run_shutdown_step(close_probe_caches(), shutdown_error)
 
         try:
             await drain_queue_for_role(role)
@@ -252,7 +239,10 @@ async def lifespan(app: FastAPI):
                     ("export-processor", scheduler_tasks.export_processor_task),
                     ("export-cleanup", scheduler_tasks.export_cleanup_task),
                     ("notification-email", scheduler_tasks.notification_email_task),
-                    ("notification-dispatch", scheduler_tasks.notification_dispatch_task),
+                    (
+                        "notification-dispatch",
+                        scheduler_tasks.notification_dispatch_task,
+                    ),
                     ("scheduler-heartbeat", scheduler_tasks.scheduler_heartbeat_task),
                     ("outbox-dispatcher", scheduler_tasks.outbox_dispatcher_task),
                     ("outbox-reconciler", scheduler_tasks.outbox_reconciler_task),
@@ -336,31 +326,6 @@ register_http_exception_handlers(app)
 
 
 ocr_readiness_state = OcrReadinessState()
-READINESS_TIMEOUT_SEC = 4.0
-READINESS_CRITICAL_TIMEOUT_SEC = 3.0
-alembic_probe_cache = CachedProbe()
-staging_probe_cache = CachedProbe()
-staging_space_probe_cache = CachedProbe(timeout=0.25, fallback={"status": "unavailable"})
-queue_probe_cache = CachedProbe(timeout=0.25, fallback="unavailable")
-readiness_logger = logging.getLogger("app.readiness")
-_readiness_signature = None
-
-
-def _log_readiness_transition(status_code: int, content: dict) -> None:
-    global _readiness_signature
-    signature = (status_code, content["degraded"])
-    if signature == _readiness_signature:
-        return
-    _readiness_signature = signature
-    level = "info"
-    if status_code >= 500:
-        level = "error"
-    elif content["degraded"]:
-        level = "warning"
-    log_event(
-        readiness_logger, "health.readiness.changed", level=level,
-        status_code=status_code, degraded=content["degraded"],
-    )
 
 
 @app.get("/health")
@@ -381,74 +346,7 @@ async def live_health():
 @app.get("/health/ready")
 async def ready_health():
     """Return a bounded readiness response for API traffic admission."""
-    try:
-        async with asyncio.timeout(READINESS_TIMEOUT_SEC):
-            return await _ready_health_response()
-    except TimeoutError:
-        content = {"status": "unavailable", "degraded": True}
-        _log_readiness_transition(503, content)
-        return JSONResponse(status_code=503, content=content)
-
-
-async def _ready_health_response():
-    """Readiness probe — checks all critical dependencies are healthy.
-
-    Returns 503 (via JSONResponse status_code) when any critical
-    dependency is unavailable. Non-critical issues are reported as
-    "degraded" without failing the probe.
-
-    Critical (→ 503): database, Redis, Alembic head, staging storage, role
-    dependencies, invalid cloud OCR configuration and worker draining. Other
-    OCR configuration issues and queue status only degrade the response.
-    Remote OCR connectivity is deliberately excluded from traffic admission.
-    """
-    async with asyncio.timeout(READINESS_CRITICAL_TIMEOUT_SEC):
-        db_ok = await check_database(async_session)
-        redis_ok = await check_redis(
-            redis_url=settings.REDIS_URL, production_mode=_production_mode
-        )
-        alembic_ok = await alembic_probe_cache.get(
-            check_alembic_head, async_session,
-            script_location=os.path.join(os.path.dirname(__file__), "../alembic"),
-        )
-        staging_ok = await staging_probe_cache.get(check_staging)
-        role_ok = await check_role_dependencies(settings)
-        ocr_status = await check_ocr_config(settings, ocr_readiness_state, probe_remote=False)
-
-    staging_space, queue_status = await asyncio.gather(
-        staging_space_probe_cache.get(check_staging_space),
-        queue_probe_cache.get(
-            check_queue, redis_url=settings.REDIS_URL, production_mode=_production_mode
-        ),
-    )
-
-    # Draining is critical — stop the load balancer from sending requests
-    try:
-        from app.services.task_queue_worker import is_draining_v2
-
-        draining = is_draining_v2()
-    except Exception:
-        draining = False
-
-    status_code, response_content = build_readiness_response(
-        ReadinessSnapshot(
-            database_ok=db_ok,
-            redis_ok=redis_ok,
-            alembic_ok=alembic_ok,
-            staging_ok=staging_ok,
-            staging_space=staging_space,
-            role_ok=role_ok,
-            ocr_status=ocr_status,
-            queue_status=queue_status,
-            draining=draining,
-            db_pool=get_db_pool_metrics(),
-            event_loop_lag_ms=event_loop_health.lag_ms,
-        ),
-        redis_configured=bool(settings.REDIS_URL),
-        production_mode=_production_mode,
-    )
-    _log_readiness_transition(status_code, response_content)
-    return JSONResponse(status_code=status_code, content=response_content)
+    return await ready_health_response(_production_mode, ocr_readiness_state)
 
 
 # --- 路由（聚合 Router） ---
@@ -502,6 +400,7 @@ _startup_ts: float = time.time()
 
 app.include_router(api_router)
 
+
 def _mount_static_assets(application: FastAPI) -> None:
     rp = runtime_paths
     mounts = (
@@ -514,7 +413,9 @@ def _mount_static_assets(application: FastAPI) -> None:
         directory = f"static/{folder}"
         name = "static_" + folder.replace("-", "_")
         os.makedirs(directory, exist_ok=True)
-        application.mount(prefix, StaticFiles(directory=directory, html=False), name=name)
+        application.mount(
+            prefix, StaticFiles(directory=directory, html=False), name=name
+        )
 
 
 # Python 3.11 的 mimetypes 未注册 .webp，需显式注册以保证正确的 image/webp Content-Type

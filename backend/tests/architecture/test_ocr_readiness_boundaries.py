@@ -14,10 +14,13 @@ def test_ocr_readiness_has_single_direction_and_short_functions():
     graph, violations = scan_application(APP)
     assert not violations
     assert graph["app.services.ocr_readiness"] == {
-        "app.core.config", "app.core.ocr_isolation", "app.core.log_context",
+        "app.core.config",
+        "app.core.ocr_isolation",
+        "app.core.log_context",
         "app.core.ocr_health",
     }
     assert "app.services.ocr_readiness" in graph["app.main"]
+    assert "app.services.http_readiness" in graph["app.main"]
     assert "app.services.ocr_readiness" in graph["app.cli.doctor"]
     assert "app.main" not in graph["app.cli.doctor"]
     source = (APP / "services/ocr_readiness.py").read_text()
@@ -29,9 +32,10 @@ def test_ocr_readiness_has_single_direction_and_short_functions():
 
 def test_http_assembly_owns_one_state_and_consumes_actual_check():
     from app import main
+    from app.services import http_readiness
     from app.services.ocr_readiness import OcrReadinessState, check_ocr_config
 
-    assert main.check_ocr_config is check_ocr_config
+    assert http_readiness.check_ocr_config is check_ocr_config
     assert isinstance(main.ocr_readiness_state, OcrReadinessState)
     assert not hasattr(main, "_ocr_remote_consecutive_failures")
     assert not hasattr(main, "_check_ocr_config")
@@ -50,7 +54,10 @@ for name in ('app.main', 'app.core.config', 'app.core.database', 'httpx',
     assert name not in sys.modules, name
 """
     result = subprocess.run(
-        [sys.executable, "-c", probe], cwd=APP.parent,
-        capture_output=True, text=True, check=False,
+        [sys.executable, "-c", probe],
+        cwd=APP.parent,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stderr

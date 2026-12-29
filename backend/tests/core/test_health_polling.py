@@ -16,6 +16,7 @@ from tests.core.standalone_role_ports import role_runtime as role_runtime
 @pytest.fixture
 def readiness_dependencies(monkeypatch):
     from app import main
+    from app.services import http_readiness
 
     for name in (
         "check_database",
@@ -24,15 +25,24 @@ def readiness_dependencies(monkeypatch):
         "check_staging",
         "check_role_dependencies",
     ):
-        monkeypatch.setattr(main, name, AsyncMock(return_value=True))
-    monkeypatch.setattr(main, "check_staging_space", AsyncMock(return_value={}))
-    monkeypatch.setattr(main, "check_queue", AsyncMock(return_value="ok"))
-    monkeypatch.setattr(main, "check_ocr_config", AsyncMock(return_value="ok"))
+        monkeypatch.setattr(http_readiness, name, AsyncMock(return_value=True))
+    monkeypatch.setattr(
+        http_readiness, "check_staging_space", AsyncMock(return_value={})
+    )
+    monkeypatch.setattr(http_readiness, "check_queue", AsyncMock(return_value="ok"))
+    monkeypatch.setattr(
+        http_readiness, "check_ocr_config", AsyncMock(return_value="ok")
+    )
     monkeypatch.setattr(main, "_production_mode", True)
-    monkeypatch.setattr(main, "READINESS_TIMEOUT_SEC", 0.2)
-    monkeypatch.setattr(main, "READINESS_CRITICAL_TIMEOUT_SEC", 0.1, raising=False)
-    monkeypatch.setattr(main, "_readiness_signature", None, raising=False)
-    for cache in (main.staging_space_probe_cache, main.queue_probe_cache):
+    monkeypatch.setattr(http_readiness, "READINESS_TIMEOUT_SEC", 0.2)
+    monkeypatch.setattr(
+        http_readiness, "READINESS_CRITICAL_TIMEOUT_SEC", 0.1, raising=False
+    )
+    monkeypatch.setattr(http_readiness, "_readiness_signature", None, raising=False)
+    for cache in (
+        http_readiness.staging_space_probe_cache,
+        http_readiness.queue_probe_cache,
+    ):
         monkeypatch.setattr(cache, "timeout", 0.02, raising=False)
     return main
 
@@ -43,6 +53,8 @@ def readiness_dependencies(monkeypatch):
 async def test_optional_probe_failure_keeps_api_ready(
     readiness_dependencies, monkeypatch, probe_name, failure
 ):
+    from app.services import http_readiness
+
     main = readiness_dependencies
     cancelled = asyncio.Event()
 
@@ -55,7 +67,7 @@ async def test_optional_probe_failure_keeps_api_ready(
             cancelled.set()
 
     probe = AsyncMock(side_effect=unavailable)
-    monkeypatch.setattr(main, probe_name, probe)
+    monkeypatch.setattr(http_readiness, probe_name, probe)
     for _ in range(2):
         response = await asyncio.wait_for(main.ready_health(), 0.5)
         assert response.status_code == 200
@@ -69,6 +81,8 @@ async def test_optional_probe_failure_keeps_api_ready(
 async def test_slow_diagnostic_cancellation_does_not_block_readiness(
     readiness_dependencies, monkeypatch, probe_name
 ):
+    from app.services import http_readiness
+
     main = readiness_dependencies
     cleanup_started = asyncio.Event()
     cleanup_finished = asyncio.Event()
@@ -85,11 +99,11 @@ async def test_slow_diagnostic_cancellation_does_not_block_readiness(
                 cleanup_finished.set()
 
     probe = AsyncMock(side_effect=blocked)
-    monkeypatch.setattr(main, probe_name, probe)
+    monkeypatch.setattr(http_readiness, probe_name, probe)
     cache = (
-        main.queue_probe_cache
+        http_readiness.queue_probe_cache
         if probe_name == "check_queue"
-        else main.staging_space_probe_cache
+        else http_readiness.staging_space_probe_cache
     )
     monkeypatch.setattr(cache, "failure_ttl", 0)
     try:
@@ -147,11 +161,13 @@ async def test_diagnostic_shutdown_is_bounded_and_stops_new_refreshes():
 async def test_capacity_io_error_degrades_readiness(
     readiness_dependencies, monkeypatch
 ):
-    from app.services import readiness_dependency_probes
+    from app.services import http_readiness, readiness_dependency_probes
 
     main = readiness_dependencies
     monkeypatch.setattr(
-        main, "check_staging_space", readiness_dependency_probes.check_staging_space
+        http_readiness,
+        "check_staging_space",
+        readiness_dependency_probes.check_staging_space,
     )
 
     def failed_stat(path):
@@ -167,8 +183,13 @@ async def test_capacity_io_error_degrades_readiness(
 async def test_readiness_state_changes_are_logged_once(
     readiness_dependencies, monkeypatch, caplog
 ):
+    from app.services import http_readiness
+
     main = readiness_dependencies
-    for cache in (main.staging_space_probe_cache, main.queue_probe_cache):
+    for cache in (
+        http_readiness.staging_space_probe_cache,
+        http_readiness.queue_probe_cache,
+    ):
         monkeypatch.setattr(cache, "ttl", 0)
         monkeypatch.setattr(cache, "failure_ttl", 0)
     with caplog.at_level(logging.INFO, logger="app.readiness"):
@@ -180,8 +201,8 @@ async def test_readiness_state_changes_are_logged_once(
             (False, "ok"),
             (True, "ok"),
         ):
-            main.check_database.return_value = database_ok
-            main.check_queue.return_value = queue_status
+            http_readiness.check_database.return_value = database_ok
+            http_readiness.check_queue.return_value = queue_status
             await main.ready_health()
     records = [
         record
@@ -254,7 +275,7 @@ async def test_role_heartbeat_recovers_after_write_errors(
 @pytest.mark.asyncio
 async def test_readiness_does_not_probe_remote_ocr(monkeypatch):
     from app import main
-    from app.services import ocr_readiness
+    from app.services import http_readiness, ocr_readiness
 
     for name in (
         "check_database",
@@ -263,9 +284,11 @@ async def test_readiness_does_not_probe_remote_ocr(monkeypatch):
         "check_staging",
         "check_role_dependencies",
     ):
-        monkeypatch.setattr(main, name, AsyncMock(return_value=True))
-    monkeypatch.setattr(main, "check_staging_space", AsyncMock(return_value={}))
-    monkeypatch.setattr(main, "check_queue", AsyncMock(return_value="ok"))
+        monkeypatch.setattr(http_readiness, name, AsyncMock(return_value=True))
+    monkeypatch.setattr(
+        http_readiness, "check_staging_space", AsyncMock(return_value={})
+    )
+    monkeypatch.setattr(http_readiness, "check_queue", AsyncMock(return_value="ok"))
     monkeypatch.setattr(main.settings, "OCR_ENABLED", True)
     monkeypatch.setattr(main.settings, "OCR_EXECUTION_BACKEND", "paddlex_http")
     monkeypatch.setattr(main.settings, "OCR_USE_GPU", False)
@@ -276,17 +299,18 @@ async def test_readiness_does_not_probe_remote_ocr(monkeypatch):
         response = await main.ready_health()
         assert response.status_code == 200
     remote.assert_not_awaited()
-    assert main.check_database.await_count == 3
-    assert main.check_redis.await_count == 3
-    assert main.check_alembic_head.await_count == 1
-    assert main.check_staging.await_count == 1
-    assert main.check_staging_space.await_count == 1
-    assert main.check_queue.await_count == 1
+    assert http_readiness.check_database.await_count == 3
+    assert http_readiness.check_redis.await_count == 3
+    assert http_readiness.check_alembic_head.await_count == 1
+    assert http_readiness.check_staging.await_count == 1
+    assert http_readiness.check_staging_space.await_count == 1
+    assert http_readiness.check_queue.await_count == 1
 
 
 @pytest.mark.asyncio
 async def test_readiness_has_a_total_deadline(monkeypatch):
     from app import main
+    from app.services import http_readiness
 
     cancelled = asyncio.Event()
 
@@ -296,8 +320,8 @@ async def test_readiness_has_a_total_deadline(monkeypatch):
         finally:
             cancelled.set()
 
-    monkeypatch.setattr(main, "READINESS_TIMEOUT_SEC", 0.02)
-    monkeypatch.setattr(main, "check_database", blocked)
+    monkeypatch.setattr(http_readiness, "READINESS_TIMEOUT_SEC", 0.02)
+    monkeypatch.setattr(http_readiness, "check_database", blocked)
     response = await asyncio.wait_for(main.ready_health(), 0.5)
     assert response.status_code == 503
     assert json.loads(response.body)["status"] == "unavailable"
@@ -349,8 +373,10 @@ async def test_cache_cancellation_does_not_poison_refresh(optional):
 async def test_critical_timeout_preserves_budget_and_logs_transition(
     readiness_dependencies, monkeypatch, caplog
 ):
+    from app.services import http_readiness
+
     main = readiness_dependencies
-    monkeypatch.setattr(main, "READINESS_CRITICAL_TIMEOUT_SEC", 0.01)
+    monkeypatch.setattr(http_readiness, "READINESS_CRITICAL_TIMEOUT_SEC", 0.01)
     cancelled = asyncio.Event()
 
     async def blocked(*args):
@@ -359,12 +385,12 @@ async def test_critical_timeout_preserves_budget_and_logs_transition(
         finally:
             cancelled.set()
 
-    monkeypatch.setattr(main, "check_database", blocked)
+    monkeypatch.setattr(http_readiness, "check_database", blocked)
     with caplog.at_level(logging.INFO, logger="app.readiness"):
         response = await asyncio.wait_for(main.ready_health(), 0.1)
     assert response.status_code == 503
     assert cancelled.is_set()
-    main.check_queue.assert_not_awaited()
+    http_readiness.check_queue.assert_not_awaited()
     records = [
         record
         for record in caplog.records

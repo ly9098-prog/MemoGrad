@@ -7,6 +7,7 @@ Covers Batch 8 checks:
 - Staging space reporting
 - Worker scratch dir validation
 """
+
 from __future__ import annotations
 
 import sys
@@ -40,7 +41,9 @@ class TestCheckWorkerScratchDir:
     def test_scratch_dir_not_set(self):
         """When WORKER_SCRATCH_DIR is empty, an error is appended."""
         errors: list[str] = []
-        with patch("app.services.production_config_validator.settings") as mock_settings:
+        with patch(
+            "app.services.production_config_validator.settings"
+        ) as mock_settings:
             mock_settings.PROCESS_ROLE = "worker"
             mock_settings.WORKER_SCRATCH_DIR = ""
             _check_worker_scratch_dir(errors)
@@ -49,8 +52,11 @@ class TestCheckWorkerScratchDir:
     def test_scratch_dir_is_tempdir(self, tmp_path):
         """When WORKER_SCRATCH_DIR points to the system temp dir, an error is appended."""
         import tempfile
+
         errors: list[str] = []
-        with patch("app.services.production_config_validator.settings") as mock_settings:
+        with patch(
+            "app.services.production_config_validator.settings"
+        ) as mock_settings:
             mock_settings.PROCESS_ROLE = "worker"
             mock_settings.WORKER_SCRATCH_DIR = tempfile.gettempdir()
             _check_worker_scratch_dir(errors)
@@ -60,7 +66,9 @@ class TestCheckWorkerScratchDir:
         """A valid, writable scratch dir produces no errors."""
         scratch = str(tmp_path / "worker_scratch")
         errors: list[str] = []
-        with patch("app.services.production_config_validator.settings") as mock_settings:
+        with patch(
+            "app.services.production_config_validator.settings"
+        ) as mock_settings:
             mock_settings.PROCESS_ROLE = "worker"
             mock_settings.WORKER_SCRATCH_DIR = scratch
             _check_worker_scratch_dir(errors)
@@ -70,7 +78,9 @@ class TestCheckWorkerScratchDir:
         """A non-writable scratch dir produces an error."""
         scratch = "/proc/readonly_scratch"
         errors: list[str] = []
-        with patch("app.services.production_config_validator.settings") as mock_settings:
+        with patch(
+            "app.services.production_config_validator.settings"
+        ) as mock_settings:
             mock_settings.PROCESS_ROLE = "worker"
             mock_settings.WORKER_SCRATCH_DIR = scratch
             _check_worker_scratch_dir(errors)
@@ -90,8 +100,9 @@ class TestCheckRoleDeps:
     def _import_check_role_deps():
         """Import the module-level function lazily to avoid startup side effects."""
         import app.main
+        from app.services.role_readiness import check_role_dependencies
 
-        return lambda: app.main.check_role_dependencies(app.main.settings)
+        return lambda: check_role_dependencies(app.main.settings)
 
     async def test_web_role_ok(self):
         """Web role should pass deps check by default."""
@@ -119,7 +130,9 @@ class TestCheckRoleDeps:
         check = self._import_check_role_deps()
         with patch("app.main.settings") as mock_settings:
             mock_settings.PROCESS_ROLE = "worker"
-            with patch("app.services.task_queue_worker.is_draining_v2", return_value=False):
+            with patch(
+                "app.services.task_queue_worker.is_draining_v2", return_value=False
+            ):
                 result = await check()
         assert result is True
 
@@ -128,7 +141,9 @@ class TestCheckRoleDeps:
         check = self._import_check_role_deps()
         with patch("app.main.settings") as mock_settings:
             mock_settings.PROCESS_ROLE = "worker"
-            with patch("app.services.task_queue_worker.is_draining_v2", return_value=True):
+            with patch(
+                "app.services.task_queue_worker.is_draining_v2", return_value=True
+            ):
                 result = await check()
         assert result is False
 
@@ -151,7 +166,9 @@ class TestCheckRoleDeps:
         check = self._import_check_role_deps()
         with (
             patch("app.main.settings") as mock_settings,
-            patch("app.services.audit_cleanup_scheduler.audit_log_cleanup_scheduler") as mock_audit,
+            patch(
+                "app.services.audit_cleanup_scheduler.audit_log_cleanup_scheduler"
+            ) as mock_audit,
         ):
             mock_settings.PROCESS_ROLE = "scheduler"
             mock_settings.AUDIT_LOG_CLEANUP_ENABLED = True
@@ -165,7 +182,9 @@ class TestCheckRoleDeps:
         check = self._import_check_role_deps()
         with (
             patch("app.main.settings") as mock_settings,
-            patch("app.services.audit_cleanup_scheduler.audit_log_cleanup_scheduler") as mock_audit,
+            patch(
+                "app.services.audit_cleanup_scheduler.audit_log_cleanup_scheduler"
+            ) as mock_audit,
         ):
             mock_settings.PROCESS_ROLE = "scheduler"
             mock_settings.AUDIT_LOG_CLEANUP_ENABLED = True
@@ -220,8 +239,9 @@ class TestCheckOcrConfig:
     @staticmethod
     def _import_check_ocr_config():
         import app.main
+        from app.services.ocr_readiness import check_ocr_config
 
-        return lambda: app.main.check_ocr_config(app.main.settings, app.main.ocr_readiness_state)
+        return lambda: check_ocr_config(app.main.settings, app.main.ocr_readiness_state)
 
     async def test_ocr_disabled_returns_none(self):
         """When OCR_ENABLED is False, returns None (not checked)."""
@@ -236,7 +256,10 @@ class TestCheckOcrConfig:
         check = self._import_check_ocr_config()
         with (
             patch("app.main.settings") as mock_settings,
-            patch("app.core.ocr_isolation.detect_deployment_profile", return_value="cloud_api"),
+            patch(
+                "app.core.ocr_isolation.detect_deployment_profile",
+                return_value="cloud_api",
+            ),
         ):
             mock_settings.OCR_ENABLED = True
             mock_settings.OCR_EXECUTION_BACKEND = "local_process"
@@ -249,7 +272,10 @@ class TestCheckOcrConfig:
         check = self._import_check_ocr_config()
         with (
             patch("app.main.settings") as mock_settings,
-            patch("app.core.ocr_isolation.detect_deployment_profile", return_value="cloud_api"),
+            patch(
+                "app.core.ocr_isolation.detect_deployment_profile",
+                return_value="cloud_api",
+            ),
         ):
             mock_settings.OCR_ENABLED = True
             mock_settings.OCR_EXECUTION_BACKEND = "paddlex_http"
@@ -263,7 +289,10 @@ class TestCheckOcrConfig:
         check = self._import_check_ocr_config()
         with (
             patch("app.main.settings") as mock_settings,
-            patch("app.core.ocr_isolation.detect_deployment_profile", return_value="local_import"),
+            patch(
+                "app.core.ocr_isolation.detect_deployment_profile",
+                return_value="local_import",
+            ),
         ):
             mock_settings.OCR_ENABLED = True
             mock_settings.OCR_EXECUTION_BACKEND = "local_process"
@@ -275,12 +304,19 @@ class TestCheckOcrConfig:
         """3 consecutive remote check failures returns 'degraded'."""
         check = self._import_check_ocr_config()
         import app.main
+
         app.main.ocr_readiness_state.consecutive_failures = 2
 
         with (
             patch("app.main.settings") as mock_settings,
-            patch("app.services.ocr_readiness.check_ocr_remote_connectivity", return_value=False),
-            patch("app.core.ocr_isolation.detect_deployment_profile", return_value="local_import"),
+            patch(
+                "app.services.ocr_readiness.check_ocr_remote_connectivity",
+                return_value=False,
+            ),
+            patch(
+                "app.core.ocr_isolation.detect_deployment_profile",
+                return_value="local_import",
+            ),
         ):
             mock_settings.OCR_ENABLED = True
             mock_settings.OCR_EXECUTION_BACKEND = "paddlex_http"
@@ -293,12 +329,19 @@ class TestCheckOcrConfig:
         """After 3 failures, 1 success resets counter and returns 'ok'."""
         check = self._import_check_ocr_config()
         import app.main
+
         app.main.ocr_readiness_state.consecutive_failures = 3
 
         with (
             patch("app.main.settings") as mock_settings,
-            patch("app.services.ocr_readiness.check_ocr_remote_connectivity", return_value=True),
-            patch("app.core.ocr_isolation.detect_deployment_profile", return_value="local_import"),
+            patch(
+                "app.services.ocr_readiness.check_ocr_remote_connectivity",
+                return_value=True,
+            ),
+            patch(
+                "app.core.ocr_isolation.detect_deployment_profile",
+                return_value="local_import",
+            ),
         ):
             mock_settings.OCR_ENABLED = True
             mock_settings.OCR_EXECUTION_BACKEND = "paddlex_http"
@@ -312,12 +355,19 @@ class TestCheckOcrConfig:
         """1 remote failure (below threshold) still returns 'ok'."""
         check = self._import_check_ocr_config()
         import app.main
+
         app.main.ocr_readiness_state.consecutive_failures = 0
 
         with (
             patch("app.main.settings") as mock_settings,
-            patch("app.services.ocr_readiness.check_ocr_remote_connectivity", return_value=False),
-            patch("app.core.ocr_isolation.detect_deployment_profile", return_value="local_import"),
+            patch(
+                "app.services.ocr_readiness.check_ocr_remote_connectivity",
+                return_value=False,
+            ),
+            patch(
+                "app.core.ocr_isolation.detect_deployment_profile",
+                return_value="local_import",
+            ),
         ):
             mock_settings.OCR_ENABLED = True
             mock_settings.OCR_EXECUTION_BACKEND = "paddlex_http"
@@ -332,7 +382,10 @@ class TestCheckOcrConfig:
         check = self._import_check_ocr_config()
         with (
             patch("app.main.settings") as mock_settings,
-            patch("app.core.ocr_isolation.detect_deployment_profile", return_value="cloud_api"),
+            patch(
+                "app.core.ocr_isolation.detect_deployment_profile",
+                return_value="cloud_api",
+            ),
             patch.dict(sys.modules, {"paddleocr": MagicMock()}),
         ):
             mock_settings.OCR_ENABLED = True
@@ -355,8 +408,9 @@ class TestCheckQueue:
     @staticmethod
     def _import_check_queue():
         import app.main
+        from app.services.readiness_dependency_probes import check_queue
 
-        return lambda: app.main.check_queue(
+        return lambda: check_queue(
             redis_url=app.main.settings.REDIS_URL,
             production_mode=app.main._production_mode,
         )
@@ -379,8 +433,12 @@ class TestCheckQueue:
         ):
             mock_settings.REDIS_URL = "redis://localhost:6379"
             mock_settings.APP_ENV = "production"
-            mock_queue.ready_length_v2 = AsyncMock(side_effect=Exception("Redis connection refused"))
-            mock_queue.processing_length_v2 = AsyncMock(side_effect=Exception("Redis connection refused"))
+            mock_queue.ready_length_v2 = AsyncMock(
+                side_effect=Exception("Redis connection refused")
+            )
+            mock_queue.processing_length_v2 = AsyncMock(
+                side_effect=Exception("Redis connection refused")
+            )
             result = await check()
         assert result == "unavailable"
 
@@ -394,8 +452,12 @@ class TestCheckQueue:
         ):
             mock_settings.REDIS_URL = "redis://localhost:6379"
             mock_settings.APP_ENV = "development"
-            mock_queue.ready_length_v2 = AsyncMock(side_effect=Exception("Redis connection refused"))
-            mock_queue.processing_length_v2 = AsyncMock(side_effect=Exception("Redis connection refused"))
+            mock_queue.ready_length_v2 = AsyncMock(
+                side_effect=Exception("Redis connection refused")
+            )
+            mock_queue.processing_length_v2 = AsyncMock(
+                side_effect=Exception("Redis connection refused")
+            )
             result = await check()
         assert result == "degraded"
 
@@ -439,8 +501,12 @@ class TestCheckQueue:
             mock_queue.processing_length_v2 = AsyncMock(return_value=0)
             assert await check() == expected
         task_types = ["import_pipeline", "image_pipeline", "excel_pipeline"]
-        assert [args.args[0] for args in mock_queue.ready_length_v2.await_args_list] == task_types
-        assert [args.args[0] for args in mock_queue.processing_length_v2.await_args_list] == task_types
+        assert [
+            args.args[0] for args in mock_queue.ready_length_v2.await_args_list
+        ] == task_types
+        assert [
+            args.args[0] for args in mock_queue.processing_length_v2.await_args_list
+        ] == task_types
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -454,7 +520,8 @@ class TestCheckStagingSpace:
 
     @staticmethod
     def _import_check_staging_space():
-        from app.main import check_staging_space
+        from app.services.readiness_dependency_probes import check_staging_space
+
         return check_staging_space
 
     async def test_returns_dict_with_keys(self, tmp_path):
@@ -462,9 +529,14 @@ class TestCheckStagingSpace:
         check = self._import_check_staging_space()
         with (
             patch("app.services.staging_storage._STAGING_DIR", tmp_path),
-            patch("app.main.os.statvfs", return_value=SimpleNamespace(
-                f_frsize=100, f_bavail=10, f_blocks=40,
-            )) as statvfs,
+            patch(
+                "app.main.os.statvfs",
+                return_value=SimpleNamespace(
+                    f_frsize=100,
+                    f_bavail=10,
+                    f_blocks=40,
+                ),
+            ) as statvfs,
         ):
             result = await check()
         statvfs.assert_called_once_with(str(tmp_path))
@@ -563,20 +635,24 @@ class TestReadinessEndpoint:
         import app.main
 
         monkeypatch.setattr(app.main, "_production_mode", False)
-        monkeypatch.setattr(app.main, "check_ocr_config", AsyncMock(return_value=None))
+        monkeypatch.setattr(
+            "app.services.http_readiness.check_ocr_config", AsyncMock(return_value=None)
+        )
         # A client used without a context manager does not start the lifespan.
         return TestClient(app.main.app)
 
     def test_healthy_probe(self, client):
         """All deps healthy → 200 with status=ok."""
         with (
-            patch("app.main.check_database", return_value=True),
-            patch("app.main.check_redis", return_value=True),
-            patch("app.main.check_alembic_head", return_value=True),
-            patch("app.main.check_staging", return_value=True),
-            patch("app.main.check_staging_space", return_value={}),
-            patch("app.main.check_role_dependencies", return_value=True),
-            patch("app.main.check_queue", return_value="ok"),
+            patch("app.services.http_readiness.check_database", return_value=True),
+            patch("app.services.http_readiness.check_redis", return_value=True),
+            patch("app.services.http_readiness.check_alembic_head", return_value=True),
+            patch("app.services.http_readiness.check_staging", return_value=True),
+            patch("app.services.http_readiness.check_staging_space", return_value={}),
+            patch(
+                "app.services.http_readiness.check_role_dependencies", return_value=True
+            ),
+            patch("app.services.http_readiness.check_queue", return_value="ok"),
             patch("app.services.task_queue_worker.is_draining_v2", return_value=False),
             patch("app.main.settings.REDIS_URL", "redis://localhost:6379"),
         ):
@@ -588,13 +664,15 @@ class TestReadinessEndpoint:
     def test_db_unavailable_returns_503(self, client):
         """Database unavailable → 503."""
         with (
-            patch("app.main.check_database", return_value=False),
-            patch("app.main.check_redis", return_value=True),
-            patch("app.main.check_alembic_head", return_value=True),
-            patch("app.main.check_staging", return_value=True),
-            patch("app.main.check_staging_space", return_value={}),
-            patch("app.main.check_role_dependencies", return_value=True),
-            patch("app.main.check_queue", return_value="ok"),
+            patch("app.services.http_readiness.check_database", return_value=False),
+            patch("app.services.http_readiness.check_redis", return_value=True),
+            patch("app.services.http_readiness.check_alembic_head", return_value=True),
+            patch("app.services.http_readiness.check_staging", return_value=True),
+            patch("app.services.http_readiness.check_staging_space", return_value={}),
+            patch(
+                "app.services.http_readiness.check_role_dependencies", return_value=True
+            ),
+            patch("app.services.http_readiness.check_queue", return_value="ok"),
             patch("app.services.task_queue_worker.is_draining_v2", return_value=False),
             patch("app.main.settings.REDIS_URL", "redis://localhost:6379"),
         ):
@@ -606,13 +684,15 @@ class TestReadinessEndpoint:
     def test_draining_returns_503(self, client):
         """Worker draining → 503."""
         with (
-            patch("app.main.check_database", return_value=True),
-            patch("app.main.check_redis", return_value=True),
-            patch("app.main.check_alembic_head", return_value=True),
-            patch("app.main.check_staging", return_value=True),
-            patch("app.main.check_staging_space", return_value={}),
-            patch("app.main.check_role_dependencies", return_value=True),
-            patch("app.main.check_queue", return_value="ok"),
+            patch("app.services.http_readiness.check_database", return_value=True),
+            patch("app.services.http_readiness.check_redis", return_value=True),
+            patch("app.services.http_readiness.check_alembic_head", return_value=True),
+            patch("app.services.http_readiness.check_staging", return_value=True),
+            patch("app.services.http_readiness.check_staging_space", return_value={}),
+            patch(
+                "app.services.http_readiness.check_role_dependencies", return_value=True
+            ),
+            patch("app.services.http_readiness.check_queue", return_value="ok"),
             patch("app.services.task_queue_worker.is_draining_v2", return_value=True),
             patch("app.main.settings.REDIS_URL", "redis://localhost:6379"),
         ):
@@ -623,13 +703,16 @@ class TestReadinessEndpoint:
     def test_role_deps_fail_returns_503(self, client):
         """Role deps unavailable → 503."""
         with (
-            patch("app.main.check_database", return_value=True),
-            patch("app.main.check_redis", return_value=True),
-            patch("app.main.check_alembic_head", return_value=True),
-            patch("app.main.check_staging", return_value=True),
-            patch("app.main.check_staging_space", return_value={}),
-            patch("app.main.check_role_dependencies", return_value=False),
-            patch("app.main.check_queue", return_value="ok"),
+            patch("app.services.http_readiness.check_database", return_value=True),
+            patch("app.services.http_readiness.check_redis", return_value=True),
+            patch("app.services.http_readiness.check_alembic_head", return_value=True),
+            patch("app.services.http_readiness.check_staging", return_value=True),
+            patch("app.services.http_readiness.check_staging_space", return_value={}),
+            patch(
+                "app.services.http_readiness.check_role_dependencies",
+                return_value=False,
+            ),
+            patch("app.services.http_readiness.check_queue", return_value="ok"),
             patch("app.services.task_queue_worker.is_draining_v2", return_value=False),
             patch("app.main.settings.REDIS_URL", "redis://localhost:6379"),
         ):
@@ -640,35 +723,44 @@ class TestReadinessEndpoint:
     def test_ocr_unavailable_returns_503(self, client):
         """OCR unavailable (config error) → 503 (critical in production)."""
         with (
-            patch("app.main.check_database", return_value=True),
-            patch("app.main.check_redis", return_value=True),
-            patch("app.main.check_alembic_head", return_value=True),
-            patch("app.main.check_staging", return_value=True),
-            patch("app.main.check_staging_space", return_value={}),
-            patch("app.main.check_role_dependencies", return_value=True),
-            patch("app.main.check_queue", return_value="ok"),
+            patch("app.services.http_readiness.check_database", return_value=True),
+            patch("app.services.http_readiness.check_redis", return_value=True),
+            patch("app.services.http_readiness.check_alembic_head", return_value=True),
+            patch("app.services.http_readiness.check_staging", return_value=True),
+            patch("app.services.http_readiness.check_staging_space", return_value={}),
+            patch(
+                "app.services.http_readiness.check_role_dependencies", return_value=True
+            ),
+            patch("app.services.http_readiness.check_queue", return_value="ok"),
             patch("app.services.task_queue_worker.is_draining_v2", return_value=False),
             patch("app.main.settings.REDIS_URL", "redis://localhost:6379"),
         ):
             # Override _check_ocr_config to return "unavailable"
-            with patch("app.main.check_ocr_config", return_value="unavailable"):
+            with patch(
+                "app.services.http_readiness.check_ocr_config",
+                return_value="unavailable",
+            ):
                 resp = client.get("/health/ready")
         assert resp.status_code == 503
 
     def test_ocr_degraded_returns_200(self, client):
         """OCR degraded (remote down) → 200 with degraded flag (not critical)."""
         with (
-            patch("app.main.check_database", return_value=True),
-            patch("app.main.check_redis", return_value=True),
-            patch("app.main.check_alembic_head", return_value=True),
-            patch("app.main.check_staging", return_value=True),
-            patch("app.main.check_staging_space", return_value={}),
-            patch("app.main.check_role_dependencies", return_value=True),
-            patch("app.main.check_queue", return_value="ok"),
+            patch("app.services.http_readiness.check_database", return_value=True),
+            patch("app.services.http_readiness.check_redis", return_value=True),
+            patch("app.services.http_readiness.check_alembic_head", return_value=True),
+            patch("app.services.http_readiness.check_staging", return_value=True),
+            patch("app.services.http_readiness.check_staging_space", return_value={}),
+            patch(
+                "app.services.http_readiness.check_role_dependencies", return_value=True
+            ),
+            patch("app.services.http_readiness.check_queue", return_value="ok"),
             patch("app.services.task_queue_worker.is_draining_v2", return_value=False),
             patch("app.main.settings.REDIS_URL", "redis://localhost:6379"),
         ):
-            with patch("app.main.check_ocr_config", return_value="degraded"):
+            with patch(
+                "app.services.http_readiness.check_ocr_config", return_value="degraded"
+            ):
                 resp = client.get("/health/ready")
         assert resp.status_code == 200
         assert resp.json()["degraded"] is True
@@ -676,16 +768,20 @@ class TestReadinessEndpoint:
     def test_queue_unavailable_returns_200(self, client):
         """Queue 'unavailable' returns 200 — queue is not a hard dep (Redis is)."""
         with (
-            patch("app.main.check_database", return_value=True),
-            patch("app.main.check_redis", return_value=True),
-            patch("app.main.check_alembic_head", return_value=True),
-            patch("app.main.check_staging", return_value=True),
-            patch("app.main.check_staging_space", return_value={}),
-            patch("app.main.check_role_dependencies", return_value=True),
+            patch("app.services.http_readiness.check_database", return_value=True),
+            patch("app.services.http_readiness.check_redis", return_value=True),
+            patch("app.services.http_readiness.check_alembic_head", return_value=True),
+            patch("app.services.http_readiness.check_staging", return_value=True),
+            patch("app.services.http_readiness.check_staging_space", return_value={}),
+            patch(
+                "app.services.http_readiness.check_role_dependencies", return_value=True
+            ),
             patch("app.services.task_queue_worker.is_draining_v2", return_value=False),
             patch("app.main.settings.REDIS_URL", "redis://localhost:6379"),
         ):
-            with patch("app.main.check_queue", return_value="unavailable"):
+            with patch(
+                "app.services.http_readiness.check_queue", return_value="unavailable"
+            ):
                 resp = client.get("/health/ready")
         assert resp.status_code == 200
         assert resp.json()["checks"]["queue"] == "unavailable"
@@ -697,35 +793,49 @@ class TestReadinessEndpoint:
         assert resp.json()["status"] == "ok"
 
     @pytest.mark.parametrize("production", [False, True])
-    @pytest.mark.parametrize("failed_probe,status", [
-        (None, 200), ("check_database", 503), ("check_redis", 503),
-        ("check_staging", 503), ("check_role_dependencies", 503),
-        ("check_ocr_config", 503), ("check_queue", 200),
-        ("check_alembic_head", 503),
-    ])
+    @pytest.mark.parametrize(
+        "failed_probe,status",
+        [
+            (None, 200),
+            ("check_database", 503),
+            ("check_redis", 503),
+            ("check_staging", 503),
+            ("check_role_dependencies", 503),
+            ("check_ocr_config", 503),
+            ("check_queue", 200),
+            ("check_alembic_head", 503),
+        ],
+    )
     def test_original_readiness_status_and_cloud_detail_boundary(
         self, client, monkeypatch, production, failed_probe, status
     ):
         import app.main
-        from app.services import task_queue_worker
+        from app.services import http_readiness, task_queue_worker
 
         probes = {
-            "check_database": True, "check_redis": True,
-            "check_alembic_head": True, "check_staging": True,
-            "check_role_dependencies": True, "check_ocr_config": None,
-            "check_queue": None, "check_staging_space": {},
+            "check_database": True,
+            "check_redis": True,
+            "check_alembic_head": True,
+            "check_staging": True,
+            "check_role_dependencies": True,
+            "check_ocr_config": None,
+            "check_queue": None,
+            "check_staging_space": {},
         }
         if failed_probe:
             probes[failed_probe] = (
-                "unavailable" if failed_probe in {"check_ocr_config", "check_queue"}
+                "unavailable"
+                if failed_probe in {"check_ocr_config", "check_queue"}
                 else False
             )
         for name, result in probes.items():
-            monkeypatch.setattr(app.main, name, AsyncMock(return_value=result))
+            monkeypatch.setattr(http_readiness, name, AsyncMock(return_value=result))
         monkeypatch.setattr(app.main, "_production_mode", production)
         monkeypatch.setattr(app.main.settings, "REDIS_URL", "redis://synthetic:6379")
         monkeypatch.setattr(
-            app.main, "get_db_pool_metrics", lambda: {"private": "synthetic-private"},
+            http_readiness,
+            "get_db_pool_metrics",
+            lambda: {"private": "synthetic-private"},
         )
         monkeypatch.setattr(task_queue_worker, "is_draining_v2", lambda: False)
         response = client.get("/health/ready")
@@ -739,6 +849,8 @@ class TestReadinessEndpoint:
             assert "synthetic-private" not in response.text
         else:
             assert response.json().items() >= expected.items()
-            assert response.json()["checks"]["db_pool"] == {"private": "synthetic-private"}
+            assert response.json()["checks"]["db_pool"] == {
+                "private": "synthetic-private"
+            }
             if failed_probe == "check_alembic_head":
                 assert response.json()["checks"]["alembic"] == "stale"
