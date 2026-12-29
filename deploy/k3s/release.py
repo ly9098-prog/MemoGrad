@@ -1071,8 +1071,8 @@ class Release:
                     raise TimeoutError("maintenance service is still running")
                 time.sleep(2)
 
-    def close_failed_edge(self):
-        if self.new_writers_started and not self.failed_edge_closed:
+    def close_failed_edge(self, *, force=False):
+        if (self.new_writers_started or force) and not self.failed_edge_closed:
             try:
                 self.scale(("nginx",), 0)
                 self.wait_no_pods("nginx")
@@ -1175,11 +1175,17 @@ class Release:
                 self.quiesced
                 and not self.new_writers_started
                 and not self.backup_pending
+                and self.forward_recovery is None
             ):
                 self.recover_previous()
-            elif self.new_writers_started:
-                # Do not silently run an older image against new business data.
-                self.close_failed_edge()
+            elif self.new_writers_started or (
+                self.quiesced and self.forward_recovery is not None
+            ):
+                # The previous workload is the unrestartable failed candidate
+                # during forward recovery; never put it back automatically.
+                self.close_failed_edge(
+                    force=self.quiesced and self.forward_recovery is not None
+                )
             self.result("failed")
             raise
         finally:

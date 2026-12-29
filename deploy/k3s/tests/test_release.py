@@ -1776,6 +1776,35 @@ def test_forward_recovery_release_consumes_approval_and_preserves_failure_eviden
     assert evidence["schema_versions"] == ["v38_notification_channels"]
 
 
+def test_forward_recovery_failure_before_new_writes_never_restarts_failed_candidate(
+    request_file, monkeypatch
+):
+    prepared = prepare_forward_recovery(request_file, monkeypatch, SUCCESSOR_REVISION)
+    release.approve_forward_recovery("42-1", SUCCESSOR_REVISION)
+    successor = ForwardSimulatedRelease(
+        prepared["successor_path"],
+        json.loads(prepared["successor_path"].read_text()),
+        (
+            "backup-with-writers-stopped",
+            "command:systemctl start memograd-backup.service",
+        ),
+    )
+    monkeypatch.setattr(
+        successor,
+        "recover_previous",
+        lambda: pytest.fail("must never restart the failed candidate automatically"),
+    )
+    with pytest.raises(RuntimeError):
+        successor.deploy()
+    assert not successor.new_writers_started
+    assert successor.failed_edge_closed
+    assert (release.GENERATED / "PENDING_RELEASE").exists()
+    edge = [
+        action for _, action in successor.calls if action.startswith("scale:nginx:")
+    ]
+    assert edge[-1] == "scale:nginx:0"
+
+
 def test_forward_recovery_rejects_unapproved_and_mismatched_approval(
     request_file, monkeypatch
 ):
