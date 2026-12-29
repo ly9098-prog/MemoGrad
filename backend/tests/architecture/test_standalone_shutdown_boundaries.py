@@ -26,6 +26,8 @@ def test_standalone_shutdown_dependencies_and_function_budgets():
         "app.core.executor_registry", "app.core.executors", "app.services.pdf_renderer_service",
         "app.services.task_queue_service", "app.core.database", "app.core.resource_guard",
         "app.services.runtime_ocr_startup",
+        # 0f2e41e40: close AI guard pools and pooled HTTP connections at exit.
+        "app.core.ai_runtime_guard", "app.services.safe_http_pool",
     }
     assert "app.core.standalone_runtime_shutdown" in graph["app.core.bootstrap"]
     source = (APP / "core/standalone_runtime_shutdown.py").read_text()
@@ -82,6 +84,7 @@ for name in (
     'app.main', 'app.core.bootstrap', 'app.core.config', 'app.core.database',
     'app.services.task_queue_service', 'app.services.ocr_executor_service',
     'app.core.executor_registry', 'app.core.resource_guard',
+    'app.core.ai_runtime_guard', 'app.services.safe_http_pool',
 ):
     assert name not in sys.modules, name
 """

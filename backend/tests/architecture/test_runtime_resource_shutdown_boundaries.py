@@ -24,6 +24,8 @@ def test_resource_shutdown_dependencies_and_function_budgets():
         "app.core.deployment_profile", "app.services.ocr_executor_service",
         "app.features.ocr_gateway",
         "app.services.runtime_ocr_startup",
+        # 0f2e41e40: close pooled AI HTTP connections with the shared runtime.
+        "app.services.safe_http_pool",
     }
     assert "app.core.runtime_resource_shutdown" in graph["app.main"]
     source = (APP / "core/runtime_resource_shutdown.py").read_text()
@@ -76,7 +78,8 @@ for name in (
     'app.core.executors', 'app.core.resource_guard', 'app.core.ai_runtime_guard',
     'app.features.token_budget', 'app.services.pdf_renderer_service',
     'app.services.task_queue_service',
-    'app.features.ocr_gateway', 'app.services.runtime_ocr_startup', 'multiprocessing',
+    'app.features.ocr_gateway', 'app.services.runtime_ocr_startup',
+    'app.services.safe_http_pool', 'multiprocessing',
 ):
     assert name not in sys.modules, name
 """
