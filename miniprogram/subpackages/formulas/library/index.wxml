@@ -266,15 +266,18 @@
         </view>
       </view>
       <scroll-view class="fl-filter-body" scroll-y enhanced show-scrollbar="{{false}}">
-        <view class="fl-filter-section">
-          <text class="fl-filter-heading">阅读模式</text>
+        <view class="fl-filter-section fl-reading-section">
+          <view class="fl-reading-copy"><text class="fl-filter-heading">阅读模式</text><text class="fl-reading-description">显示完整解析与答案</text></view>
           <view class="fl-reading-tools {{recitationMode ? 'is-recite' : ''}}">
             <view class="fl-mode-switch" aria-role="group" aria-label="阅读模式">
+              <view class="fl-mode-thumb" aria-hidden="true"></view>
               <button class="fl-mode-tab {{recitationMode ? '' : 'is-active'}} fl-button" data-mode="browse" bindtap="setReaderMode" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" aria-pressed="{{!recitationMode}}">
-                <text>浏览</text>
+                <view class="fl-mode-symbol"><image class="fl-mode-icon is-muted" src="/assets/icons/formula-mode/eye-muted.svg" mode="aspectFit" aria-hidden="true" /><image class="fl-mode-icon is-colored" src="/assets/icons/formula-mode/eye-active.svg" mode="aspectFit" aria-hidden="true" /></view>
+                <text class="fl-mode-text">浏览</text>
               </button>
               <button class="fl-mode-tab {{recitationMode ? 'is-active' : ''}} fl-button" data-mode="recite" bindtap="setReaderMode" hover-class="fl-pressed" hover-start-time="0" hover-stay-time="80" aria-pressed="{{recitationMode}}">
-                <text>背诵</text>
+                <view class="fl-mode-symbol"><image class="fl-mode-icon is-muted" src="/assets/icons/formula-mode/book-muted.svg" mode="aspectFit" aria-hidden="true" /><image class="fl-mode-icon is-colored" src="/assets/icons/formula-mode/book-active.svg" mode="aspectFit" aria-hidden="true" /></view>
+                <text class="fl-mode-text">背诵</text>
               </button>
             </view>
           </view>

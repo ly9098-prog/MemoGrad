@@ -1,8 +1,8 @@
 {
   "enablePullDownRefresh": true,
-  "backgroundColor": "#edf8f4",
-  "backgroundColorTop": "#edf8f4",
-  "backgroundColorBottom": "#ffffff",
+  "backgroundColor": "#f6f9f8",
+  "backgroundColorTop": "#f6f9f8",
+  "backgroundColorBottom": "#f6f9f8",
   "navigationStyle": "custom",
   "usingComponents": {
     "premium-nav": "/components/premium-nav/premium-nav",

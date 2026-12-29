@@ -4,10 +4,13 @@ const aiTeacher408 = getApp().getAiTeacher()
 const { presentTeacherResult } = aiTeacher408
 const { createExamResultLoadController } = require('../utils/exam-result-load-controller')
 const { createExam408TeacherController } = require('../utils/exam-408-teacher-controller')
+const teacherDisclosure = require('../utils/teacher-disclosure')
 const { clamp, percentNumber, compactDuration, compactScore, firstWrongIdByQuestion, buildKnowledgeMetrics, buildKnowledgeDetails, buildRadar, buildScoreRing, buildTopItems, collectWrongIds } = require('../utils/exam-result-view')
 
 Page({
+  ...teacherDisclosure.methods,
   data: {
+    ...teacherDisclosure.emptyState(),
     loading: true,
     errorText: '',
     attemptId: 0,
@@ -21,7 +24,9 @@ Page({
     knowledgeDetailsExpanded: false,
     weakCount: 0,
     wrongDetailCount: 0,
-    teacherPrimaryActions: aiTeacher408.PRIMARY_ACTIONS,
+    teacherPrimaryActions: aiTeacher408.PRIMARY_ACTIONS.map(item => ({
+      ...item, icon: '/assets/icons/exam-review/' + item.action + '.svg',
+    })),
     teacherMoreActions: aiTeacher408.MORE_ACTIONS,
     teacherActionsExpanded: false,
     teacherLastAction: '',
@@ -69,6 +74,7 @@ Page({
   },
 
   onUnload() {
+    this.resetTeacherDisclosure()
     this._pageAlive = false
     this._loadSeq += 1
     this._loadPromise = null
@@ -242,13 +248,22 @@ Page({
   _selectQuestion(index) {
     const question = this.data.reviewQuestions[index]
     if (!question || this.data.teacherLoading) return
+    this.resetTeacherDisclosure()
     this._firstQuestionId = question.questionId
     this._teacherRequestSeq += 1
     this.setData({ reviewQuestionIndex: index, teacherResult: null, teacherErrorText: '', teacherLastAction: '' })
   },
 
-  toggleTeacherActions() {
-    this.setData({ teacherActionsExpanded: !this.data.teacherActionsExpanded })
+  _measureTeacherExtra(callback) {
+    wx.createSelectorQuery().in(this).select('.teacher-extra-body').boundingClientRect(callback).exec()
+  },
+
+  onHide() {
+    this.resetTeacherDisclosure()
+  },
+
+  onResize() {
+    this.resetTeacherDisclosure()
   },
 
   retry408Teacher() {
@@ -261,6 +276,7 @@ Page({
   },
 
   async run408Teacher(action, questionId = this._firstQuestionId) {
+    this.resetTeacherDisclosure()
     if (!this.data.teacherLoading) this.setData({ teacherLastAction: action })
     return this._exam408TeacherController().run(action, questionId)
   },
@@ -294,6 +310,7 @@ Page({
   },
 
   close408Teacher() {
+    this.resetTeacherDisclosure()
     const question = this.data.reviewQuestions[this.data.reviewQuestionIndex]
     this.setData({ teacherSheetVisible: false, lastViewedPosition: question ? question.position : 0 })
   },
