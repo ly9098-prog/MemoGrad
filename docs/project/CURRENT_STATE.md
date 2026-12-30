@@ -84,11 +84,11 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 
 ## 5. 学习闭环
 
-- 刷题：随机/顺序/智能练习、知识点专项、错题重练；练习提交有单题和批量；逐题时间采集已实现。
+- 刷题：随机/顺序/智能练习、知识点专项、错题重练；练习提交有单题和批量；逐题时间采集已实现。Web 用户端 `/practice/knowledge` 按知识点练习页（2026-12-30）读取知识地图目录与去重题量，以 `knowledge_point_id` + `include_descendants` 发起随机练习，整科目概览不直接发起练习。
 - 错题：列表、统计、任务流、详情、诊断/错因、批量掌握、重练；软删除。
 - 复习：SM-2 调度，质量 0–5、EF 下限 1.3、早期 1/6 天间隔；练习选题的 Leitner 与 SM-2 是不同机制。
 - 统计看板：总览、学科、趋势、行为、遗忘、AI 诊断、Dashboard、成长；错题 AI 洞察当前为 `WRONG_BOOK_INSIGHT_VERSION = "v2"`，走 `/api/v1/stats/ai-diagnosis`，有 60 天证据边界、LLM 尝试和规则降级。
-- 408：试卷/题目/作答/历史/软删除；学习中心、知识地图、知识路径、自适应学习有对应模型/路由。
+- 408：试卷/题目/作答/历史/软删除；学习中心、知识地图、知识路径、自适应学习有对应模型/路由。知识地图 `overview` 科目汇总提供 `trainable_question_count`、`subjects/{id}` 节点提供 `subtree_trainable_question_count`，均为活跃考纲内按题去重（2026-12-30）。
 - 番茄钟：会话、学科分配、暂停区间、用户设置、统计；统计只计已结束会话。
 - 公式/导出：公式卡、分类/版本、函数图、PDF/DOCX 异步导出；PDF 始终可用，DOCX/WebSocket 受标志控制。
 
@@ -161,6 +161,12 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 
 ## 10. 文档校正记录
 
+### 2026-12-30
+
+| 漂移 | 处理 |
+|---|---|
+| 本页未覆盖按知识点练习增量 | 补充 Web `/practice/knowledge` 页面与知识地图 `trainable_question_count` / `subtree_trainable_question_count` 字段说明；契约详见 [USER_WEB_AUTH](../frontend/USER_WEB_AUTH.md)、[题库与练习 API](../backend/api/02-questions-practice.md)、[知识地图 API](../backend/api/05-knowledge-import-rag.md) 与 [知识图谱兼容基线](../architecture/KNOWLEDGE_GRAPH_COMPATIBILITY.md)；本轮未重跑全量测试或生产验收 |
+
 ### 2026-12-29
 
 | 漂移 | 处理 |
@@ -210,6 +216,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 - `a064a942c` 的 readiness、role health、OCR readiness 与 K3s 协议 1 改动已随 `v5.6.3` 部署；服务器 `release.py` 已安装协议预检并经 `v5.6.3` 发布实际验证。普通 Deploy 只替换镜像，是否已将 worker/scheduler exec 探针写入在线 Deployment 清单需以实际清单核验，本页不据渲染器源码断言。
 - `.gitignore` 当前放行 `docs/**/*.md`、`_meta/catalog.json`、`_meta/search-index.json` 和 `scripts/docs` 的维护文件；既有已跟踪的图片、日志、JSON 等证据不会因此自动取消跟踪。核验时 `docs/` 有 520 个已跟踪文件（365 个 Markdown 及 155 个既有证据/工具文件）。实际状态仍以 `git status` 和 `git ls-files docs` 为准。
 - 此前的 CodeQL / Secret Scanning 整改、Admin 权限边界修复已随 `v5.6.1` 发布并包含在 `v5.6.2` 生产基线中；`a064a942c` 是 2026-12-29 的 readiness/role health/K3s 发布协议提交，不应与旧安全整改或生产版本混同。
+- 按知识点练习（后端 `50a3b6d80`、前端 `fa60a3b7a`）的验证只覆盖隔离 SQLite 真实后端联调、浏览器 E2E 与定向回归；真实异步投影 worker 更新、PostgreSQL 大数据量性能、生产部署后验收及微信小程序真机验收仍未完成。目录题量与练习实际题池在多父边场景和整科目入口下可能不一致，详见 [知识图谱兼容基线](../architecture/KNOWLEDGE_GRAPH_COMPATIBILITY.md)。
 
 ## 12. 继续阅读
 

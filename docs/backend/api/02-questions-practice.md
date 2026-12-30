@@ -75,7 +75,9 @@
 | include_children | bool | true | 是否包含子科目（父级科目 + sequential 报 400） |
 | count | int | 20 | 题目数量，1-50 |
 | mode | string | random | random / sequential / smart / similar |
-| knowledge_point | string? | - | 知识点筛选（normalized_name 精确匹配，逗号分隔 = AND），传 `knowledge_point` |
+| knowledge_point | string? | - | 知识点筛选（normalized_name 精确匹配，逗号分隔 = AND），传 `knowledge_point`；与 `knowledge_point_id` 互斥 |
+| knowledge_point_id | int? | - | 知识点 ID 精确筛选（canonical `KnowledgePoint.id`，≥1）；必须为活跃知识点、属于请求科目范围且在活跃考纲内，否则返回 404；与 `knowledge_point` 同时传返回 400，也不可与 `question_ids` 混用 |
+| include_descendants | bool | false | 仅与 `knowledge_point_id` 联用；true 时范围为该节点加经活跃 `parent` 边可达的活跃考纲后代（BFS 闭包，按考纲 `sort_order` 排序）；仅支持 `random` 模式；单独传 `include_descendants=true` 返回 400 |
 | exclude_answered | bool | false | 是否排除已做题 |
 | no_repeat_days | int? | - | 最近 N 天不重复，1-365 |
 | use_leitner | bool | true | 是否启用 Leitner 到期过滤；关闭后仍保留 `exclude_answered` / `no_repeat_days` 约束 |
@@ -83,6 +85,14 @@
 | smart_strategy | string | weakness_vector | smart 模式策略 |
 
 `use_leitner` 对 `smart` / `similar` 模式同样生效：候选召回完成后，由发题签发层按 `next_review_at` 做到期过滤，并在数量不足时用随机到期候选补齐。
+
+按知识点练习（`knowledge_point_id`）的规则：
+
+- 知识点必须属于请求的科目范围（含 `include_children` 解析后的科目集合）、为活跃知识点且在活跃考纲内；不存在、停用、跨科目或不在活跃考纲时返回 404，不静默回退到整科目题池。
+- `knowledge_point_id` 与按名称匹配的 `knowledge_point` 互斥（同时传返回 400）；`include_descendants=true` 需要 `knowledge_point_id` 且当前仅支持 `random` 模式（否则返回 400）；与定向 `question_ids` 混用返回 400。
+- `include_descendants=false` 只取该知识点；`true` 取该节点及经全部活跃 `parent` 边可达的活跃考纲后代。多父边或被展示树拒绝的环会让实际范围大于知识地图展示树的 `subtree_trainable_question_count`，差异记录见 [知识图谱兼容基线](../../architecture/KNOWLEDGE_GRAPH_COMPATIBILITY.md)。
+- 命中知识点范围时，响应返回 `knowledge_scope`：`root_knowledge_point_id`、`root_name`、`include_descendants`、`knowledge_point_count`（解析后的节点数）。题量统计是题库存量，不保证本次发题数。
+- Web 用户端 `/practice/knowledge` 页面使用 `subject_id`、`mode=random`、`count`（5/10/20/30/40/50）、`knowledge_point_id`、`include_descendants`（父节点 `1`、叶子 `0`）、`include_children=1`、`use_leitner=true`；提交仍走 `POST /practice/batch-submit`。
 
 ```json
 // Response

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T11:51:57+08:00",
+  "generated_at": "2026-12-30T21:13:58+08:00",
   "root": "docs",
   "count": 365,
   "documents": [
@@ -5751,8 +5751,8 @@
         "GET `/practice/stats`",
         "GET `/practice/records`"
       ],
-      "lines": 295,
-      "bytes": 9435,
+      "lines": 305,
+      "bytes": 11466,
       "updated": "2026-12-30",
       "topics": [
         "backend-data",
@@ -7632,7 +7632,7 @@
       "area": "frontend",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "更新时间：2026-12-29 当前实现（2026-12-29 源码核对）： - 根路径按请求 Host 分流（admin-frontend/src/app/page.tsx:8-17）：Admin Host 进入 /dashboard，其他 Host 进入 /welcome。/welcome 为 Three.js + Theatre.js 四幕产品官网，未登录访客仍可通过页面入口进入用户登录/注册流程。 - 用户 /account/login 当前包含账号密码、邮箱验证码…",
+      "summary": "更新时间：2026-12-30 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页）： - 2026-12-30 新增用户 Web /practice/knowledge 知识点练习页，复用知识地图目录与现有随机练习流程，见 2026-12-30 知识点练习页。 - 根路径按请求 Host 分流（admin-frontend/src/app/page.tsx:8-17）：Admin Host 进入 /dashboard，其他 Host 进入 /w…",
       "tags": [],
       "headings": [
         "页面定位",
@@ -7643,11 +7643,12 @@
         "本地验证",
         "生产发布补充（2026-11-20，历史）",
         "2026-11-23 用户端公式预览与账号绑定修复（2026-11-24 已发布，历史状态）",
+        "2026-12-30 知识点练习页（/practice/knowledge）",
         "2026-11-27 用户 Web 学习端（/dashboard、/practice、/mistakes）"
       ],
-      "lines": 113,
-      "bytes": 18920,
-      "updated": "2026-12-29",
+      "lines": 126,
+      "bytes": 23824,
+      "updated": "2026-12-30",
       "topics": [
         "clients"
       ]
@@ -9102,6 +9103,7 @@
       "summary": "记录项目重大变更",
       "tags": [],
       "headings": [
+        "2026-12-30：Web 按知识点练习页与知识地图可练题量（本地提交）",
         "2026-12-29：健康检查与角色健康协议 1（`a064a942c`，已随 v5.6.3 部署）",
         "2026-12-29：v5.6.2 发布链路优化与生产更新",
         "2026-12-28：v5.6.1 生产更新与 Admin 权限边界修复",
@@ -9142,8 +9144,8 @@
         "更早",
         "相关链接"
       ],
-      "lines": 601,
-      "bytes": 69937,
+      "lines": 607,
+      "bytes": 72090,
       "updated": "2026-12-30",
       "topics": [
         "governance",
@@ -9183,14 +9185,15 @@
         "生产与发布基线",
         "健康检查与发布协议 1（已随 v5.6.3 部署）",
         "10. 文档校正记录",
+        "2026-12-30",
         "2026-12-29",
         "2026-12-28",
         "2026-12-12（历史校正记录）",
         "11. 待确认 / 未验证",
         "12. 继续阅读"
       ],
-      "lines": 222,
-      "bytes": 27472,
+      "lines": 229,
+      "bytes": 28887,
       "updated": "2026-12-29",
       "topics": [
         "governance"
@@ -10004,7 +10007,7 @@
         "验证边界"
       ],
       "lines": 47,
-      "bytes": 3533,
+      "bytes": 3578,
       "updated": "2026-12-30",
       "topics": [
         "uncategorized"
