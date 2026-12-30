@@ -2,6 +2,15 @@
 
 > 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和运行时证据为准。
 
+## 2026-12-30 · 学习者知识图谱误用用户 API 前缀导致 subjects 404（本地修复，未提交/部署）
+
+- 现象与证据：用户报告生产 `GET https://xzshub.top/api/v1/knowledge/subjects` 返回 HTTP 404（`request_id=req_7d3ef640af05462e90b1e04f`，`trace_id=tr_d750d9d3090d4e8f84aa6321`）。源码核对确认，`backend/app/core/admin_read_access.py` 与 `deploy/nginx/nginx.conf.template` 仅允许普通用户通过 `GET /api/admin/v1/knowledge/subjects` 和 `GET /api/admin/v1/knowledge/graph` 只读访问，后端不存在 `/api/v1/knowledge/subjects` 路由。
+- 根因：`e2a7a571f` 为知识图谱新增 `apiScope` 时，`KnowledgeGraphPage` 按 `isLearner` 传入 `scope: "user"`。共享 API client 的 `getBaseUrl("user")` 指向 `/api/v1`，学习者因此请求不存在的 `/api/v1/knowledge/subjects` 与 `/api/v1/knowledge/graph`，与 nginx、后端的 Admin 路径共享白名单契约冲突。
+- 修复：移除 `KnowledgeGraphPage` 对学习者传入的 `apiScope: "user"`，并让 `KnowledgeGraphWorkspace` 固定使用 `admin` 业务 URL 前缀；管理员和学习者均请求 `/api/admin/v1/knowledge/subjects` 与 `/api/admin/v1/knowledge/graph`。学习者继续携带用户 token、`readOnly=true`，401 刷新仍按当前会话身份走 `/api/v1/auth/web/refresh`，不升级 Admin JWT、不放宽 nginx/后端白名单、不新增公开知识图谱路由；保留原查询缓存 key 结构与 scope 隔离、交互及后端安全投影。定向检索确认 `coverage` 等相关页面没有同类 `apiScope: "user"` 误用。
+- 契约测试：更新 `admin-frontend/src/app/(admin)/knowledge-graph/page.test.ts` 与 `admin-frontend/src/app/(admin)/syllabus/governance-page-contracts.test.ts`，覆盖学习者与管理员均以 `scope: "admin"` 请求 `/knowledge/subjects` 和 `/knowledge/graph`，并保留学习者的 `readOnly` 状态。
+- 验证：管理端 `npm run check` 通过，包括 TypeScript、Lint（0 errors，73 条既有 warnings）、全量 262 个测试文件共 2,746 项 Vitest 及生产构建（49/49 静态页）；后端 `APP_ENV=test python3 -m pytest tests/test_api/test_admin_read_access.py tests/test_deploy_nginx_forwarded_for.py tests/test_deploy_auth_domains.py -q` 为 26 项通过。后端共享只读校验与响应投影实现未改。
+- 未验证：未访问生产、未执行真实用户/管理员登录或浏览器网络验收；本次为本地修复，未提交、推送或部署。
+
 ## 2026-12-30 · 阅读模式已确认尺寸与可靠性旧热区断言冲突（本地修复，未提交/部署）
 
 - 触发与根因：`main@4f8c0f59e` 的 Reliability Gate `52654817059` 在 `admin-build` 的 `Pomodoro module boundaries and lifecycle regressions` 步骤失败；本地复现 `test-formula-reader-layout.js:443` 仍把 `.fl-mode-tab` 纳入统一 44px 断言。`1cb472933` 已按用户参考图确认 46px 轨道／3px 内边距／40px 分段；2026-12-29 的参考纠偏、媒体质量条目及 [媒体检查报告](../frontend/MINIAPP_PACKAGE_MEDIA_2026-12-29.md) 已记录该测试陈旧，界面尺寸无需回退。

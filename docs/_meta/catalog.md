@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**365**
-- 生成时间：2026-12-30T11:51:57+08:00
+- 生成时间：2026-12-30T16:31:53+08:00
 
 ## 根目录入口（29）
 
@@ -58,7 +58,7 @@
 
 | 文档 | 类型 | 更新 | 摘要 |
 |---|---|---|---|
-| [Admin API 规范](../admin/ADMIN_API_SPEC.md) | reference | 2026-12-30 | 版本：v2.16（健康检查与发布边界修订） \| 状态：Admin API 基础能力已上线，各批次发布时间见 project/DEPLOYCHANGELOG.md；普通用户读取白名单为 2026-12-12 源码口径，通知管理按 2026-12-28 源码核对，健康端点按 2026-12-29 源码核对；目标环境是否启用以运行时 OpenAPI 和发布记录为准 \| 更新：2026-12-29 2026-12-12 说明：下文变更记录中的“本地实现/未部署”是当时批次状态，不代表… |
+| [Admin API 规范](../admin/ADMIN_API_SPEC.md) | reference | 2026-12-30 | 版本：v2.16（健康检查与发布边界修订） \| 状态：Admin API 基础能力已上线，各批次发布时间见 project/DEPLOYCHANGELOG.md；普通用户读取白名单为 2026-12-12 源码口径，通知管理按 2026-12-28 源码核对，健康端点按 2026-12-29 源码核对；目标环境是否启用以运行时 OpenAPI 和发布记录为准 \| 更新：2026-12-30 2026-12-12 说明：下文变更记录中的“本地实现/未部署”是当时批次状态，不代表… |
 | [后台管理系统 — 总体架构设计](../admin/ADMIN_ARCHITECTURE.md) | reference | 2026-12-30 | 版本：v2.5（当前前端/权限/能力边界同步版） \| 状态：核心 Admin 能力已实施 \| 更新：2026-12-29 修订自审计报告 C1/C2、模块拆分调整；2026-05-29 根据维护者确认收敛为现有 FastAPI 后端内实现。 - 变更原因：Admin Backend 已确认遵循 docs/PROJECTRULES.md，并入现有 FastAPI + SQLAlchemy + Alembic 技术栈；不再采用独立 NestJS + Prisma + BullMQ… |
 | [审计日志规范（Audit Log）](../admin/AUDIT_LOG.md) | reference | 2026-05-29 | 版本：v2.7（补齐通知管理与邮件派发审计） \| 状态：已同步 \| 更新：2026-12-28 修订自审计报告 C5（分级写入策略）、I7（分区与归档） 取代旧文档 OPERATIONLOG.md 2026-12-28 补充：通知创建/编辑/删除/撤回分别在 Admin service 同事务写入 notification.send、notification.schedule、notification.update、notification.delete、notificati… |
 | [后台管理系统规划方案 — 生产环境级架构审计报告](../admin/AUDIT_REPORT.md) | reference | 2026-12-30 | 历史审计边界：本报告完成于 2026-05-26，审计对象是当时由 Sonnet 生成的 9 份独立 Admin 规划稿；其中的 NestJS、Prisma、BullMQ、Next.js 15 与独立后台判断不代表当前架构。现行实现已经收敛为现有 FastAPI + SQLAlchemy + Alembic 与共享 admin-frontend/，请以 ADMINARCHITECTURE、ADMINAPISPEC 和 RBACRULES 为准；下文保留原样用于追溯决策 |
