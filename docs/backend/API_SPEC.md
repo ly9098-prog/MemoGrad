@@ -33,6 +33,7 @@
 | AI | `/ai/*` | [04-behavior-ai-stats.md](api/04-behavior-ai-stats.md) |
 | 统计看板 | `/stats/*`（含 `GET /stats/ai-diagnosis`） | [04-behavior-ai-stats.md](api/04-behavior-ai-stats.md) |
 | 知识点 | `/knowledge-points*` | [05-knowledge-import-rag.md](api/05-knowledge-import-rag.md) |
+| 知识地图 | `/knowledge-map/*` | [05-knowledge-import-rag.md](api/05-knowledge-import-rag.md) |
 | 题库导入 | `/import/*` | [05-knowledge-import-rag.md](api/05-knowledge-import-rag.md) |
 | 代码 RAG | `/rag/*` | [05-knowledge-import-rag.md](api/05-knowledge-import-rag.md) |
 | 通知 | `/notifications/*` | [notifications.md](notifications.md) |

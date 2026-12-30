@@ -29,7 +29,7 @@ from app.services.knowledge_map_queries import (
     _load_relation_edges,
     _load_states,
     _load_subject_points,
-    _load_trainable_counts,
+    _load_trainable_question_sets,
     _recent_answers,
 )
 from app.services.knowledge_map_relations import _build_relation_payloads
@@ -66,13 +66,13 @@ async def get_overview(db: AsyncSession, user_id: int) -> dict:
         points_by_subject[int(point.subject_id)].append(point)
 
     states = await _load_states(db, user_id, subject_ids)
-    trainable_counts = await _load_trainable_counts(db, subject_ids)
+    trainable_questions = await _load_trainable_question_sets(db, memberships)
     summaries = [
         _build_subject_summary(
             subject,
             points_by_subject.get(int(subject.id), []),
             states,
-            trainable_counts,
+            trainable_questions,
         )
         for subject in core_subjects
     ]
@@ -100,18 +100,18 @@ async def get_subject_map(
         return None
     points = await _load_subject_points(db, subject.id, memberships, ordered=True)
     states = await _load_states(db, user_id, [int(subject.id)])
-    trainable_counts = await _load_trainable_counts(db, [int(subject.id)])
+    trainable_questions = await _load_trainable_question_sets(db, memberships)
     edges = await _load_parent_edges(db, subject.id)
     parent_map = _build_parent_map(points, edges)
     hierarchy_meta = _build_hierarchy_metadata(
-        points, parent_map, states, trainable_counts
+        points, parent_map, states, trainable_questions
     )
     ordered = _ordered_tree_rows(points, parent_map, memberships)
     nodes = [
         _node_payload(
             point,
             state=states.get(int(point.id)),
-            trainable_question_count=trainable_counts.get(int(point.id), 0),
+            trainable_question_count=len(trainable_questions.get(int(point.id), ())),
             parent_id=parent_id,
             depth=depth,
             child_count=child_count,
@@ -123,7 +123,7 @@ async def get_subject_map(
     return {
         "scope": EXAM408_ROOT_CODE,
         "syllabus_version": syllabus_service.active_summary(syllabus_version),
-        "subject": _build_subject_summary(subject, points, states, trainable_counts),
+        "subject": _build_subject_summary(subject, points, states, trainable_questions),
         "root_count": sum(1 for point in points if int(point.id) not in parent_map),
         "max_depth": max((int(node["depth"]) for node in nodes), default=0),
         "parented_knowledge_points": len(parent_map),
@@ -159,7 +159,7 @@ async def get_point_detail(
     if syllabus_version is None or syllabus_item is None:
         return None
     states = await _load_states(db, user_id, [int(subject.id)])
-    trainable = await _load_trainable_counts(db, [int(subject.id)])
+    trainable = await _load_trainable_question_sets(db, memberships)
     tree_points = await _load_subject_points(db, subject.id, memberships)
     tree_edges = await _load_parent_edges(db, subject.id)
     parent_map = _build_parent_map(tree_points, tree_edges)

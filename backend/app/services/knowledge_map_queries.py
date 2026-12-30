@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.subject_scope import (
@@ -52,38 +52,42 @@ async def _load_core_subjects(db: AsyncSession) -> tuple[Subject | None, list[Su
     return root, [subject for subject in cores if subject is not None]
 
 
-async def _load_trainable_counts(
+async def _load_trainable_question_sets(
     db: AsyncSession,
-    subject_ids: list[int],
-) -> dict[int, int]:
-    if not subject_ids:
+    memberships: dict[int, SyllabusKnowledgePoint],
+) -> dict[int, set[int]]:
+    if not memberships:
         return {}
+    subject_ids = list({int(item.subject_id) for item in memberships.values()})
+    knowledge_point_ids = list(memberships)
+    conditions = [
+        KnowledgePoint.subject_id.in_(subject_ids),
+        KnowledgePoint.id.in_(knowledge_point_ids),
+        KnowledgePoint.is_active.is_(True),
+        Question.subject_id == KnowledgePoint.subject_id,
+        Question.is_active.is_(True),
+        Question.review_status == "approved",
+        QuestionVersion.question_id == Question.id,
+        QuestionVersion.subject_id == Question.subject_id,
+        QuestionVersion.question_type == Question.question_type,
+        QuestionVersion.question_type.in_(_ANSWERABLE_TYPES),
+        QuestionVersion.is_active.is_(True),
+    ]
     rows = await db.execute(
-        select(
-            QuestionKnowledgePoint.knowledge_point_id,
-            func.count(func.distinct(Question.id)),
-        )
+        select(QuestionKnowledgePoint.knowledge_point_id, Question.id)
+        .distinct()
         .join(Question, Question.id == QuestionKnowledgePoint.question_id)
         .join(QuestionVersion, QuestionVersion.id == Question.current_version_id)
         .join(
             KnowledgePoint,
             KnowledgePoint.id == QuestionKnowledgePoint.knowledge_point_id,
         )
-        .where(
-            KnowledgePoint.subject_id.in_(subject_ids),
-            KnowledgePoint.is_active.is_(True),
-            Question.subject_id == KnowledgePoint.subject_id,
-            Question.is_active.is_(True),
-            Question.review_status == "approved",
-            QuestionVersion.question_id == Question.id,
-            QuestionVersion.subject_id == Question.subject_id,
-            QuestionVersion.question_type == Question.question_type,
-            QuestionVersion.question_type.in_(_ANSWERABLE_TYPES),
-            QuestionVersion.is_active.is_(True),
-        )
-        .group_by(QuestionKnowledgePoint.knowledge_point_id)
+        .where(*conditions)
     )
-    return {int(kp_id): int(count or 0) for kp_id, count in rows.all()}
+    result: dict[int, set[int]] = {}
+    for kp_id, question_id in rows.all():
+        result.setdefault(int(kp_id), set()).add(int(question_id))
+    return result
 
 
 async def _load_states(
@@ -146,6 +150,7 @@ async def _load_overview_points(
                     select(KnowledgePoint)
                     .where(
                         KnowledgePoint.subject_id.in_(subject_ids),
+                        KnowledgePoint.is_active.is_(True),
                         KnowledgePoint.id.in_(active_kp_ids)
                         if active_kp_ids
                         else False,
@@ -171,6 +176,7 @@ async def _load_subject_points(
         return []
     statement = select(KnowledgePoint).where(
         KnowledgePoint.subject_id == subject_id,
+        KnowledgePoint.is_active.is_(True),
         KnowledgePoint.id.in_(active_kp_ids) if active_kp_ids else False,
     )
     if ordered:
@@ -197,7 +203,10 @@ async def _load_point(
 ) -> KnowledgePoint | None:
     return (
         await db.execute(
-            select(KnowledgePoint).where(KnowledgePoint.id == knowledge_point_id)
+            select(KnowledgePoint).where(
+                KnowledgePoint.id == knowledge_point_id,
+                KnowledgePoint.is_active.is_(True),
+            )
         )
     ).scalar_one_or_none()
 
