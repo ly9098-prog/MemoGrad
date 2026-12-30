@@ -48,7 +48,7 @@ export async function requestPracticeBatch(config: PracticeSetupConfig, signal: 
       subject_id: effective.subjectId, count: effective.count,
       mode: effective.questionIds?.length ? "random" : effective.mode,
       knowledge_point_id: effective.knowledgePointId,
-      include_descendants: effective.includeDescendants && effective.knowledgePointId != null ? 1 : undefined,
+      include_descendants: effective.knowledgePointId != null ? (effective.includeDescendants ? 1 : 0) : undefined,
       question_ids: effective.questionIds?.length ? effective.questionIds.join(",") : undefined,
       ...(chapterMode ? { exclude_answered: false, use_leitner: true } : {}),
     },

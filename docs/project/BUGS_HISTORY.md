@@ -1,5 +1,13 @@
 # Bugs History
 
+## 2026-12-30 · 知识点练习科目筛选、深链范围与目录缓存（本地修复并验证，未推送/部署）
+
+- **现象与根因**：知识点练习页曾把 `knowledge-map/overview` 科目与 `/practice/subjects?available_only=true` 取交集，导致真实后端返回的 4 个 core 科目被收窄，零题科目被隐藏。知识点练习深链中的科目或知识点 ID 不存在时，页面还可能先回退首个科目或将失配知识点解释为“全部范围”，让用户进入比链接意图更宽的题目范围。`scope_ready=false` 时禁用的 TanStack Query 仍处于 pending，页面会一直显示加载；交卷后知识点目录统计缓存也未失效，返回页可能继续显示旧数据。
+- **处理**：科目选择直接使用用户 scope 的 `overview.subjects`，并保留全部 4 科；默认优先第一个有可练题量的科目，显式 `subject_id` 必须精确匹配。对深链 ID 做正整数校验，知识点必须属于当前科目目录，否则显示明确恢复入口并阻止练习；仅在目录请求实际加载时显示加载态，并拒绝科目详情响应与请求科目不一致。交卷后失效当前用户的知识图谱概览和目录缓存，结果页识别知识点练习返回路径。统计标签改为可靠覆盖与范围知识点，避免把覆盖率说成掌握率或把全部知识点称为均可练习。
+- **接口与文案边界**：只显示后端过滤后的活跃目录；详情 404 提示目录变化并可重载。目录关联题量只用于描述考纲关联，不承诺是练习服务精确题池或本次发题数量。整科目入口保留概览统计但禁用开始按钮，要求选择具体知识点后才发送 `knowledge_point_id`，避免把只统计考纲题量的概览数字对应到更宽的普通科目题池。用户端 API 仍经 `learnerGet` 固定 `/api/v1` user scope；401 依赖现有会话过期处理。
+- **验证**：`admin-frontend/npm run check` 通过：TypeScript、全量 ESLint（0 errors、73 warnings）、264 个 Vitest 文件／2757 项测试、Next 生产构建。真实浏览器联调使用隔离本地后端与真实学习者会话，确认真实登录、`overview.scope_ready=true`、4 个科目展示、空科目状态、父知识点 线性表（`knowledge_point_id=1&include_descendants=1`）与叶知识点 单链表（`knowledge_point_id=2&include_descendants=0`）发题参数、真实 `batch-submit` 200 与结果页、确认返回 `/practice/knowledge?subject_id=5&knowledge_point_id=1` 后概览重新请求，以及 1440／390px 无横向溢出。真实匿名访问与过期会话 401 均重定向到 `/account/login?next=%2Fpractice%2Fknowledge` 且未触发知识地图请求；无效科目真实 404 展示“指定科目不可用”且无练习链接。浏览器 fixture 与单测同时覆盖 `scope_ready=false`、目录临时 404、503、Admin 不触发用户知识图谱 API 等稳定真实数据不可构造的分支；`scope_ready=false` 与临时目录失效在本轮真实后端中无法复现。
+- **边界**：只更新 Admin 用户端与本历史记录；不修改后端，不推送或部署。
+
 > 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和运行时证据为准。
 
 ## 2026-12-30 · 阅读模式已确认尺寸与可靠性旧热区断言冲突（本地修复，未提交/部署）

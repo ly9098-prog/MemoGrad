@@ -59,7 +59,13 @@ describe("diagnosed practice launch", () => {
     await requestPracticeBatch({ ...config, mode }, new AbortController().signal);
     expect(get).toHaveBeenCalledTimes(1);
     expect(get.mock.calls[0][0]).toBe("/practice/questions");
-    expect(get.mock.calls[0][1]).toMatchObject({ count: 30, mode });
+    expect(get.mock.calls[0][1]).toMatchObject({ count: 30, mode, include_descendants: undefined });
+  });
+
+  it("uses the explicit leaf knowledge scope without broadening to descendants", async () => {
+    get.mockResolvedValueOnce(batch);
+    await requestPracticeBatch({ ...config, mode: "random", knowledgePointId: 3011, includeDescendants: false }, new AbortController().signal);
+    expect(get.mock.calls[0][1]).toMatchObject({ knowledge_point_id: 3011, include_descendants: 0 });
   });
 
   it("keeps targeted redo independent of diagnosis", async () => {

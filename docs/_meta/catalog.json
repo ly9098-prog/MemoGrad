@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T11:51:57+08:00",
+  "generated_at": "2026-12-30T20:17:52+08:00",
   "root": "docs",
   "count": 365,
   "documents": [
@@ -8918,9 +8918,10 @@
       "area": "project",
       "lifecycle": "historical",
       "authority": "supporting",
-      "summary": "历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准",
+      "summary": "- 现象与根因：知识点练习页曾把 knowledge-map/overview 科目与 /practice/subjects?availableonly=true 取交集，导致真实后端返回的 4 个 core 科目被收窄，零题科目被隐藏。知识点练习深链中的科目或知识点 ID 不存在时，页面还可能先回退首个科目或将失配知识点解释为“全部范围”，让用户进入比链接意图更宽的题目范围。scopeready=false 时禁用的 TanStack Query 仍处于 pending，页…",
       "tags": [],
       "headings": [
+        "2026-12-30 · 知识点练习科目筛选、深链范围与目录缓存（本地修复并验证，未推送/部署）",
         "2026-12-30 · 阅读模式已确认尺寸与可靠性旧热区断言冲突（本地修复，未提交/部署）",
         "2026-12-30 · 考试结果页新增复盘交互后超过页面预算（本地修复，未提交/部署）",
         "2026-12-30 · 微信登录上游故障误报凭证无效，认证回归文件漏入 Deploy 计划（本地修复，未提交/部署）",
@@ -9085,8 +9086,8 @@
         "2026-05-31 — users.is_banned 缺列导致登录/用户查询失败（已修复）",
         "相关链接"
       ],
-      "lines": 1244,
-      "bytes": 237139,
+      "lines": 1252,
+      "bytes": 240292,
       "updated": "2026-12-30",
       "topics": [
         "governance",

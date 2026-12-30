@@ -155,6 +155,8 @@ export function PracticeWorkspace() {
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: ["learner", userId, "trends", 365] }),
             queryClient.invalidateQueries({ queryKey: ["learner", userId, "dashboard-v2"] }),
+            queryClient.invalidateQueries({ queryKey: ["learner", userId, "knowledge-map-overview"] }),
+            queryClient.invalidateQueries({ queryKey: ["learner", userId, "knowledge-practice"] }),
           ]);
         }
         dispatch({
@@ -210,10 +212,13 @@ export function PracticeWorkspace() {
 
   const exitPath =
     state.result?.returnTo ?? state.session?.returnTo ?? "/practice";
+  const exitDestination = exitPath.split("?", 1)[0];
   const exitLabel =
-    exitPath === "/mistakes"
+    exitDestination === "/mistakes"
       ? "返回错题本"
-      : exitPath === "/practice"
+      : exitDestination === "/practice/knowledge"
+        ? "返回知识点练习"
+        : exitDestination === "/practice"
         ? "返回练习"
         : "返回工作台";
   const exitPractice = () => resetPractice(exitPath);
