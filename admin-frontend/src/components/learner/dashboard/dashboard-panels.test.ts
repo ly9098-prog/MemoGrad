@@ -4,12 +4,52 @@ import { expect, it } from "vitest";
 import type { PracticeRecordItem } from "@/lib/api/learner-types";
 import { PracticeHistory } from "./dashboard-panels";
 
+function findClosingTagEnd(html: string, tagName: string, from: number): number {
+  const closingPrefix = `</${tagName}`;
+  let cursor = from;
+  while (cursor < html.length) {
+    const start = html.indexOf(closingPrefix, cursor);
+    if (start === -1) return -1;
+    const end = html.indexOf(">", start + closingPrefix.length);
+    if (end === -1) return -1;
+    if (html.slice(start + closingPrefix.length, end).trim() === "") return end + 1;
+    cursor = start + closingPrefix.length;
+  }
+  return -1;
+}
+
+function stripElementBlocks(html: string, tagName: string): string {
+  const openingToken = `<${tagName}`;
+  let output = "";
+  let cursor = 0;
+  while (cursor < html.length) {
+    const start = html.indexOf(openingToken, cursor);
+    if (start === -1) return output + html.slice(cursor);
+    const end = findClosingTagEnd(html, tagName, start + openingToken.length);
+    if (end === -1) return output + html.slice(cursor);
+    output += html.slice(cursor, start);
+    cursor = end;
+  }
+  return output;
+}
+
+function stripHtmlTags(html: string): string {
+  let output = "";
+  let cursor = 0;
+  while (cursor < html.length) {
+    const start = html.indexOf("<", cursor);
+    if (start === -1) return output + html.slice(cursor);
+    const end = html.indexOf(">", start + 1);
+    if (end === -1) return output + html.slice(cursor);
+    output += html.slice(cursor, start);
+    cursor = end + 1;
+  }
+  return output;
+}
+
 function visibleText(html: string) {
-  return html
-    .replace(/<template[\s\S]*?<\/template\s*>/g, "")
-    .replace(/<style[\s\S]*?<\/style\s*>/g, "")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&amp;/g, "&")
+  return stripHtmlTags(stripElementBlocks(stripElementBlocks(html, "template"), "style"))
+    .replaceAll("&amp;", "&")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -52,4 +92,14 @@ it("shows missing timing as unavailable when all answers have no duration", () =
   expect(text).toContain("暂无用时记录");
   expect(text).toContain("100%");
   expect(text).not.toContain("已记录用时");
+});
+
+it("normalizes visible text while handling malformed markup boundaries", () => {
+  expect(visibleText(
+    "<div> 可见 &amp; <template data-kind=\"hidden\"><span>模板</span></template>" +
+    "<style> .hidden { display: none } </style>内容</div><p>正文 <span>段落</span></p>",
+  )).toBe("可见 & 内容正文 段落");
+  expect(visibleText("<div>保留</div><template>未闭合 <span>模板</span>")).toBe("保留未闭合 模板");
+  expect(visibleText("<div>保留</div><style>未闭合")).toBe("保留未闭合");
+  expect(visibleText("<div>保留</div><span class=\"tail\"")).toBe("保留<span class=\"tail\"");
 });

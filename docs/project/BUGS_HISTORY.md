@@ -2,6 +2,12 @@
 
 > 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和运行时证据为准。
 
+## 2026-12-30 · dashboard-panels 测试 helper 的 CodeQL 不完整清洗告警（本地修复并验证，未推送/部署）
+
+- **根因**：GitHub Code Scanning 在 `main@752f7bc918ad22b4e47cbddd2c042f50d6e6c5c4` 的 #99/#100 告警指向 `admin-frontend/src/components/learner/dashboard/dashboard-panels.test.ts` 的 `visibleText()`；该 helper 用全局正则连续清洗 `<template>`、`<style>` 与 HTML 标签，命中 `js/incomplete-multi-character-sanitization`。helper 仅用于测试文本提取，不参与生产渲染。
+- **修复**：参照 `a4b032686` 的 `stripHtmlTags`，改用 `indexOf` 循环确定性移除闭合 template/style 块和 HTML 标签，并覆盖未闭合边界；继续解码 `&amp;`、合并空白并 trim。仅新增最小边界用例，不引入依赖，不改生产代码、既有断言或断言语义。
+- **验证**：`npx vitest run src/components/learner/dashboard/dashboard-panels.test.ts` 通过（1 文件/3 项）；`npm run check` 通过（TypeScript、ESLint 0 errors/73 项既有 warnings、264 个测试文件/2758 项测试、Next 生产构建）；`git diff --check`、知识库 `build` 与 `check --strict` 通过。改动仅在本地分支提交，未推送、合并或部署，远端 CodeQL #99/#100 待推送后复扫确认。
+
 ## 2026-12-30 · 知识点练习科目筛选、深链范围与目录缓存（本地修复并验证，未推送/部署）
 
 - **现象与根因**：知识点练习页曾把 `knowledge-map/overview` 科目与 `/practice/subjects?available_only=true` 取交集，导致真实后端返回的 4 个 core 科目被收窄，零题科目被隐藏。知识点练习深链中的科目或知识点 ID 不存在时，页面还可能先回退首个科目或将失配知识点解释为“全部范围”，让用户进入比链接意图更宽的题目范围。`scope_ready=false` 时禁用的 TanStack Query 仍处于 pending，页面会一直显示加载；交卷后知识点目录统计缓存也未失效，返回页可能继续显示旧数据。
