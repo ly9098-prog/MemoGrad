@@ -4,6 +4,7 @@ const path = require('node:path')
 const { test } = require('node:test')
 const vm = require('node:vm')
 const { createRequire } = require('node:module')
+const { buildExam408TeacherPageCapabilities } = require('../subpackages/exam/utils/exam-result-teacher-page-adapter')
 
 const pageSource = fs.readFileSync(
   path.resolve(__dirname, '../subpackages/exam/result/index.js'),
@@ -96,7 +97,7 @@ test('run408Teacher delegates to the exam 408 teacher controller', () => {
 })
 
 test('exam 408 teacher wiring exposes the exact controller port set', () => {
-  const source = method('exam408TeacherController')
+  const ports = buildExam408TeacherPageCapabilities({}, { aiTeacher408: {} })
   const expectedPorts = [
     'getAttemptId',
     'getTeacherLoading',
@@ -114,30 +115,79 @@ test('exam 408 teacher wiring exposes the exact controller port set', () => {
     'errorMessage',
   ]
   for (const port of expectedPorts) {
-    assert.ok(source.includes(`${port}:`), `missing port wiring: ${port}`)
+    assert.equal(typeof ports[port], 'function', `missing port wiring: ${port}`)
   }
-  const portMatches = source.match(/^\s{8}([A-Za-z]\w*):/gm) || []
-  const actualPorts = portMatches.map(match => match.trim().replace(':', ''))
-  assert.deepEqual([...actualPorts].sort(), [...expectedPorts].sort())
+  assert.deepEqual(Object.keys(ports).sort(), [...expectedPorts].sort())
 })
 
-test('exam 408 teacher ports are wired to exact page helpers', () => {
-  const source = method('exam408TeacherController')
-  assert.ok(source.includes('getApp().requestAiTeacher(api, payload, {'))
-  assert.ok(source.includes('this._teacherRequestSeq === sequence'))
-  assert.ok(source.includes('Number(this.data.attemptId) === Number(payload.exam_attempt_id)'))
-  assert.ok(source.includes('presentTeacherResult(aiTeacher408.normalizeResult(raw))'))
-  assert.ok(source.includes('aiTeacher408.errorMessage(error, api)'))
-  assert.ok(source.includes('this._teacherCache[key]'))
-  assert.ok(source.includes('this._teacherInflight[key]'))
-  assert.ok(source.includes('delete this._teacherInflight[key]'))
-  assert.ok(source.includes('++this._teacherRequestSeq'))
+test('exam 408 teacher ports read and update live page state', () => {
+  const page = { data: { attemptId: 42, teacherLoading: false }, _pageAlive: true, _teacherRequestSeq: 0 }
+  const api = {}
+  const normalized = {}, presented = {}, raw = {}, error = new Error('teacher error')
+  const ports = buildExam408TeacherPageCapabilities(page, { api, aiTeacher408: {
+    normalizeResult(value) { assert.equal(value, raw); return normalized },
+    presentTeacherResult(value) { assert.equal(value, normalized); return presented },
+    errorMessage(value, client) { assert.equal(value, error); assert.equal(client, api); return value.message },
+  } })
+  assert.equal(ports.getAttemptId(), 42)
+  assert.equal(ports.getTeacherLoading(), false)
+  assert.equal(ports.isPageAlive(), true)
+  page.data = { attemptId: 43, teacherLoading: true }
+  page._pageAlive = false
+  page._teacherCache = Object.create(null)
+  page._teacherInflight = Object.create(null)
+  page.setData = patch => Object.assign(page.data, patch)
+  assert.equal(ports.getAttemptId(), 43)
+  assert.equal(ports.getTeacherLoading(), true)
+  assert.equal(ports.isPageAlive(), false)
+  ports.setData({ teacherLoading: false })
+  assert.equal(page.data.teacherLoading, false)
+  ports.setCacheEntry('lesson', presented)
+  assert.equal(page._teacherCache.lesson, presented)
+  assert.equal(ports.getCacheEntry('lesson'), presented)
+  const inflight = Promise.resolve(raw)
+  ports.setInflight('lesson', inflight)
+  assert.equal(page._teacherInflight.lesson, inflight)
+  assert.equal(ports.getInflight('lesson'), inflight)
+  ports.deleteInflight('lesson')
+  assert.equal(page._teacherInflight.lesson, undefined)
+  assert.equal(ports.nextRequestSequence(), 1)
+  page._teacherRequestSeq = 4
+  assert.equal(ports.getRequestSequence(), 4)
+  assert.equal(ports.normalizeResult(raw), presented)
+  assert.equal(ports.errorMessage(error), 'teacher error')
+})
+
+test('exam 408 teacher request guard uses the live attempt, sequence and page lifecycle', async () => {
+  const page = { data: { attemptId: 42 }, _pageAlive: true, _teacherRequestSeq: 1 }
+  const api = {}, payload = { exam_attempt_id: 42 }, response = {}
+  let requestGuard
+  const ports = buildExam408TeacherPageCapabilities(page, { api, aiTeacher408: {},
+    requestAiTeacher(client, request, options) {
+      assert.equal(client, api)
+      assert.equal(request, payload)
+      requestGuard = options.isCurrent
+      return response
+    },
+  })
+  assert.equal(await ports.postTeacher(payload), response)
+  assert.equal(requestGuard(), true)
+  page._teacherRequestSeq += 1
+  assert.equal(requestGuard(), false)
+  page._teacherRequestSeq = 1
+  page.data.attemptId = 43
+  assert.equal(requestGuard(), false)
+  page.data.attemptId = '42'
+  assert.equal(requestGuard(), true)
+  page._pageAlive = false
+  assert.equal(requestGuard(), false)
 })
 
 test('exam 408 teacher cached field name is stable', () => {
   const source = method('exam408TeacherController')
   assert.ok(source.includes('if (!this._exam408Teacher)'))
   assert.ok(source.includes('this._exam408Teacher = createExam408TeacherController'))
+  assert.ok(source.includes('buildExam408TeacherPageCapabilities(this, { api, aiTeacher408, requestAiTeacher })'))
   assert.ok(source.includes('return this._exam408Teacher'))
 })
 
@@ -442,6 +492,7 @@ test('result and accepted wrong-detail share compiled lesson and action template
   for (const file of [resultFile, wrongFile]) {
     const handler = file === resultFile ? 'select408TeacherAction' : 'run408TeacherAction'
     context.fixtureJSON = JSON.stringify({ wq: {}, teacherSheetVisible: true, teacherActionsExpanded: true, aiAvailabilityEnabled: true,
+      teacherExtraMounted: true, teacherExtraVisible: true, teacherExtraHeight: 200,
       teacherPrimaryActions: teacher.PRIMARY_ACTIONS, teacherMoreActions: teacher.MORE_ACTIONS,
       teacherResult: { title: '管程', summary: '先释放互斥权', sections: [], knowledgePoints: [] } })
     const nodes = flatten(context.$gwx(file)(vm.runInContext('JSON.parse(fixtureJSON)', context)))

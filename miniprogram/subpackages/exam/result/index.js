@@ -1,9 +1,9 @@
 const { getNavigationMetrics } = require('../../../utils/navigation')
 const api = require('../../../utils/api')
 const aiTeacher408 = getApp().getAiTeacher()
-const { presentTeacherResult } = aiTeacher408
 const { createExamResultLoadController } = require('../utils/exam-result-load-controller')
 const { createExam408TeacherController } = require('../utils/exam-408-teacher-controller')
+const { buildExam408TeacherPageCapabilities } = require('../utils/exam-result-teacher-page-adapter')
 const teacherDisclosure = require('../utils/teacher-disclosure')
 const { clamp, percentNumber, compactDuration, compactScore, firstWrongIdByQuestion, buildKnowledgeMetrics, buildKnowledgeDetails, buildRadar, buildScoreRing, buildTopItems, collectWrongIds } = require('../utils/exam-result-view')
 
@@ -283,28 +283,10 @@ Page({
 
   _exam408TeacherController() {
     if (!this._exam408Teacher) {
-      this._exam408Teacher = createExam408TeacherController({
-        getAttemptId: () => this.data.attemptId,
-        getTeacherLoading: () => this.data.teacherLoading,
-        isPageAlive: () => this._pageAlive,
-        setData: patch => this.setData(patch),
-        getCacheEntry: key => this._teacherCache[key],
-        setCacheEntry: (key, value) => { this._teacherCache[key] = value },
-        getInflight: key => this._teacherInflight[key],
-        setInflight: (key, promise) => { this._teacherInflight[key] = promise },
-        deleteInflight: key => { delete this._teacherInflight[key] },
-        nextRequestSequence: () => ++this._teacherRequestSeq,
-        getRequestSequence: () => this._teacherRequestSeq,
-        postTeacher: async payload => {
-          const sequence = this._teacherRequestSeq
-          return getApp().requestAiTeacher(api, payload, {
-            isCurrent: () => this._pageAlive && this._teacherRequestSeq === sequence &&
-              Number(this.data.attemptId) === Number(payload.exam_attempt_id),
-          })
-        },
-        normalizeResult: raw => presentTeacherResult(aiTeacher408.normalizeResult(raw)),
-        errorMessage: error => aiTeacher408.errorMessage(error, api),
-      })
+      const requestAiTeacher = (...args) => getApp().requestAiTeacher(...args)
+      this._exam408Teacher = createExam408TeacherController(
+        buildExam408TeacherPageCapabilities(this, { api, aiTeacher408, requestAiTeacher })
+      )
     }
     return this._exam408Teacher
   },
