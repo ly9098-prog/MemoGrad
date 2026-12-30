@@ -395,19 +395,21 @@ SLOW_QUERY_MS=500            # 慢查询阈值（毫秒）
 | `allowed_source_types` | `pdf, image, txt` | 允许的上传类型 |
 | `max_upload_bytes` | `5 MB` | 单文件大小限制 |
 
-### pip 国内镜像源
+### pip 镜像源与构建参数
 
-Dockerfile 中 `pip install` 当前使用阿里云镜像加速：
+2026-12-30 更新：`backend/docker/Dockerfile` 的 builder 阶段通过构建参数选择 PyPI 索引，默认仍使用阿里云镜像加速：
 
 ```dockerfile
-RUN pip install --no-cache-dir --user \
-    -i https://mirrors.aliyun.com/pypi/simple/ \
-    -r requirements.txt
+ARG PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+ARG PIP_TIMEOUT=120
+ARG PIP_RETRIES=5
 ```
+
+`requirements.lock`（`--require-hashes --no-deps`）与可选的 `requirements-ocr.txt`/`paddleocr` 安装均使用 `-i "${PIP_INDEX_URL}"`、`--timeout="${PIP_TIMEOUT}"`、`--retries="${PIP_RETRIES}"`。`deploy/docker-compose.prod.yml` 的 `app`/`scheduler`/`worker` 通过 `${PIP_INDEX_URL:-https://mirrors.aliyun.com/pypi/simple/}` 传入该参数，本地默认行为不变；GitHub Actions 的 CI `docker-build`（写入 `backend/.env.ci`）与 Publish/Deploy 复用的 `publish-images.yml` 后端 `build_args` 改用官方 `https://pypi.org/simple/`，避免 GitHub-hosted runner 访问阿里云镜像时发生 `ReadTimeoutError`，`--require-hashes`、锁定版本与 TLS 校验保持不变。
 
 2026-10-31 安全审计修复：已移除 `--trusted-host mirrors.aliyun.com`。该参数会让 pip 对该主机跳过 TLS 证书校验（即使地址是 `https://`），镜像源本身证书有效，无需该参数；`backend/tests/test_deploy_dockerfile_pip_tls.py` 防止回退。后端镜像（`backend/docker/Dockerfile`）现从 `backend/requirements.lock` 以 `pip install --require-hashes --no-deps` 安装，锁文件由 `uv pip compile requirements.txt -c <生产 pip freeze> --python-version 3.11 --python-platform linux --generate-hashes --index-url https://mirrors.aliyun.com/pypi/simple/ -o requirements.lock` 生成（以生产镜像版本为约束，针对构建实际使用的阿里云镜像解析；直接按 pypi.org 解析会选到镜像尚未同步的版本而构建失败）；修改 `requirements.txt` 后必须重新生成，`backend/tests/test_deploy_requirements_lock.py` 检查覆盖。可选的 `requirements-ocr.txt`（仅 `INSTALL_OCR=true` 的本地镜像）和 `deploy/Dockerfile.prod`、`backend/Dockerfile`（开发用）仍未锁定。
 
-服务器带宽有限（~20KB/s），不使用国内源时运行时依赖下载可能需要较长时间。阿里云源可缩短后端镜像构建时间。
+本地/服务器带宽有限（~20KB/s），不使用国内源时依赖下载可能需要较长时间，阿里云源可缩短本地后端镜像构建时间；GitHub-hosted runner 使用官方 PyPI（见上）。
 
 2026-11-19 数据库依赖批次将 aiosqlite 更新至 `0.22.1`、Alembic 更新至 `1.20.1`，并同步生产哈希锁；其余 87 个锁条目保持不变。独立 Python3.11/3.12 环境完成按锁安装，SQLite/PostgreSQL15 的 11 个迁移检查点回环通过。aiosqlite 0.22 的连接不再继承 Thread，业务代码应保持连接/会话上下文与引擎 dispose，不应依赖 Thread 私有接口。生产锁门禁已增加直接精确版本一致性检查。此次本地验证不表示已部署，详情与既有重复索引问题见 `docs/engineering/records/dependency-second-batch_2026-11-19.md`。
 
