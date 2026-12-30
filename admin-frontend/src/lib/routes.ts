@@ -19,6 +19,7 @@ import {
   ClipboardCheck,
   BookOpen,
   BookMarked,
+  ListTree as KnowledgePracticeIcon,
   Megaphone,
   PencilLine,
   GraduationCap,
@@ -395,6 +396,7 @@ export const adminNavigation: AdminNavigationItem[] = [
 export const learnerRoutes: AdminRoute[] = [
   { href: "/dashboard", label: "工作台", description: "用户学习工作台", icon: Gauge },
   { href: "/practice", label: "刷题", description: "用户端刷题", icon: PencilLine },
+  { href: "/practice/knowledge", label: "知识点练习", description: "沿知识点目录开始专项练习", icon: KnowledgePracticeIcon },
   { href: "/mistakes", label: "错题本", description: "用户端错题本", icon: BookMarked },
   questionsRoute,
   { ...formulasRoute, description: "浏览已发布公式与速记卡", permission: undefined },
