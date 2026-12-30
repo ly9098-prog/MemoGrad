@@ -2,6 +2,15 @@
 
 > 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和运行时证据为准。
 
+## 2026-12-30 · 阅读模式已确认尺寸与可靠性旧热区断言冲突（本地修复，未提交/部署）
+
+- 触发与根因：`main@4f8c0f59e` 的 Reliability Gate `52654817059` 在 `admin-build` 的 `Pomodoro module boundaries and lifecycle regressions` 步骤失败；本地复现 `test-formula-reader-layout.js:443` 仍把 `.fl-mode-tab` 纳入统一 44px 断言。`1cb472933` 已按用户参考图确认 46px 轨道／3px 内边距／40px 分段；2026-12-29 的参考纠偏、媒体质量条目及 [媒体检查报告](../frontend/MINIAPP_PACKAGE_MEDIA_2026-12-29.md) 已记录该测试陈旧，界面尺寸无需回退。
+- 处理：阅读模式单独断言 `.fl-more-sheet .fl-mode-tab` 的 `min-height: 40px`，并检查 `.fl-mode-switch` 的 `height: 46px` 与 `padding: 3px`，均要求固定 px，不允许 rpx 随屏幕缩小。其余 11 类操作的 44px 热区断言原样保留：翻面、放大、筛选、清空搜索、随机学习、章节、内容类型、筛选选项、重置、完成与阅读器收藏。未修改 WXML、WXSS 或锁文件。
+- 同类核查：相邻 `test-formula-folio-native-layout.js` 已使用 40px／46px；当前 UI 规范没有与此冲突的尺寸要求，历史章节保持原文。同文件原生模板断言的旧提示误称筛选关闭时阅读模式直接可用，现改为持久化筛选模板恰好保留两个选项，并补断言二者确实位于筛选面板内，面板可见性仍由 `motion-sheet` 控制。
+- 验证：Node `v22.22.2` 与 CI 使用的官方 Node `v20.20.2` 下 `node miniprogram/tests/test-formula-reader-layout.js` 均通过；本机 WCC 编译全部 75 个 WXML／WXS 后，向该脚本传入编译产物，原生模板分支在两种运行时下均通过。从 `.github/workflows/reliability.yml` 提取该步骤完整 run 块并逐条运行，220 条命令在两种运行时下全部通过，包含全部 10 个 architecture 脚本及公式测试之后的通知、考试等回归；TAP 汇总 3,384 通过、0 失败、2 跳过，另有非 TAP 脚本全部成功。两项跳过仅因默认命令未传选科／错因面板编译产物，补传 `PRACTICE_SUBJECT_WXML` 与 `WRONG_DIAGNOSIS_WXML` 后相关 36 项全部通过、无跳过。
+- 依赖与文档：分别在 `admin-frontend/` 与 `miniprogram/` 执行 `npm ci --include=dev --ignore-scripts --no-audit --no-fund`，依赖安装成功。知识库 `build` 与 `check --strict` 通过，项目本地断链与锚点失配均为 0；仍有 177 个被忽略且未入库的历史本地证据文件在本工作树缺失，属于单列提示而非门禁失败。改动 JS 的 `node --check` 与 `git diff --check` 通过。
+- 边界：未重跑远端 GitHub Actions、完整 Admin 构建、微信开发者工具模拟器或真机；未提交、推送或部署。
+
 ## 2026-12-30 · 考试结果页新增复盘交互后超过页面预算（本地修复，未提交/部署）
 
 - 原因：`1cb472933` 增加 AI 复盘 disclosure、测量与生命周期清理后，`subpackages/exam/result/index.js` 达到 319 行；页面仍内联装配 AI 教师 controller 的 14 个端口，超过既有 302 行上限。`origin/main@84ad1832c` 的 Reliability Gate `52580203328` 在 `admin-build` 的页面预算检查失败，本机补齐锁定依赖后复现同一错误。

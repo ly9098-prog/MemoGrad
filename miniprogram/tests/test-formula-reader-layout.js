@@ -435,7 +435,12 @@ const readerStyles = read('subpackages/formulas/reader/index.wxss')
 const libraryStyles = read('subpackages/formulas/library/index.wxss')
 assert.match(readerStyles.slice(readerStyles.lastIndexOf('@media (prefers-reduced-motion: reduce)')),
   /\.fr-transition-stage,[\s\S]*transition: none !important/, 'reduced motion wins after the reader transition rules')
-for (const [styles, control] of [[cardWxss, 'fc-flip-action'], [cardWxss, 'fc-expand-button'], [libraryStyles, 'fl-mode-tab'],
+// The 2026-12-29 reference uses 40px segments inside a 46px track.
+assert.match(libraryStyles, /\.fl-more-sheet \.fl-mode-tab\s*\{[^}]*min-height:\s*40px;/,
+  'fl-mode-tab keeps the confirmed 40px height on a 320px phone instead of shrinking with rpx')
+assert.match(libraryStyles, /\.fl-mode-switch\s*\{[^}]*height:\s*46px;[^}]*padding:\s*3px;/,
+  'fl-mode-switch keeps the confirmed 46px track and 3px inset in fixed pixels')
+for (const [styles, control] of [[cardWxss, 'fc-flip-action'], [cardWxss, 'fc-expand-button'],
   [libraryStyles, 'fl-filter-button'], [libraryStyles, 'fl-search-clear'], [libraryStyles, 'fl-random-action'],
   [libraryStyles, 'fl-chapter-chip'], [libraryStyles, 'fl-study-type-chip'], [libraryStyles, 'fl-filter-option'],
   [libraryStyles, 'fl-filter-reset'], [libraryStyles, 'fl-filter-done'],
@@ -661,14 +666,15 @@ if (process.argv[2]) {
         studyTypeTabs: [{ key: '', name: '全部', active: true }, { key: 'formula', name: '公式', active: false }],
         recitationMode, showMoreSheet })
       const tabs = byClass(libraryTree, 'fl-mode-tab')
-      assert.equal(tabs.length, 2, 'reading mode remains directly available with filters closed and is never duplicated in the sheet')
+      assert.equal(tabs.length, 2, 'the persistent filter template keeps exactly two reading mode tabs')
       assert.equal(tabs[0].attr.ariaPressed, !recitationMode)
       assert.equal(tabs[1].attr.ariaPressed, recitationMode)
       assert.equal(byClass(libraryTree, 'fl-filter-button')[0].attr.ariaExpanded, showMoreSheet)
-        const filterSheet = nodes(libraryTree).find(node => node.tag === 'wx-motion-sheet' && node.attr.label === '筛选')
-        assert.equal(filterSheet.attr.show, showMoreSheet, 'persistent filter wrapper delegates visibility to motion-sheet')
-        assert.equal(byClass(filterSheet, 'fl-chapter-chip').length, 2, 'chapter choices survive a physical close')
-        assert.equal(byClass(filterSheet, 'fl-study-type-chip').length, 2, '408 choices remain available inside the filters')
+      const filterSheet = nodes(libraryTree).find(node => node.tag === 'wx-motion-sheet' && node.attr.label === '筛选')
+      assert.equal(filterSheet.attr.show, showMoreSheet, 'persistent filter wrapper delegates visibility to motion-sheet')
+      assert.equal(byClass(filterSheet, 'fl-mode-tab').length, 2, 'both reading modes belong to the filter sheet')
+      assert.equal(byClass(filterSheet, 'fl-chapter-chip').length, 2, 'chapter choices survive a physical close')
+      assert.equal(byClass(filterSheet, 'fl-study-type-chip').length, 2, '408 choices remain available inside the filters')
       if (showMoreSheet) assert.equal(byClass(libraryTree, 'fl-filter-body')[0].attr.scrollY, true, 'filter choices scroll on short phones')
     }
   }
