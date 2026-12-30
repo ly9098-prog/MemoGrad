@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T22:00:23+08:00",
+  "generated_at": "2026-12-30T23:07:26+08:00",
   "count": 365,
   "documents": [
     {
@@ -8259,6 +8259,7 @@
       "summary": "2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md",
       "tags": [],
       "headings": [
+        "2026-12-30 CI docker-build 使用阿里云 pip 镜像 ReadTimeout",
         "2026-12-29 Deploy 52486148175 候选写作者启动失败（已现场恢复并由 v5.6.3 受控接续收口）",
         "2026-12-29 客户端协议与部署版本错配的复发防范（文档与规范）",
         "2026-12-29 v5.6.3 离线复用镜像层",
@@ -8407,7 +8408,7 @@
         "3. 环境变量管理",
         "服务器 `.env`（`backend/.env`）",
         "生产 OCR Profile",
-        "pip 国内镜像源",
+        "pip 镜像源与构建参数",
         "Redis 持久化、容量与备份",
         "Docker layer cache 保留",
         "4. 禁止操作",

@@ -183,6 +183,59 @@ def test_reusable_publish_compatibility_and_digest_outputs():
     )
 
 
+def _resolve_compose_default(expression, environment):
+    match = re.fullmatch(r"\$\{([A-Z_][A-Z0-9_]*):-(.*)\}", expression)
+    assert match, expression
+    name, default = match.groups()
+    return environment.get(name) or default
+
+
+def test_github_backend_builds_use_official_pypi_while_local_default_stays_aliyun():
+    backend = next(
+        item
+        for item in PUBLISH["jobs"]["publish"]["strategy"]["matrix"]["include"]
+        if item["role"] == "backend"
+    )
+    assert backend["dockerfile"] == "./backend/docker/Dockerfile"
+    assert "INSTALL_OCR=false" in backend["build_args"]
+    assert "PIP_INDEX_URL=https://pypi.org/simple/" in backend["build_args"]
+
+    ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+    env_step = step(ci, "docker-build", "Create CI env file for docker compose")
+    heredoc = re.search(
+        r"cat > backend/\.env\.ci << 'CIEOF'\n(.*?)\nCIEOF",
+        env_step["run"],
+        re.S,
+    )
+    assert heredoc
+    ci_env = dict(
+        line.split("=", 1)
+        for line in heredoc.group(1).splitlines()
+        if line and not line.startswith("#")
+    )
+    assert ci_env["PIP_INDEX_URL"] == "https://pypi.org/simple/"
+
+    build_step = step(ci, "docker-build", "Build app Docker image")
+    assert build_step["timeout-minutes"] == 90
+    assert (
+        "docker compose --progress=plain -f deploy/docker-compose.prod.yml "
+        "--env-file backend/.env.ci build app" in build_step["run"]
+    )
+
+    compose = yaml.safe_load((ROOT / "deploy/docker-compose.prod.yml").read_text())
+    for role in ("app", "scheduler", "worker"):
+        args = compose["services"][role]["build"]["args"]
+        assert args["INSTALL_OCR"] == "false"
+        expression = args["PIP_INDEX_URL"]
+        assert (
+            _resolve_compose_default(expression, {})
+            == "https://mirrors.aliyun.com/pypi/simple/"
+        )
+        assert (
+            _resolve_compose_default(expression, ci_env) == "https://pypi.org/simple/"
+        )
+
+
 def test_release_tag_writers_share_a_lock_and_deploy_leaves_floating_tags_alone():
     promote = DEPLOY["jobs"]["promote"]["concurrency"]
     publish = PUBLISH["jobs"]["publish"]["concurrency"]
