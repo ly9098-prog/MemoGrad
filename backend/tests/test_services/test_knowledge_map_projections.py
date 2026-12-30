@@ -59,9 +59,11 @@ def test_subject_and_subtree_keep_distinct_missing_mastery_semantics():
     summary = service._build_subject_summary(subject, points, states, {1: 1})
     subtree = service._build_hierarchy_metadata(points, {}, states, {1: 1})[1]
     assert summary["mastery_score"] == 50.0
+    assert summary["trainable_question_count"] == 1
     assert summary["reliable_knowledge_points"] == 1
     assert summary["status"] == "developing"
     assert subtree["subtree_mastery_score"] is None
+    assert subtree["subtree_trainable_question_count"] == 1
     assert subtree["subtree_reliable_knowledge_points"] == 0
     assert subtree["subtree_status"] == "insufficient"
 
@@ -75,6 +77,7 @@ def test_subtree_requires_trainable_coverage_and_weights_question_counts():
     root = meta[1]
     assert root["subtree_mastery_score"] == 35.0
     assert root["subtree_status"] == "weak"
+    assert root["subtree_trainable_question_count"] == 4
     assert root["subtree_reliable_knowledge_points"] == 3
     assert root["subtree_coverage_ratio"] == 1.0
     assert meta[2]["ancestor_ids"] == [1]
@@ -96,6 +99,39 @@ def test_nontrainable_subtree_can_aggregate_reliable_observations():
     assert meta[1]["subtree_mastery_score"] == 85.0
     assert meta[1]["subtree_coverage_ratio"] == 0.0
     assert meta[1]["is_leaf"] is False
+
+
+def test_subject_and_subtree_question_counts_deduplicate_across_descendants():
+    points = [_point(i) for i in range(1, 5)]
+    parents = {2: 1, 3: 1, 4: 3}
+    question_sets = {
+        1: {10, 11},
+        2: {10, 12},
+        3: {11, 13},
+        4: {13, 14},
+    }
+    meta = service._build_hierarchy_metadata(points, parents, {}, question_sets)
+    subject = SimpleNamespace(id=10, code="data_structure", name="DS")
+    summary = service._build_subject_summary(subject, points, {}, question_sets)
+    assert meta[1]["subtree_trainable_question_count"] == 5
+    assert meta[2]["subtree_trainable_question_count"] == 2
+    assert meta[3]["subtree_trainable_question_count"] == 3
+    assert meta[4]["subtree_trainable_question_count"] == 2
+    assert summary["trainable_question_count"] == 5
+    assert summary["trainable_knowledge_points"] == 4
+
+
+@pytest.mark.parametrize("observed_trainable", [False, True])
+def test_subject_coverage_only_counts_reliable_trainable_points(observed_trainable):
+    points = [_point(i) for i in range(1, 4)]
+    states = {2: _state(70), 3: _state(80)}
+    if observed_trainable:
+        states[1] = _state(90)
+    subject = SimpleNamespace(id=10, code="data_structure", name="DS")
+    summary = service._build_subject_summary(subject, points, states, {1: {10}})
+    assert summary["coverage_ratio"] == float(observed_trainable)
+    assert summary["reliable_knowledge_points"] == len(states)
+    assert summary["observed_knowledge_points"] == len(states)
 
 
 def test_node_snapshot_defaults_and_hierarchy_overrides():
@@ -121,6 +157,7 @@ def test_node_snapshot_defaults_and_hierarchy_overrides():
     assert node["difficulty_level"] == 3
     assert node["child_count"] == 0
     assert node["is_leaf"] is True
+    assert node["subtree_trainable_question_count"] == 0
     assert node["subtree_total_knowledge_points"] == 1
     assert node["mastery_score"] is None
     assert node["confidence"] == 0.2

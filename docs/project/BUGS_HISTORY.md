@@ -2,6 +2,23 @@
 
 > 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和运行时证据为准。
 
+## 2026-12-30 · 知识地图增量审查：停用节点、覆盖率口径与鉴权断言（本地修复，未提交/部署）
+
+- 触发与根因：新增科目/子树去重题量后，独立审查复现活跃考纲成员中的已停用知识点仍出现在地图并可读取详情；`active_memberships` 返回考纲快照成员，三个知识点加载器此前未再筛 `KnowledgePoint.is_active`。科目 `coverage_ratio` 的分子使用全部历史可靠知识点，分母仅为当前可练知识点，最小用例返回 2.0/3.0。新增未登录测试把旧 FastAPI 的 403 当作当前契约，现行 HTTPBearer 实际返回 401。
+- 处理：在 overview/subject/detail 的知识点读取处过滤停用节点；覆盖率分子仅统计当前可练且可靠的知识点，保留观测数、可靠数、掌握度公式与状态阈值；修正鉴权断言并校验 `WWW-Authenticate: Bearer`，同步 API 文档。已知题目 ID 集合直接复用，不在每次取直接题量时重复复制整集合；生产只读 SQL 数量与既有编排不变。
+- 回归：先复现停用根/叶与覆盖率分子问题的 4 项失败，再验证修复；补空考纲 scope_ready、非活跃父边、当前版本/审核/同科目/可答类型守卫、只读查询数量与跨用户隔离。知识地图 focused 70 项、直接消费者后端 250 项、小程序地图/练习入口 44 项通过；前端消费工作树只读运行 3 个定向 Vitest 文件共 36 项通过。未修改前端文件。
+- 工具与依赖：使用独立临时依赖覆盖目录核对锁定的 FastAPI 0.165.0、Starlette 1.10.0、Pydantic 2.14.1、pydantic-core 2.50.1、pydantic-settings 2.16.3 和 SQLAlchemy 2.0.30；全应用 Ruff、改动 Python 严格 Ruff/format、compileall、现有 300/50 架构门禁与 diff 空白检查通过。Alembic 唯一 head 为 `v38_notification_channels`，无模型或迁移改动。
+- 范围差异：多父边时地图按单父展示树取后代，而练习按全部活跃父边闭包取后代，合成数据可复现目录题量 1、练习范围题量 2；Web 整科目入口未传知识点限制，也可在地图题量 1 时使用包含未关联考纲题目的 2 题科目池。保留既有练习行为，差异与待统一契约见 [知识图谱兼容基线](../architecture/KNOWLEDGE_GRAPH_COMPATIBILITY.md)。
+- 验收边界：SQLite 查询计划使用题目覆盖范围、题目版本主键及题目知识点复合索引；这不替代 PostgreSQL 大题库内存/耗时测量、浏览器真实登录与刷题验收、微信模拟器或真机验收。本轮未提交、推送、发布或部署。
+
+## 2026-12-30 · SQLite 联调 batch-submit 的 task_outbox 主键无法自增（本地修复，未提交/部署）
+
+- 触发与根因：在真实本地 API 联调中，登录、知识地图和题目下发均成功，但第一次 POST /api/v1/practice/batch-submit 在写入 answer-projection outbox 时返回 500，数据库报 NOT NULL constraint failed: task_outbox.id。历史 v15_task_outbox 迁移在 SQLite 中创建了 BIGINT 主键；SQLite 只有列类型名精确为 INTEGER 的 PRIMARY KEY 才会隐式分配 rowid，已有开发启动修复只覆盖 audit_logs 与 question_versions，没有覆盖 task_outbox。
+- 处理：将 TaskOutbox.__table__ 纳入既有开发环境 SQLite 主键修复清单，让启动时按 ORM 的 SQLite Integer variant 重建旧表并保留数据；PostgreSQL 路径、迁移文件和生产配置不变。新增 backend/tests/core/test_database_sqlite_bigint_pk.py，先创建带历史行的 BIGINT outbox 表，再验证修复后的列类型和 ORM 自动分配下一个 ID。
+- 外部核对：SQLAlchemy SQLite 官方文档说明只有精确的 INTEGER PRIMARY KEY 启用隐式自增，BigInteger 需要通过 with_variant(Integer, "sqlite") 或等价方式渲染；见 [SQLite Auto Incrementing Behavior](https://docs.sqlalchemy.org/en/20/dialects/sqlite.html#sqlite-auto-incrementing-behavior)。
+- 回归与联调：空 SQLite 临时库从 Alembic 唯一 head v38_notification_channels 完整升级，种入活跃 exam408-2026-baseline、四科目、父/叶知识点、绑定题目和可登录学习者；修复后的锁定依赖临时覆盖环境（FastAPI 0.165.0 等）下真实 HTTP 登录、鉴权、overview、subject、父/叶 include_descendants 矩阵和 batch-submit 均通过，提交返回 1 题正确并落库 practice session/record/outbox。聚焦后端套件 47 项通过，compileall、严格 Ruff 和差异空白检查通过。
+- 验收边界：仅使用 /tmp/nixie-knowledge-e2e-20261230b.db 隔离数据库，未触碰生产、共享开发库或用户数据；当前仅启动 web API，没有 worker/scheduler，因此 answer-projection outbox 保持 pending。浏览器端联调、投影处理和真实发布仍待单独验收，本轮未提交、推送、部署。
+
 ## 2026-12-30 · 阅读模式已确认尺寸与可靠性旧热区断言冲突（本地修复，未提交/部署）
 
 - 触发与根因：`main@4f8c0f59e` 的 Reliability Gate `52654817059` 在 `admin-build` 的 `Pomodoro module boundaries and lifecycle regressions` 步骤失败；本地复现 `test-formula-reader-layout.js:443` 仍把 `.fl-mode-tab` 纳入统一 44px 断言。`1cb472933` 已按用户参考图确认 46px 轨道／3px 内边距／40px 分段；2026-12-29 的参考纠偏、媒体质量条目及 [媒体检查报告](../frontend/MINIAPP_PACKAGE_MEDIA_2026-12-29.md) 已记录该测试陈旧，界面尺寸无需回退。

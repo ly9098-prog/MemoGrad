@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T11:51:57+08:00",
+  "generated_at": "2026-12-30T20:23:05+08:00",
   "root": "docs",
   "count": 365,
   "documents": [
@@ -2220,10 +2220,11 @@
         "5. 知识地图投影拆分（2026-10-29）",
         "6. 知识地图查询与详情编排拆分（2026-10-29）",
         "7. MP-13 两条小程序消费链保留评估（2026-10-30，§320）",
+        "8. 2026-12-30 知识地图可练题量增量",
         "相关链接"
       ],
-      "lines": 78,
-      "bytes": 11694,
+      "lines": 90,
+      "bytes": 15122,
       "updated": "2026-12-30",
       "topics": [
         "architecture"
@@ -5413,8 +5414,8 @@
         "端点领域索引",
         "维护规则"
       ],
-      "lines": 52,
-      "bytes": 5185,
+      "lines": 53,
+      "bytes": 5286,
       "updated": "2026-12-30",
       "topics": [
         "backend-data"
@@ -5844,10 +5845,11 @@
       "area": "backend",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "知识点列表（按科目分组）",
+      "summary": "以下接口面向已登录普通学习者，不提供 Admin 写权限，也不使用旧 tags 树。鉴权沿用学习者用户 JWT：缺少 Bearer 凭证、无效或过期 Token 返回 401，非法路径 ID 返回 422；非核心/停用科目、停用或不在活跃考纲的知识点返回 404。响应中的个人状态与答题统计均按当前用户 users.id 隔离；attemptcount、correctcount、wrongcount 是按知识点累计的作答观测次数，同题重复作答或跨知识点可能重复，不是去重题量；另…",
       "tags": [],
       "headings": [
         "知识点",
+        "学生端 408 知识地图（canonical）",
         "GET `/knowledge-points`",
         "GET `/knowledge-points/tree`",
         "POST `/knowledge-points`",
@@ -5864,8 +5866,8 @@
         "GET `/rag/search`",
         "GET `/rag/context`"
       ],
-      "lines": 139,
-      "bytes": 5600,
+      "lines": 244,
+      "bytes": 11861,
       "updated": "2026-12-30",
       "topics": [
         "backend-data",
@@ -8921,6 +8923,8 @@
       "summary": "历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准",
       "tags": [],
       "headings": [
+        "2026-12-30 · 知识地图增量审查：停用节点、覆盖率口径与鉴权断言（本地修复，未提交/部署）",
+        "2026-12-30 · SQLite 联调 batch-submit 的 task_outbox 主键无法自增（本地修复，未提交/部署）",
         "2026-12-30 · 阅读模式已确认尺寸与可靠性旧热区断言冲突（本地修复，未提交/部署）",
         "2026-12-30 · 考试结果页新增复盘交互后超过页面预算（本地修复，未提交/部署）",
         "2026-12-30 · 微信登录上游故障误报凭证无效，认证回归文件漏入 Deploy 计划（本地修复，未提交/部署）",
@@ -9085,8 +9089,8 @@
         "2026-05-31 — users.is_banned 缺列导致登录/用户查询失败（已修复）",
         "相关链接"
       ],
-      "lines": 1244,
-      "bytes": 237139,
+      "lines": 1261,
+      "bytes": 241993,
       "updated": "2026-12-30",
       "topics": [
         "governance",

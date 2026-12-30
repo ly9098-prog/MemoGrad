@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**365**
-- 生成时间：2026-12-30T11:51:57+08:00
+- 生成时间：2026-12-30T20:23:05+08:00
 
 ## 根目录入口（29）
 
@@ -258,7 +258,7 @@
 | [题库与练习](../backend/api/02-questions-practice.md) | reference | 2026-12-30 | 题目列表（分页） |
 | [错题与复习](../backend/api/03-wrong-review.md) | reference | 2026-12-30 | 错题列表（分页） |
 | [答题行为、AI 与统计](../backend/api/04-behavior-ai-stats.md) | reference | 2026-12-30 | 批量记录答题行为 |
-| [知识点、题库导入与代码 RAG](../backend/api/05-knowledge-import-rag.md) | reference | 2026-12-30 | 知识点列表（按科目分组） |
+| [知识点、题库导入与代码 RAG](../backend/api/05-knowledge-import-rag.md) | reference | 2026-12-30 | 以下接口面向已登录普通学习者，不提供 Admin 写权限，也不使用旧 tags 树。鉴权沿用学习者用户 JWT：缺少 Bearer 凭证、无效或过期 Token 返回 401，非法路径 ID 返回 422；非核心/停用科目、停用或不在活跃考纲的知识点返回 404。响应中的个人状态与答题统计均按当前用户 users.id 隔离；attemptcount、correctcount、wrongcount 是按知识点累计的作答观测次数，同题重复作答或跨知识点可能重复，不是去重题量；另… |
 | [番茄钟、408 考试、公式与游客体验](../backend/api/06-pomodoro-exam-formula-guest.md) | reference | 2026-12-30 | 开始番茄会话。已有进行中的会话时返回 409 |
 | [数据库注册表与设计原则](../backend/db/00-registry.md) | reference | 2026-12-30 | 22408AI 数据库表结构文档。主要业务表使用 SQLAlchemy 2.0 ORM 声明式映射；questionembeddings 由 SQL/pgvector 专用迁移管理。 2026-11-20生产核实：PostgreSQL15.18 / pgvector0.8.6，当时 Alembic 为 v23databaseconsistency；79张ORM表加alembicversion、questionembeddings共81张物理表，1,091字段、387索引、13… |
 | [身份、认证与后台权限](../backend/db/01-identity-admin.md) | reference | 2026-12-30 | registrationsource 只记录首次创建来源，不随绑定、解绑或后续登录改变；lastactiveclient / lastactiveat 只记录最近一次成功会话签发或刷新的客户端，按同端 5 分钟节流，不用于鉴权或赋权。历史记录保持 NULL，页面显示“暂无记录”。 账号生命周期（v26）： users.id、学习记录和设置保持不变；userauthidentities 是登录身份权威来源，users.openid 仅为迁移兼容。注销时清空昵称、头像、注册来源与… |

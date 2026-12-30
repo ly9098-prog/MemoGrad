@@ -10,6 +10,8 @@ from app.services.knowledge_map_summary import (
     _MIN_RELIABLE_CONFIDENCE,
     _WEAK_THRESHOLD,
     _state_status,
+    _trainable_question_count,
+    _trainable_question_total,
 )
 
 
@@ -41,7 +43,7 @@ def _subtree_mastery(
     reliable_trainable_ids: list[int],
     observed_ids: list[int],
     states: dict[int, UserKnowledgeState],
-    trainable_counts: dict[int, int],
+    trainable_questions: dict[int, object],
 ) -> tuple[str, float | None, float]:
     required_reliable = min(3, len(trainable_ids)) if trainable_ids else 0
     subtree_status = "no_data" if not observed_ids else "insufficient"
@@ -54,7 +56,9 @@ def _subtree_mastery(
         for node_id in aggregation_ids:
             state = states[node_id]
             confidence = float(state.confidence or 0.0)
-            question_weight = max(1, int(trainable_counts.get(node_id, 0)))
+            question_weight = max(
+                1, _trainable_question_count(trainable_questions, node_id)
+            )
             weight = confidence * question_weight
             weighted_rows.append((float(state.mastery_score), weight))
         total_weight = sum(weight for _mastery, weight in weighted_rows)
@@ -82,11 +86,13 @@ def _subtree_metadata(
     children: list[int],
     ancestors: list[int],
     states: dict[int, UserKnowledgeState],
-    trainable_counts: dict[int, int],
+    trainable_questions: dict[int, object],
 ) -> dict:
     observed_ids, reliable_ids, weak_ids = _subtree_observations(subtree, states)
     trainable_ids = [
-        node_id for node_id in subtree if trainable_counts.get(node_id, 0) > 0
+        node_id
+        for node_id in subtree
+        if _trainable_question_count(trainable_questions, node_id) > 0
     ]
     trainable_set = set(trainable_ids)
     reliable_trainable_ids = [
@@ -98,8 +104,9 @@ def _subtree_metadata(
         reliable_trainable_ids,
         observed_ids,
         states,
-        trainable_counts,
+        trainable_questions,
     )
+    trainable_total = _trainable_question_total(trainable_questions, subtree)
 
     return {
         "ancestor_ids": ancestors,
@@ -108,6 +115,7 @@ def _subtree_metadata(
         "has_children": bool(children),
         "is_leaf": not bool(children),
         "subtree_total_knowledge_points": len(subtree),
+        "subtree_trainable_question_count": trainable_total,
         "subtree_trainable_knowledge_points": len(trainable_ids),
         "subtree_observed_knowledge_points": len(observed_ids),
         "subtree_reliable_knowledge_points": len(reliable_ids),
@@ -129,7 +137,7 @@ def _build_hierarchy_metadata(
     points: list[KnowledgePoint],
     parent_map: dict[int, int],
     states: dict[int, UserKnowledgeState],
-    trainable_counts: dict[int, int],
+    trainable_questions: dict[int, object],
 ) -> dict[int, dict]:
     point_ids = {int(point.id) for point in points}
     children: dict[int, list[int]] = defaultdict(list)
@@ -170,6 +178,6 @@ def _build_hierarchy_metadata(
             children.get(kp_id, []),
             ancestor_ids(kp_id),
             states,
-            trainable_counts,
+            trainable_questions,
         )
     return metadata

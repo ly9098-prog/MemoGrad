@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, event, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 import app.models  # noqa: F401 - register all relationships before create_all
@@ -197,6 +197,58 @@ async def _seed(session_factory) -> dict[str, int]:
         }
 
 
+async def _add_question(
+    session_factory,
+    *,
+    subject_id: int,
+    knowledge_point_ids: list[int],
+) -> int:
+    async with session_factory() as db:
+        question = Question(
+            subject_id=subject_id,
+            question_type="single_choice",
+            content={"text": "补充题目"},
+            options={"A": "A", "B": "B"},
+            answer="A",
+            difficulty=3,
+            review_status="approved",
+            is_active=True,
+        )
+        db.add(question)
+        await db.flush()
+        version = QuestionVersion(
+            question_id=question.id,
+            version=1,
+            subject_id=subject_id,
+            question_type="single_choice",
+            content={"text": "补充题目"},
+            options={"A": "A", "B": "B"},
+            answer="A",
+            difficulty=3,
+            is_active=True,
+        )
+        db.add(version)
+        await db.flush()
+        question.current_version_id = version.id
+        for position, kp_id in enumerate(knowledge_point_ids):
+            db.add(
+                QuestionKnowledgePoint(
+                    question_id=question.id,
+                    knowledge_point_id=kp_id,
+                    position=position,
+                )
+            )
+            db.add(
+                QuestionVersionKnowledgePoint(
+                    question_version_id=version.id,
+                    knowledge_point_id=kp_id,
+                    position=position,
+                )
+            )
+        await db.commit()
+        return int(question.id)
+
+
 @pytest.mark.asyncio
 async def test_overview_is_fail_closed_without_active_syllabus(tmp_path):
     engine, session_factory = await _make_database(tmp_path)
@@ -209,6 +261,169 @@ async def test_overview_is_fail_closed_without_active_syllabus(tmp_path):
             "scope_ready": False,
             "subjects": [],
         }
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("inactive_id", [1, 2])
+async def test_inactive_points_are_excluded_from_maps_and_details(
+    tmp_path, inactive_id
+):
+    engine, factory = await _make_database(tmp_path)
+    try:
+        ids = await _seed(factory)
+        async with factory() as db:
+            point = await db.get(KnowledgePoint, inactive_id)
+            point.is_active = False
+            await db.commit()
+        async with factory() as db:
+            overview = await knowledge_map_service.get_overview(db, 9)
+            subject = await knowledge_map_service.get_subject_map(db, 9, ids["ds"])
+            detail = await knowledge_map_service.get_point_detail(db, 9, inactive_id)
+        assert detail is None
+        summary = overview["subjects"][0]
+        assert summary["total_knowledge_points"] == 1
+        assert summary["trainable_question_count"] == int(inactive_id == 1)
+        assert subject["subject"] == summary
+        assert subject["root_count"] == 1
+        assert subject["parented_knowledge_points"] == 0
+        assert [node["knowledge_point_id"] for node in subject["nodes"]] == [
+            3 - inactive_id
+        ]
+        node = subject["nodes"][0]
+        assert node["parent_id"] is None
+        assert node["subtree_trainable_question_count"] == int(inactive_id == 1)
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_empty_active_syllabus_keeps_scope_ready_with_zero_counts(tmp_path):
+    engine, factory = await _make_database(tmp_path)
+    try:
+        ids = await _seed(factory)
+        async with factory() as db:
+            await db.execute(delete(SyllabusKnowledgePoint))
+            await db.commit()
+        async with factory() as db:
+            overview = await knowledge_map_service.get_overview(db, 9)
+            subject = await knowledge_map_service.get_subject_map(db, 9, ids["ds"])
+            detail = await knowledge_map_service.get_point_detail(db, 9, 1)
+        assert overview["scope_ready"] is True
+        assert len(overview["subjects"]) == 4
+        for summary in overview["subjects"]:
+            assert summary["total_knowledge_points"] == 0
+            assert summary["trainable_knowledge_points"] == 0
+            assert summary["trainable_question_count"] == 0
+            assert summary["coverage_ratio"] == 0
+        assert subject["nodes"] == []
+        assert subject["root_count"] == subject["max_depth"] == 0
+        assert subject["subject"] == overview["subjects"][0]
+        assert detail is None
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_inactive_parent_edge_does_not_contribute_descendant_questions(tmp_path):
+    engine, factory = await _make_database(tmp_path)
+    try:
+        ids = await _seed(factory)
+        async with factory() as db:
+            edge = await db.scalar(select(KnowledgeEdge))
+            edge.is_active = False
+            await db.commit()
+        async with factory() as db:
+            result = await knowledge_map_service.get_subject_map(db, 9, ids["ds"])
+        nodes = {node["knowledge_point_id"]: node for node in result["nodes"]}
+        assert result["root_count"] == 2
+        assert result["subject"]["trainable_question_count"] == 1
+        assert nodes[1]["subtree_trainable_question_count"] == 0
+        assert nodes[2]["subtree_trainable_question_count"] == 1
+        assert all(
+            node["is_leaf"] and node["parent_id"] is None for node in nodes.values()
+        )
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("model", "field", "value"),
+    [
+        (Question, "is_active", False),
+        (Question, "review_status", "pending"),
+        (Question, "current_version_id", None),
+        (Question, "subject_id", "other_subject"),
+        (Question, "question_type", "multiple_choice"),
+        (QuestionVersion, "is_active", False),
+        (QuestionVersion, "subject_id", "other_subject"),
+        (QuestionVersion, "question_type", "essay"),
+    ],
+)
+async def test_question_totals_keep_current_revision_guards(
+    tmp_path, model, field, value
+):
+    engine, factory = await _make_database(tmp_path)
+    try:
+        ids = await _seed(factory)
+        async with factory() as db:
+            key = "question" if model is Question else "question_version"
+            row = await db.get(model, ids[key])
+            setattr(row, field, ids["os"] if value == "other_subject" else value)
+            await db.commit()
+        async with factory() as db:
+            overview = await knowledge_map_service.get_overview(db, 9)
+            result = await knowledge_map_service.get_subject_map(db, 9, ids["ds"])
+        assert overview["subjects"][0]["trainable_question_count"] == 0
+        assert result["subject"]["trainable_question_count"] == 0
+        assert result["subject"]["trainable_knowledge_points"] == 0
+        assert all(
+            node["trainable_question_count"]
+            == node["subtree_trainable_question_count"]
+            == 0
+            for node in result["nodes"]
+        )
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_question_queries_stay_read_only_and_independent_of_question_count(
+    tmp_path,
+):
+    engine, factory = await _make_database(tmp_path)
+    try:
+        ids = await _seed(factory)
+        statements = []
+
+        def capture(_connection, _cursor, statement, _parameters, _context, _many):
+            statements.append(statement)
+
+        async def load_map():
+            statements.clear()
+            event.listen(engine.sync_engine, "before_cursor_execute", capture)
+            try:
+                async with factory() as db:
+                    result = await knowledge_map_service.get_subject_map(
+                        db, 9, ids["ds"]
+                    )
+            finally:
+                event.remove(engine.sync_engine, "before_cursor_execute", capture)
+            assert all(sql.lstrip().upper().startswith("SELECT") for sql in statements)
+            assert len([sql for sql in statements if "JOIN questions ON" in sql]) == 1
+            return result, len(statements)
+
+        _initial, initial_queries = await load_map()
+        for _ in range(5):
+            await _add_question(
+                factory, subject_id=ids["ds"], knowledge_point_ids=[1, 2]
+            )
+        result, expanded_queries = await load_map()
+        assert expanded_queries == initial_queries
+        assert result["subject"]["trainable_question_count"] == 6
+        assert result["nodes"][0]["subtree_trainable_question_count"] == 6
     finally:
         await engine.dispose()
 
@@ -254,7 +469,19 @@ async def test_overview_only_uses_active_canonical_408_scope(tmp_path):
         assert ds_summary["subject_id"] == ids["ds"]
         assert ds_summary["total_knowledge_points"] == 2
         assert ds_summary["trainable_knowledge_points"] == 1
+        assert ds_summary["trainable_question_count"] == 1
         assert ds_summary["status"] == "no_data"
+        assert {
+            "mastery_score",
+            "confidence",
+            "observed_knowledge_points",
+            "reliable_knowledge_points",
+            "weak_knowledge_points",
+            "attempt_count",
+            "correct_count",
+            "accuracy",
+            "coverage_ratio",
+        }.issubset(ds_summary)
     finally:
         await engine.dispose()
 
@@ -295,7 +522,162 @@ async def test_subject_map_builds_parented_tree_and_keeps_state_semantics(tmp_pa
         assert nodes[2]["parent_id"] == 1
         assert nodes[2]["depth"] == 1
         assert nodes[2]["status"] == "weak"
+        assert nodes[1]["trainable_question_count"] == 0
+        assert nodes[1]["subtree_trainable_question_count"] == 1
         assert nodes[2]["trainable_question_count"] == 1
+        assert nodes[2]["subtree_trainable_question_count"] == 1
+        assert result["subject"]["trainable_question_count"] == 1
+        assert nodes[2]["attempt_count"] == 4
+        assert nodes[2]["correct_count"] == 1
+        assert nodes[2]["wrong_count"] == 3
+        assert nodes[2]["accuracy"] == 0.25
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_subject_map_deduplicates_questions_across_subtrees(tmp_path):
+    engine, factory = await _make_database(tmp_path)
+    try:
+        ids = await _seed(factory)
+        async with factory() as db:
+            db.add_all(
+                [
+                    KnowledgePoint(
+                        id=4,
+                        subject_id=ids["ds"],
+                        name="栈",
+                        normalized_name="栈",
+                        aliases=[],
+                        is_active=True,
+                    ),
+                    KnowledgePoint(
+                        id=5,
+                        subject_id=ids["ds"],
+                        name="队列",
+                        normalized_name="队列",
+                        aliases=[],
+                        is_active=True,
+                    ),
+                ]
+            )
+            await db.flush()
+            db.add_all(
+                [
+                    SyllabusKnowledgePoint(
+                        syllabus_version_id=ids["version"],
+                        knowledge_point_id=4,
+                        subject_id=ids["ds"],
+                        name_snapshot="栈",
+                        normalized_name_snapshot="栈",
+                        sort_order=30,
+                    ),
+                    SyllabusKnowledgePoint(
+                        syllabus_version_id=ids["version"],
+                        knowledge_point_id=5,
+                        subject_id=ids["ds"],
+                        name_snapshot="队列",
+                        normalized_name_snapshot="队列",
+                        sort_order=40,
+                    ),
+                    KnowledgeEdge(
+                        subject_id=ids["ds"],
+                        source_knowledge_point_id=1,
+                        target_knowledge_point_id=4,
+                        relation_type="parent",
+                        source="manual",
+                        is_active=True,
+                    ),
+                    KnowledgeEdge(
+                        subject_id=ids["ds"],
+                        source_knowledge_point_id=1,
+                        target_knowledge_point_id=5,
+                        relation_type="parent",
+                        source="manual",
+                        is_active=True,
+                    ),
+                ]
+            )
+            await db.commit()
+
+        await _add_question(factory, subject_id=ids["ds"], knowledge_point_ids=[1, 2])
+        await _add_question(factory, subject_id=ids["ds"], knowledge_point_ids=[4, 5])
+        async with factory() as db:
+            result = await knowledge_map_service.get_subject_map(db, 9, ids["ds"])
+
+        nodes = {node["knowledge_point_id"]: node for node in result["nodes"]}
+        assert [node["knowledge_point_id"] for node in result["nodes"]] == [1, 2, 4, 5]
+        assert nodes[1]["trainable_question_count"] == 1
+        assert nodes[1]["subtree_trainable_question_count"] == 3
+        assert nodes[2]["trainable_question_count"] == 2
+        assert nodes[2]["subtree_trainable_question_count"] == 2
+        assert nodes[4]["trainable_question_count"] == 1
+        assert nodes[4]["subtree_trainable_question_count"] == 1
+        assert nodes[5]["trainable_question_count"] == 1
+        assert nodes[5]["subtree_trainable_question_count"] == 1
+        assert result["subject"]["trainable_question_count"] == 3
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_subject_map_excludes_questions_outside_active_syllabus(tmp_path):
+    engine, factory = await _make_database(tmp_path)
+    try:
+        ids = await _seed(factory)
+        async with factory() as db:
+            archived = SyllabusVersion(
+                code="archived-2025",
+                name="2025 408",
+                root_subject_id=1,
+                effective_year=2025,
+                status="archived",
+            )
+            db.add(archived)
+            await db.flush()
+            db.add_all(
+                [
+                    KnowledgePoint(
+                        id=6,
+                        subject_id=ids["ds"],
+                        name="不在活跃考纲",
+                        normalized_name="不在活跃考纲",
+                        aliases=[],
+                        is_active=True,
+                    ),
+                    KnowledgeEdge(
+                        subject_id=ids["ds"],
+                        source_knowledge_point_id=1,
+                        target_knowledge_point_id=6,
+                        relation_type="parent",
+                        source="manual",
+                        is_active=True,
+                    ),
+                ]
+            )
+            await db.flush()
+            db.add(
+                SyllabusKnowledgePoint(
+                    syllabus_version_id=archived.id,
+                    knowledge_point_id=6,
+                    subject_id=ids["ds"],
+                    name_snapshot="不在活跃考纲",
+                    normalized_name_snapshot="不在活跃考纲",
+                    sort_order=50,
+                )
+            )
+            await db.commit()
+
+        await _add_question(factory, subject_id=ids["ds"], knowledge_point_ids=[6])
+        async with factory() as db:
+            overview = await knowledge_map_service.get_overview(db, 9)
+            detail = await knowledge_map_service.get_subject_map(db, 9, ids["ds"])
+
+        ds_summary = overview["subjects"][0]
+        assert ds_summary["trainable_question_count"] == 1
+        assert [node["knowledge_point_id"] for node in detail["nodes"]] == [1, 2]
+        assert detail["subject"]["trainable_question_count"] == 1
+        assert detail["nodes"][0]["subtree_trainable_question_count"] == 1
     finally:
         await engine.dispose()
 
