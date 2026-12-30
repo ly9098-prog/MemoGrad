@@ -26,6 +26,7 @@ class KnowledgeMapSubjectSummary(BaseModel):
     confidence: float = 0.0
     total_knowledge_points: int = 0
     trainable_knowledge_points: int = 0
+    trainable_question_count: int = 0
     observed_knowledge_points: int = 0
     reliable_knowledge_points: int = 0
     weak_knowledge_points: int = 0
@@ -63,6 +64,7 @@ class KnowledgeMapNode(BaseModel):
     descendant_count: int = 0
     ancestor_ids: list[int] = Field(default_factory=list)
     trainable_question_count: int = 0
+    subtree_trainable_question_count: int = 0
     subtree_total_knowledge_points: int = 1
     subtree_trainable_knowledge_points: int = 0
     subtree_observed_knowledge_points: int = 0

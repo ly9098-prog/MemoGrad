@@ -724,6 +724,7 @@ jobs:
             tests/test_services/test_formula_graph_expr_parser_magnitude_guard.py \
             tests/test_deploy_dockerfile_pip_tls.py \
             tests/test_deploy_requirements_lock.py \
+            tests/core/test_database_sqlite_bigint_pk.py \
             tests/core/test_sqlite_lifecycle.py \
             tests/test_features/test_migration_ci_scripts.py \
             tests/test_services/test_safe_httpx_pinned_backend.py \
@@ -1019,12 +1020,14 @@ jobs:
           USER_WEB_BASE_URL=https://ci.example
           ADMIN_WEB_BASE_URL=https://admin.ci.example
           HEALTH_HOST=ci.example
+          PIP_INDEX_URL=https://pypi.org/simple/
           CIEOF
 
       - name: Build app Docker image
-        # A cold production build installs the OCR stack (including the ~195 MB
-        # PaddlePaddle wheel). On GitHub-hosted runners this can legitimately
-        # exceed 35 minutes when the configured package mirror is slow.
+        # GitHub-hosted runners use official PyPI via backend/.env.ci
+        # (PIP_INDEX_URL) because the Aliyun mirror can time out here; the
+        # Dockerfile default remains Aliyun for local builds. Keep a generous
+        # timeout for cold hash-verified installs and base image pulls.
         run: docker compose --progress=plain -f deploy/docker-compose.prod.yml --env-file backend/.env.ci build app
         timeout-minutes: 90
 

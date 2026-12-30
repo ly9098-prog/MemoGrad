@@ -1,7 +1,8 @@
 # 用户 Web 认证入口
 
-> 更新时间：2026-12-29
-> 当前实现（2026-12-29 源码核对）：
+> 更新时间：2026-12-30
+> 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页）：
+> - 2026-12-30 新增用户 Web `/practice/knowledge` 知识点练习页，复用知识地图目录与现有随机练习流程，见 [2026-12-30 知识点练习页](#2026-12-30-知识点练习页practiceknowledge)。
 > - 根路径按请求 `Host` 分流（`admin-frontend/src/app/page.tsx:8-17`）：Admin Host 进入 `/dashboard`，其他 Host 进入 `/welcome`。`/welcome` 为 Three.js + Theatre.js 四幕产品官网，未登录访客仍可通过页面入口进入用户登录/注册流程。
 > - 用户 `/account/login` 当前包含账号密码、邮箱验证码、注册、GitHub，以及由 `/auth/wechat/capabilities` 能力接口条件启用的微信 Web 登录；管理员 `/login` 支持用户名密码、已验证邮箱验证码与 `/forgot-password` 找回密码。
 > - 微信 Web OAuth 与“微信小程序账号关联”是两条独立能力。前者由 `useWechatWebEnabled` 读取服务端能力开关；后者位于 `/account/settings` 的“微信小程序账号”，能力开启时完成滑块验证生成一次性关联码，并在小程序显式确认后统一学习账号（以小程序账号为主合并，解绑不拆分记录），实现见 `admin-frontend/src/components/profile/user-mini-binding.tsx:37-68`。
@@ -102,6 +103,18 @@
 - 个人资料的邮箱入口直接展开绑定/更换表单。表单支持焦点、验证码重发倒计时、目标邮箱提示与就地错误；更换邮箱复用安全验证和现有 change 接口，重发使用上一 challenge 而非已消费的 step-up token，更换后要求重新登录。
 - 未连接微信的用户看到“绑定微信账号 · 敬请期待”静态占位；无微信绑定接口、挑战、二维码或实际账号合并功能。
 - OAuth 参考：[GitHub 官方授权流程](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)。真实 GitHub 授权和收件箱验码尚需真实账号验收；本地验证使用临时数据库与隔离 API fixture。相关后端错误回跳和前端流程已随 `f8d46d9b` 发布生产。
+
+## 2026-12-30 知识点练习页（/practice/knowledge）
+
+- 路由与入口：`admin-frontend/src/app/(admin)/practice/knowledge/page.tsx`，用户端导航项“知识点练习”；管理员会话（`accessMode !== "user"`）显示引导占位，不请求用户知识地图接口。实现集中在 `admin-frontend/src/components/learner/knowledge-practice/` 与 `admin-frontend/src/lib/learner/knowledge-practice.ts`，未新增后端 API、表结构、迁移或运行时依赖。
+- 数据源：`GET /api/v1/knowledge-map/overview`（`scope_ready`、`subjects[].trainable_question_count` 等科目汇总）与 `GET /api/v1/knowledge-map/subjects/{subject_id}`（有序扁平 `nodes`、`subtree_trainable_question_count`、答题统计与 `subtree_coverage_ratio`）。科目直接使用 overview 返回的用户 scope 4 个核心科目，不再与 `/practice/subjects?available_only=true` 取交集；默认选中首个有可练题量的科目，显式 `subject_id` 必须精确匹配，且拒绝与请求科目不一致的详情响应。契约见 [知识地图 API](../backend/api/05-knowledge-import-rag.md)。
+- 页面状态与 URL：`subject_id`、`knowledge_point_id`、`q`、`sort`（`outline` 目录顺序 / `questions` 题量由多到少）、`count`（5/10/20/30/40/50，默认 10）、`available=1`。非法 ID 或不属于当前科目目录的知识点显示明确的恢复入口，不会回退首个科目或把失配知识点扩大为“全部范围”。
+- 目录、搜索与统计：左侧可搜索知识点目录（窄屏收拢），列表支持“只看有题知识点”和排序；搜索与筛选只作用于当前范围子树，不改变范围统计的分母。概览显示“目录关联题量”（节点取 `subtree_trainable_question_count`，整科目取 `trainable_question_count`）、“知识点可靠覆盖”（`subtree_coverage_ratio` / `coverage_ratio`）、答题/答对/答错/近期错题记录（`attempt_count` / `correct_count` / `wrong_count` / `recent_wrong_count`）。题量缺失显示“— / 题量暂不可用”，接口失败或 `scope_ready=false` 显示未就绪/失败态，不把未知填成 0，也不伪造比例。
+- 开始练习：只有选中具体知识点且其目录关联题量 > 0 时才可开始，深链为 `/practice?subject_id=…&mode=random&count=…&knowledge_point_id=…&knowledge_point_name=…&include_descendants=1|0&autostart=1&return_to=<当前知识点页>`；父节点 `include_descendants=1`、叶子节点 `0`，复用现有随机练习流程，提交仍走 `POST /practice/batch-submit`。整科目（“全部知识点”）只展示概览并禁用开始按钮（提示“请选择具体知识点”），避免把只统计考纲关联题量的概览对应到包含未关联考纲题目的普通科目题池。请求参数见 [题库与练习 API](../backend/api/02-questions-practice.md#get-practicequestions)。
+- 交卷后：`practice-workspace.tsx` 在交卷成功后失效当前用户的 knowledge-map 概览与知识点目录缓存，结果页识别知识点练习的 `return_to` 并显示“返回知识点练习”入口。401 沿用现有会话过期处理（跳转 `/account/login?next=…` 且不触发知识点接口）；目录 404 提示目录已变化并可重载；其他失败可重试重载。
+- 文案与范围边界：“目录关联题量”只说明考纲关联的题目数，不代表练习服务实际题池或本次发题数；实际发题以 `GET /practice/questions` 返回为准，多父边场景下练习范围可能大于目录题量（见 [知识图谱兼容基线](../architecture/KNOWLEDGE_GRAPH_COMPATIBILITY.md)）。
+- 验证（2026-12-30）：`admin-frontend/npm run check` 通过（TypeScript、264 个测试文件 2757 项测试、Next 生产构建、ESLint 0 errors / 73 条既有 warnings）；真实浏览器连接隔离 SQLite 真实后端，使用真实学习者会话走通登录、knowledge-map 概览/科目详情、父知识点（`include_descendants=1`）与叶知识点（`include_descendants=0`）随机取题、`batch-submit`、结果页及返回知识点页后的概览重新请求，并验证 401、404、空科目、1440/390px 无横向溢出；浏览器 fixture 覆盖 `scope_ready=false`、503、404、无效范围与 Admin 会话。真实异步投影 worker 更新、PostgreSQL 大数据量与生产部署后验收仍未完成。
+- 提交与发布状态：前端本地提交 `fa60a3b7a`（分支 `ly9098-prog/web-knowledge-practice`），配套后端提交 `50a3b6d80`（分支 `ly9098-prog/nixie`）；推送、合并与生产部署状态以 [DEPLOY_CHANGELOG](../project/DEPLOY_CHANGELOG.md) 为准。
 
 ## 2026-11-27 用户 Web 学习端（/dashboard、/practice、/mistakes）
 

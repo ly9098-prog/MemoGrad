@@ -6,7 +6,10 @@ from app.core.time_utils import serialize_utc_datetime
 from app.models.knowledge_point import KnowledgePoint
 from app.models.syllabus import SyllabusKnowledgePoint
 from app.models.user_knowledge_state import UserKnowledgeState
-from app.services.knowledge_map_summary import _state_status
+from app.services.knowledge_map_summary import (
+    _state_status,
+    _trainable_question_count,
+)
 
 
 def _node_identity(
@@ -64,6 +67,9 @@ def _node_hierarchy(
         "descendant_count": int(meta.get("descendant_count", direct_child_count) or 0),
         "ancestor_ids": list(meta.get("ancestor_ids", [])),
         "trainable_question_count": int(trainable_question_count or 0),
+        "subtree_trainable_question_count": int(
+            meta.get("subtree_trainable_question_count", trainable_question_count) or 0
+        ),
         "subtree_total_knowledge_points": int(
             meta.get("subtree_total_knowledge_points", 1) or 1
         ),
@@ -131,7 +137,7 @@ def _node_payload(
 def _detail_node(
     point: KnowledgePoint,
     states: dict[int, UserKnowledgeState],
-    trainable: dict[int, int],
+    trainable: dict[int, object],
     parent_map: dict[int, int],
     hierarchy_meta: dict[int, dict],
     syllabus_item: SyllabusKnowledgePoint,
@@ -140,7 +146,7 @@ def _detail_node(
     return _node_payload(
         point,
         state=states.get(int(point.id)),
-        trainable_question_count=trainable.get(int(point.id), 0),
+        trainable_question_count=_trainable_question_count(trainable, int(point.id)),
         parent_id=parent_map.get(int(point.id)),
         depth=len(point_meta.get("ancestor_ids", [])),
         child_count=int(point_meta.get("direct_child_count", 0) or 0),

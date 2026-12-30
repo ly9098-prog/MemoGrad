@@ -15,7 +15,7 @@
 - 用户 Web 与 Admin 共用 `admin-frontend/`；生产按域名/服务拆分，但源码同仓。
 - 小程序主包保持登录/首页；学习、考试、知识、公式、番茄钟、导出在分包。
 - 用户 Web 根路径按 Host 分流：Admin Host 进入 `/dashboard`，其他 Host 进入 `/welcome`。`/welcome` 用 Three.js + Theatre.js 呈现四幕产品官网，并提供静态/降级路径与奶蛙互动彩蛋。
-- 用户 Web 提供登录、Dashboard、练习、错题、公式、题库、知识图谱、通知、账号设置；桌面与小程序共用通知数据和已读状态。
+- 用户 Web 提供登录、Dashboard、练习、知识点练习（`/practice/knowledge`）、错题、公式、题库、知识图谱、通知、账号设置；桌面与小程序共用通知数据和已读状态。
 - 最新品牌以 `miniprogram/assets/icons/memograd-mark.svg`、Web 静态品牌资源与 README 预览为准；截图/旧 Logo 只作为日期证据。
 
 ## 关键规则

@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-30 CI docker-build 使用阿里云 pip 镜像 ReadTimeout
+
+- 现象：CI run `52759623348`（dependabot PR #69）的 `docker-build` 在 `Build app Docker image` 以 `ReadTimeoutError` 失败（`https://mirrors.aliyun.com/pypi/simple/` 读取超时，步骤耗时 4062 秒）；run `52759397334` 的同一 70+ 分钟仍未完成，日志显示下载小 wheel 也要数十秒。
+- 根因：`backend/docker/Dockerfile` builder 阶段两处 `pip install` 将 `-i` 硬编码为阿里云镜像，GitHub-hosted runner 访问该镜像慢或超时；CI `docker-build`、Publish 和 Deploy 复用同一后端 Dockerfile 构建路径。
+- 修复：Dockerfile 增加 `PIP_INDEX_URL`（默认仍为 `https://mirrors.aliyun.com/pypi/simple/`）、`PIP_TIMEOUT=120`、`PIP_RETRIES=5` 构建 ARG，`requirements.lock` 与 OCR 安装均使用这些 ARG，保留 `--require-hashes`、依赖版本与 TLS 校验；`deploy/docker-compose.prod.yml` 的 `app`/`scheduler`/`worker` 用 `${PIP_INDEX_URL:-https://mirrors.aliyun.com/pypi/simple/}` 传入；`publish-images.yml` 后端 `build_args` 与 CI `backend/.env.ci` 设置 `PIP_INDEX_URL=https://pypi.org/simple/`。本地默认行为不变。
+- 验证：`backend/tests/test_deploy_dockerfile_pip_tls.py` 与 `test_deploy_requirements_lock.py` 7 项通过；`deploy/k3s/tests` 全量 446 项通过、5 项跳过（严格 schema 未配置 1 项、本机缺 age 4 项）、119 个 subtest 通过，另用 v1.35.0 严格 Kubernetes schema 单独补跑渲染校验 1 项通过；actionlint v1.7.12 按 CI 固定 SHA-256 校验后通过。本机无 Docker，未能执行 `docker compose config` 或真实镜像构建，改由回归测试解析 Compose 与 `.env.ci` 并核对 `${PIP_INDEX_URL:-...}` 默认/覆盖结果；知识库 `build` 与 `check --strict` 通过（非研究断链 0、锚点失配 0，本地证据缺失仅为既有未入库项）。
+
+---
+
 ## 2026-12-29 Deploy 52486148175 候选写作者启动失败（已现场恢复并由 v5.6.3 受控接续收口）
 
 - 现场证据：`actions-52486148175-1/result.json` 为 `failed`，`failed_stage=start-candidate-writers`，`new_writers_started=true`、`recovered=false`；`start-candidate-writers` 耗时 180 秒，`backup-with-writers-stopped` 16 秒已完成。候选 app Pod `0/1`，`require-migrated-data` 曾因缺少 staging `.memograd-migrated` BackOff；补回标记重建后 app 启动，但 `17:59:25 staging.sweep count=1` 再次删除标记，`17:59:27` 起 `/health/ready` 持续 503。

@@ -12,6 +12,50 @@ _GOOD_THRESHOLD = 70.0
 _MASTERED_THRESHOLD = 85.0
 
 
+def _question_id_set(value: object) -> set[int] | frozenset[int] | None:
+    if isinstance(value, (set, frozenset)):
+        return value
+    if isinstance(value, (list, tuple)):
+        return {int(item) for item in value}
+    return None
+
+
+def _trainable_question_count(
+    trainable_questions: dict[int, object],
+    knowledge_point_id: int,
+) -> int:
+    value = trainable_questions.get(int(knowledge_point_id), 0)
+    question_ids = _question_id_set(value)
+    return len(question_ids) if question_ids is not None else int(value or 0)
+
+
+def _trainable_question_total(
+    trainable_questions: dict[int, object],
+    point_ids: list[int] | tuple[int, ...],
+) -> int:
+    question_ids: set[int] = set()
+    fallback_total = 0
+    for point_id in point_ids:
+        value = trainable_questions.get(int(point_id), 0)
+        value_ids = _question_id_set(value)
+        if value_ids is not None:
+            question_ids.update(value_ids)
+        else:
+            fallback_total += int(value or 0)
+    return len(question_ids) + fallback_total
+
+
+def _trainable_knowledge_point_count(
+    trainable_questions: dict[int, object],
+    point_ids: list[int],
+) -> int:
+    return sum(
+        1
+        for point_id in point_ids
+        if _trainable_question_count(trainable_questions, point_id) > 0
+    )
+
+
 def _state_status(*, attempts: int, mastery: float | None, confidence: float) -> str:
     if attempts <= 0:
         return "no_data"
@@ -64,28 +108,46 @@ def _subject_mastery(
 
 def _subject_observations(
     point_ids: list[int], states: dict[int, UserKnowledgeState]
-) -> tuple[list[UserKnowledgeState], list[UserKnowledgeState]]:
-    subject_states = [states[kp_id] for kp_id in point_ids if kp_id in states]
-    observed = [state for state in subject_states if int(state.attempt_count or 0) > 0]
-    reliable = [
-        state
-        for state in observed
-        if float(state.confidence or 0.0) >= _MIN_RELIABLE_CONFIDENCE
+) -> tuple[list[UserKnowledgeState], list[UserKnowledgeState], list[int]]:
+    observed_ids = [
+        kp_id
+        for kp_id in point_ids
+        if kp_id in states and int(states[kp_id].attempt_count or 0) > 0
     ]
-    return observed, reliable
+    reliable_ids = [
+        kp_id
+        for kp_id in observed_ids
+        if float(states[kp_id].confidence or 0.0) >= _MIN_RELIABLE_CONFIDENCE
+    ]
+    return (
+        [states[kp_id] for kp_id in observed_ids],
+        [states[kp_id] for kp_id in reliable_ids],
+        reliable_ids,
+    )
+
+
+def _subject_coverage(
+    trainable_questions: dict[int, object],
+    reliable_ids: list[int],
+    trainable_count: int,
+) -> float:
+    if trainable_count <= 0:
+        return 0.0
+    reliable_trainable = _trainable_knowledge_point_count(
+        trainable_questions, reliable_ids
+    )
+    return reliable_trainable / trainable_count
 
 
 def _build_subject_summary(
     subject: Subject,
     points: list[KnowledgePoint],
     states: dict[int, UserKnowledgeState],
-    trainable_counts: dict[int, int],
+    trainable_questions: dict[int, object],
 ) -> dict:
     point_ids = [int(point.id) for point in points]
-    observed, reliable = _subject_observations(point_ids, states)
-    trainable_count = sum(
-        1 for kp_id in point_ids if trainable_counts.get(kp_id, 0) > 0
-    )
+    observed, reliable, reliable_ids = _subject_observations(point_ids, states)
+    trainable_count = _trainable_knowledge_point_count(trainable_questions, point_ids)
     required_reliable = min(3, trainable_count) if trainable_count > 0 else 0
 
     attempt_count = sum(int(state.attempt_count or 0) for state in observed)
@@ -102,7 +164,9 @@ def _build_subject_summary(
     )
 
     total_points = len(points)
-    coverage_ratio = len(reliable) / trainable_count if trainable_count > 0 else 0.0
+    coverage_ratio = _subject_coverage(
+        trainable_questions, reliable_ids, trainable_count
+    )
     return {
         "subject_id": int(subject.id),
         "subject_code": str(subject.code),
@@ -112,6 +176,9 @@ def _build_subject_summary(
         "confidence": round(confidence, 3),
         "total_knowledge_points": total_points,
         "trainable_knowledge_points": trainable_count,
+        "trainable_question_count": _trainable_question_total(
+            trainable_questions, point_ids
+        ),
         "observed_knowledge_points": len(observed),
         "reliable_knowledge_points": len(reliable),
         "weak_knowledge_points": weak_count,

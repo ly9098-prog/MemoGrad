@@ -4,6 +4,12 @@
 
 ---
 
+## 2026-12-30：Web 按知识点练习页与知识地图可练题量（本地提交）
+
+- **前端（`fa60a3b7a`，分支 `ly9098-prog/web-knowledge-practice`）**：新增用户 Web `/practice/knowledge` 知识点练习页，读取 `knowledge-map/overview` 与 `subjects/{subject_id}` 展示知识点目录、去重可练题量与答题统计，按 `knowledge_point_id` + `include_descendants` 发起随机练习；交卷后失效知识地图缓存并返回该页。非法深链、`scope_ready=false`、404/503 与 Admin 会话有独立状态，不把未知题量显示为 0；整科目入口只展示概览并禁用开始，避免与普通科目题池口径混淆。详见 [USER_WEB_AUTH](../frontend/USER_WEB_AUTH.md#2026-12-30-知识点练习页practiceknowledge)。
+- **后端（`50a3b6d80`，分支 `ly9098-prog/nixie`）**：`GET /api/v1/knowledge-map/overview` 的科目汇总新增 `trainable_question_count`，`GET /api/v1/knowledge-map/subjects/{subject_id}` 节点新增 `subtree_trainable_question_count`（活跃考纲、按题去重）；修复停用知识点仍出现在地图、`coverage_ratio` 可能超过 1 的问题；未登录鉴权断言统一为 401 + `WWW-Authenticate`；`/practice/questions` 的 `knowledge_point_id`/`include_descendants` 沿用既有契约并补全文档。修复本地 SQLite 历史 `task_outbox` BIGINT 主键导致 `batch-submit` 500 的启动重建问题，并加入回归与 Deploy 固定清单。无数据库迁移。
+- **验证与边界**：后端聚焦与消费者回归 320 项、小程序消费者 44 项、前端只读定向 36 项通过；前端 `npm run check` 通过（TypeScript、264 个测试文件 2757 项测试、Next 构建、ESLint 0 errors / 73 条既有 warnings）；隔离 SQLite 真实后端与真实浏览器完成登录、父/叶知识点取题、`batch-submit`、结果页及返回刷新 E2E，并验证 401/404 与 1440/390px 布局。真实异步投影 worker 更新、PostgreSQL 大数据量、生产发布与小程序真机验收未完成；目录题量与练习实际题池的已知差异见 [知识图谱兼容基线](../architecture/KNOWLEDGE_GRAPH_COMPATIBILITY.md)。
+
 ## 2026-12-29：健康检查与角色健康协议 1（`a064a942c`，已随 v5.6.3 部署）
 
 - **源码提交与发布**：`a064a942c` 已推送至 `origin/main`；相关实现已随 `v5.6.3`（`cce2f3863`，Deploy `52506927563`）部署，服务器 `release.py` 已包含角色健康协议 1 预检并经该次发布验证。

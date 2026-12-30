@@ -6,8 +6,8 @@
 
 | 用例 | 注册入口和实现 | 当前消费者 | 兼容边界 |
 | --- | --- | --- | --- |
-| 知识地图总览 | `GET /api/v1/knowledge-map/overview` → `knowledge_map_service.get_overview` | 小程序知识地图 | 只接受活跃 `exam408` 根和四个活跃 canonical 核心科目；无有效范围或活跃考纲时 `scope_ready=false` 且返回空 subjects，不做名称/别名降级。 |
-| 科目知识地图 | `GET /api/v1/knowledge-map/subjects/{subject_id}` → `get_subject_map` | 小程序科目地图 | 仅核心科目；父边只选最高优先级 source 且拒绝环；树行排序以考纲快照 `sort_order/name_snapshot` 为准，失败时保持确定性 ID 排序。 |
+| 知识地图总览 | `GET /api/v1/knowledge-map/overview` → `knowledge_map_service.get_overview` | 小程序知识地图、Web 按知识点刷题目录 | 只接受活跃 `exam408` 根和四个活跃 canonical 核心科目；无有效范围或活跃考纲时 `scope_ready=false` 且返回空 subjects，不做名称/别名降级；科目汇总提供去重可练题总量 `trainable_question_count`。 |
+| 科目知识地图 | `GET /api/v1/knowledge-map/subjects/{subject_id}` → `get_subject_map` | 小程序科目地图、Web 按知识点刷题目录 | 仅核心科目；父边只选最高优先级 source 且拒绝环；树行排序以考纲快照 `sort_order/name_snapshot` 为准，失败时保持确定性 ID 排序；节点提供直接 `trainable_question_count` 与活跃考纲后代去重后的 `subtree_trainable_question_count`。 |
 | 知识点详情 | `GET /api/v1/knowledge-map/points/{id}` → `get_point_detail` | 小程序知识点详情/练习入口 | 知识点必须属于活跃考纲成员；最近答题走 `QuestionVersionKnowledgePoint` 不可变版本映射；练习路由参数对父节点开启 descendants、叶子节点按可练题数封顶。 |
 | 知识点掌握状态 | `GET /api/v1/knowledge/states`、`/weak-points` → `mastery_service` | 小程序掌握度/推荐入口 | 状态只来自 `UserKnowledgeState`；可靠度阈值 0.30、weak/developing/good/mastered 阈值不变。 |
 | 自适应概览/难题/路径 | `GET /api/v1/adaptive-learning/*` → `adaptive_learning_service` | 学习报告/推荐诊断 | 概览从 profile、knowledge adaptive、difficulty state 聚合；路径阻塞只统计一跳、置信度达标的薄弱前置。 |
@@ -18,7 +18,10 @@
 
 - 知识地图是只读投影，不生成第二套掌握度；科目和节点汇总均复用 canonical `UserKnowledgeState`。
 - 可练题统计必须同时满足：活跃 canonical 知识点、题目/当前版本活跃、版本类型可答、版本科目与题目一致、审核通过。仅 `QuestionKnowledgePoint` 命中不等于可练。
+- 知识地图只统计活跃考纲内的活跃知识点及其活跃父子边；`trainable_question_count` 用于直接关联当前节点的去重题量，`subtree_trainable_question_count` 对当前节点及展示树全部后代节点关联的 `Question.id` 取并集，不能由前端逐节点相加代替。展示树按来源优先级选取单父节点且拒绝环，叶子节点的子树题量必须与直接题量一致。
+- 可练题量过滤始终包含 `KnowledgePoint.is_active`、题目审核状态、当前不可变版本及同科目约束；不在活跃考纲的知识点不会进入科目总量或子树题量。子树掌握度加权仍使用各直属节点的 `trainable_question_count`，不改变既有公式。
 - 科目汇总是“可靠状态”的置信度加权：`required_reliable=min(3, trainable_count)`。一个高置信薄弱节点足以把科目状态判为 weak；观测不足仍保持 insufficient，不能用单点观测放大为科目结论。
+- 科目 `coverage_ratio` 的分子仅为当前有可练题的可靠观测知识点；历史可靠状态但当前无可练题的知识点仍保留观测/可靠数量与掌握度语义，不扩张覆盖率分子。`scope_ready=true` 表示 canonical 四科与活跃考纲存在，允许空成员和零题量。
 - 父边构造按 source 优先级去重并做 cycle 检测；边列表不做跨科目补全。详情中的 prerequisite/next/related 只展示同一活跃考纲成员，并按 confidence、weight、ID 排序后截断。
 - 自适应图上下文是有界 BFS：按 `(node, origin)` 去重，深度/节点数受配置约束；硬阻塞只来自直接、置信度达标的薄弱前置，未知前置只作为软诊断候选。
 - 自适应三类状态首次创建统一 savepoint claim + 唯一冲突重载 winner；非唯一数据库错误继续抛出。批量知识点输入先去重，避免同事务重复更新。
@@ -37,6 +40,7 @@
 - Admin 知识图谱浏览器的边编辑、force rebuild 和错误提示未做真实浏览器验证。
 - 推荐实验/策略管理、指标与质量报告已在 `LEARNING_DECISION_COMPATIBILITY.md` 单独登记，本文件不重复声明其完成。
 - 真实微信知识地图页面渲染、真机弱网刷新和外部 OCR/AI 产生的知识点数据质量仍待环境可用后验收。
+- 2026-12-30 跨端范围核查：知识地图按单父展示树统计，现有 `resolve_practice_knowledge_scope(include_descendants=True)` 遍历全部活跃父边；图中存在多父边或被展示树拒绝的环时，练习范围可大于目录题量。Web 整科目入口不传 `knowledge_point_id`，会启动普通科目题池，可能包含未关联活跃考纲的题目；该题池也可大于地图的 `trainable_question_count`。两项需由消费者/练习域统一范围契约，本次保留既有练习行为并记录差异，未宣称跨端范围验收完成。
 
 ## 5. 知识地图投影拆分（2026-10-29）
 
@@ -67,6 +71,14 @@
 2026-10-31 已修复 MP-19：`loadDetail` 在发起时记录请求的知识点 id，`await` 之后若页面已卸载或 `knowledgePointId` 已变（关系切换已发布），丢弃成功结果和失败分支，不再改写详情或错误态。普通加载、后台刷新、强刷和失败四种时序各有契约用例，另有卸载后的成功/失败不发布、当前 id 仍正常应用与失败提示；原“旧响应覆盖详情”的刻画用例已替换，另固定切换失败后旧 id 加载仍应用、切换期间 retry 的 loading 最终清除。`openRelation` 的 `_switchToken` 逻辑不变。仍以刻画页面端口为证据，没有真实微信交互、弱网或渲染验证，归 ENV。
 
 当前全量固定静态 CI、源码哈希、一次独立审查与提交状态统一见 [本轮结果清单](refactor-results/miniprogram-knowledge-map-retention-2026-10-30.json)。真实微信交互/渲染/弱网、PostgreSQL 查询、跨端状态与生产验收仍在最终环境阶段；生产验收最后，生产操作不由本轮自动授权。
+
+## 8. 2026-12-30 知识地图可练题量增量
+
+- 本次为 Web 按知识点刷题目录提供只读投影：`GET /api/v1/knowledge-map/overview` 的 `subjects[]` 新增 `trainable_question_count`，`GET /api/v1/knowledge-map/subjects/{subject_id}` 的 `nodes[]` 新增 `subtree_trainable_question_count`。
+- 题量来源仍为 canonical `questions`、`question_knowledge_points`、`knowledge_points`、当前 `question_versions`、`syllabus_knowledge_points` 与活跃父边；不引入 `/practice/knowledge-states`、`/study-report` 或旧 `tags` 树口径。
+- 科目总量对活跃考纲全部可练知识点关联的 `Question.id` 去重；子树总量对“当前节点 + 活跃考纲内全部后代节点”的 `Question.id` 去重。查询先按活跃考纲成员 ID 过滤，再应用既有的活跃知识点、审核通过、可答题型、当前版本同科目约束。
+- 保留既有节点顺序、`knowledge_point_id`、`parent_id`、`depth`、`ancestor_ids`、掌握状态、答题/正确统计和子树知识点统计字段；详细响应新增只赋值默认值，不改变旧客户端字段语义。
+- 无活跃考纲仍 fail-closed 返回 `scope_ready=false` 与空科目，非核心/停用科目保持 404；仅普通学习者登录态可读，不涉及新增权限或数据库迁移。新增已有消费者/服务兼容回归见 `tests/test_services/test_knowledge_map_compatibility.py`、`test_knowledge_map_projections.py`、`test_api/test_knowledge_map_consumer_contracts.py` 与 `tests/architecture/test_knowledge_map_boundaries.py`。
 
 ---
 

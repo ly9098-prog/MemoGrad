@@ -171,10 +171,16 @@ async def _repair_sqlite_admin_bigint_pk(conn):
             return
 
         from app.models.admin import AuditLog, QuestionVersion
+        from app.models.task_outbox import TaskOutbox
 
         model_tables = {
             "audit_logs": AuditLog.__table__,
             "question_versions": QuestionVersion.__table__,
+            # v15 created this SQLite primary key as BIGINT. SQLite only
+            # auto-generates row ids for an INTEGER PRIMARY KEY, so rebuild
+            # the table through the model's SQLite INTEGER variant before any
+            # local request can enqueue a transactional outbox record.
+            "task_outbox": TaskOutbox.__table__,
         }
         inspector = inspect(sync_conn)
         existing_tables = set(inspector.get_table_names())

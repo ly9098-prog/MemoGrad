@@ -4,6 +4,111 @@
 
 ## 知识点
 
+### 学生端 408 知识地图（canonical）
+
+以下接口面向已登录普通学习者，不提供 Admin 写权限，也不使用旧 `tags` 树。鉴权沿用学习者用户 JWT：缺少 Bearer 凭证、无效或过期 Token 返回 401，非法路径 ID 返回 422；非核心/停用科目、停用或不在活跃考纲的知识点返回 404。响应中的个人状态与答题统计均按当前用户 `users.id` 隔离；`attempt_count`、`correct_count`、`wrong_count` 是按知识点累计的作答观测次数，同题重复作答或跨知识点可能重复，不是去重题量；另提供 `accuracy`（0–1 比例）、`recent_wrong_count` 和 `last_practiced_at`。知识点可练题量只统计活跃考纲内、活跃知识点、活跃且审核通过的同科目可作答题目的当前不可变版本。
+
+#### GET `/knowledge-map/overview`
+
+返回 408 四个核心科目的知识地图汇总。无有效 408 范围或活跃考纲时返回 `scope_ready=false` 与空 `subjects`，不回退旧目录或按名称推断。`scope_ready` 只表示 canonical 科目与活跃考纲就绪，不保证考纲成员或可练题非空；已就绪的空考纲仍返回四科零计数。
+
+顶层响应字段为 `scope`、`syllabus_version`、`scope_ready`、`subjects`；接口不分页。
+
+`subjects[]` 字段：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| subject_id / subject_code / subject_name | int / string / string | 核心科目身份 |
+| status | string | `no_data / insufficient / weak / developing / good / mastered` |
+| mastery_score / confidence | float? / float | 可靠知识点聚合的掌握分与置信度 |
+| total_knowledge_points | int | 活跃考纲内知识点总数 |
+| trainable_knowledge_points | int | 至少有一道可练题的知识点数 |
+| trainable_question_count | int | **新增**：活跃考纲内按题目去重后的可练题总数，不是知识点数量 |
+| observed_knowledge_points / reliable_knowledge_points | int | 有答题记录的 / 达到置信度门槛的知识点数 |
+| weak_knowledge_points | int | 可靠薄弱知识点数 |
+| attempt_count / correct_count | int | 已答 / 答对观测次数；科目汇总不返回 `wrong_count` |
+| accuracy | float? | 正确率，0–1 比例 |
+| coverage_ratio | float | 可练知识点中达到可靠观测门槛的比例，0–1；历史可靠状态对应的知识点当前无可练题时，不计入覆盖率分子 |
+
+```json
+{
+  "scope": "exam408",
+  "syllabus_version": {
+    "id": 1,
+    "code": "408-2026",
+    "name": "2026 计算机考研 408",
+    "effective_year": 2026
+  },
+  "scope_ready": true,
+  "subjects": [
+    {
+      "subject_id": 10,
+      "subject_code": "data_structure",
+      "subject_name": "数据结构",
+      "status": "developing",
+      "mastery_score": 62.5,
+      "confidence": 0.72,
+      "total_knowledge_points": 120,
+      "trainable_knowledge_points": 110,
+      "trainable_question_count": 420,
+      "observed_knowledge_points": 35,
+      "reliable_knowledge_points": 28,
+      "weak_knowledge_points": 4,
+      "attempt_count": 180,
+      "correct_count": 122,
+      "accuracy": 0.6778,
+      "coverage_ratio": 0.2545
+    }
+  ]
+}
+```
+
+#### GET `/knowledge-map/subjects/{subject_id}`
+
+返回单个 408 核心科目的有序扁平知识点节点，前端按 `parent_id`、`depth`、`ancestor_ids` 还原目录。响应顶层包含 `scope`、`syllabus_version`、`subject`、`root_count`、`max_depth`、`parented_knowledge_points`、`parent_coverage_ratio` 与 `nodes`；其中 `subject` 复用科目汇总模型，因此也包含 `trainable_question_count`。仅接受活跃 `exam408` 根下的四个核心科目；科目不存在、停用、不在当前产品范围或缺少活跃考纲时返回 404；范围已就绪但本科目无活跃知识点时返回 200、空 `nodes` 与零计数。接口不提供目录分页。
+
+每个 `nodes[]` 保留现有节点身份、父子层级、个人状态与子树统计字段；新增 `subtree_trainable_question_count`：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| knowledge_point_id / name / aliases / description / difficulty_level | mixed | 节点身份与展示信息 |
+| parent_id / depth / child_count / direct_child_count / has_children / is_leaf / descendant_count / ancestor_ids | mixed | 有序扁平节点对应的层级关系 |
+| trainable_question_count | int | 仅直接关联当前节点的去重可练题量 |
+| subtree_trainable_question_count | int | **新增**：当前节点及展示树后代节点关联题目按 `question_id` 去重后的总数；展示树仅纳入活跃考纲内的活跃知识点与活跃父子边，并按来源优先级选取单父节点且拒绝环；叶子节点与直接题量一致 |
+| subtree_total_knowledge_points / subtree_trainable_knowledge_points | int | 子树知识点数 / 其中有可练题的知识点数 |
+| subtree_observed_knowledge_points / subtree_reliable_knowledge_points / subtree_weak_knowledge_points | int | 子树观测与可靠性统计；都是知识点数，不是题数 |
+| subtree_status / subtree_mastery_score / subtree_confidence / subtree_coverage_ratio | mixed | 子树掌握状态与覆盖率 |
+| status / mastery_score / confidence | mixed | 当前节点个人掌握状态；无数据或证据不足时 `mastery_score` 可为 `null` |
+| attempt_count / correct_count / wrong_count / accuracy / recent_wrong_count / last_practiced_at | mixed | 已答、答对、答错、正确率（0–1）及最近练习信息 |
+
+```json
+{
+  "knowledge_point_id": 1,
+  "name": "线性表",
+  "parent_id": null,
+  "depth": 0,
+  "direct_child_count": 1,
+  "descendant_count": 1,
+  "ancestor_ids": [],
+  "trainable_question_count": 0,
+  "subtree_trainable_question_count": 1,
+  "subtree_trainable_knowledge_points": 1,
+  "subtree_status": "no_data",
+  "status": "no_data",
+  "mastery_score": null,
+  "confidence": 0.0,
+  "attempt_count": 0,
+  "correct_count": 0,
+  "wrong_count": 0,
+  "accuracy": null,
+  "recent_wrong_count": 0
+}
+```
+
+#### GET `/knowledge-map/points/{knowledge_point_id}`
+
+返回当前活跃考纲知识点的详情、层级引用、关系、最近答题与 `practice_route_params`。知识点不在活跃考纲或不属于 408 范围时返回 404。该接口的既有响应契约保持不变。
+
 ### GET `/knowledge-points`
 
 知识点列表（按科目分组）。

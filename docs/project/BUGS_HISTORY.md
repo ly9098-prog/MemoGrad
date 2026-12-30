@@ -2,14 +2,45 @@
 
 > 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和运行时证据为准。
 
-## 2026-12-30 · 学习者知识图谱误用用户 API 前缀导致 subjects 404（本地修复，未提交/部署）
+## 2026-12-30 · 学习者知识图谱误用用户 API 前缀导致 subjects 404（已修复并合并 main，未部署）
 
 - 现象与证据：用户报告生产 `GET https://xzshub.top/api/v1/knowledge/subjects` 返回 HTTP 404（`request_id=req_7d3ef640af05462e90b1e04f`，`trace_id=tr_d750d9d3090d4e8f84aa6321`）。源码核对确认，`backend/app/core/admin_read_access.py` 与 `deploy/nginx/nginx.conf.template` 仅允许普通用户通过 `GET /api/admin/v1/knowledge/subjects` 和 `GET /api/admin/v1/knowledge/graph` 只读访问，后端不存在 `/api/v1/knowledge/subjects` 路由。
 - 根因：`e2a7a571f` 为知识图谱新增 `apiScope` 时，`KnowledgeGraphPage` 按 `isLearner` 传入 `scope: "user"`。共享 API client 的 `getBaseUrl("user")` 指向 `/api/v1`，学习者因此请求不存在的 `/api/v1/knowledge/subjects` 与 `/api/v1/knowledge/graph`，与 nginx、后端的 Admin 路径共享白名单契约冲突。
-- 修复：移除 `KnowledgeGraphPage` 对学习者传入的 `apiScope: "user"`，并让 `KnowledgeGraphWorkspace` 固定使用 `admin` 业务 URL 前缀；管理员和学习者均请求 `/api/admin/v1/knowledge/subjects` 与 `/api/admin/v1/knowledge/graph`。学习者继续携带用户 token、`readOnly=true`，401 刷新仍按当前会话身份走 `/api/v1/auth/web/refresh`，不升级 Admin JWT、不放宽 nginx/后端白名单、不新增公开知识图谱路由；保留原查询缓存 key 结构与 scope 隔离、交互及后端安全投影。定向检索确认 `coverage` 等相关页面没有同类 `apiScope: "user"` 误用。
+- 修复：移除 `KnowledgeGraphPage` 对学习者传入的 `apiScope: "user"`，并让 `KnowledgeGraphWorkspace` 固定使用 `admin` 业务 URL 前缀；管理员和学习者均请求 `/api/admin/v1/knowledge/subjects` 与 `/api/admin/v1/knowledge/graph`。学习者继续携带用户 token、`readOnly=true`，401 刷新仍按当前会话身份走 `/api/v1/auth/web/refresh`，不升级 Admin JWT、不放宽 nginx/后端白名单、不新增公开知识图谱路由；保留原查询缓存 key 形状、占位数据 scope 校验、交互及后端安全投影。定向检索确认 `coverage` 等相关页面没有同类 `apiScope: "user"` 误用。
 - 契约测试：更新 `admin-frontend/src/app/(admin)/knowledge-graph/page.test.ts` 与 `admin-frontend/src/app/(admin)/syllabus/governance-page-contracts.test.ts`，覆盖学习者与管理员均以 `scope: "admin"` 请求 `/knowledge/subjects` 和 `/knowledge/graph`，并保留学习者的 `readOnly` 状态。
-- 验证：管理端 `npm run check` 通过，包括 TypeScript、Lint（0 errors，73 条既有 warnings）、全量 262 个测试文件共 2,746 项 Vitest 及生产构建（49/49 静态页）；后端 `APP_ENV=test python3 -m pytest tests/test_api/test_admin_read_access.py tests/test_deploy_nginx_forwarded_for.py tests/test_deploy_auth_domains.py -q` 为 26 项通过。后端共享只读校验与响应投影实现未改。
-- 未验证：未访问生产、未执行真实用户/管理员登录或浏览器网络验收；本次为本地修复，未提交、推送或部署。
+- 验证：合并 `origin/main@010068aa5` 后，管理端 `npm run check` 通过，包括 TypeScript、Lint（0 errors，73 条既有 warnings）、全量 264 个测试文件共 2,759 项 Vitest 及生产构建（50/50 静态页）；后端 `APP_ENV=test python3 -m pytest tests/test_api/test_admin_read_access.py tests/test_deploy_nginx_forwarded_for.py tests/test_deploy_auth_domains.py -q` 为 26 项通过；`python3 scripts/docs/kb.py build`、`check --strict` 与 `git diff --check` 通过。代码审查确认会话切换会清空查询缓存，`scope: "admin"` 仍按当前用户身份刷新 token；后端共享只读校验与响应投影实现未改。
+- 未验证：未访问生产、未执行真实用户/管理员登录或浏览器网络验收；本次修复尚未部署。
+
+## 2026-12-30 · dashboard-panels 测试 helper 的 CodeQL 不完整清洗告警（本地修复并验证，未推送/部署）
+
+- **根因**：GitHub Code Scanning 在 `main@752f7bc918ad22b4e47cbddd2c042f50d6e6c5c4` 的 #99/#100 告警指向 `admin-frontend/src/components/learner/dashboard/dashboard-panels.test.ts` 的 `visibleText()`；该 helper 用全局正则连续清洗 `<template>`、`<style>` 与 HTML 标签，命中 `js/incomplete-multi-character-sanitization`。helper 仅用于测试文本提取，不参与生产渲染。
+- **修复**：参照 `a4b032686` 的 `stripHtmlTags`，改用 `indexOf` 循环确定性移除闭合 template/style 块和 HTML 标签，并覆盖未闭合边界；继续解码 `&amp;`、合并空白并 trim。仅新增最小边界用例，不引入依赖，不改生产代码、既有断言或断言语义。
+- **验证**：`npx vitest run src/components/learner/dashboard/dashboard-panels.test.ts` 通过（1 文件/3 项）；`npm run check` 通过（TypeScript、ESLint 0 errors/73 项既有 warnings、264 个测试文件/2758 项测试、Next 生产构建）；`git diff --check`、知识库 `build` 与 `check --strict` 通过。改动仅在本地分支提交，未推送、合并或部署，远端 CodeQL #99/#100 待推送后复扫确认。
+
+## 2026-12-30 · 知识点练习科目筛选、深链范围与目录缓存（本地修复并验证，未推送/部署）
+
+- **现象与根因**：知识点练习页曾把 `knowledge-map/overview` 科目与 `/practice/subjects?available_only=true` 取交集，导致真实后端返回的 4 个 core 科目被收窄，零题科目被隐藏。知识点练习深链中的科目或知识点 ID 不存在时，页面还可能先回退首个科目或将失配知识点解释为“全部范围”，让用户进入比链接意图更宽的题目范围。`scope_ready=false` 时禁用的 TanStack Query 仍处于 pending，页面会一直显示加载；交卷后知识点目录统计缓存也未失效，返回页可能继续显示旧数据。
+- **处理**：科目选择直接使用用户 scope 的 `overview.subjects`，并保留全部 4 科；默认优先第一个有可练题量的科目，显式 `subject_id` 必须精确匹配。对深链 ID 做正整数校验，知识点必须属于当前科目目录，否则显示明确恢复入口并阻止练习；仅在目录请求实际加载时显示加载态，并拒绝科目详情响应与请求科目不一致。交卷后失效当前用户的知识图谱概览和目录缓存，结果页识别知识点练习返回路径。统计标签改为可靠覆盖与范围知识点，避免把覆盖率说成掌握率或把全部知识点称为均可练习。
+- **接口与文案边界**：只显示后端过滤后的活跃目录；详情 404 提示目录变化并可重载。目录关联题量只用于描述考纲关联，不承诺是练习服务精确题池或本次发题数量。整科目入口保留概览统计但禁用开始按钮，要求选择具体知识点后才发送 `knowledge_point_id`，避免把只统计考纲题量的概览数字对应到更宽的普通科目题池。用户端 API 仍经 `learnerGet` 固定 `/api/v1` user scope；401 依赖现有会话过期处理。
+- **验证**：`admin-frontend/npm run check` 通过：TypeScript、全量 ESLint（0 errors、73 warnings）、264 个 Vitest 文件／2757 项测试、Next 生产构建。真实浏览器联调使用隔离本地后端与真实学习者会话，确认真实登录、`overview.scope_ready=true`、4 个科目展示、空科目状态、父知识点 线性表（`knowledge_point_id=1&include_descendants=1`）与叶知识点 单链表（`knowledge_point_id=2&include_descendants=0`）发题参数、真实 `batch-submit` 200 与结果页、确认返回 `/practice/knowledge?subject_id=5&knowledge_point_id=1` 后概览重新请求，以及 1440／390px 无横向溢出。真实匿名访问与过期会话 401 均重定向到 `/account/login?next=%2Fpractice%2Fknowledge` 且未触发知识地图请求；无效科目真实 404 展示“指定科目不可用”且无练习链接。浏览器 fixture 与单测同时覆盖 `scope_ready=false`、目录临时 404、503、Admin 不触发用户知识图谱 API 等稳定真实数据不可构造的分支；`scope_ready=false` 与临时目录失效在本轮真实后端中无法复现。
+- **边界**：只更新 Admin 用户端与本历史记录；不修改后端，不推送或部署。
+
+## 2026-12-30 · 知识地图增量审查：停用节点、覆盖率口径与鉴权断言（本地修复，未提交/部署）
+
+- 触发与根因：新增科目/子树去重题量后，独立审查复现活跃考纲成员中的已停用知识点仍出现在地图并可读取详情；`active_memberships` 返回考纲快照成员，三个知识点加载器此前未再筛 `KnowledgePoint.is_active`。科目 `coverage_ratio` 的分子使用全部历史可靠知识点，分母仅为当前可练知识点，最小用例返回 2.0/3.0。新增未登录测试把旧 FastAPI 的 403 当作当前契约，现行 HTTPBearer 实际返回 401。
+- 处理：在 overview/subject/detail 的知识点读取处过滤停用节点；覆盖率分子仅统计当前可练且可靠的知识点，保留观测数、可靠数、掌握度公式与状态阈值；修正鉴权断言并校验 `WWW-Authenticate: Bearer`，同步 API 文档。已知题目 ID 集合直接复用，不在每次取直接题量时重复复制整集合；生产只读 SQL 数量与既有编排不变。
+- 回归：先复现停用根/叶与覆盖率分子问题的 4 项失败，再验证修复；补空考纲 scope_ready、非活跃父边、当前版本/审核/同科目/可答类型守卫、只读查询数量与跨用户隔离。知识地图 focused 70 项、直接消费者后端 250 项、小程序地图/练习入口 44 项通过；前端消费工作树只读运行 3 个定向 Vitest 文件共 36 项通过。未修改前端文件。
+- 工具与依赖：使用独立临时依赖覆盖目录核对锁定的 FastAPI 0.165.0、Starlette 1.10.0、Pydantic 2.14.1、pydantic-core 2.50.1、pydantic-settings 2.16.3 和 SQLAlchemy 2.0.30；全应用 Ruff、改动 Python 严格 Ruff/format、compileall、现有 300/50 架构门禁与 diff 空白检查通过。Alembic 唯一 head 为 `v38_notification_channels`，无模型或迁移改动。
+- 范围差异：多父边时地图按单父展示树取后代，而练习按全部活跃父边闭包取后代，合成数据可复现目录题量 1、练习范围题量 2；Web 整科目入口未传知识点限制，也可在地图题量 1 时使用包含未关联考纲题目的 2 题科目池。保留既有练习行为，差异与待统一契约见 [知识图谱兼容基线](../architecture/KNOWLEDGE_GRAPH_COMPATIBILITY.md)。
+- 验收边界：SQLite 查询计划使用题目覆盖范围、题目版本主键及题目知识点复合索引；这不替代 PostgreSQL 大题库内存/耗时测量、浏览器真实登录与刷题验收、微信模拟器或真机验收。本轮未提交、推送、发布或部署。
+
+## 2026-12-30 · SQLite 联调 batch-submit 的 task_outbox 主键无法自增（本地修复，未提交/部署）
+
+- 触发与根因：在真实本地 API 联调中，登录、知识地图和题目下发均成功，但第一次 POST /api/v1/practice/batch-submit 在写入 answer-projection outbox 时返回 500，数据库报 NOT NULL constraint failed: task_outbox.id。历史 v15_task_outbox 迁移在 SQLite 中创建了 BIGINT 主键；SQLite 只有列类型名精确为 INTEGER 的 PRIMARY KEY 才会隐式分配 rowid，已有开发启动修复只覆盖 audit_logs 与 question_versions，没有覆盖 task_outbox。
+- 处理：将 TaskOutbox.__table__ 纳入既有开发环境 SQLite 主键修复清单，让启动时按 ORM 的 SQLite Integer variant 重建旧表并保留数据；PostgreSQL 路径、迁移文件和生产配置不变。新增 backend/tests/core/test_database_sqlite_bigint_pk.py，先创建带历史行的 BIGINT outbox 表，再验证修复后的列类型和 ORM 自动分配下一个 ID。
+- 外部核对：SQLAlchemy SQLite 官方文档说明只有精确的 INTEGER PRIMARY KEY 启用隐式自增，BigInteger 需要通过 with_variant(Integer, "sqlite") 或等价方式渲染；见 [SQLite Auto Incrementing Behavior](https://docs.sqlalchemy.org/en/20/dialects/sqlite.html#sqlite-auto-incrementing-behavior)。
+- 回归与联调：空 SQLite 临时库从 Alembic 唯一 head v38_notification_channels 完整升级，种入活跃 exam408-2026-baseline、四科目、父/叶知识点、绑定题目和可登录学习者；修复后的锁定依赖临时覆盖环境（FastAPI 0.165.0 等）下真实 HTTP 登录、鉴权、overview、subject、父/叶 include_descendants 矩阵和 batch-submit 均通过，提交返回 1 题正确并落库 practice session/record/outbox。聚焦后端套件 47 项通过，compileall、严格 Ruff 和差异空白检查通过。
+- 验收边界：仅使用 /tmp/nixie-knowledge-e2e-20261230b.db 隔离数据库，未触碰生产、共享开发库或用户数据；当前仅启动 web API，没有 worker/scheduler，因此 answer-projection outbox 保持 pending。浏览器端联调、投影处理和真实发布仍待单独验收，本轮未提交、推送、部署。
 
 ## 2026-12-30 · 阅读模式已确认尺寸与可靠性旧热区断言冲突（本地修复，未提交/部署）
 

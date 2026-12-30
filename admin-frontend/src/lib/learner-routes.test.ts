@@ -6,6 +6,7 @@ describe("ordinary-user read-only navigation", () => {
   it.each([
     "/dashboard",
     "/practice",
+    "/practice/knowledge",
     "/mistakes",
     "/formulas",
     "/account/settings",
