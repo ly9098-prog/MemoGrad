@@ -6,6 +6,17 @@
 
 ---
 
+## 2026-12-31 — v5.6.5 生产更新与离线差量上传（2a21a49a4 / Deploy 52780840564）
+
+- **授权、时间与版本**：按 owner 指令“更新部署”执行。Deploy 于 2026-12-30 15:28:01 UTC 触发，2026-12-31 02:13:46（Asia/Shanghai；UTC 2026-12-30 18:13:46）完成。目标 tag `v5.6.5` 的 annotated tag object 为 `3bf0fc6c733306d2a54c9fe666100eb267ece311`，指向 revision `2a21a49a412a25666b303aa544ddc0a9adf8fdba`；`v5.6.5` 无 GitHub Release。目标提交的 CI `52777185512`、Reliability Gate `52777185362`、CodeQL `52777183818` 均成功。
+- **Deploy 运行**：Deploy run `52780840564`（`main`、`workflow_dispatch`、`run_attempt 1`、`image_transport=offline`，上传采用 `upload-delta` 差量复用）12 个 job 全部成功，总耗时约 2 小时 45 分 45 秒。`upload-delta` 共传输 273,742,252 字节、耗时 9300 秒（约 29.5 KB/s）；服务器发布监控 66 秒，`result.json` 记录 `elapsed_seconds=63`。慢因是 GitHub runner 到服务器的上传链路，非服务端 CPU/磁盘。运行证据：https://github.com/ly9098-prog/MemoGrad/actions/runs/52780840564
+- **受保护发布结果**：release_id 为 `52780840564-1`；`result.json` 为 `status=succeeded`、`stage=complete`、`new_writers_started=true`、`recovered=false`；`CURRENT_IMAGE_RELEASE` 指向 `actions-52780840564-1` 与 revision `2a21a49a4`，无 `PENDING_RELEASE`。
+- **运行镜像**：backend 为 `ghcr.io/ly9098-prog/postgraduate-exam-ai-backend@sha256:16f646abbfcd9bc4f173db9539ade2b2d9729b217d0300a5845a87554fe5b425`（`app`/`worker`/`scheduler`）；frontend 为 `ghcr.io/ly9098-prog/postgraduate-exam-ai-admin@sha256:b3c37aa21b190e3f8fe525a0e771992b3ae004b4f4a588a2486977b4b6f0668b`（`admin`/`web`）。containerd 实测 backend imageID 与该 digest 一致；frontend 平台 manifest imageID 为 `sha256:414ca7dc73fbccfcd013bdf5633c8bca0736444f0f32ed30dea30d576d574765`，是发布镜像 index 对应的平台 manifest，revision 标签为 `2a21a49a4`、协议标签为 `2026-12-26`，非版本不一致。
+- **部署后验收**：8 个 Deployment 均 1/1，8 个 Pod 均 Running/Ready 且 0 重启；集群内 `/health/ready` 返回 200 `{"status":"ok","degraded":false}`；公网 `/health/live`、`/api/v1/health`、Admin `/login`、`xzshub.top/welcome` 均返回 200。
+- **迁移与部署工具**：host `/var/lib/memograd-k3s/staging_data/.memograd-migrated` 为 `root:root` 0444 且存在；app 容器内 `/app/staging/.memograd-migrated` 与 `/app/alembic/env.py` 存在，临时 `/app/app/alembic` 链接不存在。本次无数据库 Schema 迁移；`deploy/k3s/release.py`、`deploy_gateway.py`、`.github/workflows/deploy.yml` 相对 `cce2f3863` 无变更（`release.py` 仍为 `2e5feebf…`，网关 `810fc992…`）。
+- **定时器与备份**：`memograd-backup.timer` active、`certbot-renew.timer` active、`memograd-backup-offsite.timer` inactive（按既有配置）。新备份 `sealed-20261230T181306Z-nfMrVR` 与 `sealed-host-20261230T181318Z-gvo0vajr` 均为 `COMPLETE`，manifest 密文 SHA-256 与实测文件一致（`4682972e2abf0d86e1cd17bab38a1e5c1b0d0287bf41afba60cb1c19649f7750` 与 `029b990608f830333fa597e277ada4cf33e97eeb6b735c580a9328b36a67520c`）；`actions-52780840564-1/previous-deployments.json` 保留上一版 Deployment 快照。
+- **范围与边界**：`v5.6.3..v5.6.5` 包含知识点练习（Web 与后端）、小程序学习/考试/阅读模式与包体修复、认证登录与微信服务异常处理、文档及 CI/PyPI 修复、dependabot `minimatch` 升级；不包含部署工具变更或数据库迁移。本次仅核对部署、镜像、健康检查、备份与上述记录，未执行逐功能生产验收或小程序真机验收。
+
 ## 2026-12-30 — 测试通知物理清理（通知 ID 2–6）
 
 - **授权与时间**：按用户“帮我清理这些发送给 id=1 的用户的测试邮件，物理删除”执行。操作时间为 2026-12-30 00:39–00:40（Asia/Shanghai；UTC 2026-12-29 16:39–16:40）。

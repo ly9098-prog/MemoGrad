@@ -199,33 +199,39 @@ describe("coverage and graph page request contracts", () => {
     },
   );
 
-  it("uses the learner API scope for both knowledge graph requests", async () => {
-    h.states = ["4", "", "2", true, "", "", null];
-    KnowledgeGraphWorkspace({ readOnly: true, apiScope: "user" });
+  it.each([
+    { role: "learner", readOnly: true },
+    { role: "administrator", readOnly: false },
+  ])(
+    "routes $role knowledge graph reads through the Admin API whitelist",
+    async ({ readOnly }) => {
+      h.states = ["4", "", "2", true, "", "", null];
+      KnowledgeGraphWorkspace({ readOnly });
 
-    expect(h.queries[0].queryKey).toEqual([
-      "knowledge-graph",
-      "subjects",
-      "user",
-      "/knowledge",
-    ]);
-    expect(h.queries[1].queryKey).toEqual([
-      "knowledge-graph",
-      "4",
-      "",
-      "2",
-      "",
-      null,
-      "user",
-    ]);
+      expect(h.queries[0].queryKey).toEqual([
+        "knowledge-graph",
+        "subjects",
+        "admin",
+        "/knowledge",
+      ]);
+      expect(h.queries[1].queryKey).toEqual([
+        "knowledge-graph",
+        "4",
+        "",
+        "2",
+        "",
+        null,
+        "admin",
+      ]);
 
-    await h.queries[0].queryFn();
-    await h.queries[1].queryFn();
-    expect(h.request.mock.calls).toEqual([
-      ["/knowledge/subjects", { scope: "user" }],
-      ["/knowledge/graph?fixture", { scope: "user" }],
-    ]);
-  });
+      await h.queries[0].queryFn();
+      await h.queries[1].queryFn();
+      expect(h.request.mock.calls).toEqual([
+        ["/knowledge/subjects", { scope: "admin" }],
+        ["/knowledge/graph?fixture", { scope: "admin" }],
+      ]);
+    },
+  );
 });
 
 describe("syllabus page mutation contracts", () => {

@@ -1,10 +1,10 @@
 # 部署方案：K3s 当前入口与旧 Compose 回退参考
 
-> 更新时间：2026-12-29（当前生产入口与迁移 head；历史发布条目保留原日期）
+> 更新时间：2026-12-31（当前生产入口与迁移 head；历史发布条目保留原日期）
 > 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 [operations/README.md](../operations/README.md)、[GitHub Actions 发布单节点 K3s](../operations/k3s-github-actions.md) 和[单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md)。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／`deploy.sh` 命令仅在明确回退时使用。
 > 当前迁移事实（2026-12-28 离线核验）：Alembic head 为 `v38_notification_channels`，迁移源文件 157 个。下文顶部滚动发布条目是历史记录，完整发布/回滚标签见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)；旧条目中的 `v33` 是当时状态，不代表当前 head。
 >
-> **当前状态（2026-12-29）：** 生产运行 `v5.6.3`，tag revision 为 `cce2f38636c2d146b92c5ce4dfaa178ac9ee2c9a`，release_id 为 `52506927563-1`；Deploy `52506927563`（UTC 11:04:24–11:41:17）的 12 个 job 全部成功，此前失败的 `52486148175-1` 经一次性向前恢复核准接续，旧 PENDING/approval 与 evidence 已归档保留，活动标记已消费。生产发布入口是 `.github/workflows/deploy.yml` 的手动 Deploy，默认 `offline` 传输，`registry` 模式仍为可选且尚未做生产验收。服务器侧 `release.py` 已更新为包含角色健康协议 1 预检的 `2e5feebf…` 版本并由本次发布实际验证，`deploy_gateway.py` 保持 `810fc992…` 未改；健康检查与角色健康协议 1 已随 `v5.6.3` 部署。
+> **当前状态（2026-12-31）：** 生产运行 `v5.6.5`，tag revision 为 `2a21a49a412a25666b303aa544ddc0a9adf8fdba`（annotated tag object `3bf0fc6c733306d2a54c9fe666100eb267ece311`，无 GitHub Release），release_id 为 `52780840564-1`；Deploy `52780840564`（`main`、`workflow_dispatch`、`run_attempt 1`、`image_transport=offline`/`upload-delta`）12 个 job 全部成功，2026-12-30 15:28:01 UTC 触发、2026-12-31 02:13:46 Asia/Shanghai 完成，上传 273,742,252 字节耗时 9300 秒（约 29.5 KB/s，慢因是 runner 到服务器的上传链路），服务器发布监控 66 秒。`result.json` 为 `status=succeeded`/`stage=complete`/`new_writers_started=true`/`recovered=false`，`CURRENT_IMAGE_RELEASE` 指向 `actions-52780840564-1`，无 `PENDING_RELEASE`；8 个 Deployment 与 Pod 就绪、0 重启，集群内 readiness 与公网健康均通过。生产发布入口是 `.github/workflows/deploy.yml` 的手动 Deploy，默认 `offline` 传输，`registry` 模式仍为可选且尚未做生产验收。服务器侧 `release.py` 仍为包含角色健康协议 1 预检的 `2e5feebf…` 版本，`deploy_gateway.py` 保持 `810fc992…`，两者及 `.github/workflows/deploy.yml` 相对 `cce2f3863` 无变更；本次无数据库 Schema 迁移，健康检查与角色健康协议 1 沿用 `v5.6.3` 已部署基线。
 >
 > **以下为旧 Compose 时期滚动发布记录，仅供历史追溯；当前生产状态以本节摘要、[DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和 K3s 发布手册为准。**
 > 2026-12-03 15:21（Asia/Shanghai）：按“提交并部署”发布首页四科掌握度可靠证据聚合 `e2ae0199`。整科分数与置信度改为只聚合达到 `0.3` 门槛的知识点，并要求至少 3 个可靠知识点；计组生产投影由“样本积累中”恢复为 `44% / 持续巩固`。标准 `deploy.sh update` 替换 app/worker/scheduler 并重建 reload Nginx，三容器 running、`restart=0`、app healthy；运行源码哈希一致，内部 readiness 未降级，三个公网 health 入口 200，Alembic 无迁移，近段日志无错误。证据 `<backup-dir>/study-hub-mastery-e2ae0199-20261203-151921/`，回滚标签 `deploy-{app,worker,scheduler}:before-study-hub-e2ae0199-20261203-151921`；`.deploy-backend-revision=e2ae0199`。
@@ -395,19 +395,21 @@ SLOW_QUERY_MS=500            # 慢查询阈值（毫秒）
 | `allowed_source_types` | `pdf, image, txt` | 允许的上传类型 |
 | `max_upload_bytes` | `5 MB` | 单文件大小限制 |
 
-### pip 国内镜像源
+### pip 镜像源与构建参数
 
-Dockerfile 中 `pip install` 当前使用阿里云镜像加速：
+2026-12-30 更新：`backend/docker/Dockerfile` 的 builder 阶段通过构建参数选择 PyPI 索引，默认仍使用阿里云镜像加速：
 
 ```dockerfile
-RUN pip install --no-cache-dir --user \
-    -i https://mirrors.aliyun.com/pypi/simple/ \
-    -r requirements.txt
+ARG PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+ARG PIP_TIMEOUT=120
+ARG PIP_RETRIES=5
 ```
+
+`requirements.lock`（`--require-hashes --no-deps`）与可选的 `requirements-ocr.txt`/`paddleocr` 安装均使用 `-i "${PIP_INDEX_URL}"`、`--timeout="${PIP_TIMEOUT}"`、`--retries="${PIP_RETRIES}"`。`deploy/docker-compose.prod.yml` 的 `app`/`scheduler`/`worker` 通过 `${PIP_INDEX_URL:-https://mirrors.aliyun.com/pypi/simple/}` 传入该参数，本地默认行为不变；GitHub Actions 的 CI `docker-build`（写入 `backend/.env.ci`）与 Publish/Deploy 复用的 `publish-images.yml` 后端 `build_args` 改用官方 `https://pypi.org/simple/`，避免 GitHub-hosted runner 访问阿里云镜像时发生 `ReadTimeoutError`，`--require-hashes`、锁定版本与 TLS 校验保持不变。
 
 2026-10-31 安全审计修复：已移除 `--trusted-host mirrors.aliyun.com`。该参数会让 pip 对该主机跳过 TLS 证书校验（即使地址是 `https://`），镜像源本身证书有效，无需该参数；`backend/tests/test_deploy_dockerfile_pip_tls.py` 防止回退。后端镜像（`backend/docker/Dockerfile`）现从 `backend/requirements.lock` 以 `pip install --require-hashes --no-deps` 安装，锁文件由 `uv pip compile requirements.txt -c <生产 pip freeze> --python-version 3.11 --python-platform linux --generate-hashes --index-url https://mirrors.aliyun.com/pypi/simple/ -o requirements.lock` 生成（以生产镜像版本为约束，针对构建实际使用的阿里云镜像解析；直接按 pypi.org 解析会选到镜像尚未同步的版本而构建失败）；修改 `requirements.txt` 后必须重新生成，`backend/tests/test_deploy_requirements_lock.py` 检查覆盖。可选的 `requirements-ocr.txt`（仅 `INSTALL_OCR=true` 的本地镜像）和 `deploy/Dockerfile.prod`、`backend/Dockerfile`（开发用）仍未锁定。
 
-服务器带宽有限（~20KB/s），不使用国内源时运行时依赖下载可能需要较长时间。阿里云源可缩短后端镜像构建时间。
+本地/服务器带宽有限（~20KB/s），不使用国内源时依赖下载可能需要较长时间，阿里云源可缩短本地后端镜像构建时间；GitHub-hosted runner 使用官方 PyPI（见上）。
 
 2026-11-19 数据库依赖批次将 aiosqlite 更新至 `0.22.1`、Alembic 更新至 `1.20.1`，并同步生产哈希锁；其余 87 个锁条目保持不变。独立 Python3.11/3.12 环境完成按锁安装，SQLite/PostgreSQL15 的 11 个迁移检查点回环通过。aiosqlite 0.22 的连接不再继承 Thread，业务代码应保持连接/会话上下文与引擎 dispose，不应依赖 Thread 私有接口。生产锁门禁已增加直接精确版本一致性检查。此次本地验证不表示已部署，详情与既有重复索引问题见 `docs/engineering/records/dependency-second-batch_2026-11-19.md`。
 

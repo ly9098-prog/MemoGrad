@@ -197,6 +197,7 @@ jobs:
             dockerfile: ./backend/docker/Dockerfile
             build_args: |
               INSTALL_OCR=false
+              PIP_INDEX_URL=https://pypi.org/simple/
           - role: frontend
             package: postgraduate-exam-ai-admin
             title: MemoGrad Admin

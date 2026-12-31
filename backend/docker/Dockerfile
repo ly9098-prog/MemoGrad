@@ -2,13 +2,18 @@
 FROM python:3.11-slim AS builder
 
 WORKDIR /app
+# Keep the Aliyun mirror as the local default; GitHub-hosted runners override
+# PIP_INDEX_URL with https://pypi.org/simple/ because Aliyun can time out there.
+ARG PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+ARG PIP_TIMEOUT=120
+ARG PIP_RETRIES=5
 # requirements.lock is resolved for Python 3.11 / linux from requirements.txt
 # (uv pip compile requirements.txt --python-version 3.11 --python-platform linux
 #  --generate-hashes -o requirements.lock); pip refuses any file whose hash differs.
 COPY requirements.txt requirements.lock ./
 RUN --mount=type=cache,target=/root/.cache/pip \
-    PIPOPT="pip install --timeout=120 --retries=5 --user -i https://mirrors.aliyun.com/pypi/simple/" && \
-    $PIPOPT --require-hashes --no-deps -r requirements.lock
+    pip install --timeout="${PIP_TIMEOUT}" --retries="${PIP_RETRIES}" --user \
+      -i "${PIP_INDEX_URL}" --require-hashes --no-deps -r requirements.lock
 
 # Local development keeps the optional OCR runtime available by default. Cloud
 # production sets INSTALL_OCR=false because OCR is provided by the remote API.
@@ -16,9 +21,10 @@ ARG INSTALL_OCR=true
 COPY requirements-ocr.txt .
 RUN --mount=type=cache,target=/root/.cache/pip \
     if [ "$INSTALL_OCR" = "true" ]; then \
-      PIPOPT="pip install --timeout=120 --retries=5 --user -i https://mirrors.aliyun.com/pypi/simple/" && \
-      $PIPOPT -r requirements-ocr.txt && \
-      $PIPOPT --no-deps paddleocr; \
+      pip install --timeout="${PIP_TIMEOUT}" --retries="${PIP_RETRIES}" --user \
+        -i "${PIP_INDEX_URL}" -r requirements-ocr.txt && \
+      pip install --timeout="${PIP_TIMEOUT}" --retries="${PIP_RETRIES}" --user \
+        -i "${PIP_INDEX_URL}" --no-deps paddleocr; \
     else \
       echo "Skipping optional OCR dependencies (INSTALL_OCR=$INSTALL_OCR)"; \
     fi

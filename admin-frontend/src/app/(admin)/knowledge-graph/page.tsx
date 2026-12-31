@@ -11,7 +11,6 @@ export default function KnowledgeGraphPage() {
     <KnowledgeGraphWorkspace
       readOnly={isLearner}
       apiBasePath="/knowledge"
-      apiScope={isLearner ? "user" : "admin"}
     />
   );
 }
