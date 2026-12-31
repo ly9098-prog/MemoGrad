@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**365**
-- 生成时间：2026-12-31T09:28:45+08:00
+- 生成时间：2026-12-31T09:32:01+08:00
 
 ## 根目录入口（29）
 
@@ -347,7 +347,7 @@
 | [小程序刷题配置页参考图重构](../frontend/PRACTICE_SETUP_REFERENCE_2026-11-30.md) | reference | 2026-12-30 | 2026-11-30，本地实现，尚未通过微信开发者工具运行或真机验收 |
 | [小程序页面转场规范](../frontend/ROUTE_TRANSITIONS.md) | reference | 2026-12-30 | 2026-12-29 按 miniprogram/styles/route-transition.wxss、miniprogram/app.json 的 28 个注册页面与 miniprogram/tests/test-route-transition-contract.js 复核；当前共享样式以提交 1103d6ac4 后的实现为准。微信开发者工具/真机视觉验收仍未完成 |
 | [UI Rules](../frontend/UI_RULES.md) | reference | 2026-12-30 | 2240AI 原生微信小程序设计规范。包含基础样式、共享组件原语、页面结构、交互规则。 2026-12-29 复核：miniprogram/styles/tokens.wxss 与 styles/components.wxss 已精简，旧颜色/间距/圆角/文字/阴影与按钮、卡片、标签等全局工具类不再存在；现行样式以 app.wxss 页面默认值、页面/组件局部 WXSS 与少量共享原语为准。 适用范围：miniprogram/ 的 WXML／WXSS／rpx；Web Admi… |
-| [用户 Web 认证入口](../frontend/USER_WEB_AUTH.md) | reference | 2026-12-30 | 更新时间：2026-12-30 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页、首次设置密码与登录衔接）： - 2026-12-30 新增用户 Web /practice/knowledge 知识点练习页，复用知识地图目录与现有随机练习流程，见 2026-12-30 知识点练习页。 - 2026-12-30 普通用户首次设置密码改为只输入新密码并完成滑块确认；后端静默生成稳定随机登录名。重新登录页通过同源一次性 sessionStorage… |
+| [用户 Web 认证入口](../frontend/USER_WEB_AUTH.md) | reference | 2026-12-31 | 更新时间：2026-12-31 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页、首次设置密码与登录衔接，2026-12-31 优化交互与刷新）： - 用户 Web 侧栏将“刷题”和“知识点练习”收拢到“练习”分组；/practice/knowledge 保留知识地图目录、随机练习与交卷后统计刷新，见 知识点练习页。 - 2026-12-30 普通用户首次设置密码改为只输入新密码并完成滑块确认；后端静默生成稳定随机登录名。重新登录页通过同源一次… |
 | [错题详情错因弹层参考图重构](../frontend/WRONG_DIAGNOSIS_SHEET_REFERENCE_2026-12-01.md) | reference | 2026-12-30 | 2026-12-01，本地实现，尚未在微信开发者工具或真机中运行验收 |
 | [顺序推进的章节诊断题量](../frontend/practice-diagnosed-count_2026-11-30.md) | reference | 2026-12-30 | 2026-11-30，按用户要求同步修复小程序与 Web 的刷题配置 |
 | [Render Invariant — 小程序题干渲染架构规范](../frontend/render-invariant.md) | reference | 2026-12-30 | 同一份题干只能经过一个渲染引擎，产生一个渲染根节点 |

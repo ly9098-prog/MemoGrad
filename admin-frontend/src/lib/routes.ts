@@ -393,15 +393,67 @@ export const adminNavigation: AdminNavigationItem[] = [
   },
 ];
 
+const learnerDashboardRoute: AdminRoute = {
+  href: "/dashboard",
+  label: "工作台",
+  description: "用户学习工作台",
+  icon: Gauge,
+};
+
+const learnerPracticeRoute: AdminRoute = {
+  href: "/practice",
+  label: "刷题",
+  description: "用户端刷题",
+  icon: PencilLine,
+};
+
+const learnerKnowledgePracticeRoute: AdminRoute = {
+  href: "/practice/knowledge",
+  label: "知识点练习",
+  description: "沿知识点目录开始专项练习",
+  icon: KnowledgePracticeIcon,
+};
+
+const learnerMistakesRoute: AdminRoute = {
+  href: "/mistakes",
+  label: "错题本",
+  description: "用户端错题本",
+  icon: BookMarked,
+};
+
+const learnerFormulasRoute: AdminRoute = {
+  ...formulasRoute,
+  description: "浏览已发布公式与速记卡",
+  permission: undefined,
+};
+
 export const learnerRoutes: AdminRoute[] = [
-  { href: "/dashboard", label: "工作台", description: "用户学习工作台", icon: Gauge },
-  { href: "/practice", label: "刷题", description: "用户端刷题", icon: PencilLine },
-  { href: "/practice/knowledge", label: "知识点练习", description: "沿知识点目录开始专项练习", icon: KnowledgePracticeIcon },
-  { href: "/mistakes", label: "错题本", description: "用户端错题本", icon: BookMarked },
+  learnerDashboardRoute,
+  learnerPracticeRoute,
+  learnerKnowledgePracticeRoute,
+  learnerMistakesRoute,
   questionsRoute,
-  { ...formulasRoute, description: "浏览已发布公式与速记卡", permission: undefined },
+  learnerFormulasRoute,
   knowledgeGraphRoute,
   accountRoute,
+];
+
+/** Learner sidebar hierarchy while keeping the flat route list above for matching. */
+export const learnerNavigation: AdminNavigationItem[] = [
+  { type: "route", route: learnerDashboardRoute },
+  {
+    type: "group",
+    key: "practice",
+    label: "练习",
+    description: "刷题与知识点专项练习",
+    icon: BookOpen,
+    children: [learnerPracticeRoute, learnerKnowledgePracticeRoute],
+  },
+  { type: "route", route: learnerMistakesRoute },
+  { type: "route", route: questionsRoute },
+  { type: "route", route: learnerFormulasRoute },
+  { type: "route", route: knowledgeGraphRoute },
+  { type: "route", route: accountRoute },
 ];
 
 export { isLearnerPath } from "./learner-routes";

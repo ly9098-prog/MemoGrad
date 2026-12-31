@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PracticeResultState } from "@/lib/learner/practice";
 import { PracticeResultView } from "./practice-result";
 
-vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: undefined }) }));
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: () => ({ data: undefined }),
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}));
 vi.mock("@/lib/auth/auth-store", () => ({ useAuthStore: () => 1 }));
 
 const result: PracticeResultState = {
