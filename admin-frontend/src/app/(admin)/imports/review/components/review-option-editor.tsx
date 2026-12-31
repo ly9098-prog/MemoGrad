@@ -28,6 +28,7 @@ function OptionSegment({ segment, onRemove }: {
   return (
     <div className="flex items-center gap-1 rounded-md border border-border/50 bg-card/70 px-2 py-1">
       {isImage && segment.url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- runtime parsed segment thumbnail
         <img src={String(segment.url)} alt="" className="h-8 w-8 rounded object-cover" />
       ) : null}
       <span className="text-[10px] text-muted-foreground/70">{label}</span>

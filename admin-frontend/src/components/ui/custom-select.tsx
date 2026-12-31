@@ -106,18 +106,22 @@ export function CustomSelect({
         )
       : options;
   const showIconColumn = options.some((option) => Boolean(option.icon));
-
-  // Correct active index after filtering changes
-  useEffect(() => {
-    if (activeIndex >= filtered.length) {
-      setActiveIndex(filtered.length > 0 ? 0 : -1);
-    }
-  }, [filtered.length, activeIndex]);
+  const effectiveActiveIndex =
+    activeIndex >= filtered.length
+      ? filtered.length > 0
+        ? 0
+        : -1
+      : activeIndex;
 
   const close = useCallback(() => {
     setOpen(false);
+    setSearch("");
     setActiveIndex(-1);
   }, []);
+  const toggle = () => {
+    if (open) close();
+    else setOpen(true);
+  };
 
   const selectValue = (nextValue: string) => {
     onChange(nextValue);
@@ -151,22 +155,19 @@ export function CustomSelect({
   }, [open, close]);
 
   useEffect(() => {
-    if (!open) {
-      setSearch("");
-      setActiveIndex(-1);
-    } else if (searchable) {
-      setTimeout(() => searchRef.current?.focus(), 50);
-    }
+    if (!open || !searchable) return;
+    const timer = window.setTimeout(() => searchRef.current?.focus(), 50);
+    return () => window.clearTimeout(timer);
   }, [open, searchable]);
 
   // Scroll active item into view
   useEffect(() => {
-    if (!open || activeIndex < 0) return;
-    const el = listRef.current?.children[activeIndex] as
+    if (!open || effectiveActiveIndex < 0) return;
+    const el = listRef.current?.children[effectiveActiveIndex] as
       | HTMLElement
       | undefined;
     el?.scrollIntoView({ block: "nearest" });
-  }, [open, activeIndex]);
+  }, [open, effectiveActiveIndex]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === " " && e.target instanceof HTMLInputElement) return;
@@ -183,9 +184,9 @@ export function CustomSelect({
     }
     if (e.key === "Enter") {
       if (open) {
-        if (activeIndex >= 0 && activeIndex < filtered.length) {
+        if (effectiveActiveIndex >= 0 && effectiveActiveIndex < filtered.length) {
           e.preventDefault();
-          const option = filtered[activeIndex];
+          const option = filtered[effectiveActiveIndex];
           if (option && !option.disabled) {
             selectValue(option.value);
           }
@@ -198,15 +199,14 @@ export function CustomSelect({
     }
     if (e.key === " ") {
       e.preventDefault();
-      if (!disabled) setOpen((v) => !v);
+      if (!disabled) toggle();
       return;
     }
     if (e.key === "Escape") {
       if (!open) return;
       e.preventDefault();
       e.stopPropagation();
-      setOpen(false);
-      setActiveIndex(-1);
+      close();
       ref.current?.querySelector("button")?.focus();
       return;
     }
@@ -221,7 +221,7 @@ export function CustomSelect({
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const dir = e.key === "ArrowDown" ? 1 : -1;
-      const start = activeIndex < 0 ? -1 : activeIndex;
+      const start = effectiveActiveIndex < 0 ? -1 : effectiveActiveIndex;
       setActiveIndex(getNextEnabledIndex(start, dir, filtered));
       return;
     }
@@ -242,11 +242,11 @@ export function CustomSelect({
     }
     if (
       e.key === "Enter" &&
-      activeIndex >= 0 &&
-      activeIndex < filtered.length
+      effectiveActiveIndex >= 0 &&
+      effectiveActiveIndex < filtered.length
     ) {
       e.preventDefault();
-      const option = filtered[activeIndex];
+      const option = filtered[effectiveActiveIndex];
       if (option && !option.disabled) {
         selectValue(option.value);
       }
@@ -265,7 +265,7 @@ export function CustomSelect({
         id={id}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledby}
-        onClick={() => !disabled && setOpen((v) => !v)}
+        onClick={() => !disabled && toggle()}
         disabled={disabled}
         role="combobox"
         aria-expanded={open}
@@ -352,7 +352,7 @@ export function CustomSelect({
         value={value}
         onChange={selectValue}
         listRef={listRef}
-        activeIndex={activeIndex}
+        activeIndex={effectiveActiveIndex}
         onActiveIndexChange={setActiveIndex}
         searchPlaceholder={searchPlaceholder}
       />

@@ -22,6 +22,7 @@ function CellContent({ cell }: { cell: StructuredTableCell }) {
         if (["image", "math_image", "code_image", "table_image"].includes(type) && block.url) {
           const url = resolveAssetUrl(String(block.url));
           return url ? (
+            // eslint-disable-next-line @next/next/no-img-element -- runtime table cell image asset
             <img
               key={index}
               src={url}
@@ -104,6 +105,7 @@ export function StructuredTable({
       {table.requires_review && sourceImageUrl ? (
         <details className="border-t border-border/60 px-3 py-2">
           <summary className="cursor-pointer text-[11px] font-medium text-muted-foreground">查看原始表格截图</summary>
+          {/* eslint-disable-next-line @next/next/no-img-element -- runtime table screenshot asset */}
           <img
             src={sourceImageUrl}
             alt="原始表格截图"

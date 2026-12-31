@@ -404,6 +404,7 @@ export function QuestionContentRenderer({
                 className="inline-block max-w-full rounded-lg focus:outline-none focus:ring-2 focus:ring-ring/40"
                 aria-label="在新窗口查看题目图片"
               >
+                {/* eslint-disable-next-line @next/next/no-img-element -- runtime question image asset */}
                 <img
                   src={url}
                   alt={String(segment.alt ?? "题目图片")}

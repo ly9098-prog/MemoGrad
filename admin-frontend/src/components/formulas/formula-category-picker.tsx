@@ -171,6 +171,7 @@ export function FormulaCategoryPicker({
     close();
   };
 
+  /* eslint-disable react-hooks/set-state-in-effect -- auto-expand selected path or first level when the picker opens */
   // Auto-expand to show selected node
   useEffect(() => {
     if (open && value && categories.data?.items) {
@@ -195,6 +196,7 @@ export function FormulaCategoryPicker({
       return next;
     });
   }, [open, value, categories.data]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const renderTree = (nodes: FormulaCategoryNode[], depth = 0) => {
     const filtered = search

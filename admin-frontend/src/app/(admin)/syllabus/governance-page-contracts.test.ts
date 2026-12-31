@@ -131,6 +131,7 @@ describe("coverage and graph page request contracts", () => {
 
   it("sends committed thresholds and only complete years in the coverage scope", async () => {
     h.states = ["12", "4", "unfinished", 21, "2020", "202", "local", "empty"];
+    h.data['["knowledge-graph","subjects","coverage"]'] = [{ id: 4, name: "数据结构" }];
     CoveragePage();
     await Promise.all(h.queries.map((q) => q.queryFn()));
     expect(h.toQuery).toHaveBeenCalledWith({
@@ -155,8 +156,12 @@ describe("coverage and graph page request contracts", () => {
       { id: 12, status: "active" },
     ];
     CoveragePage();
-    h.effects[0]();
-    expect(h.setters[0]).toHaveBeenCalledWith("12");
+    expect(h.queries[2].enabled).toBe(true);
+    expect(h.queries[2].queryKey).toEqual([
+      "coverage",
+      "report",
+      expect.objectContaining({ syllabus_version_id: 12 }),
+    ]);
   });
 
   it("does not request a graph automatically without a subject", () => {
@@ -282,8 +287,8 @@ describe("syllabus page mutation contracts", () => {
       { id: 12, status: "draft" },
     ];
     SyllabusPage();
-    h.effects[0]();
-    expect(h.setters[0]).toHaveBeenCalledWith(12);
+    expect(h.queries[1].queryKey).toEqual(["syllabus", "detail", 12]);
+    expect(h.queries[1].enabled).toBe(true);
   });
 
   it("reads the selected version and a separate mapping source version", async () => {

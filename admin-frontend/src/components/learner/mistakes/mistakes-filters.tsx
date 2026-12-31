@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import type { WrongQuestionFilters } from "@/lib/api/learner-types";
 import {
@@ -27,7 +27,18 @@ export function MistakesFilters({
   onReset: () => void;
 }) {
   const activeCount = countActiveFilters(filters);
-  const [topicDraft, setTopicDraft] = useState(filters.topic ?? "");
+  const committedTopic = filters.topic ?? "";
+  const [topicDraftState, setTopicDraftState] = useState({
+    committed: committedTopic,
+    value: committedTopic,
+  });
+  const topicDraft =
+    topicDraftState.committed === committedTopic
+      ? topicDraftState.value
+      : committedTopic;
+  const setTopicDraft = (value: string) => {
+    setTopicDraftState({ committed: committedTopic, value });
+  };
   const keyword = filters.keyword ?? "";
   const [searchDraft, setSearchDraft] = useState({ value: keyword, committed: keyword });
   const [composing, setComposing] = useState(false);
@@ -47,10 +58,6 @@ export function MistakesFilters({
     300,
     commitSearch,
   );
-
-  useEffect(() => {
-    setTopicDraft(filters.topic ?? "");
-  }, [filters.topic]);
 
   const commitTopic = () => {
     const next = topicDraft.trim();

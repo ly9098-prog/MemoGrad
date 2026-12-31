@@ -32,6 +32,7 @@ export function OptionVisualEditor({
         {/* Group image */}
         {resolvedUrl ? (
           <div className="overflow-hidden rounded-xl border border-border/60 bg-card">
+            {/* eslint-disable-next-line @next/next/no-img-element -- runtime imported option image asset */}
             <img
               src={resolvedUrl}
               alt={model.groupImage.alt || "选项组"}
@@ -130,6 +131,7 @@ export function OptionVisualEditor({
                           className="group/img relative overflow-hidden rounded-lg border border-border/50 bg-card"
                         >
                           {imgUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element -- runtime imported option image asset
                             <img
                               src={imgUrl}
                               alt={img.alt || `选项${key}`}
@@ -255,6 +257,7 @@ export function OptionVisualEditor({
                   return (
                     <div key={si} className="flex items-center gap-1 rounded-md border border-border/50 bg-card/70 px-2 py-1">
                       {isImg && seg.url ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- runtime parsed segment thumbnail
                         <img src={String(seg.url)} alt="" className="h-8 w-8 rounded object-cover" />
                       ) : null}
                       <span className="text-[10px] text-muted-foreground/70">{label}</span>

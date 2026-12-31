@@ -336,10 +336,12 @@ export default function AdminUsersPage() {
   }, [searchInput]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clamp page after the filtered result set shrinks
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear selection whenever the filter scope changes
     setSelectedIds(new Set());
   }, [page, pageSize, keyword, roleFilter, statusFilter, createdFrom, createdTo]);
 

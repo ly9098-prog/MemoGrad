@@ -249,6 +249,7 @@ export default function ExamPaperDetailPage() {
     router.replace(`/exams/${paper.public_id}`);
   }, [isLegacyNumericRef, paper, router]);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- mirror server-loaded paper into editable form fields */
   useEffect(() => {
     if (!paper) return;
     setTitle(paper.title);
@@ -258,7 +259,9 @@ export default function ExamPaperDetailPage() {
     setDurationMin(paper.duration_sec ? String(Math.round(paper.duration_sec / 60)) : "");
     setItems(paper.items.map(toDraftItem));
   }, [paper]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
+  /* eslint-disable react-hooks/set-state-in-effect -- announce validation and stale-version notices once per paper */
   useEffect(() => {
     if (!paper) return;
     const staleCount = paper.items.filter((item) => item.version_is_current === false).length;
@@ -282,6 +285,7 @@ export default function ExamPaperDetailPage() {
       });
     }
   }, [paper]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -294,6 +298,7 @@ export default function ExamPaperDetailPage() {
     if (jumpHighlightTimerRef.current) window.clearTimeout(jumpHighlightTimerRef.current);
   }, []);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- clamp the active question and wire scroll observation */
   useEffect(() => {
     if (!items.length) {
       setActiveQuestionIndex(0);
@@ -318,6 +323,7 @@ export default function ExamPaperDetailPage() {
     nodes.forEach((node) => observer.observe(node));
     return () => observer.disconnect();
   }, [items.length]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
@@ -402,7 +408,10 @@ export default function ExamPaperDetailPage() {
   const selectedIds = useMemo(() => new Set(items.map((item) => item.question_id)), [items]);
   // 408 科目范围已经由后端 subject_codes 严格限定。这里不再依赖列表返回的
   // subject_code 二次过滤，否则历史响应中 subject_code 为空时会把已命中的题全部误删。
-  const candidatePageItems = candidateQuery.data?.items || [];
+  const candidatePageItems = useMemo(
+    () => candidateQuery.data?.items ?? [],
+    [candidateQuery.data?.items],
+  );
   const candidates = useMemo(
     () => filterCandidates(candidatePageItems, selectedIds),
     [candidatePageItems, selectedIds],

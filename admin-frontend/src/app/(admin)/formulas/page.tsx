@@ -273,8 +273,8 @@ export default function FormulasPage() {
   const [reviewReason, setReviewReason] = useState("");
   const [categorySearch, setCategorySearch] = useState("");
   const [searchDraft, setSearchDraft] = useState(() => searchParams.get("q") || "");
-  const [searchDebouncing, setSearchDebouncing] = useState(false);
-  const [expandedCategories, setExpandedCategories] = useState<Set<number>>(new Set());
+  const searchDebouncing = searchDraft.trim() !== filters.q;
+  const [expandedCategoriesOverride, setExpandedCategoriesOverride] = useState<Set<number> | null>(null);
   const detailScrollRef = useRef<HTMLDivElement>(null);
 
   // ── Batch selection ──
@@ -301,6 +301,11 @@ export default function FormulasPage() {
     () => findCategoryNode(categories.data?.items ?? [], filters.category_id ? Number(filters.category_id) : null),
     [categories.data?.items, filters.category_id],
   );
+  const defaultExpandedCategories = useMemo(
+    () => new Set((categories.data?.items ?? []).map((item) => item.id)),
+    [categories.data?.items],
+  );
+  const expandedCategories = expandedCategoriesOverride ?? defaultExpandedCategories;
 
   // Load list
   const queryParams = useMemo(() => isLearner
@@ -400,17 +405,12 @@ export default function FormulasPage() {
 
   useEffect(() => {
     const next = searchDraft.trim();
-    if (next === filters.q) {
-      setSearchDebouncing(false);
-      return;
-    }
+    if (next === filters.q) return;
 
-    setSearchDebouncing(true);
     const timer = window.setTimeout(() => {
       setFilters((current) => ({ ...current, q: next }));
       setPage(1);
       setSelectedIds(new Set());
-      setSearchDebouncing(false);
     }, next ? 280 : 100);
     return () => window.clearTimeout(timer);
   }, [searchDraft, filters.q]);
@@ -424,14 +424,7 @@ export default function FormulasPage() {
   const selectedCard = detail.data;
   const isBatchable = !isLearner && isBatchableStatus(currentFilterStatus);
 
-  useEffect(() => {
-    if (!categories.data?.items?.length) return;
-    setExpandedCategories((prev) => {
-      if (prev.size > 0) return prev;
-      return new Set(categories.data!.items.map((item) => item.id));
-    });
-  }, [categories.data?.items]);
-
+  /* eslint-disable react-hooks/set-state-in-effect -- keep selected card valid when the loaded list changes */
   useEffect(() => {
     if (!items.length) {
       setSelectedId(null);
@@ -441,6 +434,7 @@ export default function FormulasPage() {
       setSelectedId(items[0].id);
     }
   }, [items, selectedId]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (selectedId === null) return;
@@ -541,8 +535,8 @@ export default function FormulasPage() {
   };
 
   const toggleCategory = (id: number) => {
-    setExpandedCategories((prev) => {
-      const next = new Set(prev);
+    setExpandedCategoriesOverride((prev) => {
+      const next = new Set(prev ?? defaultExpandedCategories);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
@@ -915,6 +909,7 @@ export default function FormulasPage() {
                           </div>
                         </button>
                         {card.card_type === "function_graph" && card.graph_asset?.thumbnail_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- runtime graph thumbnail asset
                           <img src={card.graph_asset.thumbnail_url} alt="" className="h-12 w-20 shrink-0 rounded-lg border object-cover" />
                         ) : null}
                       </div>
@@ -1049,6 +1044,7 @@ export default function FormulasPage() {
                         {isLearner ? "已发布图像" : GRAPH_STATUS_LABEL[selectedCard.graph_status || ""] || selectedCard.graph_status}
                       </span>
                     </div>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- runtime graph asset preview */}
                     <img src={selectedCard.graph_asset.thumbnail_url} alt="函数图像" className="max-h-44 w-full rounded-[10px] bg-secondary/30 object-contain" />
                   </section>
                 ) : null}

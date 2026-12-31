@@ -135,7 +135,7 @@ export function QuestionVersionPicker({
   const [search, setSearch] = useState("");
   const [dateFilter, setDateFilter] = useState<string | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [calendarMonth, setCalendarMonth] = useState(() => startOfMonth(new Date()));
+  const [calendarMonthOverride, setCalendarMonthOverride] = useState<Date | null>(null);
   const triggerRef = useRef<HTMLDivElement | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
@@ -145,6 +145,22 @@ export function QuestionVersionPicker({
     typeof value === "number"
       ? versions.find((version) => version.version === value)
       : undefined;
+
+  const defaultCalendarMonth = useMemo(() => {
+    if (dateFilter) {
+      const [year, month] = dateFilter.split("-").map(Number);
+      if (year && month) return new Date(year, month - 1, 1);
+    }
+    const referenceDate = selectedVersion?.created_at
+      ? new Date(selectedVersion.created_at)
+      : versions[0]?.created_at
+        ? new Date(versions[0].created_at)
+        : new Date();
+    return Number.isNaN(referenceDate.getTime())
+      ? startOfMonth(new Date())
+      : startOfMonth(referenceDate);
+  }, [dateFilter, selectedVersion, versions]);
+  const calendarMonth = calendarMonthOverride ?? defaultCalendarMonth;
 
   const versionDateCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -229,23 +245,6 @@ export function QuestionVersionPicker({
     const timer = window.setTimeout(() => searchRef.current?.focus(), 30);
     return () => window.clearTimeout(timer);
   }, [open]);
-
-  useEffect(() => {
-    if (!calendarOpen) return;
-    if (dateFilter) {
-      const [year, month] = dateFilter.split("-").map(Number);
-      if (year && month) setCalendarMonth(new Date(year, month - 1, 1));
-      return;
-    }
-    const referenceDate = selectedVersion?.created_at
-      ? new Date(selectedVersion.created_at)
-      : versions[0]?.created_at
-        ? new Date(versions[0].created_at)
-        : new Date();
-    if (!Number.isNaN(referenceDate.getTime())) {
-      setCalendarMonth(startOfMonth(referenceDate));
-    }
-  }, [calendarOpen, dateFilter, selectedVersion?.created_at, versions]);
 
   const choose = (nextValue: QuestionVersionSelection) => {
     if (disabledValue === nextValue) return;
@@ -346,7 +345,10 @@ export function QuestionVersionPicker({
                 <div className="mt-2 flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setCalendarOpen((current) => !current)}
+                    onClick={() => {
+                      setCalendarMonthOverride(null);
+                      setCalendarOpen((current) => !current);
+                    }}
                     className={cn(
                       "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition",
                       dateFilter || calendarOpen
@@ -384,7 +386,7 @@ export function QuestionVersionPicker({
                     month={calendarMonth}
                     selectedDate={dateFilter}
                     versionDateCounts={versionDateCounts}
-                    onMonthChange={setCalendarMonth}
+                    onMonthChange={setCalendarMonthOverride}
                     onSelect={(key) => {
                       setDateFilter(key);
                       setCalendarOpen(false);

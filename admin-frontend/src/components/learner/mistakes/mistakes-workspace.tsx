@@ -345,6 +345,7 @@ export function MistakesWorkspace() {
   const totalPages = list.data?.total_pages ?? 0;
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clamp page after the filtered result set shrinks
     if (totalPages > 0 && page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
 

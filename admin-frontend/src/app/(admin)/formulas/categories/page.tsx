@@ -80,21 +80,16 @@ export default function FormulaCategoriesPage() {
 
   const roots = useMemo(() => data?.items ?? [], [data?.items]);
   const visibleTree = useMemo(() => filterCategoryTree(roots, search), [roots, search]);
-  const selectedNode = useMemo(() => findNodeInTree(roots, selectedId), [roots, selectedId]);
-  const parentNode = useMemo(() => findParentNode(roots, selectedId), [roots, selectedId]);
-  const selectedPath = useMemo(() => findPathToNode(roots, selectedId), [roots, selectedId]);
+  const effectiveSelectedId =
+    selectedId !== null && findNodeInTree(roots, selectedId)
+      ? selectedId
+      : roots[0]?.id ?? null;
+  const selectedNode = useMemo(() => findNodeInTree(roots, effectiveSelectedId), [roots, effectiveSelectedId]);
+  const parentNode = useMemo(() => findParentNode(roots, effectiveSelectedId), [roots, effectiveSelectedId]);
+  const selectedPath = useMemo(() => findPathToNode(roots, effectiveSelectedId), [roots, effectiveSelectedId]);
   const descendantCount = useMemo(() => countDescendants(selectedNode), [selectedNode]);
 
-  useEffect(() => {
-    if (!roots.length) {
-      setSelectedId(null);
-      return;
-    }
-    if (selectedId === null || !findNodeInTree(roots, selectedId)) {
-      setSelectedId(roots[0].id);
-    }
-  }, [roots, selectedId]);
-
+  /* eslint-disable react-hooks/set-state-in-effect -- mirror server-selected category into editable form fields */
   useEffect(() => {
     if (!selectedNode) return;
     setEditName(selectedNode.name);
@@ -107,6 +102,7 @@ export default function FormulaCategoriesPage() {
       return next;
     });
   }, [selectedNode, selectedPath]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (!message) return;
@@ -153,7 +149,7 @@ export default function FormulaCategoriesPage() {
   };
 
   const selectNode = (node: AdminFormulaCategoryNode) => {
-    if (node.id === selectedId) return;
+    if (node.id === effectiveSelectedId) return;
     if (isDirty && !confirm("当前分类有未保存的修改，确定切换到其他分类吗？")) return;
     setSelectedId(node.id);
     setActiveTab("basic");
@@ -201,7 +197,7 @@ export default function FormulaCategoriesPage() {
     nodes.map((node) => {
       const hasChildren = Boolean(node.children?.length);
       const isExpanded = search.trim() ? true : expanded.has(node.id);
-      const isSelected = node.id === selectedId;
+      const isSelected = node.id === effectiveSelectedId;
 
       return (
         <div key={node.id}>

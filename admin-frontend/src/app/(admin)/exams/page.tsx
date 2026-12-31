@@ -117,7 +117,7 @@ export default function ExamPapersPage() {
     },
   });
 
-  const papers = query.data ?? [];
+  const papers = useMemo(() => query.data ?? [], [query.data]);
   const summary = useMemo(() => computePaperSummary(papers), [papers]);
   const normalizedKeyword = settledKeyword.trim().toLowerCase();
 
@@ -189,6 +189,7 @@ export default function ExamPapersPage() {
     startResultsEnter();
   }, [clearLeaveFallback, commitDisplayedFilter, startResultsEnter]);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- drive the results transition state machine and timers */
   useEffect(() => {
     const nextFilter = { status: statusFilter, keyword: normalizedKeyword };
     targetFilterRef.current = nextFilter;
@@ -243,6 +244,7 @@ export default function ExamPapersPage() {
     statusFilter,
     updateResultsTransitionPhase,
   ]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(
     () => () => {

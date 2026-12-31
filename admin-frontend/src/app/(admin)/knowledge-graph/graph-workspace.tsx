@@ -396,11 +396,13 @@ export default function KnowledgeGraphWorkspace({
       }),
   });
 
+  /* eslint-disable react-hooks/set-state-in-effect -- select the default subject once the subject list loads */
   useEffect(() => {
     if (subjectId || !subjects.data?.length) return;
     const selected = selectDefaultSubject(subjects.data);
     if (selected) setSubjectId(String(selected.id));
   }, [subjectId, subjects.data]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     const next = searchDraft.trim();
@@ -597,6 +599,7 @@ export default function KnowledgeGraphWorkspace({
       ?.scrollIntoView({ block: "start" });
   }, [activeSection, settingsOpen]);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- discard stale selection and pointers when graph data changes */
   useEffect(() => {
     if (!graph.data) return;
     labelSpritesRef.current.clear();
@@ -609,6 +612,7 @@ export default function KnowledgeGraphWorkspace({
       current != null && !graphData.nodeById.has(current) ? null : current,
     );
   }, [graph.data, graphData.nodeById]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const selectedNode = useMemo(
     () => (selectedId == null ? null : graphData.nodeById.get(selectedId) ?? null),

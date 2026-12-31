@@ -131,6 +131,7 @@ function PendingUploadPanel({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <div className="flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-card">
+            {/* eslint-disable-next-line @next/next/no-img-element -- local File object URL preview */}
             <img src={previewUrl} alt="待上传图片预览" className="h-full w-full object-contain" />
           </div>
           <div className="min-w-0">
@@ -386,6 +387,7 @@ export function FormulaGraphAssetPanel({ cardId, canUpdate }: Props) {
                   </div>
                 </div>
               ) : (
+                // eslint-disable-next-line @next/next/no-img-element -- runtime generated graph asset
                 <img
                   src={getDisplayUrl(effective)}
                   alt="函数图像"

@@ -252,7 +252,6 @@ export function FormulaEditWorkbench({ cardId, initialData, onClose, onSaved }: 
   const [savedVersion, setSavedVersion] = useState(initialData.version);
   const [savedUpdatedAt, setSavedUpdatedAt] = useState(initialData.updatedAt);
   const [savedUpdatedBy, setSavedUpdatedBy] = useState(initialData.updatedBy);
-  const [savedSnapshot, setSavedSnapshot] = useState("");
   const submittedSnapshotRef = useRef("");
   const blockEditorRef = useRef<HTMLElement>(null);
   const previewRailRef = useRef<HTMLElement>(null);
@@ -367,9 +366,7 @@ export function FormulaEditWorkbench({ cardId, initialData, onClose, onSaved }: 
     buildFunctionProperties,
   ]);
 
-  useEffect(() => {
-    if (!savedSnapshot) setSavedSnapshot(serializeForm());
-  }, [savedSnapshot, serializeForm]);
+  const [savedSnapshot, setSavedSnapshot] = useState(() => serializeForm());
 
   const currentSnapshot = serializeForm();
   const isDirty = Boolean(savedSnapshot && currentSnapshot !== savedSnapshot);

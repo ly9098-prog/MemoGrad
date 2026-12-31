@@ -247,9 +247,12 @@ describe("formula page and graph request lifecycle", () => {
     h.mutations[2].onSuccess!({
       items: [{ id: 1, status: "published" }, { id: 2, status: "not_found" }, { id: 3, status: "rejected" }],
     } as never);
-    const update = h.setters[10].mock.calls[0][0] as (ids: Set<number>) => Set<number>;
-    expect([...update(new Set([1, 2, 3, 4]))]).toEqual([2, 4]);
-    expect(h.setters[11]).toHaveBeenCalledWith(false);
+    const update = h.setters
+      .map((setter) => setter.mock.calls[0]?.[0])
+      .find((value): value is (ids: Set<number>) => Set<number> => typeof value === "function");
+    expect(update).toBeTypeOf("function");
+    expect([...update!(new Set([1, 2, 3, 4]))]).toEqual([2, 4]);
+    expect(h.setters.some((setter) => setter.mock.calls.some(([value]) => value === false))).toBe(true);
     expect(h.invalidate).toHaveBeenCalledWith({ queryKey: ["admin-formulas"] });
   });
 

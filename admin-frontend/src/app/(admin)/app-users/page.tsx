@@ -34,6 +34,7 @@ import {
   FilterChip,
   useDirectorySearchShortcut,
 } from "@/components/admin/directory-controls";
+import Image from "next/image";
 import { accountAvatar } from "@/lib/account-format";
 import { StatusBadge } from "@/components/status-badge";
 import { useStaggeredEntrance } from "@/components/motion/staggered-entrance";
@@ -114,7 +115,16 @@ const PAGE_SIZE_OPTIONS = [
 
 function UserAvatar({ user, size = "md" }: { user: AppUser; size?: "md" | "lg" }) {
   const dimension = size === "lg" ? "h-14 w-14" : "h-10 w-10";
-  return <img src={accountAvatar(user.avatar_url)} alt="" className={cn(dimension, "shrink-0 rounded-full border border-border bg-accent object-cover")} />;
+  return (
+    <Image
+      src={accountAvatar(user.avatar_url)}
+      alt=""
+      width={size === "lg" ? 56 : 40}
+      height={size === "lg" ? 56 : 40}
+      unoptimized
+      className={cn(dimension, "shrink-0 rounded-full border border-border bg-accent object-cover")}
+    />
+  );
 }
 
 function TypeBadge({ user }: { user: AppUser }) {
@@ -407,10 +417,12 @@ export default function AppUsersPage() {
   }, [searchInput, keyword]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clamp page after the filtered result set shrinks
     if (displayedUsers && page > totalPages) setPage(totalPages);
   }, [displayedUsers, page, totalPages]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear selection whenever the filter scope changes
     setSelectedIds(new Set());
   }, [page, pageSize, keyword, userType, status, createdFrom, createdTo]);
 
