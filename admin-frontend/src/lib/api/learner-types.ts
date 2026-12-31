@@ -112,6 +112,133 @@ export type PracticeBatchSubmitResponse = {
   knowledge_session: PracticeKnowledgeSession | null;
 };
 
+// ── 今日复习（与后端 review_scheduler 契约对齐） ──
+
+export type ReviewQuestion = {
+  schedule_id: number;
+  question_id: number;
+  question_version_id: number;
+  occurrence_seq: number;
+  subject_id: number | null;
+  subject_code: string;
+  subject_name: string;
+  question_type: string;
+  stem: string;
+  options: Record<string, string>;
+  content: Record<string, unknown>;
+  knowledge_points: string[];
+  image_url: unknown[] | string | null;
+  interval: number;
+  repetitions: number;
+  ease_factor: number;
+  algorithm_version: string;
+  review_stage: string;
+  priority_reason?: string;
+};
+
+export type ReviewOverview = {
+  date: string;
+  today_due_count: number;
+  today_completed_count: number;
+  today_remaining_count: number;
+  today_overdue_count: number;
+  today_new_due_count: number;
+  estimated_minutes: number;
+  recommended_today_count: number;
+  beyond_recommended_count: number;
+  budget_source: string;
+  days_to_exam: number | null;
+  exam_phase: string;
+  priority_note: string;
+  plan_target_date: string | null;
+  plan_expired: boolean;
+  batch_size: number;
+  current_batch_no: number;
+  total_batch_count: number;
+  remaining_batch_count: number;
+  all_question_ids: number[];
+  completed_question_ids: number[];
+  remaining_question_ids: number[];
+  has_due_review: boolean;
+  is_completed: boolean;
+};
+
+export type ReviewNextBatchResponse = {
+  session_id: string;
+  group_id: string;
+  batch_no: number;
+  total_batch_count: number;
+  batch_size: number;
+  today_due_count: number;
+  today_completed_count: number;
+  today_remaining_count: number;
+  questions: ReviewQuestion[];
+};
+
+export type ReviewGradeResult = {
+  schedule_id: number;
+  question_id: number;
+  question_version_id: number;
+  occurrence_seq: number;
+  request_id: string;
+  success: boolean;
+  error: string | null;
+  error_code: string | null;
+  retryable: boolean;
+  refresh_required: boolean;
+  is_correct: boolean;
+  correct_answer: string;
+  rating: number;
+  algorithm_version: string;
+  review_stage?: string;
+  analysis: string | null;
+  interval_after: number;
+  ease_factor_after: number;
+  next_review_at: string | null;
+  mastery_percent: number;
+  mastered: boolean;
+  wrong_question_id: number | null;
+};
+
+export type ReviewGradeResponse = {
+  results: ReviewGradeResult[];
+  total: number;
+  correct_count: number;
+  wrong_count: number;
+};
+
+export type ReviewVariant = {
+  question_id: number;
+  question_version_id: number;
+  subject_id: number | null;
+  question_type: string;
+  stem: string;
+  knowledge_points: string[];
+};
+
+export type ReviewVariantsResponse = {
+  success: boolean;
+  reason: string;
+  knowledge_points: string[];
+  variants: ReviewVariant[];
+};
+
+export type ReviewTodayResult = {
+  date: string;
+  today_due_count: number;
+  today_completed_count: number;
+  correct_count: number;
+  wrong_count: number;
+  skipped_count: number;
+  mastered_count: number;
+  accuracy: number;
+  completion_rate: number;
+  updated_schedule_count: number;
+  tomorrow_due_count: number;
+  subject_stats: Array<Record<string, unknown>>;
+  is_completed: boolean;
+};
+
 export type PracticeKnowledgePointChange = {
   knowledge_point_id: number;
   name: string;

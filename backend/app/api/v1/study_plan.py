@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import cache
 from app.core.database import get_db
 from app.core.runtime_paths import API_V1_PREFIX
 from app.core.security import get_current_user
@@ -32,7 +33,10 @@ async def upsert_plan(
     current_user: User = Depends(get_current_user),
 ):
     try:
-        return await study_plan_service.upsert_study_plan(db, current_user.id, data)
+        result = await study_plan_service.upsert_study_plan(db, current_user.id, data)
+        await cache.delete(f"review:*:{current_user.id}*")
+        await cache.delete(f"stats:*:{current_user.id}*")
+        return result
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -46,4 +50,6 @@ async def deactivate_plan(
     current_user: User = Depends(get_current_user),
 ):
     await study_plan_service.deactivate_study_plan(db, current_user.id)
+    await cache.delete(f"review:*:{current_user.id}*")
+    await cache.delete(f"stats:*:{current_user.id}*")
     return None

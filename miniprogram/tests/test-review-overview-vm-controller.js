@@ -92,3 +92,68 @@ test('handles empty overview gracefully', () => {
   assert.equal(vm.todayProgressPercent, 0)
   assert.equal(vm.reviewBatchSize, 10)
 })
+
+test('keeps reviews beyond the recommended daily budget', () => {
+  const { controller } = createHarness()
+  const vm = controller.buildVM({
+    today_remaining_count: 42,
+    recommended_today_count: 30,
+    beyond_recommended_count: 12,
+  })
+
+  assert.equal(vm.recommendedTodayCount, 30)
+  assert.equal(vm.beyondRecommendedCount, 12)
+  assert.equal(vm.todayRemainingCount, 42)
+  assert.equal(vm.priorityNote, '')
+  assert.equal(vm.examPhase, 'unconfigured')
+  assert.equal(vm.examSummaryText, '未设置目标考期')
+})
+
+test('keeps exam phase and exam-safe priority note in the overview VM', () => {
+  const { controller } = createHarness()
+  const vm = controller.buildVM({
+    today_remaining_count: 48,
+    recommended_today_count: 23,
+    beyond_recommended_count: 25,
+    exam_phase: 'sprint',
+    days_to_exam: 10,
+    priority_note: '距目标日 10 天，先完成逾期和薄弱题。',
+    plan_expired: false,
+  })
+
+  assert.equal(vm.examPhase, 'sprint')
+  assert.equal(vm.daysToExam, 10)
+  assert.ok(vm.priorityNote.includes('逾期'))
+  assert.equal(vm.examSummaryText, '距目标考期 10 天 · 考前冲刺')
+})
+
+test('falls back to the default 40 soft budget and explains expired plans', () => {
+  const { controller } = createHarness()
+  const vm = controller.buildVM({
+    today_remaining_count: 48,
+    exam_phase: 'expired',
+    plan_expired: true,
+  })
+
+  assert.equal(vm.recommendedTodayCount, 40)
+  assert.equal(vm.beyondRecommendedCount, 8)
+  assert.equal(vm.planExpired, true)
+  assert.equal(vm.examSummaryText, '考期已过 · 已回退默认预算')
+})
+
+test('shows zero recommendation and overflow after the soft budget is used up', () => {
+  const { controller } = createHarness()
+  const vm = controller.buildVM({
+    today_due_count: 50,
+    today_completed_count: 45,
+    today_remaining_count: 5,
+    recommended_today_count: 0,
+    beyond_recommended_count: 5,
+  })
+
+  assert.equal(vm.recommendedTodayCount, 0)
+  assert.equal(vm.beyondRecommendedCount, 5)
+  assert.equal(vm.todayRemainingCount, 5)
+  assert.equal(vm.todayCompletedCount, 45)
+  assert.equal(vm.todayProgressPercent, 90)
+})

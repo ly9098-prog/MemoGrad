@@ -1,6 +1,7 @@
 const ROUTE_LABELS: Record<string, string> = {
   "/dashboard": "首页",
   "/mistakes": "错题本",
+  "/mistakes/review": "今日复习",
   "/practice": "练习",
   "/questions": "题库",
   "/formulas": "公式库",

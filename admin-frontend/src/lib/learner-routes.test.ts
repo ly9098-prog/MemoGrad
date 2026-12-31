@@ -8,6 +8,7 @@ describe("ordinary-user read-only navigation", () => {
     "/practice",
     "/practice/knowledge",
     "/mistakes",
+    "/mistakes/review",
     "/formulas",
     "/account/settings",
     "/questions/7",

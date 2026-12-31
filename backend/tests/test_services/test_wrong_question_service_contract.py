@@ -90,7 +90,9 @@ class FakeDb:
     async def scalar(self, statement):
         self.statements.append(statement)
         self.events.append("scalar")
-        return self.scalar_responses.pop(0)
+        if self.scalar_responses:
+            return self.scalar_responses.pop(0)
+        return None
 
     async def commit(self):
         self.events.append("commit")
@@ -159,6 +161,10 @@ def install_review_spies(
             raise value
         return value
 
+    async def lock_user_spy(db, user_id):
+        calls.setdefault("lock_user", []).append(user_id)
+
+    monkeypatch.setattr(review_scheduler, "lock_review_user", lock_user_spy)
     monkeypatch.setattr(review_scheduler, "lock_question_review_state", lock_spy)
     monkeypatch.setattr(review_scheduler, "auto_schedule_wrong_question", auto_spy)
     monkeypatch.setattr(review_scheduler, "set_mastered_state", mastered_spy)
@@ -806,7 +812,7 @@ async def test_batch_operate_unknown_action_still_commits_and_reports_not_found(
         "skipped_count": 1,
         "skipped_ids": [999],
     }
-    assert calls == {"lock": [], "auto": [], "mastered": []}
+    assert calls == {"lock": [], "auto": [], "mastered": [], "lock_user": [USER]}
     assert db.events.count("commit") == 1
     assert len(db.statements) == 1
     select_sql = db.sql(0).lower()
@@ -836,7 +842,7 @@ async def test_batch_add_to_review_reactivates_row_and_rebinds_schedule(monkeypa
         mastered_at=NOW,
         question_version_id=71,
     )
-    db = FakeDb([Result(rows=[wq])], scalar_responses=[None])
+    db = FakeDb([Result(rows=[wq])], scalar_responses=[None, None])
 
     result = await wqs.batch_operate(db, USER, "add_to_review", [4])
 
@@ -853,7 +859,7 @@ async def test_batch_add_to_review_reactivates_row_and_rebinds_schedule(monkeypa
     assert db.events.count("begin_nested") == 1
     assert db.events.count("begin_nested_exit") == 1
     assert db.events.count("commit") == 1
-    assert len(db.statements) == 2  # select + schedule lookup
+    assert len(db.statements) == 3  # select + locked reload + schedule lookup
 
 
 @pytest.mark.asyncio
@@ -884,6 +890,7 @@ async def test_batch_add_to_review_skips_unchanged_and_swallows_errors(monkeypat
     db = FakeDb(
         [Result(rows=[unchanged, explosive])],
         scalar_responses=[
+            None,
             SimpleNamespace(
                 question_version_id=70,
                 is_active=True,
@@ -925,7 +932,7 @@ async def test_batch_add_to_review_forces_future_schedule_and_bumps_occurrence(
         next_review_at=NOW + timedelta(days=5),
         occurrence_seq=3,
     )
-    db = FakeDb([Result(rows=[wq])], scalar_responses=[schedule])
+    db = FakeDb([Result(rows=[wq])], scalar_responses=[None, schedule])
 
     result = await wqs.batch_operate(db, USER, "add_to_review", [1])
 
@@ -956,7 +963,7 @@ async def test_batch_add_to_review_rebinds_when_version_differs(monkeypatch):
         next_review_at=NOW + timedelta(days=5),
         occurrence_seq=2,
     )
-    db = FakeDb([Result(rows=[wq])], scalar_responses=[stale])
+    db = FakeDb([Result(rows=[wq])], scalar_responses=[None, stale])
 
     result = await wqs.batch_operate(db, USER, "add_to_review", [1])
 
@@ -1005,7 +1012,7 @@ async def test_batch_remove_from_book_deactivates_row_and_schedule(monkeypatch):
     schedule = SimpleNamespace(is_active=True, occurrence_seq=2)
     db = FakeDb(
         [Result(rows=[active, inactive, no_schedule])],
-        scalar_responses=[schedule, None],
+        scalar_responses=[None, None, schedule],
     )
 
     result = await wqs.batch_operate(db, USER, "remove_from_book", [1, 2, 3])

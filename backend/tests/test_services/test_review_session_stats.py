@@ -8,6 +8,7 @@
   非法计时元数据静默丢弃
 - grade_batch_review 把 session_meta 传递给计时记录
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -38,7 +39,9 @@ def monkeypatch_module():
 
 @pytest_asyncio.fixture(loop_scope="module", scope="module")
 async def isolated_db(monkeypatch_module):
-    tmp = tempfile.NamedTemporaryFile(prefix="review_session_stats_", suffix=".db", delete=False)
+    tmp = tempfile.NamedTemporaryFile(
+        prefix="review_session_stats_", suffix=".db", delete=False
+    )
     tmp.close()
     monkeypatch_module.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{tmp.name}")
     monkeypatch_module.setenv("REDIS_URL", "")
@@ -56,7 +59,9 @@ async def isolated_db(monkeypatch_module):
         f"sqlite+aiosqlite:///{tmp.name}",
         connect_args={"check_same_thread": False},
     )
-    session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    session_factory = async_sessionmaker(
+        engine, class_=AsyncSession, expire_on_commit=False
+    )
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
@@ -81,13 +86,27 @@ async def reset_tables(isolated_db):
     )
     from app.models.practice_session import PracticeSession
     from app.models.question import Question
-    from app.models.review_scheduler import ReviewSchedule, ReviewSession
+    from app.models.review_scheduler import (
+        ReviewRecord,
+        ReviewSchedule,
+        ReviewSession,
+        ReviewSessionOccurrence,
+    )
     from app.models.user import User
 
     async with isolated_db.async_session() as db:
         for model in (
-            ReviewSession, ReviewSchedule, PomodoroPauseInterval, PomodoroSession,
-            PracticeSession, UserPomodoroSettings, Question, Subject, User,
+            ReviewSessionOccurrence,
+            ReviewRecord,
+            ReviewSession,
+            ReviewSchedule,
+            PomodoroPauseInterval,
+            PomodoroSession,
+            PracticeSession,
+            UserPomodoroSettings,
+            Question,
+            Subject,
+            User,
         ):
             await db.execute(delete(model))
         await db.commit()
@@ -109,7 +128,9 @@ async def _make_user(db, openid: str) -> int:
 async def _make_subject(db, code: str, name: str) -> int:
     from app.models.admin import Subject
 
-    subj = Subject(code=code, name=name, level=1, path=code, is_active=True, sort_order=0)
+    subj = Subject(
+        code=code, name=name, level=1, path=code, is_active=True, sort_order=0
+    )
     db.add(subj)
     await db.flush()
     return subj.id
@@ -119,9 +140,16 @@ def _make_review(uid, subj, started, finished, duration, request_id="seg1:1"):
     from app.models.review_scheduler import ReviewSession
 
     return ReviewSession(
-        user_id=uid, subject_id=subj, request_id=request_id,
-        started_at=started, finished_at=finished, duration_sec=duration,
-        question_count=5, correct_count=4, wrong_count=1, status="completed",
+        user_id=uid,
+        subject_id=subj,
+        request_id=request_id,
+        started_at=started,
+        finished_at=finished,
+        duration_sec=duration,
+        question_count=5,
+        correct_count=4,
+        wrong_count=1,
+        status="completed",
     )
 
 
@@ -129,35 +157,68 @@ def _make_pomo(uid, subj, start, end, actual):
     from app.models.pomodoro import PomodoroSession
 
     return PomodoroSession(
-        user_id=uid, subject_id=subj, preset="standard",
-        work_duration=25, break_duration=5,
-        start_time=start, end_time=end, actual_duration=actual, status="completed",
+        user_id=uid,
+        subject_id=subj,
+        preset="standard",
+        work_duration=25,
+        break_duration=5,
+        start_time=start,
+        end_time=end,
+        actual_duration=actual,
+        status="completed",
     )
 
 
-async def _make_schedule(db, uid, subject_id, *, schedule_subject=True) -> int:
+async def _make_schedule(
+    db, uid, subject_id, *, schedule_subject=True, is_correct=True
+) -> int:
     """Question + ReviewSchedule; schedule_subject=False 模拟 subject_id 为空的旧数据。"""
     from app.models.question import Question
-    from app.models.review_scheduler import ReviewSchedule
+    from app.models.review_scheduler import ReviewRecord, ReviewSchedule
 
     q = Question(
-        subject_id=subject_id, question_type="single_choice", content={"stem": "q"},
-        options={"A": "a", "B": "b"}, answer="A", difficulty=3, is_active=True,
+        subject_id=subject_id,
+        question_type="single_choice",
+        content={"stem": "q"},
+        options={"A": "a", "B": "b"},
+        answer="A",
+        difficulty=3,
+        is_active=True,
     )
     db.add(q)
     await db.flush()
     sch = ReviewSchedule(
-        user_id=uid, question_id=q.id, question_version_id=1,
+        user_id=uid,
+        question_id=q.id,
+        question_version_id=1,
         subject_id=subject_id if schedule_subject else None,
         next_review_at=_utc(2026, 8, 8, 0, 0),
     )
     db.add(sch)
     await db.flush()
+    db.add(
+        ReviewRecord(
+            user_id=uid,
+            question_id=q.id,
+            question_version_id=1,
+            schedule_id=sch.id,
+            occurrence_seq=0,
+            rating=4 if is_correct else 1,
+            request_id=f"timed-review-{sch.id}",
+            is_correct=is_correct,
+        )
+    )
+    await db.flush()
     return sch.id
 
 
 def _ok(schedule_id, is_correct=True):
-    return {"schedule_id": schedule_id, "success": True, "is_correct": is_correct}
+    return {
+        "schedule_id": schedule_id,
+        "success": True,
+        "is_correct": is_correct,
+        "request_id": f"timed-review-{schedule_id}",
+    }
 
 
 async def _review_rows(isolated_db, uid):
@@ -167,15 +228,20 @@ async def _review_rows(isolated_db, uid):
 
     async with isolated_db.async_session() as db:
         return (
-            await db.execute(
-                select(ReviewSession)
-                .where(ReviewSession.user_id == uid)
-                .order_by(ReviewSession.request_id)
+            (
+                await db.execute(
+                    select(ReviewSession)
+                    .where(ReviewSession.user_id == uid)
+                    .order_by(ReviewSession.request_id)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
 
 
 # ── 统计口径 ─────────────────────────────────────────────────────────
+
 
 class TestReviewStatisticsMerge:
     @pytest.mark.asyncio
@@ -187,14 +253,20 @@ class TestReviewStatisticsMerge:
         async with isolated_db.async_session() as db:
             uid = await _make_user(db, "u_review_only")
             subj = await _make_subject(db, "math2_r1", "高等数学")
-            db.add(_make_review(uid, subj, _utc(2026, 8, 8, 2, 0), _utc(2026, 8, 8, 2, 10), 600))
+            db.add(
+                _make_review(
+                    uid, subj, _utc(2026, 8, 8, 2, 0), _utc(2026, 8, 8, 2, 10), 600
+                )
+            )
             await db.commit()
 
         async with isolated_db.async_session() as db:
             stats = await svc.get_stats(db, uid)
             summary = await svc.get_daily_summary(db, uid, date(2026, 8, 8))
             trends = await svc.get_trends(db, uid, days=7)
-            range_summary = await svc.get_range_summary(db, uid, date(2026, 8, 8), date(2026, 8, 8))
+            range_summary = await svc.get_range_summary(
+                db, uid, date(2026, 8, 8), date(2026, 8, 8)
+            )
 
         assert stats["today_duration_sec"] == 600
         assert stats["today_sessions"] == 0  # 顶层 sessions 保持番茄次数
@@ -208,16 +280,26 @@ class TestReviewStatisticsMerge:
         assert range_summary["active_days"] == 1
 
     @pytest.mark.asyncio
-    async def test_review_practice_pomodoro_sum_and_overlap_dedup(self, isolated_db, monkeypatch):
+    async def test_review_practice_pomodoro_sum_and_overlap_dedup(
+        self, isolated_db, monkeypatch
+    ):
         from app.core import time_utils
         from app.models.practice_session import PracticeSession
         from app.services import pomodoro_service as svc
 
         def _make_practice(uid, subj, started, finished, duration):
             return PracticeSession(
-                user_id=uid, subject_id=subj, request_id="p1", mode="random",
-                started_at=started, finished_at=finished, duration_sec=duration,
-                question_count=5, answered_count=5, correct_count=5, wrong_count=0,
+                user_id=uid,
+                subject_id=subj,
+                request_id="p1",
+                mode="random",
+                started_at=started,
+                finished_at=finished,
+                duration_sec=duration,
+                question_count=5,
+                answered_count=5,
+                correct_count=5,
+                wrong_count=0,
                 status="completed",
             )
 
@@ -226,9 +308,21 @@ class TestReviewStatisticsMerge:
             uid = await _make_user(db, "u_review_mix")
             subj = await _make_subject(db, "math2_r2", "高等数学")
             # 番茄 02:00-02:25；复习 02:20-02:30（后 5 分钟未被番茄覆盖）；刷题 03:00-03:20
-            db.add(_make_pomo(uid, subj, _utc(2026, 8, 8, 2, 0), _utc(2026, 8, 8, 2, 25), 1500))
-            db.add(_make_review(uid, subj, _utc(2026, 8, 8, 2, 20), _utc(2026, 8, 8, 2, 30), 600))
-            db.add(_make_practice(uid, subj, _utc(2026, 8, 8, 3, 0), _utc(2026, 8, 8, 3, 20), 1200))
+            db.add(
+                _make_pomo(
+                    uid, subj, _utc(2026, 8, 8, 2, 0), _utc(2026, 8, 8, 2, 25), 1500
+                )
+            )
+            db.add(
+                _make_review(
+                    uid, subj, _utc(2026, 8, 8, 2, 20), _utc(2026, 8, 8, 2, 30), 600
+                )
+            )
+            db.add(
+                _make_practice(
+                    uid, subj, _utc(2026, 8, 8, 3, 0), _utc(2026, 8, 8, 3, 20), 1200
+                )
+            )
             await db.commit()
 
         async with isolated_db.async_session() as db:
@@ -244,9 +338,26 @@ class TestReviewStatisticsMerge:
         async with isolated_db.async_session() as db:
             uid = await _make_user(db, "u_review_hist")
             subj = await _make_subject(db, "math2_r3", "高等数学")
-            db.add(_make_pomo(uid, subj, _utc(2026, 8, 8, 2, 0), _utc(2026, 8, 8, 2, 25), 1500))
-            db.add(_make_review(uid, subj, _utc(2026, 8, 8, 3, 0), _utc(2026, 8, 8, 3, 10), 540))
-            db.add(_make_review(uid, None, _utc(2026, 8, 7, 3, 0), _utc(2026, 8, 7, 3, 10), 60, "seg0:none"))
+            db.add(
+                _make_pomo(
+                    uid, subj, _utc(2026, 8, 8, 2, 0), _utc(2026, 8, 8, 2, 25), 1500
+                )
+            )
+            db.add(
+                _make_review(
+                    uid, subj, _utc(2026, 8, 8, 3, 0), _utc(2026, 8, 8, 3, 10), 540
+                )
+            )
+            db.add(
+                _make_review(
+                    uid,
+                    None,
+                    _utc(2026, 8, 7, 3, 0),
+                    _utc(2026, 8, 7, 3, 10),
+                    60,
+                    "seg0:none",
+                )
+            )
             await db.commit()
 
         async with isolated_db.async_session() as db:
@@ -273,8 +384,16 @@ class TestReviewStatisticsMerge:
         async with isolated_db.async_session() as db:
             uid = await _make_user(db, "u_review_life")
             subj = await _make_subject(db, "math2_r4", "高等数学")
-            db.add(_make_review(uid, subj, _utc(2026, 8, 5, 2, 0), _utc(2026, 8, 5, 2, 10), 600))
-            db.add(_make_pomo(uid, subj, _utc(2026, 8, 8, 2, 0), _utc(2026, 8, 8, 2, 25), 1500))
+            db.add(
+                _make_review(
+                    uid, subj, _utc(2026, 8, 5, 2, 0), _utc(2026, 8, 5, 2, 10), 600
+                )
+            )
+            db.add(
+                _make_pomo(
+                    uid, subj, _utc(2026, 8, 8, 2, 0), _utc(2026, 8, 8, 2, 25), 1500
+                )
+            )
             await db.commit()
 
         async with isolated_db.async_session() as db:
@@ -286,6 +405,7 @@ class TestReviewStatisticsMerge:
 
 
 # ── grade-batch 计时记录 ──────────────────────────────────────────────
+
 
 def _meta(request_id="seg_abcdef12", minutes_ago=10, duration=300):
     from app.core.time_utils import utcnow
@@ -310,16 +430,21 @@ class TestRecordReviewSession:
             math = await _make_subject(db, "math2_s1", "高等数学")
             ds = await _make_subject(db, "ds_s1", "数据结构")
             m1 = await _make_schedule(db, uid, math)
-            m2 = await _make_schedule(db, uid, math, schedule_subject=False)  # 回退 question.subject_id
+            m2 = await _make_schedule(
+                db, uid, math, schedule_subject=False, is_correct=False
+            )
             d1 = await _make_schedule(db, uid, ds)
             failed = await _make_schedule(db, uid, ds)
             await db.commit()
 
             results = [
-                _ok(m1), _ok(m2, is_correct=False), _ok(d1),
+                _ok(m1),
+                _ok(m2, is_correct=False),
+                _ok(d1),
                 {"schedule_id": failed, "success": False, "is_correct": False},
             ]
             await _record_review_session(db, uid, _meta(duration=301), results)
+            await db.commit()
 
         rows = await _review_rows(isolated_db, uid)
         by_subject = {r.subject_id: r for r in rows}
@@ -346,10 +471,13 @@ class TestRecordReviewSession:
             await _record_review_session(db, uid, _meta(duration=120), [_ok(s1)])
             # 网络重试：同一分段 id、更长时长，也不重复计时
             await _record_review_session(db, uid, _meta(duration=180), [_ok(s1)])
-            await _record_review_session(db, uid, _meta("seg_other_1", duration=60), [_ok(s1)])
+            await _record_review_session(
+                db, uid, _meta("seg_other_1", duration=60), [_ok(s1)]
+            )
+            await db.commit()
 
         rows = await _review_rows(isolated_db, uid)
-        assert sorted(r.duration_sec for r in rows) == [60, 120]
+        assert sorted(r.duration_sec for r in rows) == [120]
 
     @pytest.mark.asyncio
     async def test_invalid_or_missing_meta_records_nothing(self, isolated_db):
@@ -361,8 +489,12 @@ class TestRecordReviewSession:
             s1 = await _make_schedule(db, uid, math)
             await db.commit()
             await _record_review_session(db, uid, None, [_ok(s1)])
-            await _record_review_session(db, uid, _meta("seg_zero_01", duration=0), [_ok(s1)])
-            await _record_review_session(db, uid, {"request_id": "seg_bad_001", "duration_sec": "x"}, [_ok(s1)])
+            await _record_review_session(
+                db, uid, _meta("seg_zero_01", duration=0), [_ok(s1)]
+            )
+            await _record_review_session(
+                db, uid, {"request_id": "seg_bad_001", "duration_sec": "x"}, [_ok(s1)]
+            )
             await _record_review_session(
                 db, uid, _meta("seg_fail_01"), [{"schedule_id": s1, "success": False}]
             )
@@ -377,10 +509,14 @@ class TestRecordReviewSession:
         )
 
         future = (utcnow() + timedelta(hours=2)).isoformat() + "Z"
-        w = _normalize_review_session({
-            "request_id": "seg_clock_1", "started_at": future, "finished_at": future,
-            "duration_sec": 90,
-        })
+        w = _normalize_review_session(
+            {
+                "request_id": "seg_clock_1",
+                "started_at": future,
+                "finished_at": future,
+                "duration_sec": 90,
+            }
+        )
         assert w["finished_at"] <= utcnow()
         assert w["duration_sec"] == 90
         assert (w["finished_at"] - w["started_at"]).total_seconds() == 90
@@ -390,7 +526,9 @@ class TestRecordReviewSession:
         w = _normalize_review_session(meta)
         assert (w["finished_at"] - w["started_at"]).total_seconds() >= 200
 
-        huge = _normalize_review_session({"request_id": "seg_clock_3", "duration_sec": 10**9})
+        huge = _normalize_review_session(
+            {"request_id": "seg_clock_3", "duration_sec": 10**9}
+        )
         assert huge["duration_sec"] == REVIEW_SESSION_MAX_DURATION_SEC
 
     @pytest.mark.asyncio
@@ -418,10 +556,19 @@ class TestRecordReviewSession:
 
         monkeypatch.setattr(rs, "load_revision_views", fake_load_revision_views)
         monkeypatch.setattr(rs, "_record_review_session", fake_record)
+
+        async def lock_user(*args):
+            return None
+
+        monkeypatch.setattr(rs, "_lock_review_user", lock_user)
         meta = {"request_id": "seg_fwd_001", "duration_sec": 30}
         item = {
-            "schedule_id": 1, "question_id": 1, "question_version_id": 9,
-            "occurrence_seq": 0, "request_id": "req_item_01", "user_answer": "A",
+            "schedule_id": 1,
+            "question_id": 1,
+            "question_version_id": 9,
+            "occurrence_seq": 0,
+            "request_id": "req_item_01",
+            "user_answer": "A",
         }
         out = await rs.grade_batch_review(_DB(), 7, [item], session_meta=meta)
 

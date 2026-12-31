@@ -22,6 +22,9 @@ class ReviewQuestion(BaseModel):
     interval: int
     repetitions: int
     ease_factor: float
+    algorithm_version: str = "sm2_v1"
+    review_stage: str = "sm2_initial"
+    priority_reason: str = ""
 
 
 class TodayReviewResponse(BaseModel):
@@ -51,6 +54,8 @@ class ReviewHistoryItem(BaseModel):
     question_id: int
     question_version_id: int
     rating: int
+    algorithm_version: str = "sm2_v1"
+    analysis: str | None = None
     interval_after: int
     is_correct: bool | None = None
     user_answer: str | None = None
@@ -105,6 +110,9 @@ class BatchGradeResult(BaseModel):
     is_correct: bool
     correct_answer: str
     rating: int
+    algorithm_version: str = "unknown"
+    review_stage: str = ""
+    analysis: str | None = None
     interval_after: int
     ease_factor_after: float
     next_review_at: datetime | None = None
@@ -141,6 +149,14 @@ class TodayReviewOverviewResponse(BaseModel):
     today_overdue_count: int
     today_new_due_count: int
     estimated_minutes: int
+    recommended_today_count: int = 0
+    beyond_recommended_count: int = 0
+    budget_source: str = "default"
+    days_to_exam: int | None = None
+    exam_phase: str = "unconfigured"
+    priority_note: str = ""
+    plan_target_date: str | None = None
+    plan_expired: bool = False
     batch_size: int
     current_batch_no: int
     total_batch_count: int
@@ -166,6 +182,22 @@ class NextBatchResponse(BaseModel):
     today_completed_count: int = 0
     today_remaining_count: int = 0
     questions: list[ReviewQuestion] = []
+
+
+class ReviewVariantItem(BaseModel):
+    question_id: int
+    question_version_id: int
+    subject_id: int | None = None
+    question_type: str = ""
+    stem: str = ""
+    knowledge_points: list[str] = []
+
+
+class ReviewVariantsResponse(BaseModel):
+    success: bool
+    reason: str
+    knowledge_points: list[str] = []
+    variants: list[ReviewVariantItem] = []
 
 
 class TodayReviewResultResponse(BaseModel):

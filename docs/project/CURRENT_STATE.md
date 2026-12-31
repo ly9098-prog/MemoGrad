@@ -63,8 +63,8 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 
 ### 数据库
 
-- ORM（2026-12-29 AST 静态计数）：54 个模型模块（排除 `__init__.py`），51 个含表，94 个不同 `__tablename__`。
-- Alembic：157 个迁移文件；离线 `alembic heads` 唯一 head 为 `v38_notification_channels (head)`。
+- ORM（2026-12-31 静态复核）：54 个模型模块（排除 `__init__.py`），51 个含表，95 个不同 `__tablename__`。
+- Alembic：160 个迁移文件；离线 `alembic heads` 唯一 head 为 `v41_review_schedule_mastered_at (head)`。
 - 历史核验口径：2026-11-20 生产审查记录为 81 张物理表；2026-12-27 单节点 K3s 切换停写基线为 96 张 public 表、48,212 行，迁移版本已是 `v38_notification_channels`。这两个数字均为日期快照，本轮未直接连接生产库。
 - 主要数据域：身份/Admin/RBAC、题库/版本/知识点、导入/pipeline/batch、错题/复习/练习/行为、AI 日志/模型配置、番茄钟/水印/绑定/考试、通知与邮件投递、推荐/学习计划/导出/向量。
 
@@ -86,7 +86,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 
 - 刷题：随机/顺序/智能练习、知识点专项、错题重练；练习提交有单题和批量；逐题时间采集已实现。Web 用户端 `/practice/knowledge` 按知识点练习页（2026-12-30）读取知识地图目录与去重题量，以 `knowledge_point_id` + `include_descendants` 发起随机练习，整科目概览不直接发起练习。
 - 错题：列表、统计、任务流、详情、诊断/错因、批量掌握、重练；软删除。
-- 复习：SM-2 调度，质量 0–5、EF 下限 1.3、早期 1/6 天间隔；练习选题的 Leitner 与 SM-2 是不同机制。
+- 复习：按排期版本调度；存量 `sm2_v1` 保持质量 0–5、EF 下限 1.3、早期 1/6 天间隔，新错题默认 `retention_v2`（连续正确 1/2/4 天后进入适应性低频维护，同一上海自然日只推进一次）；今日概览按学习计划和考期提供软预算与考前降载，建议剩余扣除今日完成（含手动掌握并按题去重），容量耗尽显示 0 与超额但仍可继续，队列按逾期/薄弱/到期交错防饥饿；Web `/mistakes/review` 与小程序 `review-today` 共用 `/review/today/*`、`grade-batch` 和 `master/unmaster`，旧版本/冲突可刷新任务且同份提交幂等，批内重复 occurrence/request_id 返回稳定 `REVIEW_BATCH_DUPLICATE`，每条排期按用户全局锁与规范题目锁顺序串行，错题批量读取前先取用户锁且取得题目锁后重读实体，手动掌握/撤销锁内重读并拒绝 inactive 行（`changed=false` 无写入），v40 为存量 ReviewRecord 回填 `__legacy_pre_v40__` claim 使旧重放不计费，ReviewSessionOccurrence 与原 ReviewRecord 原子提交并保证同一 occurrence 最多计时一次，错误结果使用所属排期的 `algorithm_version`（无归属为 `unknown`）；v41 由排期自身持有掌握事件 `review_schedules.mastered_at`，孤儿排期也能掌握并计入今日完成，降级删除该列且孤儿时间戳不可恢复（降级前须整库备份并归档）；变式由最新权限版本提供并只走普通练习；练习选题的 Leitner 与复习调度是不同机制。
 - 统计看板：总览、学科、趋势、行为、遗忘、AI 诊断、Dashboard、成长；错题 AI 洞察当前为 `WRONG_BOOK_INSIGHT_VERSION = "v2"`，走 `/api/v1/stats/ai-diagnosis`，有 60 天证据边界、LLM 尝试和规则降级。
 - 408：试卷/题目/作答/历史/软删除；学习中心、知识地图、知识路径、自适应学习有对应模型/路由。知识地图 `overview` 科目汇总提供 `trainable_question_count`、`subjects/{id}` 节点提供 `subtree_trainable_question_count`，均为活跃考纲内按题去重（2026-12-30）。
 - 番茄钟：会话、学科分配、暂停区间、用户设置、统计；统计只计已结束会话。
@@ -166,6 +166,8 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 | 漂移 | 处理 |
 |---|---|
 | v5.6.5 发布后本页仍写生产 `v5.6.3` | 更新生产为 `v5.6.5@2a21a49a4`、Deploy `52780840564`、release_id `52780840564-1`；补充镜像 digest、上传耗时、无迁移与无 GitHub Release 边界；健康检查与协议 1 的既有部署说明保留 |
+| 复习策略新增模型/迁移后表与迁移计数仍为 94 / 157 | 同步为 95 个 ORM 表名、160 个 Alembic 文件，当前唯一 head 为 `v41_review_schedule_mastered_at`；历史生产迁移版本仍保留为发布快照 |
+| 复习回退文档未写 v41 降级会删除 `review_schedules.mastered_at` 及其备份要求 | `REVIEW_INTERVAL_POLICY_MIGRATION.md` 新增 4.1：孤儿排期掌握时间戳不可恢复、`wrong_questions.mastered_at` 冗余不可靠、降级前整库备份并归档非空事件；同步复习算法、冒烟清单与本页复习条目 |
 
 ### 2026-12-30
 

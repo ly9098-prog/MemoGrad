@@ -19,6 +19,7 @@ TODAY = date(2026, 10, 14)
 @pytest.fixture
 def plan_client(monkeypatch):
     db = AsyncMock()
+    db.scalar.return_value = SimpleNamespace(id=7, deleted_at=None)
     plan = SimpleNamespace(
         id=1,
         target_date=TODAY,
@@ -42,7 +43,9 @@ def plan_client(monkeypatch):
 
 
 @pytest.mark.parametrize("target_date", ["2026-10-14", "2026-12-20"])
-def test_put_saves_today_or_future_target_with_miniprogram_payload(plan_client, target_date):
+def test_put_saves_today_or_future_target_with_miniprogram_payload(
+    plan_client, target_date
+):
     client, db, plan, get_plan = plan_client
     payload = {
         "target_date": target_date,
@@ -85,7 +88,9 @@ def test_put_rejects_expired_target_before_reading_or_writing_plan(plan_client):
         {"priority_mode": "unknown"},
     ],
 )
-def test_put_keeps_schema_validation_for_invalid_plan_settings(plan_client, invalid_field):
+def test_put_keeps_schema_validation_for_invalid_plan_settings(
+    plan_client, invalid_field
+):
     client, db, _, get_plan = plan_client
     payload = {
         "target_date": "2026-12-20",

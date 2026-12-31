@@ -60,9 +60,16 @@ class ReviewSchedule(Base):
     interval: Mapped[int] = mapped_column(Integer, default=0)
     ease_factor: Mapped[float] = mapped_column(Float, default=2.5)
     repetitions: Mapped[int] = mapped_column(Integer, default=0)
+    algorithm_version: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="sm2_v1", server_default="sm2_v1"
+    )
     next_review_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     mastered: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Mastery event timestamp owned by the schedule. Manual mastery stamps it
+    # even when the wrong-book row is missing, so today's completion accounting
+    # never depends on a row the review flow does not own.
+    mastered_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     # Monotonic server-owned identity of the next review occurrence. Each
     # successful submission consumes exactly one occurrence and increments it.
@@ -121,6 +128,9 @@ class ReviewRecord(Base):
         Integer, ForeignKey("review_schedules.id"), nullable=True
     )
     rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    algorithm_version: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="sm2_v1", server_default="sm2_v1"
+    )
     interval_before: Mapped[int | None] = mapped_column(Integer, nullable=True)
     interval_after: Mapped[int | None] = mapped_column(Integer, nullable=True)
     ease_factor_before: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -168,3 +178,22 @@ class ReviewSession(Base):
     wrong_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="completed")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ReviewSessionOccurrence(Base):
+    """One timing claim per immutable review record, across all client segments."""
+
+    __tablename__ = "review_session_occurrences"
+    __table_args__ = (
+        Index(
+            "ix_review_session_occurrences_user_session",
+            "user_id",
+            "session_request_id",
+        ),
+    )
+
+    review_record_id: Mapped[int] = mapped_column(
+        ForeignKey("review_records.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    session_request_id: Mapped[str] = mapped_column(String(128), nullable=False)

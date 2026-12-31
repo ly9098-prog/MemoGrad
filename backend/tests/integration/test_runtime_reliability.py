@@ -630,6 +630,12 @@ async def test_postgres_diagnosis_single_flight_and_lease_loss_recovery(
 
 
 async def test_postgres_admin_retry_preserves_active_outbox_lease(monkeypatch):
+    # DurableTaskQueue re-reads the deployment profile from the process
+    # environment, so APP_ENV and DEPLOYMENT_PROFILE must move together here.
+    # Patching only Settings leaves the CI step env (test/local_import) in
+    # place and profile detection fails closed on the mixed pair.
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("DEPLOYMENT_PROFILE", "cloud_api")
     monkeypatch.setattr(settings, "APP_ENV", "production")
     monkeypatch.setattr(settings, "DEPLOYMENT_PROFILE", "cloud_api")
     monkeypatch.setattr(settings, "DEPLOY_PROFILE", "")

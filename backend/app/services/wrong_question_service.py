@@ -45,10 +45,11 @@ async def _load_wrong_question(
     db: AsyncSession, user_id: int, question_id: int
 ) -> WrongQuestion | None:
     result = await db.execute(
-        select(WrongQuestion).where(
-            WrongQuestion.user_id == user_id,
-            WrongQuestion.question_id == question_id,
+        select(WrongQuestion)
+        .where(
+            WrongQuestion.user_id == user_id, WrongQuestion.question_id == question_id
         )
+        .execution_options(populate_existing=True)
     )
     return result.scalars().first()
 
@@ -668,15 +669,35 @@ def _empty_batch_result(action: str) -> dict:
     }
 
 
+async def _lock_batch_review_user(db: AsyncSession, user_id: int) -> None:
+    """Acquire the per-user review lock before any batch entity is loaded."""
+    from app.services import review_scheduler
+
+    await review_scheduler.lock_review_user(db, user_id)
+
+
+async def _reload_locked_wrong_question(
+    db: AsyncSession, user_id: int, wq_id: int
+) -> WrongQuestion | None:
+    """Refresh the identity-mapped row under the held question/user lock."""
+    return await db.scalar(
+        select(WrongQuestion)
+        .where(WrongQuestion.id == wq_id, WrongQuestion.user_id == user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+
 async def _load_batch_wrong_questions(
     db: AsyncSession, user_id: int, deduped_ids: list[int]
 ) -> tuple[dict[int, WrongQuestion], list[int]]:
     # Fetch all WQs belonging to current user in one query
     result = await db.execute(
-        select(WrongQuestion).where(
-            WrongQuestion.id.in_(deduped_ids),
-            WrongQuestion.user_id == user_id,
+        select(WrongQuestion)
+        .where(
+            WrongQuestion.id.in_(deduped_ids), WrongQuestion.user_id == user_id
         )
+        .execution_options(populate_existing=True)
     )
     wqs = {wq.id: wq for wq in result.scalars().all()}
 
@@ -715,10 +736,13 @@ async def _rebind_wrong_review_schedule(
     from app.services import review_scheduler
 
     schedule = await db.scalar(
-        select(ReviewSchedule).where(
+        select(ReviewSchedule)
+        .where(
             ReviewSchedule.user_id == user_id,
             ReviewSchedule.question_id == wq.question_id,
         )
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if schedule is not None and int(schedule.question_version_id) == int(
         wq.question_version_id
@@ -742,6 +766,7 @@ def _force_schedule_due_now(schedule: ReviewSchedule, rebound: bool) -> bool:
         changed = True
     if schedule.mastered:
         schedule.mastered = False
+        schedule.mastered_at = None
         changed = True
     if schedule.next_review_at is None or schedule.next_review_at > now:
         schedule.next_review_at = now
@@ -767,6 +792,9 @@ async def _add_wrong_question_to_review(
         await review_scheduler.lock_question_review_state(
             db, user_id=user_id, question_id=wq.question_id
         )
+        refreshed = await _reload_locked_wrong_question(db, user_id, wq.id)
+        if refreshed is not None:
+            wq = refreshed
         changed = _reactivate_wrong_question_row(wq)
         schedule, rebound = await _rebind_wrong_review_schedule(db, user_id, wq)
         changed = _force_schedule_due_now(schedule, rebound) or changed
@@ -800,6 +828,12 @@ async def _batch_set_mastered_state(
     updated_count = 0
     skipped_ids: list[int] = []
     for wq_id, wq in ordered_wqs:
+        await review_scheduler.lock_question_review_state(
+            db, user_id=user_id, question_id=wq.question_id
+        )
+        refreshed = await _reload_locked_wrong_question(db, user_id, wq_id)
+        if refreshed is not None:
+            wq = refreshed
         # Mastery actions are wrong-book actions and must only apply to rows
         # that are still active in the book. A stale page can race a remove
         # from another page/device; mutating that now-inactive row would make
@@ -834,6 +868,9 @@ async def _batch_remove_from_book(
         await review_scheduler.lock_question_review_state(
             db, user_id=user_id, question_id=wq.question_id
         )
+        refreshed = await _reload_locked_wrong_question(db, user_id, wq_id)
+        if refreshed is not None:
+            wq = refreshed
         if not wq.is_active:
             skipped_ids.append(wq_id)
             continue
@@ -841,10 +878,13 @@ async def _batch_remove_from_book(
         wq.is_active = False
         wq.removed_at = now
         schedule = await db.scalar(
-            select(ReviewSchedule).where(
+            select(ReviewSchedule)
+            .where(
                 ReviewSchedule.user_id == user_id,
                 ReviewSchedule.question_id == wq.question_id,
             )
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
         if schedule is not None:
             schedule.is_active = False
@@ -892,6 +932,7 @@ async def batch_operate(
     if not deduped_ids:
         return _empty_batch_result(action)
 
+    await _lock_batch_review_user(db, user_id)
     wqs, not_found_ids = await _load_batch_wrong_questions(db, user_id, deduped_ids)
     ordered_wqs = _ordered_batch_wrong_questions(wqs)
 

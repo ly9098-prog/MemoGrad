@@ -52,19 +52,11 @@ content: content,
 image_url: raw.image_url || null,
 interval: raw.interval || 0,
 repetitions: raw.repetitions || 0,
-ease_factor: raw.ease_factor || 2.5,
+ease_factor: raw.ease_factor || 2.5, algorithm_version: raw.algorithm_version || 'sm2_v1', review_stage: raw.review_stage || '', priority_reason: raw.priority_reason || '',
 knowledge_points: raw.knowledge_points, knowledgePoints: raw.knowledgePoints,
 knowledgePoint: raw.knowledgePoint, knowledge_point: raw.knowledge_point,
 knowledge_point_name: raw.knowledge_point_name,
 }
 }
 
-module.exports = {
-  KF,
-  REVIEW_BATCH_SIZE_OPTIONS,
-  REVIEW_DRAFT_PREFIX,
-  normalizeReviewBatchSize,
-  formatReviewElapsed,
-  reviewFailureNeedsRefresh,
-  normalizeReviewQuestion,
-}
+module.exports = { KF, REVIEW_BATCH_SIZE_OPTIONS, REVIEW_DRAFT_PREFIX, normalizeReviewBatchSize, formatReviewElapsed, reviewFailureNeedsRefresh, normalizeReviewQuestion }
