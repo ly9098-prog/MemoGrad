@@ -15,7 +15,7 @@
 - `practice_records` 保存单题记录，`practice_sessions` 保存一次练习会话。
 - `WrongQuestion` 保存错题分析与状态；SM-2 参数在 `ReviewSchedule`，不冗余到错题。
 - `ReviewRecord` 保存复习历史；`grade-batch` 是复习评分入口。
-- 练习选题的 Leitner 与复习的 SM-2 是不同机制，不要混写。
+- 练习选题的 Leitner 与复习调度是不同机制，不要混写；复习策略按每条排期 `algorithm_version` 区分，存量保留 SM-2，新错题默认使用 `retention_v2`。
 
 ## 任务入口
 

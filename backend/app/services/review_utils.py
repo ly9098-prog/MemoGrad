@@ -25,8 +25,12 @@ def review_mastery_percent(repetitions: int | None) -> int:
     return _REVIEW_MASTERY_BY_REPETITIONS.get(reps, 20)
 
 
-def review_auto_mastered(repetitions: int | None) -> bool:
+def review_auto_mastered(
+    repetitions: int | None, algorithm_version: str = "sm2_v1"
+) -> bool:
     """Return True when repetitions reach the auto-mastery threshold."""
+    if algorithm_version == "retention_v2":
+        return False
     return max(0, int(repetitions or 0)) >= _REVIEW_AUTO_MASTER_REPETITIONS
 
 

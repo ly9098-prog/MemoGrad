@@ -1,14 +1,19 @@
-# SM-2 复习调度系统设计
+# 版本化复习调度系统设计
 
 > 基于代码真实状态的架构设计文档。描述当前系统边界、数据职责、同步策略与技术债。
-> 最后更新：2026-12-29（按当前源码复核版本绑定、occurrence 序号、请求幂等与分组时长边界；ReviewSchedule 仍为唯一数据源）
+> 2026-12-31 增补 `retention_v2`。本文中“SM-2 规则冻结”及后续 2026-12-29 基线是 `sm2_v1` 兼容规则；当前按每条排期的 `algorithm_version` 选择策略。
 
-**2026-12-29 当前实现约束**：
+**2026-12-31 当前实现约束**：
 
 - `ReviewSchedule` 以 `(user_id, question_id)` 唯一，持有不可变 `question_version_id`、单调 `occurrence_seq`、`is_active` 与掌握状态；发题时可将待复习任务重绑定到最新题目版本和新的 occurrence。
+- `algorithm_version` 绑定于 `ReviewSchedule` 和 `ReviewRecord`。存量字段默认 `sm2_v1`；新错题排期默认 `retention_v2`，不批量重排已有到期日。
 - `POST /review/grade-batch` 必须提交 `schedule_id`、`question_id`、`question_version_id`、`occurrence_seq`、`request_id` 和作答，单次 1–40 题。服务端先按 `(user_id, request_id)` 解析重放：仅相同请求完整重放返回存储结果；同键不同 `schedule_id`、题目/版本、occurrence、评分或答案会被拒绝，不能绕成第二次评分。
-- 成功提交在 `ReviewRecord` 记录前后 SM-2 快照；`(schedule_id, occurrence_seq)` 与 `(user_id, request_id)` 分别唯一，因此同一 occurrence 不能被重复消费。
-- `review_sessions` 单独记录今日复习分组学习时长，按 `(user_id, request_id)` 幂等，跨科目时按成功题数拆分；它只进入学习时长统计，不参与判题或 SM-2。
+- 批内重复 `(schedule_id, occurrence_seq)` 或 `request_id` 只处理首次出现，重复项返回 `REVIEW_BATCH_DUPLICATE`；缺失/错误项的 `algorithm_version` 来自已授权 schedule 的存储版本，无归属时为 `unknown`，且不返回正确答案或解析。`total` 保持提交条目数，`correct_count`/`wrong_count` 仅统计成功条目。
+- 成功提交在 `ReviewRecord` 记录策略版本及既有间隔/难度快照；`(schedule_id, occurrence_seq)` 与 `(user_id, request_id)` 分别唯一，因此同一 occurrence 不能被重复消费。
+- `review_session_occurrences` 以 `review_record_id` 为唯一归属记录，`review_sessions` 与评分同一事务提交；同一 occurrence 最多计时一次，同一 session_id 下并发新 occurrence 用事务内原子 upsert 合并，跨科目按新成功题数拆分。`v40` 升级对迁移前存量 `ReviewRecord` 回填一条哨兵 claim（`session_request_id='__legacy_pre_v40__'`），旧记录重放不改计时，即便是旧分段键下已写入新 occurrence claim 之后；同一旧键的新 occurrence 正常计费。计时只进入学习时长统计，不参与判题或调度策略。
+- 所有复习/错题写路径先取得每用户全局事务锁，再按规范顺序取得题目 advisory lock（SQLite 为会话内存锁）及行锁；发题重绑先锁完整批次的题目再写回，避免轮转队列或重叠批次反向等待。错题批量在用户锁后才读取实体，取得题目锁后以 `populate_existing` 重读行；手动掌握/撤销在锁内重读并拒绝 inactive 行（`changed=false` 无写入）。PostgreSQL advisory/row lock 与 SQLite 锁的释放时点均为事务结束。
+- 今日任务由 `_get_today_review_task_state()` 生成稳定全量集合；`review_exam_planning.py` 只计算软预算、考期间隔前移分散和优先级顺序（预算内严格逾期→薄弱→到期，积压超预算时 6 槽交错轮转），不删除任务。`review_variants.py` 只读同知识点候选，变式进入普通练习，不写复习记录。Web `/mistakes/review` 与小程序 `review-today` 必须共用同一 `grade-batch` 幂等契约，普通练习 `/practice/batch-submit` 保持原语义。
+- 今日列表与 `next-batch` 在每用户锁内按窗口批量重读候选（单条 `IN` 查询，不逐题重读），等待锁期间被并发移出、掌握、评分完成或延期的排期不再下发；今日已评分或已掌握的行保留在完成侧，其余移出只减分母，仍按原优先级补位。今日完成口径统一为 Asia/Shanghai 自然日：评分只看当日 `last_reviewed_at`，手动掌握只看 `review_schedules.mastered_at`，空值或历史时间不计入，并按题目去重。掌握事件由排期自身持有（`v41_review_schedule_mastered_at`），因此没有 `WrongQuestion` 行的孤儿排期同样可以掌握并计入今日完成，重试幂等、撤销后回到待完成，且不伪造错题行；只有真正移出（`is_active=false`）的行保持 `changed=false` 无写入，合法重新加入仍走 `add_to_review`。
 - 第 6–7 节保留 2026-06-26 至 2026-10-23 的旧路径审计和修复过程；其中 `/review/submit`、`/wrong_questions/{id}/quality` 等均已移除，当前接口以第 5 节和 `backend/app/api/v1/review.py` 为准。
 
 ---
@@ -85,6 +90,7 @@
 │  │  id | user_id | question_id                   │   │
 │  │  question_version_id | subject_id(FK)         │   │
 │  │  interval | ease_factor | repetitions         │   │
+│  │  algorithm_version                         │   │
 │  │  next_review_at | last_reviewed_at            │   │
 │  │  occurrence_seq | is_active | mastered        │   │
 │  │  created_at | updated_at                      │   │
@@ -142,6 +148,7 @@ subject_id      int?          科目 FK（subjects.id，ondelete SET NULL，可�
 interval        int           当前复习间隔（天），SM-2 计算结果
 ease_factor     float         难度因子（E-Factor），SM-2 计算结果，下限 1.3
 repetitions     int           连续正确次数，SM-2 计算结果
+algorithm_version str         本条排期选择的版本策略，旧行 sm2_v1
 next_review_at  datetime?     下次复习时间（UTC naive datetime）
 last_reviewed_at datetime?    最近一次复习时间
 mastered        bool          是否标记为已掌握
@@ -164,6 +171,7 @@ schedule_id     int?          关联 ReviewSchedule（可空）
 occurrence_seq  int           本次复习对应的调度序号（schedule_id + occurrence_seq 唯一）
 request_id      str           请求幂等键（user_id + request_id 唯一）
 rating          int           0-5 评分（自评或自动批改映射值）
+algorithm_version str         写入本次复习时生效的排期策略版本
 interval_before/interval_after int?  提交前后复习间隔（天）
 ease_factor_before/ease_factor_after float? 提交前后难度因子
 mastery_percent int?          掌握度百分比（0-100，可空）
@@ -231,6 +239,8 @@ _sync_schedule_to_wq(db, schedule)
 ---
 
 ## 4. SM-2 规则冻结
+
+本节是 `algorithm_version=sm2_v1` 的兼容契约；`retention_v2` 规则以 [版本化算法正文](REVIEW_ALGORITHM.md#retention_v2新建错题排期默认) 为准。
 
 ### 算法来源
 

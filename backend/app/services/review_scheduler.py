@@ -1,10 +1,11 @@
 import hashlib
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.subject_scope import selected_408_subject_ids
 from app.core.time_utils import (
     normalize_to_naive_utc,
@@ -13,26 +14,43 @@ from app.core.time_utils import (
     shanghai_today_boundaries,
     utcnow,
 )
-from app.models.admin import QuestionVersion, Subject
+from app.models.admin import QuestionVersion, QuestionVersionKnowledgePoint, Subject
 from app.models.question import Question
-from app.models.review_scheduler import ReviewRecord, ReviewSchedule, ReviewSession
+from app.models.review_scheduler import ReviewRecord, ReviewSchedule
+from app.models.study_plan import StudyPlan
+from app.models.user_knowledge_state import UserKnowledgeState
 from app.models.wrong_question import WrongQuestion
 from app.services.question_revision_service import (
     load_latest_question_revision_ids,
     load_revision_kp_names,
     load_revision_views,
 )
+from app.services.review_exam_planning import (
+    clamped_next_review_date,
+    order_review_schedules,
+    resolve_review_budget,
+    review_priority_reason,
+)
+from app.services.review_interval_policy import (
+    RETENTION_V2,
+    SM2_V1,
+    calc_retention_interval,
+    normalize_review_policy,
+    review_stage_from_mastery,
+    review_stage_label,
+)
+from app.services.review_local_locks import acquire_sqlite_review_lock
 from app.services.review_text_utils import (
     sanitize_review_content as _sanitize_review_content,
 )
 from app.services.review_text_utils import (
-    sanitize_review_option_value as _sanitize_review_option_value,
+    sanitize_review_option_value as _sanitize_review_option_value,  # noqa: F401
 )
 from app.services.review_text_utils import (
     sanitize_review_options as _sanitize_review_options,
 )
 from app.services.review_text_utils import (
-    sanitize_review_text as _sanitize_review_text,
+    sanitize_review_text as _sanitize_review_text,  # noqa: F401
 )
 from app.services.review_utils import (
     review_auto_mastered,
@@ -50,6 +68,81 @@ from app.utils.answer_normalizer import (
 # Asia/Shanghai = UTC+8, no DST
 _SHANGHAI_TZ = timezone(timedelta(hours=8))
 logger = logging.getLogger(__name__)
+
+
+def _schedule_algorithm_version(schedule: ReviewSchedule) -> str:
+    version = getattr(schedule, "algorithm_version", SM2_V1)
+    return normalize_review_policy(version if isinstance(version, str) else SM2_V1)
+
+
+async def _load_active_review_plan(db: AsyncSession, user_id: int) -> StudyPlan | None:
+    return await db.scalar(
+        select(StudyPlan).where(
+            StudyPlan.user_id == user_id,
+            StudyPlan.is_active.is_(True),
+        )
+    )
+
+
+async def _weak_review_question_ids(
+    db: AsyncSession, user_id: int, schedules: list[ReviewSchedule]
+) -> set[int]:
+    version_ids = [
+        int(schedule.question_version_id)
+        for schedule in schedules
+        if schedule.question_version_id
+    ]
+    if not version_ids:
+        return set()
+    weak_kp_ids = set(
+        (
+            await db.scalars(
+                select(UserKnowledgeState.knowledge_point_id).where(
+                    UserKnowledgeState.user_id == user_id,
+                    or_(
+                        UserKnowledgeState.weakness_level == "weak",
+                        and_(
+                            UserKnowledgeState.confidence >= 0.3,
+                            UserKnowledgeState.mastery_score < 60,
+                        ),
+                    ),
+                )
+            )
+        ).all()
+    )
+    if not weak_kp_ids:
+        return set()
+    rows = await db.execute(
+        select(func.distinct(QuestionVersion.question_id))
+        .join(
+            QuestionVersionKnowledgePoint,
+            QuestionVersionKnowledgePoint.question_version_id == QuestionVersion.id,
+        )
+        .where(
+            QuestionVersion.id.in_(version_ids),
+            QuestionVersionKnowledgePoint.knowledge_point_id.in_(weak_kp_ids),
+        )
+    )
+    return {int(row[0]) for row in rows.all()}
+
+
+async def _active_review_deadline(db: AsyncSession, user_id: int) -> date | None:
+    cache = getattr(db, "_review_deadline_cache", None)
+    if cache is None:
+        cache = {}
+        setattr(db, "_review_deadline_cache", cache)
+    if user_id not in cache:
+        plan = await _load_active_review_plan(db, user_id)
+        today = shanghai_today()
+        target_date = getattr(plan, "target_date", None)
+        if isinstance(target_date, datetime):
+            target_date = target_date.date()
+        cache[user_id] = (
+            target_date
+            if isinstance(target_date, date) and target_date > today
+            else None
+        )
+    return cache[user_id]
 
 
 async def _active_408_subject_ids(db: AsyncSession) -> set[int]:
@@ -75,9 +168,13 @@ def _review_408_scope_condition(subject_ids: set[int]):
 
 
 def _review_question_payload(
-    schedule: ReviewSchedule, revision, knowledge_points: list[str] | None = None
+    schedule: ReviewSchedule,
+    revision,
+    knowledge_points: list[str] | None = None,
+    priority_reason: str = "",
 ) -> dict:
     content = _sanitize_review_content(revision.content)
+    algorithm_version = _schedule_algorithm_version(schedule)
     return {
         "schedule_id": schedule.id,
         "question_id": schedule.question_id,
@@ -95,6 +192,9 @@ def _review_question_payload(
         "interval": schedule.interval,
         "repetitions": schedule.repetitions,
         "ease_factor": schedule.ease_factor,
+        "algorithm_version": algorithm_version,
+        "review_stage": review_stage_label(algorithm_version, schedule.repetitions),
+        "priority_reason": priority_reason,
     }
 
 
@@ -109,8 +209,13 @@ async def lock_review_request(
     request_id: str,
 ) -> None:
     """Serialize one user's idempotency key before any review mutation."""
+    await _lock_review_user(db, user_id)
     bind = db.get_bind()
-    if bind.dialect.name != "postgresql":
+    dialect = getattr(bind.dialect, "name", "")
+    if dialect == "sqlite":
+        await acquire_sqlite_review_lock(db, (0, int(user_id), str(request_id)))
+        return
+    if dialect != "postgresql":
         return
     digest = hashlib.sha256(str(request_id).encode("utf-8")).digest()
     request_lock = int.from_bytes(digest[:4], "big") & 0x7FFFFFFF
@@ -132,8 +237,13 @@ async def lock_question_review_state(
     SQLite is a development fallback and relies on its writer serialization plus
     the database unique constraints.
     """
+    await _lock_review_user(db, user_id)
     bind = db.get_bind()
-    if bind.dialect.name != "postgresql":
+    dialect = getattr(bind.dialect, "name", "")
+    if dialect == "sqlite":
+        await acquire_sqlite_review_lock(db, (1, int(user_id), int(question_id)))
+        return
+    if dialect != "postgresql":
         return
 
     # Use PostgreSQL's two-int advisory-lock form so asyncpg never has to infer a
@@ -143,6 +253,28 @@ async def lock_question_review_state(
     lock_user = int(user_id) & 0x7FFFFFFF
     lock_question = int(question_id) & 0x7FFFFFFF
     await db.execute(select(func.pg_advisory_xact_lock(lock_user, lock_question)))
+
+
+async def _lock_review_user(db: AsyncSession, user_id: int) -> None:
+    """Acquire the outermost transaction mutex before request/question/row locks.
+
+    All multi-question paths (including wrong-book batches) enter through these
+    locks. Serializing each user's mutations prevents cycles even when callers
+    already hold a different request key or a rotated queue order. The negative
+    PostgreSQL namespace cannot collide with the existing positive lock keys.
+    """
+    dialect = db.get_bind().dialect.name
+    if dialect == "sqlite":
+        await acquire_sqlite_review_lock(db, (-1, int(user_id)))
+    elif dialect == "postgresql":
+        await db.execute(
+            select(func.pg_advisory_xact_lock(-(int(user_id) & 0x7FFFFFFF) - 1, -1))
+        )
+
+
+async def lock_review_user(db: AsyncSession, user_id: int) -> None:
+    """Public entry for callers that must lock before loading owned rows."""
+    await _lock_review_user(db, user_id)
 
 
 async def _sync_schedule_to_wq(
@@ -155,7 +287,7 @@ async def _sync_schedule_to_wq(
         select(WrongQuestion).where(
             WrongQuestion.user_id == schedule.user_id,
             WrongQuestion.question_id == schedule.question_id,
-        )
+        ).execution_options(populate_existing=True)
     )
     if wq is None:
         return None
@@ -177,7 +309,13 @@ async def _sync_schedule_to_wq(
     wq.mastered = bool(schedule.mastered)
     if schedule.mastered:
         if wq.mastered_at is None:
-            wq.mastered_at = schedule.last_reviewed_at or utcnow()
+            # Mirror the schedule's own event timestamp so the wrong-book view
+            # and the review queue agree on when mastery happened.
+            wq.mastered_at = (
+                getattr(schedule, "mastered_at", None)
+                or schedule.last_reviewed_at
+                or utcnow()
+            )
     else:
         wq.mastered_at = None
 
@@ -238,6 +376,7 @@ async def _lock_and_rebind_latest_revision(
             ReviewSchedule.question_id == question_id,
         )
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if locked is None or not locked.is_active or locked.mastered:
         return None, False
@@ -263,6 +402,9 @@ async def _rebind_if_stale(
     latest_version_id: int | None,
     revision,
 ) -> tuple[ReviewSchedule | None, bool]:
+    # ``schedule`` is always the row re-read under the question lock by
+    # ``_reload_locked_review_schedules``; the unchanged-version branch must
+    # return that locked entity instead of a pre-lock snapshot.
     if latest_version_id is None or int(schedule.question_version_id) == int(
         latest_version_id
     ):
@@ -276,18 +418,139 @@ async def _rebind_if_stale(
     )
 
 
+async def _reload_locked_review_schedules(
+    db: AsyncSession, *, user_id: int, schedule_ids: list[int]
+) -> dict[int, ReviewSchedule]:
+    """Lock every candidate row and force-refresh snapshots in one statement."""
+    ids = sorted({int(schedule_id) for schedule_id in schedule_ids})
+    if not ids:
+        return {}
+    rows = await db.scalars(
+        select(ReviewSchedule)
+        .where(ReviewSchedule.user_id == user_id, ReviewSchedule.id.in_(ids))
+        .order_by(ReviewSchedule.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return {int(row.id): row for row in rows.all()}
+
+
+def _issuable_review_schedule(schedule: ReviewSchedule, today_end: datetime) -> bool:
+    """Only rows still owned by today's open workflow may reach a client."""
+    if not schedule.is_active or schedule.mastered:
+        return False
+    if schedule.next_review_at is None:
+        return False
+    # Rows can arrive naive (SQLite/test fixtures) or aware (PostgreSQL).
+    # ``normalize_to_naive_utc`` keeps the comparison total and mirrors the
+    # storage contract used by every other review window.
+    return normalize_to_naive_utc(schedule.next_review_at) <= normalize_to_naive_utc(
+        today_end
+    )
+
+
+async def _locked_issuable_review_schedules(
+    db: AsyncSession, *, user_id: int, schedules: list[ReviewSchedule]
+) -> tuple[list[ReviewSchedule], set[int], set[int]]:
+    """Batch-refresh candidates under lock and report rows another request closed.
+
+    Today's list is read before the locks are taken, so a concurrent
+    remove-from-book, mastery, grading or deferral can close a candidate while
+    this request waits. Re-reading every candidate in one statement keeps the
+    canonical presentation order without an N+1 query, and dropping closed rows
+    here stops the API from issuing a task the submit path must reject.
+
+    ``completed`` rows left today's open workflow because they were graded or
+    mastered, so they still belong to the denominator; ``removed`` rows were
+    deleted, deactivated or deferred out of today and leave both counters.
+    """
+    locked = await _reload_locked_review_schedules(
+        db, user_id=user_id, schedule_ids=[schedule.id for schedule in schedules]
+    )
+    _, today_end = shanghai_today_boundaries()
+    issuable: list[ReviewSchedule] = []
+    completed: set[int] = set()
+    removed: set[int] = set()
+    for schedule in schedules:
+        row = locked.get(int(schedule.id))
+        if row is not None and _issuable_review_schedule(row, today_end):
+            issuable.append(row)
+        elif row is not None and (
+            row.mastered or _reviewed_on_shanghai_today(row.last_reviewed_at)
+        ):
+            # Grading moves ``next_review_at`` beyond today, so a graded row is
+            # indistinguishable from a deferred one by the window alone. The
+            # event timestamp proves it was completed today and must keep
+            # counting toward the denominator's completed side.
+            completed.add(int(schedule.id))
+        else:
+            removed.add(int(schedule.id))
+    return issuable, completed, removed
+
+
+async def _prepare_review_candidates(
+    db: AsyncSession, *, user_id: int, schedules: list[ReviewSchedule]
+) -> tuple[list[tuple[ReviewSchedule, object]], set[int], set[int]]:
+    """Lock, refresh and rebind one candidate window; report closed schedule ids."""
+    if not schedules:
+        return [], set(), set()
+    await _lock_questions(db, user_id, (schedule.question_id for schedule in schedules))
+    current, completed, removed = await _locked_issuable_review_schedules(
+        db, user_id=user_id, schedules=schedules
+    )
+    prepared = await _rebind_prepared_revisions(
+        db, user_id=user_id, schedules=current
+    )
+    return prepared, completed, removed
+
+
 async def _prepare_latest_review_revisions(
     db: AsyncSession,
     *,
     user_id: int,
     schedules: list[ReviewSchedule],
 ) -> list[tuple[ReviewSchedule, object]]:
-    """Bind issued review tasks to each question's newest immutable revision.
+    """Lock canonically, refresh stale snapshots, then keep presentation order."""
+    prepared, _completed, _removed = await _prepare_review_candidates(
+        db, user_id=user_id, schedules=schedules
+    )
+    return prepared
 
-    A revision change rebinds the schedule and increments ``occurrence_seq`` so a
-    page that already loaded the old version is rejected instead of submitting an
-    answer against different semantics.
+
+async def _issue_review_batch(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    pending: list[ReviewSchedule],
+    batch_size: int,
+) -> tuple[list[tuple[ReviewSchedule, object]], set[int], set[int]]:
+    """Issue up to ``batch_size`` still-valid tasks, backfilling closed gaps.
+
+    Candidates closed by a concurrent request are replaced from the remaining
+    ordered queue so one stale row cannot shorten the batch. The loops are
+    bounded by ``pending``; each window locks its own questions under the
+    per-user review mutex, which keeps the global lock order.
     """
+    prepared: list[tuple[ReviewSchedule, object]] = []
+    completed: set[int] = set()
+    removed: set[int] = set()
+    cursor = 0
+    while cursor < len(pending) and len(prepared) < batch_size:
+        window = pending[cursor : cursor + batch_size]
+        cursor += len(window)
+        chunk, completed_ids, removed_ids = await _prepare_review_candidates(
+            db, user_id=user_id, schedules=window
+        )
+        completed |= completed_ids
+        removed |= removed_ids
+        prepared.extend(chunk[: batch_size - len(prepared)])
+    return prepared, completed, removed
+
+
+async def _rebind_prepared_revisions(
+    db: AsyncSession, *, user_id: int, schedules: list[ReviewSchedule]
+) -> list[tuple[ReviewSchedule, object]]:
+    """Bind each locked schedule to the newest approved revision payload."""
     if not schedules:
         return []
 
@@ -342,10 +605,16 @@ def _apply_manual_mastery_to_wrong_question(wq: WrongQuestion, mastered: bool) -
     return changed
 
 
-def _toggle_schedule_mastery(schedule: ReviewSchedule, mastered: bool) -> bool:
+def _toggle_schedule_mastery(
+    schedule: ReviewSchedule, mastered: bool, now: datetime
+) -> bool:
     if bool(schedule.mastered) == bool(mastered):
         return False
     schedule.mastered = bool(mastered)
+    # The schedule owns its mastery event. Today's completion accounting reads
+    # this timestamp, so a legitimate schedule without a wrong-book row still
+    # counts the completion instead of shrinking the denominator silently.
+    schedule.mastered_at = now if mastered else None
     # Any manual eligibility transition invalidates review tasks already issued
     # to clients for the previous schedule occurrence.
     schedule.occurrence_seq = int(schedule.occurrence_seq or 0) + 1
@@ -372,6 +641,7 @@ async def _restore_review_schedule(
         interval=1,
         ease_factor=2.5,
         repetitions=0,
+        algorithm_version=normalize_review_policy(settings.REVIEW_SCHEDULE_POLICY),
         next_review_at=now,
         mastered=False,
         is_active=True,
@@ -392,13 +662,32 @@ async def _apply_manual_mastery_to_schedule(
     now: datetime,
 ) -> tuple[bool, ReviewSchedule | None]:
     if schedule is not None:
-        return _toggle_schedule_mastery(schedule, mastered), schedule
+        return _toggle_schedule_mastery(schedule, mastered, now), schedule
     if not mastered and wq is not None and wq.is_active and wq.question_version_id:
         restored = await _restore_review_schedule(
             db, user_id=user_id, question_id=question_id, wq=wq, now=now
         )
         return True, restored
     return False, schedule
+
+
+def _mastery_target_is_active(wq, schedule) -> bool:
+    """Mastery actions are no-ops for rows removed from the active workflow."""
+    if wq is not None and not wq.is_active:
+        return False
+    if schedule is not None and not schedule.is_active:
+        return False
+    return True
+
+
+def _mastery_transition_allowed(wq, schedule, mastered: bool) -> bool:
+    """Refuse mastery/unmastery on rows another surface already closed."""
+    if not _mastery_target_is_active(wq, schedule):
+        return False
+    # A review schedule is a legitimate task even when its wrong-book row is
+    # gone (historical data). The schedule stamps its own mastery event, so the
+    # completion is countable and the task can never stall in today's window.
+    return schedule is not None or wq is not None
 
 
 async def set_mastered_state(
@@ -411,25 +700,28 @@ async def set_mastered_state(
     """Set manual mastery on the canonical wrong-book/schedule state."""
     await lock_question_review_state(db, user_id=user_id, question_id=question_id)
     now = utcnow()
-
     wq = await db.scalar(
-        select(WrongQuestion).where(
-            WrongQuestion.user_id == user_id,
-            WrongQuestion.question_id == question_id,
+        select(WrongQuestion)
+        .where(
+            WrongQuestion.user_id == user_id, WrongQuestion.question_id == question_id
         )
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     schedule = await db.scalar(
-        select(ReviewSchedule).where(
-            ReviewSchedule.user_id == user_id,
-            ReviewSchedule.question_id == question_id,
+        select(ReviewSchedule)
+        .where(
+            ReviewSchedule.user_id == user_id, ReviewSchedule.question_id == question_id
         )
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
-
-    changed = (
-        _apply_manual_mastery_to_wrong_question(wq, mastered)
-        if wq is not None
-        else False
-    )
+    if not _mastery_transition_allowed(wq, schedule, mastered):
+        # A stale mastery request racing "remove from wrong book", or an orphan
+        # schedule, must be a no-op: no state, event timestamp or occurrence
+        # write. The sanctioned recovery/delete paths own those rows instead.
+        return False
+    changed = _apply_manual_mastery_to_wrong_question(wq, mastered) if wq is not None else False
     schedule_changed, schedule = await _apply_manual_mastery_to_schedule(
         db,
         user_id=user_id,
@@ -440,14 +732,9 @@ async def set_mastered_state(
         now=now,
     )
     changed = schedule_changed or changed
-
-    # mastered_at is an event timestamp. Only stamp "now" when this request
-    # actually caused a canonical mastery transition; repairing an already-
-    # mastered legacy row here would invent a fake "mastered today" event and
-    # pollute today's review-task accounting.
+    # mastered_at is an event timestamp; only stamp a real mastery transition.
     if mastered and changed and wq is not None and wq.mastered_at is None:
         wq.mastered_at = now
-
     await db.flush()
     return changed
 
@@ -520,7 +807,7 @@ async def get_today_review(
 
     total = await _count_today_review_schedules(db, conditions)
     schedules = await _load_today_review_schedules(db, conditions, limit)
-    prepared = await _prepare_latest_review_revisions(
+    prepared, completed, removed = await _prepare_review_candidates(
         db, user_id=user_id, schedules=schedules
     )
     kp_names = await load_revision_kp_names(
@@ -532,7 +819,12 @@ async def get_today_review(
         )
         for schedule, revision in prepared
     ]
-    return {"total_today": total, "questions": questions}
+    # Rows completed or removed while this request waited are no longer part of
+    # today's open window; the pre-lock total must follow them.
+    return {
+        "total_today": max(0, total - len(completed) - len(removed)),
+        "questions": questions,
+    }
 
 
 async def _get_review_record_by_request(
@@ -594,6 +886,9 @@ def _review_replay_payload(
     request_id: str,
     wrong_question_id: int | None,
 ) -> dict:
+    algorithm_version = normalize_review_policy(
+        getattr(existing, "algorithm_version", SM2_V1)
+    )
     return {
         "schedule_id": existing.schedule_id or schedule_id,
         "question_id": question_id,
@@ -602,6 +897,12 @@ def _review_replay_payload(
         "occurrence_seq": int(existing.occurrence_seq),
         "request_id": request_id,
         "rating": existing.rating,
+        "algorithm_version": algorithm_version,
+        "review_stage": review_stage_from_mastery(
+            algorithm_version,
+            getattr(existing, "mastery_percent", None),
+        ),
+        "analysis": None,
         "interval_after": existing.interval_after or 0,
         "ease_factor_after": existing.ease_factor_after or 2.5,
         "next_review_at": existing.next_review_at,
@@ -645,6 +946,24 @@ async def _resolve_review_replay(
     )
 
 
+def _retention_actual_gap_days(schedule: ReviewSchedule) -> int:
+    last_reviewed_at = schedule.last_reviewed_at
+    if last_reviewed_at is None:
+        return max(1, int(schedule.interval or 1))
+    if last_reviewed_at.tzinfo is None:
+        last_reviewed_at = last_reviewed_at.replace(tzinfo=timezone.utc)
+    last_review_date = last_reviewed_at.astimezone(_SHANGHAI_TZ).date()
+    return max(1, (shanghai_today() - last_review_date).days)
+
+
+def _reviewed_on_shanghai_today(value) -> bool:
+    if not isinstance(value, datetime):
+        return False
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(_SHANGHAI_TZ).date() == shanghai_today()
+
+
 async def _load_locked_review_schedule(
     db: AsyncSession, user_id: int, request: dict
 ) -> ReviewSchedule:
@@ -655,6 +974,7 @@ async def _load_locked_review_schedule(
             ReviewSchedule.user_id == user_id,
         )
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if schedule is None:
         raise ValueError(f"复习记录不存在: {request['schedule_id']}")
@@ -681,17 +1001,48 @@ async def _load_locked_review_schedule(
     )
     if visible_revision_id is None:
         raise ValueError("该复习任务已下线，请刷新任务")
+    if _reviewed_on_shanghai_today(schedule.last_reviewed_at):
+        raise ValueError("该题今日已复习，请刷新任务")
     return schedule
 
 
-def _apply_sm2_update(schedule: ReviewSchedule, rating: int) -> tuple:
-    sm2_result = calc_sm2(
-        quality=rating,
-        efactor=schedule.ease_factor,
-        interval=schedule.interval,
-        repetitions=schedule.repetitions,
-        review_date=shanghai_today(),
+def _apply_sm2_update(
+    schedule: ReviewSchedule, rating: int, *, review_deadline: date | None = None
+) -> tuple:
+    algorithm_version = _schedule_algorithm_version(schedule)
+    if algorithm_version == RETENTION_V2:
+        actual_gap_days = _retention_actual_gap_days(schedule)
+        sm2_result = calc_retention_interval(
+            is_correct=rating >= 3,
+            repetitions=schedule.repetitions,
+            interval=schedule.interval,
+            actual_gap_days=actual_gap_days,
+            efactor=schedule.ease_factor,
+            review_date=shanghai_today(),
+        )
+    else:
+        sm2_result = calc_sm2(
+            quality=rating,
+            efactor=schedule.ease_factor,
+            interval=schedule.interval,
+            repetitions=schedule.repetitions,
+            review_date=shanghai_today(),
+        )
+    today = shanghai_today()
+    capped_interval, capped_date = clamped_next_review_date(
+        interval=int(sm2_result["interval"]),
+        today=today,
+        target_date=review_deadline,
+        spread_key=int(
+            getattr(schedule, "id", 0) or getattr(schedule, "question_id", 0) or 0
+        ),
     )
+    if capped_interval != int(sm2_result["interval"]):
+        sm2_result = {
+            **sm2_result,
+            "interval": capped_interval,
+            "next_review_date": capped_date,
+        }
     interval_before = schedule.interval
     ef_before = schedule.ease_factor
     now = utcnow()
@@ -753,6 +1104,7 @@ def _build_review_record(
         mastered=bool(schedule.mastered),
         schedule_id=request["schedule_id"],
         rating=request["rating"],
+        algorithm_version=_schedule_algorithm_version(schedule),
         interval_before=interval_before,
         interval_after=sm2_result["interval"],
         ease_factor_before=ef_before,
@@ -769,6 +1121,7 @@ def _review_submit_payload(
     mastery_percent: int,
     synced_wq: WrongQuestion | None,
 ) -> dict:
+    algorithm_version = _schedule_algorithm_version(schedule)
     return {
         "schedule_id": schedule.id,
         "question_id": request["question_id"],
@@ -776,6 +1129,8 @@ def _review_submit_payload(
         "occurrence_seq": int(request["occurrence_seq"]),
         "request_id": request["request_id"],
         "rating": request["rating"],
+        "algorithm_version": algorithm_version,
+        "review_stage": review_stage_label(algorithm_version, schedule.repetitions),
         "interval_after": sm2_result["interval"],
         "ease_factor_after": sm2_result["efactor"],
         "next_review_at": schedule.next_review_at,
@@ -801,11 +1156,18 @@ async def _apply_review_grade(
     db: AsyncSession, user_id: int, schedule: ReviewSchedule, request: dict
 ) -> dict:
     """Apply SM-2 to a locked schedule and persist the immutable review record."""
+    review_deadline = await _active_review_deadline(db, user_id)
     sm2_result, interval_before, ef_before, now = _apply_sm2_update(
-        schedule, request["rating"]
+        schedule, request["rating"], review_deadline=review_deadline
     )
     is_correct = request["rating"] >= 3
-    schedule.mastered = bool(is_correct and review_auto_mastered(schedule.repetitions))
+    algorithm_version = _schedule_algorithm_version(schedule)
+    schedule.mastered = bool(
+        is_correct and review_auto_mastered(schedule.repetitions, algorithm_version)
+    )
+    # The schedule owns the mastery event. Grading can master a task even when
+    # no wrong-book row exists, and today's completion must still see it.
+    schedule.mastered_at = now if schedule.mastered else None
     mastery_percent = review_mastery_percent(schedule.repetitions)
 
     await _maybe_update_user_question_state(
@@ -941,130 +1303,23 @@ def _normalize_review_session(session_meta: dict | None) -> dict | None:
     }
 
 
-def _allocate_review_session_duration(
-    groups: list[tuple[int | None, int]], duration_sec: int
-) -> list[int]:
-    """Split duration by successful question count; remainders go to larger groups."""
-    total = sum(count for _, count in groups)
-    shares = [duration_sec * count // total for _, count in groups]
-    remainder = duration_sec - sum(shares)
-    order = sorted(
-        range(len(groups)),
-        key=lambda i: (-groups[i][1], groups[i][0] is None, groups[i][0] or 0),
-    )
-    for i in order[:remainder]:
-        shares[i] += 1
-    return shares
-
-
-async def _review_session_subject_map(
-    db: AsyncSession, user_id: int, succeeded: list[dict]
-) -> dict[int, int | None]:
-    schedule_ids = sorted({int(item["schedule_id"]) for item in succeeded})
-    subject_rows = await db.execute(
-        select(
-            ReviewSchedule.id,
-            func.coalesce(ReviewSchedule.subject_id, Question.subject_id),
-        )
-        .outerjoin(Question, Question.id == ReviewSchedule.question_id)
-        .where(
-            ReviewSchedule.user_id == user_id,
-            ReviewSchedule.id.in_(schedule_ids),
-        )
-    )
-    return {int(sid): subj for sid, subj in subject_rows.all()}
-
-
-def _review_session_stats_by_subject(
-    succeeded: list[dict], subject_by_schedule: dict[int, int | None]
-) -> dict[int | None, dict]:
-    stats_by_subject: dict[int | None, dict] = {}
-    for item in succeeded:
-        subject_id = subject_by_schedule.get(int(item["schedule_id"]))
-        bucket = stats_by_subject.setdefault(
-            subject_id, {"question_count": 0, "correct_count": 0, "wrong_count": 0}
-        )
-        bucket["question_count"] += 1
-        if item.get("is_correct"):
-            bucket["correct_count"] += 1
-        else:
-            bucket["wrong_count"] += 1
-    return stats_by_subject
-
-
-async def _review_session_already_recorded(
-    db: AsyncSession, user_id: int, base_request_id: str
-) -> bool:
-    existing = await db.scalar(
-        select(func.count(ReviewSession.id)).where(
-            ReviewSession.user_id == user_id,
-            ReviewSession.request_id.startswith(base_request_id + ":", autoescape=True),
-        )
-    )
-    return bool(existing)
-
-
-def _add_review_session_rows(
-    db: AsyncSession,
-    user_id: int,
-    stats_by_subject: dict[int | None, dict],
-    window: dict,
-) -> None:
-    base_request_id = window["request_id"]
-    groups = [
-        (subject_id, bucket["question_count"])
-        for subject_id, bucket in stats_by_subject.items()
-    ]
-    shares = _allocate_review_session_duration(groups, window["duration_sec"])
-    for (subject_id, _), share in zip(groups, shares):
-        bucket = stats_by_subject[subject_id]
-        db.add(
-            ReviewSession(
-                user_id=user_id,
-                subject_id=subject_id,
-                request_id=f"{base_request_id}:{subject_id if subject_id is not None else 'none'}",
-                started_at=window["started_at"],
-                finished_at=window["finished_at"],
-                duration_sec=share,
-                question_count=bucket["question_count"],
-                correct_count=bucket["correct_count"],
-                wrong_count=bucket["wrong_count"],
-                status="completed",
-            )
-        )
-
-
 async def _record_review_session(
     db: AsyncSession,
     user_id: int,
     session_meta: dict | None,
     results: list[dict],
 ) -> None:
-    """Persist per-subject ReviewSession rows for one graded group (best effort).
-
-    Runs after the grading transaction commits: a statistics write failure must
-    never undo SM-2 progress.  Replays of the same client segment id are no-ops.
-    """
+    """Persist timing in the same transaction as grading; never lose valid time."""
     window = _normalize_review_session(session_meta)
     if window is None:
         return
     succeeded = [item for item in results if item.get("success")]
     if not succeeded:
         return
-    try:
-        subject_by_schedule = await _review_session_subject_map(db, user_id, succeeded)
-        stats_by_subject = _review_session_stats_by_subject(
-            succeeded, subject_by_schedule
-        )
-        if await _review_session_already_recorded(db, user_id, window["request_id"]):
-            return
-        _add_review_session_rows(db, user_id, stats_by_subject, window)
-        await db.commit()
-    except Exception:
-        await db.rollback()
-        logger.warning(
-            "review session timing record failed uid=%s", user_id, exc_info=True
-        )
+    from app.services.review_session_persistence import persist_review_session
+
+    await _lock_review_user(db, user_id)
+    await persist_review_session(db, user_id, window, succeeded)
 
 
 def _batch_review_missing_payload(
@@ -1084,6 +1339,9 @@ def _batch_review_missing_payload(
         "is_correct": False,
         "correct_answer": "",
         "rating": 0,
+        "algorithm_version": item.get("_algorithm_version", "unknown"),
+        "analysis": None,
+        "review_stage": "",
         "interval_after": 0,
         "ease_factor_after": 0.0,
         "next_review_at": None,
@@ -1132,6 +1390,9 @@ def _batch_review_success_payload(
         "is_correct": bool(result["is_correct"]),
         "correct_answer": revision.answer or "",
         "rating": result["rating"],
+        "algorithm_version": result.get("algorithm_version", SM2_V1),
+        "review_stage": result.get("review_stage", ""),
+        "analysis": getattr(revision, "analysis", None),
         "interval_after": result["interval_after"],
         "ease_factor_after": result["ease_factor_after"],
         "next_review_at": result["next_review_at"],
@@ -1166,6 +1427,9 @@ def _batch_review_error_payload(
         # revision tuple into an answer oracle.
         "correct_answer": "",
         "rating": rating,
+        "algorithm_version": item.get("_algorithm_version", "unknown"),
+        "analysis": None,
+        "review_stage": "",
         "interval_after": 0,
         "ease_factor_after": 0.0,
         "next_review_at": None,
@@ -1184,6 +1448,58 @@ def _batch_review_prewarm_candidate(result: dict) -> tuple[int, int, str] | None
     )
 
 
+def _preflight_error_payload(item: dict, message: str) -> dict:
+    return _batch_review_error_payload(
+        item,
+        None,
+        int(item["question_version_id"]),
+        int(item["occurrence_seq"]),
+        str(item["request_id"]),
+        0,
+        message,
+    )
+
+
+def _review_replay_identity_matches(existing: ReviewRecord, item: dict) -> bool:
+    return (
+        int(existing.schedule_id or 0) == int(item["schedule_id"])
+        and int(existing.question_id) == int(item["question_id"])
+        and int(existing.question_version_id) == int(item["question_version_id"])
+        and int(existing.occurrence_seq) == int(item["occurrence_seq"])
+        and (existing.user_answer or "") == (item.get("user_answer") or "")
+    )
+
+
+async def _preflight_review_item(
+    db: AsyncSession,
+    user_id: int,
+    item: dict,
+    expected: tuple[int, int] | None,
+) -> tuple[bool, dict | None]:
+    question_id = int(item["question_id"])
+    version_id = int(item["question_version_id"])
+    if expected == (question_id, version_id):
+        return True, None
+    if expected is None or expected[0] != question_id:
+        failure = _batch_review_missing_payload(
+            item, version_id, int(item["occurrence_seq"]), str(item["request_id"])
+        )
+        failure["error"] = "复习记录不存在或题目版本不匹配"
+        failure["error_code"] = "REVIEW_TASK_NOT_AUTHORIZED"
+        return False, failure
+
+    # The question revision moved on, but an exact committed request must still
+    # replay idempotently without loading caller-selected answer content first.
+    existing = await _get_review_record_by_request(
+        db, user_id=user_id, request_id=str(item["request_id"])
+    )
+    if existing is not None:
+        if _review_replay_identity_matches(existing, item):
+            return True, None
+        return False, _preflight_error_payload(item, "复习 request_id 已用于不同提交")
+    return False, _preflight_error_payload(item, "复习题版本已更新，请刷新后重试")
+
+
 async def _authorized_review_schedules(
     db: AsyncSession,
     user_id: int,
@@ -1196,35 +1512,53 @@ async def _authorized_review_schedules(
             ReviewSchedule.id,
             ReviewSchedule.question_id,
             ReviewSchedule.question_version_id,
+            ReviewSchedule.algorithm_version,
         ).where(
             ReviewSchedule.user_id == user_id,
             ReviewSchedule.id.in_(schedule_ids),
         )
     )
     owned = {
-        int(schedule_id): (int(question_id), int(version_id))
-        for schedule_id, question_id, version_id in owned_rows.all()
+        int(schedule_id): (int(question_id), int(version_id), str(algorithm_version))
+        for schedule_id, question_id, version_id, algorithm_version in owned_rows.all()
     }
     authorized_items: list[dict] = []
     failures: dict[int, dict] = {}
     for index, item in enumerate(reviews):
-        schedule_id = int(item["schedule_id"])
-        expected = owned.get(schedule_id)
-        if expected == (
-            int(item["question_id"]),
-            int(item["question_version_id"]),
-        ):
-            authorized_items.append(item)
-            continue
-        version_id = int(item["question_version_id"])
-        occurrence_seq = int(item["occurrence_seq"])
-        request_id = str(item["request_id"])
-        failures[index] = _batch_review_missing_payload(
-            item, version_id, occurrence_seq, request_id
+        expected = owned.get(int(item["schedule_id"]))
+        item["_algorithm_version"] = expected[2] if expected else "unknown"
+        allowed, failure = await _preflight_review_item(
+            db, user_id, item, expected[:2] if expected else None
         )
-        failures[index]["error"] = "复习记录不存在或题目版本不匹配"
-        failures[index]["error_code"] = "REVIEW_TASK_NOT_AUTHORIZED"
+        if allowed:
+            authorized_items.append(item)
+        elif failure is not None:
+            failures[index] = failure
     return authorized_items, failures
+
+
+def _reject_duplicate_review_items(
+    reviews: list[dict], failures: dict[int, dict]
+) -> list[tuple[int, dict]]:
+    requests: set[str] = set()
+    occurrences: set[tuple[int, int]] = set()
+    accepted = []
+    for index, item in enumerate(reviews):
+        if index in failures:
+            continue
+        request_id = str(item["request_id"])
+        occurrence = (int(item["schedule_id"]), int(item["occurrence_seq"]))
+        if request_id in requests or occurrence in occurrences:
+            failure = _preflight_error_payload(
+                item, "批次中存在重复复习任务或 request_id"
+            )
+            failure.update(error_code="REVIEW_BATCH_DUPLICATE", refresh_required=False)
+            failures[index] = failure
+            continue
+        requests.add(request_id)
+        occurrences.add(occurrence)
+        accepted.append((index, item))
+    return accepted
 
 
 async def _grade_batch_review_item(
@@ -1294,16 +1628,10 @@ async def _prewarm_review_wrong_answers(
         )
 
 
-def _ordered_review_items(reviews: list[dict]) -> list[tuple[int, dict]]:
-    """Stable per-question ordering so overlapping batches cannot deadlock."""
-    return sorted(
-        enumerate(reviews),
-        key=lambda pair: (
-            int(pair[1]["question_id"]),
-            int(pair[1]["schedule_id"]),
-            pair[0],
-        ),
-    )
+async def _lock_questions(db: AsyncSession, user_id: int, question_ids) -> None:
+    """Acquire every batch question lock in one global canonical order."""
+    for question_id in sorted({int(question_id) for question_id in question_ids}):
+        await lock_question_review_state(db, user_id=user_id, question_id=question_id)
 
 
 async def _grade_batch_review_loop(
@@ -1350,34 +1678,34 @@ async def grade_batch_review(
 
     Each item has its own request_id.  Replaying the same item is exact-idempotent;
     reusing that id for another answer/version is rejected.  ``session_meta`` (the
-    client's foreground timing for this group) is recorded afterwards as
-    ReviewSession rows for learning-time statistics.
+    client's foreground timing for this group) commits atomically with grades.
     """
     if not reviews:
         raise ValueError("复习列表不能为空")
 
-    # Preflight ownership before loading caller-selected answer revisions.
+    reviews = [dict(item) for item in reviews]
+    await _lock_review_user(db, user_id)
     authorized_items, preflight_results = await _authorized_review_schedules(
         db, user_id, reviews
     )
-    version_ids = [int(item["question_version_id"]) for item in reviews]
+    accepted = _reject_duplicate_review_items(reviews, preflight_results)
+    await _lock_questions(db, user_id, [item["question_id"] for _, item in accepted])
+    version_ids = [int(item["question_version_id"]) for item in authorized_items]
     views = await load_revision_views(db, version_ids)
 
     results_by_index, prewarm_candidates = await _grade_batch_review_loop(
         db,
         user_id,
-        _ordered_review_items(authorized_items),
+        sorted(accepted, key=lambda pair: (int(pair[1]["question_id"]), pair[0])),
         views,
     )
     results_by_index.extend(preflight_results.items())
-    await db.commit()
-
-    await _prewarm_review_wrong_answers(prewarm_candidates, user_id)
-
     results = [
         payload for _, payload in sorted(results_by_index, key=lambda pair: pair[0])
     ]
     await _record_review_session(db, user_id, session_meta, results)
+    await db.commit()
+    await _prewarm_review_wrong_answers(prewarm_candidates, user_id)
     # Counts describe successful submissions only.
     return {
         "results": results,
@@ -1590,6 +1918,7 @@ async def get_review_history(
             "question_id": r.question_id,
             "question_version_id": r.question_version_id,
             "rating": r.rating,
+            "algorithm_version": _schedule_algorithm_version(r),
             "interval_after": r.interval_after or 0,
             "is_correct": r.is_correct,
             "user_answer": r.user_answer,
@@ -1636,6 +1965,7 @@ def _new_wrong_review_schedule(
         interval=1,
         ease_factor=2.5,
         repetitions=0,
+        algorithm_version=normalize_review_policy(settings.REVIEW_SCHEDULE_POLICY),
         next_review_at=first_review_at,
         mastered=False,
         is_active=True,
@@ -1654,9 +1984,13 @@ def _reset_wrong_review_schedule(
     schedule.interval = 1
     schedule.ease_factor = 2.5
     schedule.repetitions = 0
+    schedule.algorithm_version = normalize_review_policy(
+        settings.REVIEW_SCHEDULE_POLICY
+    )
     schedule.next_review_at = first_review_at
     schedule.last_reviewed_at = None
     schedule.mastered = False
+    schedule.mastered_at = None
     schedule.is_active = True
     # A fresh wrong answer creates a new review occurrence and invalidates
     # any in-flight task issued for the previous schedule state.
@@ -1681,6 +2015,7 @@ async def auto_schedule_wrong_question(
             ReviewSchedule.user_id == user_id, ReviewSchedule.question_id == question_id
         )
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if schedule is None:
         schedule = _new_wrong_review_schedule(
@@ -1705,11 +2040,14 @@ async def mark_mastered(
     db: AsyncSession, user_id: int, schedule_id: int
 ) -> tuple[ReviewSchedule | None, bool]:
     """标记复习题目为已掌握，从复习池移除，并返回本次是否实际改动。"""
+    await lock_review_user(db, user_id)
     result = await db.execute(
-        select(ReviewSchedule).where(
+        select(ReviewSchedule)
+        .where(
             ReviewSchedule.id == schedule_id,
             ReviewSchedule.user_id == user_id,
         )
+        .execution_options(populate_existing=True)
     )
     schedule = result.scalar_one_or_none()
     if not schedule:
@@ -1734,11 +2072,14 @@ async def unmark_mastered(
     db: AsyncSession, user_id: int, schedule_id: int
 ) -> tuple[ReviewSchedule | None, bool]:
     """取消已掌握标记，恢复到复习池，并返回本次是否实际改动。"""
+    await lock_review_user(db, user_id)
     result = await db.execute(
-        select(ReviewSchedule).where(
+        select(ReviewSchedule)
+        .where(
             ReviewSchedule.id == schedule_id,
             ReviewSchedule.user_id == user_id,
         )
+        .execution_options(populate_existing=True)
     )
     schedule = result.scalar_one_or_none()
     if not schedule:
@@ -1834,19 +2175,19 @@ async def _today_mastered_schedules(
     today_end: datetime,
     allowed_subject_ids: set[int],
 ) -> list[ReviewSchedule]:
+    """Mastered schedules whose mastery event happened today.
+
+    Such a row leaves today's open queue but must stay in the task count,
+    otherwise mastering would shrink the denominator without progress. Rows
+    mastered on another day, or legacy rows without a schedule-level event, were
+    already resolved then and never enter today's task list, so they cannot keep
+    today's window open forever.
+    """
     stmt = (
         select(ReviewSchedule)
         .join(
             QuestionVersion,
             QuestionVersion.id == ReviewSchedule.question_version_id,
-        )
-        .join(
-            WrongQuestion,
-            and_(
-                WrongQuestion.user_id == ReviewSchedule.user_id,
-                WrongQuestion.question_id == ReviewSchedule.question_id,
-                WrongQuestion.question_version_id == ReviewSchedule.question_version_id,
-            ),
         )
         .where(
             ReviewSchedule.user_id == user_id,
@@ -1855,10 +2196,8 @@ async def _today_mastered_schedules(
             ReviewSchedule.is_active,
             ReviewSchedule.mastered,
             ReviewSchedule.next_review_at <= today_end,
-            WrongQuestion.is_active,
-            WrongQuestion.mastered,
-            WrongQuestion.mastered_at >= today_start,
-            WrongQuestion.mastered_at <= today_end,
+            ReviewSchedule.mastered_at >= today_start,
+            ReviewSchedule.mastered_at <= today_end,
         )
     )
     return list((await db.scalars(stmt)).all())
@@ -1881,16 +2220,32 @@ def _merge_today_task_schedules(
 
 
 async def _today_mastered_question_ids(
-    db: AsyncSession, user_id: int, task_question_ids: set[int]
+    db: AsyncSession,
+    user_id: int,
+    task_question_ids: set[int],
+    today_start: datetime,
+    today_end: datetime,
 ) -> set[int]:
+    """Count only mastery events that happened inside today's Shanghai window.
+
+    The schedule owns the event timestamp, so a legitimate schedule whose
+    wrong-book row no longer exists still counts its completion instead of
+    shrinking the denominator without progress. Legacy rows can keep
+    ``mastered=True`` with an old or missing timestamp; counting them would claim
+    today's work was done without an action today and would disagree with
+    ``_today_mastered_schedules``, which already scopes by the event timestamp.
+    """
     if not task_question_ids:
         return set()
     mastered_rows = await db.execute(
-        select(WrongQuestion.question_id).where(
-            WrongQuestion.user_id == user_id,
-            WrongQuestion.question_id.in_(task_question_ids),
-            WrongQuestion.is_active,
-            WrongQuestion.mastered,
+        select(ReviewSchedule.question_id).where(
+            ReviewSchedule.user_id == user_id,
+            ReviewSchedule.question_id.in_(task_question_ids),
+            ReviewSchedule.is_active,
+            ReviewSchedule.mastered,
+            ReviewSchedule.mastered_at.is_not(None),
+            ReviewSchedule.mastered_at >= today_start,
+            ReviewSchedule.mastered_at <= today_end,
         )
     )
     return {int(row[0]) for row in mastered_rows.all()}
@@ -1930,14 +2285,7 @@ async def _get_today_review_task_state(
     db: AsyncSession,
     user_id: int,
 ) -> dict:
-    """Build one stable view of today's review work.
-
-    A schedule advances ``next_review_at`` immediately after submission, so today's
-    task set is the union of currently-due schedules, schedules consumed by a
-    ReviewRecord today, and schedules manually mastered today. Database uniqueness
-    guarantees one schedule per user/question; no duplicate-repair heuristics live
-    in runtime code.
-    """
+    """Build one stable view of today's review work without duplicate repair."""
     today_start, today_end = shanghai_today_boundaries()
     allowed_subject_ids = await _active_408_subject_ids(db)
 
@@ -1948,8 +2296,9 @@ async def _get_today_review_task_state(
         db, user_id, today_start, today_end, allowed_subject_ids
     )
     # Manual mastery consumes today's visible task without creating a grade record.
-    # WrongQuestion.mastered_at is the explicit event timestamp; schedule.updated_at
-    # is intentionally not used because unrelated state changes may touch it.
+    # ReviewSchedule.mastered_at is the explicit event timestamp owned by the
+    # schedule itself; schedule.updated_at is intentionally not used because
+    # unrelated state changes may touch it.
     mastered_schedules = await _today_mastered_schedules(
         db, user_id, today_start, today_end, allowed_subject_ids
     )
@@ -1959,13 +2308,15 @@ async def _get_today_review_task_state(
     )
     task_question_ids = {int(s.question_id) for s in task_schedules}
     mastered_question_ids = await _today_mastered_question_ids(
-        db, user_id, task_question_ids
+        db, user_id, task_question_ids, today_start, today_end
     )
 
     completed_question_ids = (
         reviewed_question_ids | mastered_question_ids
     ) & task_question_ids
     pending_schedules = _pending_today_schedules(task_schedules, completed_question_ids)
+    plan = await _load_active_review_plan(db, user_id)
+    weak_question_ids = await _weak_review_question_ids(db, user_id, task_schedules)
 
     return {
         "today_start": today_start,
@@ -1975,6 +2326,8 @@ async def _get_today_review_task_state(
         "task_question_ids": task_question_ids,
         "completed_question_ids": completed_question_ids,
         "mastered_question_ids": mastered_question_ids,
+        "plan": plan,
+        "weak_question_ids": weak_question_ids,
     }
 
 
@@ -2025,28 +2378,51 @@ def _today_review_batch_metrics(
     }
 
 
+def _today_review_budget(plan, remaining: int, completed: int = 0):
+    return resolve_review_budget(
+        remaining=remaining,
+        completed_today=completed,
+        daily_minutes=getattr(plan, "daily_minutes", None),
+        target_date=getattr(plan, "target_date", None),
+        today=shanghai_today(),
+    )
+
+
+def _today_review_budget_payload(budget) -> dict:
+    return {
+        "recommended_today_count": budget.recommended_today_count,
+        "beyond_recommended_count": budget.beyond_recommended_count,
+        "budget_source": budget.budget_source,
+        "days_to_exam": budget.days_to_exam,
+        "exam_phase": budget.exam_phase,
+        "priority_note": budget.priority_note,
+        "plan_target_date": budget.plan_target_date.isoformat()
+        if budget.plan_target_date
+        else None,
+        "plan_expired": budget.plan_expired,
+    }
+
+
 async def get_today_review_overview(
     db: AsyncSession,
     user_id: int,
 ) -> dict:
     """获取今日复习任务概览（入口页数据）。"""
     state = await _get_today_review_task_state(db, user_id)
-    today_start = state["today_start"]
     task_schedules = state["task_schedules"]
     pending_schedules = state["pending_schedules"]
-    completed_set = state["completed_question_ids"]
+    plan = state.get("plan")
 
     today_due_count = len(task_schedules)
     today_remaining_count = len(pending_schedules)
-    (
-        today_completed_count,
-        _completion_rate,
-        is_completed,
-    ) = _today_completion_metrics(today_due_count, today_remaining_count)
+    today_completed_count, _completion_rate, is_completed = _today_completion_metrics(
+        today_due_count, today_remaining_count
+    )
     today_overdue_count, today_new_due_count = _today_review_overdue_split(
-        pending_schedules, today_start
+        pending_schedules, state["today_start"]
     )
     batch_size = 10
+    budget = _today_review_budget(plan, today_remaining_count, today_completed_count)
     metrics = _today_review_batch_metrics(
         today_due_count, today_remaining_count, today_completed_count, batch_size
     )
@@ -2059,6 +2435,7 @@ async def get_today_review_overview(
         "today_overdue_count": today_overdue_count,
         "today_new_due_count": today_new_due_count,
         "estimated_minutes": metrics["estimated_minutes"],
+        **_today_review_budget_payload(budget),
         "batch_size": metrics["batch_size"],
         "current_batch_no": metrics["current_batch_no"],
         "total_batch_count": metrics["total_batch_count"],
@@ -2067,7 +2444,7 @@ async def get_today_review_overview(
         # Returning schedule ids for only all/remaining made equality/diff logic
         # impossible for clients and was especially confusing after mastery undo.
         "all_question_ids": [int(s.question_id) for s in task_schedules],
-        "completed_question_ids": sorted(completed_set),
+        "completed_question_ids": sorted(state["completed_question_ids"]),
         "remaining_question_ids": [int(s.question_id) for s in pending_schedules],
         "has_due_review": today_due_count > 0,
         "is_completed": is_completed,
@@ -2081,37 +2458,91 @@ async def get_next_today_review_batch(
 ) -> dict:
     """Return the next review batch using immutable scheduled revisions."""
     state = await _get_today_review_task_state(db, user_id)
-    task_schedules = state["task_schedules"]
-    pending = state["pending_schedules"]
-    batch = pending[:batch_size]
-
-    questions = []
-    prepared = await _prepare_latest_review_revisions(
-        db, user_id=user_id, schedules=batch
+    due_count = len(state["task_schedules"])
+    remaining_count = len(state["pending_schedules"])
+    completed_count = max(0, due_count - remaining_count)
+    weak_question_ids = state.get("weak_question_ids", set())
+    budget = _today_review_budget(
+        state.get("plan"), remaining_count, completed_count
     )
+    pending = order_review_schedules(
+        state["pending_schedules"],
+        weak_question_ids=weak_question_ids,
+        today_start=state["today_start"],
+        rotation=len(state["completed_question_ids"]),
+        interleave=remaining_count > budget.recommended_today_count,
+    )
+    prepared, completed, removed = await _issue_review_batch(
+        db, user_id=user_id, pending=pending, batch_size=batch_size
+    )
+    # The list above predates the locks. Rows completed meanwhile (graded or
+    # mastered) still count as today's completions, while deleted, deactivated
+    # or deferred rows leave the denominator too. Neither may be issued again.
+    remaining_count = max(0, remaining_count - len(completed) - len(removed))
+    due_count = max(0, due_count - len(removed))
+    completed_count = max(0, due_count - remaining_count)
+    questions = await _issued_question_payloads(
+        db,
+        prepared,
+        weak_question_ids=weak_question_ids,
+        today_start=state["today_start"],
+    )
+    return _review_batch_payload(
+        user_id=user_id,
+        due_count=due_count,
+        completed_count=completed_count,
+        remaining_count=remaining_count,
+        batch_size=batch_size,
+        questions=questions,
+    )
+
+
+async def _issued_question_payloads(
+    db: AsyncSession,
+    prepared: list[tuple[ReviewSchedule, object]],
+    *,
+    weak_question_ids: set[int],
+    today_start: datetime,
+) -> list[dict]:
+    """Render issued rows with revision knowledge points and priority reason."""
     kp_names = await load_revision_kp_names(
         db, [schedule.question_version_id for schedule, _revision in prepared]
     )
-    for schedule, revision in prepared:
-        questions.append(
-            _review_question_payload(
-                schedule, revision, kp_names.get(int(schedule.question_version_id), [])
-            )
+    return [
+        _review_question_payload(
+            schedule,
+            revision,
+            kp_names.get(int(schedule.question_version_id), []),
+            review_priority_reason(
+                schedule,
+                weak_question_ids=weak_question_ids,
+                today_start=today_start,
+            ),
         )
+        for schedule, revision in prepared
+    ]
 
-    due_count = len(task_schedules)
-    remaining_count = len(pending)
-    completed_count = max(0, due_count - remaining_count)
+
+def _review_batch_payload(
+    *,
+    user_id: int,
+    due_count: int,
+    completed_count: int,
+    remaining_count: int,
+    batch_size: int,
+    questions: list[dict],
+) -> dict:
+    """Assemble the batch envelope from the post-lock counters."""
+    safe_batch_size = max(1, int(batch_size))
     total_batch_count = (
-        max(1, (due_count + batch_size - 1) // batch_size) if due_count else 1
+        max(1, (due_count + safe_batch_size - 1) // safe_batch_size) if due_count else 1
     )
-    batch_no = min((completed_count // batch_size) + 1, total_batch_count)
+    batch_no = min((completed_count // safe_batch_size) + 1, total_batch_count)
     date_str = datetime.now(_SHANGHAI_TZ).strftime("%Y%m%d")
     session_id = f"review_{date_str}_{user_id}"
-    group_id = f"{session_id}_batch_{batch_no}"
     return {
         "session_id": session_id,
-        "group_id": group_id,
+        "group_id": f"{session_id}_batch_{batch_no}",
         "batch_no": batch_no,
         "total_batch_count": total_batch_count,
         "batch_size": len(questions),

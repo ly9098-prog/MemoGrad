@@ -7,8 +7,20 @@ function preview(remaining, size, minutes) {
   var duration = questions === remaining ? minutes : Math.ceil(questions / 2);
   return '本组 ' + questions + ' 道 · 约 ' + duration + ' 分钟';
 }
+function stageLabel(stage) {
+  var labels = {
+    early_1_day: '次日巩固',
+    early_2_day: '2 日巩固',
+    early_4_day: '4 日巩固',
+    maintenance: '低频维护',
+    sm2_initial: 'SM-2 起步',
+    sm2_interval: 'SM-2 间隔'
+  };
+  return labels[stage] || '复习阶段';
+}
 module.exports.count = count;
 module.exports.preview = preview;
+module.exports.stageLabel = stageLabel;
 </wxs>
 <page-meta page-style="height: 100vh; overflow: hidden;" />
 <root-back-guard wx:if="{{isRootPage || phase === 'reviewing'}}" id="rootBackGuard" delegate="{{phase === 'reviewing'}}" bind:back="onNavBack" />
@@ -62,6 +74,11 @@ module.exports.preview = preview;
               <view class="stat-dot"></view>已逾期<text class="digits stat-value">{{todayOverdueCount}}</text>
             </view>
           </view>
+          <view wx:if="{{examSummaryText}}" class="review-exam-meta">{{examSummaryText}}</view>
+          <view wx:if="{{beyondRecommendedCount > 0}}" class="review-budget-note">
+            今日建议先做 {{recommendedTodayCount}} 道，其余 {{beyondRecommendedCount}} 道可继续领取
+          </view>
+          <view wx:if="{{priorityNote}}" class="review-exam-note">{{priorityNote}}</view>
           <button class="batch-trigger" hover-class="pressed" bindtap="showBatchSizeSelector"
             aria-label="每组 {{reviewBatchSize}} 道，点击调整">
             <image class="layers-icon" src="/assets/icons/mobile-controls/layers.svg" aria-hidden="true" />
@@ -110,6 +127,10 @@ module.exports.preview = preview;
     <view class="review-context-bar">
       <text>第 {{currentBatchNo}}<text wx:if="{{totalBatchCount > 0}}"> / {{totalBatchCount}}</text> 组</text>
       <text>今日已完成 {{todayCompletedCount}} / {{todayDueCount}} 道</text>
+    </view>
+    <view wx:if="{{currentQuestion && (currentQuestion.review_stage || currentQuestion.priority_reason)}}" class="review-task-meta">
+      <text wx:if="{{currentQuestion.review_stage}}">{{batch.stageLabel(currentQuestion.review_stage)}}</text>
+      <text wx:if="{{currentQuestion.priority_reason}}">{{currentQuestion.priority_reason}}</text>
     </view>
     <view wx:if="{{batchLoading}}" class="batch-loading" aria-label="正在准备题目">
       <view class="skeleton-stem"></view>

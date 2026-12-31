@@ -5,7 +5,7 @@ The eleven entry points this batch split (``grade_batch_review``, ``submit_revie
 ``_prepare_latest_review_revisions``, ``_record_review_session``,
 ``set_mastered_state``, ``get_today_review_overview``, ``get_today_review``,
 ``auto_schedule_wrong_question``) keep byte-level signatures and delegation order.
-SM-2 application, today's task union, the review-session best-effort boundary and the
+SM-2 application, today's task union, the review-session atomic boundary and the
 per-subject statistics scopes must each live in exactly one helper.
 """
 
@@ -17,6 +17,8 @@ import pytest
 APP = Path(__file__).resolve().parents[2] / "app"
 SERVICE = APP / "services/review_scheduler.py"
 MODULE_TEXT = SERVICE.read_text(encoding="utf-8")
+PERSISTENCE = APP / "services/review_session_persistence.py"
+PERSISTENCE_TEXT = PERSISTENCE.read_text(encoding="utf-8")
 
 ENTRIES = (
     "grade_batch_review",
@@ -41,6 +43,7 @@ HELPERS = (
     "_toggle_schedule_mastery",
     "_restore_review_schedule",
     "_apply_manual_mastery_to_schedule",
+    "_mastery_target_is_active",
     "_today_review_conditions",
     "_valid_revision_schedule_filters",
     "_count_today_review_schedules",
@@ -54,10 +57,6 @@ HELPERS = (
     "_build_review_record",
     "_review_submit_payload",
     "_apply_review_grade",
-    "_review_session_subject_map",
-    "_review_session_stats_by_subject",
-    "_review_session_already_recorded",
-    "_add_review_session_rows",
     "_batch_review_missing_payload",
     "_batch_review_question_answer",
     "_batch_review_success_payload",
@@ -66,7 +65,16 @@ HELPERS = (
     "_grade_batch_review_item",
     "_authorized_review_schedules",
     "_prewarm_review_wrong_answers",
-    "_ordered_review_items",
+    "_lock_questions",
+    "_reload_locked_review_schedules",
+    "_issuable_review_schedule",
+    "_locked_issuable_review_schedules",
+    "_prepare_review_candidates",
+    "_rebind_prepared_revisions",
+    "_issue_review_batch",
+    "_issued_question_payloads",
+    "_review_batch_payload",
+    "_mastery_transition_allowed",
     "_grade_batch_review_loop",
     "_count_active_review_schedules",
     "_count_reviews_between",
@@ -92,6 +100,7 @@ HELPERS = (
     "_pending_today_schedules",
     "_today_review_overdue_split",
     "_today_review_batch_metrics",
+    "_today_review_budget_payload",
     "_today_result_records",
     "_dedupe_records_by_question",
     "_today_result_subject_stats",
@@ -143,8 +152,6 @@ FROZEN_SOURCES = {
     "_dedupe_records_by_question": "def _dedupe_records_by_question(records: list[ReviewRecord]) -> list[ReviewRecord]:\n    seen_q: set[int] = set()\n    unique: list[ReviewRecord] = []\n    for record in records:\n        if record.question_id in seen_q:\n            continue\n        seen_q.add(record.question_id)\n        unique.append(record)\n    return unique",
     "_pending_today_schedules": "def _pending_today_schedules(task_schedules: list[ReviewSchedule], completed_question_ids: set[int]) -> list[ReviewSchedule]:\n    return [schedule for schedule in task_schedules if int(schedule.question_id) not in completed_question_ids and (not schedule.mastered)]",
     "_merge_today_task_schedules": "def _merge_today_task_schedules(due_schedules: list[ReviewSchedule], reviewed_schedules: list[ReviewSchedule], mastered_schedules: list[ReviewSchedule], today_end: datetime) -> list[ReviewSchedule]:\n    schedule_by_id = {int(schedule.id): schedule for schedule in due_schedules + reviewed_schedules + mastered_schedules}\n    return sorted(schedule_by_id.values(), key=lambda schedule: (schedule.next_review_at or today_end, int(schedule.id)))",
-    "_ordered_review_items": 'def _ordered_review_items(reviews: list[dict]) -> list[tuple[int, dict]]:\n    """Stable per-question ordering so overlapping batches cannot deadlock."""\n    return sorted(enumerate(reviews), key=lambda pair: (int(pair[1][\'question_id\']), int(pair[1][\'schedule_id\']), pair[0]))',
-    "_review_session_already_recorded": "async def _review_session_already_recorded(db: AsyncSession, user_id: int, base_request_id: str) -> bool:\n    existing = await db.scalar(select(func.count(ReviewSession.id)).where(ReviewSession.user_id == user_id, ReviewSession.request_id.startswith(base_request_id + ':', autoescape=True)))\n    return bool(existing)",
     "_review_408_scope_condition": "def _review_408_scope_condition(subject_ids: set[int]):\n    return or_(QuestionVersion.subject_id.in_(subject_ids), and_(QuestionVersion.subject_id.is_(None), ReviewSchedule.subject_id.in_(subject_ids)))",
     "_valid_revision_schedule_filters": "def _valid_revision_schedule_filters(conditions: list) -> tuple:\n    return (*conditions, QuestionVersion.question_id == ReviewSchedule.question_id)",
     "_today_review_conditions": "def _today_review_conditions(user_id: int, allowed_subject_ids: set[int], today_end: datetime) -> list:\n    return [ReviewSchedule.user_id == user_id, ReviewSchedule.is_active, ReviewSchedule.next_review_at <= today_end, ~ReviewSchedule.mastered, _review_408_scope_condition(allowed_subject_ids)]",
@@ -161,6 +168,19 @@ def function(tree, name):
 
 def source_of(tree, name):
     return ast.unparse(function(tree, name))
+
+
+def check_review_persistence_boundaries(tree):
+    subject = source_of(tree, "_upsert_subject")
+    persist = source_of(tree, "persist_review_session")
+    assert subject.count("insert(ReviewSession)") == 1
+    assert "on_conflict_do_update" in subject
+    assert "await db.commit()" not in subject
+    assert "await db.rollback()" not in subject
+    assert "await _claim_record(db, record, window)" in persist
+    assert "await _upsert_subject(db, user_id, subject_id, window, buckets[subject_id])" in persist
+    assert "if not claimed_rows:" in persist
+    assert "for subject_id in sorted(buckets" in persist
 
 
 def signature_of(node):
@@ -236,13 +256,14 @@ def check_delegation(tree):
         "if not reviews:",
         "raise ValueError(",
         "authorized_items, preflight_results = await _authorized_review_schedules(",
-        "version_ids = [int(item['question_version_id']) for item in reviews]",
+        "accepted = _reject_duplicate_review_items(reviews, preflight_results)",
+        "version_ids = [int(item['question_version_id']) for item in authorized_items]",
         "views = await load_revision_views(db, version_ids)",
         "results_by_index, prewarm_candidates = await _grade_batch_review_loop(",
-        "await db.commit()",
-        "await _prewarm_review_wrong_answers(prewarm_candidates, user_id)",
         "results = [",
         "await _record_review_session(db, user_id, session_meta, results)",
+        "await db.commit()",
+        "await _prewarm_review_wrong_answers(prewarm_candidates, user_id)",
         "return {",
     )
 
@@ -359,18 +380,12 @@ def check_delegation(tree):
         "return",
         "succeeded = [item for item in results if item.get('success')]",
         "if not succeeded:",
-        "try:",
-        "subject_by_schedule = await _review_session_subject_map(db, user_id, succeeded)",
-        "stats_by_subject = _review_session_stats_by_subject(",
-        "if await _review_session_already_recorded(db, user_id, window['request_id']):",
-        "_add_review_session_rows(db, user_id, stats_by_subject, window)",
-        "await db.commit()",
-        "except Exception:",
-        "await db.rollback()",
-        "logger.warning(",
+        "await _lock_review_user(db, user_id)",
+        "await persist_review_session(db, user_id, window, succeeded)",
     )
-    # A statistics write failure must never undo SM-2 progress.
-    assert "raise" not in session
+    assert "except" not in session
+    assert "commit()" not in session
+    assert "rollback()" not in session
 
     today_review = source_of(tree, "get_today_review")
     ordered(
@@ -384,28 +399,56 @@ def check_delegation(tree):
         "conditions.append(ReviewSchedule.subject_id == subject_id)",
         "total = await _count_today_review_schedules(db, conditions)",
         "schedules = await _load_today_review_schedules(db, conditions, limit)",
-        "prepared = await _prepare_latest_review_revisions(",
+        "prepared, completed, removed = await _prepare_review_candidates(",
         "questions = [",
-        "return {'total_today': total, 'questions': questions}",
+        "return {'total_today': max(0, total - len(completed) - len(removed))",
     )
 
     prepared = source_of(tree, "_prepare_latest_review_revisions")
     ordered(
         prepared,
-        "if not schedules:",
-        "return []",
-        "latest_ids = await load_latest_question_revision_ids(",
-        "latest_views = await load_revision_views(db, latest_ids.values())",
-        "changed = False",
-        "for schedule in schedules:",
-        "revision = _latest_revision_view(latest_views, latest_version_id, schedule)",
-        "_log_missing_review_revision(user_id, schedule, question_id)",
-        "schedule, rebind_changed = await _rebind_if_stale(",
-        "changed = rebind_changed or changed",
-        "prepared.append((schedule, revision))",
-        "if changed:",
-        "await db.commit()",
+        "prepared, _completed, _removed = await _prepare_review_candidates(",
         "return prepared",
+    )
+
+    # Issuance must refresh stale rows under the question lock before any
+    # revision payload is rendered; the rebind loop itself stays single-sourced.
+    candidates = source_of(tree, "_prepare_review_candidates")
+    ordered(
+        candidates,
+        "if not schedules:",
+        "return ([], set(), set())",
+        "await _lock_questions(",
+        "current, completed, removed = await _locked_issuable_review_schedules(",
+        "prepared = await _rebind_prepared_revisions(",
+        "return (prepared, completed, removed)",
+    )
+    locked_rows = source_of(tree, "_locked_issuable_review_schedules")
+    ordered(
+        locked_rows,
+        "locked = await _reload_locked_review_schedules(",
+        "if row is not None and _issuable_review_schedule(row, today_end):",
+        # Rows closed by grading or mastery keep counting as completed today;
+        # only the remaining closers (delete/deactivate/defer) leave both sides.
+        "row.mastered or _reviewed_on_shanghai_today(row.last_reviewed_at)",
+        "completed.add(",
+        "removed.add(",
+        "return (issuable, completed, removed)",
+    )
+    reload_locked = source_of(tree, "_reload_locked_review_schedules")
+    ordered(
+        reload_locked,
+        "select(ReviewSchedule)",
+        ".order_by(ReviewSchedule.id)",
+        ".with_for_update()",
+        ".execution_options(populate_existing=True)",
+    )
+    backlog = source_of(tree, "_issue_review_batch")
+    ordered(
+        backlog,
+        "while cursor < len(pending) and len(prepared) < batch_size:",
+        "chunk, completed_ids, removed_ids = await _prepare_review_candidates(",
+        "return (prepared, completed, removed)",
     )
 
     mastered = source_of(tree, "set_mastered_state")
@@ -415,6 +458,7 @@ def check_delegation(tree):
         "now = utcnow()",
         "wq = await db.scalar(",
         "schedule = await db.scalar(",
+        "if not _mastery_transition_allowed(wq, schedule, mastered):",
         "changed = _apply_manual_mastery_to_wrong_question(wq, mastered)",
         "schedule_changed, schedule = await _apply_manual_mastery_to_schedule(",
         "changed = schedule_changed or changed",
@@ -423,6 +467,16 @@ def check_delegation(tree):
         "await db.flush()",
         "return changed",
     )
+    for name in ("mark_mastered", "unmark_mastered"):
+        entry = source_of(tree, name)
+        ordered(
+            entry,
+            "await lock_review_user(db, user_id)",
+            "select(ReviewSchedule)",
+            "if not schedule.is_active:",
+            "changed = await set_mastered_state(",
+            "await db.commit()",
+        )
 
     schedule_write = source_of(tree, "auto_schedule_wrong_question")
     ordered(
@@ -461,17 +515,27 @@ def check_single_source(tree):
     assert count_of(tree, "_apply_review_grade", "review_mastery_percent(") == 1
     assert count_of(tree, "_apply_review_grade", "occurrence_seq = int(") == 1
 
-    # Row construction is single-sourced.
+    # Row construction is single-sourced. Timing rows now live in the
+    # persistence module, so the gate must protect the path that really writes
+    # them instead of a dead helper kept in this file.
     assert MODULE_TEXT.count("ReviewRecord(") == 1
-    assert MODULE_TEXT.count("ReviewSession(") == 1
     assert count_of(tree, "_build_review_record", "ReviewRecord(") == 1
-    assert count_of(tree, "_add_review_session_rows", "ReviewSession(") == 1
-    assert count_of(tree, "_add_review_session_rows", "db.add(") == 1
+    assert MODULE_TEXT.count("ReviewSession(") == 0
+    # The writer uses SQLAlchemy Core DML, so the single construction site is
+    # ``insert(ReviewSession)`` rather than an ORM instance call.
+    assert PERSISTENCE_TEXT.count("insert(ReviewSession)") == 1
+    assert PERSISTENCE_TEXT.count("ReviewSessionOccurrence") >= 1
+    assert PERSISTENCE_TEXT.count("insert(ReviewSessionOccurrence)") == 1
+    assert "on_conflict_do_nothing" in PERSISTENCE_TEXT
+    assert "on_conflict_do_update" in PERSISTENCE_TEXT
+    assert PERSISTENCE_TEXT.count("commit()") == 0
+    assert PERSISTENCE_TEXT.count("rollback()") == 0
+    assert PERSISTENCE_TEXT.count("except") == 0
+    check_review_persistence_boundaries(ast.parse(PERSISTENCE_TEXT))
 
-    # Best-effort boundary: one rollback, one warning, three warnings module-wide.
-    assert MODULE_TEXT.count("rollback()") == 1
-    assert count_of(tree, "_record_review_session", "rollback()") == 1
-    assert MODULE_TEXT.count("logger.warning(") == 3
+    assert MODULE_TEXT.count("rollback()") == 0
+    assert count_of(tree, "_record_review_session", "rollback()") == 0
+    assert MODULE_TEXT.count("logger.warning(") == 2
 
     # Entry points orchestrate; they must not inline SQL or loops.
     for name in SQL_FREE_ENTRIES:
@@ -480,6 +544,7 @@ def check_single_source(tree):
         assert ".where(" not in source, name
     assert count_of(tree, "set_mastered_state", "select(") == 2
     assert count_of(tree, "set_mastered_state", "db.scalar(") == 2
+    assert count_of(tree, "set_mastered_state", "populate_existing=True") == 2
     assert count_of(tree, "auto_schedule_wrong_question", "select(") == 1
     assert count_of(tree, "auto_schedule_wrong_question", "db.scalar(") == 1
 
@@ -525,18 +590,41 @@ def check_single_source(tree):
         count_of(tree, "_today_reviewed_rows", "ReviewRecord.reviewed_at <= today_end")
         == 1
     )
+    # Mastery events are owned by the schedule itself, so today's completion can
+    # never depend on a wrong-book row that the review flow does not own. The
+    # denominator keeps mastered-but-due rows; only the event window counts them.
+    assert count_of(tree, "_today_mastered_schedules", "timedelta") == 0
+    assert count_of(tree, "_today_mastered_schedules", "WrongQuestion") == 0
+    assert count_of(tree, "_today_mastered_schedules", "ReviewSchedule.is_active") == 1
+    assert count_of(tree, "_today_mastered_schedules", "ReviewSchedule.mastered,") == 1
     assert (
         count_of(
             tree,
             "_today_mastered_schedules",
-            "WrongQuestion.mastered_at >= today_start, "
-            "WrongQuestion.mastered_at <= today_end",
+            "ReviewSchedule.mastered_at >= today_start, "
+            "ReviewSchedule.mastered_at <= today_end",
         )
         == 1
     )
-    assert count_of(tree, "_today_mastered_schedules", "timedelta") == 0
-    assert count_of(tree, "_today_mastered_schedules", "WrongQuestion.is_active") == 1
-    assert count_of(tree, "_today_mastered_schedules", "ReviewSchedule.is_active") == 1
+    assert (
+        count_of(
+            tree,
+            "_today_mastered_question_ids",
+            "ReviewSchedule.mastered_at >= today_start, "
+            "ReviewSchedule.mastered_at <= today_end",
+        )
+        == 1
+    )
+    assert (
+        count_of(
+            tree,
+            "_today_mastered_question_ids",
+            "ReviewSchedule.mastered_at.is_not(None)",
+        )
+        == 1
+    )
+    assert count_of(tree, "_today_mastered_question_ids", "WrongQuestion") == 0
+    assert count_of(tree, "_toggle_schedule_mastery", "schedule.mastered_at = now") == 1
     assert count_of(tree, "_load_locked_review_schedule", ".with_for_update()") == 1
     assert (
         count_of(
@@ -567,7 +655,17 @@ def check_single_source(tree):
     assert count_of(tree, "grade_batch_review", "_prewarm_review_wrong_answers(") == 1
     assert count_of(tree, "_prewarm_review_wrong_answers", "enqueue_prewarm(") == 1
     assert count_of(tree, "_prewarm_review_wrong_answers", "logger.warning(") == 1
-    assert count_of(tree, "_ordered_review_items", "sorted(") == 1
+    # Canonical lock order is the single source for batch question ordering; the
+    # former adapter helper was dead code once grading switched to it.
+    assert count_of(tree, "_lock_questions", "sorted(") == 1
+    assert (
+        count_of(
+            tree,
+            "grade_batch_review",
+            "sorted(accepted, key=lambda pair: (int(pair[1]['question_id']), pair[0]))",
+        )
+        == 1
+    )
     assert MODULE_TEXT.count("batch_size = 10") == 1
     assert count_of(tree, "get_today_review_overview", "batch_size = 10") == 1
     assert count_of(tree, "_today_review_batch_metrics", "current_batch_no") == 6
@@ -634,19 +732,23 @@ def test_gate_rejects_inline_sql_in_stats_entry():
         check_single_source(tree)
 
 
-def test_gate_rejects_lost_best_effort_review_session_boundary():
+def test_gate_rejects_swallowed_atomic_review_session_failure():
     tree = load()
     session = function(tree, "_record_review_session")
-    for node in ast.walk(session):
-        if isinstance(node, ast.Raise):
-            break
-    else:
-        handler = next(
-            node for node in ast.walk(session) if isinstance(node, ast.ExceptHandler)
-        )
-        handler.body.append(ast.parse("raise").body[0])
+    session.body.append(
+        ast.parse("try:\n    await db.flush()\nexcept Exception:\n    pass").body[0]
+    )
     with pytest.raises(AssertionError):
         check_delegation(tree)
+
+
+def test_gate_rejects_commit_inside_actual_review_session_writer():
+    tree = ast.parse(PERSISTENCE_TEXT)
+    function(tree, "_upsert_subject").body.append(
+        ast.parse("await db.commit()").body[0]
+    )
+    with pytest.raises(AssertionError):
+        check_review_persistence_boundaries(tree)
 
 
 def test_gate_rejects_reordered_tomorrow_window():

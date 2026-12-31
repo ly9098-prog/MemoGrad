@@ -319,6 +319,16 @@ test('batch estimates stay inside the picker, including long and partial batches
   assert.ok(picker.includes('batch.count(todayRemainingCount, item)'))
 })
 
+test('review-today.wxml renders zero budget notes and keeps the continue action reachable', () => {
+  const template = fs.readFileSync(
+    path.join(root, 'subpackages/study/review-today/review-today.wxml'), 'utf8')
+  assert.ok(template.includes('wx:if="{{beyondRecommendedCount > 0}}"'))
+  assert.ok(template.includes('今日建议先做 {{recommendedTodayCount}} 道，其余 {{beyondRecommendedCount}} 道可继续领取'))
+  assert.ok(template.includes('disabled="{{todayRemainingCount <= 0 || isStarting || isContinuing}}"'))
+  assert.ok(!template.includes('recommendedTodayCount > 0'))
+  assert.ok(template.includes("todayCompletedCount > 0 ? '今日复习已完成'"))
+})
+
 function compiledTemplate(route) {
   const context = { window: { __webview_engine_version__: 0.02 }, console }
   require('node:vm').runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), context)
@@ -340,6 +350,75 @@ if (process.argv[2]) test('only the quiz and root page intercept native back aft
       assert.equal(all.find(node => node.tag === 'wx-premium-nav').attr['bind:back'], 'onNavBack')
     }
   }
+})
+
+if (process.argv[2]) test('overview explains the soft budget without hiding remaining tasks', () => {
+  const render = compiledTemplate('subpackages/study/review-today/review-today.wxml')
+  const all = nodes(render({
+    phase: 'overview',
+    todayDueCount: 42,
+    todayRemainingCount: 42,
+    recommendedTodayCount: 30,
+    beyondRecommendedCount: 12,
+    todayCompletedCount: 0,
+    todayNewDueCount: 10,
+    todayOverdueCount: 32,
+    reviewBatchSize: 10,
+    estimatedMinutes: 21,
+    examSummaryText: '距目标考期 10 天 · 考前冲刺',
+    isStarting: false,
+    isContinuing: false,
+  }))
+  const text = all.flatMap(node => node.children || []).flat(Infinity).join(' ')
+
+  assert.ok(text.includes('今日建议先做'))
+  assert.ok(text.includes('其余'))
+  assert.ok(text.includes('距目标考期 10 天'))
+  assert.equal(all.find(node => node.tag === 'button' && node.attr.bindtap === 'startTodayReview').attr.disabled, false)
+})
+
+if (process.argv[2]) test('overview shows zero recommendation and keeps overflow tasks reachable', () => {
+  const render = compiledTemplate('subpackages/study/review-today/review-today.wxml')
+  const all = nodes(render({
+    phase: 'overview',
+    todayDueCount: 50,
+    todayRemainingCount: 5,
+    todayCompletedCount: 45,
+    recommendedTodayCount: 0,
+    beyondRecommendedCount: 5,
+    todayNewDueCount: 0,
+    todayOverdueCount: 5,
+    reviewBatchSize: 10,
+    estimatedMinutes: 3,
+    examSummaryText: '',
+    isStarting: false,
+    isContinuing: false,
+  }))
+  const text = all.flatMap(node => node.children || []).flat(Infinity).join(' ')
+
+  assert.ok(text.includes('今日建议先做 0 道'))
+  assert.ok(text.includes('其余 5 道'))
+  assert.equal(all.find(node => node.tag === 'button' && node.attr.bindtap === 'startTodayReview').attr.disabled, false)
+})
+
+if (process.argv[2]) test('completed overiew keeps the completion state without leftover recommendations', () => {
+  const render = compiledTemplate('subpackages/study/review-today/review-today.wxml')
+  const all = nodes(render({
+    phase: 'empty',
+    guestMode: false,
+    todayDueCount: 50,
+    todayRemainingCount: 0,
+    todayCompletedCount: 50,
+    recommendedTodayCount: 0,
+    beyondRecommendedCount: 0,
+    batch: { preview: () => '' },
+    reviewBatchSize: 10,
+  }))
+  const text = all.flatMap(node => node.children || []).flat(Infinity).join(' ')
+
+  assert.ok(text.includes('今日复习已完成'))
+  assert.ok(text.includes('50'))
+  assert.ok(!text.includes('今日建议先做'))
 })
 
 if (process.argv[2]) test('home only offers daily review while questions remain, even when recommendations rotate', () => {

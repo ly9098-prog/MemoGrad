@@ -47,6 +47,8 @@ HELPERS = (
     "_wrong_list_item",
     "_dedupe_batch_ids",
     "_empty_batch_result",
+    "_lock_batch_review_user",
+    "_reload_locked_wrong_question",
     "_load_batch_wrong_questions",
     "_ordered_batch_wrong_questions",
     "_reactivate_wrong_question_row",
@@ -143,7 +145,7 @@ FROZEN_SOURCES = {
     "_dedupe_batch_ids": 'def _dedupe_batch_ids(ids: list[int]) -> list[int]:\n    """Deduplicate ids while preserving first-seen order."""\n    seen: set[int] = set()\n    return [x for x in ids if not (x in seen or seen.add(x))]',
     "_ordered_batch_wrong_questions": "def _ordered_batch_wrong_questions(wqs: dict[int, WrongQuestion]) -> list[tuple[int, WrongQuestion]]:\n    return sorted(wqs.items(), key=lambda pair: (pair[1].question_id, pair[0]))",
     "_reactivate_wrong_question_row": "def _reactivate_wrong_question_row(wq: WrongQuestion) -> bool:\n    changed = False\n    if not wq.is_active:\n        wq.is_active = True\n        wq.removed_at = None\n        changed = True\n    if wq.mastered:\n        wq.mastered = False\n        wq.mastered_at = None\n        changed = True\n    return changed",
-    "_force_schedule_due_now": "def _force_schedule_due_now(schedule: ReviewSchedule, rebound: bool) -> bool:\n    changed = False\n    now = utcnow()\n    if not schedule.is_active:\n        schedule.is_active = True\n        changed = True\n    if schedule.mastered:\n        schedule.mastered = False\n        changed = True\n    if schedule.next_review_at is None or schedule.next_review_at > now:\n        schedule.next_review_at = now\n        if not rebound:\n            schedule.occurrence_seq = int(schedule.occurrence_seq or 0) + 1\n        changed = True\n    return changed",
+    "_force_schedule_due_now": "def _force_schedule_due_now(schedule: ReviewSchedule, rebound: bool) -> bool:\n    changed = False\n    now = utcnow()\n    if not schedule.is_active:\n        schedule.is_active = True\n        changed = True\n    if schedule.mastered:\n        schedule.mastered = False\n        schedule.mastered_at = None\n        changed = True\n    if schedule.next_review_at is None or schedule.next_review_at > now:\n        schedule.next_review_at = now\n        if not rebound:\n            schedule.occurrence_seq = int(schedule.occurrence_seq or 0) + 1\n        changed = True\n    return changed",
     "_task_flow_group_condition": "def _task_flow_group_condition(group_key: str, today_end, fourteen_days_ago):\n    \"\"\"SQL predicate that mirrors the priority-deduplicated bucket keys.\"\"\"\n    next_review = _wrong_next_review_subquery()\n    not_due = or_(next_review.is_(None), next_review > today_end)\n    not_mastered = ~WrongQuestion.mastered\n    high_frequency = WrongQuestion.review_count >= _TASK_FLOW_HIGH_FREQUENCY_MIN\n    recent_added = WrongQuestion.created_at >= fourteen_days_ago\n    if group_key == 'today_due':\n        return and_(not_mastered, next_review <= today_end)\n    if group_key == 'high_frequency':\n        return and_(not_mastered, not_due, high_frequency)\n    if group_key == 'recent_added':\n        return and_(not_mastered, not_due, ~high_frequency, recent_added)\n    if group_key == 'to_consolidate':\n        return and_(not_mastered, not_due, ~high_frequency, or_(WrongQuestion.created_at.is_(None), WrongQuestion.created_at < fourteen_days_ago))\n    return WrongQuestion.mastered",
     "_task_flow_groups": "def _task_flow_groups(counts: dict[str, int], previews: dict[str, list[dict]], preview_size: int) -> list[dict]:\n    return [{'key': key, 'title': title, 'total': counts[key], 'items': previews[key][:preview_size]} for key, title in _TASK_FLOW_GROUPS]",
     "_task_flow_summary": "def _task_flow_summary(aggregate: dict) -> dict:\n    \"\"\"Non-exclusive headline counters from the aggregate SQL statement.\"\"\"\n    return {'total_count': int(aggregate['total_count']), 'mastered_count': int(aggregate['mastered_count']), 'high_frequency_count': int(aggregate['high_frequency_count']), 'today_due_count': int(aggregate['today_due_count'])}",
@@ -207,6 +209,7 @@ def check_delegation(tree):
         batch,
         "deduped_ids = _dedupe_batch_ids(ids)",
         "return _empty_batch_result(action)",
+        "await _lock_batch_review_user(db, user_id)",
         "wqs, not_found_ids = await _load_batch_wrong_questions(db, user_id, deduped_ids)",
         "ordered_wqs = _ordered_batch_wrong_questions(wqs)",
         "if action == 'add_to_review':",
@@ -230,6 +233,7 @@ def check_delegation(tree):
         "from app.services import review_scheduler",
         "async with db.begin_nested():",
         "await review_scheduler.lock_question_review_state(",
+        "refreshed = await _reload_locked_wrong_question(db, user_id, wq.id)",
         "changed = _reactivate_wrong_question_row(wq)",
         "schedule, rebound = await _rebind_wrong_review_schedule(db, user_id, wq)",
         "changed = _force_schedule_due_now(schedule, rebound) or changed",
@@ -240,6 +244,7 @@ def check_delegation(tree):
     ordered(
         rebind,
         "schedule = await db.scalar(",
+        "populate_existing=True",
         "if schedule is not None and int(schedule.question_version_id) == int(",
         "return (schedule, False)",
         "schedule = await review_scheduler.auto_schedule_wrong_question(",
@@ -263,6 +268,8 @@ def check_delegation(tree):
     ordered(
         mastered,
         "for wq_id, wq in ordered_wqs:",
+        "await review_scheduler.lock_question_review_state(",
+        "refreshed = await _reload_locked_wrong_question(db, user_id, wq_id)",
         "if not wq.is_active:",
         "skipped_ids.append(wq_id)",
         "continue",
@@ -275,6 +282,7 @@ def check_delegation(tree):
         remove,
         "now = utcnow()",
         "await review_scheduler.lock_question_review_state(",
+        "refreshed = await _reload_locked_wrong_question(db, user_id, wq_id)",
         "if not wq.is_active:",
         "wq.is_active = False",
         "wq.removed_at = now",
@@ -378,7 +386,7 @@ def check_single_source(tree):
     assert count("_force_schedule_due_now", "occurrence_seq") == 2
     assert count("_rebind_wrong_review_schedule", "db.scalar(") == 1
     assert count("_add_wrong_question_to_review", "begin_nested") == 1
-    assert MODULE_TEXT.count("from app.services import review_scheduler") == 6
+    assert MODULE_TEXT.count("from app.services import review_scheduler") == 7
 
     # The list-item projection keeps the single source of the mastery floor.
     item = source_of(tree, "_wrong_list_item")

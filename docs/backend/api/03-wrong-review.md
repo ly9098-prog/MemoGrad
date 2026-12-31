@@ -62,6 +62,8 @@
 
 更新错题（标记已掌握 / 修改错误类型）。
 
+标记掌握/取消掌握在行锁内重读排期与错题状态；若排期已被移出（`is_active=false`），旧请求为无操作：`changed=false`、不写状态、事件或统计，合法重新加入走 `add_to_review`。
+
 ```json
 {
   "mastered": true,
@@ -93,6 +95,8 @@ AI 错因诊断建议（辅助，需人工确认）。
 
 批量错题操作。
 
+批量加入复习、掌握与移出在读取任何 `WrongQuestion` 前先取得当前用户事务级锁，取得题目锁后用行锁重读实体；与同用户 `record_wrong`（v2 自动加入）或并发批量交错时，错题与排期都写入最新版本，展示顺序与幂等语义不变。对已移出记录的掌握/移出返回 `changed=false`，不写状态、事件或统计；合法重新加入仍走 `add_to_review`。
+
 > 已移除：`PUT /wrong-questions/{id}/quality`（质量评分端点已不存在；SM-2 评分提交统一走 `POST /review/grade-batch`，见复习章节）。
 
 ---
@@ -123,11 +127,16 @@ AI 错因诊断建议（辅助，需人工确认）。
       "stem": "题干...",
       "interval": 6,
       "repetitions": 1,
-      "ease_factor": 2.6
+      "ease_factor": 2.6,
+      "algorithm_version": "retention_v2",
+      "review_stage": "early_2_day",
+      "priority_reason": "逾期优先"
     }
   ]
 }
 ```
+
+`algorithm_version` 与 `review_stage` 用于说明当前排期策略及阶段，不表示记忆概率。存量排期默认保持 `sm2_v1`；新错题默认使用 `retention_v2`（可由 `REVIEW_SCHEDULE_POLICY` 配置）。`priority_reason` 解释本批次为何优先领取该题（逾期、薄弱知识点或到期顺序），不是分数。
 
 ### GET `/review/today/overview`
 
@@ -143,6 +152,14 @@ AI 错因诊断建议（辅助，需人工确认）。
   "today_overdue_count": 2,
   "today_new_due_count": 1,
   "estimated_minutes": 18,
+  "recommended_today_count": 9,
+  "beyond_recommended_count": 0,
+  "budget_source": "study_plan",
+  "days_to_exam": 10,
+  "exam_phase": "sprint",
+  "priority_note": "距目标日 10 天，先完成逾期和薄弱题，软预算降为每日 34 道；积压仍可继续。",
+  "plan_target_date": "2027-01-10",
+  "plan_expired": false,
   "batch_size": 10,
   "current_batch_no": 1,
   "total_batch_count": 2,
@@ -152,13 +169,37 @@ AI 错因诊断建议（辅助，需人工确认）。
 }
 ```
 
+`recommended_today_count` 是软建议，不是任务截断；`beyond_recommended_count` 必须和“仍可继续”入口一起展示。每日分钟预算按约 2 分钟/题折算（10–60 道），无计划时回退 40 道；考期降载与过期回退后的当日容量为 `capacity`。今日建议剩余为 `min(today_remaining_count, max(0, capacity - today_completed_count))`：今日完成数按现有口径包含已复习与手动掌握并按题目去重，因此容量用完后 `recommended_today_count=0`、`beyond_recommended_count=today_remaining_count`，Web 与小程序都显示 0 和超额并保留“仍可继续”。概览与 `/review/today/next-batch` 使用同一完成数与容量口径，积压轮转仍可主动继续。`budget_source` 当前为 `study_plan`、`default` 或 `default_expired`；目标考期已过时 `plan_expired=true` 并安全回退默认预算。`days_to_exam` 为上海日历日差值。
+
 ### GET `/review/today/result`
 
 今日复习完成结果汇总（正确/错误/掌握/明日待复习数）。
 
 ### POST `/review/today/next-batch`
 
-获取下一批待复习题目（提交上一批后领取）。
+获取下一批待复习题目（提交上一批后领取）。请求体 `{"batch_size": 10}`，范围为 1–40。剩余题不超过今日软预算时按“逾期 → 薄弱知识点 → 普通到期”严格排序；积压超过软预算时按“逾期 3 / 薄弱 2 / 普通 1”的 6 槽周期交错（按本日完成数轮转起点）防饥饿。每道题返回 `priority_reason`；未作答题目留在待复习集合，不会因为预算或本批次上限被删除。
+
+### GET `/review/questions/{question_id}/variants`
+
+同知识点变式候选，供 Web 复习反馈和小程序后续接入使用。只读、无答案，返回当前科目范围内审核通过且启用的最新不可变版本；排除原题并去重，无候选时返回 `success=false, reason=no_candidates, variants=[]`。变式只进入普通练习，不消耗原复习任务。
+
+```json
+{
+  "success": true,
+  "reason": "ok",
+  "knowledge_points": ["线性表"],
+  "variants": [
+    {
+      "question_id": 44,
+      "question_version_id": 440,
+      "subject_id": 3,
+      "question_type": "single_choice",
+      "stem": "同知识点变式题干…",
+      "knowledge_points": ["线性表"]
+    }
+  ]
+}
+```
 
 ### POST `/review/grade-batch`
 
@@ -195,7 +236,13 @@ AI 错因诊断建议（辅助，需人工确认）。
       "request_id": "client-generated-id-8+",
       "success": true,
       "is_correct": false,
-      "correct_answer": "B"
+      "correct_answer": "B",
+      "algorithm_version": "retention_v2",
+      "review_stage": "early_1_day",
+      "interval_after": 1,
+      "next_review_at": "2027-01-01T16:00:00",
+      "analysis": "解析内容（沿用该题版本解析）",
+      "mastery_percent": 20
     }
   ],
   "total": 1
@@ -203,6 +250,16 @@ AI 错因诊断建议（辅助，需人工确认）。
 ```
 
 `wrong_question_id` 仅在成功判错且已同步错题本时返回；答对、提交失败或响应缺失时为 `null`。小程序练习结果页用它进入该题错题详情。
+
+逐条 `request_id` 必须由客户端按 `(schedule_id, occurrence_seq, question_id)` 稳定生成，网络超时重试复用同一值；同一条目换答案或换版本会按业务错误拒绝，同一批次内重复的 `(schedule_id, occurrence_seq)` 或 `request_id` 仅首次处理，后续返回 `REVIEW_BATCH_DUPLICATE`。`session.request_id` 按“用户会话 + 批次”稳定生成；评分、逐 occurrence 计时 claim 与科目时长在同一个数据库事务提交，同一 occurrence 最多计一次，同 session_id 的并发新 occurrence 合并计时，重复提交不重复记录学习时长。v40 升级为每个迁移前 `ReviewRecord` 回填唯一 claim（`session_request_id='__legacy_pre_v40__'`）：旧记录重放即使发生在同一旧分段键下已写入新 occurrence claim 之后也绝不会被计费，新 occurrence 仍按不可变 `ReviewRecord` 正常计时，纯旧、纯新、混合、重复/换键、并发与事务回滚均保持该归属。每条结果包含 `algorithm_version`、`review_stage`、`analysis`、`interval_after`、`next_review_at` 和 `mastery_percent`；缺失/错误条目使用该请求所属 schedule 的存储 `algorithm_version`，无归属或无权条目为 `unknown` 且 `correct_answer` 为空、`analysis` 为 `null`。`review_stage` 说明策略阶段，`mastery_percent` 只是阶段映射值，不是记忆概率。同一排期在同一上海自然日只推进一次，精确重放返回原结果。
+
+Web 与小程序复习入口必须消费本接口的成功/失败语义：
+
+- `refresh_required=true` 或版本/occurrence 过期：丢弃本地旧题，重新拉取概览与下一批；
+- 仅 `retryable=true` 的网络/临时失败：复用同一份 payload 重试，不重排题目；
+- 未作答：不提交、不标记完成，保留到下次 `next-batch`；
+- 同一份提交重复到达：按逐条 `request_id` 幂等重放，不双计；
+- 批内重复任务/请求、版本重绑后旧 `algorithm_version` 或无权条目：按上述 per-item error 字段处理，`total` 保持提交条目数，失败不计入 `correct_count`/`wrong_count`。
 
 > 已移除：`POST /review/schedule-submit`、`POST /review/batch-submit`（自评 rating 的单条/批量提交端点已不存在）。
 
@@ -225,15 +282,19 @@ AI 错因诊断建议（辅助，需人工确认）。
 
 ### GET `/review/history`
 
-复习历史（分页）。
+复习历史（分页）。新增 `algorithm_version` 说明该条记录使用的排期策略；旧记录默认 `sm2_v1`。
 
 ### POST `/review/{schedule_id}/master`
 
 标记已掌握。
 
+在锁内重读排期与错题状态；`mastered` 返回实际状态。掌握事件由排期自身持有（`review_schedules.mastered_at`，`v41_review_schedule_mastered_at`），所以没有对应 `WrongQuestion` 行的孤儿排期同样可以掌握：`changed=true`、计入今日完成、递增 `occurrence_seq`，重试 `changed=false` 幂等，且不伪造错题行；撤销后回到待完成。若排期已被移出（`is_active=false`），旧请求为无操作：`changed=false`、`mastered` 保持真实状态，且不写状态、事件或统计；合法重新加入仍需走 `add_to_review`，重加后可正常掌握。
+
 ### POST `/review/{schedule_id}/unmaster`
 
 取消已掌握。
+
+在锁内重读排期与错题状态；`mastered` 返回实际状态。撤销会清空排期自身的 `mastered_at`，孤儿排期与带错题行的排期都回到今日待复习集合，重试幂等。对已被其他请求移出的 inactive 排期，旧请求为无操作：`changed=false`、不写状态、事件或统计，不会复活已结束任务；合法重新加入走 `add_to_review`。
 
 > 已移除：`POST /review/grade-submit`（单题自动批改端点已不存在，统一走 `POST /review/grade-batch`）。
 

@@ -1,5 +1,6 @@
 import logging
 import os
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -29,6 +30,7 @@ class Settings(BaseSettings):
     USER_JWT_AUDIENCE: str = "memograd-user"
     ADMIN_JWT_AUDIENCE: str = "memograd-admin"
     DATABASE_URL: str = "sqlite+aiosqlite:///./postgraduate.db"
+    REVIEW_SCHEDULE_POLICY: Literal["sm2_v1", "retention_v2"] = "retention_v2"
 
     # PostgreSQL backup task center integration.  Production scheduling remains
     # owned by systemd; these settings only control observability/manual runs.

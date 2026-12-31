@@ -24,12 +24,12 @@ python3 scripts/docs/kb.py check --strict
 
 - [Admin 后台与治理工作区](../topics/admin.md) — 主题导航，更新于 2026-12-29。Admin 与用户身份域隔离；权限和审计不能由前端自造
 - [架构与运行时](../topics/architecture.md) — 主题导航，更新于 2026-12-29。架构事实以代码、K3s 清单和运行时配置为准
-- [认证、身份与账号安全](../topics/auth.md) — 主题导航，更新于 2026-12-29。安全边界以代码、当前授权和专项 auth 记录为准
+- [认证、身份与账号安全](../topics/auth.md) — 主题导航，更新于 2026-12-31。安全边界以代码、当前授权和专项 auth 记录为准
 - [后端、API 与数据库](../topics/backend-data.md) — 主题导航，更新于 2026-12-29。路由/字段的最终事实是代码与运行时 OpenAPI；本文只负责找入口
 - [小程序、用户 Web 与 UI](../topics/clients.md) — 主题导航，更新于 2026-12-29。小程序和 Web 共享后端，但页面/渲染/交互规则不同，不要互相套用
-- [部署、环境与数据安全](../topics/deployment-data.md) — 主题导航，更新于 2026-12-29。生产操作必须单独授权；本文不是执行授权
+- [部署、环境与数据安全](../topics/deployment-data.md) — 主题导航，更新于 2026-12-31。生产操作必须单独授权；本文不是执行授权
 - [公式、函数图、知识图谱与导出](../topics/formula-export.md) — 主题导航，更新于 2026-12-29。公式与导出是独立内容域，不要混入刷题/复习核心链路
-- [治理、规则与协作](../topics/governance.md) — 主题导航，更新于 2026-12-29。本页不复制规则正文；改动前以根 AGENTS.md、项目规则、当前源码/环境开关和当前授权为准
+- [治理、规则与协作](../topics/governance.md) — 主题导航，更新于 2026-12-31。本页不复制规则正文；改动前以根 AGENTS.md、项目规则、当前源码/环境开关和当前授权为准
 - [OCR、AI 与导入](../topics/import-ai.md) — 主题导航，更新于 2026-12-29。OCR/AI 是辅助能力；不可用时核心刷题必须继续工作
 - [学习闭环：刷题、错题、复习与统计](../topics/learning.md) — 主题导航，更新于 2026-12-28。业务规则以服务代码和 API 分册为准
 - [质量、审计、Bug 与历史](../topics/quality-history.md) — 主题导航，更新于 2026-12-29。历史结论是证据，不是当前承诺；先看日期、范围和方法
@@ -43,7 +43,7 @@ python3 scripts/docs/kb.py check --strict
 | [文档总索引](../INDEX.md) | reference | 面向人和 Agent 的策展入口。完整清单在 生成目录；查询命令见 README。 当前实现以代码、运行时配置和 CURRENTSTATE 为准。历史、计划、审计不得覆盖当前事实。 维护规范：MAINTENANCE。本页只保留高层路由，不逐篇罗列全部文件 |
 | [知识库维护规范](../MAINTENANCE.md) | reference | 适用对象：项目维护者、文档维护 Agent、代码审查者。 生效日期：2026-12-12。本文定义“怎么写、放哪里、何时更新、如何验证”，不复制业务正文 |
 | [MemoGrad 项目知识库](../README.md) | reference | 本目录是项目知识的唯一正文来源。代码、运行时配置和当前数据库状态是最终事实；文档负责解释边界、决策和验证证据。 维护入口：INDEX · 维护规范 · 当前实现快照 · 术语表 最近重构：2026-12-28 |
-| [Admin API 规范](../admin/ADMIN_API_SPEC.md) | reference | 版本：v2.16（健康检查与发布边界修订） \| 状态：Admin API 基础能力已上线，各批次发布时间见 project/DEPLOYCHANGELOG.md；普通用户读取白名单为 2026-12-12 源码口径，通知管理按 2026-12-28 源码核对，健康端点按 2026-12-29 源码核对；目标环境是否启用以运行时 OpenAPI 和发布记录为准 \| 更新：2026-12-29 2026-12-12 说明：下文变更记录中的“本地实现/未部署”是当时批次状态，不代表… |
+| [Admin API 规范](../admin/ADMIN_API_SPEC.md) | reference | 版本：v2.16（健康检查与发布边界修订） \| 状态：Admin API 基础能力已上线，各批次发布时间见 project/DEPLOYCHANGELOG.md；普通用户读取白名单为 2026-12-12 源码口径，通知管理按 2026-12-28 源码核对，健康端点按 2026-12-29 源码核对；目标环境是否启用以运行时 OpenAPI 和发布记录为准 \| 更新：2026-12-30 2026-12-12 说明：下文变更记录中的“本地实现/未部署”是当时批次状态，不代表… |
 | [后台管理系统 — 总体架构设计](../admin/ADMIN_ARCHITECTURE.md) | reference | 版本：v2.5（当前前端/权限/能力边界同步版） \| 状态：核心 Admin 能力已实施 \| 更新：2026-12-29 修订自审计报告 C1/C2、模块拆分调整；2026-05-29 根据维护者确认收敛为现有 FastAPI 后端内实现。 - 变更原因：Admin Backend 已确认遵循 docs/PROJECTRULES.md，并入现有 FastAPI + SQLAlchemy + Alembic 技术栈；不再采用独立 NestJS + Prisma + BullMQ… |
 | [审计日志规范（Audit Log）](../admin/AUDIT_LOG.md) | reference | 版本：v2.7（补齐通知管理与邮件派发审计） \| 状态：已同步 \| 更新：2026-12-28 修订自审计报告 C5（分级写入策略）、I7（分区与归档） 取代旧文档 OPERATIONLOG.md 2026-12-28 补充：通知创建/编辑/删除/撤回分别在 Admin service 同事务写入 notification.send、notification.schedule、notification.update、notification.delete、notificati… |
 | [数据库设计规划](../admin/DB_SCHEMA_ADMIN.md) | reference | 版本：v2.8（Admin 邮箱验证和首登改密） \| 状态：正文主要保留 2026-12-12 的 Admin schema 设计与实施快照 \| 更新：2026-12-28 2026-12-28 核验：当前 schema 事实以 SQLAlchemy 模型、Alembic revisions 和 DBSCHEMA 索引为准；Alembic 链离线核验到 v38notificationchannels。 2026-12-12 说明：下文 v24/v27 等行的“未部署”是当时批… |
@@ -57,25 +57,25 @@ python3 scripts/docs/kb.py check --strict
 | [OCR Pipeline 架构文档](../architecture/OCR_PIPELINE_ARCHITECTURE.md) | reference | 初版：2026-08-24（基于 app.zip 的静态代码审计）；2026-12-28 补充生命周期与已修复项说明；2026-12-29 补充 27 阶段规范与入口移除状态。 审计参考：docs/audit/OCRPIPELINEAUDITRECORDS.md、prompts/tasks/done/export-release-audit.md 表格渲染约定：表格控制在 2–3 列；长路径/标识符提供软换行点；复杂说明放到表格下方，避免 GitHub、文档站和窄屏预览横向溢… |
 | [生产架构：单节点 K3s 与管道历史边界](../architecture/PRODUCTION_ARCH.md) | reference | 2026-12-28 校正。本文前半部分给出当前生产入口；后半部分保留 2026-06-24 的三层 CI Gate / 四层 Pipeline 原文，仅用于追溯历史决策 |
 | [Redis 使用情况与稳定性设计](../architecture/REDIS_USAGE.md) | reference | 状态：2026-12-29 核验当前依赖、键空间与 readiness 边界；2026-09-28/29 的生产实测继续按历史日期理解 适用范围：backend/、deploy/ 及生产 K3s 配置 事实依据：源码、K3s/旧 Compose 配置、生产只读探测。未执行过写操作/压测的内容会明确标注。 2026-12-28 生产范围更新：Redis 仍在单节点 K3s 内运行，机制、键空间和稳定性约束继续适用；当前运行、只读检查与备份命令见 §8，当前运维入口见 opera… |
-| [Review Algorithm (SM-2)](../architecture/REVIEW_ALGORITHM.md) | reference | 当前复习调度实现说明。最后更新：2026-12-29（按当前 review.py、sm2service.py、reviewscheduler.py 与测试清单核对） |
-| [SM-2 复习调度系统设计](../architecture/REVIEW_SYSTEM_DESIGN.md) | reference | 基于代码真实状态的架构设计文档。描述当前系统边界、数据职责、同步策略与技术债。 最后更新：2026-12-29（按当前源码复核版本绑定、occurrence 序号、请求幂等与分组时长边界；ReviewSchedule 仍为唯一数据源） |
+| [Review Algorithm (Versioned)](../architecture/REVIEW_ALGORITHM.md) | reference | 2026-12-31 起按 ReviewSchedule.algorithmversion 逐条选择算法；存量排期保持 SM-2 |
+| [版本化复习调度系统设计](../architecture/REVIEW_SYSTEM_DESIGN.md) | reference | 基于代码真实状态的架构设计文档。描述当前系统边界、数据职责、同步策略与技术债。 2026-12-31 增补 retentionv2。本文中“SM-2 规则冻结”及后续 2026-12-29 基线是 sm2v1 兼容规则；当前按每条排期的 algorithmversion 选择策略 |
 | [2240AI 系统架构](../architecture/SYSTEM_ARCHITECTURE.md) | reference | 基于代码与运行时索引（Codebase Memory）整理，不含未来设计。全篇核对：2026-09-02；2026-10-19/20 补充分批职责拆分说明；2026-10-23 修正模块清单文件名、services 文件数、gradebatch 端点与时区表述；2026-12-27 生产运行已迁移到单节点 K3s；2026-12-28 校正 FastAPI 版本、普通用户多身份口径、服务目录描述与当前生产入口；2026-12-29 校正 PyMuPDF 版本、批量图片服务位置… |
-| [多身份认证与四域入口](../auth/multi-identity-auth.md) | reference | 更新时间：2026-12-29（当前源码核对） 当前范围： - 普通用户与 Admin 仍是彼此隔离的身份域；Admin 不通过小程序关联、网站 OAuth 或 UnionID 获得登录能力或权限。 - 网站微信 OAuth + UnionID 已实现，WECHATWEBENABLED 默认关闭；开启后用于网站微信登录、已登录 Web 用户绑定及微信 step-up。网站 AppID 对应 wechatweb 身份，不得与小程序的 wechat 身份混用 |
+| [多身份认证与四域入口](../auth/multi-identity-auth.md) | reference | 更新时间：2026-12-30（当前源码核对） 当前范围： - 2026-12-30：普通用户首次设置密码不再要求填写登录账号；后端静默生成并持久化稳定随机别名（mg-...），已有本站已验证邮箱时优先以邮箱作为重新登录标识，未验证邮箱不能用于密码登录。普通用户密码策略为至少 8 个 Unicode 码点、至多 72 个 UTF-8 字节，不再强制大小写/数字组合；Admin 密码策略保持独立不变。 - 普通用户与 Admin 仍是彼此隔离的身份域；Admin 不通过小程序关… |
 | [API Specification](../backend/API_SPEC.md) | reference | Status: Active · Last verified: 2026-12-28 Source of truth: 代码与运行时 OpenAPI 是最终依据；本页与分区文档用于导航和契约说明，若与实际实现不一致，以代码和运行时 OpenAPI 为准。 Scope: 本索引覆盖用户端 /api/v1 的认证与用户、题库、练习、错题、复习、答题行为、AI、统计看板、知识点、题库导入、代码 RAG、通知、番茄钟、408 考试、公式与速记卡、游客体验、408 智能学习中心的掌握度… |
 | [Database Schema](../backend/DB_SCHEMA.md) | reference | MemoGrad / 22408AI 数据库结构参考索引。完整表结构已按领域拆分；本页只保留状态、表注册表摘要、分册入口和维护规则 |
-| [存储设计](../backend/STORAGE_DESIGN.md) | reference | 2240AI 存储架构设计说明。存储抽象按 backend/app/services/storagebackend.py 核对（2026-09-02）；2026-12-28 已将生产运行与持久化描述更新为单节点 K3s，旧 Compose 命名卷仅作回退资料。 2026-12-12 身份存储更正：普通用户身份由 userauthidentities 承载，可选账号密码凭据在 userpasswords；users.openid 仅为迁移兼容。Admin 密码仍使用独立身份域… |
+| [存储设计](../backend/STORAGE_DESIGN.md) | reference | 2240AI 存储架构设计说明。存储抽象按 backend/app/services/storagebackend.py 核对（2026-09-02）；2026-12-28 已将生产运行与持久化描述更新为单节点 K3s，旧 Compose 命名卷仅作回退资料。 2026-12-31 身份存储更正：普通用户身份由 userauthidentities 承载，可选账号密码凭据在 userpasswordcredentials；users.openid 仅为迁移兼容。Admin 密… |
 | [本地→云端增量同步](../backend/SYNC_LOCAL_TO_CLOUD.md) | reference | 本地开发环境（i7 + RTX3060）执行大规模 OCR 导入后，通过增量同步将 questions、tags 以及题目知识点关联（questionknowledgepoints）推送到生产环境（2026-12-27 迁移后的单节点 K3s，宿主机 4 vCPU / 约 3.57 GiB RAM + PostgreSQL，见单节点迁移运行手册） |
 | [Admin UI Rules](../frontend/ADMIN_UI_RULES.md) | reference | 版本：v1.38（当前实现一致性修订） \| 更新：2026-12-29 本文件包含现行规则与注明日期的历史记录；新增 §17 为后续 UI 变更的交付要求，不代表全站已完成该基线验收。实现及验收状态见 docs/ui-refactor/migration-report.md。 布局补充：已移除外壳的 1680px、共享 ManagementPage 的 1580px 和仪表盘根容器的 1680px 默认限宽。页面根容器铺满可用空间，不用居中或改成左对齐掩盖遗留限宽；正文、表单… |
 | [组件规则](../frontend/COMPONENT_RULES.md) | reference | 2240AI 前端组件命名、使用规范。基于小程序原生框架。 适用范围：miniprogram/；Web Admin 组件复用、键盘、焦点与浮层规则见 ADMINUIRULES，已实施原语见 Admin 设计系统 |
 | [设计系统 (Design System)](../frontend/DESIGN_SYSTEM.md) | reference | 2240AI 小程序设计系统。2026-12-29 按 miniprogram/app.wxss、styles/tokens.wxss 与 styles/components.wxss 复核；旧全局颜色/间距/圆角/文字/阴影工具类已在 20060b481 移除，现行基础样式由页面默认与页面/组件局部 WXSS 共同承担。 本文仅维护原生微信小程序 Token；Web Admin 的 CSS 变量、主题及页面例外见 Admin 设计系统，通用 Web UI 交付规则见 ADM… |
 | [UI Rules](../frontend/UI_RULES.md) | reference | 2240AI 原生微信小程序设计规范。包含基础样式、共享组件原语、页面结构、交互规则。 2026-12-29 复核：miniprogram/styles/tokens.wxss 与 styles/components.wxss 已精简，旧颜色/间距/圆角/文字/阴影与按钮、卡片、标签等全局工具类不再存在；现行样式以 app.wxss 页面默认值、页面/组件局部 WXSS 与少量共享原语为准。 适用范围：miniprogram/ 的 WXML／WXSS／rpx；Web Admi… |
-| [用户 Web 认证入口](../frontend/USER_WEB_AUTH.md) | reference | 更新时间：2026-12-30 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页）： - 2026-12-30 新增用户 Web /practice/knowledge 知识点练习页，复用知识地图目录与现有随机练习流程，见 2026-12-30 知识点练习页。 - 根路径按请求 Host 分流（admin-frontend/src/app/page.tsx:8-17）：Admin Host 进入 /dashboard，其他 Host 进入 /w… |
+| [用户 Web 认证入口](../frontend/USER_WEB_AUTH.md) | reference | 更新时间：2026-12-30 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页、首次设置密码与登录衔接）： - 2026-12-30 新增用户 Web /practice/knowledge 知识点练习页，复用知识地图目录与现有随机练习流程，见 2026-12-30 知识点练习页。 - 2026-12-30 普通用户首次设置密码改为只输入新密码并完成滑块确认；后端静默生成稳定随机登录名。重新登录页通过同源一次性 sessionStorage… |
 | [Render Invariant — 小程序题干渲染架构规范](../frontend/render-invariant.md) | reference | 同一份题干只能经过一个渲染引擎，产生一个渲染根节点 |
 | [客户端协议版本与登录发布检查](../operations/client-consent-release.md) | active | 适用于小程序、用户 Web、Admin 共用前端工程和后端的发布、回退与登录排障。每次发布都核对协议兼容性；只有协议内容或明确的同意要求发生变化时才评审升级协议版本，不随应用 tag、发布日期或普通 UI 修改自动更新 |
 | [GitHub Actions 发布单节点 K3s](../operations/k3s-github-actions.md) | reference | .github/workflows/deploy.yml 的 Deploy 工作流提供按 release tag 手动发布镜像的入口，不再调用 Compose，不在生产主机构建，不公开 Kubernetes API，也不执行数据库 Schema 迁移 |
 | [单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md) | reference | 决策日期：2026-12-27。已复用现有 4 vCPU / 约 3.57 GiB / 40 GB 单机，迁移到一个 K3s server 与内置 SQLite。生产已于当日 18:40（UTC+8）恢复公网访问；本次实际执行与验收见文末记录。以下分阶段命令作为迁移步骤保留，不代表需要再次执行 |
-| [当前实现快照（2026-12-29）](../project/CURRENT_STATE.md) | active | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 cce2f38636c2d146b92c5ce4dfaa178ac9ee2c9a（annotated tag v5.6.3，Deploy 52506927563，releaseid 52506927563-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 已随该版本部署。v5.6.3 发布… |
-| [部署方案：K3s 当前入口与旧 Compose 回退参考](../project/DEPLOY_PLAN.md) | reference | 更新时间：2026-12-29（当前生产入口与迁移 head；历史发布条目保留原日期） 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 operations/README.md、GitHub Actions 发布单节点 K3s 和单节点 K3s 迁移运行手册。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／deploy.sh 命令仅在明确回退时使用。 当前迁移事实（2026-12-28 离线核验）：Alembic hea… |
+| [当前实现快照（2026-12-29）](../project/CURRENT_STATE.md) | active | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 2a21a49a412a25666b303aa544ddc0a9adf8fdba（annotated tag v5.6.5，Deploy 52780840564，releaseid 52780840564-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 v5.6.3 已部署基线，本… |
+| [部署方案：K3s 当前入口与旧 Compose 回退参考](../project/DEPLOY_PLAN.md) | reference | 更新时间：2026-12-31（当前生产入口与迁移 head；历史发布条目保留原日期） 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 operations/README.md、GitHub Actions 发布单节点 K3s 和单节点 K3s 迁移运行手册。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／deploy.sh 命令仅在明确回退时使用。 当前迁移事实（2026-12-28 离线核验）：Alembic hea… |
 | [项目规则](../project/PROJECT_RULES.md) | reference | 2026-12-27 已按用户授权将现有 4 核 / 约 4 GB 单机部署迁移到 K3s v1.37.4+k3s1，18:40（UTC+8）恢复公网访问。采用单 server / SQLite，保留现有业务角色和身份域，不扩大为微服务或三节点高可用。后续生产变更仍按维护窗口单独授权。执行、备份与验收见 迁移运行手册。原 Docker 运行时已停用，旧容器和源卷保留作迁移前副本；ACTIVE 标记拦截旧 Compose 发布入口，新写入后回退必须以新数据为准 |
 | [项目路线图](../project/ROADMAP.md) | plan | 2026-09-23 重写，2026-12-29 按 v5.6.2、通知中心和单节点 K3s 现状校正。旧版仍写着「MVP 完成 + 导入管线开发中」，和现行代码不符。 能力细节以仓库根目录 README.md、docs/project/CHANGELOG.md 和代码为准。本文件只说明现在做到哪，以及哪些旧文档不能再当施工单 |
 | [web / worker / scheduler 角色拆分部署指南](../project/ROLE_DEPLOYMENT.md) | reference | 范围更新（2026-12-27）：生产已迁移到单节点 K3s，角色拆分、并发与安全边界继续适用；当前运行、发布与回退见 operations/README.md。下文 Compose、deploy.sh、systemd 与 supervisor 仅保留作旧 Compose 回退或裸机参考 |
