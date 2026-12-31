@@ -24,7 +24,10 @@ import redis.exceptions as redis_exc
 
 from app.core.config import settings
 from app.core.deployment_profile import DeploymentProfile, detect_deployment_profile
-from app.services.db_fencing import FencingRejectedError
+from app.services.db_fencing import (  # noqa: F401 - exported to worker namespace
+    FencingRejectedError,
+    PermanentFencingRejectedError,
+)
 from app.services.staging_storage import (
     async_cleanup_work_copy,
     async_create_work_copy,
@@ -36,9 +39,11 @@ from app.services.task_queue_service import (
     EnqueueResult,
     Task,
     TaskQueueUnavailableError,
+    queue_metrics,
     task_queue,
 )
 from app.services.worker_claimed_execution import run_claimed_task
+from app.services.worker_fencing_metrics import publish_worker_fencing_metrics
 from app.services.worker_legacy_handlers import (
     LegacyTaskContext,
     select_legacy_handler,
@@ -677,17 +682,6 @@ async def enqueue_batch_image_job(
     )
 
 
-# ── Worker metrics ──
-
-queue_metrics: dict[str, int] = {
-    "lease_renewal_failure": 0,
-    "owner_fencing_rejected": 0,
-    "duplicate_enqueue_prevented": 0,
-    "reaper_reclaimed": 0,
-    "queue_redis_failure": 0,
-    "hard_deadline_exceeded": 0,
-}
-
 # 单任务处理墙钟硬上限：防止某个 await 无界挂起时 worker 卡死（心跳无限续租、
 # reaper 永不回收）。取值需大于最慢合法任务（本地 600 页 PDF 约 ≤2h）。
 _PROCESS_HARD_DEADLINE_SEC = 4 * 3600
@@ -1037,11 +1031,17 @@ async def _complete_with_retry_v2(task: Task, max_attempts: int = 3) -> int:
     return 0
 
 
-async def _fail_with_retry_v2(task: Task, error: str, max_attempts: int = 3) -> int:
+async def _fail_with_retry_v2(
+    task: Task,
+    error: str,
+    max_attempts: int = 3,
+    *,
+    force_dead: bool = False,
+) -> int:
     """Retry the atomic fail/retry/dead transition without mutating task ownership."""
     for attempt in range(1, max_attempts + 1):
         try:
-            return await task_queue.fail_v2(task, error)
+            return await task_queue.fail_v2(task, error, force_dead=force_dead)
         except TaskQueueUnavailableError as exc:
             if attempt >= max_attempts:
                 raise
@@ -1563,23 +1563,43 @@ async def stop_reaper() -> None:
 _v2_reaper_running = False
 
 
+async def _publish_worker_fencing_snapshot() -> None:
+    """Mirror unified worker queue counters to Redis for API metrics."""
+    try:
+        await publish_worker_fencing_metrics(
+            queue_metrics, environment=settings.APP_ENV
+        )
+    except Exception:
+        logger.debug("Worker queue metrics publish skipped", exc_info=True)
+
+
 async def run_reaper_loop_v2(
     task_types: list[str] | None = None,
     interval: int = 60,
+    purge_every_cycles: int = 60,
 ) -> None:
-    """Run the v2 reaper loop: reclaim expired leases from v2 keys."""
+    """Run the v2 reaper loop: reclaim expired leases and purge stale dead entries."""
     global _v2_reaper_running
     _v2_reaper_running = True
 
     types = task_types or REAPER_TASK_TYPES
+    cycles = 0
 
     try:
         while _v2_reaper_running:
             try:
                 for tt in types:
                     await task_queue._reclaim_expired_v2(tt)
+                # Bounded dead_trimmed indexes still accumulate hash/TTL
+                # ghosts after crashes. Purge on a slower cadence than lease
+                # reclaim so normal cycles stay cheap.
+                if purge_every_cycles > 0 and cycles % purge_every_cycles == 0:
+                    for tt in types:
+                        await task_queue.purge_dead_v2(tt)
             except Exception as e:
                 logger.warning("v2 Reaper cycle failed: %s", e)
+            await _publish_worker_fencing_snapshot()
+            cycles += 1
             await asyncio.sleep(interval)
     except asyncio.CancelledError:
         logger.info("v2 Reaper cancelled")

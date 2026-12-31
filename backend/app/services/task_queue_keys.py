@@ -18,12 +18,14 @@ _HEARTBEAT_PREFIX = "taskq:heartbeat"
 _V2_QUEUE_PREFIX = "taskq:v2:ready"
 _V2_PROCESSING_PREFIX = "taskq:v2:processing"
 _V2_DEAD_PREFIX = "taskq:v2:dead"
+_V2_DEAD_TRIMMED_PREFIX = "taskq:v2:dead_trimmed"
 _V2_RETRY_PREFIX = "taskq:v2:retry"
 _V2_CORRUPT_PREFIX = "taskq:v2:corrupt"
 _V2_TASK_PREFIX = "taskq:v2:task"
 _V2_IDEMPOTENCY_PREFIX = "taskq:v2:idempotent"
 _V2_HEARTBEAT_PREFIX = "taskq:v2:heartbeat"
 _V2_FENCING_PREFIX = "taskq:v2:fencing"
+_V2_COMPLETED_PREFIX = "taskq:v2:completed"
 
 
 def _task_hash_key(task_id: str) -> str:
@@ -70,6 +72,10 @@ def _v2_dead_key(task_type: str) -> str:
     return f"{_V2_DEAD_PREFIX}:{task_type}"
 
 
+def _v2_dead_trimmed_key(task_type: str) -> str:
+    return f"{_V2_DEAD_TRIMMED_PREFIX}:{task_type}"
+
+
 def _v2_retry_key(task_type: str) -> str:
     return f"{_V2_RETRY_PREFIX}:{task_type}"
 
@@ -92,3 +98,7 @@ def _v2_fencing_key(task_id: str) -> str:
 
 def _v2_idempotent_key(task_id: str) -> str:
     return f"{_V2_IDEMPOTENCY_PREFIX}:{task_id}"
+
+
+def _v2_completed_key(task_id: str) -> str:
+    return f"{_V2_COMPLETED_PREFIX}:{task_id}"

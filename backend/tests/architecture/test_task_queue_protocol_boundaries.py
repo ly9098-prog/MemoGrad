@@ -83,13 +83,13 @@ EXPECTED_SCRIPT_SHA256 = {
         "1bd719cba0f3edde61086596f5fbceb7d5bb6ff37ed9d0481a49f58b07b3b54b"
     ),
     "_LUA_COMPLETE_V2": (
-        "bee5b1099209eed29b5683ced7334ee95800c1eb5f075153b54ac2f0a7be064e"
+        "f23f874d7de582a5e65eb260558094842b4e1c38223a5a6b3e4179015f019c15"
     ),
     "_LUA_FAIL_RETRY_V2": (
-        "54bbc35c1f383b34df2a56bf1735007807653713e7f2ccf79f6be7409d95df2e"
+        "ea362ded1b5cb918753c5acff58083bf818723ea5987bffd221f08ece8e3a20a"
     ),
     "_LUA_FAIL_DEAD_V2": (
-        "7617a54f758a23c7115cb13263963d05ca1c02884540e3ae0565c17ef39e6e69"
+        "8555f33aad156bc44f57e0fb3b38ba347698f9f098fa7493cc4d44ba0e8effb0"
     ),
     "_LUA_REAPER_V2": (
         "59c199c6d000a8b1ab9a9e546c98135993f5da45b35e234fc82ee7840a456f8a"
@@ -101,10 +101,16 @@ EXPECTED_SCRIPT_SHA256 = {
         "5375e3a4dbd624f348916b1aa60c9a1aef15db1153eef98f51e7b248f0f3929e"
     ),
     "_LUA_CANCEL_V2": (
-        "75bb2d8adff2a648dbbf48aa9cd647db74b4615ac71bd508331d16921f87c775"
+        "49bc5424c70e66d7f21d4a39b1b682a00ed98ab5de2f53bffda3692029403dc7"
     ),
     "_LUA_DRAIN_ONE_V1_TO_V2": (
         "2dc0f6eb495ff1e6170b4a600ab4b5b99fcbc6632876cc83cb37e0eee9a790ac"
+    ),
+    "_LUA_CLEAR_STALE_IDEMPOTENCY_V2": (
+        "cd5103f482c7a105884c6d2ad5b5130c17f203972148e9e9e82703e236ecfe6c"
+    ),
+    "_LUA_RETRY_DEAD_V2": (
+        "fc2da9cd74942b98a8d5b1c3fad83798ca381688a61463b900e8268e70114b75"
     ),
 }
 
@@ -177,6 +183,8 @@ def test_script_bindings_preserve_attribute_order_and_protocol_sources() -> None
         "_lua_mark_corrupt_v2",
         "_lua_cancel_v2",
         "_lua_drain_one_v1_to_v2",
+        "_lua_clear_stale_idempotency_v2",
+        "_lua_retry_dead_v2",
     )
 
     assert tuple(attribute for attribute, _ in SCRIPT_BINDINGS) == expected_attributes

@@ -25,6 +25,7 @@ from app.services.task_queue_keys import (
     _HEARTBEAT_PREFIX,
     _IDEMPOTENCY_PREFIX,
     _TASK_PREFIX,
+    _V2_COMPLETED_PREFIX,
     _V2_FENCING_PREFIX,
     _V2_HEARTBEAT_PREFIX,
     _V2_TASK_PREFIX,
@@ -35,6 +36,7 @@ from app.services.task_queue_keys import (
     _retry_key,
     _v2_corrupt_key,
     _v2_dead_key,
+    _v2_dead_trimmed_key,
     _v2_p_key,
     _v2_q_key,
     _v2_retry_key,
@@ -75,6 +77,10 @@ class FakePipeline:
 
     def rpush(self, key: str, value: str) -> FakePipeline:
         self.commands.append(("rpush", key, value))
+        return self
+
+    def zrem(self, key: str, value: str) -> FakePipeline:
+        self.commands.append(("zrem", key, value))
         return self
 
     async def execute(self):
@@ -744,18 +750,20 @@ class TestV2CompleteEntry:
 
         name, num_keys, args = built.script_log[0]
         assert name == "_lua_complete_v2"
-        assert num_keys == 5
-        assert args[:5] == (
+        assert num_keys == 6
+        assert args[:6] == (
             _v2_p_key("ocr_pipeline"),
             _v2_retry_key("ocr_pipeline"),
             _V2_TASK_PREFIX,
             _V2_HEARTBEAT_PREFIX,
             _V2_FENCING_PREFIX,
+            _V2_COMPLETED_PREFIX,
         )
-        assert args[5] == "task-1"
-        assert args[6] == "owner-1"
-        assert args[8] == str(_COMPLETED_TTL)
-        assert args[9] == str(_FENCING_TOMBSTONE_TTL)
+        assert args[6] == "task-1"
+        assert args[7] == "owner-1"
+        assert args[9] == str(_COMPLETED_TTL)
+        assert args[10] == str(_FENCING_TOMBSTONE_TTL)
+        assert args[11] == str(_IDEMPOTENT_TTL)
         assert task.status is TaskStatus.COMPLETED
         assert task.error == ""
 
@@ -789,7 +797,7 @@ class TestV2FailEntry:
         task = make_task(retry_count=0, max_retries=3)
         assert await built.queue.fail_v2(task, "checking", retry_delay=65) == 1
         _, _, args = built.script_log[0]
-        assert args[7] == "65"
+        assert args[8] == "65"
         assert task.max_retries == 3
 
     async def test_provider_cooldown_cannot_exceed_configured_retry_cap(
@@ -800,7 +808,7 @@ class TestV2FailEntry:
         task = make_task(retry_count=0, max_retries=3)
         assert await built.queue.fail_v2(task, "checking", retry_delay=65) == 1
         _, _, args = built.script_log[0]
-        assert float(args[7]) == 60.0
+        assert float(args[8]) == 60.0
 
     async def test_task_with_budget_uses_retry_script(self, harness):
         task = make_task(retry_count=0, max_retries=3)
@@ -810,23 +818,24 @@ class TestV2FailEntry:
 
         name, num_keys, args = built.script_log[0]
         assert name == "_lua_fail_retry_v2"
-        assert num_keys == 6
-        assert args[:6] == (
+        assert num_keys == 7
+        assert args[:7] == (
             _v2_p_key("ocr_pipeline"),
             _v2_retry_key("ocr_pipeline"),
             _v2_dead_key("ocr_pipeline"),
             _V2_TASK_PREFIX,
             _V2_HEARTBEAT_PREFIX,
             _V2_FENCING_PREFIX,
+            _v2_dead_trimmed_key("ocr_pipeline"),
         )
-        assert args[6] == "task-1"
-        assert 8 <= float(args[7]) <= 10
-        assert args[9] == "owner-1"
-        assert args[10] == "1"
-        assert args[11] == "boom"
-        assert args[12] == str(settings.TASK_QUEUE_RETRY_MAX)
-        assert args[13] == str(settings.TASK_QUEUE_DEAD_MAX)
-        assert args[14] == str(_FENCING_TOMBSTONE_TTL)
+        assert args[7] == "task-1"
+        assert 8 <= float(args[8]) <= 10
+        assert args[10] == "owner-1"
+        assert args[11] == "1"
+        assert args[12] == "boom"
+        assert args[13] == str(settings.TASK_QUEUE_RETRY_MAX)
+        assert args[14] == str(settings.TASK_QUEUE_DEAD_MAX)
+        assert args[15] == str(_FENCING_TOMBSTONE_TTL)
         assert task.status is TaskStatus.FAILED
 
     async def test_exhausted_budget_uses_dead_script(self, harness):
@@ -837,11 +846,27 @@ class TestV2FailEntry:
 
         name, num_keys, args = built.script_log[0]
         assert name == "_lua_fail_dead_v2"
-        assert num_keys == 5
-        assert args[5] == "task-1"
-        assert args[7] == "owner-1"
-        assert args[8] == str(settings.TASK_QUEUE_DEAD_MAX)
-        assert args[9] == str(_FENCING_TOMBSTONE_TTL)
+        assert num_keys == 6
+        assert args[5] == _v2_dead_trimmed_key("ocr_pipeline")
+        assert args[6] == "task-1"
+        assert args[8] == "owner-1"
+        assert args[9] == str(settings.TASK_QUEUE_DEAD_MAX)
+        assert args[10] == str(_FENCING_TOMBSTONE_TTL)
+        assert args[11] == "retry_exhausted"
+
+    async def test_permanent_fence_forces_dead_with_distinct_reason(self, harness):
+        task = make_task(retry_count=0, max_retries=3)
+        built = harness(responses={"script:_lua_fail_dead_v2": [1]})
+
+        assert (
+            await built.queue.fail_v2(task, "owner inactive", force_dead=True) == 1
+        )
+
+        name, num_keys, args = built.script_log[0]
+        assert name == "_lua_fail_dead_v2"
+        assert num_keys == 6
+        assert args[11] == "permanent_fencing_rejected"
+        assert task.status is TaskStatus.DEAD
 
     async def test_bare_id_can_never_satisfy_v2_fail_fencing(self, harness):
         built = harness()
@@ -884,6 +909,7 @@ class TestRetryFromDeadEntry:
 
         assert built.client.pending().get("pipeline_execute") in (None, [])
         assert not any(entry[0] == "pipeline" for entry in built.client.log)
+        assert built.scripts() == []
 
     async def test_identity_mismatch_payload_is_rejected(self, harness):
         other = make_task(task_id="t-other", status=TaskStatus.DEAD)
@@ -894,7 +920,7 @@ class TestRetryFromDeadEntry:
         assert not any(entry[0] == "pipeline" for entry in built.client.log)
         assert built.client.closed == 1
 
-    async def test_happy_path_resets_hash_and_requeues(self, harness):
+    async def test_happy_path_requeues_atomically(self, harness):
         dead_task = make_task(
             task_id="t-1",
             status=TaskStatus.DEAD,
@@ -902,38 +928,42 @@ class TestRetryFromDeadEntry:
             max_retries=3,
         )
         dead_task.error = "fatal"
+        raw = json.dumps(dead_task.to_dict(), default=str)
         built = harness(
             responses={
-                "hget": [json.dumps(dead_task.to_dict(), default=str)],
-                "pipeline_execute": [None],
+                "hget": [raw, raw],
+                "script:_lua_retry_dead_v2": [1],
             }
         )
 
         assert await built.queue.retry_from_dead_v2("ocr_pipeline", "t-1") is True
 
-        pipeline_calls = [
-            entry for entry in built.client.log if entry[0] == "pipeline_execute"
-        ]
-        assert len(pipeline_calls) == 1
-        commands = pipeline_calls[0][1]
-        assert commands[0] == ("lrem", _v2_dead_key("ocr_pipeline"), 0, "t-1")
-        assert commands[1][0] == "hset"
-        assert commands[1][1] == _v2_task_hash_key("t-1")
-        mapping = commands[1][2]
-        assert mapping["status"] == TaskStatus.PENDING.value
-        assert mapping["retry_count"] == 0
-        assert mapping["error"] == ""
-        assert mapping["owner_token"] == ""
-        assert json.loads(mapping["data"])["retry_count"] == 0
-        assert commands[2] == ("rpush", _v2_q_key("ocr_pipeline"), "t-1")
+        assert built.scripts() == ["_lua_retry_dead_v2"]
+        name, num_keys, args = built.script_log[0]
+        assert name == "_lua_retry_dead_v2" and num_keys == 6
+        assert args[:6] == (
+            _v2_q_key("ocr_pipeline"),
+            _v2_dead_key("ocr_pipeline"),
+            _v2_dead_trimmed_key("ocr_pipeline"),
+            _v2_p_key("ocr_pipeline"),
+            _v2_retry_key("ocr_pipeline"),
+            _V2_TASK_PREFIX,
+        )
+        assert args[6] == "t-1"
+        assert args[7] == raw
+        refreshed = json.loads(args[8])
+        assert refreshed["status"] == TaskStatus.PENDING.value
+        assert refreshed["retry_count"] == 0
+        assert "dead_reason" not in refreshed
         assert built.client.closed == 1
 
-    async def test_pipeline_failure_returns_false(self, harness):
+    async def test_lost_concurrent_retry_returns_false(self, harness):
         dead_task = make_task(task_id="t-1", status=TaskStatus.DEAD)
+        raw = json.dumps(dead_task.to_dict(), default=str)
         built = harness(
             responses={
-                "hget": [json.dumps(dead_task.to_dict(), default=str)],
-                "pipeline_execute": [RuntimeError("boom")],
+                "hget": [raw, raw],
+                "script:_lua_retry_dead_v2": [0],
             }
         )
 

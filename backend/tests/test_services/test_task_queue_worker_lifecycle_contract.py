@@ -19,9 +19,12 @@ import logging
 
 import pytest
 
+import app.services.task_queue_v2_transition_redis_contract as transition
+import app.services.task_queue_worker as worker
 from app.core import config as config_module
 from app.services.task_queue_contract import Task, TaskStatus
 from app.services.task_queue_keys import (
+    _V2_COMPLETED_PREFIX,
     _V2_FENCING_PREFIX,
     _V2_HEARTBEAT_PREFIX,
     _V2_TASK_PREFIX,
@@ -30,9 +33,6 @@ from app.services.task_queue_keys import (
     _v2_task_hash_key,
 )
 from app.services.task_queue_service import EnqueueResult, queue_metrics
-
-import app.services.task_queue_v2_transition_redis_contract as transition
-import app.services.task_queue_worker as worker
 
 pytestmark = pytest.mark.asyncio
 
@@ -176,18 +176,20 @@ class TestExecuteV2Complete:
         assert not any(entry[0] == "hget" for entry in harness.client.log)
         name, num_keys, args = harness.scripts[0]
         assert name == "_lua_complete_v2"
-        assert num_keys == 5
-        assert args[:5] == (
+        assert num_keys == 6
+        assert args[:6] == (
             _v2_p_key("import_pipeline"),
             _v2_retry_key("import_pipeline"),
             _V2_TASK_PREFIX,
             _V2_HEARTBEAT_PREFIX,
             _V2_FENCING_PREFIX,
+            _V2_COMPLETED_PREFIX,
         )
-        assert args[5] == "t-1"
-        assert args[6] == "owner-1"
-        assert args[8] == "86400"
-        assert args[9] == "604800"
+        assert args[6] == "t-1"
+        assert args[7] == "owner-1"
+        assert args[9] == "86400"
+        assert args[10] == "604800"
+        assert args[11] == "691200"
         assert task.status is TaskStatus.COMPLETED
         assert task.error == ""
         assert task.lease_expires_at == 0.0
@@ -203,7 +205,7 @@ class TestExecuteV2Complete:
 
         assert result == 0
         assert ("hget", _v2_task_hash_key("t-1"), "data") in harness.client.log
-        payload = json.loads(harness.scripts[0][2][7])
+        payload = json.loads(harness.scripts[0][2][8])
         assert payload["task_id"] == "t-1"
         assert payload["status"] == TaskStatus.COMPLETED.value
         assert queue_metrics["owner_fencing_rejected"] == (

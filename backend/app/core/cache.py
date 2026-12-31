@@ -65,6 +65,14 @@ redis.call("SET", KEYS[1], candidate, "EX", ttl)
 return candidate
 """
 
+_RENEW_LOCK_SCRIPT = """
+if redis.call("GET", KEYS[1]) == ARGV[1] then
+    redis.call("EXPIRE", KEYS[1], ARGV[2])
+    return 1
+end
+return 0
+"""
+
 _RESERVE_TOKEN_BUDGET_SCRIPT = """
 local charged_daily = math.max(tonumber(redis.call("GET", KEYS[1]) or "0"), tonumber(ARGV[1]))
 local charged_monthly = math.max(tonumber(redis.call("GET", KEYS[2]) or "0"), tonumber(ARGV[2]))
@@ -571,6 +579,25 @@ class CacheClient:
         except Exception as exc:
             raise CacheUnavailableError("Redis unavailable") from exc
 
+    async def renew_lock_strict(self, key: str, value: str, ttl: int = 10) -> bool:
+        """Extend a lock lease only while the caller still owns it."""
+        ttl = _safe_ttl(ttl)
+        if not self._enabled:
+            current = self._local_get(key)
+            if current != value:
+                return False
+            self._local_set(key, value, ttl)
+            return True
+        client = await self._ensure_client()
+        if client is None:
+            raise CacheUnavailableError("Redis unavailable")
+        try:
+            return bool(
+                await client.eval(_RENEW_LOCK_SCRIPT, 1, key, value, ttl)
+            )
+        except Exception as exc:
+            raise CacheUnavailableError("Redis unavailable") from exc
+
     async def release_lock(self, key: str, value: str) -> None:
         if not self._enabled:
             entry = self._local.get(key)
@@ -649,6 +676,40 @@ class CacheClient:
         """
         try:
             return int(await client.eval(script, 1, key, ttl))
+        except Exception as exc:
+            raise CacheUnavailableError("Redis unavailable") from exc
+
+    async def increment_by_strict(self, key: str, amount: int) -> int:
+        """Atomically add a non-negative delta to a persistent counter.
+
+        ``INCRBY`` and ``PERSIST`` run in one Lua script so concurrent
+        publishers cannot lose updates and legacy expiring counters become
+        monotonic. A zero delta materializes or persists the key unchanged.
+        """
+        amount = int(amount)
+        if amount < 0:
+            raise ValueError("Increment amount must be non-negative")
+        if not self._enabled:
+            entry = self._local.get(key)
+            now = __import__("time").time()
+            current = (
+                int(entry[1])
+                if entry is not None and (entry[0] is None or entry[0] >= now)
+                else 0
+            )
+            value = current + amount
+            self._local_set(key, value, None)
+            return value
+        client = await self._ensure_client()
+        if client is None:
+            raise CacheUnavailableError("Redis unavailable")
+        script = """
+        local value = redis.call('INCRBY', KEYS[1], ARGV[1])
+        redis.call('PERSIST', KEYS[1])
+        return value
+        """
+        try:
+            return int(await client.eval(script, 1, key, amount))
         except Exception as exc:
             raise CacheUnavailableError("Redis unavailable") from exc
 

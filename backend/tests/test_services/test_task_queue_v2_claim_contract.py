@@ -66,7 +66,8 @@ def test_reports_invalid_json_and_identity_mismatch_for_corruption():
     )
     assert result.task is None
     assert result.corrupt_error is not None
-    assert result.corrupt_error.startswith("task-1:")
+    assert result.corrupt_task_id == "task-1"
+    assert result.corrupt_error.startswith("Expecting property name")
 
     mismatch = claim(Task(task_id="other", task_type="demo", payload={}))
     mismatch[0] = "task-1"
@@ -76,6 +77,7 @@ def test_reports_invalid_json_and_identity_mismatch_for_corruption():
         owner_token="owner",
     )
     assert result.task is None
+    assert result.corrupt_task_id == "task-1"
     assert "task identity mismatch" in result.corrupt_error
 
 

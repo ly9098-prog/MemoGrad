@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from starlette.requests import Request
 
 from app import main
+from app.services import worker_fencing_metrics
 
 TASK_TYPES = [
     "import_pipeline", "image_pipeline", "excel_pipeline", "resume_pipeline",
@@ -22,8 +23,35 @@ QUEUE_METHODS = [
 QUEUE_LABELS = ["ready", "processing", "retry", "dead", "corrupt", "oldest_ready_age_seconds"]
 COUNTERS = [
     "lease_renewal_failure", "duplicate_enqueue_prevented", "reaper_reclaimed",
-    "owner_fencing_rejected", "enqueue_rejected", "dead_purge_count", "corrupt_cleaned",
+    "owner_fencing_rejected", "permanent_fencing_rejected", "enqueue_rejected",
+    "dead_purge_count", "corrupt_cleaned",
 ]
+
+
+class FakeMetricStore:
+    def __init__(self, values=None, *, fail=False):
+        self.values = dict(values or {})
+        self.fail = fail
+        self.increments = []
+
+    async def get_strict(self, key):
+        if self.fail:
+            raise RuntimeError("synthetic metrics outage")
+        return self.values.get(key)
+
+    async def increment_by_strict(self, key, amount):
+        if self.fail:
+            raise RuntimeError("synthetic metrics outage")
+        self.increments.append((key, amount))
+        self.values[key] = int(self.values.get(key, 0)) + amount
+        return self.values[key]
+
+
+@pytest.fixture(autouse=True)
+def _reset_worker_fencing_watermarks():
+    worker_fencing_metrics.reset_worker_fencing_metrics_state()
+    yield
+    worker_fencing_metrics.reset_worker_fencing_metrics_state()
 
 
 def incoming(authorization=None):
@@ -147,8 +175,8 @@ async def test_ordered_metrics_text_and_sampling_contract(metrics_ports):
     assert metrics_ports.calls == [
         (method, task_type) for task_type in TASK_TYPES for method in QUEUE_METHODS
     ]
-    assert lines[66:73] == [f"task_queue_{key} {i + 2}" for i, key in enumerate(COUNTERS)]
-    assert lines[73:77] == [
+    assert lines[66:74] == [f"task_queue_{key} {i + 2}" for i, key in enumerate(COUNTERS)]
+    assert lines[74:78] == [
         "system_rss_mb 12.3", "system_available_memory_mb 567.9",
         "system_active_pipelines 2", "system_event_loop_lag_ms 1.23",
     ]
@@ -282,4 +310,168 @@ async def test_partial_inference_lines_survive_later_field_failure(
             "ai_requests_total 8", "ai_success_total 7", "ai_failures_total 1",
             "ai_runtime_metrics_available 0",
         ]
+    assert lines[-1] == "staging_orphan_count 2"
+
+
+@pytest.mark.asyncio
+async def test_worker_fencing_metrics_publish_deltas_retry_and_restart():
+    store = FakeMetricStore()
+    counters = {
+        "owner_fencing_rejected": 5,
+        "permanent_fencing_rejected": 3,
+        "reaper_reclaimed": 2,
+        "dead_purge_count": 4,
+    }
+    keys = {
+        name: worker_fencing_metrics.worker_fencing_counter_key("production", name)
+        for name in counters
+    }
+    owner_key = keys["owner_fencing_rejected"]
+    permanent_key = keys["permanent_fencing_rejected"]
+    reaper_key = keys["reaper_reclaimed"]
+    purge_key = keys["dead_purge_count"]
+
+    await worker_fencing_metrics.publish_worker_fencing_metrics(
+        counters,
+        environment="production",
+        store=store,
+    )
+    assert store.increments == [
+        (owner_key, 5),
+        (permanent_key, 3),
+        (reaper_key, 2),
+        (purge_key, 4),
+    ]
+
+    store.increments.clear()
+    await worker_fencing_metrics.publish_worker_fencing_metrics(
+        counters,
+        environment="production",
+        store=store,
+    )
+    assert store.increments == [
+        (owner_key, 0),
+        (permanent_key, 0),
+        (reaper_key, 0),
+        (purge_key, 0),
+    ]
+
+    counters.update(owner_fencing_rejected=7, permanent_fencing_rejected=4)
+    store.increments.clear()
+    await worker_fencing_metrics.publish_worker_fencing_metrics(
+        counters,
+        environment="production",
+        store=store,
+    )
+    assert store.increments == [
+        (owner_key, 2),
+        (permanent_key, 1),
+        (reaper_key, 0),
+        (purge_key, 0),
+    ]
+
+    worker_fencing_metrics.reset_worker_fencing_metrics_state()
+    await worker_fencing_metrics.publish_worker_fencing_metrics(
+        {
+            "owner_fencing_rejected": 2,
+            "permanent_fencing_rejected": 1,
+            "reaper_reclaimed": 1,
+            "dead_purge_count": 0,
+        },
+        environment="production",
+        store=store,
+    )
+    assert store.values == {
+        owner_key: 9,
+        permanent_key: 5,
+        reaper_key: 3,
+        purge_key: 4,
+    }
+
+    store.fail = True
+    await worker_fencing_metrics.publish_worker_fencing_metrics(
+        {
+            "owner_fencing_rejected": 5,
+            "permanent_fencing_rejected": 2,
+            "reaper_reclaimed": 2,
+            "dead_purge_count": 4,
+        },
+        environment="production",
+        store=store,
+    )
+    store.fail = False
+    store.increments.clear()
+    await worker_fencing_metrics.publish_worker_fencing_metrics(
+        {
+            "owner_fencing_rejected": 5,
+            "permanent_fencing_rejected": 2,
+            "reaper_reclaimed": 2,
+            "dead_purge_count": 4,
+        },
+        environment="production",
+        store=store,
+    )
+    assert store.increments == [
+        (owner_key, 3),
+        (permanent_key, 1),
+        (reaper_key, 1),
+        (purge_key, 4),
+    ]
+    values = await worker_fencing_metrics.read_worker_fencing_metrics(
+        environment="production", store=store
+    )
+    assert set(values) == set(worker_fencing_metrics.WORKER_QUEUE_COUNTERS)
+    assert values["owner_fencing_rejected"] == 12
+    assert values["permanent_fencing_rejected"] == 6
+    assert values["reaper_reclaimed"] == 4
+    assert values["dead_purge_count"] == 8
+    assert values["queue_redis_failure"] == 0
+
+
+@pytest.mark.asyncio
+async def test_metrics_endpoint_reads_worker_fencing_bridge(monkeypatch, metrics_ports):
+    env = main.settings.APP_ENV
+    bridged = {
+        "owner_fencing_rejected": 11,
+        "permanent_fencing_rejected": 13,
+        "lease_renewal_failure": 17,
+        "duplicate_enqueue_prevented": 19,
+        "reaper_reclaimed": 23,
+        "enqueue_rejected": 29,
+        "dead_purge_count": 31,
+        "corrupt_cleaned": 37,
+        "queue_redis_failure": 41,
+        "hard_deadline_exceeded": 43,
+    }
+    store = FakeMetricStore({
+        worker_fencing_metrics.worker_fencing_counter_key(env, name): value
+        for name, value in bridged.items()
+    })
+    monkeypatch.setattr(worker_fencing_metrics, "_default_cache", lambda: store)
+
+    lines = (await main.metrics_endpoint(incoming())).body.decode().splitlines()
+
+    assert "task_queue_owner_fencing_rejected 5" in lines
+    assert "task_queue_permanent_fencing_rejected 6" in lines
+    assert "task_queue_reaper_reclaimed 4" in lines
+    assert "task_queue_dead_purge_count 8" in lines
+    for name, value in bridged.items():
+        assert f"task_queue_worker_{name} {value}" in lines
+    assert lines[-1] == "staging_orphan_count 2"
+
+
+@pytest.mark.asyncio
+async def test_metrics_endpoint_worker_fencing_outage_keeps_staging_tail(
+    monkeypatch, metrics_ports
+):
+    monkeypatch.setattr(
+        worker_fencing_metrics,
+        "_default_cache",
+        lambda: FakeMetricStore(fail=True),
+    )
+
+    lines = (await main.metrics_endpoint(incoming())).body.decode().splitlines()
+
+    for name in worker_fencing_metrics.WORKER_QUEUE_COUNTERS:
+        assert f"task_queue_worker_{name} 0" in lines
     assert lines[-1] == "staging_orphan_count 2"

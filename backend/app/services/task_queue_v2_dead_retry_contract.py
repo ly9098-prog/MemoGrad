@@ -56,6 +56,7 @@ def build_v2_dead_retry_payload(
     retry_budget = dead_retry_budget_for_task(task_type, task_data)
     if retry_budget is not None:
         task_data["max_retries"] = retry_budget
+    task_data.pop("dead_reason", None)
     task_data.update(
         {
             "status": TaskStatus.PENDING.value,

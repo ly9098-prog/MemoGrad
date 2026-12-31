@@ -125,7 +125,7 @@ async def runtime(monkeypatch, tmp_path):
         state.gateway = SimpleNamespace(shutdown=asynchronous("ocr.gateway.stop"))
         return state.gateway
 
-    def outbox(enqueue):
+    def outbox(enqueue, **kwargs):
         state.enqueue = enqueue
         return loop("outbox_dispatcher")
 

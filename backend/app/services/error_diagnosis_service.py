@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from collections import Counter, defaultdict
@@ -24,6 +25,15 @@ from app.services.ai_learning_service import (
     estimate_chat_token_reservation,
     reserve_token_budget,
     settle_token_reservation,
+)
+from app.services.error_diagnosis_claim import (
+    DiagnosisAiLease,
+    acquire_diagnosis_ai_claim,
+    ai_state_result,
+    load_ai_state,
+    release_diagnosis_ai_claim,
+    renew_diagnosis_ai_claim,
+    renew_diagnosis_ai_claim_loop,
 )
 from app.services.question_revision_service import load_revision_kp_names
 from app.services.wrong_diagnosis_scope import LEGACY_TYPE_MAP, effective_type_sql
@@ -180,8 +190,10 @@ async def get_diagnosis_by_id(
         WrongQuestionErrorDiagnosis.user_id == user_id,
     )
     bind = db.get_bind()
-    if lock and bind is not None and bind.dialect.name == "postgresql":
-        stmt = stmt.with_for_update().execution_options(populate_existing=True)
+    if lock:
+        if bind is not None and bind.dialect.name == "postgresql":
+            stmt = stmt.with_for_update()
+        stmt = stmt.execution_options(populate_existing=True)
     return await db.scalar(stmt)
 
 
@@ -467,43 +479,16 @@ def _bounded_json(value: object, max_chars: int) -> str:
     return raw[:max_chars]
 
 
-async def generate_ai_suggestion(
-    db: AsyncSession,
-    *,
-    user_id: int,
-    diagnosis_id: int,
-    expected_classification_version: int | None = None,
-) -> dict:
-    row = await get_diagnosis_by_id(db, user_id, diagnosis_id)
-    if row is None:
-        return {"processed": False, "missing": True}
-    if expected_classification_version is not None and int(
-        row.classification_version or 1
-    ) != int(expected_classification_version):
-        return {"processed": False, "stale": True}
-
-    revision = await db.scalar(
-        select(QuestionVersion).where(QuestionVersion.id == row.question_version_id)
-    )
-    wq = await db.scalar(
-        select(WrongQuestion).where(
-            WrongQuestion.id == row.wrong_question_id,
-            WrongQuestion.user_id == user_id,
-        )
-    )
-    if revision is None or wq is None:
-        row.ai_status = "failed"
-        row.ai_reason = "题目历史版本不可用，无法生成建议错因。"
-        await db.commit()
-        return {"processed": True, "suggested": False, "reason": "missing_revision"}
-
-    kp_map = await load_revision_kp_names(db, [int(revision.id)])
-    knowledge_points = kp_map.get(int(revision.id), [])
+def _diagnosis_prompt_messages(
+    revision: QuestionVersion,
+    user_answer: str | None,
+    knowledge_points: list,
+) -> list[dict]:
     taxonomy_text = "\n".join(
         f"- {key}: {ERROR_LABELS[key]} — {ERROR_DESCRIPTIONS[key]}"
         for key in ERROR_TYPES
     )
-    messages = [
+    return [
         {
             "role": "system",
             "content": (
@@ -522,29 +507,326 @@ async def generate_ai_suggestion(
                 "题干=" + _bounded_json(revision.content, 5000) + "\n"
                 "选项=" + _bounded_json(revision.options, 3500) + "\n"
                 "正确答案=" + str(revision.answer or "")[:500] + "\n"
-                "用户答案=" + str(row.user_answer or "")[:500] + "\n"
+                "用户答案=" + str(user_answer or "")[:500] + "\n"
                 "解析=" + str(revision.analysis or "")[:5000] + "\n"
                 "知识点=" + _bounded_json(knowledge_points, 1200)
             ),
         },
     ]
 
-    reservation = await reserve_token_budget(
-        db,
-        user_id,
-        estimate_chat_token_reservation(messages, max_output_tokens=320),
+async def _load_diagnosis_messages(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    diagnosis_id: int,
+    target_version: int,
+) -> tuple[list[dict] | None, dict | None, str | None]:
+    row = await get_diagnosis_by_id(db, user_id, diagnosis_id)
+    if row is None:
+        await db.rollback()
+        return None, {"processed": False, "missing": True}, None
+    if int(row.classification_version or 1) != target_version:
+        await db.rollback()
+        return None, {"processed": False, "stale": True}, None
+    if row.ai_status in {"suggested", "failed"}:
+        result = ai_state_result(row.ai_status, row.ai_primary_type)
+        await db.rollback()
+        return None, result, None
+    revision = await db.scalar(
+        select(QuestionVersion).where(QuestionVersion.id == row.question_version_id)
     )
-    if reservation is None:
-        row.ai_status = "failed"
-        row.ai_reason = "今日 AI 调用额度已用尽。"
+    wq_id = await db.scalar(
+        select(WrongQuestion.id).where(
+            WrongQuestion.id == row.wrong_question_id,
+            WrongQuestion.user_id == user_id,
+        )
+    )
+    if revision is None or wq_id is None:
+        await db.rollback()
+        return None, None, "missing_revision"
+    kp_map = await load_revision_kp_names(db, [int(revision.id)])
+    messages = _diagnosis_prompt_messages(
+        revision, row.user_answer, kp_map.get(int(revision.id), [])
+    )
+    await db.rollback()
+    return messages, None, None
+
+
+async def _lock_owned_diagnosis(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    diagnosis_id: int,
+    target_version: int,
+    lease: DiagnosisAiLease,
+) -> tuple[WrongQuestionErrorDiagnosis | None, dict | None]:
+    if not await renew_diagnosis_ai_claim(lease):
+        await db.rollback()
+        raise AIResourceRejectedError("ai_claim_lost", retry_after_sec=2)
+    row = await get_diagnosis_by_id(db, user_id, diagnosis_id, lock=True)
+    if row is None:
+        await db.rollback()
+        return None, {"processed": False, "missing": True}
+    if int(row.classification_version or 1) != target_version:
+        await db.rollback()
+        return None, {"processed": False, "stale": True}
+    if row.ai_status in {"suggested", "failed"}:
+        result = ai_state_result(row.ai_status, row.ai_primary_type)
+        await db.rollback()
+        return None, result
+    return row, None
+
+
+async def _finalize_ai_failure(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    diagnosis_id: int,
+    target_version: int,
+    lease: DiagnosisAiLease,
+    reason: str,
+    message: str,
+    model: str | None = None,
+) -> dict:
+    row, result = await _lock_owned_diagnosis(
+        db,
+        user_id=user_id,
+        diagnosis_id=diagnosis_id,
+        target_version=target_version,
+        lease=lease,
+    )
+    if result is not None:
+        return result
+    assert row is not None
+    row.ai_status = "failed"
+    row.ai_reason = message
+    row.ai_model = model
+    await db.commit()
+    return {"processed": True, "suggested": False, "reason": reason}
+
+
+def _suggestion_fields(response: dict) -> tuple[bool, dict]:
+    model = str(response.get("model") or "")[:128] or None
+    parsed = _extract_json_object(response.get("content"))
+    if parsed is None:
+        return False, {
+            "ai_status": "failed",
+            "ai_reason": "AI 分类结果格式无效，可直接由用户手动确认错因。",
+            "ai_model": model,
+        }
+    primary = normalize_error_type(parsed.get("primary_type"))
+    secondary = normalize_secondary_types(parsed.get("secondary_types"), primary)
+    try:
+        confidence = max(0.0, min(1.0, float(parsed.get("confidence", 0.0))))
+    except (TypeError, ValueError):
+        confidence = 0.0
+    return True, {
+        "ai_primary_type": primary,
+        "ai_secondary_types": secondary,
+        "ai_confidence": confidence,
+        "ai_reason": str(parsed.get("reason") or "").strip()[:320],
+        "ai_status": "suggested",
+        "ai_model": model,
+        "ai_suggested_at": utcnow(),
+    }
+
+
+def _add_diagnosis_chat(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    diagnosis_id: int,
+    target_version: int,
+    response: dict,
+    tokens_used: int,
+) -> None:
+    db.add(
+        AiChat(
+            user_id=user_id,
+            session_type="error_diagnosis",
+            user_message=f"diagnosis_id={diagnosis_id}",
+            ai_response=str(response.get("content") or "")[:2000],
+            context_snapshot={
+                "diagnosis_id": diagnosis_id,
+                "classification_version": target_version,
+            },
+            tokens_used=tokens_used,
+            model=str(response.get("model") or "unknown"),
+            duration_ms=int(response.get("duration_ms") or 0),
+        )
+    )
+
+
+async def _record_billed_chat_best_effort(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    diagnosis_id: int,
+    target_version: int,
+    response: dict,
+    tokens_used: int,
+) -> None:
+    """Persist a billed provider response that could not finalize the row."""
+    try:
+        _add_diagnosis_chat(
+            db,
+            user_id=user_id,
+            diagnosis_id=diagnosis_id,
+            target_version=target_version,
+            response=response,
+            tokens_used=tokens_used,
+        )
         await db.commit()
+    except Exception:
+        await db.rollback()
+        logger.warning(
+            "AI error diagnosis usage record failed diagnosis_id=%s uid=%s",
+            diagnosis_id,
+            user_id,
+            exc_info=True,
+        )
+
+
+async def _finalize_ai_response(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    diagnosis_id: int,
+    target_version: int,
+    lease: DiagnosisAiLease,
+    reservation,
+    response: dict,
+) -> dict:
+    tokens_used = int(response.get("tokens_used") or 0)
+    row, result = await _lock_owned_diagnosis(
+        db,
+        user_id=user_id,
+        diagnosis_id=diagnosis_id,
+        target_version=target_version,
+        lease=lease,
+    )
+    if result is not None:
+        # A real provider response was billed even when a manual retry advanced
+        # the version while it was in flight. Record that spend once without
+        # touching the diagnosis row, then settle the matching reservation.
+        _add_diagnosis_chat(
+            db,
+            user_id=user_id,
+            diagnosis_id=diagnosis_id,
+            target_version=target_version,
+            response=response,
+            tokens_used=tokens_used,
+        )
+        await db.commit()
+        await settle_token_reservation(reservation, tokens_used)
+        return result
+    active_wq = await db.scalar(
+        select(WrongQuestion.id).where(
+            WrongQuestion.id == row.wrong_question_id,
+            WrongQuestion.user_id == user_id,
+            WrongQuestion.is_active,
+        )
+    )
+    if active_wq is None:
+        await db.rollback()
+        _add_diagnosis_chat(
+            db,
+            user_id=user_id,
+            diagnosis_id=diagnosis_id,
+            target_version=target_version,
+            response=response,
+            tokens_used=tokens_used,
+        )
+        await db.commit()
+        await settle_token_reservation(reservation, tokens_used)
+        return {"processed": False, "missing": True}
+    _add_diagnosis_chat(
+        db,
+        user_id=user_id,
+        diagnosis_id=diagnosis_id,
+        target_version=target_version,
+        response=response,
+        tokens_used=tokens_used,
+    )
+    valid, fields = _suggestion_fields(response)
+    for name, value in fields.items():
+        setattr(row, name, value)
+    await db.commit()
+    await settle_token_reservation(reservation, tokens_used)
+    if valid:
         return {
             "processed": True,
-            "suggested": False,
-            "reason": "quota_exceeded",
+            "suggested": True,
+            "primary_type": fields["ai_primary_type"],
         }
+    return {"processed": True, "suggested": False, "reason": "invalid_json"}
 
+
+async def generate_ai_suggestion(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    diagnosis_id: int,
+    expected_classification_version: int | None = None,
+) -> dict:
+    """Claim one diagnosis version, release the DB transaction for the LLM call,
+    and finalize under a short row lock with version/status ownership checks."""
+    state = await load_ai_state(db, user_id, diagnosis_id)
+    if state is None:
+        return {"processed": False, "missing": True}
+    target_version, status, primary = state
+    if expected_classification_version is not None and target_version != int(
+        expected_classification_version
+    ):
+        return {"processed": False, "stale": True}
+    if status in {"suggested", "failed"}:
+        return ai_state_result(status, primary)
+
+    lease, result = await acquire_diagnosis_ai_claim(
+        db, user_id, diagnosis_id, target_version
+    )
+    if lease is None:
+        return result or {"processed": False, "missing": True}
+    renew_task = asyncio.create_task(renew_diagnosis_ai_claim_loop(lease))
+    reservation = None
+    response = None
+    tokens_used = 0
     try:
+        messages, result, failure = await _load_diagnosis_messages(
+            db,
+            user_id=user_id,
+            diagnosis_id=diagnosis_id,
+            target_version=target_version,
+        )
+        if result is not None:
+            return result
+        if failure is not None:
+            return await _finalize_ai_failure(
+                db,
+                user_id=user_id,
+                diagnosis_id=diagnosis_id,
+                target_version=target_version,
+                lease=lease,
+                reason=failure,
+                message="题目历史版本不可用，无法生成建议错因。",
+            )
+        assert messages is not None
+        reservation = await reserve_token_budget(
+            db,
+            user_id,
+            estimate_chat_token_reservation(messages, max_output_tokens=320),
+        )
+        await db.rollback()
+        if reservation is None:
+            return await _finalize_ai_failure(
+                db,
+                user_id=user_id,
+                diagnosis_id=diagnosis_id,
+                target_version=target_version,
+                lease=lease,
+                reason="quota_exceeded",
+                message="今日 AI 调用额度已用尽。",
+            )
         response = await chat_with_db_model(
             db,
             messages,
@@ -555,82 +837,52 @@ async def generate_ai_suggestion(
             response_format={"type": "json_object"},
             prefer_direct_answer=True,
             rate_limit=reservation.rpm_limit,
+            release_transaction_before_call=True,
         )
-        owned_wrong = await db.scalar(
-            select(WrongQuestion)
-            .where(
-                WrongQuestion.user_id == user_id,
-                WrongQuestion.id == row.wrong_question_id,
-                WrongQuestion.is_active,
-            )
-            .with_for_update()
-        )
-        if owned_wrong is None:
-            return {"processed": False, "missing": True}
-        if response is not None:
-            db.add(
-                AiChat(
-                    user_id=user_id,
-                    session_type="error_diagnosis",
-                    user_message=f"diagnosis_id={diagnosis_id}",
-                    ai_response=str(response.get("content") or "")[:2000],
-                    tokens_used=int(response.get("tokens_used") or 0),
-                    model=str(response.get("model") or "unknown"),
-                    duration_ms=int(response.get("duration_ms") or 0),
-                )
-            )
-            await db.commit()
-            await settle_token_reservation(
-                reservation, int(response.get("tokens_used") or 0)
-            )
         if response is None:
             await cancel_token_reservation(reservation)
-            row.ai_status = "failed"
-            row.ai_reason = "AI 分析模型未配置。"
-            row.ai_model = None
-            await db.commit()
-            return {
-                "processed": True,
-                "suggested": False,
-                "reason": "model_unconfigured",
-            }
-
-        parsed = _extract_json_object(response.get("content"))
-        if parsed is None:
-            raise ValueError("invalid_json")
-        # Re-acquire the diagnosis row immediately before applying the AI result.
-        # A manual retry can advance classification_version while the model call
-        # is in flight; the old worker must never overwrite that newer state.
-        current = await get_diagnosis_by_id(db, user_id, diagnosis_id, lock=True)
-        if current is None:
-            return {"processed": False, "missing": True}
-        row = current
-        if expected_classification_version is not None and int(
-            row.classification_version or 1
-        ) != int(expected_classification_version):
-            return {"processed": False, "stale": True}
-        primary = normalize_error_type(parsed.get("primary_type"))
-        secondary = normalize_secondary_types(parsed.get("secondary_types"), primary)
-        try:
-            confidence = max(0.0, min(1.0, float(parsed.get("confidence", 0.0))))
-        except (TypeError, ValueError):
-            confidence = 0.0
-        reason = str(parsed.get("reason") or "").strip()[:320]
-
-        row.ai_primary_type = primary
-        row.ai_secondary_types = secondary
-        row.ai_confidence = confidence
-        row.ai_reason = reason
-        row.ai_status = "suggested"
-        row.ai_model = str(response.get("model") or "")[:128] or None
-        row.ai_suggested_at = utcnow()
-        await db.commit()
-        return {"processed": True, "suggested": True, "primary_type": primary}
+            return await _finalize_ai_failure(
+                db,
+                user_id=user_id,
+                diagnosis_id=diagnosis_id,
+                target_version=target_version,
+                lease=lease,
+                reason="model_unconfigured",
+                message="AI 分析模型未配置。",
+            )
+        tokens_used = int(response.get("tokens_used") or 0)
+        return await _finalize_ai_response(
+            db,
+            user_id=user_id,
+            diagnosis_id=diagnosis_id,
+            target_version=target_version,
+            lease=lease,
+            reservation=reservation,
+            response=response,
+        )
     except AIResourceRejectedError:
-        # Rate/policy/queue/circuit rejection occurs before provider transport,
-        # so release the full hold and let the task framework record the
-        # structured admission failure.
-        await cancel_token_reservation(reservation)
+        await db.rollback()
+        if reservation is not None:
+            if response is not None:
+                await _record_billed_chat_best_effort(
+                    db,
+                    user_id=user_id,
+                    diagnosis_id=diagnosis_id,
+                    target_version=target_version,
+                    response=response,
+                    tokens_used=tokens_used,
+                )
+                await settle_token_reservation(reservation, tokens_used)
+            else:
+                await cancel_token_reservation(reservation)
+        raise
+    except asyncio.CancelledError:
+        await db.rollback()
+        if reservation is not None:
+            if response is not None:
+                await settle_token_reservation(reservation, tokens_used)
+            else:
+                await cancel_token_reservation(reservation)
         raise
     except Exception:
         logger.warning(
@@ -639,23 +891,30 @@ async def generate_ai_suggestion(
             user_id,
             exc_info=True,
         )
-        # The exception may come from a DB flush/commit, so reset the worker's
-        # dedicated transaction before trying to persist failure state. More
-        # importantly, an older failed worker must not turn a newer manual retry
-        # from pending into failed.
         await db.rollback()
-        current = await get_diagnosis_by_id(db, user_id, diagnosis_id, lock=True)
-        if current is None:
-            return {"processed": False, "missing": True}
-        if expected_classification_version is not None and int(
-            current.classification_version or 1
-        ) != int(expected_classification_version):
-            return {"processed": False, "stale": True}
-        current.ai_status = "failed"
-        current.ai_reason = "AI 分类暂不可用，可直接由用户手动确认错因。"
-        current.ai_model = None
-        await db.commit()
-        return {"processed": True, "suggested": False, "reason": "ai_failed"}
+        if reservation is not None:
+            if response is not None:
+                await settle_token_reservation(reservation, tokens_used)
+            else:
+                await cancel_token_reservation(reservation)
+        return await _finalize_ai_failure(
+            db,
+            user_id=user_id,
+            diagnosis_id=diagnosis_id,
+            target_version=target_version,
+            lease=lease,
+            reason="ai_failed",
+            message="AI 分类暂不可用，可直接由用户手动确认错因。",
+        )
+    finally:
+        renew_task.cancel()
+        try:
+            await renew_task
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            pass
+        await release_diagnosis_ai_claim(lease)
 
 
 def _effective_type_count_stmt(conditions):

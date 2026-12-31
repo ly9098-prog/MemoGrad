@@ -51,6 +51,9 @@ _OUTBOX_BATCH_SIZE = 20  # max outbox records per claim batch
 _OUTBOX_RETENTION_DAYS = 7  # purge published rows after 7 days
 _OUTBOX_MAX_RETRIES = 10  # max publish attempts before permanent failure
 _RECONCILE_BATCH_SIZE = 50  # max records to reconcile per cycle
+_COMPLETED_HASH_TTL_SEC = 86400  # mirrors task_queue_service._COMPLETED_TTL
+
+_reconcile_published_cursor = 0
 
 
 class OutboxContractError(ValueError):
@@ -844,6 +847,94 @@ async def purge_old(
     return deleted
 
 
+async def _select_reconcile_rows(
+    db: AsyncSession,
+    batch_size: int,
+    retention_cutoff,
+) -> list[TaskOutbox]:
+    """Sample leased and published rows fairly within one batch budget."""
+    global _reconcile_published_cursor
+    if batch_size <= 0:
+        return []
+    leased_limit = max(1, (batch_size + 1) // 2)
+    leased = list(
+        (
+            await db.execute(
+                select(TaskOutbox)
+                .where(TaskOutbox.status == "leased")
+                .order_by(TaskOutbox.updated_at.asc(), TaskOutbox.id.asc())
+                .limit(leased_limit)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    published_limit = max(0, batch_size - len(leased))
+    cursor = int(_reconcile_published_cursor or 0)
+    published = list(
+        (
+            await db.execute(
+                select(TaskOutbox)
+                .where(
+                    TaskOutbox.status == "published",
+                    TaskOutbox.updated_at >= retention_cutoff,
+                    TaskOutbox.id > cursor,
+                )
+                .order_by(TaskOutbox.id.asc())
+                .limit(published_limit)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    remaining = published_limit - len(published)
+    if remaining > 0:
+        wrapped = list(
+            (
+                await db.execute(
+                    select(TaskOutbox)
+                    .where(
+                        TaskOutbox.status == "published",
+                        TaskOutbox.updated_at >= retention_cutoff,
+                        TaskOutbox.id <= cursor,
+                    )
+                    .order_by(TaskOutbox.id.asc())
+                    .limit(remaining)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        published.extend(wrapped)
+    _reconcile_published_cursor = int(published[-1].id) if published else 0
+    return [*leased, *published]
+
+
+async def _classify_missing_published_task(
+    task_queue: Any,
+    row: TaskOutbox,
+) -> str:
+    """Distinguish a legitimate completed hash expiry from lost task state."""
+    receipt_check = getattr(task_queue, "has_completion_receipt_v2", None)
+    if receipt_check is not None and await receipt_check(row.task_id):
+        return "completed"
+    idempotency_check = getattr(task_queue, "has_idempotency_v2", None)
+    if idempotency_check is None or not await idempotency_check(row.task_id):
+        return "lost"
+    published_at = row.published_at or row.updated_at
+    if published_at is not None and utcnow() - published_at >= timedelta(
+        seconds=_COMPLETED_HASH_TTL_SEC
+    ):
+        # Historical rows completed before completion receipts existed.
+        return "legacy_completed"
+    clear_stale = getattr(task_queue, "clear_stale_idempotency_v2", None)
+    if clear_stale is None:
+        return "lost"
+    if not await clear_stale(row.task_id):
+        return "completed"
+    return "lost"
+
+
 async def reconcile(
     db: AsyncSession, task_queue: Any, batch_size: int = _RECONCILE_BATCH_SIZE
 ) -> dict[str, int]:
@@ -906,21 +997,7 @@ async def reconcile(
     # They are purge candidates, and the Redis idempotency tombstone may expire at
     # roughly the same age.  Excluding them closes that boundary race.
     retention_cutoff = utcnow() - timedelta(days=_OUTBOX_RETENTION_DAYS)
-    result = await db.execute(
-        select(TaskOutbox)
-        .where(
-            or_(
-                TaskOutbox.status == "leased",
-                and_(
-                    TaskOutbox.status == "published",
-                    TaskOutbox.updated_at >= retention_cutoff,
-                ),
-            )
-        )
-        .order_by(TaskOutbox.updated_at.asc())
-        .limit(batch_size)
-    )
-    rows = list(result.scalars().all())
+    rows = await _select_reconcile_rows(db, batch_size, retention_cutoff)
 
     for row in rows:
         stats["checked"] += 1
@@ -940,8 +1017,12 @@ async def reconcile(
         try:
             if observed_status == "leased":
                 if task_data is None:
-                    # The normal claim path owns retry once this lease expires.
-                    continue
+                    receipt_check = getattr(
+                        task_queue, "has_completion_receipt_v2", None
+                    )
+                    if receipt_check is None or not await receipt_check(row.task_id):
+                        # The normal claim path owns retry once this lease expires.
+                        continue
 
                 # Redis already accepted the task. Fence this transition against
                 # an expired lease being reclaimed while the Redis lookup ran.
@@ -977,22 +1058,23 @@ async def reconcile(
                 continue
 
             if observed_status == "published" and task_data is None:
-                # A completed task hash expires after one day, while its
-                # idempotency guard survives much longer.  That is normal and
-                # must not cause permanent published↔pending churn.
+                # Completion receipts and the 24h historical compatibility
+                # window distinguish a legitimate hash expiry from a task
+                # whose hash disappeared while only the idempotency tombstone
+                # survived.
                 try:
-                    idempotency_exists = await task_queue.has_idempotency_v2(
-                        row.task_id
+                    missing_state = await _classify_missing_published_task(
+                        task_queue, row
                     )
                 except Exception as exc:
                     stats["errors"] += 1
                     logger.debug(
-                        "Outbox reconcile idempotency lookup unavailable: task_id=%s error=%s",
+                        "Outbox reconcile task-state lookup unavailable: task_id=%s error=%s",
                         row.task_id,
                         exc,
                     )
                     continue
-                if idempotency_exists:
+                if missing_state in {"completed", "legacy_completed"}:
                     continue
 
                 # Redis is reachable and has neither task state nor its acceptance
@@ -1016,7 +1098,7 @@ async def reconcile(
                 if update_result.rowcount:
                     stats["fixed_publish"] += 1
                     logger.warning(
-                        "Reconcile: outbox published→pending (Redis lost task and idempotency guard): task_id=%s",
+                        "Reconcile: outbox published→pending (Redis lost task state): task_id=%s",
                         row.task_id,
                     )
 
@@ -1062,6 +1144,72 @@ async def get_outbox_metrics(db: AsyncSession) -> dict[str, int]:
     return counts
 
 
+async def mark_outbox_published_for_task(db: AsyncSession, task_id: str) -> int:
+    """Align an outbox row after an administrator requeues a dead task.
+
+    A dispatcher holding a live lease owns the publish transition; overwriting
+    it would invalidate its lease token and can enqueue the task a second
+    time.  Only unleased rows (pending/failed) and expired leases are aligned.
+    """
+    now = utcnow()
+    claimable = or_(
+        TaskOutbox.status.in_(["pending", "failed"]),
+        and_(
+            TaskOutbox.status == "leased",
+            or_(
+                TaskOutbox.lease_expires_at.is_(None),
+                TaskOutbox.lease_expires_at < now,
+            ),
+        ),
+    )
+    result = await db.execute(
+        update(TaskOutbox)
+        .where(TaskOutbox.task_id == task_id, claimable)
+        .values(
+            status="published",
+            published_at=now,
+            lease_token=None,
+            lease_expires_at=None,
+            error_message=None,
+            updated_at=now,
+        )
+    )
+    await db.commit()
+    return int(result.rowcount or 0)
+
+
+async def _coordinate_duplicate_publish(
+    task_queue: Any | None,
+    outbox: TaskOutbox,
+) -> str:
+    """Resolve a duplicate enqueue against the live Redis task state."""
+    if task_queue is None:
+        return "accepted"
+    task_data = await task_queue.get_task_v2(outbox.task_id)
+    if task_data is None:
+        state = await _classify_missing_published_task(task_queue, outbox)
+        if state in {"completed", "legacy_completed"}:
+            return "accepted"
+        return "retry_stale"
+    status = str(task_data.get("status") or "")
+    if status in {"dead", "dead_trimmed"}:
+        retried = await task_queue.retry_from_dead_v2(
+            outbox.task_type, outbox.task_id
+        )
+        return "accepted" if retried else "failed"
+    if status in {
+        "pending",
+        "processing",
+        "cancel_requested",
+        "failed",
+        "retry",
+        "completed",
+        "cancelled",
+    }:
+        return "accepted"
+    return "terminal"
+
+
 # ══════════════════════════════════════════════════════════════════
 # Background Dispatcher
 # ══════════════════════════════════════════════════════════════════
@@ -1075,6 +1223,7 @@ async def run_outbox_dispatcher(
     poll_interval: float = 5.0,
     batch_size: int = _OUTBOX_BATCH_SIZE,
     lease_sec: int = _OUTBOX_LEASE_SEC,
+    task_queue: Any | None = None,
 ) -> None:
     """Background dispatcher: reads pending outbox records and enqueues to Redis.
 
@@ -1164,6 +1313,31 @@ async def run_outbox_dispatcher(
                                 publish_payload,
                                 effective_schema_version,
                             )
+                            if (
+                                result
+                                and result.accepted
+                                and getattr(result, "reason", "") == "duplicate"
+                                and task_queue is not None
+                            ):
+                                action = await _coordinate_duplicate_publish(
+                                    task_queue, outbox
+                                )
+                                if action == "retry_stale":
+                                    result = await enqueue_fn(
+                                        outbox.task_id,
+                                        outbox.task_type,
+                                        publish_payload,
+                                        effective_schema_version,
+                                    )
+                                elif action in {"terminal", "failed"}:
+                                    await mark_failed(
+                                        publish_db,
+                                        outbox.id,
+                                        outbox.task_id,
+                                        f"duplicate task is {action}",
+                                        str(outbox.lease_token or ""),
+                                    )
+                                    continue
                             if result and result.accepted:
                                 await mark_published(
                                     publish_db,

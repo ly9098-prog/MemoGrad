@@ -32,7 +32,7 @@ async def scheduler(monkeypatch):
         events.append(("enqueue", args, kwargs))
         return "synthetic-enqueued"
 
-    def outbox(callback):
+    def outbox(callback, **kwargs):
         state.enqueue = callback
         return loop()
 

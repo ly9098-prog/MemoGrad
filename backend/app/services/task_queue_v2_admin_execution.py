@@ -50,7 +50,7 @@ async def execute_v2_cancel(
         result = await queue._evalsha_or_reload(
             client,
             "_lua_cancel_v2",
-            7,
+            8,
             namespace["_v2_q_key"](task_type),
             namespace["_v2_p_key"](task_type),
             namespace["_v2_retry_key"](task_type),
@@ -58,6 +58,7 @@ async def execute_v2_cancel(
             namespace["_V2_HEARTBEAT_PREFIX"],
             namespace["_V2_TASK_PREFIX"],
             namespace["_V2_FENCING_PREFIX"],
+            namespace["_v2_dead_trimmed_key"](task_type),
             task_id,
             namespace["v2_cancel_reason"](reason),
             str(namespace["_FENCING_TOMBSTONE_TTL"]),

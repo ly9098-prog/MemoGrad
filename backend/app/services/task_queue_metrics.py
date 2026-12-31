@@ -51,6 +51,7 @@ def append_queue_counters(lines: list[str], queue_metrics: Mapping[str, int]) ->
         "duplicate_enqueue_prevented",
         "reaper_reclaimed",
         "owner_fencing_rejected",
+        "permanent_fencing_rejected",
         "enqueue_rejected",
         "dead_purge_count",
         "corrupt_cleaned",

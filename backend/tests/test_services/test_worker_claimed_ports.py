@@ -126,7 +126,7 @@ async def test_complete_callback_is_read_after_business(monkeypatch, harness):
     monkeypatch.setattr(worker, "_process_task_v2", process)
     await harness.run()
     assert "new-complete" in harness.events and "complete" not in harness.events
-    assert harness.metrics["owner_fencing_rejected"] == 1
+    assert harness.metrics["owner_fencing_rejected"] == 0
 
 
 @pytest.mark.asyncio

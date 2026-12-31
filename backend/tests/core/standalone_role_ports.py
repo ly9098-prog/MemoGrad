@@ -76,7 +76,7 @@ class RolePorts:
             raise self.failures["ocr.gateway.stop"]
         return self.gateway
 
-    def outbox(self, callback):
+    def outbox(self, callback, **kwargs):
         self.enqueue = callback
         return self.loop("outbox")
 
