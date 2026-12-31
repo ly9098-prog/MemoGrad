@@ -2,6 +2,16 @@
 
 > 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和运行时证据为准。
 
+## 2026-12-31 · 父知识点练习后“答题记录”仍为 0（后端子树计数契约已补，前端待接入，未部署）
+
+- **现象与根因**：使用父知识点（`include_descendants=1`）练习后，题目的不可变版本知识点映射落在后代节点，worker 正确更新了后代的 `UserKnowledgeState`；但 `knowledge_map_nodes._node_payload` 的 `attempt_count/correct_count/wrong_count` 只读取当前节点自身状态，父节点没有自身 state 时恒为 0。Web 知识点列表仍读取这三个直接字段，因此父节点行继续显示“答题记录 0”。
+- **异步链路核对**：`POST /api/v1/practice/batch-submit` 在同一事务写入 `practice_records` 与 `task_outbox`；scheduler 发布 v2 Redis 任务，worker 的 dispatcher 已包含 `answer_projection`，完成后在同一事务更新派生状态并把 `projection_state` 置为 `completed`。Ops 只读核查确认生产 app/worker/scheduler 均为 1/1 Running，92 条 outbox 全部 `published`、Redis 队列为空，最近一次提交约 3 秒完成投影；因此生产根因不是缺 worker。
+- **修复**：在知识地图子树层级元数据中增加 `subtree_attempt_count`、`subtree_correct_count`、`subtree_wrong_count`，对当前节点及展示树后代节点的直接 `UserKnowledgeState` 观测求和；原有直接字段语义不变。新字段同时进入科目地图、知识点详情响应和 Pydantic schema，不涉及数据库列或 Alembic 迁移。子树统计与直接字段同为按知识点累计，同一作答映射到多个知识点时可能重复，不是去重题量；本轮按要求未改前端。
+- **时序契约**：已有 `GET /api/v1/practice/session/knowledge-summary?request_id=...` 返回 `status` 与 `projection_pending_count`；`processing` 表示本会话仍有 pending 记录，`ready` 才表示可读取最终知识点变化，`unavailable` 表示不是知识点范围会话。Web 结果页当前在 `processing` 时每 2 秒轮询、最多 3 次；若用户返回知识点页过早，提交成功时提前失效的目录缓存会在投影完成前重新读到 0 并保持到 `staleTime` 过期。后续前端应在 `ready` 后失效 `knowledge-map` 查询，并改读三个 `subtree_*` 字段。
+- **真实进程联调（隔离 SQLite + Redis + 真实 HTTP/独立进程）**：种入活跃 408 考纲、父/叶知识点、2 道绑定叶节点的题目和测试学习者，从父节点 `include_descendants=1` 提交 2 题（1 对 1 错）。不启动 worker 时，outbox 已 `published`、记录仍 `pending`，`knowledge-summary=processing(pending=2)`，映射统计与 subtree 字段均为 0；启动 worker 时约 3.82 秒收敛为 leaf `attempt=2/correct=1/wrong=1`、parent direct `0`、parent subtree `2/1/1`、overview `2/1`，`knowledge-summary=ready`。
+- **回归与门禁**：锁定依赖临时环境运行知识地图/投影/消费者回归 171 项通过（1 条既有 FastAPI telemetry warning）；`python3 -m compileall -q app`、全应用 Ruff（忽略 `I001,F401,N818`）、改动 Python 文件严格 Ruff/format 通过。`alembic heads` 保持 `v38_notification_channels (head)`，改动未新增迁移；SQLite 上直接运行 `alembic check` 会报告仓库既有 BIGINT/索引兼容漂移，需在 PostgreSQL CI 环境复核。
+- **边界**：仅在独立临时库复现，未触碰生产、共享库或用户数据；本轮未提交、推送、部署，未修改前端，因此生产页面需等前端接入 `subtree_*` 字段后才能实际消除父节点行显示 0。
+
 ## 2026-12-30 · 学习者知识图谱误用用户 API 前缀导致 subjects 404（已修复并合并 main，未部署）
 
 - 现象与证据：用户报告生产 `GET https://xzshub.top/api/v1/knowledge/subjects` 返回 HTTP 404（`request_id=req_7d3ef640af05462e90b1e04f`，`trace_id=tr_d750d9d3090d4e8f84aa6321`）。源码核对确认，`backend/app/core/admin_read_access.py` 与 `deploy/nginx/nginx.conf.template` 仅允许普通用户通过 `GET /api/admin/v1/knowledge/subjects` 和 `GET /api/admin/v1/knowledge/graph` 只读访问，后端不存在 `/api/v1/knowledge/subjects` 路由。

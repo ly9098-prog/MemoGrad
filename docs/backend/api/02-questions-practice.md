@@ -246,6 +246,16 @@
 }
 ```
 
+### GET `/practice/session/knowledge-summary`
+
+按 `session.request_id` 查询本次练习的异步投影状态与知识点变化；只能读取当前用户的已完成会话，不存在或属于其他用户时返回 404。响应中的 `status` 是现有投影完成契约：
+
+- `processing`：本次会话至少有一条 `practice_records` 仍为 `projection_state=pending`，`projection_pending_count` 给出剩余条数；此时不得把 `points` 或章节掌握变化当作最终值。
+- `ready`：本次会话记录均已投影完成，返回章节与知识点变化；客户端此时应使 `knowledge-map` 查询缓存失效或重新读取。
+- `unavailable`：会话不是按知识点/章节范围发起，或旧会话缺少可投影范围，没有知识点变化结果。
+
+该接口不返回队列内部的 outbox/task 状态，也不承诺固定完成时间；它只反映当前用户的业务投影回执。现有 Web 结果页在 `processing` 时每 2 秒轮询、最多 3 次（约 6 秒），超过后显示“知识点仍在汇总中”。若客户端需要在返回知识点页后立即看到更新，应在轮询到 `ready` 后再导航或失效 `knowledge-map` 缓存；仅在后端提交成功时提前失效会在投影完成前把 0 计数重新写入缓存并保持到 `staleTime` 过期。
+
 ### GET `/practice/stats`
 
 刷题统计。

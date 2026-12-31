@@ -37,6 +37,26 @@ def _subtree_observations(
     return observed_ids, reliable_ids, weak_ids
 
 
+def _subtree_answer_counts(
+    subtree: tuple[int, ...], states: dict[int, UserKnowledgeState]
+) -> dict[str, int]:
+    attempt_count = 0
+    correct_count = 0
+    wrong_count = 0
+    for node_id in subtree:
+        state = states.get(node_id)
+        if state is None:
+            continue
+        attempt_count += int(state.attempt_count or 0)
+        correct_count += int(state.correct_count or 0)
+        wrong_count += int(state.wrong_count or 0)
+    return {
+        "subtree_attempt_count": attempt_count,
+        "subtree_correct_count": correct_count,
+        "subtree_wrong_count": wrong_count,
+    }
+
+
 def _subtree_mastery(
     trainable_ids: list[int],
     reliable_ids: list[int],
@@ -81,6 +101,16 @@ def _subtree_mastery(
     return subtree_status, subtree_mastery, subtree_confidence
 
 
+def _subtree_trainable_ids(
+    subtree: tuple[int, ...], trainable_questions: dict[int, object]
+) -> list[int]:
+    return [
+        node_id
+        for node_id in subtree
+        if _trainable_question_count(trainable_questions, node_id) > 0
+    ]
+
+
 def _subtree_metadata(
     subtree: tuple[int, ...],
     children: list[int],
@@ -89,11 +119,7 @@ def _subtree_metadata(
     trainable_questions: dict[int, object],
 ) -> dict:
     observed_ids, reliable_ids, weak_ids = _subtree_observations(subtree, states)
-    trainable_ids = [
-        node_id
-        for node_id in subtree
-        if _trainable_question_count(trainable_questions, node_id) > 0
-    ]
+    trainable_ids = _subtree_trainable_ids(subtree, trainable_questions)
     trainable_set = set(trainable_ids)
     reliable_trainable_ids = [
         node_id for node_id in reliable_ids if node_id in trainable_set
@@ -107,6 +133,7 @@ def _subtree_metadata(
         trainable_questions,
     )
     trainable_total = _trainable_question_total(trainable_questions, subtree)
+    answer_counts = _subtree_answer_counts(subtree, states)
 
     return {
         "ancestor_ids": ancestors,
@@ -120,6 +147,7 @@ def _subtree_metadata(
         "subtree_observed_knowledge_points": len(observed_ids),
         "subtree_reliable_knowledge_points": len(reliable_ids),
         "subtree_weak_knowledge_points": len(weak_ids),
+        **answer_counts,
         "subtree_coverage_ratio": round(
             len(reliable_trainable_ids) / len(trainable_ids), 4
         )

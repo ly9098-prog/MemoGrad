@@ -6,7 +6,7 @@
 
 ### 学生端 408 知识地图（canonical）
 
-以下接口面向已登录普通学习者，不提供 Admin 写权限，也不使用旧 `tags` 树。鉴权沿用学习者用户 JWT：缺少 Bearer 凭证、无效或过期 Token 返回 401，非法路径 ID 返回 422；非核心/停用科目、停用或不在活跃考纲的知识点返回 404。响应中的个人状态与答题统计均按当前用户 `users.id` 隔离；`attempt_count`、`correct_count`、`wrong_count` 是按知识点累计的作答观测次数，同题重复作答或跨知识点可能重复，不是去重题量；另提供 `accuracy`（0–1 比例）、`recent_wrong_count` 和 `last_practiced_at`。知识点可练题量只统计活跃考纲内、活跃知识点、活跃且审核通过的同科目可作答题目的当前不可变版本。
+以下接口面向已登录普通学习者，不提供 Admin 写权限，也不使用旧 `tags` 树。鉴权沿用学习者用户 JWT：缺少 Bearer 凭证、无效或过期 Token 返回 401，非法路径 ID 返回 422；非核心/停用科目、停用或不在活跃考纲的知识点返回 404。响应中的个人状态与答题统计均按当前用户 `users.id` 隔离；`attempt_count`、`correct_count`、`wrong_count` 是当前节点自身 `UserKnowledgeState` 的累积观测次数，`subtree_attempt_count`、`subtree_correct_count`、`subtree_wrong_count` 是当前节点及其展示树后代节点各自观测次数之和。两组字段都按知识点累计，同题或跨知识点可能重复，不是去重题量；另提供 `accuracy`（0–1 比例）、`recent_wrong_count` 和 `last_practiced_at`。知识点可练题量只统计活跃考纲内、活跃知识点、活跃且审核通过的同科目可作答题目的当前不可变版本。
 
 #### GET `/knowledge-map/overview`
 
@@ -77,6 +77,7 @@
 | subtree_trainable_question_count | int | **新增**：当前节点及展示树后代节点关联题目按 `question_id` 去重后的总数；展示树仅纳入活跃考纲内的活跃知识点与活跃父子边，并按来源优先级选取单父节点且拒绝环；叶子节点与直接题量一致 |
 | subtree_total_knowledge_points / subtree_trainable_knowledge_points | int | 子树知识点数 / 其中有可练题的知识点数 |
 | subtree_observed_knowledge_points / subtree_reliable_knowledge_points / subtree_weak_knowledge_points | int | 子树观测与可靠性统计；都是知识点数，不是题数 |
+| subtree_attempt_count / subtree_correct_count / subtree_wrong_count | int | 当前节点及展示树后代节点各自 `UserKnowledgeState` 观测次数之和；与直接字段同为按知识点累计，跨知识点可能重复，不是去重题量 |
 | subtree_status / subtree_mastery_score / subtree_confidence / subtree_coverage_ratio | mixed | 子树掌握状态与覆盖率 |
 | status / mastery_score / confidence | mixed | 当前节点个人掌握状态；无数据或证据不足时 `mastery_score` 可为 `null` |
 | attempt_count / correct_count / wrong_count / accuracy / recent_wrong_count / last_practiced_at | mixed | 已答、答对、答错、正确率（0–1）及最近练习信息 |
@@ -100,6 +101,9 @@
   "attempt_count": 0,
   "correct_count": 0,
   "wrong_count": 0,
+  "subtree_attempt_count": 0,
+  "subtree_correct_count": 0,
+  "subtree_wrong_count": 0,
   "accuracy": null,
   "recent_wrong_count": 0
 }
@@ -107,7 +111,7 @@
 
 #### GET `/knowledge-map/points/{knowledge_point_id}`
 
-返回当前活跃考纲知识点的详情、层级引用、关系、最近答题与 `practice_route_params`。知识点不在活跃考纲或不属于 408 范围时返回 404。该接口的既有响应契约保持不变。
+返回当前活跃考纲知识点的详情、层级引用、关系、最近答题与 `practice_route_params`。知识点不在活跃考纲或不属于 408 范围时返回 404。响应新增同口径的 `subtree_attempt_count`、`subtree_correct_count`、`subtree_wrong_count`，既有字段语义不变。
 
 ### GET `/knowledge-points`
 

@@ -91,6 +91,9 @@ async def test_current_consumer_get_serializes_real_isolated_service(
                 "attempt_count",
                 "correct_count",
                 "wrong_count",
+                "subtree_attempt_count",
+                "subtree_correct_count",
+                "subtree_wrong_count",
                 "accuracy",
             }.issubset(data["nodes"][1])
         else:
@@ -98,6 +101,9 @@ async def test_current_consumer_get_serializes_real_isolated_service(
             assert data["direct_children"][0]["knowledge_point_id"] == 2
             assert data["practice_route_params"]["include_descendants"] == 1
             assert data["practice_route_params"]["subject_id"] == ids["ds"]
+            assert data["subtree_attempt_count"] == 0
+            assert data["subtree_correct_count"] == 0
+            assert data["subtree_wrong_count"] == 0
             assert data["recent_answers"] == []
     finally:
         await engine.dispose()
@@ -211,6 +217,12 @@ async def test_inactive_point_returns_404_and_other_users_see_empty_personal_sta
         assert node["trainable_question_count"] == 1
         assert (
             node["attempt_count"] == node["correct_count"] == node["wrong_count"] == 0
+        )
+        assert (
+            node["subtree_attempt_count"]
+            == node["subtree_correct_count"]
+            == node["subtree_wrong_count"]
+            == 0
         )
         assert node["status"] == "no_data"
     finally:

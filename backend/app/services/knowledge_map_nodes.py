@@ -103,6 +103,7 @@ def _node_payload(
     hierarchy_meta: dict | None = None,
     syllabus_item: SyllabusKnowledgePoint | None = None,
 ) -> dict:
+    hierarchy = hierarchy_meta or {}
     attempts = int(state.attempt_count or 0) if state else 0
     correct = int(state.correct_count or 0) if state else 0
     wrong = int(state.wrong_count or 0) if state else 0
@@ -126,6 +127,13 @@ def _node_payload(
         "attempt_count": attempts,
         "correct_count": correct,
         "wrong_count": wrong,
+        "subtree_attempt_count": int(
+            hierarchy.get("subtree_attempt_count", attempts) or 0
+        ),
+        "subtree_correct_count": int(
+            hierarchy.get("subtree_correct_count", correct) or 0
+        ),
+        "subtree_wrong_count": int(hierarchy.get("subtree_wrong_count", wrong) or 0),
         "accuracy": round(correct / attempts, 4) if attempts > 0 else None,
         "recent_wrong_count": int(state.recent_wrong_count or 0) if state else 0,
         "last_practiced_at": serialize_utc_datetime(state.last_practiced_at)

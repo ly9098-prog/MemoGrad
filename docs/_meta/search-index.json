@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T07:58:02+08:00",
+  "generated_at": "2026-12-31T08:28:31+08:00",
   "count": 365,
   "documents": [
     {
@@ -1989,6 +1989,7 @@
         "6. 知识地图查询与详情编排拆分（2026-10-29）",
         "7. MP-13 两条小程序消费链保留评估（2026-10-30，§320）",
         "8. 2026-12-30 知识地图可练题量增量",
+        "9. 2026-12-31 子树答题观测统计",
         "相关链接"
       ],
       "topics": [
@@ -5166,6 +5167,7 @@
         "GET `/practice/weak-knowledge-points`",
         "POST `/practice/submit`",
         "POST `/practice/batch-submit`",
+        "GET `/practice/session/knowledge-summary`",
         "GET `/practice/stats`",
         "GET `/practice/records`"
       ],
@@ -5253,7 +5255,7 @@
       "area": "backend",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "以下接口面向已登录普通学习者，不提供 Admin 写权限，也不使用旧 tags 树。鉴权沿用学习者用户 JWT：缺少 Bearer 凭证、无效或过期 Token 返回 401，非法路径 ID 返回 422；非核心/停用科目、停用或不在活跃考纲的知识点返回 404。响应中的个人状态与答题统计均按当前用户 users.id 隔离；attemptcount、correctcount、wrongcount 是按知识点累计的作答观测次数，同题重复作答或跨知识点可能重复，不是去重题量；另…",
+      "summary": "以下接口面向已登录普通学习者，不提供 Admin 写权限，也不使用旧 tags 树。鉴权沿用学习者用户 JWT：缺少 Bearer 凭证、无效或过期 Token 返回 401，非法路径 ID 返回 422；非核心/停用科目、停用或不在活跃考纲的知识点返回 404。响应中的个人状态与答题统计均按当前用户 users.id 隔离；attemptcount、correctcount、wrongcount 是当前节点自身 UserKnowledgeState 的累积观测次数，subt…",
       "tags": [],
       "headings": [
         "知识点",
@@ -7978,6 +7980,7 @@
       "summary": "历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准",
       "tags": [],
       "headings": [
+        "2026-12-31 · 父知识点练习后“答题记录”仍为 0（后端子树计数契约已补，前端待接入，未部署）",
         "2026-12-30 · 学习者知识图谱误用用户 API 前缀导致 subjects 404（已修复并合并 main，未部署）",
         "2026-12-30 · dashboard-panels 测试 helper 的 CodeQL 不完整清洗告警（本地修复并验证，未推送/部署）",
         "2026-12-30 · 知识点练习科目筛选、深链范围与目录缓存（本地修复并验证，未推送/部署）",

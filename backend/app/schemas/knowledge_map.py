@@ -80,6 +80,9 @@ class KnowledgeMapNode(BaseModel):
     attempt_count: int = 0
     correct_count: int = 0
     wrong_count: int = 0
+    subtree_attempt_count: int = 0
+    subtree_correct_count: int = 0
+    subtree_wrong_count: int = 0
     accuracy: float | None = None
     recent_wrong_count: int = 0
     last_practiced_at: str | None = None
@@ -126,6 +129,9 @@ class KnowledgeMapPointDetailResponse(BaseModel):
     attempt_count: int = 0
     correct_count: int = 0
     wrong_count: int = 0
+    subtree_attempt_count: int = 0
+    subtree_correct_count: int = 0
+    subtree_wrong_count: int = 0
     accuracy: float | None = None
     recent_wrong_count: int = 0
     last_practiced_at: str | None = None

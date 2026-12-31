@@ -536,6 +536,79 @@ async def test_subject_map_builds_parented_tree_and_keeps_state_semantics(tmp_pa
 
 
 @pytest.mark.asyncio
+async def test_subject_map_subtree_answer_counts_preserve_direct_node_observations(
+    tmp_path,
+):
+    engine, session_factory = await _make_database(tmp_path)
+    try:
+        ids = await _seed(session_factory)
+        async with session_factory() as db:
+            db.add(
+                UserKnowledgeState(
+                    user_id=9,
+                    subject_id=ids["ds"],
+                    knowledge_point_id=2,
+                    attempt_count=4,
+                    correct_count=1,
+                    wrong_count=3,
+                    accuracy=0.25,
+                    mastery_score=30.0,
+                    weakness_level="weak",
+                    confidence=0.4,
+                    recent_answer_count=4,
+                    recent_correct_count=1,
+                    recent_wrong_count=3,
+                )
+            )
+            await db.commit()
+
+        async with session_factory() as db:
+            result = await knowledge_map_service.get_subject_map(db, 9, ids["ds"])
+        nodes = {int(node["knowledge_point_id"]): node for node in result["nodes"]}
+        assert nodes[1]["attempt_count"] == 0
+        assert nodes[1]["subtree_attempt_count"] == 4
+        assert nodes[1]["subtree_correct_count"] == 1
+        assert nodes[1]["subtree_wrong_count"] == 3
+        assert nodes[2]["attempt_count"] == 4
+        assert nodes[2]["subtree_attempt_count"] == 4
+        assert nodes[2]["subtree_correct_count"] == 1
+        assert nodes[2]["subtree_wrong_count"] == 3
+
+        async with session_factory() as db:
+            db.add(
+                UserKnowledgeState(
+                    user_id=9,
+                    subject_id=ids["ds"],
+                    knowledge_point_id=1,
+                    attempt_count=1,
+                    correct_count=1,
+                    wrong_count=0,
+                    accuracy=1.0,
+                    mastery_score=56.0,
+                    weakness_level="observing",
+                    confidence=0.1,
+                    recent_answer_count=1,
+                    recent_correct_count=1,
+                    recent_wrong_count=0,
+                )
+            )
+            await db.commit()
+
+        async with session_factory() as db:
+            result = await knowledge_map_service.get_subject_map(db, 9, ids["ds"])
+        parent = next(
+            node for node in result["nodes"] if node["knowledge_point_id"] == 1
+        )
+        assert parent["attempt_count"] == parent["correct_count"] == 1
+        assert parent["wrong_count"] == 0
+        assert parent["subtree_attempt_count"] == 5
+        assert parent["subtree_correct_count"] == 2
+        assert parent["subtree_wrong_count"] == 3
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
 async def test_subject_map_deduplicates_questions_across_subtrees(tmp_path):
     engine, factory = await _make_database(tmp_path)
     try:
