@@ -3,12 +3,12 @@
 # 知识库健康报告
 
 - 文档数：**366**
-- 总行数：**61,100**
-- 生成时间：2026-12-31T22:30:43+08:00
+- 总行数：**61,112**
+- 生成时间：2026-12-31T23:18:40+08:00
 - 非研究类本地断链：**0**
 - 本地锚点失配：**0**
 - 研究资料相对链接（单独统计）：**157**
-- 本地证据链接（未入库，单独统计）：**177**（本工作树缺失 177）
+- 本地证据链接（未入库，单独统计）：**173**（本工作树缺失 0）
 - 超过 800 行的长文：**4**
 - 重复标题：**12**
 
@@ -55,7 +55,7 @@
 | 行数 | 文档 |
 |---:|---|
 | 1826 | [生产数据库逐字段结构清单（2026-11-19）](../audit/PRODUCTION_DATABASE_FIELDS_2026-11-19.md) |
-| 1413 | [Bugs History](../project/BUGS_HISTORY.md) |
+| 1425 | [Bugs History](../project/BUGS_HISTORY.md) |
 | 970 | [Admin API 规范](../admin/ADMIN_API_SPEC.md) |
 | 895 | [Deploy Changelog — 生产发布与部署变更记录](../project/DEPLOY_CHANGELOG.md) |
 
@@ -95,184 +95,6 @@
 
 ## 本地证据链接（未入库，不计入项目导航门禁）
 
-共 177 条，指向被 `.gitignore` 排除、未纳入版本库的本地证据文件；本工作树缺失 177 条，缺失条目说明证据尚未归档到该工作树，不阻断门禁但应在对应文档或归档位置补充说明。
+共 173 条，指向被 `.gitignore` 排除、未纳入版本库的本地证据文件；本工作树缺失 0 条，缺失条目说明证据尚未归档到该工作树，不阻断门禁但应在对应文档或归档位置补充说明。
 
-| 文档 | 本工作树缺失目标 |
-|---|---|
-| `architecture/ADMIN_CONSUMER_MAP.md` | `refactor-results/admin-consumer-map-2026-10-30.json` |
-| `architecture/ADMIN_CONTENT_COMPATIBILITY.md` | `refactor-results/admin-content-refactor-2026-10-30.json` |
-| `architecture/ADMIN_DASHBOARD_COMPATIBILITY.md` | `refactor-results/admin-dashboard-retention-2026-10-30.json` |
-| `architecture/ADMIN_IDENTITY_COMPATIBILITY.md` | `refactor-results/admin-identity-retention-2026-10-30.json` |
-| `architecture/ADMIN_IMPORT_COMPATIBILITY.md` | `refactor-results/admin-import-retention-2026-10-30.json` |
-| `architecture/ADMIN_KNOWLEDGE_GOVERNANCE_COMPATIBILITY.md` | `refactor-results/admin-knowledge-governance-retention-2026-10-30.json` |
-| `architecture/ADMIN_OPERATIONS_COMPATIBILITY.md` | `refactor-results/admin-operations-retention-2026-10-30.json` |
-| `architecture/ADMIN_QUESTION_COMPATIBILITY.md` | `refactor-results/admin-question-retention-2026-10-30.json` |
-| `architecture/ADMIN_QUESTION_COMPATIBILITY.md` | `../debug/evidence/admin-question-feedback-2026-11-13.json` |
-| `architecture/AI_ANALYSIS_HISTORY.md` | `refactor-results/miniprogram-ai-retention-2026-10-30.json` |
-| `architecture/AI_ANALYSIS_HISTORY.md` | `refactor-results/wrong-detail-ai-availability-2026-11-01.json` |
-| `architecture/CLIENT_API_COMPATIBILITY.md` | `refactor-results/miniprogram-transport-retention-2026-10-30.json` |
-| `architecture/DASHBOARD_INSIGHTS_COMPATIBILITY.md` | `refactor-results/miniprogram-dashboard-insights-2026-10-30.json` |
-| `architecture/EXAM_ATTEMPT_COMPATIBILITY.md` | `refactor-results/miniprogram-exam-request-2026-10-30.json` |
-| `architecture/IDENTITY_SECURITY_COMPATIBILITY.md` | `refactor-results/miniprogram-identity-retention-2026-10-30.json` |
-| `architecture/KNOWLEDGE_DIAGNOSIS_COMPATIBILITY.md` | `refactor-results/knowledge-diagnosis-retention-2026-10-30.json` |
-| `architecture/KNOWLEDGE_GRAPH_COMPATIBILITY.md` | `refactor-results/miniprogram-knowledge-map-retention-2026-10-30.json` |
-| `architecture/LEARNING_DATA_HISTORY.md` | `refactor-results/miniprogram-pomodoro-retention-2026-10-30.json` |
-| `architecture/MINIPROGRAM_CONSUMER_MAP.md` | `../../prompts/tasks/project_global_refactor/closure-ledger.md` |
-| `architecture/MINIPROGRAM_CONSUMER_MAP.md` | `refactor-results/miniprogram-consumer-map-2026-10-30.json` |
-| `architecture/OCR_BACKGROUND_RETENTION.md` | `refactor-results/ocr-background-retention-2026-10-31.json` |
-| `architecture/OCR_CONSUMER_MAP.md` | `refactor-results/ocr-consumer-map-2026-10-30.json` |
-| `architecture/OCR_INTERFACE_RETENTION.md` | `refactor-results/ocr-interface-retention-2026-10-31.json` |
-| `architecture/REVIEW_STATS_HUB_ASSESSMENT.md` | `refactor-results/miniprogram-review-stats-hub-assessment-2026-10-30.json` |
-| `architecture/REVIEW_STATS_HUB_ASSESSMENT.md` | `refactor-results/review-stats-hub-closure-2026-10-30.json` |
-| `audit/AUDIT_INDEX.md` | `evidence/production-database-2026-11-19.json` |
-| `audit/AUDIT_INDEX.md` | `evidence/production-database-repair-result-2026-11-20.json` |
-| `audit/PRODUCTION_DATABASE_FIELDS_2026-11-19.md` | `evidence/production-database-2026-11-19.json` |
-| `audit/PRODUCTION_DATABASE_REPAIR_2026-11-19.md` | `evidence/production-database-repair-result-2026-11-20.json` |
-| `audit/PRODUCTION_DATABASE_REPAIR_2026-11-19.md` | `evidence/production-question-repair-manifest-2026-11-19.json` |
-| `audit/PRODUCTION_DATABASE_REPAIR_2026-11-19.md` | `evidence/production-vector-repair-manifest-2026-11-19.json` |
-| `audit/PRODUCTION_DATABASE_REPAIR_2026-11-19.md` | `evidence/production-database-repair-result-2026-11-20.json` |
-| `audit/PRODUCTION_DATABASE_REVIEW_2026-11-19.md` | `evidence/production-database-2026-11-19.json` |
-| `auth/AUTH_DOMAIN_PRODUCTION_2026-11-20.md` | `evidence/production-2026-11-20/production-evidence.json` |
-| `auth/AUTH_DOMAIN_PRODUCTION_2026-11-20.md` | `evidence/production-2026-11-20/production-domains-result.json` |
-| `auth/AUTH_DOMAIN_PRODUCTION_2026-11-20.md` | `evidence/production-2026-11-20/browser/acceptance.json` |
-| `auth/AUTH_DOMAIN_PRODUCTION_2026-11-20.md` | `evidence/production-2026-11-20/browser/root-routing.json` |
-| `auth/AUTH_DOMAIN_ROUND2_2026-11-20.md` | `evidence/2026-11-20-round2/` |
-| `auth/AUTH_DOMAIN_ROUND2_2026-11-20.md` | `evidence/2026-11-20-round2/login-desktop.png` |
-| `auth/AUTH_DOMAIN_ROUND2_2026-11-20.md` | `evidence/2026-11-20-round2/email-code-phone.png` |
-| `auth/AUTH_DOMAIN_ROUND2_2026-11-20.md` | `evidence/2026-11-20-round2/security-change-phone.png` |
-| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | `evidence/2026-11-20-round3/research/sources.json` |
-| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | `evidence/2026-11-20-round3/step-up-first.png` |
-| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | `evidence/2026-11-20-round3/verified-return-narrow.png` |
-| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | `evidence/2026-11-20-round3/login-desktop.png` |
-| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | `evidence/2026-11-20-round3/otp-error.png` |
-| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | `evidence/2026-11-20-round3/step-up-narrow.png` |
-| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | `evidence/2026-11-20-round3/verified-return-narrow.png` |
-| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | `evidence/2026-11-20-round3/backend.log` |
-| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | `evidence/2026-11-20-round3/yaml.log` |
-| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | `evidence/2026-11-20-round3/web.log` |
-| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | `evidence/2026-11-20-round3/impeccable.json` |
-| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | `evidence/2026-11-20-round3/metrics.json` |
-| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | `evidence/2026-11-20-round3/browser.log` |
-| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | `evidence/2026-11-20-round3/production-domains.json` |
-| `auth/AUTH_DOMAIN_ROUND3_2026-11-20.md` | `evidence/2026-11-20-round3/production-runtime.json` |
-| `auth/UNIFIED_WEB_PRODUCTION_2026-11-21.md` | `evidence/unified-web-2026-11-21/` |
-| `backend/FORMULA_GEOMETRY_IMPORT_2026-11-24.md` | `evidence/integral-geometry-import-2026-11-24/cards.json` |
-| `backend/FORMULA_GEOMETRY_IMPORT_2026-11-24.md` | `evidence/integral-geometry-import-2026-11-24/publication.json` |
-| `backend/FORMULA_GEOMETRY_IMPORT_2026-11-24.md` | `evidence/integral-geometry-import-2026-11-24/public-api-checks.json` |
-| `backend/FORMULA_GEOMETRY_IMPORT_2026-11-24.md` | `evidence/integral-geometry-import-2026-11-24/readback.json` |
-| `backend/FORMULA_GEOMETRY_IMPORT_2026-11-24.md` | `evidence/integral-geometry-import-2026-11-24/numerical-checks.json` |
-| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | `evidence/integral-geometry-review-2026-11-24/image-audit.json` |
-| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | `evidence/integral-geometry-review-2026-11-24/update-result.json` |
-| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | `evidence/integral-geometry-review-2026-11-24/public-readback.json` |
-| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | `evidence/integral-geometry-review-2026-11-24/database-verification.json` |
-| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | `evidence/integral-geometry-chapter-fix-2026-11-24/dry-run.json` |
-| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | `evidence/integral-geometry-chapter-fix-2026-11-24/apply.json` |
-| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | `evidence/integral-geometry-chapter-fix-2026-11-24/public-verification.json` |
-| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | `evidence/integral-geometry-chapter-fix-2026-11-24/database-verification.json` |
-| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | `evidence/integral-geometry-chapter-fix-2026-11-24/idempotency-check.json` |
-| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | `evidence/integral-geometry-chapter-fix-2026-11-24/fix.py` |
-| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | `evidence/integral-geometry-chapter-fix-2026-11-24/metadata-v5-dry-run.json` |
-| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | `evidence/integral-geometry-chapter-fix-2026-11-24/metadata-v5-apply.json` |
-| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | `evidence/integral-geometry-chapter-fix-2026-11-24/metadata-v5-idempotency.json` |
-| `backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md` | `evidence/integral-geometry-chapter-fix-2026-11-24/sync_versions.py` |
-| `backend/db/00-registry.md` | `../../audit/evidence/production-database-repair-result-2026-11-20.json` |
-| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | `evidence/mint-login-reading-2026-11-19/node-tests-final.txt` |
-| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | `evidence/mint-login-reading-2026-11-19/render-tests-final.txt` |
-| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | `evidence/mint-login-reading-2026-11-19/native-check.json` |
-| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | `evidence/mint-login-reading-2026-11-19/round-2/login-check.json` |
-| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | `evidence/mint-login-reading-2026-11-19/round-2/formula-check.json` |
-| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | `evidence/mint-login-reading-2026-11-19/ruff-app.txt` |
-| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | `evidence/mint-login-reading-2026-11-19/round-2/login-390.png` |
-| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | `evidence/mint-login-reading-2026-11-19/round-2/login-320.png` |
-| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | `evidence/mint-login-reading-2026-11-19/round-2/formula-long-tag-390.png` |
-| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | `evidence/mint-login-reading-2026-11-19/round-2/formula-back-end-320.png` |
-| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | `evidence/mint-login-reading-2026-11-19/round-2/formula-examples-end-320.png` |
-| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | `evidence/mint-login-reading-2026-11-19/task-paths.json` |
-| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | `evidence/mint-login-reading-2026-11-19/post-commit-check.json` |
-| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | `evidence/mint-login-reading-2026-11-19/bug-search.json` |
-| `frontend/MINT_LOGIN_READABILITY_2026-11-19.md` | `evidence/mint-login-reading-2026-11-19/official-css-native.json` |
-| `frontend/MINT_UI_POLISH_2026-11-19.md` | `evidence/mint-polish-2026-11-19/resource-reference-check.json` |
-| `frontend/MINT_UI_POLISH_2026-11-19.md` | `evidence/mint-polish-2026-11-19/detail-cleanup.json` |
-| `frontend/MINT_UI_POLISH_2026-11-19.md` | `evidence/mint-polish-2026-11-19/round-2/login-390.png` |
-| `frontend/MINT_UI_POLISH_2026-11-19.md` | `evidence/mint-polish-2026-11-19/round-2/home-390.png` |
-| `frontend/MINT_UI_POLISH_2026-11-19.md` | `evidence/mint-polish-2026-11-19/round-2/practice-390.png` |
-| `frontend/MINT_UI_POLISH_2026-11-19.md` | `evidence/mint-polish-2026-11-19/round-2/knowledge-320.png` |
-| `frontend/MINT_UI_POLISH_2026-11-19.md` | `evidence/mint-polish-2026-11-19/round-2/knowledge-panel-390.png` |
-| `frontend/MINT_UI_POLISH_2026-11-19.md` | `evidence/mint-polish-2026-11-19/round-2/formula-long-scrolled-320.png` |
-| `frontend/MINT_UI_POLISH_2026-11-19.md` | `evidence/mint-polish-2026-11-19/round-2/browser-check.json` |
-| `frontend/MINT_UI_POLISH_2026-11-19.md` | `evidence/mint-polish-2026-11-19/native-check.json` |
-| `frontend/MINT_UI_POLISH_2026-11-19.md` | `evidence/mint-polish-2026-11-19/node-tests-final.txt` |
-| `frontend/MINT_UI_POLISH_2026-11-19.md` | `evidence/mint-polish-2026-11-19/backend-tests-final.txt` |
-| `frontend/MINT_UI_POLISH_2026-11-19.md` | `evidence/mint-polish-2026-11-19/task-paths.json` |
-| `frontend/MINT_UI_POLISH_2026-11-19.md` | `evidence/mint-polish-2026-11-19/post-commit-check.json` |
-| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | `evidence/mint-2026-11-19/login-390.png` |
-| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | `evidence/mint-2026-11-19/home-390.png` |
-| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | `evidence/mint-2026-11-19/home-guest-390.png` |
-| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | `evidence/mint-2026-11-19/home-long-390.png` |
-| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | `evidence/mint-2026-11-19/formula-390.png` |
-| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | `evidence/mint-2026-11-19/formula-flip-mid-390.png` |
-| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | `evidence/mint-2026-11-19/formula-back-390.png` |
-| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | `evidence/mint-2026-11-19/formula-back-scrolled-390.png` |
-| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | `evidence/mint-2026-11-19/practice-390.png` |
-| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | `evidence/mint-2026-11-19/runner-390.png` |
-| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | `evidence/mint-2026-11-19/knowledge-390.png` |
-| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | `evidence/mint-2026-11-19/browser-check.json` |
-| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | `evidence/mint-2026-11-19/native-check.json` |
-| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | `evidence/mint-2026-11-19/node-tests-summary.txt` |
-| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | `evidence/mint-2026-11-19/preview.cjs` |
-| `frontend/MINT_UI_REFERENCE_2026-11-19.md` | `evidence/mint-2026-11-19/browser-check.cjs` |
-| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | `evidence/mint-refine-2026-11-19/removed-resources.json` |
-| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | `evidence/mint-refine-2026-11-19/home-css-cleanup.json` |
-| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | `evidence/mint-refine-2026-11-19/round-2/login-390.png` |
-| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | `evidence/mint-refine-2026-11-19/round-2/login-320.png` |
-| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | `evidence/mint-refine-2026-11-19/round-2/login-checked-390.png` |
-| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | `evidence/mint-refine-2026-11-19/round-2/home-390.png` |
-| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | `evidence/mint-refine-2026-11-19/round-2/home-unavailable-390.png` |
-| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | `evidence/mint-refine-2026-11-19/round-2/home-empty-390.png` |
-| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | `evidence/mint-refine-2026-11-19/round-2/knowledge-390.png` |
-| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | `evidence/mint-refine-2026-11-19/round-2/knowledge-selected-390.png` |
-| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | `evidence/mint-refine-2026-11-19/round-2/knowledge-detail-390.png` |
-| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | `evidence/mint-refine-2026-11-19/round-2/knowledge-panel-390.png` |
-| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | `evidence/mint-refine-2026-11-19/native-check.json` |
-| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | `evidence/mint-refine-2026-11-19/round-2/browser-check.json` |
-| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | `evidence/mint-refine-2026-11-19/node-tests-summary.txt` |
-| `frontend/MINT_UI_REFINEMENT_2026-11-19.md` | `evidence/mint-refine-2026-11-19/backend-tests.txt` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/node-tests-final.txt` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/render-tests-final.txt` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/ruff-app.txt` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/native-check.json` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/round-2/browser-check.json` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/login-reference-final/browser-check.json` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/task-paths.json` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/post-commit-check.json` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/login-reference-final/login-320.png` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/login-reference-final/login-390.png` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/login-reference-final/login-430.png` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/round-2/formula-back-390.png` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/round-2/formula-long-scrolled-320.png` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/round-2/formula-expanded-390.png` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/round-2/home-390.png` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/round-2/practice-390.png` |
-| `frontend/MINT_WATER_TYPOGRAPHY_2026-11-19.md` | `evidence/mint-water-type-2026-11-19/round-2/knowledge-390.png` |
-| `frontend/PRACTICE_SETUP_REFERENCE_2026-11-30.md` | `evidence/practice-setup-reference-2026-11-30/` |
-| `frontend/WRONG_DIAGNOSIS_SHEET_REFERENCE_2026-12-01.md` | `evidence/wrong-diagnosis-reference-2026-12-01/` |
-| `ocr/FEATURE_COMPLETION_2026-11-18.md` | `evidence/feature-completion-2026-11-18/verification.json` |
-| `ocr/STABILITY_REVIEW_2026-11-18.md` | `evidence/stability-2026-11-18/http-smoke.json` |
-| `ocr/STABILITY_REVIEW_2026-11-18.md` | `evidence/stability-2026-11-18/verification.json` |
-| `ocr/STABILITY_REVIEW_2026-11-18.md` | `evidence/stability-2026-11-18/research-sources.json` |
-| `project/BUGS_HISTORY.md` | `../debug/evidence/admin-question-feedback-2026-11-13.json` |
-| `project/DEPLOY_CHANGELOG.md` | `../audit/evidence/production-database-repair-result-2026-11-20.json` |
-| `project/ENV_ACCEPTANCE_PLAN_2026-10-31.md` | `../architecture/refactor-results/miniprogram-environment-acceptance-2026-10-31.json` |
-| `project/ENV_ACCEPTANCE_PLAN_2026-10-31.md` | `../architecture/refactor-results/env02-defect-fixes-2026-11-01.json` |
-| `project/ENV_ACCEPTANCE_PLAN_2026-10-31.md` | `../architecture/refactor-results/acceptance-commit-readiness-2026-11-01.json` |
-| `project/ENV_ACCEPTANCE_PLAN_2026-10-31.md` | `../architecture/refactor-results/acceptance-owned-identities-2026-11-01.json` |
-| `project/PRODUCTION_AI_ANALYSIS_AVAILABILITY_DEPLOY_2026-11-01.md` | `../architecture/refactor-results/wrong-detail-ai-availability-2026-11-01.json` |
-| `project/PRODUCTION_AI_ANALYSIS_DEPLOY_2026-11-01.md` | `../architecture/refactor-results/wrong-detail-ai-loading-fix-2026-11-01.json` |
-| `project/PRODUCTION_AI_ANALYSIS_DEPLOY_2026-11-01.md` | `../architecture/refactor-results/wrong-detail-ai-production-deploy-2026-11-01.json` |
-| `project/PRODUCTION_AI_MODEL_HEALTH_REVIEW_DEPLOY_2026-11-02.md` | `../architecture/refactor-results/wrong-detail-ai-health-review-deploy-2026-11-02.json` |
-| `project/PRODUCTION_RUNTIME_UPDATE_2026-11-01.md` | `../architecture/refactor-results/production-runtime-update-2026-11-01.json` |
-| `ui-refactor/project-audit.md` | `evidence/baseline.json` |
-| `ui-refactor/project-audit.md` | `evidence/login-1440.png` |
-| `ui-refactor/project-audit.md` | `evidence/login-768.png` |
-| `ui-refactor/project-audit.md` | `evidence/login-390.png` |
-| `_meta/history/INDEX_2026-11-04.md` | `docs/security/configure-github-security.sh` |
+本工作树全部可解析。

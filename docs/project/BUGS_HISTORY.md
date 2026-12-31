@@ -2,6 +2,18 @@
 
 > 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和运行时证据为准。
 
+## 2026-12-31 · Reliability Gate 双回归修复（生产档案集成测试环境、复习概览 VM 函数预算）
+
+- **现象**：Reliability Gate `52984635056`（main `9303061be`）与 `52980923005` 的 `backend-reliability` 在 `backend/tests/integration/test_runtime_reliability.py::test_postgres_admin_retry_preserves_active_outbox_lease` 报 `ValueError: 部署档案冲突: APP_ENV='production' 时 DEPLOYMENT_PROFILE 必须为 'cloud_api'`；同一次运行的 `admin-build` 在 `miniprogram/subpackages/study/review-today/utils/overview-vm-controller.js:18` 报 `function has 69 lines, limit 50`（`scripts/architecture/learning-controller-budgets.js`）。Dependabot PR #70 的 Reliability Gate `52981101678` 只有同一个后端错误，其余检查均为绿色。
+- **原因**：
+  1. 该用例只把 `settings.APP_ENV` 改为 `production` 并设置 `settings.DEPLOYMENT_PROFILE=cloud_api`，但工作流步骤进程环境仍是 `APP_ENV=test` + `DEPLOYMENT_PROFILE=local_import`。`DurableTaskQueue.__init__` 调用 `detect_deployment_profile()`，后者优先读取 `os.environ`，于是拿到“production + local_import”的混合组合并按设计 fail-closed 抛错。
+  2. 今日软预算与考期摘要字段并入 `buildOverviewVM` 后，单函数增至 69 行，超过 50 行函数预算。
+- **处理**：
+  1. 用例用 `monkeypatch.setenv` 同时设置 `APP_ENV=production` 与 `DEPLOYMENT_PROFILE=cloud_api`，让进程环境与 Settings 一致；不改生产档案校验、不加全局放宽。
+  2. 将 `buildOverviewVM` 拆为 `buildExamSummary`、`buildTodayAdvice`、`resolveReviewBatchSize` 三个纯函数，返回值结构与文案不变，保留 50 行预算门禁而非削弱阈值。
+- **验证**：`APP_ENV=test ... pytest tests/integration/test_runtime_reliability.py --run-integration -q` 5 passed；在 CI 步骤环境（`APP_ENV=test`、`DEPLOYMENT_PROFILE=local_import`）下单测该用例通过；`compileall`、改动文件严格 `ruff check`、`git diff --check` 通过；`learning-controller-budgets.js` 及另外 9 个 architecture 脚本通过；`test-review-overview-vm-controller.js`（11）、review 适配/日同步/加载（33）、review 模块边界与页面预算（10）全部通过。
+- **边界**：未部署生产，未做微信开发者工具/真机验收；GitHub Actions 结果以 PR 与合并后的 main 运行为准。
+
 ## 2026-12-31 · 今日复习终审低风险尾项（回退顺序、Deploy 守卫间接调用与完整路径、v41 迁移回归，本地修复，未提交/未发布）
 
 - **范围与基准**：同一独立工作树 `review-scheduling-feasibility`（分支 `ly9098-prog/review-scheduling-feasibility`，本地 HEAD `4c34b7d9a`），保护既有未提交与未跟踪改动；未提交、未推送、未合并、未部署、未接触生产。依据 `/tmp/review-scheduling-feasibility-final-review-20261231.md` 的三项低风险尾项。
