@@ -183,6 +183,36 @@ page {
   border-bottom: 1px solid #e8eee9;
 }
 
+.review-budget-note {
+  margin: 14rpx 0 0;
+  color: #64786f;
+  font-size: 23rpx;
+  line-height: 1.5;
+}
+
+.review-exam-meta {
+  margin: 12rpx 0 0;
+  color: #536a5d;
+  font-size: 23rpx;
+  line-height: 1.5;
+}
+
+.review-exam-note {
+  margin: 10rpx 0 0;
+  color: #7a6a45;
+  font-size: 23rpx;
+  line-height: 1.5;
+}
+
+.review-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  padding: 2rpx 40rpx 12rpx;
+  color: #64786f;
+  font-size: 23rpx;
+}
+
 .stat { color: #536a5d; font-size: 26rpx; gap: 12rpx; }
 .stat-value { color: #234834; font-size: 32rpx; font-weight: 600; }
 .stat-dot { width: 14rpx; height: 14rpx; border-radius: 50%; background: #75b693; }

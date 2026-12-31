@@ -49,6 +49,23 @@ jobs:
 
   lint-and-audit:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        # Review scheduling tests need the real advisory-lock and upsert paths.
+        # The fixture requires a disposable PostgreSQL 15 database and fails
+        # visibly when REVIEW_TEST_POSTGRES_URL is missing in CI.
+        image: pgvector/pgvector:pg15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: review-test-only
+          POSTGRES_DB: test_review_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d test_review_ci"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
     defaults:
       run:
         working-directory: backend
@@ -302,6 +319,8 @@ jobs:
           REDIS_URL: ""
           SENTRY_DSN: ""
           STAGING_STORAGE_DIR: ${{ runner.temp }}/regression-staging
+          REVIEW_TEST_POSTGRES_URL: "postgresql+asyncpg://postgres:review-test-only@127.0.0.1:5432/test_review_ci"
+          REVIEW_TEST_REQUIRE_POSTGRES: "1"
         run: |
           python -m pytest \
             tests/core/test_cache_local_expiry.py \
@@ -761,6 +780,25 @@ jobs:
             tests/test_api/test_dashboard_insights_api.py \
             tests/architecture/test_dashboard_insights_boundaries.py \
             tests/test_services/test_review_scheduler_compatibility.py \
+            tests/test_services/test_review_scheduler.py \
+            tests/test_services/test_review_exam_planning.py \
+            tests/test_services/test_review_interval_policy.py \
+            tests/test_services/test_review_interval_policy_migration.py \
+            tests/test_services/test_review_batch_safety.py \
+            tests/test_services/test_review_today_budget.py \
+            tests/test_services/test_review_session_stats.py \
+            tests/test_services/test_review_variants.py \
+            tests/test_api/test_review_api.py \
+            tests/test_api/test_review_master_api.py \
+            tests/test_services/test_e2e_review_flow.py \
+            tests/test_services/test_knowledge_graph.py \
+            tests/test_services/test_wrong_question_service.py \
+            tests/test_services/test_review_overview_dirty_schedule.py \
+            tests/test_services/test_review_scheduler_service.py \
+            tests/test_services/test_review_service.py \
+            tests/test_services/test_review_text_utils.py \
+            tests/test_services/test_review_utils.py \
+            tests/test_scripts/test_repair_review_schedule.py \
             tests/test_services/test_error_diagnosis_compatibility.py \
             tests/test_services/test_error_diagnosis_stats_matrix.py \
             tests/test_services/test_coverage_service_compatibility.py \

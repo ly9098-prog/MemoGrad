@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BookOpen, CalendarDays, RotateCcw } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarClock, CalendarDays, RotateCcw } from "lucide-react";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { learnerGet } from "@/lib/learner/api";
 import type {
@@ -153,6 +153,16 @@ export function LearnerDashboard() {
             <LearnerLinkButton prefetch={false} href="/practice" className="h-11 gap-4 rounded-full px-6">
               开始刷题 <ArrowRight size={17} aria-hidden />
             </LearnerLinkButton>
+            {!isNewLearner && (data?.overview.due_review_count ?? 0) > 0 ? (
+              <LearnerLinkButton
+                prefetch={false}
+                href="/mistakes/review?autostart=1"
+                variant="secondary"
+                className="h-11 rounded-full px-4"
+              >
+                <CalendarClock size={17} aria-hidden />今日复习 {data?.overview.due_review_count}
+              </LearnerLinkButton>
+            ) : null}
             {isNewLearner ? (
               <LearnerLinkButton prefetch={false} href="/questions" variant="ghost" className="h-11 rounded-full px-3 text-primary">
                 <BookOpen size={17} aria-hidden />浏览题库

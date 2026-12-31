@@ -35,9 +35,8 @@ import {
   buildRedoHrefForItems,
   buildWrongQuestionListPlaceholder,
   buildWrongQuestionQuery,
-  groupWrongItemsForReview,
-  WRONG_REVIEW_MAX_QUESTIONS,
 } from "@/lib/learner/mistakes";
+import { buildReviewHref, clampReviewBatchSize } from "@/lib/learner/review";
 import { flattenSubjectTree, learnerSubjectLabel } from "@/lib/learner/subjects";
 import { MessageToast } from "@/components/ui/message-toast";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -102,17 +101,6 @@ export function MistakesWorkspace() {
     WrongQuestionBatchAction | null
   >(null);
   const [pendingGroup, setPendingGroup] = useState<string | null>(null);
-  const [reviewLoading, setReviewLoading] = useState(false);
-  const reviewAbortRef = useRef<AbortController | null>(null);
-  const mountedRef = useRef(true);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      reviewAbortRef.current?.abort();
-    };
-  }, []);
 
   const stats = useQuery({
     queryKey: ["learner", userId, "wrong-stats"],
@@ -254,62 +242,18 @@ export function MistakesWorkspace() {
     else setToast({ message: result.error, tone: "danger" });
   };
 
-  const handleStartReview = async (count: number | "all") => {
-    if (reviewLoading || !mountedRef.current) return;
-    reviewAbortRef.current?.abort();
-    const controller = new AbortController();
-    reviewAbortRef.current = controller;
-    setReviewLoading(true);
-    try {
-      // Snapshot the filters so a late filter change cannot silently start a
-      // review for a different scope than the one the learner clicked.
-      const requestFilters = { ...filters };
-      const response = await learnerGet<WrongQuestionListResponse>(
-        "/wrong-questions",
-        buildWrongQuestionQuery(requestFilters, 1, 100, { dueOnly: true }),
-        { signal: controller.signal },
-      );
-      if (controller.signal.aborted || !mountedRef.current) return;
-
-      const groups = groupWrongItemsForReview(
-        response.items,
-        subjects.data ?? [],
-      );
-      const group = groups[0];
-      if (!group) {
-        setToast({ message: "当前筛选下没有到期错题", tone: "danger" });
-        return;
-      }
-      const limit =
-        count === "all"
-          ? WRONG_REVIEW_MAX_QUESTIONS
-          : Math.min(count, WRONG_REVIEW_MAX_QUESTIONS);
-      const items = group.items.slice(0, limit);
-      if (items.length === 0) {
-        setToast({ message: "当前筛选下没有到期错题", tone: "danger" });
-        return;
-      }
-      const result = buildRedoHrefForItems(items, {
-        subjectId: group.subjectId,
-      });
-      if ("href" in result) {
-        router.push(result.href);
-      } else {
-        setToast({ message: result.error, tone: "danger" });
-      }
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      setToast({ message: getErrorMessage(error), tone: "danger" });
-    } finally {
-      if (reviewAbortRef.current === controller) {
-        reviewAbortRef.current = null;
-        if (mountedRef.current) setReviewLoading(false);
-      }
-    }
+  const handleStartReview = (count: number | "all") => {
+    // 到期复习必须进入统一的 /review 流程，不能借普通练习的
+    // batch-submit 漏记 SM-2；all 使用后端单组上限 40。
+    router.push(
+      buildReviewHref({
+        batchSize: clampReviewBatchSize(count === "all" ? 40 : count),
+        autostart: true,
+      }),
+    );
   };
 
   const updateFilters = (next: WrongQuestionFilters) => {
-    if (reviewLoading) return;
     setFilters(next);
     setPage(1);
     setSelectedIds(new Set());
@@ -419,14 +363,8 @@ export function MistakesWorkspace() {
           <MistakesOverview
             stats={stats.data}
             groups={taskFlow.data?.groups ?? []}
-            dueCount={
-              taskFlow.data?.groups.find((group) => group.key === "today_due")
-                ?.total ??
-              stats.data?.today_due_count ??
-              0
-            }
+            dueCount={stats.data?.today_due_count ?? 0}
             loading={stats.isLoading || taskFlow.isLoading}
-            reviewLoading={reviewLoading}
             onStartReview={(count) => void handleStartReview(count)}
             onSelectGroup={handleSelectGroup}
           />
@@ -437,7 +375,6 @@ export function MistakesWorkspace() {
             <MistakesFilters
               filters={filters}
               subjects={subjectOptions}
-              disabled={reviewLoading}
               onChange={updateFilters}
               onReset={() => updateFilters({})}
             />

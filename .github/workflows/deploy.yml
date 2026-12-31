@@ -90,6 +90,20 @@ jobs:
     needs: resolve
     runs-on: ubuntu-latest
     name: Regression (${{ matrix.shard }})
+    services:
+      postgres:
+        image: pgvector/pgvector:pg15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: review-test-only
+          POSTGRES_DB: test_review_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d test_review_ci"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -135,6 +149,8 @@ jobs:
           SENTRY_DSN: ""
           STAGING_STORAGE_DIR: ${{ runner.temp }}/deploy-staging
           REGRESSION_SHARD: ${{ matrix.shard }}
+          REVIEW_TEST_POSTGRES_URL: "postgresql+asyncpg://postgres:review-test-only@127.0.0.1:5432/test_review_ci"
+          REVIEW_TEST_REQUIRE_POSTGRES: "1"
         run: |
           python -m compileall -q app
           python ../../release-tools/deploy/k3s/regression.py --shard "$REGRESSION_SHARD"

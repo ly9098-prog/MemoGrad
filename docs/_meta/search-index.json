@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-31T09:32:01+08:00",
-  "count": 365,
+  "generated_at": "2026-12-31T22:30:37+08:00",
+  "count": 366,
   "documents": [
     {
       "path": "AI_DATA_AUDIT.md",
@@ -2645,14 +2645,17 @@
     },
     {
       "path": "architecture/REVIEW_ALGORITHM.md",
-      "title": "Review Algorithm (SM-2)",
+      "title": "Review Algorithm (Versioned)",
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "当前复习调度实现说明。最后更新：2026-12-29（按当前 review.py、sm2service.py、reviewscheduler.py 与测试清单核对）",
+      "summary": "2026-12-31 起按 ReviewSchedule.algorithmversion 逐条选择算法；存量排期保持 SM-2",
       "tags": [],
       "headings": [
         "实现入口",
+        "retention_v2（新建错题排期默认）",
+        "考前预算与队列选择",
+        "负载与回退",
         "数据职责",
         "复习流程",
         "当前 API",
@@ -2709,11 +2712,11 @@
     },
     {
       "path": "architecture/REVIEW_SYSTEM_DESIGN.md",
-      "title": "SM-2 复习调度系统设计",
+      "title": "版本化复习调度系统设计",
       "area": "architecture",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "基于代码真实状态的架构设计文档。描述当前系统边界、数据职责、同步策略与技术债。 最后更新：2026-12-29（按当前源码复核版本绑定、occurrence 序号、请求幂等与分组时长边界；ReviewSchedule 仍为唯一数据源）",
+      "summary": "基于代码真实状态的架构设计文档。描述当前系统边界、数据职责、同步策略与技术债。 2026-12-31 增补 retentionv2。本文中“SM-2 规则冻结”及后续 2026-12-29 基线是 sm2v1 兼容规则；当前按每条排期的 algorithmversion 选择策略",
       "tags": [],
       "headings": [
         "目录",
@@ -4971,25 +4974,52 @@
       ]
     },
     {
+      "path": "backend/REVIEW_INTERVAL_POLICY_MIGRATION.md",
+      "title": "复习间隔策略迁移与回退",
+      "area": "backend",
+      "lifecycle": "reference",
+      "authority": "reference",
+      "summary": "适用于 v39reviewintervalpolicy、v40reviewsessionoccurrences、v41reviewschedulemasteredat 与 REVIEWSCHEDULEPOLICY。生产执行仍须按发布/维护流程单独授权、备份和验收；本文不构成生产变更授权",
+      "tags": [],
+      "headings": [
+        "1. 变更内容",
+        "2. 升级步骤（隔离环境先演练）",
+        "2.1 本地 SQLite 启动修复与迁移注意",
+        "3. 兼容矩阵",
+        "4. 回退演练",
+        "4.1 v41 降级会删除排期掌握事件时间戳",
+        "5. 观测与告警建议",
+        "6. 回退边界"
+      ],
+      "topics": [
+        "backend-data",
+        "learning"
+      ]
+    },
+    {
       "path": "backend/REVIEW_SMOKE_CHECKLIST.md",
       "title": "复习系统 Smoke Test 检查清单",
       "area": "backend",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "开发者手工验证步骤。每次修改复习调度相关逻辑后执行，确保核心流程不退化。最后更新：2026-12-29（接口与回归测试清单按当前源码核对；练习提交走 batch-submit，复习评分统一走 grade-batch）",
+      "summary": "开发者手工验证步骤。每次修改复习调度相关逻辑后执行，确保核心流程不退化。最后更新：2026-12-31（接口与回归测试清单按当前源码核对；练习提交走 batch-submit，复习评分统一走 grade-batch）",
       "tags": [],
       "headings": [
         "前置条件",
         "检查项",
         "1. 做错题 → 自动进入复习",
         "2. 今日待复习可查到",
+        "2.1 今日概览的预算与考期回退",
         "3. SM-2 评分规则（rating 直接行为）",
         "4. 自动批改（grade-batch，单条）",
         "5. 批量自动批改",
+        "5.1 Web 到期复习入口",
+        "5.2 同知识点变式",
         "6. 标记已掌握",
         "7. 取消已掌握",
         "8. 当前复习接口",
         "9. 复习统计合理",
+        "10. 迁移与兼容回退",
         "回归边界",
         "相关链接"
       ],
@@ -5203,6 +5233,7 @@
         "GET `/review/today/overview`",
         "GET `/review/today/result`",
         "POST `/review/today/next-batch`",
+        "GET `/review/questions/{question_id}/variants`",
         "POST `/review/grade-batch`",
         "GET `/review/schedule-stats`",
         "GET `/review/history`",
@@ -7981,6 +8012,15 @@
       "summary": "历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准",
       "tags": [],
       "headings": [
+        "2026-12-31 · 今日复习终审低风险尾项（回退顺序、Deploy 守卫间接调用与完整路径、v41 迁移回归，本地修复，未提交/未发布）",
+        "2026-12-31 · 今日复习第五轮复审低风险尾项（Deploy 收集守卫按实际 import 覆盖、v41 降级影响归档，本地修复，未提交/未发布）",
+        "2026-12-31 · 今日复习第四轮复审合并阻塞修复（F9 契约、门禁收集、时长断言、v40 索引，本地修复，未提交/未发布）",
+        "2026-12-31 · 今日复习第三轮审查 F5–F10 修复（本地修复，未提交/未发布）",
+        "2026-12-31 · 复习并发锁序与预算/计时归属二轮审查修复（F1–F4，本地修复，未提交/未发布）",
+        "2026-12-31 · 复习并发锁序、批内重复、计时原子性与错误版本二轮审查修复（本地修复，未提交/未发布）",
+        "2026-12-31 · 连续正确 3 次后退出复习、Web 入口漏记与调度策略不透明（本地实现，未发布）",
+        "2026-12-31 · SQLite 启动主键修复改写外键导致版本重绑定 500（本地修复，未发布）",
+        "2026-12-31 · Redis 队列 ACK/重试/恢复与 Outbox 可靠性批量修复（本地修复并验证，未提交/推送/部署）",
         "2026-12-30 · GitHub 用户首次设置密码静默生成登录名与普通用户密码策略放宽（已修复并合并 main，未部署）",
         "2026-12-31 · 父知识点练习后“答题记录”仍为 0（后端子树计数契约已补，前端待接入，未部署）",
         "2026-12-31 · 知识点练习侧栏、目录/搜索/排序交互与答完后统计不刷新（本地修复并验证，未提交/部署）",

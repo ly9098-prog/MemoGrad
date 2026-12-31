@@ -13,9 +13,9 @@ import type {
   WrongQuestionTaskFlowGroup,
 } from "@/lib/api/learner-types";
 import {
-  WRONG_REVIEW_MAX_QUESTIONS,
   WRONG_QUESTION_GROUP_META,
 } from "@/lib/learner/mistakes";
+import { REVIEW_MAX_BATCH_SIZE } from "@/lib/learner/review";
 import { Button } from "@/components/ui/button";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { LearnerSurface } from "../ui/learner-ui";
@@ -28,7 +28,6 @@ export function MistakesOverview({
   groups,
   dueCount,
   loading,
-  reviewLoading,
   onStartReview,
   onSelectGroup,
 }: {
@@ -36,7 +35,6 @@ export function MistakesOverview({
   groups: WrongQuestionTaskFlowGroup[];
   dueCount: number;
   loading: boolean;
-  reviewLoading: boolean;
   onStartReview: (count: number | "all") => void;
   onSelectGroup: (groupKey: string) => void;
 }) {
@@ -54,11 +52,9 @@ export function MistakesOverview({
   const [reviewCount, setReviewCount] = useState<ReviewCountOption>(10);
   const effectiveReviewCount = Math.min(
     due,
-    reviewCount === "all" ? WRONG_REVIEW_MAX_QUESTIONS : reviewCount,
+    reviewCount === "all" ? REVIEW_MAX_BATCH_SIZE : reviewCount,
   );
-  const canReview = due > 0 && !loading && !reviewLoading;
-  // 复习批次按一级科目分组后取数量最多的一组（练习只支持单科目），
-  // 实际题量可能少于所选上限，因此统一用“最多”描述。
+  const canReview = due > 0 && !loading;
   const reviewActionLabel = `开始复习 · 最多 ${effectiveReviewCount} 题`;
 
   return (
@@ -201,7 +197,6 @@ export function MistakesOverview({
                 key={option}
                 type="button"
                 aria-pressed={active}
-                disabled={reviewLoading}
                 onClick={() => setReviewCount(option)}
                 className={`min-h-8 rounded-md text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 ${
                   active
@@ -223,18 +218,14 @@ export function MistakesOverview({
         disabled={!canReview}
       >
         <CalendarClock className="h-4 w-4" aria-hidden="true" />
-        {reviewLoading
-          ? "正在准备复习…"
-          : due > 0
-            ? reviewActionLabel
-            : "今日暂无到期"}
+        {due > 0 ? reviewActionLabel : "今日暂无到期"}
         {canReview ? (
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         ) : null}
       </Button>
       <p className="mt-2 flex items-center gap-1.5 text-[11px] leading-5 text-muted-foreground">
         <Target className="h-3 w-3" aria-hidden="true" />
-        按到期优先，其次高频错题与最近新增。
+        按逾期、薄弱与到期优先领取今日 408 全科复习。
       </p>
     </LearnerSurface>
   );

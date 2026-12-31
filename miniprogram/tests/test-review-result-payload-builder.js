@@ -187,6 +187,9 @@ test('keeps backend knowledge points through review-question normalization', () 
     schedule_id: 53,
     content: { text: '题目' },
     knowledge_points: ['操作系统'],
+    algorithm_version: 'retention_v2',
+    review_stage: 'maintenance',
+    priority_reason: '逾期优先',
   })
   const payload = buildReviewResultPayload({
     groupResults: [{ question_id: 33, question_version_id: 43, schedule_id: 53, wasSubmitted: true, isCorrect: true }],
@@ -195,6 +198,9 @@ test('keeps backend knowledge points through review-question normalization', () 
     random: 0.4,
   })
   assert.deepEqual(payload.questions[0].knowledge_points, ['操作系统'])
+  assert.equal(question.algorithm_version, 'retention_v2')
+  assert.equal(question.review_stage, 'maintenance')
+  assert.equal(question.priority_reason, '逾期优先')
 })
 
 test('keeps populated legacy KP fields through review-question normalization', () => {

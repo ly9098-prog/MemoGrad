@@ -64,7 +64,13 @@ class FakeDb:
         self.statements.append(statement)
         self.events.append("execute")
         if self.execute_responses:
-            return self.execute_responses.pop(0)
+            result = self.execute_responses.pop(0)
+            if "review_schedules.algorithm_version" in str(statement):
+                result._rows = [
+                    (*row, "retention_v2") if len(row) == 3 else row
+                    for row in result._rows
+                ]
+            return result
         return Result()
 
     async def scalar(self, statement):
@@ -262,9 +268,9 @@ def seams(monkeypatch):
         def prepare(self, prepared):
             async def loader(db, *, user_id, schedules):
                 self.preparations.append(list(schedules))
-                return list(prepared)
+                return list(prepared), set(), set()
 
-            monkeypatch.setattr(rs, "_prepare_latest_review_revisions", loader)
+            monkeypatch.setattr(rs, "_prepare_review_candidates", loader)
             return self
 
         def task_state(self, state):
@@ -309,6 +315,14 @@ def seams(monkeypatch):
             monkeypatch.setattr(rs, "_normalize_review_session", lambda meta: window)
             return self
 
+    async def lock_user(db, user_id):
+        return None
+
+    async def lock_question(db, *, user_id, question_id):
+        return None
+
+    monkeypatch.setattr(rs, "_lock_review_user", lock_user)
+    monkeypatch.setattr(rs, "lock_question_review_state", lock_question)
     return Ctl()
 
 
@@ -319,7 +333,7 @@ def seams(monkeypatch):
 async def test_submit_review_applies_sm2_and_appends_record(monkeypatch, seams):
     seams.now().locks().loaders().replay(existing=None)
     sched = schedule()
-    db = FakeDb(scalar_responses=[sched, 900, 900])
+    db = FakeDb(scalar_responses=[sched, 900, 900, 900])
     answer_calls = []
 
     async def update_state(db_, user_id, question_id, is_correct, answered_at=None):
@@ -362,6 +376,7 @@ async def test_submit_review_applies_sm2_and_appends_record(monkeypatch, seams):
     assert payload["mastery_percent"] == rs.review_mastery_percent(
         expected["repetitions"]
     )
+    assert payload["review_stage"] == "sm2_interval"
     assert sched.interval == expected["interval"]
     assert sched.repetitions == expected["repetitions"]
     assert sched.occurrence_seq == 5
@@ -392,7 +407,7 @@ async def test_submit_review_applies_sm2_and_appends_record(monkeypatch, seams):
 async def test_submit_review_skips_commit_when_auto_commit_false(monkeypatch, seams):
     seams.now().locks().loaders().replay(existing=None).sync()
     sched = schedule(repetitions=0, interval=1)
-    db = FakeDb(scalar_responses=[sched, 900, None])
+    db = FakeDb(scalar_responses=[sched, 900, None, None])
 
     payload = await rs.submit_review(
         db,
@@ -415,6 +430,30 @@ async def test_submit_review_skips_commit_when_auto_commit_false(monkeypatch, se
         isinstance(event, tuple) and event[0] == "refresh" for event in db.events
     )
     assert any(call[0] == "sync" for call in seams.calls)
+
+
+@pytest.mark.asyncio
+async def test_submit_review_rejects_same_day_second_advance(monkeypatch, seams):
+    seams.now().locks().loaders().replay(existing=None)
+    sched = schedule(last_reviewed_at=NOW)
+    db = FakeDb(scalar_responses=[sched, 900])
+
+    with pytest.raises(ValueError, match="今日已复习"):
+        await rs.submit_review(
+            db,
+            USER,
+            schedule_id=11,
+            question_id=100,
+            question_version_id=900,
+            occurrence_seq=4,
+            rating=4,
+            request_id="req-same-day",
+            user_answer="A",
+        )
+
+    assert sched.occurrence_seq == 4
+    assert not any(type(obj).__name__ == "ReviewRecord" for obj in db.added)
+    assert db.events.count("commit") == 0
 
 
 @pytest.mark.asyncio
@@ -443,6 +482,7 @@ async def test_submit_review_replays_identical_request(monkeypatch, seams):
     assert payload["interval_after"] == existing.interval_after
     assert payload["ease_factor_after"] == existing.ease_factor_after
     assert payload["mastery_percent"] == 65
+    assert payload["review_stage"] == "sm2_interval"
     assert payload["mastered"] is False
     assert payload["wrong_question_id"] is None
     assert db.statements == []
@@ -581,7 +621,10 @@ async def test_prepare_revisions_rebinds_stale_schedule(monkeypatch, seams):
     seams.revision_views = {901: revision(id=901)}
     stale = schedule(question_version_id=900, subject_id=1)
     locked = schedule(question_version_id=900, subject_id=1, occurrence_seq=7)
-    db = FakeDb(scalar_responses=[locked])
+    db = FakeDb(
+        scalars_responses=[Result(rows=[locked]).scalars()],
+        scalar_responses=[locked],
+    )
 
     prepared = await rs._prepare_latest_review_revisions(
         db, user_id=USER, schedules=[stale]
@@ -608,7 +651,7 @@ async def test_prepare_revisions_skips_missing_revision(monkeypatch, seams):
     seams.latest_ids = {100: 901}
     seams.revision_views = {}
     monkeypatch.setattr(rs, "logger", Logger())
-    db = FakeDb(execute_responses=[Result(rows=[(11, 100, 900)])])
+    db = FakeDb(scalars_responses=[Result(rows=[schedule()]).scalars()])
 
     prepared = await rs._prepare_latest_review_revisions(
         db, user_id=USER, schedules=[schedule()]
@@ -627,7 +670,8 @@ async def test_prepare_revisions_skips_inactive_or_mastered_locked_row(
     seams.now().locks().loaders()
     seams.latest_ids = {100: 901}
     seams.revision_views = {901: revision(id=901)}
-    db = FakeDb(scalar_responses=[schedule(is_active=False, occurrence_seq=7)])
+    closed = schedule(is_active=False, occurrence_seq=7)
+    db = FakeDb(scalars_responses=[Result(rows=[closed]).scalars()])
 
     prepared = await rs._prepare_latest_review_revisions(
         db, user_id=USER, schedules=[schedule(question_version_id=900)]
@@ -643,7 +687,7 @@ async def test_prepare_revisions_uses_row_rebound_by_other_request(monkeypatch, 
     seams.latest_ids = {100: 901}
     seams.revision_views = {901: revision(id=901)}
     locked = schedule(question_version_id=901, occurrence_seq=7)
-    db = FakeDb(scalar_responses=[locked])
+    db = FakeDb(scalars_responses=[Result(rows=[locked]).scalars()])
 
     prepared = await rs._prepare_latest_review_revisions(
         db, user_id=USER, schedules=[schedule(question_version_id=900)]
@@ -660,7 +704,7 @@ async def test_prepare_revisions_drops_withdrawn_latest_revision(seams):
     seams.now().locks().loaders()
     seams.latest_ids = {}
     seams.revision_views = {900: revision(id=900)}
-    db = FakeDb()
+    db = FakeDb(scalars_responses=[Result(rows=[schedule()]).scalars()])
 
     prepared = await rs._prepare_latest_review_revisions(
         db, user_id=USER, schedules=[schedule(question_version_id=900)]
@@ -1045,7 +1089,7 @@ async def test_today_review_task_state_merges_due_reviewed_and_mastered(
     assert state["task_question_ids"] == {10, 20, 30, 50}
     assert state["completed_question_ids"] == {30, 50}
     assert state["mastered_question_ids"] == {30, 50}
-    assert len(db.statements) == 5
+    assert len(db.statements) == 7
     assert "review_schedules.next_review_at <=" in db.sql(0).lower()
 
 
@@ -1065,7 +1109,9 @@ async def test_today_review_task_state_skips_queries_without_rows(monkeypatch, s
     assert state["task_schedules"] == []
     assert state["pending_schedules"] == []
     assert state["completed_question_ids"] == set()
-    assert len(db.statements) == 3  # reviewed-schedule and mastered-id lookups skipped
+    assert (
+        len(db.statements) == 4
+    )  # reviewed/mastered lookups skipped; plan still loaded
 
 
 @pytest.mark.asyncio
@@ -1260,86 +1306,95 @@ async def test_today_review_result_without_task_ids(monkeypatch, seams):
 
 @pytest.mark.asyncio
 async def test_review_session_records_per_subject_rows(monkeypatch, seams):
-    window = {
-        "request_id": "seg-1",
-        "started_at": NOW - timedelta(seconds=100),
-        "finished_at": NOW,
-        "duration_sec": 100,
-    }
-    seams.normalize_session(window)
-    db = FakeDb(
-        execute_responses=[Result(rows=[(11, 1), (12, 1), (13, 2)])],
-        scalar_responses=[0],
-    )
-    results = [
-        {"success": True, "schedule_id": 11, "is_correct": True},
-        {"success": True, "schedule_id": 12, "is_correct": True},
-        {"success": True, "schedule_id": 13, "is_correct": False},
-        {"success": False, "schedule_id": 14, "is_correct": False},
+    """Per-subject duration splitting is owned by the persistence module."""
+    from app.services import review_session_persistence as persistence
+
+    # Two questions in subject 1, one in subject 2 -> 2/3 and 1/3 of 100s.
+    assert persistence.allocate_session_duration([(1, 2), (2, 1)], 100) == [67, 33]
+    # Three subjects, two left-over seconds: every subject keeps its exact share
+    # and the remainder is assigned deterministically, never dropped.
+    assert persistence.allocate_session_duration(
+        [(3, 2), (1, 3), (2, 2)], 100
+    ) == [28, 43, 29]
+    rows = [
+        (SimpleNamespace(id=11), 1),
+        (SimpleNamespace(id=12), 1),
+        (SimpleNamespace(id=13), 2),
     ]
-
-    await rs._record_review_session(db, USER, {"request_id": "seg-1"}, results)
-
-    sessions = [obj for obj in db.added if type(obj).__name__ == "ReviewSession"]
-    assert [session.subject_id for session in sessions] == [1, 2]
-    assert [session.question_count for session in sessions] == [2, 1]
-    assert [session.correct_count for session in sessions] == [2, 0]
-    assert [session.wrong_count for session in sessions] == [0, 1]
-    assert [session.duration_sec for session in sessions] == [67, 33]
-    assert [session.request_id for session in sessions] == ["seg-1:1", "seg-1:2"]
-    assert all(session.status == "completed" for session in sessions)
-    assert all(session.started_at == window["started_at"] for session in sessions)
-    assert db.events.count("commit") == 1
+    shares = persistence._record_duration_shares(rows, 100)
+    assert [shares[11], shares[12], shares[13]] == [34, 33, 33]
+    # Per-subject totals stay exact, not only the overall sum.
+    assert {1: shares[11] + shares[12], 2: shares[13]} == {1: 67, 2: 33}
+    assert sum(shares.values()) == 100
 
 
 @pytest.mark.asyncio
 async def test_review_session_skips_replays_and_unsuccessful_results(
     monkeypatch, seams
 ):
-    seams.normalize_session(
-        {
-            "request_id": "seg-2",
-            "started_at": NOW,
-            "finished_at": NOW,
-            "duration_sec": 60,
-        }
+    """Only successful items reach the claim/timing writer."""
+    from app.services import review_session_persistence
+
+    monkeypatch.setattr(
+        rs, "_normalize_review_session", lambda meta: dict(meta, duration_sec=60)
     )
-    db = FakeDb(
-        execute_responses=[Result(rows=[(11, 1)])],
-        scalar_responses=[2],
-    )
+    recorded = []
+
+    async def recorder(db, user_id, window, succeeded):
+        recorded.append(
+            (user_id, window["request_id"], [item["schedule_id"] for item in succeeded])
+        )
+
+    monkeypatch.setattr(review_session_persistence, "persist_review_session", recorder)
+    db = FakeDb()
     await rs._record_review_session(
-        db, USER, {"request_id": "seg-2"}, [{"success": True, "schedule_id": 11}]
+        db,
+        USER,
+        {"request_id": "seg-2"},
+        [
+            {"success": True, "schedule_id": 11},
+            {"success": False, "schedule_id": 14},
+        ],
     )
-    assert db.added == []
+    assert recorded == [(USER, "seg-2", [11])]
     assert db.events.count("commit") == 0
 
-    seams.normalize_session(
-        {
-            "request_id": "seg-3",
-            "started_at": NOW,
-            "finished_at": NOW,
-            "duration_sec": 30,
-        }
-    )
-    warnings = []
-    monkeypatch.setattr(
-        rs.logger, "warning", lambda msg, *args, **kwargs: warnings.append(msg % args)
-    )
-    db2 = FakeDb(
-        execute_responses=[Result(rows=[(11, 1)])],
-        scalar_responses=[0],
-    )
-
-    async def failing_commit():
-        raise RuntimeError("commit down")
-
-    monkeypatch.setattr(db2, "commit", failing_commit)
+    # A batch with no successful item must not touch timing at all.
     await rs._record_review_session(
-        db2, USER, {"request_id": "seg-3"}, [{"success": True, "schedule_id": 11}]
+        db, USER, {"request_id": "seg-2"}, [{"success": False, "schedule_id": 14}]
     )
-    assert db2.rollbacks == 1
-    assert warnings == ["review session timing record failed uid=7"]
+    assert len(recorded) == 1
+
+    # A missing/invalid window is dropped before the writer is reached.
+    monkeypatch.setattr(rs, "_normalize_review_session", lambda meta: None)
+    await rs._record_review_session(db, USER, {"request_id": "seg-x"}, [
+        {"success": True, "schedule_id": 11}
+    ])
+    assert len(recorded) == 1
+
+
+@pytest.mark.asyncio
+async def test_review_session_failure_propagates_without_rollback(
+    monkeypatch, seams
+):
+    """Timing failures abort the caller's transaction instead of being swallowed."""
+    from app.services import review_session_persistence
+
+    monkeypatch.setattr(
+        rs, "_normalize_review_session", lambda meta: dict(meta, duration_sec=30)
+    )
+
+    async def failing(*args):
+        raise RuntimeError("persistence down")
+
+    monkeypatch.setattr(review_session_persistence, "persist_review_session", failing)
+    db = FakeDb()
+    with pytest.raises(RuntimeError, match="persistence down"):
+        await rs._record_review_session(
+            db, USER, {"request_id": "seg-3"}, [{"success": True, "schedule_id": 11}]
+        )
+    assert db.rollbacks == 0
+    assert db.events.count("commit") == 0
 
 
 # ── grade_batch_review ───────────────────────────────────────────────
@@ -1438,9 +1493,7 @@ async def test_grade_batch_review_grades_orders_and_prewarms(monkeypatch, seams)
         [
             batch_item(1, question_id=101, schedule_id=12, question_version_id=901),
             batch_item(2),
-            batch_item(
-                3, schedule_id=13, question_id=102, question_version_id=902
-            ),
+            batch_item(3, schedule_id=13, question_id=102, question_version_id=902),
         ],
         session_meta={"request_id": "seg-9"},
     )
@@ -1465,6 +1518,63 @@ async def test_grade_batch_review_grades_orders_and_prewarms(monkeypatch, seams)
     assert wrong["rating"] == 1
     assert wrong["mastery_percent"] == 20
     assert wrong["wrong_question_id"] == 55
+
+
+@pytest.mark.asyncio
+async def test_grade_batch_preflight_distinguishes_stale_version_from_unauthorized(
+    monkeypatch, seams
+):
+    async def no_existing_record(db, *, user_id, request_id):
+        return None
+
+    monkeypatch.setattr(rs, "_get_review_record_by_request", no_existing_record)
+    db = FakeDb(execute_responses=[Result(rows=[(11, 100, 900)])])
+
+    authorized, failures = await rs._authorized_review_schedules(
+        db,
+        USER,
+        [
+            batch_item(1, question_version_id=899),
+            batch_item(2, schedule_id=999),
+            batch_item(3, question_id=101),
+            batch_item(4, request_id="req-allowed"),
+        ],
+    )
+
+    assert [item["request_id"] for item in authorized] == ["req-allowed"]
+    assert failures[0]["error_code"] == "REVIEW_VERSION_STALE"
+    assert failures[0]["refresh_required"] is True
+    assert failures[0]["correct_answer"] == ""
+    assert failures[1]["error_code"] == "REVIEW_TASK_NOT_AUTHORIZED"
+    assert failures[2]["error_code"] == "REVIEW_TASK_NOT_AUTHORIZED"
+
+
+@pytest.mark.asyncio
+async def test_grade_batch_preflight_keeps_exact_old_revision_replay(
+    monkeypatch, seams
+):
+    existing = review_record(question_version_id=900, occurrence_seq=4)
+    conflict = review_record(question_version_id=900, occurrence_seq=3)
+
+    async def loader(db, *, user_id, request_id):
+        if request_id == "req-replay":
+            return existing
+        if request_id == "req-conflict":
+            return conflict
+        return None
+
+    monkeypatch.setattr(rs, "_get_review_record_by_request", loader)
+    db = FakeDb(execute_responses=[Result(rows=[(11, 100, 901)])])
+    replay_item = batch_item(1, request_id="req-replay", question_version_id=900)
+    conflict_item = batch_item(2, request_id="req-conflict", question_version_id=900)
+
+    authorized, failures = await rs._authorized_review_schedules(
+        db, USER, [replay_item, conflict_item]
+    )
+
+    assert authorized == [replay_item]
+    assert failures[1]["error_code"] == "REVIEW_REQUEST_CONFLICT"
+    assert failures[1]["correct_answer"] == ""
 
 
 @pytest.mark.asyncio
@@ -1501,7 +1611,7 @@ async def test_submit_review_mastered_transition_projects_to_schedule_and_record
     """A rating that crosses the auto-mastery threshold must reach every projection."""
     seams.now().locks().loaders().replay(existing=None).sync()
     sched = schedule(repetitions=2, interval=3, ease_factor=2.5, mastered=False)
-    db = FakeDb(scalar_responses=[sched, 900, 900])
+    db = FakeDb(scalar_responses=[sched, 900, 900, 900])
 
     from app.services import question_review_service
 
@@ -1609,6 +1719,9 @@ async def test_submit_review_replay_payload_defaults_and_flags(monkeypatch, seam
         "occurrence_seq": 4,
         "request_id": "req-1",
         "rating": 4,
+        "algorithm_version": "sm2_v1",
+        "review_stage": "sm2_initial",
+        "analysis": None,
         "interval_after": 0,
         "ease_factor_after": 2.5,
         "next_review_at": existing.next_review_at,
@@ -1656,7 +1769,7 @@ async def test_submit_review_mirrors_state_only_for_the_latest_revision(
     )
 
     seams.now().locks().loaders().replay(existing=None).sync()
-    stale = FakeDb(scalar_responses=[schedule(), 900, 901])
+    stale = FakeDb(scalar_responses=[schedule(), 900, 900, 901])
     await rs.submit_review(
         stale,
         USER,
@@ -1670,7 +1783,7 @@ async def test_submit_review_mirrors_state_only_for_the_latest_revision(
     )
     assert calls == []
 
-    current = FakeDb(scalar_responses=[schedule(), 900, 900])
+    current = FakeDb(scalar_responses=[schedule(), 900, 900, 900])
     await rs.submit_review(
         current,
         USER,
@@ -1711,30 +1824,17 @@ def test_review_session_window_clamps_and_drops_impossible_durations(seams):
 @pytest.mark.asyncio
 async def test_review_session_remainder_prefers_the_largest_group(monkeypatch, seams):
     """Left-over seconds go to the largest group, not to insertion order."""
-    window = {
-        "request_id": "seg-r",
-        "started_at": NOW - timedelta(seconds=100),
-        "finished_at": NOW,
-        "duration_sec": 100,
-    }
-    seams.normalize_session(window)
-    db = FakeDb(
-        execute_responses=[Result(rows=[(11, 1), (12, 2), (13, 2)])],
-        scalar_responses=[0],
-    )
-    results = [
-        {"success": True, "schedule_id": 11, "is_correct": True},
-        {"success": True, "schedule_id": 12, "is_correct": True},
-        {"success": True, "schedule_id": 13, "is_correct": False},
+    from app.services import review_session_persistence as persistence
+
+    assert persistence.allocate_session_duration([(1, 1), (2, 2)], 100) == [33, 67]
+    rows = [
+        (SimpleNamespace(id=11), 1),
+        (SimpleNamespace(id=12), 2),
+        (SimpleNamespace(id=13), 2),
     ]
-
-    await rs._record_review_session(db, USER, {"request_id": "seg-r"}, results)
-
-    sessions = [obj for obj in db.added if type(obj).__name__ == "ReviewSession"]
-    assert [session.subject_id for session in sessions] == [1, 2]
-    assert [session.question_count for session in sessions] == [1, 2]
-    assert [session.duration_sec for session in sessions] == [33, 67]
-    assert sum(session.duration_sec for session in sessions) == 100
+    shares = persistence._record_duration_shares(rows, 100)
+    assert [shares[11], shares[12], shares[13]] == [33, 34, 33]
+    assert sum(shares.values()) == 100
 
 
 @pytest.mark.asyncio
@@ -1767,11 +1867,7 @@ async def test_grade_batch_review_submits_with_the_grading_contract(monkeypatch,
         }
 
     monkeypatch.setattr(rs, "submit_review", submit)
-    db = FakeDb(
-        execute_responses=[
-            Result(rows=[(11, 100, 900), (12, 101, 901)])
-        ]
-    )
+    db = FakeDb(execute_responses=[Result(rows=[(11, 100, 900), (12, 101, 901)])])
 
     await rs.grade_batch_review(
         db,
@@ -1926,9 +2022,7 @@ async def test_grade_batch_review_payload_field_contract(monkeypatch, seams):
         [
             batch_item(1),
             batch_item(2, question_id=101, schedule_id=12, question_version_id=901),
-            batch_item(
-                3, schedule_id=13, question_id=102, question_version_id=902
-            ),
+            batch_item(3, schedule_id=13, question_id=102, question_version_id=902),
         ],
     )
 
@@ -2021,7 +2115,7 @@ async def test_submit_review_rating_two_is_still_incorrect(monkeypatch, seams):
     """The pass threshold is exactly rating >= 3; rating 2 must stay a failure."""
     seams.now().locks().loaders().replay(existing=None).sync()
     sched = schedule(interval=3, ease_factor=2.5, repetitions=2)
-    db = FakeDb(scalar_responses=[sched, 900, None])
+    db = FakeDb(scalar_responses=[sched, 900, None, None])
 
     payload = await rs.submit_review(
         db,
@@ -2050,7 +2144,7 @@ async def test_submit_review_only_reports_wrong_book_fields_for_wrong_answers(
     synced = SimpleNamespace(id=55, review_count=3, wrong_answer="B")
     seams.now().locks().loaders().replay(existing=None).sync(result=synced)
 
-    correct = FakeDb(scalar_responses=[schedule(), 900, None])
+    correct = FakeDb(scalar_responses=[schedule(), 900, None, None])
     payload = await rs.submit_review(
         correct,
         USER,
@@ -2066,7 +2160,7 @@ async def test_submit_review_only_reports_wrong_book_fields_for_wrong_answers(
     assert payload["wrong_review_count"] is None
     assert payload["wrong_answer"] is None
 
-    wrong = FakeDb(scalar_responses=[schedule(), 900, None])
+    wrong = FakeDb(scalar_responses=[schedule(), 900, None, None])
     payload = await rs.submit_review(
         wrong,
         USER,
@@ -2088,7 +2182,7 @@ async def test_submit_review_only_reports_wrong_book_fields_for_wrong_answers(
 async def test_submit_review_records_the_submitted_answer(monkeypatch, seams):
     """The immutable record must keep the client's answer verbatim."""
     seams.now().locks().loaders().replay(existing=None).sync()
-    db = FakeDb(scalar_responses=[schedule(), 900, None])
+    db = FakeDb(scalar_responses=[schedule(), 900, None, None])
 
     await rs.submit_review(
         db,

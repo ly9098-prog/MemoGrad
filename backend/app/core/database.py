@@ -1,8 +1,9 @@
 import logging
+import re
 import threading
 import time
 
-from sqlalchemy import event, inspect, text
+from sqlalchemy import CheckConstraint, MetaData, UniqueConstraint, event, inspect, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import settings
@@ -166,10 +167,147 @@ async def get_db():
 
 
 async def _repair_sqlite_admin_bigint_pk(conn):
+    def _table_objects(sync_conn, table_name: str) -> list[tuple[str, str, str]]:
+        rows = sync_conn.exec_driver_sql(
+            "SELECT type, name, sql FROM sqlite_master "
+            "WHERE tbl_name = ? AND type IN ('index', 'trigger') "
+            "AND sql IS NOT NULL ORDER BY type DESC, name",
+            (table_name,),
+        ).fetchall()
+        return [(str(row[0]), str(row[1]), str(row[2])) for row in rows]
+
+    def _copy_common_columns(sync_conn, source: str, target: str, table) -> None:
+        target_columns = {
+            column["name"] for column in inspect(sync_conn).get_columns(target)
+        }
+        source_columns = {
+            column["name"] for column in inspect(sync_conn).get_columns(source)
+        }
+        common_columns = [
+            column.name
+            for column in table.columns
+            if column.name in target_columns and column.name in source_columns
+        ]
+        if not common_columns:
+            return
+        quoted = ", ".join(f'"{column}"' for column in common_columns)
+        sync_conn.exec_driver_sql(
+            f'INSERT INTO "{target}" ({quoted}) SELECT {quoted} FROM "{source}"'
+        )
+
+    def _rebuild_integer_pk_table(sync_conn, table_name: str, table) -> None:
+        temp_name = f"{table_name}__pk_repair"
+        sync_conn.exec_driver_sql(f'DROP TABLE IF EXISTS "{temp_name}"')
+        clone_metadata = MetaData()
+        for foreign_key in table.foreign_keys:
+            referenced_table = foreign_key.column.table
+            if referenced_table.name not in clone_metadata.tables:
+                referenced_table.to_metadata(clone_metadata)
+        clone = table.to_metadata(clone_metadata, name=temp_name)
+        inspector = inspect(sync_conn)
+        existing_unique = {
+            tuple(constraint.columns.keys())
+            for constraint in clone.constraints
+            if isinstance(constraint, UniqueConstraint)
+        }
+        for constraint in inspector.get_unique_constraints(table_name):
+            columns = tuple(constraint["column_names"])
+            if columns not in existing_unique:
+                clone.append_constraint(
+                    UniqueConstraint(*columns, name=constraint["name"])
+                )
+        existing_checks = {
+            str(constraint.sqltext)
+            for constraint in clone.constraints
+            if isinstance(constraint, CheckConstraint)
+        }
+        for constraint in inspector.get_check_constraints(table_name):
+            if constraint["sqltext"] not in existing_checks:
+                clone.append_constraint(
+                    CheckConstraint(constraint["sqltext"], name=constraint["name"])
+                )
+        for index in list(clone.indexes):
+            clone.indexes.remove(index)
+        clone.create(sync_conn, checkfirst=False)
+        _copy_common_columns(sync_conn, table_name, temp_name, table)
+        objects = _table_objects(sync_conn, table_name)
+        sync_conn.exec_driver_sql(f'DROP TABLE "{table_name}"')
+        sync_conn.exec_driver_sql(f'ALTER TABLE "{temp_name}" RENAME TO "{table_name}"')
+        index_names: set[str] = set()
+        for object_type, object_name, sql in objects:
+            if object_type != "index":
+                continue
+            sync_conn.exec_driver_sql(sql)
+            index_names.add(object_name)
+        for index in sorted(table.indexes, key=lambda item: item.name or ""):
+            if index.name and index.name not in index_names:
+                index.create(sync_conn, checkfirst=True)
+        for object_type, _object_name, sql in objects:
+            if object_type == "trigger":
+                sync_conn.exec_driver_sql(sql)
+
+    def _rewrite_create_table_name(ddl: str, old_name: str, new_name: str) -> str:
+        pattern = re.compile(
+            r"^(\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?)([\"`\[]?)"
+            + re.escape(old_name)
+            + r"\2",
+            re.IGNORECASE,
+        )
+        rewritten, count = pattern.subn(
+            lambda match: f'{match.group(1)}"{new_name}"', ddl, count=1
+        )
+        if count != 1:
+            raise RuntimeError(
+                f"SQLite schema repair could not rewrite CREATE TABLE for {old_name}"
+            )
+        return rewritten
+
+    def _rebuild_table_ddl(sync_conn, table_name: str, ddl: str) -> None:
+        temp_name = f"{table_name}__fk_repair"
+        sync_conn.exec_driver_sql(f'DROP TABLE IF EXISTS "{temp_name}"')
+        sync_conn.exec_driver_sql(
+            _rewrite_create_table_name(ddl, table_name, temp_name)
+        )
+        column_rows = sync_conn.exec_driver_sql(
+            f'PRAGMA table_info("{table_name}")'
+        ).fetchall()
+        quoted = ", ".join(f'"{row[1]}"' for row in column_rows)
+        if quoted:
+            sync_conn.exec_driver_sql(
+                f'INSERT INTO "{temp_name}" ({quoted}) '
+                f'SELECT {quoted} FROM "{table_name}"'
+            )
+        objects = _table_objects(sync_conn, table_name)
+        sync_conn.exec_driver_sql(f'DROP TABLE "{table_name}"')
+        sync_conn.exec_driver_sql(f'ALTER TABLE "{temp_name}" RENAME TO "{table_name}"')
+        for _object_type, _object_name, sql in objects:
+            sync_conn.exec_driver_sql(sql)
+
+    def _repair_legacy_question_version_fks(sync_conn) -> bool:
+        legacy_table = "question_versions__old_pk"
+        tables = set(inspect(sync_conn).get_table_names())
+        if legacy_table not in tables or "question_versions" not in tables:
+            return False
+        affected = sync_conn.exec_driver_sql(
+            "SELECT name, sql FROM sqlite_master "
+            "WHERE type = 'table' AND name != ? AND sql LIKE ? ORDER BY name",
+            (legacy_table, f"%{legacy_table}%"),
+        ).fetchall()
+        repaired = False
+        for table_name, ddl in affected:
+            _rebuild_table_ddl(
+                sync_conn,
+                str(table_name),
+                str(ddl).replace(legacy_table, "question_versions"),
+            )
+            repaired = True
+        return repaired
+
     def repair(sync_conn):
         if sync_conn.dialect.name != "sqlite":
             return
 
+        repaired = False
         from app.models.admin import AuditLog, QuestionVersion
         from app.models.task_outbox import TaskOutbox
 
@@ -203,46 +341,56 @@ async def _repair_sqlite_admin_bigint_pk(conn):
                     continue
                 if not backup_exists:
                     sync_conn.exec_driver_sql(
-                        f'ALTER TABLE "{table_name}" RENAME TO "{backup_table}"'
+                        f'CREATE TABLE "{backup_table}" AS SELECT * FROM "{table_name}"'
                     )
-                    existing_tables.discard(table_name)
-                    existing_tables.add(backup_table)
-                    backup_exists = True
+                _rebuild_integer_pk_table(sync_conn, table_name, table)
+                repaired = True
+                continue
 
-            if backup_exists:
-                backup_indexes = inspect(sync_conn).get_indexes(backup_table)
-                for index in backup_indexes:
-                    index_name = index.get("name")
-                    if index_name and not index_name.startswith("sqlite_autoindex_"):
-                        sync_conn.exec_driver_sql(
-                            f'DROP INDEX IF EXISTS "{index_name}"'
-                        )
-
+            if not backup_exists:
+                continue
             table.create(sync_conn, checkfirst=True)
-            if backup_exists:
-                new_columns = {
-                    column["name"]
-                    for column in inspect(sync_conn).get_columns(table_name)
-                }
-                old_columns = {
-                    column["name"]
-                    for column in inspect(sync_conn).get_columns(backup_table)
-                }
-                common_columns = [
-                    column.name
-                    for column in table.columns
-                    if column.name in new_columns and column.name in old_columns
-                ]
-                if common_columns:
-                    quoted_columns = ", ".join(
-                        f'"{column}"' for column in common_columns
-                    )
-                    sync_conn.exec_driver_sql(
-                        f'INSERT OR IGNORE INTO "{table_name}" ({quoted_columns}) '
-                        f'SELECT {quoted_columns} FROM "{backup_table}"'
-                    )
+            _copy_common_columns(sync_conn, backup_table, table_name, table)
+            repaired = True
+
+        repaired = _repair_legacy_question_version_fks(sync_conn) or repaired
+        from app.core.sqlite_repair_validation import retire_sqlite_repair_backups
+
+        repaired = (
+            retire_sqlite_repair_backups(sync_conn, list(model_tables)) or repaired
+        )
+        if repaired:
+            violations = sync_conn.exec_driver_sql(
+                "PRAGMA foreign_key_check"
+            ).fetchall()
+            if violations:
+                raise RuntimeError(
+                    f"SQLite schema repair left {len(violations)} "
+                    "foreign key violation(s)"
+                )
 
     await conn.run_sync(repair)
+
+
+async def _repair_sqlite_schema_before_create(target_engine) -> None:
+    if getattr(getattr(target_engine, "dialect", None), "name", None) != "sqlite":
+        return
+    async with target_engine.connect() as connection:
+        await connection.execution_options(isolation_level="AUTOCOMMIT")
+        await connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        try:
+            await connection.exec_driver_sql("BEGIN IMMEDIATE")
+            try:
+                await _repair_sqlite_admin_bigint_pk(connection)
+                await connection.exec_driver_sql("COMMIT")
+            except BaseException:
+                try:
+                    await connection.exec_driver_sql("ROLLBACK")
+                except Exception:
+                    logger.exception("sqlite.schema_repair.rollback_failed")
+                raise
+        finally:
+            await connection.exec_driver_sql("PRAGMA foreign_keys=ON")
 
 
 async def _ensure_duplicate_check_columns(conn):
@@ -605,8 +753,8 @@ async def init_db():
 
     import app.models  # noqa: F401 — canonical complete model registry
 
+    await _repair_sqlite_schema_before_create(engine)
     async with engine.begin() as conn:
-        await _repair_sqlite_admin_bigint_pk(conn)
         await conn.run_sync(Base.metadata.create_all)
         await _repair_postgres_sequences(conn)
         await _ensure_user_ban_columns(conn)

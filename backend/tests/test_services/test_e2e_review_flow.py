@@ -219,6 +219,14 @@ class TestE2EWrongToReviewFlow:
                 "app.services.review_scheduler.load_revision_views",
                 new=AsyncMock(return_value={1001: revision}),
             ),
+            patch(
+                "app.services.review_scheduler.load_latest_question_revision_ids",
+                new=AsyncMock(return_value={1: 1001}),
+            ),
+            patch(
+                "app.services.review_scheduler.load_revision_kp_names",
+                new=AsyncMock(return_value={}),
+            ),
         ):
             result = _run(get_today_review(db, user_id=1))
 
@@ -240,7 +248,7 @@ class TestE2EWrongToReviewFlow:
 
         # submit_review 内部：
         # 1. db.execute → 查询 ReviewSchedule
-        db.scalar.side_effect = [None, schedule, None, None]
+        db.scalar.side_effect = [None, schedule, 1001, None, None, None]
 
         result = _run(
             submit_review(
@@ -273,7 +281,7 @@ class TestE2EWrongToReviewFlow:
         db = _make_mock_db()
         schedule = _make_schedule_mock()
 
-        db.scalar.side_effect = [None, schedule, None, None]
+        db.scalar.side_effect = [None, schedule, 1001, None, None, None]
 
         _run(
             submit_review(
@@ -310,11 +318,10 @@ class TestE2EWrongToReviewFlow:
         schedule = _make_schedule_mock()
         wq = _make_wrong_question_mock()
 
-
         # submit_review 内部：
         # 1. db.execute → 查询 ReviewSchedule
         # 2. _sync_schedule_to_wq → db.execute → 查询 WrongQuestion
-        db.scalar.side_effect = [None, schedule, None, wq]
+        db.scalar.side_effect = [None, schedule, 1001, None, None, wq]
 
         _run(
             submit_review(
@@ -378,7 +385,7 @@ class TestAutoGradeRatingMapping:
         schedule.interval = 0
         schedule.ease_factor = 2.5
 
-        db.scalar.side_effect = [None, schedule, None, None]
+        db.scalar.side_effect = [None, schedule, 1001, None, None, None]
 
         result = _run(
             submit_review(
@@ -407,7 +414,7 @@ class TestAutoGradeRatingMapping:
         schedule.ease_factor = 2.5
         schedule.repetitions = 2
 
-        db.scalar.side_effect = [None, schedule, None, None]
+        db.scalar.side_effect = [None, schedule, 1001, None, None, None]
 
         _run(
             submit_review(

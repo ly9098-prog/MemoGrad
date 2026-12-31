@@ -106,7 +106,12 @@ def test_manual_only_main_and_tested_revision_dependency_chain():
         "SENTRY_DSN": "",
         "STAGING_STORAGE_DIR": "${{ runner.temp }}/deploy-staging",
         "REGRESSION_SHARD": "${{ matrix.shard }}",
+        "REVIEW_TEST_POSTGRES_URL": "postgresql+asyncpg://postgres:review-test-only@127.0.0.1:5432/test_review_ci",
+        "REVIEW_TEST_REQUIRE_POSTGRES": "1",
     }
+    postgres = jobs["test"]["services"]["postgres"]
+    assert postgres["image"] == "pgvector/pgvector:pg15"
+    assert postgres["env"]["POSTGRES_DB"] == "test_review_ci"
     assert (
         '../../release-tools/deploy/k3s/regression.py --shard "$REGRESSION_SHARD"'
         in run_tests["run"]

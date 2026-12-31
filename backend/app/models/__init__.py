@@ -87,6 +87,7 @@ from app.models.review_scheduler import (  # noqa: F401
     ReviewRecord,
     ReviewSchedule,
     ReviewSession,
+    ReviewSessionOccurrence,
 )
 from app.models.sequential_reservation import SequentialReservation  # noqa: F401
 from app.models.study_plan import StudyPlan, StudyPlanDay  # noqa: F401

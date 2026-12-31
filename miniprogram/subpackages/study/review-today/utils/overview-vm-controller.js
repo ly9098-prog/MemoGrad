@@ -21,6 +21,25 @@ function buildOverviewVM(options, overview) {
   const remaining = Number(overview.today_remaining_count || 0)
   const progress = due > 0 ? Math.round((completed / due) * 100) : 0
   const overdue = Number(overview.today_overdue_count || 0)
+  const recommended = Math.min(
+    remaining,
+    Math.max(0, Number(overview.recommended_today_count ?? 40)),
+  )
+  const examPhase = overview.exam_phase || 'unconfigured'
+  const daysToExam =
+    overview.days_to_exam == null ? null : Number(overview.days_to_exam)
+  const examPhaseLabels = {
+    foundation: '基础阶段',
+    steady: '稳态推进',
+    sprint: '考前冲刺',
+    expired: '考期已过',
+  }
+  let examSummaryText = '未设置目标考期'
+  if (examPhase === 'expired') {
+    examSummaryText = '考期已过 · 已回退默认预算'
+  } else if (daysToExam != null) {
+    examSummaryText = `距目标考期 ${daysToExam} 天 · ${examPhaseLabels[examPhase] || '复习计划'}`
+  }
 
   let todayAdviceText = '按当前节奏完成一组，今天的复习就会更轻松。'
   if (overdue > 0) {
@@ -47,6 +66,16 @@ function buildOverviewVM(options, overview) {
     todayOverdueCount: overdue,
     todayNewDueCount: Number(overview.today_new_due_count || 0),
     estimatedMinutes: Number(overview.estimated_minutes || Math.ceil(remaining * 0.5)),
+    recommendedTodayCount: recommended,
+    beyondRecommendedCount: Math.max(
+      0,
+      Number(overview.beyond_recommended_count ?? remaining - recommended),
+    ),
+    examPhase,
+    daysToExam,
+    examSummaryText,
+    priorityNote: overview.priority_note || '',
+    planExpired: overview.plan_expired === true,
     reviewBatchSize: batchSize,
     currentBatchNo: Number(overview.current_batch_no || 0),
     totalBatchCount: Number(overview.total_batch_count || 0),

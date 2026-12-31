@@ -5,6 +5,7 @@ from app.core.cache import cache
 from app.core.database import get_db
 from app.core.runtime_paths import API_V1_PREFIX
 from app.core.security import get_current_user
+from app.core.time_utils import shanghai_today
 from app.models.user import User
 from app.schemas.review_scheduler import (
     BatchGradeRequest,
@@ -13,6 +14,7 @@ from app.schemas.review_scheduler import (
     NextBatchRequest,
     NextBatchResponse,
     ReviewHistoryResponse,
+    ReviewVariantsResponse,
     TodayReviewOverviewResponse,
     TodayReviewResponse,
     TodayReviewResultResponse,
@@ -23,6 +25,19 @@ from app.schemas.review_scheduler import (
 from app.services import review_scheduler
 
 router = APIRouter(prefix=f"{API_V1_PREFIX}/review")
+
+
+@router.get("/questions/{question_id}/variants", response_model=ReviewVariantsResponse)
+async def get_review_question_variants(
+    question_id: int,
+    limit: int = Query(3, ge=1, le=5),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """同知识点变式候选；只读、无答案，无候选时安全返回空。"""
+    from app.services.review_variants import get_review_variants
+
+    return await get_review_variants(db, question_id=question_id, limit=limit)
 
 
 # ── Stage 12: SM-2 复习调度端点 ──
@@ -50,7 +65,9 @@ async def get_today_review_overview(
     current_user: User = Depends(get_current_user),
 ):
     """获取今日复习任务概览。"""
-    cache_key = f"review:today_overview:{current_user.id}"
+    cache_key = (
+        f"review:today_overview:{current_user.id}:{shanghai_today().isoformat()}"
+    )
     cached_data = await cache.get(cache_key)
     if cached_data is not None:
         return cached_data
@@ -91,7 +108,9 @@ async def get_schedule_stats(
     current_user: User = Depends(get_current_user),
 ):
     """获取复习调度统计。"""
-    cache_key = f"review:schedule_stats:{current_user.id}:{days}"
+    cache_key = (
+        f"review:schedule_stats:{current_user.id}:{days}:{shanghai_today().isoformat()}"
+    )
     cached_data = await cache.get(cache_key)
     if cached_data is not None:
         return cached_data
@@ -120,16 +139,17 @@ async def grade_batch(
     current_user: User = Depends(get_current_user),
 ):
     """批量自动批改；所有判题均绑定 ReviewSchedule 的不可变题目版本。"""
+    user_id = current_user.id
     try:
         reviews = [item.model_dump() for item in data.reviews]
         result = await review_scheduler.grade_batch_review(
             db,
-            current_user.id,
+            user_id,
             reviews,
             session_meta=data.session.model_dump() if data.session else None,
         )
-        await cache.delete(f"review:*:{current_user.id}*")
-        await cache.delete(f"stats:*:{current_user.id}*")
+        await cache.delete(f"review:*:{user_id}*")
+        await cache.delete(f"stats:*:{user_id}*")
         return result
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -151,7 +171,7 @@ async def master_review_question(
     await cache.delete(f"stats:*:{current_user.id}*")
     return MasterUnmasterResponse(
         schedule_id=schedule.id,
-        mastered=True,
+        mastered=bool(schedule.mastered),
         occurrence_seq=int(schedule.occurrence_seq or 0),
         active=bool(schedule.is_active),
         changed=changed,
@@ -177,7 +197,7 @@ async def unmaster_review_question(
     await cache.delete(f"stats:*:{current_user.id}*")
     return MasterUnmasterResponse(
         schedule_id=schedule.id,
-        mastered=False,
+        mastered=bool(schedule.mastered),
         occurrence_seq=int(schedule.occurrence_seq or 0),
         active=bool(schedule.is_active),
         changed=changed,
