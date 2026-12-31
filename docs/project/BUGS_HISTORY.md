@@ -12,7 +12,8 @@
   1. 用例用 `monkeypatch.setenv` 同时设置 `APP_ENV=production` 与 `DEPLOYMENT_PROFILE=cloud_api`，让进程环境与 Settings 一致；不改生产档案校验、不加全局放宽。
   2. 将 `buildOverviewVM` 拆为 `buildExamSummary`、`buildTodayAdvice`、`resolveReviewBatchSize` 三个纯函数，返回值结构与文案不变，保留 50 行预算门禁而非削弱阈值。
 - **验证**：`APP_ENV=test ... pytest tests/integration/test_runtime_reliability.py --run-integration -q` 5 passed；在 CI 步骤环境（`APP_ENV=test`、`DEPLOYMENT_PROFILE=local_import`）下单测该用例通过；`compileall`、改动文件严格 `ruff check`、`git diff --check` 通过；`learning-controller-budgets.js` 及另外 9 个 architecture 脚本通过；`test-review-overview-vm-controller.js`（11）、review 适配/日同步/加载（33）、review 模块边界与页面预算（10）全部通过。
-- **边界**：未部署生产，未做微信开发者工具/真机验收；GitHub Actions 结果以 PR 与合并后的 main 运行为准。
+- **合并与门禁**：PR #71 合入 `af06b4a12`，该提交上 CI `52992142580`、Reliability Gate `52992142560`、CodeQL `52992140789` 均为 success。Dependabot PR #70 刷新基线至 `4417978e1` 后 12 项检查全绿并合入 `5241cfe8a`，main 上 CI `52995436209`、Reliability Gate `52995436223`、CodeQL `52995436301` 均为 success；js-yaml 高危告警清零，远端仅保留 `main`，无开放 PR。
+- **边界**：未部署生产，未做微信开发者工具/真机验收；`reliability.yml` 的 action 仍绑定 Node.js 20 运行时，runner 的 Node.js 20 弃用提示需升级 action 大版本才能消除，本次未改动。
 
 ## 2026-12-31 · 今日复习终审低风险尾项（回退顺序、Deploy 守卫间接调用与完整路径、v41 迁移回归，本地修复，未提交/未发布）
 

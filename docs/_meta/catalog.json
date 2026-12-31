@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T23:18:35+08:00",
+  "generated_at": "2027-01-01T00:24:43+08:00",
   "root": "docs",
   "count": 366,
   "documents": [
@@ -9143,9 +9143,9 @@
         "2026-05-31 — users.is_banned 缺列导致登录/用户查询失败（已修复）",
         "相关链接"
       ],
-      "lines": 1425,
-      "bytes": 309782,
-      "updated": "2026-12-31",
+      "lines": 1426,
+      "bytes": 310289,
+      "updated": "2027-01-01",
       "topics": [
         "governance",
         "quality-history"
