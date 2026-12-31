@@ -2,6 +2,23 @@
 
 > 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和运行时证据为准。
 
+## 2027-01-01 · Sentry 在 sentry-sdk 3.x 下初始化失败（生产启动 Unknown option，本地 2.75.0 掩盖问题）
+
+- **现象**：生产 K3s app 容器实际安装 `sentry_sdk` 3.0.1，启动日志固定输出 1 条 `Sentry init failed: Unknown option 'profiles_sample_rate'`，Sentry 因此从未初始化成功，异常与性能数据全部丢失。本地 `backend/.venv` 仍是 2.75.0，旧版接受该参数，既有 `tests/test_core/test_sentry_redaction.py` 只覆盖脱敏函数与 `resolve_sentry_options`，未覆盖真实 init 参数集合，问题无法在本地暴露。
+- **原因**：`backend/requirements.txt` 已升到 `sentry-sdk>=3.0.1`（`requirements.lock` 锁 3.0.1），而 `backend/app/core/sentry.py` 的 `init_sentry()` 仍按 2.x 参数面调用。3.0.1 的 `sentry_sdk/consts.py` 中 `ClientConstructor.__init__` 已移除 `profiles_sample_rate`、`send_default_pii`、`before_send_transaction`，改为 `profile_session_sample_rate` + `profile_lifecycle`（`manual`/`trace`）、`data_collection`、span streaming 的 `before_send_span`；`client.py` 的 `_get_options()` 对 `DEFAULT_OPTIONS` 之外的键直接 `raise TypeError("Unknown option %r")`，被 `init_sentry()` 的 `except Exception` 捕获后只记一条 error 日志，启动不中断但监控整条链路静默失效。
+- **处理**：只改 `init_sentry()` 的参数映射，`resolve_sentry_options` 的返回语义（environment / trace 采样 / profile 采样）保持不变。
+  1. `profiles_sample_rate` → `profile_session_sample_rate`，并显式 `profile_lifecycle="trace"` 保持 profile 与 trace 绑定；依据 3.0.1 源码，`client._init_impl()` 无条件调用 `setup_continuous_profiler()`，`ContinuousScheduler.auto_start()` 只要求 `profile_lifecycle == "trace"` 且采样率大于 0，`profiler_mode` 缺省时自动在 `thread`/`gevent` 间选择，无需额外依赖或 `_experiments` 开关。
+  2. `send_default_pii=False` → 等价的显式 `data_collection` 策略（`user_info`/`graphql`/`gen_ai`/`database_query_data`/`queues` 关闭，cookies、请求头、query 参数走 denylist 并保留 2.x PII-off 的 `forwarded`/`-ip`/`remote-`/`via`/`-user` 过滤词），与 2.75.0 `_map_from_send_default_pii()` 的解析结果逐字段一致。
+  3. `before_send_transaction` → `before_send_span`，并显式 `trace_lifecycle="stream"`：3.0.1 只以 span streaming 发送追踪数据，且该参数在 2.75.0 下仅当 stream 模式才生效，否则脱敏回调被静默忽略并抛 `UserWarning`。
+  4. 未用 try/except 吞掉未知参数错误，未下调 `requirements.txt` 版本约束，脱敏逻辑本身未改动（仅新增 `_redact_sentry_span` 复用 WeChat 查询串脱敏）。
+- **验证**：
+  - 新增 `test_init_sentry_maps_profile_sampling_to_sdk3_options`：monkeypatch `sentry_sdk.init`，断言 kwargs 不含 `profiles_sample_rate`/`send_default_pii`/`before_send_transaction`，含 `profile_session_sample_rate == 0.05`、`profile_lifecycle="trace"`、`trace_lifecycle="stream"`、`environment="production"`、`traces_sample_rate == 0.1`，且 `before_send`/`before_send_span`/`before_breadcrumb` 指向脱敏函数。
+  - 新增 `test_init_sentry_starts_real_sdk_with_production_options`：真实执行 `init_sentry()`（生产环境名、`https://public@example.invalid/1` 假 DSN、`HttpTransport.capture_envelope` 置空禁发），断言不抛异常、`sentry_sdk.is_initialized()` 为真、无 `Unknown option`/`Sentry init failed` 日志、无 ERROR 记录，3.x 下确认三个已移除键不在 `client.options` 中，结束清理全局 client 与 continuous profiler。
+  - 现有脱敏用例补 `_redact_sentry_span` 覆盖，仍全部通过。
+  - 本机 2.75.0 venv：`APP_ENV=test pytest tests/test_core/test_sentry_redaction.py` 17 passed。临时 venv 安装 `sentry-sdk==3.0.1` 后同一套件 17 passed（真实 3.0.1 初始化路径通过）。
+  - `tests/test_api/test_health.py`、`tests/core/test_standalone_signals.py`、`tests/test_api/test_app_import_boundaries.py`、`tests/test_api/test_api_router_integrity.py` 共 36 passed；`compileall`、`ruff check app/ --ignore I001,F401,N818`、改动文件严格 Ruff、`ruff format --check` 全部通过。
+- **边界**：未部署生产，未触发 Deploy 工作流，未创建 tag 或 Release；未在真实 Sentry 后端验证事件接收，未验证生产 DSN 下 profile 实际上传（仅验证初始化成功与参数生效）。3.x 的参数语义迁移依据本地解包的官方 3.0.1 wheel 源码，未做 Sentry SaaS 侧对照。
+
 ## 2026-12-31 · Reliability Gate 双回归修复（生产档案集成测试环境、复习概览 VM 函数预算）
 
 - **现象**：Reliability Gate `52984635056`（main `9303061be`）与 `52980923005` 的 `backend-reliability` 在 `backend/tests/integration/test_runtime_reliability.py::test_postgres_admin_retry_preserves_active_outbox_lease` 报 `ValueError: 部署档案冲突: APP_ENV='production' 时 DEPLOYMENT_PROFILE 必须为 'cloud_api'`；同一次运行的 `admin-build` 在 `miniprogram/subpackages/study/review-today/utils/overview-vm-controller.js:18` 报 `function has 69 lines, limit 50`（`scripts/architecture/learning-controller-budgets.js`）。Dependabot PR #70 的 Reliability Gate `52981101678` 只有同一个后端错误，其余检查均为绿色。

@@ -16,6 +16,20 @@ _DISABLED_APP_ENVS = frozenset({"development", "dev", "local", "test", "testing"
 _STAGING_ENVS = frozenset({"staging", "stage"})
 _PRODUCTION_ENVS = frozenset({"production", "prod"})
 
+# sentry-sdk 3.x removed ``send_default_pii``. This is the explicit
+# ``data_collection`` equivalent of its 2.x "PII off" mode.
+_PII_FILTER_TERMS = ["forwarded", "-ip", "remote-", "via", "-user"]
+_PII_OFF_DATA_COLLECTION = {
+    "user_info": False,
+    "cookies": {"mode": "denylist", "terms": _PII_FILTER_TERMS},
+    "http_headers": {"request": {"mode": "denylist", "terms": _PII_FILTER_TERMS}},
+    "url_query_params": {"mode": "denylist", "terms": _PII_FILTER_TERMS},
+    "graphql": {"document": False, "variables": False},
+    "gen_ai": {"inputs": False, "outputs": False},
+    "database_query_data": False,
+    "queues": False,
+}
+
 
 def resolve_sentry_options(
     app_env: str,
@@ -70,6 +84,11 @@ def _redact_sentry_event(event, _hint):
     return event
 
 
+def _redact_sentry_span(span, _hint):
+    """Scrub provider credentials from streamed span payloads."""
+    return redact_wechat_telemetry(span)
+
+
 def _redact_sentry_breadcrumb(breadcrumb, _hint):
     redact_wechat_telemetry(breadcrumb)
     data = breadcrumb.get("data")
@@ -106,7 +125,7 @@ def init_sentry():
             logger.info("Sentry disabled: SENTRY_DSN not configured")
         return
 
-    env, traces_sample_rate, profiles_sample_rate = options
+    env, traces_sample_rate, profile_sample_rate = options
 
     try:
         import sentry_sdk
@@ -118,10 +137,19 @@ def init_sentry():
             dsn=settings.SENTRY_DSN,
             environment=env,
             traces_sample_rate=traces_sample_rate,
-            profiles_sample_rate=profiles_sample_rate,
-            send_default_pii=False,
+            # sentry-sdk 3.x removed ``profiles_sample_rate``: profiling is now
+            # a continuous profile session with its own sampling rate, bound to
+            # traces through ``profile_lifecycle="trace"``.
+            profile_session_sample_rate=profile_sample_rate,
+            profile_lifecycle="trace",
+            # sentry-sdk 3.x removed ``send_default_pii``.
+            data_collection=_PII_OFF_DATA_COLLECTION,
             before_send=_redact_sentry_event,
-            before_send_transaction=_redact_sentry_event,
+            # sentry-sdk 3.x streams spans and removed
+            # ``before_send_transaction``; span redaction moves to
+            # ``before_send_span``, which 2.x only honours in stream mode.
+            trace_lifecycle="stream",
+            before_send_span=_redact_sentry_span,
             before_breadcrumb=_redact_sentry_breadcrumb,
             integrations=[
                 FastApiIntegration(),
@@ -130,10 +158,10 @@ def init_sentry():
             ],
         )
         logger.info(
-            "Sentry initialized: env=%s, traces_sample_rate=%s, profiles_sample_rate=%s",
+            "Sentry initialized: env=%s, traces_sample_rate=%s, profile_session_sample_rate=%s",
             env,
             traces_sample_rate,
-            profiles_sample_rate,
+            profile_sample_rate,
         )
     except ImportError:
         logger.warning("Sentry skipped: sentry-sdk not installed")
