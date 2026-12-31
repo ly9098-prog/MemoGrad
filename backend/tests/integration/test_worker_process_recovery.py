@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import asyncio
 import signal
+import sys
 import time
 from contextlib import AsyncExitStack
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.services.practice.answer_projection_service import project_practice_answer
 from app.services.task_queue_contract import Task, TaskStatus
 from app.services.task_queue_keys import _v2_heartbeat_key, _v2_p_key
 from app.services.task_queue_service import DurableTaskQueue
@@ -205,3 +208,121 @@ async def test_sigkill_recovers_after_real_default_lease(worker_env):
         await runtime.wait_exit(child, -signal.SIGKILL)
         assert_pending(await observe(engine, FIRST))
     await recover_after_kill(runtime, engine, queue, old)
+
+
+COMMIT_BEFORE_ACK_CHILD = """
+import asyncio
+import os
+
+from app.core.database import async_session
+from app.services.practice.answer_projection_service import project_practice_answer
+from app.services.task_queue_service import DurableTaskQueue
+
+
+async def run():
+    queue = DurableTaskQueue(redis_url=os.environ["REDIS_URL"])
+    try:
+        task = await queue.dequeue_v2("answer_projection", lease_sec=600)
+        assert task is not None
+        record_id = int(task.payload["practice_record_id"])
+        async with async_session() as db:
+            result = await project_practice_answer(
+                db,
+                practice_record_id=record_id,
+                request_id="owned-commit-before-ack",
+            )
+        assert result["processed"] is True
+        assert result["projection_state"] == "completed"
+        print(
+            f"committed {task.task_id} {task.owner_token} {task.generation}",
+            flush=True,
+        )
+        await asyncio.sleep(3600)
+    finally:
+        await queue.close()
+
+
+asyncio.run(run())
+"""
+
+
+async def test_sigkill_after_business_commit_before_ack_replays_idempotently(
+    worker_env,
+):
+    runtime, engine, queue = worker_env
+    task_id = await enqueue_record(queue, FIRST)
+    child = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-c",
+        COMMIT_BEFORE_ACK_CHILD,
+        env=runtime.environment(),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    try:
+        try:
+            line = await asyncio.wait_for(child.stdout.readline(), 30)
+        except TimeoutError as error:
+            stderr = (await child.stderr.read()).decode(errors="replace")
+            raise AssertionError(
+                f"child did not commit; stderr={stderr}; evidence={runtime.directory}"
+            ) from error
+        assert line.startswith(b"committed "), (
+            line,
+            (await child.stderr.read()).decode(errors="replace"),
+        )
+        _, committed_id, old_owner, old_generation = line.decode().split()
+        assert committed_id == task_id
+        projected = await observe(engine, FIRST)
+        assert_projected(projected, FIRST)
+        state = await queue.get_task_v2(task_id)
+        assert state is not None and state["status"] == "processing"
+
+        child.kill()
+        await child.wait()
+        assert child.returncode == -signal.SIGKILL
+
+        client = await queue._get_client()
+        await client.delete(_v2_heartbeat_key(task_id))
+        await client.zadd(_v2_p_key(TASK_TYPE), {task_id: 0})
+        assert await queue._reclaim_expired_v2(TASK_TYPE) == 1
+        new_task = await queue.dequeue_v2(TASK_TYPE)
+        assert new_task is not None and new_task.task_id == task_id
+        assert new_task.generation > int(old_generation)
+        assert new_task.owner_token != old_owner
+
+        factory = async_sessionmaker(
+            engine, class_=AsyncSession, expire_on_commit=False
+        )
+        async with factory() as db:
+            replay = await project_practice_answer(
+                db,
+                practice_record_id=FIRST,
+                request_id="owned-replay-after-crash",
+            )
+        assert replay["processed"] is False and replay["duplicate"] is True
+        assert await observe(engine, FIRST) == projected
+
+        old_task = Task(
+            task_id=task_id,
+            task_type=TASK_TYPE,
+            payload={"practice_record_id": FIRST},
+            status=TaskStatus.PROCESSING,
+            owner_token=old_owner,
+            generation=int(old_generation),
+        )
+        before_late_ack = await queue.get_task_v2(task_id)
+        assert await queue.complete_v2(old_task) == 0
+        assert await queue.get_task_v2(task_id) == before_late_ack
+        assert await queue.complete_v2(new_task) == 1
+        assert await queue.has_completion_receipt_v2(task_id)
+        runtime.record(
+            "verified",
+            scenario="sigkill-after-commit-before-ack",
+            old_generation=int(old_generation),
+            new_generation=new_task.generation,
+        )
+    finally:
+        if child.returncode is None:
+            child.kill()
+            await child.wait()

@@ -103,6 +103,7 @@ from app.services.task_queue_metrics import (
     append_queue_counters,
     append_queue_depth_metrics,
 )
+from app.services.worker_fencing_metrics import append_worker_fencing_metrics
 
 setup_logging()
 init_sentry()
@@ -389,6 +390,7 @@ async def metrics_endpoint(request: Request):
     )
     await append_sse_metrics(lines)
     append_worker_scheduler_metrics(lines)
+    await append_worker_fencing_metrics(lines, environment=settings.APP_ENV)
     append_staging_cleanup_metrics(lines)
 
     # Prometheus text format requires trailing newline

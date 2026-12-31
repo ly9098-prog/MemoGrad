@@ -1,13 +1,19 @@
 """Characterize terminal transitions and real asyncio child lifetimes."""
 
 import asyncio
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 import pytest_asyncio
 
 from app.core import log_context
+from app.services import task_queue_service
 from app.services import task_queue_worker as worker
 from app.services.db_fencing import FencingRejectedError
+from app.services.task_queue_contract import Task
+from app.services.task_queue_service import DurableTaskQueue
+from app.services.worker_claimed_outcome import supervise_claimed_task
+from app.services.worker_claimed_state import ClaimedTaskState
 from tests.worker_claimed_support import CREATE_TASK, WAIT_FOR, ClaimedHarness
 
 
@@ -38,10 +44,68 @@ async def test_completion_codes_keep_heartbeat_alive_through_transition(harness,
     assert args[0].task_id == "claimed-task" and kwargs["heartbeat_alive"]
     assert "fail" not in harness.events
     assert harness.metrics == {
-        "owner_fencing_rejected": int(code in (0, -1)),
+        "owner_fencing_rejected": 0,
         "hard_deadline_exceeded": 0,
     }
     assert_stopped(harness)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("operation", "result"),
+    [("complete", 0), ("complete", -1), ("fail", 0), ("fail", -1)],
+)
+async def test_fencing_transition_metrics_are_counted_once_by_queue_layer(
+    monkeypatch, operation, result
+):
+    metrics = {
+        "owner_fencing_rejected": 0,
+        "permanent_fencing_rejected": 0,
+        "hard_deadline_exceeded": 0,
+    }
+    monkeypatch.setattr(task_queue_service, "queue_metrics", metrics)
+    monkeypatch.setattr(worker, "queue_metrics", metrics)
+    monkeypatch.setattr(worker, "logger", Mock())
+
+    class ScriptClient:
+        async def aclose(self):
+            return None
+
+    async def evaluate(*_args, **_kwargs):
+        return result
+
+    queue = DurableTaskQueue("redis://synthetic.invalid:6379/15")
+    monkeypatch.setattr(
+        queue, "_get_script_client", AsyncMock(return_value=ScriptClient())
+    )
+    monkeypatch.setattr(queue, "_load_scripts", AsyncMock())
+    monkeypatch.setattr(queue, "_evalsha_or_reload", evaluate)
+    monkeypatch.setattr(worker, "task_queue", queue)
+
+    task = Task(
+        task_id="fenced-task",
+        task_type="demo",
+        payload={},
+        owner_token="owner-1",
+        generation=4,
+        max_retries=0,
+    )
+    state = ClaimedTaskState(task, 60, None, worker.__dict__)
+    state.owner_lost = asyncio.Event()
+
+    if operation == "complete":
+
+        async def process():
+            return None
+    else:
+
+        async def process():
+            raise RuntimeError("business failure")
+
+    state.process_task = asyncio.create_task(process())
+    await supervise_claimed_task(state)
+
+    assert metrics["owner_fencing_rejected"] == 1
 
 
 @pytest.mark.asyncio

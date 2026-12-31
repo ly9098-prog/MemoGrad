@@ -26,6 +26,7 @@ import redis.exceptions as redis_exc
 
 from app.core.config import settings
 from app.core.deployment_profile import DeploymentProfile, detect_deployment_profile
+from app.services.outbox_runtime import is_redis_infrastructure_exception
 from app.services.task_queue_contract import (
     EnqueueResult,
     Task,
@@ -42,8 +43,10 @@ from app.services.task_queue_keys import (
     _QUEUE_PREFIX,
     _RETRY_PREFIX,
     _TASK_PREFIX,
+    _V2_COMPLETED_PREFIX,
     _V2_CORRUPT_PREFIX,
     _V2_DEAD_PREFIX,
+    _V2_DEAD_TRIMMED_PREFIX,
     _V2_FENCING_PREFIX,
     _V2_HEARTBEAT_PREFIX,
     _V2_IDEMPOTENCY_PREFIX,
@@ -59,8 +62,10 @@ from app.services.task_queue_keys import (
     _q_key,
     _retry_key,
     _task_hash_key,
+    _v2_completed_key,
     _v2_corrupt_key,
     _v2_dead_key,
+    _v2_dead_trimmed_key,
     _v2_fencing_key,
     _v2_heartbeat_key,
     _v2_idempotent_key,
@@ -112,6 +117,7 @@ from app.services.task_queue_v2_admin_execution import (
     execute_v2_mark_corrupt,
     execute_v2_reclaim,
 )
+from app.services.task_queue_v2_admin_ops import list_corrupt, purge_task
 from app.services.task_queue_v2_claim_contract import (
     build_v2_claimed_task,
     v2_dequeue_unavailable,
@@ -121,15 +127,15 @@ from app.services.task_queue_v2_completion_contract import (
     build_v2_completed_payload,
     v2_complete_unavailable,
 )
-from app.services.task_queue_v2_dead_purge_contract import build_v2_dead_purge_plan
+from app.services.task_queue_v2_dead_management import (
+    delete_dead,
+    list_dead,
+    purge_dead,
+)
 from app.services.task_queue_v2_dead_retry_contract import (
     V2DeadRetryPayloadError,
     build_v2_dead_retry_payload,
     parse_v2_dead_retry_payload,
-)
-from app.services.task_queue_v2_diagnostics_contract import (
-    build_v2_corrupt_entry,
-    build_v2_dead_entry,
 )
 from app.services.task_queue_v2_enqueue_contract import (
     build_v1_enqueue_task,
@@ -186,7 +192,9 @@ __all__ = [
     "_RETRY_PREFIX",
     "_TASK_PREFIX",
     "_V2_CORRUPT_PREFIX",
+    "_V2_COMPLETED_PREFIX",
     "_V2_DEAD_PREFIX",
+    "_V2_DEAD_TRIMMED_PREFIX",
     "_V2_FENCING_PREFIX",
     "_V2_HEARTBEAT_PREFIX",
     "_V2_IDEMPOTENCY_PREFIX",
@@ -197,6 +205,8 @@ __all__ = [
     "_idempotent_key",
     "_v2_fencing_key",
     "_v2_heartbeat_key",
+    "_v2_completed_key",
+    "_v2_dead_trimmed_key",
 ]
 
 logger = logging.getLogger("postgraduate-ai.task-queue")
@@ -241,14 +251,10 @@ _REAPER_INTERVAL_SEC = 60
 _LOCAL_TASK_MAX = 100  # bounded local fallback (dev only)
 _DEAD_MAX = 1000  # max dead-letter entries
 _CORRUPT_MAX = 100  # max corrupt entries
-_IDEMPOTENT_TTL = (
-    86400 * 8
-)  # 8d — deliberately outlives 7d Outbox/dead retention boundary
+_IDEMPOTENT_TTL = 86400 * 8  # 8d — deliberately outlives 7d Outbox/dead retention boundary
 _COMPLETED_TTL = 86400  # 24h retention for completed task hashes
 _DEAD_HASH_TTL = 86400 * 7  # 7d retention for dead task hashes
-_FENCING_TOMBSTONE_TTL = (
-    86400 * 7
-)  # 7d — covers max task time + lease + retry window + late writes
+_FENCING_TOMBSTONE_TTL = 86400 * 7  # 7d — covers lease + retry window + late writes
 
 
 def _task_correlation(payload: dict[str, Any]) -> tuple[str, str]:
@@ -335,9 +341,12 @@ queue_metrics: dict[str, int] = {
     "duplicate_enqueue_prevented": 0,
     "reaper_reclaimed": 0,
     "owner_fencing_rejected": 0,
+    "permanent_fencing_rejected": 0,
     "enqueue_rejected": 0,
     "dead_purge_count": 0,
     "corrupt_cleaned": 0,
+    "queue_redis_failure": 0,
+    "hard_deadline_exceeded": 0,
 }
 
 
@@ -1436,6 +1445,13 @@ class DurableTaskQueue:
             return EnqueueResult(
                 accepted=False, task_id=None, reason="redis_unavailable", retry_after=30
             )
+        except redis_exc.ResponseError as e:
+            if not is_redis_infrastructure_exception(e):
+                raise
+            logger.debug("v2 Enqueue Redis capacity failure: %s", e)
+            return EnqueueResult(
+                accepted=False, task_id=None, reason="redis_unavailable", retry_after=30
+            )
 
     async def dequeue_v2(
         self,
@@ -1509,8 +1525,9 @@ class DurableTaskQueue:
             task_type=task_type,
             owner_token=owner_token,
         )
-        if claim.corrupt_error is not None:
-            corrupt_task_id, corrupt_error = claim.corrupt_error.split(":", 1)
+        if claim.corrupt_error is not None and claim.corrupt_task_id:
+            corrupt_task_id = claim.corrupt_task_id
+            corrupt_error = claim.corrupt_error
             await self.mark_corrupt_v2(corrupt_task_id, task_type, corrupt_error)
             logger.error(
                 "v2 Claimed corrupt task: task_id=%s error=%s",
@@ -1638,6 +1655,7 @@ class DurableTaskQueue:
             owner_token=owner_token,
             completed_ttl=_COMPLETED_TTL,
             tombstone_ttl=_FENCING_TOMBSTONE_TTL,
+            receipt_ttl=_IDEMPOTENT_TTL,
             metrics=queue_metrics,
         )
 
@@ -1649,6 +1667,7 @@ class DurableTaskQueue:
         task_type: str | None = None,
         lease_sec: int = _DEFAULT_LEASE_SEC,
         retry_delay: float | None = None,
+        force_dead: bool = False,
     ) -> int:
         """Handle task failure with v2 owner+generation fencing.
 
@@ -1677,7 +1696,7 @@ class DurableTaskQueue:
             return 0
 
         retry_count, max_retries, retry_plan = self._v2_fail_retry_budget(
-            task_or_id, error, retry_delay=retry_delay
+            task_or_id, error, retry_delay=retry_delay, force_dead=force_dead
         )
 
         return await self._execute_v2_fail_transition(
@@ -1688,7 +1707,7 @@ class DurableTaskQueue:
             retry_count=retry_count,
             max_retries=max_retries,
             retry_plan=retry_plan,
-            error=error,
+            error=error, force_dead=force_dead,
         )
 
     def _v2_fail_retry_budget(
@@ -1696,6 +1715,7 @@ class DurableTaskQueue:
         task_or_id: Task | str,
         error: str,
         retry_delay: float | None = None,
+        force_dead: bool = False,
     ):
         """Derive the retry budget for a fail transition.
 
@@ -1705,6 +1725,8 @@ class DurableTaskQueue:
         """
         if not isinstance(task_or_id, Task):
             return 0, _DEFAULT_MAX_RETRIES, None
+        if force_dead:
+            return 0, 0, None
         retry_plan = self._build_v2_fail_retry_plan(task_or_id, error)
         if retry_plan is not None and retry_delay is not None:
             retry_plan.delay = merge_retry_delay(retry_plan.delay, retry_delay)
@@ -1721,6 +1743,7 @@ class DurableTaskQueue:
         max_retries: int,
         retry_plan,
         error: str,
+        force_dead: bool = False,
     ) -> int:
         try:
             if isinstance(task_or_id, Task) and retry_count < max_retries:
@@ -1734,6 +1757,7 @@ class DurableTaskQueue:
                 owner_token=owner_token,
                 error=error,
                 retry_count=retry_count,
+                dead_reason="permanent_fencing_rejected" if force_dead else "retry_exhausted",
             )
         except (
             redis_exc.ConnectionError,
@@ -1777,6 +1801,7 @@ class DurableTaskQueue:
         owner_token: str,
         error: str,
         retry_count: int,
+        dead_reason: str = "retry_exhausted",
     ) -> int:
         """Run the dead-letter transition (retry exhausted or bare id)."""
         return await execute_v2_fail_dead(
@@ -1791,6 +1816,7 @@ class DurableTaskQueue:
             retry_count=retry_count,
             dead_max=settings.TASK_QUEUE_DEAD_MAX,
             tombstone_ttl=_FENCING_TOMBSTONE_TTL,
+            dead_reason=dead_reason,
             metrics=queue_metrics,
         )
 
@@ -1991,16 +2017,7 @@ class DurableTaskQueue:
         if not self._redis_enabled:
             return []
         try:
-            client = await self._get_script_client()
-            if client is None:
-                return []
-            task_ids = await client.lrange(_v2_dead_key(task_type), 0, limit - 1)
-            result = []
-            for tid in task_ids:
-                raw = await client.hget(_v2_task_hash_key(tid), "data")
-                result.append(build_v2_dead_entry(tid, raw))
-            await client.aclose()
-            return result
+            return await list_dead(self, task_type, limit)
         except Exception as e:
             logger.warning("v2 List dead failed: %s", e)
             return []
@@ -2010,26 +2027,7 @@ class DurableTaskQueue:
         if not self._redis_enabled:
             return 0
         try:
-            client = await self._get_script_client()
-            if client is None:
-                return 0
-            dk = _v2_dead_key(task_type)
-            task_ids = await client.lrange(dk, 0, -1)
-            now = time.time()
-            purged = 0
-            for tid in task_ids:
-                raw = await client.hget(_v2_task_hash_key(tid), "data")
-                plan = build_v2_dead_purge_plan(
-                    raw,
-                    now=now,
-                    max_age_sec=max_age_sec,
-                )
-                if plan.remove_from_dead:
-                    await client.lrem(dk, 1, tid)
-                    if plan.delete_hash:
-                        await client.delete(_v2_task_hash_key(tid))
-                    purged += 1
-            await client.aclose()
+            purged = await purge_dead(self, task_type, max_age_sec, metrics=queue_metrics)
             if purged:
                 logger.info("v2 Purged %d old dead tasks for %s", purged, task_type)
             return purged
@@ -2042,22 +2040,7 @@ class DurableTaskQueue:
         if not self._redis_enabled:
             return []
         try:
-            client = await self._get_script_client()
-            if client is None:
-                return []
-            members = await client.zrange(
-                _v2_corrupt_key(task_type),
-                0,
-                limit - 1,
-                desc=True,
-                withscores=True,
-            )
-            result = []
-            for tid, score in members:
-                raw = await client.hget(_v2_task_hash_key(tid), "data")
-                result.append(build_v2_corrupt_entry(tid, score, raw))
-            await client.aclose()
-            return result
+            return await list_corrupt(self, task_type, limit)
         except Exception as e:
             logger.warning("v2 List corrupt failed: %s", e)
             return []
@@ -2067,14 +2050,7 @@ class DurableTaskQueue:
         if not self._redis_enabled:
             return False
         try:
-            client = await self._get_script_client()
-            if client is None:
-                return False
-            dk = _v2_dead_key(task_type)
-            await client.lrem(dk, 1, task_id)
-            await client.delete(_v2_task_hash_key(task_id))
-            await client.aclose()
-            return True
+            return await delete_dead(self, task_type, task_id)
         except Exception as e:
             logger.warning("v2 Delete from dead failed: %s", e)
             return False
@@ -2106,7 +2082,11 @@ class DurableTaskQueue:
             if task_json is None:
                 return False
 
-            await self._requeue_v2_dead_task(client, task_type, task_id, task_json)
+            requeued = await self._requeue_v2_dead_task(
+                client, task_type, task_id, task_json
+            )
+            if not requeued:
+                return False
             logger.info(
                 "v2 Retried from dead with fresh retry budget: task_id=%s", task_id
             )
@@ -2134,6 +2114,7 @@ class DurableTaskQueue:
             # The dead-list entry can outlive the task hash TTL. Remove all
             # duplicate stale entries so diagnostics do not keep surfacing it.
             await client.lrem(_v2_dead_key(task_type), 0, task_id)
+            await client.zrem(_v2_dead_trimmed_key(task_type), task_id)
             logger.warning("v2 Dead task hash expired: task_id=%s", task_id)
             return None
 
@@ -2161,25 +2142,26 @@ class DurableTaskQueue:
         task_type: str,
         task_id: str,
         task_json: str,
-    ) -> None:
-        """Reset the task hash and push the task id back onto the ready list."""
-        # Keep the hash and embedded JSON metadata consistent.  LREM count=0
-        # also heals duplicate dead-list entries left by older queue code.
-        pipe = client.pipeline(transaction=True)
-        pipe.lrem(_v2_dead_key(task_type), 0, task_id)
-        pipe.hset(
-            _v2_task_hash_key(task_id),
-            mapping={
-                "data": task_json,
-                "status": TaskStatus.PENDING.value,
-                "retry_count": 0,
-                "error": "",
-                "owner_token": "",
-                "lease_expires_at": 0,
-            },
+    ) -> bool:
+        """Atomically requeue one dead task; False means another actor won."""
+        expected = await client.hget(_v2_task_hash_key(task_id), "data")
+        if not expected:
+            return False
+        result = await self._evalsha_or_reload(
+            client,
+            "_lua_retry_dead_v2",
+            6,
+            _v2_q_key(task_type),
+            _v2_dead_key(task_type),
+            _v2_dead_trimmed_key(task_type),
+            _v2_p_key(task_type),
+            _v2_retry_key(task_type),
+            _V2_TASK_PREFIX,
+            task_id,
+            expected,
+            task_json,
         )
-        pipe.rpush(_v2_q_key(task_type), task_id)
-        await pipe.execute()
+        return int(result or 0) == 1
 
     async def delete_from_corrupt_v2(self, task_type: str, task_id: str) -> bool:
         """Remove a specific task from v2 corrupt ZSET."""
@@ -2244,32 +2226,30 @@ class DurableTaskQueue:
         """
         if not self._redis_enabled:
             return 0
-        client = await self._get_script_client()
-        if client is None:
-            raise QueueHealthError("Cannot obtain Redis client")
         try:
-            pipeline = client.pipeline(transaction=True)
-            pipeline.lrem(_v2_q_key(task_type), 0, task_id)
-            pipeline.zrem(_v2_p_key(task_type), task_id)
-            pipeline.zrem(_v2_retry_key(task_type), task_id)
-            pipeline.lrem(_v2_dead_key(task_type), 0, task_id)
-            pipeline.lrem(_v2_corrupt_key(task_type), 0, task_id)
-            pipeline.delete(
-                _v2_task_hash_key(task_id),
-                _v2_heartbeat_key(task_id),
-                _v2_fencing_key(task_id),
-                _v2_idempotent_key(task_id),
-            )
-            return sum(int(value or 0) for value in await pipeline.execute())
+            return await purge_task(self, task_id, task_type)
         except redis_exc.RedisError as exc:
             raise QueueHealthError(
                 f"Redis error purging task {task_id}: {exc}"
             ) from exc
+
+    async def _v2_key_exists(self, key: str, label: str) -> bool:
+        if not self._redis_enabled:
+            raise QueueHealthError("Redis is not configured")
+        client = None
+        try:
+            client = await self._get_script_client()
+            if client is None:
+                raise QueueHealthError("Cannot obtain Redis client")
+            return bool(await client.exists(key))
+        except redis_exc.RedisError as e:
+            raise QueueHealthError(f"Redis error fetching {label}: {e}") from e
         finally:
-            try:
-                await client.aclose()
-            except Exception:
-                pass
+            if client is not None:
+                try:
+                    await client.aclose()
+                except Exception:
+                    pass
 
     async def has_idempotency_v2(self, task_id: str) -> bool:
         """Return whether Redis still remembers an accepted v2 task id.
@@ -2281,6 +2261,18 @@ class DurableTaskQueue:
         Raises:
             QueueHealthError: Redis is unreachable.
         """
+        return await self._v2_key_exists(
+            _v2_idempotent_key(task_id), f"idempotency guard {task_id}"
+        )
+
+    async def has_completion_receipt_v2(self, task_id: str) -> bool:
+        """Return whether a fenced completion wrote its durable receipt."""
+        return await self._v2_key_exists(
+            _v2_completed_key(task_id), f"completion receipt {task_id}"
+        )
+
+    async def clear_stale_idempotency_v2(self, task_id: str) -> bool:
+        """Delete an idempotency guard only when task hash/receipt are absent."""
         if not self._redis_enabled:
             raise QueueHealthError("Redis is not configured")
         client = None
@@ -2288,10 +2280,19 @@ class DurableTaskQueue:
             client = await self._get_script_client()
             if client is None:
                 raise QueueHealthError("Cannot obtain Redis client")
-            return bool(await client.exists(_v2_idempotent_key(task_id)))
+            await self._load_scripts(client)
+            result = await self._evalsha_or_reload(
+                client,
+                "_lua_clear_stale_idempotency_v2",
+                3,
+                _v2_task_hash_key(task_id),
+                _v2_completed_key(task_id),
+                _v2_idempotent_key(task_id),
+            )
+            return bool(result)
         except redis_exc.RedisError as e:
             raise QueueHealthError(
-                f"Redis error fetching idempotency guard {task_id}: {e}"
+                f"Redis error clearing stale idempotency guard {task_id}: {e}"
             ) from e
         finally:
             if client is not None:

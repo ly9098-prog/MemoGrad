@@ -145,6 +145,7 @@ async def chat_with_db_model(
     rate_limit: int | None = None,
     admin_quota_scope: str | None = None,
     admin_quota_admin_id: int | None = None,
+    release_transaction_before_call: bool = False,
 ) -> dict[str, Any] | None:
     """Resolve a configured compatible model and invoke it.
 
@@ -159,10 +160,16 @@ async def chat_with_db_model(
             capability=capability,
         )
     if runtime is None:
+        if release_transaction_before_call:
+            await db.rollback()
         return None
     effective_rate_limit = (
         rate_limit if rate_limit is not None else await resolve_user_rpm_limit(db)
     )
+    if release_transaction_before_call:
+        # Provider calls can take tens of seconds. End any read transaction
+        # opened by model resolution so no connection/row locks span the call.
+        await db.rollback()
     return await llm.chat(
         messages,
         temperature=temperature,

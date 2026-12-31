@@ -14,6 +14,7 @@ MODULES = (
     "services/runtime_inference_metrics.py",
     "services/runtime_system_metrics.py",
     "services/runtime_sse_metrics.py",
+    "services/worker_fencing_metrics.py",
 )
 
 
@@ -34,6 +35,7 @@ def test_metrics_modules_have_one_way_dependencies_and_short_functions():
         "app.services.sse_pubsub", "app.features.batch_image_import_service",
         "app.services.import_sse_metrics",
     }
+    assert graph["app.services.worker_fencing_metrics"] == {"app.core.cache"}
     for relative in MODULES:
         name = "app." + relative.removesuffix(".py").replace("/", ".")
         assert name in graph["app.main"]
@@ -56,11 +58,13 @@ def test_metrics_consumers_use_actual_definitions_without_main_forwarders():
         append_queue_counters,
         append_queue_depth_metrics,
     )
+    from app.services.worker_fencing_metrics import append_worker_fencing_metrics
 
     assert not hasattr(main, "_require_observability_access")
     for function in (
         require_observability_access, append_ai_metrics, append_ocr_metrics,
         append_queue_counters, append_queue_depth_metrics,
+        append_worker_fencing_metrics,
     ):
         assert getattr(main, function.__name__) is function
     endpoint = next(route.endpoint for route in main.app.routes if route.path == "/health/metrics")

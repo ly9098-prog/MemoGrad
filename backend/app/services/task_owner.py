@@ -40,7 +40,7 @@ async def resolve_app_owner_user_id(
     """Prefer persisted business ownership over a queued envelope's metadata."""
     if task_type == "answer_projection":
         from app.models.practice_record import PracticeRecord
-        from app.services.db_fencing import FencingRejectedError
+        from app.services.db_fencing import PermanentFencingRejectedError
         from app.services.practice.answer_projection_contract import (
             parse_answer_projection_payload,
         )
@@ -53,7 +53,7 @@ async def resolve_app_owner_user_id(
             else None
         )
         if owner_user_id is None:
-            raise FencingRejectedError(
+            raise PermanentFencingRejectedError(
                 f"Task business owner is missing: practice_record_id={record_id}"
             )
         return owner_user_id
@@ -68,12 +68,12 @@ async def _resolve_pipeline_owner(
     task_id: str | None,
 ) -> int | None:
     from app.models.import_pipeline import ImportPipeline
-    from app.services.db_fencing import FencingRejectedError
+    from app.services.db_fencing import PermanentFencingRejectedError
 
     pipeline_id = payload.get("pipeline_id", task_id)
     record = await db.get(ImportPipeline, pipeline_id) if pipeline_id else None
     if record is None:
-        raise FencingRejectedError(
+        raise PermanentFencingRejectedError(
             f"Task business owner is missing: pipeline_id={pipeline_id}"
         )
     if record.created_by is None:

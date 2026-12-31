@@ -62,6 +62,16 @@ class FencingRejectedError(Exception):
     """
 
 
+class PermanentFencingRejectedError(FencingRejectedError):
+    """Raised when the task can never succeed for its current business owner.
+
+    This is deliberately distinct from ordinary ``FencingRejectedError``:
+    a stale worker that lost its lease must not touch the new lease, while a
+    worker that still owns a task whose account/business record is permanently
+    gone should terminalize that task instead of leaving it to loop forever.
+    """
+
+
 FENCING_TABLES: dict[str, tuple[Any, str]] = {}
 """Registry of (model_class, id_column) for fencing verification.
 

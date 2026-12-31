@@ -30,10 +30,12 @@ from app.services.task_queue_lua_v2_claim import (
 )
 from app.services.task_queue_lua_v2_transitions import (
     _LUA_CANCEL_V2,
+    _LUA_CLEAR_STALE_IDEMPOTENCY_V2,
     _LUA_COMPLETE_V2,
     _LUA_FAIL_DEAD_V2,
     _LUA_FAIL_RETRY_V2,
     _LUA_MARK_CORRUPT_V2,
+    _LUA_RETRY_DEAD_V2,
 )
 
 SCRIPT_BINDINGS: tuple[tuple[str, str], ...] = (
@@ -58,4 +60,6 @@ SCRIPT_BINDINGS: tuple[tuple[str, str], ...] = (
     ("_lua_mark_corrupt_v2", _LUA_MARK_CORRUPT_V2),
     ("_lua_cancel_v2", _LUA_CANCEL_V2),
     ("_lua_drain_one_v1_to_v2", _LUA_DRAIN_ONE_V1_TO_V2),
+    ("_lua_clear_stale_idempotency_v2", _LUA_CLEAR_STALE_IDEMPOTENCY_V2),
+    ("_lua_retry_dead_v2", _LUA_RETRY_DEAD_V2),
 )

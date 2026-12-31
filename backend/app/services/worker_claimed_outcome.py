@@ -19,6 +19,8 @@ async def supervise_claimed_task(state: ClaimedTaskState) -> None:
             await complete_claimed_task(state)
     except state.namespace["asyncio"].CancelledError:
         raise
+    except state.namespace["PermanentFencingRejectedError"] as exc:
+        await _fail_permanent_fencing_rejection(state, exc)
     except state.namespace["FencingRejectedError"]:
         state.namespace["logger"].warning(
             "v2 DB fencing rejected (stale worker): task_id=%s type=%s gen=%d",
@@ -42,6 +44,37 @@ async def supervise_claimed_task(state: ClaimedTaskState) -> None:
                 state.namespace["logger"].warning(
                     "v2 Fail error: task_id=%s error=%s", state.task.task_id, fe
                 )
+
+
+async def _fail_permanent_fencing_rejection(
+    state: ClaimedTaskState,
+    exc: Exception,
+) -> None:
+    state.namespace["logger"].warning(
+        "v2 DB fencing permanently rejected: task_id=%s type=%s gen=%d error=%s",
+        state.task.task_id,
+        state.task.task_type,
+        state.task.generation,
+        exc,
+    )
+    # Permanent owner loss terminalizes the task; keep it distinguishable from
+    # an ordinary lost-lease rejection in the metrics endpoint.
+    metrics = state.namespace["queue_metrics"]
+    metrics["permanent_fencing_rejected"] = (
+        metrics.get("permanent_fencing_rejected", 0) + 1
+    )
+    if state.owner_lost.is_set() or state.process_task.cancelled():
+        return
+    try:
+        await state.namespace["_fail_with_retry_v2"](
+            state.task, str(exc)[:500], force_dead=True
+        )
+    except Exception as fe:
+        state.namespace["logger"].warning(
+            "v2 Permanent-fence fail error: task_id=%s error=%s",
+            state.task.task_id,
+            fe,
+        )
 
 
 async def wait_for_claimed_business(state: ClaimedTaskState) -> None:
@@ -87,12 +120,10 @@ async def complete_claimed_task(state: ClaimedTaskState) -> None:
             state.namespace["logger"].warning(
                 "v2 Complete owner mismatch: task_id=%s", state.task.task_id
             )
-            state.namespace["queue_metrics"]["owner_fencing_rejected"] += 1
         elif ok == -1:
             state.namespace["logger"].warning(
                 "v2 Complete generation mismatch: task_id=%s", state.task.task_id
             )
-            state.namespace["queue_metrics"]["owner_fencing_rejected"] += 1
     except Exception as e:
         state.namespace["logger"].warning(
             "v2 Complete error: task_id=%s error=%s", state.task.task_id, e

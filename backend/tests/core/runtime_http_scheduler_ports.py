@@ -86,7 +86,7 @@ async def scheduler_ports(monkeypatch):
         lambda: factory("notification_dispatch"),
     )
     monkeypatch.setitem(sys.modules, "app.services.outbox_service", SimpleNamespace(
-        run_outbox_dispatcher=lambda cb: factory("outbox_dispatcher"),
+        run_outbox_dispatcher=lambda cb, **kwargs: factory("outbox_dispatcher"),
         run_outbox_reconciler=lambda: factory("outbox_reconciler"),
     ))
     monkeypatch.setitem(

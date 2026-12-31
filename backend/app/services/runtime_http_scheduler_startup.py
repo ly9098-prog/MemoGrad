@@ -64,7 +64,8 @@ async def _create_outbox_tasks(
 
     enqueue = build_outbox_enqueue(task_queue)  # uses module-level import
     tasks.outbox_dispatcher_task = asyncio.create_task(
-        run_outbox_dispatcher(enqueue), name="outbox-dispatcher"
+        run_outbox_dispatcher(enqueue, task_queue=task_queue),
+        name="outbox-dispatcher",
     )
     tasks.outbox_reconciler_task = asyncio.create_task(
         run_outbox_reconciler(), name="outbox-reconciler"

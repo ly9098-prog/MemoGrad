@@ -14,6 +14,7 @@ from app.services.task_queue_contract import Task, TaskStatus
 class V2ClaimResult:
     task: Task | None
     corrupt_error: str | None
+    corrupt_task_id: str | None = None
 
 
 def build_v2_claimed_task(
@@ -35,7 +36,11 @@ def build_v2_claimed_task(
                 f"payload={task.task_id}/{task.task_type}"
             )
     except Exception as exc:
-        return V2ClaimResult(task=None, corrupt_error=f"{task_id}:{str(exc)[:200]}")
+        return V2ClaimResult(
+            task=None,
+            corrupt_error=str(exc)[:200],
+            corrupt_task_id=task_id,
+        )
 
     task.status = TaskStatus.PROCESSING
     task.lease_expires_at = float(lease_expiry or 0)

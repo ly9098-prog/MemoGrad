@@ -40,7 +40,8 @@ def start_scheduler_outbox_tasks(
         _enqueue_from_outbox = build_outbox_enqueue(task_queue)
 
         registry.create(
-            run_outbox_dispatcher(_enqueue_from_outbox), "outbox-dispatcher"
+            run_outbox_dispatcher(_enqueue_from_outbox, task_queue=task_queue),
+            "outbox-dispatcher",
         )
         registry.create(run_outbox_reconciler(), "outbox-reconciler")
         logger.info("Outbox dispatcher + DB/Redis reconciler started")

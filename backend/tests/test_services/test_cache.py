@@ -136,6 +136,34 @@ class TestCacheClient:
                 mock_redis.flushdb.assert_not_called()
 
     @pytest.mark.asyncio
+    async def test_increment_by_strict_is_persistent_and_allows_zero_delta(self):
+        mock_redis = AsyncMock()
+        mock_redis.ping = AsyncMock()
+        mock_redis.eval.return_value = 7
+
+        with patch("redis.asyncio.from_url", return_value=mock_redis):
+            with patch("app.core.cache.settings") as mock_settings:
+                mock_settings.REDIS_URL = "redis://localhost:6379"
+                client = CacheClient()
+                assert await client.increment_by_strict("metrics:counter", 2) == 7
+
+        script, num_keys, key, amount = mock_redis.eval.call_args.args
+        assert "INCRBY" in script and "PERSIST" in script
+        assert "EXPIRE" not in script
+        assert (num_keys, key, amount) == (1, "metrics:counter", 2)
+
+    @pytest.mark.asyncio
+    async def test_increment_by_strict_local_fallback_is_persistent(self):
+        with patch("app.core.cache.settings") as mock_settings:
+            mock_settings.REDIS_URL = ""
+            client = CacheClient()
+            assert await client.increment_by_strict("metrics:counter", 0) == 0
+            assert await client.increment_by_strict("metrics:counter", 2) == 2
+            assert await client.increment_by_strict("metrics:counter", 0) == 2
+            with pytest.raises(ValueError):
+                await client.increment_by_strict("metrics:counter", -1)
+
+    @pytest.mark.asyncio
     async def test_integer_marker_advances_even_when_candidate_is_stale(self):
         """Concurrent same-second revocations still create a new generation."""
         assert "candidate = current + 1" in _ADVANCE_INTEGER_MARKER_SCRIPT

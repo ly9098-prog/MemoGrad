@@ -14,6 +14,7 @@ from app.services.task_queue_keys import (
     _V2_RETRY_PREFIX,
     _V2_TASK_PREFIX,
     _v2_dead_key,
+    _v2_dead_trimmed_key,
     _v2_p_key,
     _v2_retry_key,
 )
@@ -47,13 +48,14 @@ async def execute_v2_fail_retry(
         raw = await evalsha(
             client,
             "_lua_fail_retry_v2",
-            6,
+            7,
             _v2_p_key(task.task_type),
             _v2_retry_key(task.task_type),
             _v2_dead_key(task.task_type),
             _V2_TASK_PREFIX,
             _V2_HEARTBEAT_PREFIX,
             _V2_FENCING_PREFIX,
+            _v2_dead_trimmed_key(task.task_type),
             task.task_id,
             str(retry_plan.delay),
             retry_plan.task_json,
@@ -112,6 +114,7 @@ async def execute_v2_fail_dead(
     dead_max: int,
     tombstone_ttl: int,
     metrics: dict[str, int],
+    dead_reason: str = "retry_exhausted",
 ) -> int:
     client = await get_client()
     if client is None:
@@ -127,17 +130,19 @@ async def execute_v2_fail_dead(
         raw = await evalsha(
             client,
             "_lua_fail_dead_v2",
-            5,
+            6,
             _v2_p_key(task_type),
             _v2_dead_key(task_type),
             _V2_TASK_PREFIX,
             _V2_HEARTBEAT_PREFIX,
             _V2_FENCING_PREFIX,
+            _v2_dead_trimmed_key(task_type),
             task_id,
             dead_plan.task_json,
             owner_token,
             str(dead_max),
             str(tombstone_ttl),
+            dead_reason,
         )
         result = int(raw) if raw is not None else 0
         if result == 1:

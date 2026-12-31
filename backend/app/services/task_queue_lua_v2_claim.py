@@ -57,10 +57,10 @@ return task_id
 """
 
 # CLAIM_V2 — HINCRBY generation, NEVER reset.
-# KEYS: [queue_key, processing_key, heartbeat_prefix, task_hash_prefix, fencing_prefix]
-# ARGS: [task_id_placeholder_not_used, lease_expiry_abs, lease_ttl_rel, owner_token]
-# The task_id comes from RPOP of the queue (not ARGV).
-# Returns: {raw_payload, owner_token, generation} or nil.
+# KEYS: [queue_key, processing_key, heartbeat_prefix, task_hash_prefix, fencing_prefix, corrupt_key]
+# ARGS: [lease_ttl_rel, owner_token, corrupt_max, corrupt_ttl_sec]
+# The task_id comes from LPOP of the queue (not ARGV).
+# Returns: {task_id, raw_payload, owner_token, generation, lease_expiry} or nil.
 _LUA_CLAIM_V2 = """
 local lease_ttl = tonumber(ARGV[1])
 local owner_token = ARGV[2]
@@ -143,8 +143,8 @@ return 1
 # REAPER_V2 — reclaim expired tasks using Redis server time
 # Uses ``redis.call("TIME")`` instead of client-provided timestamps
 # so that all workers agree on lease expiry regardless of clock skew.
-# KEYS: [processing_key, queue_key, heartbeat_prefix, task_hash_prefix]
-# ARGS: [batch_size, max_ready]
+# KEYS: [processing_key, queue_key, heartbeat_prefix, task_hash_prefix, corrupt_key, fencing_prefix]
+# ARGS: [batch_size, max_ready, corrupt_max, terminal_ttl_sec]
 # Returns: count of reclaimed tasks (tasks that exceeded capacity are skipped)
 _LUA_REAPER_V2 = """
 local now = tonumber(redis.call("TIME")[1])
@@ -198,9 +198,9 @@ return count
 """
 
 # RETRY_CLAIM_V2 — HINCRBY generation from retry ZSET
-# KEYS: [retry_key, processing_key, heartbeat_prefix, task_hash_prefix, fencing_prefix]
-# ARGS: [now_timestamp, lease_expiry_abs, lease_ttl_rel, owner_token, execution_generation_unused]
-# Returns: {task_id, owner_token, generation, raw_payload} or nil
+# KEYS: [retry_key, processing_key, heartbeat_prefix, task_hash_prefix, fencing_prefix, corrupt_key]
+# ARGS: [lease_ttl_rel, owner_token, corrupt_max, terminal_ttl_sec]
+# Returns: {task_id, raw_payload, owner_token, generation, lease_expiry} or nil
 _LUA_RETRY_CLAIM_V2 = """
 local lease_ttl = tonumber(ARGV[1])
 local owner_token = ARGV[2]

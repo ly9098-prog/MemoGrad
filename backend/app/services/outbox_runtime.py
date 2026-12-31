@@ -24,13 +24,43 @@ def next_redis_backoff(current: float) -> float:
 
 
 def is_redis_infrastructure_exception(exc: BaseException) -> bool:
-    """Best-effort classification for Redis connection/timeout exceptions."""
+    """Classify Redis transport and server-capacity failures.
+
+    ``OutOfMemoryError`` and ``MISCONF`` are server-side ``ResponseError``
+    subclasses, not connection errors.  Treating them as ordinary publish
+    failures burns the finite Outbox retry budget while Redis is still unable
+    to accept writes.  Keep the textual fallback narrow so deterministic
+    protocol errors (for example WRONGTYPE) remain business failures.
+    """
     exc_type = type(exc)
     module = (getattr(exc_type, "__module__", "") or "").lower()
     name = (getattr(exc_type, "__name__", "") or "").lower()
-    if module.startswith("redis") and name in {"connectionerror", "timeouterror"}:
+    if module.startswith("redis") and name in {
+        "connectionerror",
+        "timeouterror",
+        "outofmemoryerror",
+        "readonlyerror",
+        "busyloadingerror",
+    }:
+        return True
+    if name in {"queuehealtherror", "taskqueueunavailableerror"}:
         return True
     text = str(exc).lower()
+    if any(
+        token in text
+        for token in (
+            "misconf",
+            "out of memory",
+            "command not allowed when used memory",
+            "maxmemory",
+            "readonly",
+            "read-only",
+            "read only",
+            "aof write",
+            "no space left on device",
+        )
+    ):
+        return True
     return "redis" in text and any(
         token in text for token in ("connection", "timeout", "unavailable")
     )

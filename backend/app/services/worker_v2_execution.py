@@ -90,7 +90,7 @@ async def verify_active_account_owner(task: Any) -> None:
         return
     from app.core.database import async_session
     from app.models.user import User
-    from app.services.db_fencing import FencingRejectedError
+    from app.services.db_fencing import PermanentFencingRejectedError
 
     async with async_session() as db:
         owner_user_id = await resolve_app_owner_user_id(
@@ -100,7 +100,7 @@ async def verify_active_account_owner(task: Any) -> None:
             return
         owner = await db.get(User, owner_user_id)
     if owner is None or owner.deleted_at is not None or owner.is_banned:
-        raise FencingRejectedError(
+        raise PermanentFencingRejectedError(
             f"Task owner is no longer active: user_id={owner_user_id}"
         )
 
