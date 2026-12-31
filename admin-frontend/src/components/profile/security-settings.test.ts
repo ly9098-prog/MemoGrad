@@ -75,4 +75,14 @@ describe("admin security progressive operations", () => {
     expect(fixture.request).not.toHaveBeenCalled();
     expect(fixture.states[11]).toContain("72 字节");
   });
+  it("keeps the stricter admin password policy separate from ordinary users", async () => {
+    render();
+    fixture.states[7] = "CurrentPass1";
+    fixture.states[8] = "abcdefgh";
+    fixture.states[9] = "credential";
+    const form = elements(render(), "form")[0];
+    await (form.props.onSubmit as (event: unknown) => Promise<void>)({ preventDefault: vi.fn() });
+    expect(fixture.request).not.toHaveBeenCalled();
+    expect(fixture.states[11]).toContain("大写字母");
+  });
 });

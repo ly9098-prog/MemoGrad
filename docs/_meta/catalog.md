@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**365**
-- 生成时间：2026-12-30T21:19:57+08:00
+- 生成时间：2026-12-31T08:12:53+08:00
 
 ## 根目录入口（29）
 
@@ -25,7 +25,7 @@
 | [Deploy Plan](../DEPLOY_PLAN.md) | stub | 2026-12-30 | 一级目录兼容入口。权威内容请维护 docs/project/DEPLOYPLAN.md； 生产发布记录与部署问题史见 docs/project/DEPLOYCHANGELOG.md、docs/project/DEPLOYBUGSHISTORY.md |
 | [双环境 OCR 架构](../DUAL_ENV_OCR.md) | stub | 2026-06-21 | 一级目录兼容入口。权威内容请维护 /docs/architecture/DUALENVOCR.md |
 | [错题导出为试卷 PDF](../EXPORT_PDF.md) | reference | 2026-12-30 | 更新：2026-12-29。本文描述当前导出功能；生产已迁移到单节点 K3s，普通发布不自动迁移 Schema，历史 Compose 命令仅在明确回退时使用。完整发布与迁移边界见GitHub Actions 发布单节点 K3s和单节点 K3s 迁移运行手册 |
-| [术语表](../GLOSSARY.md) | reference | 2026-12-30 | 统一项目文档中的高频术语。定义是导航用的短解释；完整契约见链接正文 |
+| [术语表](../GLOSSARY.md) | reference | 2026-12-31 | 统一项目文档中的高频术语。定义是导航用的短解释；完整契约见链接正文 |
 | [文档总索引](../INDEX.md) | reference | 2026-12-30 | 面向人和 Agent 的策展入口。完整清单在 生成目录；查询命令见 README。 当前实现以代码、运行时配置和 CURRENTSTATE 为准。历史、计划、审计不得覆盖当前事实。 维护规范：MAINTENANCE。本页只保留高层路由，不逐篇罗列全部文件 |
 | [知识库维护规范](../MAINTENANCE.md) | reference | 2026-12-30 | 适用对象：项目维护者、文档维护 Agent、代码审查者。 生效日期：2026-12-12。本文定义“怎么写、放哪里、何时更新、如何验证”，不复制业务正文 |
 | [Memory System](../MEMORY_SYSTEM.md) | stub | 2026-12-30 | 一级目录兼容入口。权威正文见 记忆系统架构（2026-10-29 已复核模型、缓存判定与模块归属）。请在该正文维护实现说明 |
@@ -225,12 +225,12 @@
 | [普通用户端边界生产发布（2026-11-22）](../auth/USER_CLIENT_BOUNDARY_DEPLOY_2026-11-22.md) | reference | 2026-12-30 | 发布提交：327d72c9b499b9e5028e74e46cd304d6ba5bc73b 生产入口：<production-host:<deploy-root 完成时间：2026-11-22 07:12 CST GitHub：未推送，远端 CI 尚未运行本提交 |
 | [普通用户账号关联：归属保护与解绑修复](../auth/account-binding-boundaries_2026-11-29.md) | reference | 2026-12-30 | 日期：2026-11-29，Asia/Shanghai。分支 codex/account-binding-boundaries |
 | [八位默认昵称、管理员双端展示与解绑会话修复](../auth/account-binding-fixes_2026-11-29.md) | reference | 2026-12-30 | 1. 统一默认昵称生成器从四位升级为八位：用户10000000至用户99999999。注册和旧缺失昵称补齐复用该函数；昵称是可重复的显示名，用户 ID 和登录身份继续承担唯一标识。 2. /app-users 原先只识别普通学习账号的登录身份，漏算了管理员 Web 账号与学习账号的有效映射。列表、详情、筛选与资料修改/封禁响应统一识别有效映射；返回独立的 adminwebbound，前端显示“Web 管理端”。普通双端用户仍按原登录身份分类；停用管理员或解绑后回落为实际身份类… |
-| [用户个人中心：操作简化和密码生命周期](../auth/account-security-simplify_2026-11-29.md) | reference | 2026-12-30 | 用户明确要求以滑块替代独立“敏感操作验证”，并补齐密码设置、修改、删除入口。普通用户此前需要先验证邮箱/GitHub，再勾选账号统一说明，再滑块获取关联码；现改为有效 Web 会话 + 滑块获取关联码，小程序核对并同意后统一账号 |
+| [用户个人中心：操作简化和密码生命周期](../auth/account-security-simplify_2026-11-29.md) | reference | 2026-12-30 | 2026-12-30 更正（当前口径）：首次设置密码不再要求用户填写或提前看到“登录账号”。POST /api/v1/auth/password/set 的 username 对旧客户端保留为可选兼容字段，新客户端不传；后端在用户锁与同一事务内静默生成稳定、全局唯一、无个人信息的 mg-... 随机登录名，并在响应中返回 loginaccount、loginaccounttype 与 emailverified。当前用户有已验证邮箱时优先返回邮箱，未验证邮箱不能用于密码登录… |
 | [管理员 Web 与小程序学习账号双端确认](../auth/admin-mini-binding_2026-11-28.md) | reference | 2026-12-30 | 日期：2026-11-28，Asia/Shanghai。最新重构提交 5ccae6fd 已于22:04完成生产核验，资料弹层和六格关联页已同步Windows；新发起请求在小程序一次明确确认后直接绑定，无需返回Web。生产两个绑定开关保持true，使用新版开发/体验版验收。生产同时保留独立学习分析发布 7a79807e 及v31迁移，全局版本标记不覆盖。本轮真实微信闭环仍待用户操作验收。此前双端确认、中断及恢复发布内容均为历史记录，最新状态见末节 |
 | [双端用户展示与默认昵称](../auth/app-users-nicknames_2026-11-29.md) | reference | 2026-12-30 | 日期：2026-11-29，Asia/Shanghai |
 | [双端用户与默认昵称代码审查](../auth/app-users-review_2026-11-29.md) | audit | 2026-12-30 | 日期：2026-11-29，Asia/Shanghai。范围为 5f77a921 的变更及相邻的管理端用户写入、身份锁。审查包含 BUG、内聚性、耦合性、复用性与有证据的死代码清理 |
 | [绑定与审计路径代码审查及修复](../auth/binding-audit-review_2026-11-29.md) | audit | 2026-12-30 | 范围为管理员 Web 与小程序关联、公共审计写入和公式审计适配层，包含 BUG、内聚性、耦合性、复用性及死代码检查；不代表全仓库已完成穷尽审查。计划见 prompts/tasks/binding-audit-review-2026-11-29.md |
-| [多身份认证与四域入口](../auth/multi-identity-auth.md) | reference | 2026-12-29 | 更新时间：2026-12-29（当前源码核对） 当前范围： - 普通用户与 Admin 仍是彼此隔离的身份域；Admin 不通过小程序关联、网站 OAuth 或 UnionID 获得登录能力或权限。 - 网站微信 OAuth + UnionID 已实现，WECHATWEBENABLED 默认关闭；开启后用于网站微信登录、已登录 Web 用户绑定及微信 step-up。网站 AppID 对应 wechatweb 身份，不得与小程序的 wechat 身份混用 |
+| [多身份认证与四域入口](../auth/multi-identity-auth.md) | reference | 2026-12-30 | 更新时间：2026-12-30（当前源码核对） 当前范围： - 2026-12-30：普通用户首次设置密码不再要求填写登录账号；后端静默生成并持久化稳定随机别名（mg-...），已有本站已验证邮箱时优先以邮箱作为重新登录标识，未验证邮箱不能用于密码登录。普通用户密码策略为至少 8 个 Unicode 码点、至多 72 个 UTF-8 字节，不再强制大小写/数字组合；Admin 密码策略保持独立不变。 - 普通用户与 Admin 仍是彼此隔离的身份域；Admin 不通过小程序关… |
 | [用户 Web 与小程序显式账号统一](../auth/user-mini-binding_2026-11-29.md) | reference | 2026-12-30 | 日期：2026-11-29，Asia/Shanghai。方案经用户“开始实施”授权 |
 | [Web 微信授权与 UnionID 关联](../auth/wechat-web-unionid_2026-11-28.md) | reference | 2026-12-30 | 2026-12-29 状态校正：网站 OAuth/UnionID 机制继续用于普通用户网站微信登录与身份绑定，但当前生产 WECHATWEBENABLED=false，真实网站应用与跨端账号验收仍未完成。管理员关联学习账号已改用独立的 Web 与小程序双端确认，不依赖网站应用配置；2026-11-29 生产记录已确认普通用户统一与管理员关联两组开关为 true、Schema 为 v33detachedwechat，见账号边界发布证据。本文 2026-11-28 当时“新流程未… |
 | [visual-review](../auth/evidence/binding-1c-2026-11-28/visual-review.md) | evidence | 2026-12-30 |  |
@@ -248,13 +248,13 @@
 | [积分学几何应用公式：标题、章节及逐图复核](../backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md) | audit | 2026-11-24 | 更新时间：2026-11-24T17:06:24+08:00 |
 | [复习系统 Smoke Test 检查清单](../backend/REVIEW_SMOKE_CHECKLIST.md) | reference | 2026-12-30 | 开发者手工验证步骤。每次修改复习调度相关逻辑后执行，确保核心流程不退化。最后更新：2026-12-29（接口与回归测试清单按当前源码核对；练习提交走 batch-submit，复习评分统一走 grade-batch） |
 | [运行稳定性治理](../backend/RUNTIME_RELIABILITY.md) | reference | 2026-12-30 | 本轮继续使用 Docker Compose，复用现有 AI 保护器、Redis 租约、任务队列和 SQLAlchemy 连接池。本文描述当前分支实现，生产尚未发布；测试证据和完成状态记录于 prompts/tasks/currenttask.md |
-| [存储设计](../backend/STORAGE_DESIGN.md) | reference | 2026-12-30 | 2240AI 存储架构设计说明。存储抽象按 backend/app/services/storagebackend.py 核对（2026-09-02）；2026-12-28 已将生产运行与持久化描述更新为单节点 K3s，旧 Compose 命名卷仅作回退资料。 2026-12-12 身份存储更正：普通用户身份由 userauthidentities 承载，可选账号密码凭据在 userpasswords；users.openid 仅为迁移兼容。Admin 密码仍使用独立身份域… |
+| [存储设计](../backend/STORAGE_DESIGN.md) | reference | 2026-12-31 | 2240AI 存储架构设计说明。存储抽象按 backend/app/services/storagebackend.py 核对（2026-09-02）；2026-12-28 已将生产运行与持久化描述更新为单节点 K3s，旧 Compose 命名卷仅作回退资料。 2026-12-31 身份存储更正：普通用户身份由 userauthidentities 承载，可选账号密码凭据在 userpasswordcredentials；users.openid 仅为迁移兼容。Admin 密… |
 | [本地→云端增量同步](../backend/SYNC_LOCAL_TO_CLOUD.md) | reference | 2026-12-30 | 本地开发环境（i7 + RTX3060）执行大规模 OCR 导入后，通过增量同步将 questions、tags 以及题目知识点关联（questionknowledgepoints）推送到生产环境（2026-12-27 迁移后的单节点 K3s，宿主机 4 vCPU / 约 3.57 GiB RAM + PostgreSQL，见单节点迁移运行手册） |
 | [AI Prompts 当前索引](../backend/ai-prompts.md) | reference | 2026-12-30 | 最后核对：2026-12-29。运行时 Prompt 的权威来源是 backend/app/ai/prompts.py 与调用它们的 service；adminaiconfigs 中可读写的键只有在调用方实际读取并传入时才会覆盖，不能仅按配置表里存在该键推断生效。本页只维护索引、版本与用途，不再复制容易漂移的大段模板正文 |
 | [站内通知](../backend/notifications.md) | reference | 2026-12-30 | Web 学习端、小程序读取同一站内通知；管理员从管理后台立即发布或定时发布，支持富文本与图片，并可选择仅站内通知、仅邮件或站内通知与邮件同时发送。短信、订阅消息、邮件营销与实时推送不在本期范围内 |
 | [错题本 AI 洞察 v2](../backend/wrong-book-ai-insights-v2.md) | reference | 2026-12-30 | 2026-12-03 实现说明。后端与小程序须分别发布；本文件中的实现和自动测试不代表微信真机或真实模型效果验收 |
 | [API 规范 · 通用约定](../backend/api/00-conventions.md) | reference | 2026-12-30 | 2240AI 全量 API 接口规范。Base URL: /api/v1 2026-08-10 更新原因：题目/科目关系已从 subject（string code，如 "math2"）迁移为 subjectid（int，FK subjects.id），响应中展开 subjectcode / subjectname；本规范相关参数表与 JSON 示例已同步更新。 2026-10-23 更新原因：复习与错题本接口按当前路由修正——/review/schedule-submit… |
-| [认证与用户](../backend/api/01-auth-users.md) | reference | 2026-12-30 | 小程序微信 code 登录。请求必须同时提交当前协议版本和同意事实： |
+| [认证与用户](../backend/api/01-auth-users.md) | reference | 2026-12-31 | 小程序微信 code 登录。请求必须同时提交当前协议版本和同意事实： |
 | [题库与练习](../backend/api/02-questions-practice.md) | reference | 2026-12-30 | 题目列表（分页） |
 | [错题与复习](../backend/api/03-wrong-review.md) | reference | 2026-12-30 | 错题列表（分页） |
 | [答题行为、AI 与统计](../backend/api/04-behavior-ai-stats.md) | reference | 2026-12-30 | 批量记录答题行为 |
@@ -347,7 +347,7 @@
 | [小程序刷题配置页参考图重构](../frontend/PRACTICE_SETUP_REFERENCE_2026-11-30.md) | reference | 2026-12-30 | 2026-11-30，本地实现，尚未通过微信开发者工具运行或真机验收 |
 | [小程序页面转场规范](../frontend/ROUTE_TRANSITIONS.md) | reference | 2026-12-30 | 2026-12-29 按 miniprogram/styles/route-transition.wxss、miniprogram/app.json 的 28 个注册页面与 miniprogram/tests/test-route-transition-contract.js 复核；当前共享样式以提交 1103d6ac4 后的实现为准。微信开发者工具/真机视觉验收仍未完成 |
 | [UI Rules](../frontend/UI_RULES.md) | reference | 2026-12-30 | 2240AI 原生微信小程序设计规范。包含基础样式、共享组件原语、页面结构、交互规则。 2026-12-29 复核：miniprogram/styles/tokens.wxss 与 styles/components.wxss 已精简，旧颜色/间距/圆角/文字/阴影与按钮、卡片、标签等全局工具类不再存在；现行样式以 app.wxss 页面默认值、页面/组件局部 WXSS 与少量共享原语为准。 适用范围：miniprogram/ 的 WXML／WXSS／rpx；Web Admi… |
-| [用户 Web 认证入口](../frontend/USER_WEB_AUTH.md) | reference | 2026-12-30 | 更新时间：2026-12-30 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页）： - 2026-12-30 新增用户 Web /practice/knowledge 知识点练习页，复用知识地图目录与现有随机练习流程，见 2026-12-30 知识点练习页。 - 根路径按请求 Host 分流（admin-frontend/src/app/page.tsx:8-17）：Admin Host 进入 /dashboard，其他 Host 进入 /w… |
+| [用户 Web 认证入口](../frontend/USER_WEB_AUTH.md) | reference | 2026-12-30 | 更新时间：2026-12-30 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页、首次设置密码与登录衔接）： - 2026-12-30 新增用户 Web /practice/knowledge 知识点练习页，复用知识地图目录与现有随机练习流程，见 2026-12-30 知识点练习页。 - 2026-12-30 普通用户首次设置密码改为只输入新密码并完成滑块确认；后端静默生成稳定随机登录名。重新登录页通过同源一次性 sessionStorage… |
 | [错题详情错因弹层参考图重构](../frontend/WRONG_DIAGNOSIS_SHEET_REFERENCE_2026-12-01.md) | reference | 2026-12-30 | 2026-12-01，本地实现，尚未在微信开发者工具或真机中运行验收 |
 | [顺序推进的章节诊断题量](../frontend/practice-diagnosed-count_2026-11-30.md) | reference | 2026-12-30 | 2026-11-30，按用户要求同步修复小程序与 Web 的刷题配置 |
 | [Render Invariant — 小程序题干渲染架构规范](../frontend/render-invariant.md) | reference | 2026-12-30 | 同一份题干只能经过一个渲染引擎，产生一个渲染根节点 |
@@ -412,7 +412,7 @@
 | 文档 | 类型 | 更新 | 摘要 |
 |---|---|---|---|
 | [OCR识别异常](../project/BUGS.md) | reference | 2026-12-30 | 本轮修复已全面处理以下 5 个案例 + 5 个系统性架构问题（P0-P1）， 详见下方各案例标记和文末修复总结 |
-| [Bugs History](../project/BUGS_HISTORY.md) | historical | 2026-12-30 | 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准 |
+| [Bugs History](../project/BUGS_HISTORY.md) | historical | 2026-12-31 | 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准 |
 | [变更日志](../project/CHANGELOG.md) | historical | 2026-12-30 | 记录项目重大变更 |
 | [当前实现快照（2026-12-29）](../project/CURRENT_STATE.md) | active | 2026-12-29 | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 cce2f38636c2d146b92c5ce4dfaa178ac9ee2c9a（annotated tag v5.6.3，Deploy 52506927563，releaseid 52506927563-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 已随该版本部署。v5.6.3 发布… |
 | [Deploy Bugs History — 部署问题与修复记录](../project/DEPLOY_BUGS_HISTORY.md) | historical | 2026-12-30 | 2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md |
@@ -448,12 +448,12 @@
 |---|---|---|---|
 | [Admin 后台与治理工作区](../topics/admin.md) | reference | 2026-12-30 | 主题导航，更新于 2026-12-29。Admin 与用户身份域隔离；权限和审计不能由前端自造 |
 | [架构与运行时](../topics/architecture.md) | reference | 2026-12-30 | 主题导航，更新于 2026-12-29。架构事实以代码、K3s 清单和运行时配置为准 |
-| [认证、身份与账号安全](../topics/auth.md) | reference | 2026-12-30 | 主题导航，更新于 2026-12-29。安全边界以代码、当前授权和专项 auth 记录为准 |
+| [认证、身份与账号安全](../topics/auth.md) | reference | 2026-12-31 | 主题导航，更新于 2026-12-31。安全边界以代码、当前授权和专项 auth 记录为准 |
 | [后端、API 与数据库](../topics/backend-data.md) | reference | 2026-12-30 | 主题导航，更新于 2026-12-29。路由/字段的最终事实是代码与运行时 OpenAPI；本文只负责找入口 |
 | [小程序、用户 Web 与 UI](../topics/clients.md) | reference | 2026-12-30 | 主题导航，更新于 2026-12-29。小程序和 Web 共享后端，但页面/渲染/交互规则不同，不要互相套用 |
 | [部署、环境与数据安全](../topics/deployment-data.md) | reference | 2026-12-30 | 主题导航，更新于 2026-12-29。生产操作必须单独授权；本文不是执行授权 |
 | [公式、函数图、知识图谱与导出](../topics/formula-export.md) | reference | 2026-12-30 | 主题导航，更新于 2026-12-29。公式与导出是独立内容域，不要混入刷题/复习核心链路 |
-| [治理、规则与协作](../topics/governance.md) | reference | 2026-12-30 | 主题导航，更新于 2026-12-29。本页不复制规则正文；改动前以根 AGENTS.md、项目规则、当前源码/环境开关和当前授权为准 |
+| [治理、规则与协作](../topics/governance.md) | reference | 2026-12-31 | 主题导航，更新于 2026-12-31。本页不复制规则正文；改动前以根 AGENTS.md、项目规则、当前源码/环境开关和当前授权为准 |
 | [OCR、AI 与导入](../topics/import-ai.md) | reference | 2026-12-30 | 主题导航，更新于 2026-12-29。OCR/AI 是辅助能力；不可用时核心刷题必须继续工作 |
 | [学习闭环：刷题、错题、复习与统计](../topics/learning.md) | reference | 2026-12-30 | 主题导航，更新于 2026-12-28。业务规则以服务代码和 API 分册为准 |
 | [质量、审计、Bug 与历史](../topics/quality-history.md) | reference | 2026-12-30 | 主题导航，更新于 2026-12-29。历史结论是证据，不是当前承诺；先看日期、范围和方法 |

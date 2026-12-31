@@ -1,5 +1,12 @@
+from typing import Literal
+
 from pydantic import Field, field_validator
 
+from app.core.user_password_policy import (
+    BCRYPT_MAX_PASSWORD_BYTES,
+    MIN_USER_PASSWORD_LENGTH,
+    validate_user_password_policy,
+)
 from app.schemas.base import BaseModel
 
 RETURN_TO_MAX_LENGTH = 2048
@@ -90,32 +97,37 @@ class PasswordLoginRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def limit_password_bytes(cls, value: str) -> str:
-        if len(value.encode("utf-8")) > 72:
-            raise ValueError("密码长度不能超过 72 字节")
+        if len(value.encode("utf-8")) > BCRYPT_MAX_PASSWORD_BYTES:
+            raise ValueError(f"密码不能超过 {BCRYPT_MAX_PASSWORD_BYTES} 字节")
         return value
 
 
 class PasswordChangeRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
-    new_password: str = Field(min_length=12, max_length=128)
+    new_password: str = Field(min_length=MIN_USER_PASSWORD_LENGTH, max_length=128)
 
-    @field_validator("current_password", "new_password")
+    @field_validator("current_password")
     @classmethod
-    def limit_password_bytes(cls, value: str) -> str:
-        if len(value.encode("utf-8")) > 72:
-            raise ValueError("密码长度不能超过 72 字节")
+    def limit_current_password_bytes(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > BCRYPT_MAX_PASSWORD_BYTES:
+            raise ValueError(f"密码不能超过 {BCRYPT_MAX_PASSWORD_BYTES} 字节")
+        return value
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        validate_user_password_policy(value)
         return value
 
 
 class PasswordResetRequest(BaseModel):
     step_up_token: str = Field(min_length=32, max_length=2048)
-    new_password: str = Field(min_length=12, max_length=128)
+    new_password: str = Field(min_length=MIN_USER_PASSWORD_LENGTH, max_length=128)
 
     @field_validator("new_password")
     @classmethod
     def limit_new_password_bytes(cls, value: str) -> str:
-        if len(value.encode("utf-8")) > 72:
-            raise ValueError("密码长度不能超过 72 字节")
+        validate_user_password_policy(value)
         return value
 
 
@@ -124,14 +136,26 @@ class PasswordChangedResponse(BaseModel):
     reauthentication_required: bool = True
 
 
+class PasswordSetResponse(PasswordChangedResponse):
+    login_account: str
+    login_account_type: Literal["email", "username"]
+    email_verified: bool = False
+
+
 class PasswordRegisterStartRequest(BaseModel):
-    username: str = Field(min_length=3, max_length=32)
+    username: str = Field(min_length=1, max_length=128)
     email: str = Field(min_length=3, max_length=254)
-    password: str = Field(min_length=12, max_length=128)
+    password: str = Field(min_length=MIN_USER_PASSWORD_LENGTH, max_length=128)
     captcha_ticket: str = Field(min_length=32, max_length=64)
     accepted_terms: bool = False
     agreement_version: str | None = Field(default=None, max_length=32)
     privacy_version: str | None = Field(default=None, max_length=32)
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        validate_user_password_policy(value)
+        return value
 
 
 class PasswordRegisterVerifyRequest(BaseModel):

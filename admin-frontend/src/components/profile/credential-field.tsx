@@ -4,27 +4,31 @@ import { useId, useState, type ComponentProps } from "react";
 import { Check, Circle, Eye, EyeOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { checkPassword } from "@/lib/admin-user-utils";
+import { BCRYPT_MAX_PASSWORD_BYTES, userPasswordRequirements, utf8ByteLength } from "@/lib/auth/user-credentials";
 import styles from "./credential-field.module.css";
 
 type Props = Omit<ComponentProps<typeof Input>, "type" | "value"> & {
   label: string;
   value: string;
   showRequirements?: boolean;
+  policy?: "user" | "admin";
 };
 
-export function CredentialField({ label, value, showRequirements = false, id, disabled, ...props }: Props) {
+export function CredentialField({ label, value, showRequirements = false, policy = "admin", id, disabled, ...props }: Props) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const hintId = `${inputId}-requirements`;
   const [visible, setVisible] = useState(false);
-  const checks = checkPassword(value);
-  const requirements = [
-    { label: "至少 12 位", met: checks.length },
-    { label: "大写字母", met: checks.uppercase },
-    { label: "小写字母", met: checks.lowercase },
-    { label: "数字", met: checks.digit },
-    { label: "不超过 72 字节", met: Boolean(value) && new TextEncoder().encode(value).length <= 72 },
-  ];
+  const requirements = policy === "user" ? userPasswordRequirements(value) : (() => {
+    const checks = checkPassword(value);
+    return [
+      { label: "至少 12 位", met: checks.length },
+      { label: "大写字母", met: checks.uppercase },
+      { label: "小写字母", met: checks.lowercase },
+      { label: "数字", met: checks.digit },
+      { label: `不超过 ${BCRYPT_MAX_PASSWORD_BYTES} 字节`, met: Boolean(value) && utf8ByteLength(value) <= BCRYPT_MAX_PASSWORD_BYTES },
+    ];
+  })();
   return (
     <div className={styles.field}>
       <label htmlFor={inputId}>{label}</label>

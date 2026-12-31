@@ -55,9 +55,12 @@ GitHub：
 
 账号密码（provider `password`）：
 
-- `POST /auth/password/login` 接受用户名或邮箱作为 `account`，与邮箱 OTP、GitHub、微信身份共用同一用户；不存在的账号执行等成本 bcrypt 模拟，响应不区分账号状态。
-- `POST /auth/password/register/start` 需滑块票据、协议同意和满足强度策略（≥12 位、含大写/小写/数字、≤72 字节）的密码；`/register/verify` 消费邮箱 OTP 后才做用户名/邮箱冲突检查。
-- `POST /auth/password/change` 需要有效 access token 和当前密码，成功后撤销全部用户会话并删除 refresh Cookie。
+- 普通用户密码基础策略：至少 8 个 Unicode 码点、最多 72 个 UTF-8 字节；不要求大写、小写、数字或特殊字符组合，允许空格、中文及其他 Unicode 字符，可正常粘贴。超过 72 字节在 schema 层显式拒绝，不静默截断。该策略由 `backend/app/core/user_password_policy.py` 与 `admin-frontend/src/lib/auth/user-credentials.ts` 共同实现，前端与后端使用一致的码点计数和 UTF-8 字节校验。Admin 密码仍沿用独立的 12 位 + 大小写字母 + 数字策略。
+- `POST /auth/password/login` 接受账号名或邮箱作为 `account`，与邮箱 OTP、GitHub、微信身份共用同一用户；邮箱必须对应当前用户已验证的 `email` 身份，未验证邮箱不能作为密码登录入口。登录校验只执行 bcrypt 的 72 字节边界，不因新密码建议提高下限而拒绝既有弱密码或历史短密码。不存在的账号执行等成本 bcrypt 模拟，响应不区分账号状态。
+- `POST /auth/password/register/start` 需滑块票据、协议同意和符合普通用户密码策略的密码；`/register/verify` 消费邮箱 OTP 后才做用户名/邮箱冲突检查。用户名按 NFKC、首尾空白清理和 `casefold` 规范化，最终以 3–32 位中英文、数字或 `._-` 且不由符号开头或结尾为准。
+- `POST /auth/password/set` 消费单次操作授权，为已有用户增加 `password`/`user` 身份及 `UserPasswordCredential`，不创建新用户。`username` 为可选兼容字段：旧客户端提供时按上述规则规范化并检查唯一冲突与墓碑；未提供或为空白时由后端在同一用户锁与事务中生成稳定、全局唯一、无个人信息的随机别名（`mg-` + 12 位小写字母/数字，约 60 bit 随机量），写入规范化 `subject` 并与凭据同事务提交。自动生成会规避已有身份和墓碑，对唯一约束碰撞最多尝试 8 次，失败回滚标识与凭据，不留下半成品；已生成的登录名在登录、OAuth 刷新、修改或重置密码时保持不变。删除密码会按现有生命周期移除对应身份与凭据，以后重新设置可生成新的别名。
+- `POST /auth/password/set` 成功响应在保留 `status="ok"`、`reauthentication_required=true` 的同时返回最终登录标识：`login_account`、`login_account_type`（`email` 或 `username`）与 `email_verified`。当前用户存在已验证邮箱时优先返回规范化邮箱；没有可用邮箱时返回生成的登录名或将写入的规范化用户名。客户端不得把未验证邮箱作为密码登录标识预填。
+- `POST /auth/password/change` 需要有效 access token 和当前密码，成功后撤销全部用户会话并删除 refresh Cookie；`current_password` 仅检查 bcrypt 字节上限，`new_password` 执行普通用户密码策略。
 - `POST /auth/password/reset` 需要有效 access token 与单次操作授权；当前 Web 流程由 `/auth/account-approval` 在有效 access token、同用户 HttpOnly refresh Cookie 和滑块校验后签发，旧版身份 step-up token 仍可兼容。成功后撤销全部用户会话并删除 refresh Cookie；仅持有被盗 access token 不能重置密码。
 
 普通用户只读浏览：

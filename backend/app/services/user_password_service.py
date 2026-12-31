@@ -1,5 +1,6 @@
 import asyncio
 import re
+import secrets
 import unicodedata
 
 from pwdlib import PasswordHash
@@ -11,14 +12,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.email_address import normalize_email
 from app.core.time_utils import utcnow
+from app.core.user_password_policy import (
+    BCRYPT_MAX_PASSWORD_BYTES,
+    validate_user_password_policy,
+)
 from app.models.user import User
 from app.models.user_auth import UserAuthIdentity, UserConsentAcceptance
 from app.models.user_password import UserPasswordCredential
 from app.services import identity_service
 
 password_context = PasswordHash((BcryptHasher(),))
-_BCRYPT_MAX_BYTES = 72
 _USERNAME_PATTERN = re.compile(r"^[\w.-]+$", re.UNICODE)
+GENERATED_USERNAME_PREFIX = "mg-"
+GENERATED_USERNAME_SUFFIX_LENGTH = 12
+_GENERATED_USERNAME_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 
 
 class PasswordAuthError(ValueError):
@@ -45,6 +52,24 @@ def normalize_username(value: str) -> tuple[str, str]:
     return display, display.casefold()
 
 
+def normalize_optional_username(value: str | None) -> tuple[str, str] | None:
+    """Treat an omitted or blank username as a request for server generation."""
+    if value is None:
+        return None
+    display = unicodedata.normalize("NFKC", str(value)).strip()
+    if not display:
+        return None
+    return normalize_username(display)
+
+
+def generate_username_candidate() -> str:
+    suffix = "".join(
+        secrets.choice(_GENERATED_USERNAME_ALPHABET)
+        for _ in range(GENERATED_USERNAME_SUFFIX_LENGTH)
+    )
+    return f"{GENERATED_USERNAME_PREFIX}{suffix}"
+
+
 def normalize_login_account(account: str) -> tuple[str, str]:
     candidate = str(account or "").strip()
     if "@" in candidate:
@@ -53,16 +78,7 @@ def normalize_login_account(account: str) -> tuple[str, str]:
 
 
 def validate_user_password(password: str) -> None:
-    if len(password) < 12:
-        raise ValueError("密码长度至少需要 12 位")
-    if len(password.encode("utf-8")) > _BCRYPT_MAX_BYTES:
-        raise ValueError("密码内容过长，请控制在 72 个英文字符以内")
-    if not any(ch.isupper() for ch in password):
-        raise ValueError("密码需包含大写字母")
-    if not any(ch.islower() for ch in password):
-        raise ValueError("密码需包含小写字母")
-    if not any(ch.isdigit() for ch in password):
-        raise ValueError("密码需包含数字")
+    validate_user_password_policy(password)
 
 
 def hash_user_password(password: str) -> str:
@@ -75,7 +91,7 @@ async def hash_user_password_async(password: str) -> str:
 
 
 def verify_user_password(password: str, password_hash: str) -> bool:
-    if len(password.encode("utf-8")) > _BCRYPT_MAX_BYTES:
+    if len(password.encode("utf-8")) > BCRYPT_MAX_PASSWORD_BYTES:
         return False
     try:
         return password_context.verify(password, password_hash)
@@ -125,7 +141,7 @@ async def find_password_credential(
     subject: str,
 ) -> tuple[UserAuthIdentity, User, UserPasswordCredential] | None:
     try:
-        _account_identity, user = await identity_service.find_identity_user(
+        account_identity, user = await identity_service.find_identity_user(
             db,
             provider=provider,
             namespace="user",
@@ -133,7 +149,9 @@ async def find_password_credential(
         )
     except identity_service.IdentityUnavailableError as exc:
         raise PasswordAuthError(str(exc)) from exc
-    if user is None:
+    if account_identity is None or user is None:
+        return None
+    if provider == "email" and account_identity.verified_at is None:
         return None
     row = (
         await db.execute(

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   type FormEvent,
+  startTransition,
   useCallback,
   useEffect,
   useRef,
@@ -50,6 +51,13 @@ import {
 import { PRIVACY_POLICY_VERSION, USER_AGREEMENT_VERSION } from "@/lib/auth/consent-versions";
 import { safeLearnerNext } from "@/lib/auth/learner-next";
 import { useAuthBootstrap } from "@/lib/auth/use-auth-bootstrap";
+import { consumePasswordChangedLoginAccount } from "@/lib/auth/password-changed-prefill";
+import {
+  MIN_USER_PASSWORD_LENGTH,
+  normalizeUsernameDisplay,
+  passwordValidationError,
+  usernameValidationError,
+} from "@/lib/auth/user-credentials";
 import { useWechatWebEnabled, WECHAT_AUTH_ERRORS } from "@/lib/auth/wechat-web";
 import styles from "../../login/login.module.css";
 
@@ -181,6 +189,16 @@ export default function LearnerLoginPage() {
   const registrationCodeSent = Boolean(registerChallengeId);
 
   useEffect(() => {
+    const prefilledAccount = consumePasswordChangedLoginAccount();
+    if (!prefilledAccount) return;
+    startTransition(() => {
+      setAccount((current) => current || prefilledAccount);
+      setMode("password");
+      setRegistering(false);
+    });
+  }, []);
+
+  useEffect(() => {
     if (loginFinishingRef.current) return;
     if (accessMode === "user") {
       router.replace(
@@ -273,9 +291,11 @@ export default function LearnerLoginPage() {
   function openRegisterCaptcha(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || captchaOpen) return;
-    if (!username.trim()) return showToast("请输入账号名称", "danger");
+    const usernameError = usernameValidationError(username);
+    if (usernameError) return showToast(usernameError, "danger");
     if (!registerEmail.trim()) return showToast("请输入邮箱地址", "danger");
-    if (registerPassword.length < 12) return showToast("密码至少需要 12 位", "danger");
+    const passwordError = passwordValidationError(registerPassword);
+    if (passwordError) return showToast(passwordError, "danger");
     if (registerPassword !== confirmPassword) return showToast("两次输入的密码不一致", "danger");
     if (!requireConsent(() => setCaptchaOpen(true))) return;
     setCaptchaOpen(true);
@@ -294,7 +314,7 @@ export default function LearnerLoginPage() {
           skipRefresh: true,
           exposeErrorDetail: true,
           body: JSON.stringify({
-            username: username.trim(),
+            username: normalizeUsernameDisplay(username),
             email: registerEmail.trim(),
             password: registerPassword,
             captcha_ticket: ticket,
@@ -589,8 +609,6 @@ export default function LearnerLoginPage() {
                       autoCapitalize="none"
                       spellCheck={false}
                       placeholder="3–32 个字符"
-                      minLength={3}
-                      maxLength={32}
                       required
                       disabled={disabled}
                     />
@@ -617,7 +635,7 @@ export default function LearnerLoginPage() {
                   </div>
                 </div>
                 <div className={styles.field}>
-                  <label htmlFor="register-password">设置密码（至少 12 位）</label>
+                  <label htmlFor="register-password">设置密码（至少 {MIN_USER_PASSWORD_LENGTH} 个字符）</label>
                   <div className={styles.inputShell}>
                     <LockKeyhole className={styles.fieldIcon} aria-hidden="true" />
                     <Input
@@ -628,8 +646,8 @@ export default function LearnerLoginPage() {
                       value={registerPassword}
                       onChange={(event) => setRegisterPassword(event.target.value)}
                       autoComplete="new-password"
-                      placeholder="至少 12 位"
-                      minLength={12}
+                      placeholder={`至少 ${MIN_USER_PASSWORD_LENGTH} 个字符`}
+                      minLength={MIN_USER_PASSWORD_LENGTH}
                       required
                       disabled={disabled}
                     />
@@ -648,7 +666,7 @@ export default function LearnerLoginPage() {
                       onChange={(event) => setConfirmPassword(event.target.value)}
                       autoComplete="new-password"
                       placeholder="再次输入密码"
-                      minLength={12}
+                      minLength={MIN_USER_PASSWORD_LENGTH}
                       required
                       disabled={disabled}
                     />

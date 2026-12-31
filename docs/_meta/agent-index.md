@@ -24,12 +24,12 @@ python3 scripts/docs/kb.py check --strict
 
 - [Admin 后台与治理工作区](../topics/admin.md) — 主题导航，更新于 2026-12-29。Admin 与用户身份域隔离；权限和审计不能由前端自造
 - [架构与运行时](../topics/architecture.md) — 主题导航，更新于 2026-12-29。架构事实以代码、K3s 清单和运行时配置为准
-- [认证、身份与账号安全](../topics/auth.md) — 主题导航，更新于 2026-12-29。安全边界以代码、当前授权和专项 auth 记录为准
+- [认证、身份与账号安全](../topics/auth.md) — 主题导航，更新于 2026-12-31。安全边界以代码、当前授权和专项 auth 记录为准
 - [后端、API 与数据库](../topics/backend-data.md) — 主题导航，更新于 2026-12-29。路由/字段的最终事实是代码与运行时 OpenAPI；本文只负责找入口
 - [小程序、用户 Web 与 UI](../topics/clients.md) — 主题导航，更新于 2026-12-29。小程序和 Web 共享后端，但页面/渲染/交互规则不同，不要互相套用
 - [部署、环境与数据安全](../topics/deployment-data.md) — 主题导航，更新于 2026-12-29。生产操作必须单独授权；本文不是执行授权
 - [公式、函数图、知识图谱与导出](../topics/formula-export.md) — 主题导航，更新于 2026-12-29。公式与导出是独立内容域，不要混入刷题/复习核心链路
-- [治理、规则与协作](../topics/governance.md) — 主题导航，更新于 2026-12-29。本页不复制规则正文；改动前以根 AGENTS.md、项目规则、当前源码/环境开关和当前授权为准
+- [治理、规则与协作](../topics/governance.md) — 主题导航，更新于 2026-12-31。本页不复制规则正文；改动前以根 AGENTS.md、项目规则、当前源码/环境开关和当前授权为准
 - [OCR、AI 与导入](../topics/import-ai.md) — 主题导航，更新于 2026-12-29。OCR/AI 是辅助能力；不可用时核心刷题必须继续工作
 - [学习闭环：刷题、错题、复习与统计](../topics/learning.md) — 主题导航，更新于 2026-12-28。业务规则以服务代码和 API 分册为准
 - [质量、审计、Bug 与历史](../topics/quality-history.md) — 主题导航，更新于 2026-12-29。历史结论是证据，不是当前承诺；先看日期、范围和方法
@@ -60,16 +60,16 @@ python3 scripts/docs/kb.py check --strict
 | [Review Algorithm (SM-2)](../architecture/REVIEW_ALGORITHM.md) | reference | 当前复习调度实现说明。最后更新：2026-12-29（按当前 review.py、sm2service.py、reviewscheduler.py 与测试清单核对） |
 | [SM-2 复习调度系统设计](../architecture/REVIEW_SYSTEM_DESIGN.md) | reference | 基于代码真实状态的架构设计文档。描述当前系统边界、数据职责、同步策略与技术债。 最后更新：2026-12-29（按当前源码复核版本绑定、occurrence 序号、请求幂等与分组时长边界；ReviewSchedule 仍为唯一数据源） |
 | [2240AI 系统架构](../architecture/SYSTEM_ARCHITECTURE.md) | reference | 基于代码与运行时索引（Codebase Memory）整理，不含未来设计。全篇核对：2026-09-02；2026-10-19/20 补充分批职责拆分说明；2026-10-23 修正模块清单文件名、services 文件数、gradebatch 端点与时区表述；2026-12-27 生产运行已迁移到单节点 K3s；2026-12-28 校正 FastAPI 版本、普通用户多身份口径、服务目录描述与当前生产入口；2026-12-29 校正 PyMuPDF 版本、批量图片服务位置… |
-| [多身份认证与四域入口](../auth/multi-identity-auth.md) | reference | 更新时间：2026-12-29（当前源码核对） 当前范围： - 普通用户与 Admin 仍是彼此隔离的身份域；Admin 不通过小程序关联、网站 OAuth 或 UnionID 获得登录能力或权限。 - 网站微信 OAuth + UnionID 已实现，WECHATWEBENABLED 默认关闭；开启后用于网站微信登录、已登录 Web 用户绑定及微信 step-up。网站 AppID 对应 wechatweb 身份，不得与小程序的 wechat 身份混用 |
+| [多身份认证与四域入口](../auth/multi-identity-auth.md) | reference | 更新时间：2026-12-30（当前源码核对） 当前范围： - 2026-12-30：普通用户首次设置密码不再要求填写登录账号；后端静默生成并持久化稳定随机别名（mg-...），已有本站已验证邮箱时优先以邮箱作为重新登录标识，未验证邮箱不能用于密码登录。普通用户密码策略为至少 8 个 Unicode 码点、至多 72 个 UTF-8 字节，不再强制大小写/数字组合；Admin 密码策略保持独立不变。 - 普通用户与 Admin 仍是彼此隔离的身份域；Admin 不通过小程序关… |
 | [API Specification](../backend/API_SPEC.md) | reference | Status: Active · Last verified: 2026-12-28 Source of truth: 代码与运行时 OpenAPI 是最终依据；本页与分区文档用于导航和契约说明，若与实际实现不一致，以代码和运行时 OpenAPI 为准。 Scope: 本索引覆盖用户端 /api/v1 的认证与用户、题库、练习、错题、复习、答题行为、AI、统计看板、知识点、题库导入、代码 RAG、通知、番茄钟、408 考试、公式与速记卡、游客体验、408 智能学习中心的掌握度… |
 | [Database Schema](../backend/DB_SCHEMA.md) | reference | MemoGrad / 22408AI 数据库结构参考索引。完整表结构已按领域拆分；本页只保留状态、表注册表摘要、分册入口和维护规则 |
-| [存储设计](../backend/STORAGE_DESIGN.md) | reference | 2240AI 存储架构设计说明。存储抽象按 backend/app/services/storagebackend.py 核对（2026-09-02）；2026-12-28 已将生产运行与持久化描述更新为单节点 K3s，旧 Compose 命名卷仅作回退资料。 2026-12-12 身份存储更正：普通用户身份由 userauthidentities 承载，可选账号密码凭据在 userpasswords；users.openid 仅为迁移兼容。Admin 密码仍使用独立身份域… |
+| [存储设计](../backend/STORAGE_DESIGN.md) | reference | 2240AI 存储架构设计说明。存储抽象按 backend/app/services/storagebackend.py 核对（2026-09-02）；2026-12-28 已将生产运行与持久化描述更新为单节点 K3s，旧 Compose 命名卷仅作回退资料。 2026-12-31 身份存储更正：普通用户身份由 userauthidentities 承载，可选账号密码凭据在 userpasswordcredentials；users.openid 仅为迁移兼容。Admin 密… |
 | [本地→云端增量同步](../backend/SYNC_LOCAL_TO_CLOUD.md) | reference | 本地开发环境（i7 + RTX3060）执行大规模 OCR 导入后，通过增量同步将 questions、tags 以及题目知识点关联（questionknowledgepoints）推送到生产环境（2026-12-27 迁移后的单节点 K3s，宿主机 4 vCPU / 约 3.57 GiB RAM + PostgreSQL，见单节点迁移运行手册） |
 | [Admin UI Rules](../frontend/ADMIN_UI_RULES.md) | reference | 版本：v1.38（当前实现一致性修订） \| 更新：2026-12-29 本文件包含现行规则与注明日期的历史记录；新增 §17 为后续 UI 变更的交付要求，不代表全站已完成该基线验收。实现及验收状态见 docs/ui-refactor/migration-report.md。 布局补充：已移除外壳的 1680px、共享 ManagementPage 的 1580px 和仪表盘根容器的 1680px 默认限宽。页面根容器铺满可用空间，不用居中或改成左对齐掩盖遗留限宽；正文、表单… |
 | [组件规则](../frontend/COMPONENT_RULES.md) | reference | 2240AI 前端组件命名、使用规范。基于小程序原生框架。 适用范围：miniprogram/；Web Admin 组件复用、键盘、焦点与浮层规则见 ADMINUIRULES，已实施原语见 Admin 设计系统 |
 | [设计系统 (Design System)](../frontend/DESIGN_SYSTEM.md) | reference | 2240AI 小程序设计系统。2026-12-29 按 miniprogram/app.wxss、styles/tokens.wxss 与 styles/components.wxss 复核；旧全局颜色/间距/圆角/文字/阴影工具类已在 20060b481 移除，现行基础样式由页面默认与页面/组件局部 WXSS 共同承担。 本文仅维护原生微信小程序 Token；Web Admin 的 CSS 变量、主题及页面例外见 Admin 设计系统，通用 Web UI 交付规则见 ADM… |
 | [UI Rules](../frontend/UI_RULES.md) | reference | 2240AI 原生微信小程序设计规范。包含基础样式、共享组件原语、页面结构、交互规则。 2026-12-29 复核：miniprogram/styles/tokens.wxss 与 styles/components.wxss 已精简，旧颜色/间距/圆角/文字/阴影与按钮、卡片、标签等全局工具类不再存在；现行样式以 app.wxss 页面默认值、页面/组件局部 WXSS 与少量共享原语为准。 适用范围：miniprogram/ 的 WXML／WXSS／rpx；Web Admi… |
-| [用户 Web 认证入口](../frontend/USER_WEB_AUTH.md) | reference | 更新时间：2026-12-30 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页）： - 2026-12-30 新增用户 Web /practice/knowledge 知识点练习页，复用知识地图目录与现有随机练习流程，见 2026-12-30 知识点练习页。 - 根路径按请求 Host 分流（admin-frontend/src/app/page.tsx:8-17）：Admin Host 进入 /dashboard，其他 Host 进入 /w… |
+| [用户 Web 认证入口](../frontend/USER_WEB_AUTH.md) | reference | 更新时间：2026-12-30 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页、首次设置密码与登录衔接）： - 2026-12-30 新增用户 Web /practice/knowledge 知识点练习页，复用知识地图目录与现有随机练习流程，见 2026-12-30 知识点练习页。 - 2026-12-30 普通用户首次设置密码改为只输入新密码并完成滑块确认；后端静默生成稳定随机登录名。重新登录页通过同源一次性 sessionStorage… |
 | [Render Invariant — 小程序题干渲染架构规范](../frontend/render-invariant.md) | reference | 同一份题干只能经过一个渲染引擎，产生一个渲染根节点 |
 | [客户端协议版本与登录发布检查](../operations/client-consent-release.md) | active | 适用于小程序、用户 Web、Admin 共用前端工程和后端的发布、回退与登录排障。每次发布都核对协议兼容性；只有协议内容或明确的同意要求发生变化时才评审升级协议版本，不随应用 tag、发布日期或普通 UI 修改自动更新 |
 | [GitHub Actions 发布单节点 K3s](../operations/k3s-github-actions.md) | reference | .github/workflows/deploy.yml 的 Deploy 工作流提供按 release tag 手动发布镜像的入口，不再调用 Compose，不在生产主机构建，不公开 Kubernetes API，也不执行数据库 Schema 迁移 |

@@ -73,7 +73,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 ## 4. 身份与认证
 
 - 普通用户学习数据所有者为 `users.id`；登录身份由 `user_auth_identities` 承载，唯一键为 `provider + namespace + subject`。
-- 已实现身份：微信、本站验证邮箱、GitHub、可选账号密码（provider `password`，凭据在 `user_passwords`）。
+- 已实现身份：微信、本站验证邮箱、GitHub、可选账号密码（provider `password`，凭据在 `user_password_credentials`）。首次设置普通用户密码时可由后端静默生成稳定随机登录名，并优先返回已验证邮箱作为重新登录标识；未验证邮箱不能用于密码登录。
 - `users.openid` 是迁移兼容字段，不再是唯一身份来源。
 - Web 会话使用 access token + HttpOnly refresh cookie；用户与 Admin 使用隔离的 JWT/身份域。
 - Admin 使用独立用户名/密码，可选已验证邮箱 OTP、JWT、Cookie、RBAC 与审计。

@@ -13,6 +13,10 @@ from app.api.v1 import auth_password
 from app.core.cache import cache
 from app.core.config import settings
 from app.core.database import Base, get_db
+from app.core.time_utils import utcnow
+from app.models.user import User
+from app.models.user_auth import UserAuthIdentity
+from app.models.user_password import UserPasswordCredential
 from app.models.user_security_event import UserSecurityEvent
 from app.services import (
     email_otp_service,
@@ -79,11 +83,12 @@ def registration_payload(
     *,
     username: str = "study-user",
     email: str = "study@example.com",
+    password: str = TEST_PASSWORD,
 ) -> dict:
     return {
         "username": username,
         "email": email,
-        "password": TEST_PASSWORD,
+        "password": password,
         "captcha_ticket": "a" * 32,
         "accepted_terms": True,
         "agreement_version": settings.USER_AGREEMENT_VERSION,
@@ -651,3 +656,215 @@ async def test_user_password_reset_requires_step_up(password_client):
         },
     )
     assert login.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "password",
+    [
+        "abcdefgh",
+        "12345678",
+        "ab cd ef",
+        "考研 学习 2027",
+        "😀" * 8,
+        "学" * 24,
+    ],
+)
+def test_user_password_policy_accepts_simple_unicode_and_spaces(password):
+    user_password_service.validate_user_password(password)
+
+
+@pytest.mark.parametrize("password", ["1234567", "😀" * 7])
+def test_user_password_policy_rejects_below_minimum_length(password):
+    with pytest.raises(ValueError, match="至少需要 8"):
+        user_password_service.validate_user_password(password)
+
+
+@pytest.mark.parametrize("password", ["a" * 73, "学" * 25, "学" * 24 + "a"])
+def test_user_password_policy_rejects_more_than_72_utf8_bytes(password):
+    with pytest.raises(ValueError, match="72 字节"):
+        user_password_service.validate_user_password(password)
+
+
+def test_username_and_login_account_normalization():
+    assert user_password_service.normalize_username("  ＬＥＡＲＮＥＲ_２０２６ ") == (
+        "LEARNER_2026",
+        "learner_2026",
+    )
+    assert user_password_service.normalize_optional_username(None) is None
+    assert user_password_service.normalize_optional_username("  \u3000 ") is None
+    assert user_password_service.normalize_optional_username("  Ｆｏｏ  ") == (
+        "Foo",
+        "foo",
+    )
+    assert user_password_service.normalize_login_account(
+        "  ＬＥＡＲＮＥＲ_２０２６ "
+    ) == ("password", "learner_2026")
+    assert user_password_service.normalize_login_account(
+        " owner@ＴＥＳＴ．ＩＮＶＡＬＩＤ "
+    ) == ("email", "owner@test.invalid")
+
+
+def test_generate_username_candidate_is_valid_and_not_sequential():
+    candidates = [
+        user_password_service.generate_username_candidate() for _ in range(120)
+    ]
+    assert all(candidate.startswith("mg-") for candidate in candidates)
+    assert all(len(candidate) == 15 for candidate in candidates)
+    assert all(
+        user_password_service.normalize_username(candidate)[1] == candidate
+        for candidate in candidates
+    )
+    assert len(set(candidates)) >= 115
+
+
+@pytest.mark.asyncio
+async def test_registration_accepts_eight_character_password(password_client):
+    client, _factory = password_client
+    started = await client.post(
+        "/api/v1/auth/password/register/start",
+        json=registration_payload(password="abcdefgh"),
+    )
+    assert started.status_code == 200, started.json()
+    verified = await client.post(
+        "/api/v1/auth/password/register/verify",
+        json={
+            "challenge_id": started.json()["challenge_id"],
+            "code": "123456",
+            "client": "web",
+        },
+    )
+    assert verified.status_code == 200, verified.json()
+    login = await client.post(
+        "/api/v1/auth/password/login",
+        json={"account": "study-user", "password": "abcdefgh", "client": "web"},
+    )
+    assert login.status_code == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("password", ["1234567", "学" * 25, "a" * 73])
+async def test_registration_rejects_invalid_password(password_client, password):
+    client, _factory = password_client
+    started = await client.post(
+        "/api/v1/auth/password/register/start",
+        json=registration_payload(password=password),
+    )
+    assert started.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_password_change_accepts_simple_eight_character_password(password_client):
+    client, _factory = password_client
+    session = await _register_and_get_session(
+        client, username="policy-user", email="policy@example.com"
+    )
+    headers = {"Authorization": f"Bearer {session['access_token']}"}
+    for password in ("1234567", "学" * 25):
+        rejected = await client.post(
+            "/api/v1/auth/password/change",
+            json={"current_password": TEST_PASSWORD, "new_password": password},
+            headers=headers,
+        )
+        assert rejected.status_code == 422
+    changed = await client.post(
+        "/api/v1/auth/password/change",
+        json={"current_password": TEST_PASSWORD, "new_password": "abcdefgh"},
+        headers=headers,
+    )
+    assert changed.status_code == 200, changed.json()
+    login = await client.post(
+        "/api/v1/auth/password/login",
+        json={"account": "policy-user", "password": "abcdefgh", "client": "web"},
+    )
+    assert login.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_password_reset_accepts_unicode_password(password_client):
+    client, _factory = password_client
+    session = await _register_and_get_session(
+        client, username="policy-reset", email="policy-reset@example.com"
+    )
+    headers = {"Authorization": f"Bearer {session['access_token']}"}
+    email_identity = next(
+        item for item in session["user"]["identities"] if item["provider"] == "email"
+    )
+    proof = await user_auth_service.issue_step_up_token(
+        session["user"]["id"], email_identity["id"]
+    )
+    for password in ("1234567", "学" * 25):
+        rejected = await client.post(
+            "/api/v1/auth/password/reset",
+            json={"step_up_token": proof, "new_password": password},
+            headers=headers,
+        )
+        assert rejected.status_code == 422
+    unicode_password = "考研 学习 2027"
+    reset = await client.post(
+        "/api/v1/auth/password/reset",
+        json={"step_up_token": proof, "new_password": unicode_password},
+        headers=headers,
+    )
+    assert reset.status_code == 200, reset.json()
+    login = await client.post(
+        "/api/v1/auth/password/login",
+        json={
+            "account": "policy-reset",
+            "password": unicode_password,
+            "client": "web",
+        },
+    )
+    assert login.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_login_accepts_existing_short_password_but_rejects_unverified_email(
+    password_client,
+):
+    client, factory = password_client
+    hashed = user_password_service.password_context.hash("old12")
+    async with factory() as db:
+        user = User(nickname="legacy")
+        db.add(user)
+        await db.flush()
+        password_identity = UserAuthIdentity(
+            user_id=user.id,
+            provider="password",
+            namespace="user",
+            subject="legacy-user",
+            verified_at=utcnow(),
+        )
+        db.add(password_identity)
+        await db.flush()
+        db.add(
+            UserPasswordCredential(
+                identity_id=password_identity.id,
+                password_hash=hashed,
+                password_changed_at=utcnow(),
+            )
+        )
+        db.add(
+            UserAuthIdentity(
+                user_id=user.id,
+                provider="email",
+                namespace="user",
+                subject="legacy@example.com",
+                verified_at=None,
+            )
+        )
+        await db.commit()
+    login = await client.post(
+        "/api/v1/auth/password/login",
+        json={"account": "legacy-user", "password": "old12", "client": "web"},
+    )
+    assert login.status_code == 200, login.text
+    email_login = await client.post(
+        "/api/v1/auth/password/login",
+        json={"account": "legacy@example.com", "password": "old12", "client": "web"},
+    )
+    assert email_login.status_code == 401
+    overlong = await client.post(
+        "/api/v1/auth/password/login",
+        json={"account": "legacy-user", "password": "学" * 25, "client": "web"},
+    )
+    assert overlong.status_code == 422

@@ -1,6 +1,6 @@
 # 治理、规则与协作
 
-> 主题导航，更新于 2026-12-29。本页不复制规则正文；改动前以根 `AGENTS.md`、项目规则、当前源码/环境开关和当前授权为准。
+> 主题导航，更新于 2026-12-31。本页不复制规则正文；改动前以根 `AGENTS.md`、项目规则、当前源码/环境开关和当前授权为准。
 
 ## 先读
 
@@ -24,7 +24,7 @@
 ## 当前口径（易冲突点）
 
 - 项目已上线，处于稳定性治理和兼容重构阶段，不以“功能能跑”为交付标准。
-- 普通用户登录身份包括小程序微信、本站验证邮箱、GitHub、受开关控制的 Web 微信 OAuth/UnionID，以及可选账号密码；账号密码可在 Web 设置、修改和删除，存储于 `user_passwords`，无独立功能总开关。管理员身份域继续独立。
+- 普通用户登录身份包括小程序微信、本站验证邮箱、GitHub、受开关控制的 Web 微信 OAuth/UnionID，以及可选账号密码；账号密码可在 Web 设置、修改和删除，存储于 `user_password_credentials`，首次设置由后端静默生成登录名，普通用户密码至少 8 个 Unicode 码点且至多 72 个 UTF-8 字节，无独立功能总开关。管理员身份域继续独立。
 - 认证开关默认值以源码为准：`AUTH_EMAIL_ENABLED=false`、`WECHAT_WEB_ENABLED=false`、`USER_MINI_BINDING_ENABLED=false`、`USER_MINI_BINDING_CLIENT_READY=false`、`ADMIN_MINI_BINDING_ENABLED=false`、`ADMIN_MINI_BINDING_CLIENT_READY=false`。Web 微信还需完整网站/小程序凭据、开放平台 namespace、固定回调与 TTL；用户统一和管理员关联均需有效小程序 AppID/Secret 且不依赖 `WECHAT_WEB_ENABLED`。生产是否开启必须检查实际环境，不能用源码或历史发布记录推断。
 - Web 微信 OAuth/UnionID 只用于普通用户 Web 登录与显式身份绑定；未知 UnionID 不创建空账号，跨账号冲突拒绝，不迁移、覆盖或自动合并学习记录。
 - 普通用户账号统一受 `USER_MINI_BINDING_ENABLED` 与 `USER_MINI_BINDING_CLIENT_READY` 控制，由有效 Web 会话与一次性滑块发起，小程序明确同意、重新 `wx.login` 并选择双端昵称；以小程序 `users.id` 为主，只迁移白名单内无冲突数据，任一冲突终止整次操作，禁止自动合并、静默覆盖或解绑拆分。

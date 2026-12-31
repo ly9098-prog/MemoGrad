@@ -16,9 +16,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OtpInput } from "@/components/ui/otp-input";
 import { CredentialField } from "./credential-field";
-import { passwordValidationError } from "./account-password-validation";
 import { apiRequest } from "@/lib/api/client";
 import type { LoginResponse } from "@/lib/api/types";
+import { adminPasswordValidationError } from "@/lib/admin-user-utils";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { prepareAdminLoginRedirect } from "@/lib/auth/admin-login-redirect";
 
@@ -147,7 +147,7 @@ export function SecuritySettings() {
   async function changePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (passwordLoading) return;
-    const validationError = passwordValidationError(newPassword);
+    const validationError = adminPasswordValidationError(newPassword);
     if (validationError) {
       setError(validationError);
       return;
@@ -360,6 +360,7 @@ export function SecuritySettings() {
                 required
               />
               <CredentialField label="新密码" showRequirements
+                policy="admin"
                 disabled={passwordLoading}
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}

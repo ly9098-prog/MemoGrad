@@ -40,6 +40,8 @@ export function statusToQuery(status: StatusFilter): boolean | undefined {
 }
 
 const ADMIN_ROLE_NAMES = new Set(["super_admin", "admin", "user"]);
+export const ADMIN_PASSWORD_MIN_LENGTH = 12;
+export const ADMIN_PASSWORD_MAX_BYTES = 72;
 
 export type PasswordChecks = {
   length: boolean;
@@ -53,11 +55,26 @@ export type PasswordChecks = {
  */
 export function checkPassword(password: string): PasswordChecks {
   return {
-    length: password.length >= 12,
+    length: password.length >= ADMIN_PASSWORD_MIN_LENGTH,
     uppercase: /[A-Z]/.test(password),
     lowercase: /[a-z]/.test(password),
     digit: /\d/.test(password),
   };
+}
+
+export function adminPasswordValidationError(password: string) {
+  if (
+    password.length < ADMIN_PASSWORD_MIN_LENGTH
+    || !/[A-Z]/.test(password)
+    || !/[a-z]/.test(password)
+    || !/\d/.test(password)
+  ) {
+    return `密码需至少 ${ADMIN_PASSWORD_MIN_LENGTH} 位，并同时包含大写字母、小写字母和数字`;
+  }
+  if (new TextEncoder().encode(password).length > ADMIN_PASSWORD_MAX_BYTES) {
+    return `密码不能超过 ${ADMIN_PASSWORD_MAX_BYTES} 字节，请缩短后重试`;
+  }
+  return "";
 }
 
 /**

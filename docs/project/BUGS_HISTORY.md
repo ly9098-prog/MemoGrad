@@ -2,6 +2,16 @@
 
 > 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和运行时证据为准。
 
+## 2026-12-30 · GitHub 用户首次设置密码静默生成登录名与普通用户密码策略放宽（本地修复并验证，未提交/未推送/未部署）
+
+- **现象与根因**：GitHub OAuth 只持久化稳定数字 ID，未保存可变 `login`，也没有可复用的 `password` 身份或本站已验证邮箱。`AccountPasswordDialog` 在未设置密码时仍要求用户填写 3–32 位“登录账号”并随请求提交；`POST /auth/password/set` 的 `username` 为必填，GitHub 用户无法在不知情或不可见的情况下完成设置并记住登录名。后端还缺少以已验证邮箱作为密码登录入口的响应衔接，登录页无法把最终登录标识带回；普通用户密码策略原为 12 位且强制大小写与数字，前后端用户名校验和密码规则也存在不一致。
+- **静默生成与事务边界**：`PasswordSetRequest.username` 改为可选，旧客户端传值继续兼容，未提供或为空白时由后端在用户行锁和同一事务内生成 `mg-` + 12 位随机小写字母/数字的稳定登录名（约 60 bit 随机量，不含 GitHub login、邮箱或内部数字 ID）。生成前检查已有身份与墓碑并跳过占用项；身份与 `UserPasswordCredential` 在嵌套保存点内成对写入，唯一约束碰撞最多尝试 8 次，耗尽或并发冲突完整回滚，不留下半成品。使用现有 `(provider, namespace, subject)` / `(user_id, provider, namespace)` 唯一约束与 `user_identity_tombstones`，无需数据库迁移。生成后 `subject` 在登录、OAuth 刷新、修改或重置密码时保持不变；删除密码沿用现有生命周期清理身份与凭据，重新设置生成新的唯一别名。旧客户端提交的自定义用户名继续按 NFKC、首尾空白清理和 `casefold` 规范化，并检查大小写折叠冲突与墓碑。
+- **最终登录标识与邮箱边界**：`POST /auth/password/set` 保留 `status`、`reauthentication_required` 字段，并新增 `login_account`、`login_account_type`（`email`/`username`）与 `email_verified`。当前用户存在本站已验证 `email` 身份时优先返回规范化邮箱；没有可用邮箱时返回生成的别名或旧客户端提交的规范化用户名。`find_password_credential` 明确拒绝 `verified_at` 为空的邮箱身份，未验证邮箱既不会作为响应标识，也不能用于邮箱+密码登录。仍保留原有设置后撤销 refresh token、更新 `user_nbf`、清 Cookie 与重新登录的安全语义。
+- **前端衔接**：`AccountPasswordDialog` 在未设置密码时只保留一次新密码输入和既有滑块确认，不显示“登录账号”输入框，不显示生成预告或确认按钮；安全说明仅提示设置后需重新登录且仍可使用原有登录方式。请求不再发送手动 `username`；修改/重置密码路径不变。首次设置成功后，前端将后端返回的最终登录标识写入同源一次性 `sessionStorage` 键 `user_password_changed_login`，再跳转 `/account/login?password_changed=1`；登录页挂载即读取并删除该键，预填“账号名称或邮箱”，不把邮箱/账号放入 URL、不使用 `localStorage`，缺失或存储不可用时安全回退为空账号，同时保留原“登录密码已更新，请使用新密码重新登录。”提示。账号安全页继续展示密码身份的“登录账号：”，生成别名不会变成不可见信息。前端用户名校验收敛为与后端一致的 NFKC + strip、3–32 码点和字符/首尾规则。
+- **密码策略**：普通用户改为至少 8 个 Unicode 码点、至多 72 个 UTF-8 字节，去掉大写、小写、数字和特殊字符强制组合；允许空格、中文及其他 Unicode 字符和粘贴，超过 72 字节显式拒绝且不静默截断。后端共享策略位于 `backend/app/core/user_password_policy.py`，前端对应 `admin-frontend/src/lib/auth/user-credentials.ts`，使用一致的码点与 UTF-8 字节计数并同步注册、设置、修改、重置入口及提示。登录接口继续只校验 bcrypt 72 字节上限，接受既有短密码或历史密码；Admin 密码、修改密码与找回密码仍保持独立的 12 位且含大小写字母和数字策略，未放宽。
+- **验证**：后端 `APP_ENV=test` 认证相关回归 9 个测试文件 171 项通过（含聚焦 `test_account_security_management.py` / `test_user_password_auth.py` 61 项；覆盖 GitHub-only 静默设置、最终登录标识、邮箱/生成名登录、旧客户端用户名、手动冲突与墓碑、自动碰撞/竞态/耗尽重试、删除后重设、并发设置、修改/重置稳定性、缓存失败回滚、未验证邮箱拒绝、NFKC/casefold 规范化与密码边界）。`python3 -m compileall -q app`、`ruff check app/ --ignore I001,F401,N818` 与改动文件严格 Ruff 通过。前端 `npm run check` 通过：TypeScript、ESLint（0 errors、73 项既有 warnings）、267 个 Vitest 文件／2792 项测试、Next 生产构建；新增定向测试 8 个文件 97 项全部通过。知识库 `python3 scripts/docs/kb.py build` 与 `check --strict` 通过（生成文件见 `docs/_meta/`）。
+- **接口与发布风险**：未执行数据库迁移、未连接生产、未提交/推送/部署。新前端不再发送 `username`，滚动发布时须先发布后端再发布 Web 构建，否则旧后端会对缺失字段返回 422；旧客户端配新后端可继续传自定义用户名或留白由后端生成。真实 GitHub OAuth 回调、真实浏览器/设备交互和生产回归仍待发布后由主人验收。
+
 ## 2026-12-30 · 知识点练习科目筛选、深链范围与目录缓存（本地修复并验证，未推送/部署）
 
 - **现象与根因**：知识点练习页曾把 `knowledge-map/overview` 科目与 `/practice/subjects?available_only=true` 取交集，导致真实后端返回的 4 个 core 科目被收窄，零题科目被隐藏。知识点练习深链中的科目或知识点 ID 不存在时，页面还可能先回退首个科目或将失配知识点解释为“全部范围”，让用户进入比链接意图更宽的题目范围。`scope_ready=false` 时禁用的 TanStack Query 仍处于 pending，页面会一直显示加载；交卷后知识点目录统计缓存也未失效，返回页可能继续显示旧数据。

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  adminPasswordValidationError,
   checkPassword,
   isPasswordReady,
   isFormReady,
@@ -56,6 +57,19 @@ describe("isPasswordReady", () => {
   });
   it("false for weak password", () => {
     expect(isPasswordReady("weak")).toBe(false);
+  });
+});
+
+describe("adminPasswordValidationError", () => {
+  it("keeps the stronger admin composition policy separate from ordinary users", () => {
+    expect(adminPasswordValidationError("abcdefgh")).toContain("大写字母");
+    expect(adminPasswordValidationError("Aa1234567890")).toBe("");
+  });
+
+  it("enforces the 72-byte boundary for admin credentials", () => {
+    const exact = `Aa1${"学".repeat(23)}`;
+    expect(adminPasswordValidationError(exact)).toBe("");
+    expect(adminPasswordValidationError(`${exact}a`)).toContain("72 字节");
   });
 });
 

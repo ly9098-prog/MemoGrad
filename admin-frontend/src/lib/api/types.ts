@@ -276,6 +276,14 @@ export type LoginResponse = {
   permissions: string[];
 };
 
+export type PasswordSetResponse = {
+  status: string;
+  reauthentication_required: boolean;
+  login_account?: string;
+  login_account_type?: "email" | "username";
+  email_verified?: boolean;
+};
+
 export type MeResponse = {
   user: AuthUser;
   role: Role;

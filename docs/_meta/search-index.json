@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T21:19:57+08:00",
+  "generated_at": "2026-12-31T08:12:53+08:00",
   "count": 365,
   "documents": [
     {
@@ -4643,7 +4643,7 @@
       "area": "auth",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "用户明确要求以滑块替代独立“敏感操作验证”，并补齐密码设置、修改、删除入口。普通用户此前需要先验证邮箱/GitHub，再勾选账号统一说明，再滑块获取关联码；现改为有效 Web 会话 + 滑块获取关联码，小程序核对并同意后统一账号",
+      "summary": "2026-12-30 更正（当前口径）：首次设置密码不再要求用户填写或提前看到“登录账号”。POST /api/v1/auth/password/set 的 username 对旧客户端保留为可选兼容字段，新客户端不传；后端在用户锁与同一事务内静默生成稳定、全局唯一、无个人信息的 mg-... 随机登录名，并在响应中返回 loginaccount、loginaccounttype 与 emailverified。当前用户有已验证邮箱时优先返回邮箱，未验证邮箱不能用于密码登录…",
       "tags": [],
       "headings": [
         "认证边界",
@@ -4793,7 +4793,7 @@
       "area": "auth",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "更新时间：2026-12-29（当前源码核对） 当前范围： - 普通用户与 Admin 仍是彼此隔离的身份域；Admin 不通过小程序关联、网站 OAuth 或 UnionID 获得登录能力或权限。 - 网站微信 OAuth + UnionID 已实现，WECHATWEBENABLED 默认关闭；开启后用于网站微信登录、已登录 Web 用户绑定及微信 step-up。网站 AppID 对应 wechatweb 身份，不得与小程序的 wechat 身份混用",
+      "summary": "更新时间：2026-12-30（当前源码核对） 当前范围： - 2026-12-30：普通用户首次设置密码不再要求填写登录账号；后端静默生成并持久化稳定随机别名（mg-...），已有本站已验证邮箱时优先以邮箱作为重新登录标识，未验证邮箱不能用于密码登录。普通用户密码策略为至少 8 个 Unicode 码点、至多 72 个 UTF-8 字节，不再强制大小写/数字组合；Admin 密码策略保持独立不变。 - 普通用户与 Admin 仍是彼此隔离的身份域；Admin 不通过小程序关…",
       "tags": [],
       "headings": [
         "1. 身份边界",
@@ -5026,7 +5026,7 @@
       "area": "backend",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "2240AI 存储架构设计说明。存储抽象按 backend/app/services/storagebackend.py 核对（2026-09-02）；2026-12-28 已将生产运行与持久化描述更新为单节点 K3s，旧 Compose 命名卷仅作回退资料。 2026-12-12 身份存储更正：普通用户身份由 userauthidentities 承载，可选账号密码凭据在 userpasswords；users.openid 仅为迁移兼容。Admin 密码仍使用独立身份域…",
+      "summary": "2240AI 存储架构设计说明。存储抽象按 backend/app/services/storagebackend.py 核对（2026-09-02）；2026-12-28 已将生产运行与持久化描述更新为单节点 K3s，旧 Compose 命名卷仅作回退资料。 2026-12-31 身份存储更正：普通用户身份由 userauthidentities 承载，可选账号密码凭据在 userpasswordcredentials；users.openid 仅为迁移兼容。Admin 密…",
       "tags": [],
       "headings": [
         "数据库",
@@ -6826,10 +6826,11 @@
       "area": "frontend",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "更新时间：2026-12-30 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页）： - 2026-12-30 新增用户 Web /practice/knowledge 知识点练习页，复用知识地图目录与现有随机练习流程，见 2026-12-30 知识点练习页。 - 根路径按请求 Host 分流（admin-frontend/src/app/page.tsx:8-17）：Admin Host 进入 /dashboard，其他 Host 进入 /w…",
+      "summary": "更新时间：2026-12-30 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页、首次设置密码与登录衔接）： - 2026-12-30 新增用户 Web /practice/knowledge 知识点练习页，复用知识地图目录与现有随机练习流程，见 2026-12-30 知识点练习页。 - 2026-12-30 普通用户首次设置密码改为只输入新密码并完成滑块确认；后端静默生成稳定随机登录名。重新登录页通过同源一次性 sessionStorage…",
       "tags": [],
       "headings": [
         "页面定位",
+        "2026-12-30 首次设置密码与重新登录衔接",
         "2026-11-21 实现记录（历史；当前能力见文首）",
         "2026-11-20 初始登录页设计与验证（历史）",
         "参考与选用",
@@ -7978,6 +7979,7 @@
       "summary": "历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准",
       "tags": [],
       "headings": [
+        "2026-12-30 · GitHub 用户首次设置密码静默生成登录名与普通用户密码策略放宽（本地修复并验证，未提交/未推送/未部署）",
         "2026-12-30 · 知识点练习科目筛选、深链范围与目录缓存（本地修复并验证，未推送/部署）",
         "2026-12-30 · 知识地图增量审查：停用节点、覆盖率口径与鉴权断言（本地修复，未提交/部署）",
         "2026-12-30 · SQLite 联调 batch-submit 的 task_outbox 主键无法自增（本地修复，未提交/部署）",
@@ -8931,7 +8933,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-29。安全边界以代码、当前授权和专项 auth 记录为准",
+      "summary": "主题导航，更新于 2026-12-31。安全边界以代码、当前授权和专项 auth 记录为准",
       "tags": [],
       "headings": [
         "先读",
@@ -9024,7 +9026,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-29。本页不复制规则正文；改动前以根 AGENTS.md、项目规则、当前源码/环境开关和当前授权为准",
+      "summary": "主题导航，更新于 2026-12-31。本页不复制规则正文；改动前以根 AGENTS.md、项目规则、当前源码/环境开关和当前授权为准",
       "tags": [],
       "headings": [
         "先读",
