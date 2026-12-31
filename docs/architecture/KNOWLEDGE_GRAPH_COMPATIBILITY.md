@@ -80,6 +80,13 @@
 - 保留既有节点顺序、`knowledge_point_id`、`parent_id`、`depth`、`ancestor_ids`、掌握状态、答题/正确统计和子树知识点统计字段；详细响应新增只赋值默认值，不改变旧客户端字段语义。
 - 无活跃考纲仍 fail-closed 返回 `scope_ready=false` 与空科目，非核心/停用科目保持 404；仅普通学习者登录态可读，不涉及新增权限或数据库迁移。新增已有消费者/服务兼容回归见 `tests/test_services/test_knowledge_map_compatibility.py`、`test_knowledge_map_projections.py`、`test_api/test_knowledge_map_consumer_contracts.py` 与 `tests/architecture/test_knowledge_map_boundaries.py`。
 
+## 9. 2026-12-31 子树答题观测统计
+
+- 生产只读核查确认 app/worker/scheduler 正常，`answer_projection` outbox 均发布且 worker 约 3 秒内完成投影。用户用父节点 `include_descendants=1` 练习时，作答证据按不可变题版本落到后代知识点，`UserKnowledgeState` 因而只在后代累计；原有节点 `attempt_count/correct_count/wrong_count` 只读取节点自身状态，父节点行会显示 0。
+- `GET /api/v1/knowledge-map/subjects/{subject_id}` 与 `GET /api/v1/knowledge-map/points/{id}` 新增 `subtree_attempt_count`、`subtree_correct_count`、`subtree_wrong_count`：对当前节点及展示树全部后代的 `UserKnowledgeState` 直接计数求和。原有直接字段保持当前节点语义，不因前端或旧客户端消费而改变。
+- 子树答题观测与直接字段同口径，按知识点累计；同一道题若映射到子树内多个知识点，会在子树计数中重复出现，不是按 `practice_record_id` 或题目去重的题量。前端若要在父节点行显示整棵子树答题记录，应改读三个 `subtree_*` 字段；本轮按要求未修改前端。
+- 回归覆盖父节点自身无状态、仅后代有 4 次观测时的 `0 / 4` 对比，以及父节点自身再累计 1 次后的 `1 / 5` 对比；HTTP 契约测试覆盖科目树与详情响应均序列化新增字段。无数据库迁移。
+
 ---
 
 ## 相关链接
