@@ -29,7 +29,7 @@ describe("knowledge practice scope", () => {
     expect(knowledgePracticeSubjects({ ...overview, scope_ready: false })).toEqual([]);
   });
 
-  it("keeps subtree identity, avoids cycles and does not add overlapping question counts", () => {
+  it("keeps subtree identity, avoids cycles and falls back to direct counts for older backends", () => {
     expect([...knowledgeScopeIds(points, 2)]).toEqual([2, 3]);
     expect(knowledgeScopeCounts({ subject_id: 4, items: points, overview: { question_count: 45, answered_count: 10, correct_count: 7, wrong_count: 3 } }, 2))
       .toMatchObject({ question_count: 17, answered_count: 9, correct_count: 6, wrong_count: 3, recent_wrong_count: 2, coverage_ratio: .5 });
@@ -43,18 +43,63 @@ describe("knowledge practice scope", () => {
     expect(filterKnowledgePracticePoints(points, 1, "", false, "outline").map(point => point.knowledge_point_id)).toEqual([1, 2, 3, 4]);
   });
 
-  it("maps the confirmed learner knowledge map question aggregates", () => {
+  it("maps the confirmed learner knowledge map question and subtree answer aggregates", () => {
     const source: KnowledgeMapSubjectResponse = { subject: {
       subject_id: 4, subject_code: "data_structure", subject_name: "数据结构",
       total_knowledge_points: 3, trainable_question_count: 45, attempt_count: 12, correct_count: 9, coverage_ratio: .5,
     }, nodes: [{
       knowledge_point_id: 1, name: "树", parent_id: null, depth: 0, descendant_count: 1, has_children: true,
       trainable_question_count: 11, subtree_trainable_question_count: 17, subtree_total_knowledge_points: 2,
-      attempt_count: 8, correct_count: 6, wrong_count: 2, recent_wrong_count: 2, status: "good", mastery_score: 80, confidence: .9,
+      attempt_count: 0, correct_count: 0, wrong_count: 0,
+      subtree_attempt_count: 12, subtree_correct_count: 9, subtree_wrong_count: 3,
+      recent_wrong_count: 2, status: "good", mastery_score: 80, confidence: .9,
     }] };
     const catalog = mapKnowledgeMapCatalog(source);
-    expect(catalog.items[0]).toMatchObject({ question_count: 17, answered_count: 8, correct_count: 6, wrong_count: 2, recent_wrong_count: 2 });
+    expect(catalog.items[0]).toMatchObject({
+      question_count: 17,
+      answered_count: 12,
+      correct_count: 9,
+      wrong_count: 3,
+      recent_wrong_count: 2,
+      answer_count_source: "subtree",
+    });
     expect(catalog.overview).toMatchObject({ question_count: 45, answered_count: 12, correct_count: 9, wrong_count: 3, coverage_ratio: .5 });
+  });
+
+  it("uses a selected parent subtree aggregate directly without double-counting descendants", () => {
+    const source: KnowledgeMapSubjectResponse = { subject: {
+      subject_id: 4, subject_code: "data_structure", subject_name: "数据结构",
+      total_knowledge_points: 3, trainable_question_count: 45,
+      attempt_count: 99, correct_count: 90,
+    }, nodes: [
+      {
+        knowledge_point_id: 1, name: "树", parent_id: null, depth: 0, descendant_count: 1, has_children: true,
+        subtree_trainable_question_count: 17, subtree_total_knowledge_points: 2,
+        attempt_count: 0, correct_count: 0, wrong_count: 0,
+        subtree_attempt_count: 12, subtree_correct_count: 9, subtree_wrong_count: 3,
+        recent_wrong_count: 1, status: "good",
+      },
+      {
+        knowledge_point_id: 2, name: "二叉树", parent_id: 1, depth: 1, descendant_count: 0, has_children: false,
+        subtree_trainable_question_count: 8, subtree_total_knowledge_points: 1,
+        attempt_count: 8, correct_count: 6, wrong_count: 2,
+        subtree_attempt_count: 8, subtree_correct_count: 6, subtree_wrong_count: 2,
+        recent_wrong_count: 1, status: "good",
+      },
+    ] };
+    const catalog = mapKnowledgeMapCatalog(source);
+
+    expect(knowledgeScopeCounts(catalog, 1)).toMatchObject({
+      answered_count: 12,
+      correct_count: 9,
+      wrong_count: 3,
+      recent_wrong_count: 2,
+    });
+    expect(knowledgeScopeCounts(catalog, null)).toMatchObject({
+      answered_count: 99,
+      correct_count: 90,
+      wrong_count: 9,
+    });
   });
 
   it("keeps missing server aggregates unknown instead of inventing an empty scope", () => {

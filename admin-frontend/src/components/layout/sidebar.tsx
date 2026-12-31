@@ -13,6 +13,7 @@ import {
   adminNavigation,
   adminRoutes,
   getActiveAdminRoute,
+  learnerNavigation,
   learnerRoutes,
   type AdminNavigationGroup,
   type AdminNavigationItem,
@@ -92,7 +93,7 @@ export function Sidebar({
 
   const visibleNavigation = useMemo(
     () => accessMode === "user"
-      ? learnerRoutes.map((route): AdminNavigationItem => ({ type: "route", route }))
+      ? learnerNavigation
       : filterNavigation(adminNavigation, permissions, isSuperAdmin),
     [accessMode, permissions, isSuperAdmin],
   );

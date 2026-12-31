@@ -2,6 +2,12 @@
 
 > 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和运行时证据为准。
 
+## 2026-12-31 · 知识点练习侧栏、目录/搜索/排序交互与答完后统计不刷新（本地修复并验证，未提交/部署）
+
+- **现象与根因**：用户端侧栏把“刷题”和“知识点练习”平铺为一级入口；知识点目录二级分支默认展开、一级收起后标题不可稳定点击，且页面存在多段重复口径小字。搜索必须回车，切换筛选/排序时列表高度与行位置突变。帮助问号只是图标，无交互。交卷后统计仍显示 0：前端原先读取节点 direct `attempt_count`，父范围再累加后代 direct 统计；父知识点按 `include_descendants=1` 作答时只写后代学习状态，父节点 direct 统计会合理保持 0，因此父范围和列表持续显示 0。与此同时交卷成功时虽失效了知识地图概览与目录缓存，但答案投影可能仍处于 `pending`，结果页查询 `knowledge-summary` 轮询到 `ready` 后没有再次失效缓存；提前返回知识点页时旧的 30 秒 `staleTime` 缓存继续显示旧值。另发现列表 FLIP 使用视口绝对坐标，页面顶部返回栏或布局变化会被误判为行位移，导致行向上重叠筛选区。
+- **处理**：新增“练习”侧栏分组承载“刷题/知识点练习”，沿用共享展开、选中、键盘与移动端抽屉逻辑；目录改为原生按钮 + `aria-expanded` / `aria-controls` / `inert` 控制，一级始终可见可点、二级默认收起，科目切换通过 key 重置。搜索增加 250ms 防抖、IME composition 保护、回车立即提交、Escape/清空按钮；排序按钮使用旋转箭头和按 `knowledge_point_id` 的 FLIP，筛选与高度变化使用相对容器的 FLIP 与 Web Animations，均支持 reduced-motion。帮助弹层使用既有 Radix Popover 门户，支持 Escape、外部点击、焦点回退与移动端约束；冗余说明移入帮助，并明确答题记录为不按题目去重的知识点观测次数。统计映射优先读取后端 additive `subtree_attempt_count` / `subtree_correct_count` / `subtree_wrong_count`；选中父范围直接使用该节点 `subtree_*`，不再二次累加，整科目继续使用 overview subject summary，旧后端缺字段时回退 direct 或保持未知，不把缺失值写成 0。交卷后结果页与提前返回页共用同一刷新状态机：`processing` 每 2 秒轮询、最多 8 次，网络/5xx 按 1/2/4 秒最多退避 3 次，422/404/401 停止自动重试，超时显示“知识点仍在汇总中”与“重新检查”；`ready` 后再次失效 overview、`knowledge-practice` 与 `practice-subjects` 前缀，`unavailable` 隐藏变化区并仍失效一次，不以乐观值或无限轮询替代服务端统计。列表 FLIP 改以列表顶部为基准，避免页面级布局变化被误判。
+- **验证**：`admin-frontend/npm run check` 通过（TypeScript、ESLint 0 errors / 73 既有 warnings、267 个测试文件 / 2787 项测试、Next 生产构建）；`python3 scripts/docs/kb.py build` 与 `check --strict` 通过。真实浏览器 fixture 在 1440px 与 390px 验证侧栏分组、目录默认收起与展开、即输即搜/IME/清空、筛选高度动画、排序 FLIP 与 reduced-motion、帮助弹层可访问性与无裁切、移动端无横向溢出。另以 `tellin` 分支独立 web/worker/scheduler 与 Redis 完成真实联调：父知识点 `include_descendants=1` 提交两题后，列表与概览从 `4/3/1` 刷新为 `6/4/2`，父节点 direct 仍为 0；`knowledge-summary` 从 `processing/2` 轮询到 `ready/0`，随后 overview 与 subject 重新请求并显示 subtree 新值。1440px 与 390px 截图及请求/响应时序均已核对；PostgreSQL 大数据量性能未在本轮验收范围，本轮未修改后端，未提交、未推送、未部署。
+
 ## 2026-12-30 · 学习者知识图谱误用用户 API 前缀导致 subjects 404（已修复并合并 main，未部署）
 
 - 现象与证据：用户报告生产 `GET https://xzshub.top/api/v1/knowledge/subjects` 返回 HTTP 404（`request_id=req_7d3ef640af05462e90b1e04f`，`trace_id=tr_d750d9d3090d4e8f84aa6321`）。源码核对确认，`backend/app/core/admin_read_access.py` 与 `deploy/nginx/nginx.conf.template` 仅允许普通用户通过 `GET /api/admin/v1/knowledge/subjects` 和 `GET /api/admin/v1/knowledge/graph` 只读访问，后端不存在 `/api/v1/knowledge/subjects` 路由。

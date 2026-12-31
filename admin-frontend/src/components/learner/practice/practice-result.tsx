@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   Check,
@@ -31,6 +31,12 @@ import { useAuthStore } from "@/lib/auth/auth-store";
 import { learnerGet } from "@/lib/learner/api";
 import type { PracticeKnowledgeSummary } from "@/lib/api/learner-types";
 import {
+  clearPendingKnowledgeRefresh,
+  invalidateLearnerKnowledgeQueries,
+  refreshKnowledgeSummary,
+  type KnowledgeSummaryErrorKind,
+} from "@/lib/learner/knowledge-practice-refresh";
+import {
   buildPracticeHref,
   buildResultRows,
   computeAccuracy,
@@ -45,6 +51,14 @@ import { getQuestionTypeShortLabel } from "@/lib/question-types";
 import { findScrollTarget, scrollPracticeElementIntoView, useResetPracticeScrollOnMount } from "./practice-scroll";
 
 type ResultFilter = "all" | PracticeResultRow["status"];
+type KnowledgeSummaryView =
+  | { phase: "loading" }
+  | { phase: "processing"; summary: PracticeKnowledgeSummary }
+  | { phase: "retrying" }
+  | { phase: "ready"; summary: PracticeKnowledgeSummary }
+  | { phase: "timeout" }
+  | { phase: "unavailable" }
+  | { phase: "error"; classification: KnowledgeSummaryErrorKind };
 
 const STATUS = {
   correct: { label: "答对", icon: CheckCircle2 },
@@ -55,6 +69,13 @@ const FILTERS: ResultFilter[] = ["all", "correct", "wrong", "skipped"];
 
 function reviewQuestionDomId(questionId: number) {
   return `practice-review-question-${questionId}`;
+}
+
+function knowledgeSummaryErrorMessage(classification: KnowledgeSummaryErrorKind) {
+  if (classification === "unauthorized") return "登录状态已失效，请重新登录后查看知识点变化。";
+  if (classification === "not_found") return "未找到本次练习的汇总记录。";
+  if (classification === "invalid") return "本次练习的汇总参数无效，无法读取知识点变化。";
+  return "知识点汇总暂时不可用。";
 }
 
 function ReviewOptions({ row }: { row: PracticeResultRow }) {
@@ -166,8 +187,11 @@ export function PracticeResultView({
   onExit: () => void;
 }) {
   useResetPracticeScrollOnMount("[data-practice-result]");
+  const queryClient = useQueryClient();
   const userId = useAuthStore((state) => state.learnerUser?.id);
-  const [pollCount, setPollCount] = useState(0);
+  const [knowledgeState, setKnowledgeState] = useState<KnowledgeSummaryView>({ phase: "loading" });
+  const [knowledgeCheck, setKnowledgeCheck] = useState(0);
+  const settledKnowledgeRequestRef = useRef<string | null>(null);
   const rows = useMemo(() => buildResultRows(result), [result]);
   const [filter, setFilter] = useState<ResultFilter>("all");
   const [previewMode, setPreviewMode] = useState<"question" | "vertical">(() => {
@@ -270,36 +294,57 @@ export function PracticeResultView({
     }
   }
 
-  const knowledge = useQuery({
-    queryKey: [
-      "learner",
-      userId,
-      "practice-knowledge",
-      result.requestId,
-      result.subjectId,
-    ],
-    queryFn: () =>
-      learnerGet<PracticeKnowledgeSummary>(
+  useEffect(() => {
+    if (!userId || !result.requestId) return;
+    const controller = new AbortController();
+    void refreshKnowledgeSummary({
+      signal: controller.signal,
+      fetchSummary: (signal) => learnerGet<PracticeKnowledgeSummary>(
         "/practice/session/knowledge-summary",
         { request_id: result.requestId },
+        { signal },
       ),
-    enabled: Boolean(userId && result.requestId),
-    retry: 0,
-  });
-  const refetchKnowledge = knowledge.refetch;
+      onProgress: (progress) => {
+        if (controller.signal.aborted) return;
+        setKnowledgeState(progress.phase === "retrying"
+          ? { phase: "retrying" }
+          : { phase: "processing", summary: progress.summary });
+      },
+    }).then(async (outcome) => {
+      if (controller.signal.aborted || outcome.kind === "cancelled") return;
+      if (outcome.kind === "ready") {
+        setKnowledgeState({ phase: "ready", summary: outcome.summary });
+        if (settledKnowledgeRequestRef.current === result.requestId) return;
+        settledKnowledgeRequestRef.current = result.requestId;
+        await invalidateLearnerKnowledgeQueries(queryClient, userId);
+        clearPendingKnowledgeRefresh(result.requestId);
+        return;
+      }
+      if (outcome.kind === "unavailable") {
+        setKnowledgeState({ phase: "unavailable" });
+        if (settledKnowledgeRequestRef.current === result.requestId) return;
+        settledKnowledgeRequestRef.current = result.requestId;
+        await invalidateLearnerKnowledgeQueries(queryClient, userId);
+        clearPendingKnowledgeRefresh(result.requestId);
+        return;
+      }
+      if (outcome.kind === "timeout") {
+        setKnowledgeState({ phase: "timeout" });
+        return;
+      }
+      setKnowledgeState({ phase: "error", classification: outcome.classification });
+      if (outcome.classification !== "network" && outcome.classification !== "server") {
+        clearPendingKnowledgeRefresh(result.requestId);
+      }
+    });
+    return () => controller.abort();
+  }, [knowledgeCheck, queryClient, result.requestId, userId]);
 
-  useEffect(() => {
-    if (knowledge.data?.status !== "processing") return;
-    if (pollCount >= 3) return;
-    const timer = window.setTimeout(() => {
-      setPollCount((count) => count + 1);
-      void refetchKnowledge();
-    }, 2_000);
-    return () => window.clearTimeout(timer);
-  }, [knowledge.data?.status, refetchKnowledge, pollCount]);
-
-  const report = knowledge.data;
-  const chapter = report?.chapter;
+  function recheckKnowledge() {
+    setKnowledgeState({ phase: "loading" });
+    setKnowledgeCheck((value) => value + 1);
+  }
+  const readyKnowledge = knowledgeState.phase === "ready" ? knowledgeState.summary : null;
 
   return (
     <div data-practice-result className={`${common.workspace} ${styles.result}`}>
@@ -367,21 +412,51 @@ export function PracticeResultView({
             )}
             <Link href="/mistakes">查看错题本</Link>
           </div>
-          {report && report.status !== "unavailable" && (
+          {knowledgeState.phase !== "unavailable" && (
             <section className={styles.knowledge}>
               <h2>知识点变化</h2>
-              {report.status === "processing" ? (
-                <p role="status">{pollCount >= 3 && !knowledge.isFetching ? "知识点仍在汇总中" : "正在汇总知识点…"}</p>
-              ) : (
+              {knowledgeState.phase === "loading" && (
+                <p role="status">正在读取知识点变化…</p>
+              )}
+              {knowledgeState.phase === "processing" && (
+                <p role="status">
+                  正在汇总知识点
+                  {knowledgeState.summary.projection_pending_count > 0
+                    ? `（剩余 ${knowledgeState.summary.projection_pending_count} 条）`
+                    : ""}
+                  …
+                </p>
+              )}
+              {knowledgeState.phase === "retrying" && (
+                <p role="status">知识点汇总暂时中断，正在重试…</p>
+              )}
+              {knowledgeState.phase === "timeout" && (
                 <>
-                  {chapter && (
-                    <p>{chapter.root_name} · 掌握度 {chapter.mastery_before ?? "—"} → {chapter.mastery_after ?? "—"}
-                      {chapter.mastery_delta != null && `（${chapter.mastery_delta >= 0 ? "+" : ""}${chapter.mastery_delta.toFixed(1)}）`}
+                  <p role="status">知识点仍在汇总中</p>
+                  <Button size="sm" variant="secondary" onClick={recheckKnowledge}>重新检查</Button>
+                </>
+              )}
+              {knowledgeState.phase === "error" && (
+                knowledgeState.classification === "network"
+                || knowledgeState.classification === "server" ? (
+                  <>
+                    <p role="alert">知识点汇总暂时没有加载成功。</p>
+                    <Button size="sm" variant="secondary" onClick={recheckKnowledge}>重新检查</Button>
+                  </>
+                ) : (
+                  <p role="alert">{knowledgeSummaryErrorMessage(knowledgeState.classification)}</p>
+                )
+              )}
+              {readyKnowledge && (
+                <>
+                  {readyKnowledge.chapter && (
+                    <p>{readyKnowledge.chapter.root_name} · 掌握度 {readyKnowledge.chapter.mastery_before ?? "—"} → {readyKnowledge.chapter.mastery_after ?? "—"}
+                      {readyKnowledge.chapter.mastery_delta != null && `（${readyKnowledge.chapter.mastery_delta >= 0 ? "+" : ""}${readyKnowledge.chapter.mastery_delta.toFixed(1)}）`}
                     </p>
                   )}
-                  {!report.points.length ? <p>本组暂无可统计的知识点</p> : (
+                  {!readyKnowledge.points.length ? <p>本组暂无可统计的知识点</p> : (
                     <ul>
-                      {report.points.slice(0, 8).map((point) => (
+                      {readyKnowledge.points.slice(0, 8).map((point) => (
                         <li key={point.knowledge_point_id}>
                           <span>{point.name}</span>
                           <span>{point.mastery_before ?? "—"} → {point.mastery_after ?? "—"}

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T07:58:02+08:00",
+  "generated_at": "2026-12-31T08:59:01+08:00",
   "root": "docs",
   "count": 365,
   "documents": [
@@ -7634,7 +7634,7 @@
       "area": "frontend",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "更新时间：2026-12-30 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页）： - 2026-12-30 新增用户 Web /practice/knowledge 知识点练习页，复用知识地图目录与现有随机练习流程，见 2026-12-30 知识点练习页。 - 根路径按请求 Host 分流（admin-frontend/src/app/page.tsx:8-17）：Admin Host 进入 /dashboard，其他 Host 进入 /w…",
+      "summary": "更新时间：2026-12-31 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页，2026-12-31 优化交互与刷新）： - 用户 Web 侧栏将“刷题”和“知识点练习”收拢到“练习”分组；/practice/knowledge 保留知识地图目录、随机练习与交卷后统计刷新，见 知识点练习页。 - 根路径按请求 Host 分流（admin-frontend/src/app/page.tsx:8-17）：Admin Host 进入 /dashbo…",
       "tags": [],
       "headings": [
         "页面定位",
@@ -7645,12 +7645,12 @@
         "本地验证",
         "生产发布补充（2026-11-20，历史）",
         "2026-11-23 用户端公式预览与账号绑定修复（2026-11-24 已发布，历史状态）",
-        "2026-12-30 知识点练习页（/practice/knowledge）",
+        "2026-12-31 知识点练习页（/practice/knowledge）",
         "2026-11-27 用户 Web 学习端（/dashboard、/practice、/mistakes）"
       ],
-      "lines": 126,
-      "bytes": 23824,
-      "updated": "2026-12-30",
+      "lines": 128,
+      "bytes": 26721,
+      "updated": "2026-12-31",
       "topics": [
         "clients"
       ]
@@ -8924,6 +8924,7 @@
       "summary": "历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准",
       "tags": [],
       "headings": [
+        "2026-12-31 · 知识点练习侧栏、目录/搜索/排序交互与答完后统计不刷新（本地修复并验证，未提交/部署）",
         "2026-12-30 · 学习者知识图谱误用用户 API 前缀导致 subjects 404（已修复并合并 main，未部署）",
         "2026-12-30 · dashboard-panels 测试 helper 的 CodeQL 不完整清洗告警（本地修复并验证，未推送/部署）",
         "2026-12-30 · 知识点练习科目筛选、深链范围与目录缓存（本地修复并验证，未推送/部署）",
@@ -9093,8 +9094,8 @@
         "2026-05-31 — users.is_banned 缺列导致登录/用户查询失败（已修复）",
         "相关链接"
       ],
-      "lines": 1284,
-      "bytes": 249133,
+      "lines": 1290,
+      "bytes": 252939,
       "updated": "2026-12-31",
       "topics": [
         "governance",
