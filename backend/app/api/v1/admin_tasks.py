@@ -52,6 +52,7 @@ class TaskSummary(BaseModel):
     task_type: str
     status: str
     queue_location: str | None = None
+    trimmed: bool = False
     retry_count: int = 0
     max_retries: int = 0
     generation: int = 0
@@ -174,6 +175,7 @@ async def _resolve_task_type(task_id: str, client) -> str | None:
     from app.services.task_queue_service import (
         _v2_corrupt_key,
         _v2_dead_key,
+        _v2_dead_trimmed_key,
         _v2_p_key,
         _v2_q_key,
         _v2_retry_key,
@@ -201,6 +203,8 @@ async def _resolve_task_type(task_id: str, client) -> str | None:
         if await client.zscore(_v2_retry_key(tt), task_id) is not None:
             return tt
         if await client.lpos(_v2_dead_key(tt), task_id) is not None:
+            return tt
+        if await client.zscore(_v2_dead_trimmed_key(tt), task_id) is not None:
             return tt
         if await client.zscore(_v2_corrupt_key(tt), task_id) is not None:
             return tt
@@ -463,6 +467,7 @@ async def list_tasks(
     from app.services.task_queue_service import (
         _v2_corrupt_key,
         _v2_dead_key,
+        _v2_dead_trimmed_key,
         _v2_p_key,
         _v2_q_key,
         _v2_retry_key,
@@ -475,7 +480,9 @@ async def list_tasks(
         result_tasks: list[TaskSummary] = []
         seen: set[str] = set()
 
-        async def append_tasks(tt: str, location: str, task_ids: list[str]) -> None:
+        async def append_tasks(
+            tt: str, location: str, task_ids: list[str], *, trimmed: bool = False
+        ) -> None:
             for task_id in task_ids:
                 if task_id in seen:
                     continue
@@ -493,6 +500,7 @@ async def list_tasks(
                         task_type=parsed.get("task_type", tt),
                         status=task_status,
                         queue_location=location,
+                        trimmed=trimmed,
                         retry_count=_safe_int(data.get("retry_count", 0)),
                         max_retries=_safe_int(parsed.get("max_retries", 0)),
                         generation=_safe_int(data.get("generation", 0)),
@@ -511,11 +519,16 @@ async def list_tasks(
             processing_ids = await client.zrange(_v2_p_key(tt), 0, -1)
             retry_ids = await client.zrange(_v2_retry_key(tt), 0, -1)
             dead_ids = await client.lrange(_v2_dead_key(tt), 0, -1)
+            trimmed_ids = await client.zrange(_v2_dead_trimmed_key(tt), 0, -1)
             corrupt_ids = await client.zrange(_v2_corrupt_key(tt), 0, -1)
             await append_tasks(tt, "ready", ready_ids)
             await append_tasks(tt, "processing", processing_ids)
             await append_tasks(tt, "retry", retry_ids)
             await append_tasks(tt, "dead", dead_ids)
+            # Trimmed overflow reuses the dead location so the existing admin
+            # retry action works without a frontend change; `trimmed` keeps the
+            # overflow origin observable.
+            await append_tasks(tt, "dead", trimmed_ids, trimmed=True)
             await append_tasks(tt, "corrupt", corrupt_ids)
 
         def sort_key(item: TaskSummary):
@@ -539,6 +552,7 @@ async def inspect_task(
     from app.services.task_queue_service import (
         _v2_corrupt_key,
         _v2_dead_key,
+        _v2_dead_trimmed_key,
         _v2_heartbeat_key,
         _v2_p_key,
         _v2_q_key,
@@ -560,6 +574,7 @@ async def inspect_task(
 
         # Determine queue location
         queue_location = None
+        trimmed = False
         if task_type:
             if await client.lpos(_v2_q_key(task_type), task_id) is not None:
                 queue_location = "ready"
@@ -569,6 +584,15 @@ async def inspect_task(
                 queue_location = "retry"
             elif await client.lpos(_v2_dead_key(task_type), task_id) is not None:
                 queue_location = "dead"
+            elif (
+                await client.zscore(_v2_dead_trimmed_key(task_type), task_id)
+                is not None
+            ):
+                # Trimmed overflow keeps the historical dead contract so the
+                # existing admin retry entry point works unchanged; ``trimmed``
+                # preserves the overflow origin for diagnostics.
+                queue_location = "dead"
+                trimmed = True
             elif await client.zscore(_v2_corrupt_key(task_type), task_id) is not None:
                 queue_location = "corrupt"
 
@@ -610,6 +634,7 @@ async def inspect_task(
             updated_at=_format_task_timestamp(parsed.get("updated_at")),
             payload_summary=payload_summary,
             queue_location=queue_location,
+            trimmed=trimmed,
             has_heartbeat=has_heartbeat,
             owner_token_prefix=owner_prefix,
         )
@@ -641,6 +666,7 @@ async def retry_outbox(
 async def retry_task(
     task_id: str,
     _=Depends(require_permissions("system:write")),
+    db: AsyncSession = Depends(get_db),
 ):
     """Retry a failed/dead/review_required task from dead-letter."""
     from app.services.task_queue_service import _v2_task_hash_key, task_queue
@@ -688,6 +714,9 @@ async def retry_task(
 
         ok = await task_queue.retry_from_dead_v2(task_type, task_id)
         if ok:
+            from app.services.outbox_service import mark_outbox_published_for_task
+
+            await mark_outbox_published_for_task(db, task_id)
             logger.info("Admin retry: task_id=%s type=%s", task_id, task_type)
             return TaskOperationResult(
                 task_id=task_id,

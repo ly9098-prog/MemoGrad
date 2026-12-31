@@ -32,7 +32,7 @@ def expected_wire(state):
     if state.operation == "cancel":
         return prefix + (
             "_lua_cancel_v2",
-            7,
+            8,
             "taskq:v2:ready:demo",
             "taskq:v2:processing:demo",
             "taskq:v2:retry:demo",
@@ -40,6 +40,7 @@ def expected_wire(state):
             "taskq:v2:heartbeat",
             "taskq:v2:task",
             "taskq:v2:fencing",
+            "taskq:v2:dead_trimmed:demo",
             "task-1",
             "x" * 200,
             "211",

@@ -24,6 +24,7 @@ function OptionImage({ imageUrl, optionKey }: { imageUrl: string; optionKey: str
     );
   }
   return (
+    // eslint-disable-next-line @next/next/no-img-element -- runtime question option image asset
     <img
       src={imageUrl}
       alt={`选项 ${optionKey}`}

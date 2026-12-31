@@ -629,6 +629,7 @@ export function FormulaEditorForm({ mode, cardId, initialData, onSaveSuccess }: 
     funcFeature,
   ]);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- localStorage draft restore must run after hydration */
   useEffect(() => {
     if (mode !== "create") return;
     try {
@@ -649,6 +650,7 @@ export function FormulaEditorForm({ mode, cardId, initialData, onSaveSuccess }: 
       setDraftStorageReady(true);
     }
   }, [mode]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (mode !== "create" || !draftStorageReady || recoverableDraft) return;
@@ -1206,6 +1208,7 @@ export function FormulaEditorForm({ mode, cardId, initialData, onSaveSuccess }: 
                     {pendingImage && pendingImagePreview && (
                       <div className="mt-2 animate-in fade-in slide-in-from-top-1 duration-150">
                         <div className="overflow-hidden rounded-lg border bg-card">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- local File object URL preview */}
                           <img src={pendingImagePreview} alt="预览" className="max-h-36 w-full object-contain" />
                         </div>
                       </div>

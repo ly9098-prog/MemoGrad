@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronDown, Search, RotateCcw } from "lucide-react";
@@ -71,15 +71,14 @@ export default function CoveragePage() {
     refetchOnWindowFocus: false,
   });
 
-  useEffect(() => {
-    if (versionId || !versionsQuery.data?.length) return;
-    const active =
-      versionsQuery.data.find((item) => item.status === "active") ??
-      versionsQuery.data[0];
-    if (active) setVersionId(String(active.id));
-  }, [versionId, versionsQuery.data]);
-
-  const selectedVersionId = versionId ? Number(versionId) : undefined;
+  const defaultVersionId = useMemo(() => {
+    const versions = versionsQuery.data ?? [];
+    if (!versions.length) return "";
+    const active = versions.find((item) => item.status === "active") ?? versions[0];
+    return active ? String(active.id) : "";
+  }, [versionsQuery.data]);
+  const effectiveVersionId = versionId || defaultVersionId;
+  const selectedVersionId = effectiveVersionId ? Number(effectiveVersionId) : undefined;
   const subjectsQuery = useQuery({
     queryKey: ["knowledge-graph", "subjects", "coverage"],
     queryFn: () => apiRequest<KnowledgeGraphSubject[]>("/knowledge/subjects"),
@@ -97,21 +96,19 @@ export default function CoveragePage() {
     [subjectsQuery.data],
   );
 
-  useEffect(() => {
-    if (!subjectId) return;
-    if (!subjectOptions.some((item) => item.value === subjectId))
-      setSubjectId("");
-  }, [subjectId, subjectOptions]);
+  const effectiveSubjectId = subjectOptions.some((item) => item.value === subjectId)
+    ? subjectId
+    : "";
 
   const reportParams = useMemo(
     () => ({
       syllabus_version_id: selectedVersionId,
-      subject_id: subjectId ? Number(subjectId) : undefined,
+      subject_id: effectiveSubjectId ? Number(effectiveSubjectId) : undefined,
       min_questions: minQuestions,
       year_from: yearFrom.length === 4 ? Number(yearFrom) : undefined,
       year_to: yearTo.length === 4 ? Number(yearTo) : undefined,
     }),
-    [selectedVersionId, subjectId, minQuestions, yearFrom, yearTo],
+    [selectedVersionId, effectiveSubjectId, minQuestions, yearFrom, yearTo],
   );
 
   const reportQuery = useQuery({
@@ -180,7 +177,7 @@ export default function CoveragePage() {
   }, [reportQuery.data?.items]);
   const hasLocalFilters = Boolean(keyword.trim() || status);
   const hasScopeFilters = Boolean(
-    subjectId ||
+    effectiveSubjectId ||
     yearFrom ||
     yearTo ||
     minQuestions !== 10 ||
@@ -236,7 +233,7 @@ export default function CoveragePage() {
               <span>考纲版本</span>
               <WorkspaceSelect
                 aria-label="考纲版本"
-                value={versionId}
+                value={effectiveVersionId}
                 onChange={(value) => {
                   setVersionId(value);
                   setSubjectId("");
@@ -253,7 +250,7 @@ export default function CoveragePage() {
               <span>科目范围</span>
               <WorkspaceSelect
                 aria-label="科目范围"
-                value={subjectId}
+                value={effectiveSubjectId}
                 onChange={setSubjectId}
                 options={[
                   { label: "全部核心科目", value: "" },

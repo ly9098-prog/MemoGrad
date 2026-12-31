@@ -1020,6 +1020,7 @@ export function FormulaGraphSpecPanel({
         {/* ── Preview image ── */}
         {previewUrl && (
           <div className="rounded-lg border bg-card p-2">
+            {/* eslint-disable-next-line @next/next/no-img-element -- runtime generated graph preview */}
             <img src={`${previewUrl}?v=${imageVersion}`} alt="函数图像预览" className="max-h-[400px] w-full object-contain" />
           </div>
         )}

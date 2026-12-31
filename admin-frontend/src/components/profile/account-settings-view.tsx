@@ -84,7 +84,7 @@ export function AccountSettingsContent(controller: AccountSettingsController) {
             {passwordIdentity ? <p className={styles.securityNote}>登录账号：<span className="break-all text-foreground">{identityDescription(passwordIdentity, user.email)}</span></p> : null}
             <p id="login-password-hint" className={styles.securityNote}>{passwordIdentity
               ? "修改后需重新登录。新密码只需输入一次，可随时切换显示核对。"
-              : "设置后可使用账号和密码登录，与已有学习记录共用一个账号。"}</p>
+              : "设置后可使用密码登录，与已有学习记录共用一个账号。"}</p>
             <div className={styles.credentialActions}>
               <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={openPassword}
                 aria-describedby="login-password-hint">{passwordIdentity ? "修改密码" : "设置密码"}</Button>

@@ -150,6 +150,7 @@ export function UserAIPolicyDialog({
     return true;
   };
 
+  /* eslint-disable react-hooks/set-state-in-effect -- sync server-loaded policy into editable form and surface conflicts */
   useEffect(() => {
     if (!open) {
       loadedVersion.current = null;
@@ -189,6 +190,7 @@ export function UserAIPolicyDialog({
     setConflictPending(false);
     setSaveError("");
   }, [open, policy.data, target?.scope, targetUserId]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const currentSnapshot = draftSnapshot(values, modes, reason);
   const hasChanges =

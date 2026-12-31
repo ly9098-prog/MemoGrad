@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowUpRight, BookOpen, Search } from "lucide-react";
+import { ArrowUpRight, BookOpen } from "lucide-react";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { ApiError } from "@/lib/api/errors";
 import { learnerGet } from "@/lib/learner/api";
@@ -15,13 +15,19 @@ import {
   knowledgePracticeSubjects, resolveKnowledgePracticeSubject,
   type KnowledgeMapOverview, type KnowledgeMapSubjectResponse, type KnowledgePracticeSort,
 } from "@/lib/learner/knowledge-practice";
+import {
+  knowledgeMapOverviewQueryKey,
+  knowledgePracticeQueryKey,
+} from "@/lib/learner/knowledge-practice-refresh";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { LearnerEmpty } from "@/components/learner/ui/learner-ui";
 import { KnowledgeDirectory } from "./knowledge-directory";
 import { KnowledgeOverview } from "./knowledge-overview";
 import { KnowledgePracticeList } from "./knowledge-practice-list";
+import { KnowledgeSearch } from "./knowledge-search";
+import { KnowledgeSortButton } from "./knowledge-sort-button";
+import { PendingKnowledgeRefresh } from "./pending-knowledge-refresh";
 import styles from "./knowledge-practice.module.css";
 
 export function KnowledgePracticeLoading() {
@@ -41,12 +47,11 @@ function LoadError({ onRetry, catalogMissing = false }: { onRetry: () => void; c
 export function KnowledgePracticeWorkspace() {
   const router = useRouter();
   const params = useSearchParams();
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const userId = useAuthStore(state => state.learnerUser?.id);
   const overview = useQuery({
-    queryKey: ["learner", userId, "knowledge-map-overview"],
+    queryKey: knowledgeMapOverviewQueryKey(userId),
     queryFn: ({ signal }) => learnerGet<KnowledgeMapOverview>("/knowledge-map/overview", undefined, { signal }),
-    enabled: userId != null, staleTime: 30_000,
+    enabled: userId != null, staleTime: 30_000, refetchOnMount: "always",
   });
   const subjectOptions = useMemo(() => knowledgePracticeSubjects(overview.data), [overview.data]);
   const hasSubjectParam = params.has("subject_id");
@@ -56,13 +61,15 @@ export function KnowledgePracticeWorkspace() {
     : resolveKnowledgePracticeSubject(subjectOptions, hasSubjectParam ? requestedSubjectId : null);
   const subjectId = subject?.subject_id;
   const catalog = useQuery({
-    queryKey: ["learner", userId, "knowledge-practice", subjectId],
+    queryKey: knowledgePracticeQueryKey(userId, subjectId),
     queryFn: async ({ signal }) => {
       const response = await learnerGet<KnowledgeMapSubjectResponse>(`/knowledge-map/subjects/${subjectId}`, undefined, { signal });
       if (response.subject.subject_id !== subjectId) throw new Error("知识点目录返回了其他科目的数据");
       return mapKnowledgeMapCatalog(response);
     },
-    enabled: userId != null && subjectId != null && overview.data?.scope_ready === true, staleTime: 30_000,
+    enabled: userId != null && subjectId != null && overview.data?.scope_ready === true,
+    staleTime: 30_000,
+    refetchOnMount: "always",
   });
   const items = useMemo(() => catalog.data?.items ?? [], [catalog.data]);
   const hasScopeParam = params.has("knowledge_point_id");
@@ -70,10 +77,6 @@ export function KnowledgePracticeWorkspace() {
   const scope = !hasScopeParam || requestedScopeId == null ? null : items.find(item => item.knowledge_point_id === requestedScopeId) ?? null;
   const scopeId = scope?.knowledge_point_id ?? null;
   const keyword = params.get("q") ?? "";
-  useEffect(() => {
-    const input = searchInputRef.current;
-    if (input && input.value !== keyword) input.value = keyword;
-  }, [keyword]);
   const sort: KnowledgePracticeSort = params.get("sort") === "questions" ? "questions" : "outline";
   const count = knowledgePracticeCount(params.get("count"));
   const onlyAvailable = params.get("available") === "1";
@@ -93,16 +96,16 @@ export function KnowledgePracticeWorkspace() {
   const catalogMissing = catalog.error instanceof ApiError && catalog.error.status === 404;
 
   return <div className={styles.page} data-knowledge-practice>
+    <PendingKnowledgeRefresh key={userId ?? "anonymous"} userId={userId} />
     <header className={styles.header}>
       <div><p className={styles.eyebrow}>MemoGrad · 专项训练</p><h1>按知识点练习</h1><p className={styles.intro}>沿着知识脉络，给每一次练习一个清晰的落点。</p></div>
-      <div className={styles.headerLinks}><Link href="/practice"><ArrowLeft size={15} aria-hidden="true" />常规练习</Link><Link href="/knowledge-graph">知识图谱<ArrowUpRight size={15} aria-hidden="true" /></Link></div>
+      <div className={styles.headerLinks}><Link href="/knowledge-graph">知识图谱<ArrowUpRight size={15} aria-hidden="true" /></Link></div>
     </header>
     <section className={styles.subjectBar} aria-label="练习科目">
       <div><span className={styles.sectionLabel}>练习科目</span><Select value={String(subjectId ?? "")}
         onChange={value => update({ subjectId: Number(value), scopeId: null, keyword: "" })}
         options={subjectOptions.map(item => ({ value: String(item.subject_id), label: item.subject_name }))}
         placeholder="选择科目" disabled={overview.isLoading || subjectOptions.length === 0} className={styles.subjectSelect} /></div>
-      <p>选一个知识点，专心练一组。</p>
     </section>
     {loading ? <KnowledgePracticeLoading /> : failed ? <LoadError catalogMissing={catalogMissing} onRetry={() => { void overview.refetch(); if (subjectId != null) void catalog.refetch(); }} />
       : unavailable ? <LearnerEmpty icon={<BookOpen />} title="当前知识点目录暂不可用" description="考纲目录尚未准备好，题量与练习范围暂时无法确认。" />
@@ -112,18 +115,19 @@ export function KnowledgePracticeWorkspace() {
       : hasScopeParam && (requestedScopeId == null || !scope)
         ? <LearnerEmpty icon={<BookOpen />} title="指定知识点不可用" description="该知识点不属于当前科目或已不可用，练习范围没有自动扩大。" action={<Button variant="secondary" onClick={() => update({ scopeId: null })}>查看全部知识点</Button>} />
       : <div className={styles.workspace}>
-        <KnowledgeDirectory tree={tree} selectedId={scopeId} subjectName={subject.subject_name} onSelect={id => update({ scopeId: id, keyword: "" })} />
+        <KnowledgeDirectory key={subjectId} tree={tree} selectedId={scopeId} subjectName={subject.subject_name} onSelect={id => update({ scopeId: id, keyword: "" })} />
         <section className={styles.content} aria-labelledby="knowledge-list-title">
           <div className={styles.listHeading}><div><span className={styles.sectionLabel}>练习清单</span><h2 id="knowledge-list-title">{scope ? scope.name : "从这里，逐点突破"}</h2></div><span className={styles.resultCount}>{points.length} 个知识点</span></div>
-          <form className={styles.search} role="search" onSubmit={event => { event.preventDefault(); update({ keyword: String(new FormData(event.currentTarget).get("q") ?? "") }); }}>
-            <Search size={17} aria-hidden="true" /><Input ref={searchInputRef} name="q" defaultValue={keyword} placeholder="搜索知识点或路径" aria-label="搜索当前范围的知识点或路径" variant="ghost" />
-            <Button variant="ghost" size="sm" type="submit">搜索</Button>
-          </form>
+          <KnowledgeSearch
+            value={keyword}
+            onCommit={next => update({ keyword: next })}
+            resetKey={`${subjectId ?? "none"}:${scopeId ?? "all"}`}
+          />
           <div className={styles.filters}><label className={styles.availability}><input type="checkbox" checked={onlyAvailable} onChange={event => update({ onlyAvailable: event.target.checked })} />只看有题知识点</label>
-            <Select value={sort} onChange={value => update({ sort: value === "questions" ? "questions" : "outline" })} options={[{ value: "outline", label: "按目录顺序" }, { value: "questions", label: "题量由多到少" }]} />
+            <KnowledgeSortButton sort={sort} onSort={next => update({ sort: next })} />
           </div>
           {filtered && <div className={styles.filterNote}><span>{keyword.trim() ? `关键词「${keyword.trim()}」` : "仅显示有题知识点"} · 当前目录范围内搜索</span><Button size="sm" variant="ghost" onClick={() => update({ keyword: "", onlyAvailable: false })}>清除筛选</Button></div>}
-          <KnowledgePracticeList key={`${subjectId}:${scopeId}:${keyword}:${onlyAvailable}:${sort}`} points={points} count={count} returnTo={location} filtered={filtered} onReset={() => update({ keyword: "", onlyAvailable: false })} />
+          <KnowledgePracticeList points={points} count={count} returnTo={location} filtered={filtered} onReset={() => update({ keyword: "", onlyAvailable: false })} resetKey={`${subjectId}:${scopeId}:${onlyAvailable}`} />
         </section>
         <KnowledgeOverview counts={counts} name={name} pointCount={scopeCount} count={count} onCount={value => update({ count: value })}
           href={subjectId != null && scope != null && scopeCount > 0 ? knowledgePracticeHref(subjectId, scope, count, location) : null} />

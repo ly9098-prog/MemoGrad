@@ -58,7 +58,7 @@ class UserAuthIdentity(Base):
     user_id: int
     provider: str          # wechat / wechat_web / email / github / password
     namespace: str         # AppID、邮箱域或 provider 命名空间
-    subject: str           # openid、规范化邮箱或 GitHub 稳定数字 ID
+    subject: str           # openid、规范化邮箱、GitHub 稳定数字 ID 或普通用户规范化登录名
     verified_at: datetime?
     last_authenticated_at: datetime?
 ```
@@ -74,7 +74,7 @@ class UserAuthIdentity(Base):
 | last_authenticated_at | DateTime | NULLABLE |
 | created_at / updated_at | DateTime | NOT NULL, server default |
 
-`(provider, namespace, subject)` 与 `(user_id, provider, namespace)` 分别唯一。相同邮箱不会自动把 GitHub、微信或另一普通用户账号合并；身份已属于其他用户时拒绝绑定。
+`(provider, namespace, subject)` 与 `(user_id, provider, namespace)` 分别唯一。相同邮箱不会自动把 GitHub、微信或另一普通用户账号合并；身份已属于其他用户时拒绝绑定。普通用户 `password`/`user` 身份的 `subject` 保存 NFKC + 首尾空白清理 + `casefold` 后的规范化登录名：GitHub 等无用户名用户首次设置密码时，后端在用户锁与事务内生成 `mg-` 前缀加 12 位随机小写字母/数字的稳定别名（约 60 bit 随机量），不为空、不暴露内部数字 ID 或 GitHub login/邮箱，并与凭据同事务创建。生成过程跳过已有身份与墓碑并处理唯一约束碰撞，失败完整回滚；修改/重置密码不改写 `subject`，删除密码时同步删除凭据和身份。复用现有 `user_auth_identities` 与 `user_password_credentials` 约束即可，本轮无需数据库迁移。
 
 ## user_wechat_union_bindings
 

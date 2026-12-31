@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T22:07:58+08:00",
+  "generated_at": "2026-12-31T22:30:37+08:00",
   "root": "docs",
   "count": 366,
   "documents": [
@@ -2221,11 +2221,12 @@
         "6. 知识地图查询与详情编排拆分（2026-10-29）",
         "7. MP-13 两条小程序消费链保留评估（2026-10-30，§320）",
         "8. 2026-12-30 知识地图可练题量增量",
+        "9. 2026-12-31 子树答题观测统计",
         "相关链接"
       ],
-      "lines": 90,
-      "bytes": 15122,
-      "updated": "2026-12-30",
+      "lines": 97,
+      "bytes": 16513,
+      "updated": "2026-12-31",
       "topics": [
         "architecture"
       ]
@@ -2910,9 +2911,9 @@
         "10. 相关文件",
         "相关链接"
       ],
-      "lines": 316,
-      "bytes": 25061,
-      "updated": "2026-12-30",
+      "lines": 332,
+      "bytes": 29793,
+      "updated": "2026-12-31",
       "topics": [
         "architecture",
         "deployment-data"
@@ -2938,7 +2939,7 @@
       ],
       "lines": 288,
       "bytes": 108243,
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "topics": [
         "architecture"
       ]
@@ -3178,9 +3179,9 @@
         "拆分内容索引（2026-11-08）",
         "相关链接"
       ],
-      "lines": 88,
-      "bytes": 10041,
-      "updated": "2026-12-30",
+      "lines": 98,
+      "bytes": 14167,
+      "updated": "2026-12-31",
       "topics": [
         "architecture"
       ]
@@ -5782,12 +5783,13 @@
         "GET `/practice/weak-knowledge-points`",
         "POST `/practice/submit`",
         "POST `/practice/batch-submit`",
+        "GET `/practice/session/knowledge-summary`",
         "GET `/practice/stats`",
         "GET `/practice/records`"
       ],
-      "lines": 305,
-      "bytes": 11466,
-      "updated": "2026-12-30",
+      "lines": 315,
+      "bytes": 12779,
+      "updated": "2026-12-31",
       "topics": [
         "backend-data",
         "learning"
@@ -5879,7 +5881,7 @@
       "area": "backend",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "以下接口面向已登录普通学习者，不提供 Admin 写权限，也不使用旧 tags 树。鉴权沿用学习者用户 JWT：缺少 Bearer 凭证、无效或过期 Token 返回 401，非法路径 ID 返回 422；非核心/停用科目、停用或不在活跃考纲的知识点返回 404。响应中的个人状态与答题统计均按当前用户 users.id 隔离；attemptcount、correctcount、wrongcount 是按知识点累计的作答观测次数，同题重复作答或跨知识点可能重复，不是去重题量；另…",
+      "summary": "以下接口面向已登录普通学习者，不提供 Admin 写权限，也不使用旧 tags 树。鉴权沿用学习者用户 JWT：缺少 Bearer 凭证、无效或过期 Token 返回 401，非法路径 ID 返回 422；非核心/停用科目、停用或不在活跃考纲的知识点返回 404。响应中的个人状态与答题统计均按当前用户 users.id 隔离；attemptcount、correctcount、wrongcount 是当前节点自身 UserKnowledgeState 的累积观测次数，subt…",
       "tags": [],
       "headings": [
         "知识点",
@@ -5900,9 +5902,9 @@
         "GET `/rag/search`",
         "GET `/rag/context`"
       ],
-      "lines": 244,
-      "bytes": 11861,
-      "updated": "2026-12-30",
+      "lines": 248,
+      "bytes": 12474,
+      "updated": "2026-12-31",
       "topics": [
         "backend-data",
         "import-ai"
@@ -7668,7 +7670,7 @@
       "area": "frontend",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "更新时间：2026-12-30 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页、首次设置密码与登录衔接）： - 2026-12-30 新增用户 Web /practice/knowledge 知识点练习页，复用知识地图目录与现有随机练习流程，见 2026-12-30 知识点练习页。 - 2026-12-30 普通用户首次设置密码改为只输入新密码并完成滑块确认；后端静默生成稳定随机登录名。重新登录页通过同源一次性 sessionStorage…",
+      "summary": "更新时间：2026-12-31 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页、首次设置密码与登录衔接，2026-12-31 优化交互与刷新）： - 用户 Web 侧栏将“刷题”和“知识点练习”收拢到“练习”分组；/practice/knowledge 保留知识地图目录、随机练习与交卷后统计刷新，见 知识点练习页。 - 2026-12-30 普通用户首次设置密码改为只输入新密码并完成滑块确认；后端静默生成稳定随机登录名。重新登录页通过同源一次…",
       "tags": [],
       "headings": [
         "页面定位",
@@ -7680,12 +7682,12 @@
         "本地验证",
         "生产发布补充（2026-11-20，历史）",
         "2026-11-23 用户端公式预览与账号绑定修复（2026-11-24 已发布，历史状态）",
-        "2026-12-30 知识点练习页（/practice/knowledge）",
+        "2026-12-31 知识点练习页（/practice/knowledge）",
         "2026-11-27 用户 Web 学习端（/dashboard、/practice、/mistakes）"
       ],
-      "lines": 135,
-      "bytes": 26405,
-      "updated": "2026-12-30",
+      "lines": 138,
+      "bytes": 29362,
+      "updated": "2026-12-31",
       "topics": [
         "clients"
       ]
@@ -8967,7 +8969,10 @@
         "2026-12-31 · 复习并发锁序、批内重复、计时原子性与错误版本二轮审查修复（本地修复，未提交/未发布）",
         "2026-12-31 · 连续正确 3 次后退出复习、Web 入口漏记与调度策略不透明（本地实现，未发布）",
         "2026-12-31 · SQLite 启动主键修复改写外键导致版本重绑定 500（本地修复，未发布）",
+        "2026-12-31 · Redis 队列 ACK/重试/恢复与 Outbox 可靠性批量修复（本地修复并验证，未提交/推送/部署）",
         "2026-12-30 · GitHub 用户首次设置密码静默生成登录名与普通用户密码策略放宽（已修复并合并 main，未部署）",
+        "2026-12-31 · 父知识点练习后“答题记录”仍为 0（后端子树计数契约已补，前端待接入，未部署）",
+        "2026-12-31 · 知识点练习侧栏、目录/搜索/排序交互与答完后统计不刷新（本地修复并验证，未提交/部署）",
         "2026-12-30 · 学习者知识图谱误用用户 API 前缀导致 subjects 404（已修复并合并 main，未部署）",
         "2026-12-30 · dashboard-panels 测试 helper 的 CodeQL 不完整清洗告警（本地修复并验证，未推送/部署）",
         "2026-12-30 · 知识点练习科目筛选、深链范围与目录缓存（本地修复并验证，未推送/部署）",
@@ -9137,8 +9142,8 @@
         "2026-05-31 — users.is_banned 缺列导致登录/用户查询失败（已修复）",
         "相关链接"
       ],
-      "lines": 1371,
-      "bytes": 284569,
+      "lines": 1413,
+      "bytes": 307391,
       "updated": "2026-12-31",
       "topics": [
         "governance",

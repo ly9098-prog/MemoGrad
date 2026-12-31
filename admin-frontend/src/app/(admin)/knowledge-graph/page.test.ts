@@ -15,25 +15,23 @@ beforeEach(() => {
   h.accessMode = "admin";
 });
 
-describe("knowledge graph page auth scope", () => {
-  it("uses the learner API scope and read-only mode for learners", () => {
+describe("knowledge graph page access contract", () => {
+  it("keeps learners read-only without switching to the user API scope", () => {
     h.accessMode = "user";
     const element = KnowledgeGraphPage();
     expect(isValidElement<Record<string, unknown>>(element)).toBe(true);
-    expect(element.props).toMatchObject({
+    expect(element.props).toEqual({
       readOnly: true,
       apiBasePath: "/knowledge",
-      apiScope: "user",
     });
   });
 
-  it("keeps the Admin API scope for administrators", () => {
+  it("keeps administrators read-write on the shared Admin API path", () => {
     const element = KnowledgeGraphPage();
     expect(isValidElement<Record<string, unknown>>(element)).toBe(true);
-    expect(element.props).toMatchObject({
+    expect(element.props).toEqual({
       readOnly: false,
       apiBasePath: "/knowledge",
-      apiScope: "admin",
     });
   });
 });

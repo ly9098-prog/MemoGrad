@@ -51,6 +51,19 @@ describe("learner security login identities", () => {
     expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>删除密码<\/button>/);
   });
 
+  it("shows the generated password login alias so it never becomes mysterious", () => {
+    const generatedPassword: UserIdentity = {
+      ...credential,
+      masked_subject: "mg-generated12",
+    };
+    const markup = render([generatedPassword, email]);
+    const sections = markup.match(/<section\b[\s\S]*?<\/section>/g)!;
+    const credentialSection = sections.find(section => section.includes("登录密码"))!;
+
+    expect(credentialSection).toContain("登录账号：");
+    expect(credentialSection).toContain("mg-generated12");
+  });
+
   it("keeps credential setup available without displaying a nonexistent login account", () => {
     const markup = render([email]);
     expect(markup).not.toContain("登录账号：");

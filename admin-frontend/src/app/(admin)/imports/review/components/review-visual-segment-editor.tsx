@@ -99,6 +99,7 @@ function SegmentImage(props: CardProps) {
       <SegmentAssignment {...props} />
       {seg.url ? (
         <div className="seg-image-preview overflow-hidden rounded-xl border border-border/60 bg-muted/30">
+          {/* eslint-disable-next-line @next/next/no-img-element -- runtime imported segment image asset */}
           <img src={String(seg.url)} alt={String(seg.alt ?? segLabel)} className="max-h-32 max-w-full object-contain" />
         </div>
       ) : (

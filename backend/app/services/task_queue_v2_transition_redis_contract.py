@@ -8,6 +8,7 @@ from typing import Any
 
 from app.services.task_queue_contract import EnqueueResult, Task
 from app.services.task_queue_keys import (
+    _V2_COMPLETED_PREFIX,
     _V2_FENCING_PREFIX,
     _V2_HEARTBEAT_PREFIX,
     _V2_IDEMPOTENCY_PREFIX,
@@ -113,6 +114,7 @@ async def execute_v2_complete(
     owner_token: str,
     completed_ttl: int,
     tombstone_ttl: int,
+    receipt_ttl: int = 8 * 86400,
     metrics: dict[str, int],
 ) -> int:
     client = await get_client()
@@ -137,6 +139,7 @@ async def execute_v2_complete(
             task_json=task_json,
             completed_ttl=completed_ttl,
             tombstone_ttl=tombstone_ttl,
+            receipt_ttl=receipt_ttl,
         )
         return _interpret_v2_complete_result(
             raw,
@@ -159,22 +162,25 @@ async def _run_v2_complete_script(
     task_json: str,
     completed_ttl: int,
     tombstone_ttl: int,
+    receipt_ttl: int,
 ):
     """Run the fenced complete script with the historical key/ARGV layout."""
     return await evalsha(
         client,
         "_lua_complete_v2",
-        5,
+        6,
         _v2_p_key(task_type),
         _v2_retry_key(task_type),
         _V2_TASK_PREFIX,
         _V2_HEARTBEAT_PREFIX,
         _V2_FENCING_PREFIX,
+        _V2_COMPLETED_PREFIX,
         task_id,
         owner_token,
         task_json,
         str(completed_ttl),
         str(tombstone_ttl),
+        str(receipt_ttl),
     )
 
 

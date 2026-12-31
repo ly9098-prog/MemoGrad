@@ -1,8 +1,9 @@
 # 多身份认证与四域入口
 
-> 更新时间：2026-12-29（当前源码核对）
+> 更新时间：2026-12-30（当前源码核对）
 >
 > 当前范围：
+> - 2026-12-30：普通用户首次设置密码不再要求填写登录账号；后端静默生成并持久化稳定随机别名（`mg-...`），已有本站已验证邮箱时优先以邮箱作为重新登录标识，未验证邮箱不能用于密码登录。普通用户密码策略为至少 8 个 Unicode 码点、至多 72 个 UTF-8 字节，不再强制大小写/数字组合；Admin 密码策略保持独立不变。
 > - 普通用户与 Admin 仍是彼此隔离的身份域；Admin 不通过小程序关联、网站 OAuth 或 UnionID 获得登录能力或权限。
 > - 网站微信 OAuth + UnionID 已实现，`WECHAT_WEB_ENABLED` 默认关闭；开启后用于网站微信登录、已登录 Web 用户绑定及微信 step-up。网站 AppID 对应 `wechat_web` 身份，不得与小程序的 `wechat` 身份混用。
 > - 普通用户 Web 与小程序已有账号的“账号统一”通过双端认证、六位码和显式同意完成，`USER_MINI_BINDING_ENABLED` + `USER_MINI_BINDING_CLIENT_READY` 默认关闭；它会把受支持的学习数据显式迁移至当前小程序账号，与 OAuth 的自动身份接续不是同一流程。
@@ -20,7 +21,7 @@
 - `user_detached_wechat_identities` 保存解绑微信身份的不可逆摘要，阻止旧微信重新静默注册；不保存明文 OpenID/UnionID。
 - GitHub 身份仅按稳定数字用户 ID 识别，不使用可变 login 或邮箱定位账号。
 - 邮箱身份只接受本站 OTP 验证后的规范化邮箱；GitHub 返回邮箱不自动成为本地邮箱登录身份。
-- 可选账号密码凭据保存在 `password` provider 对应的 `user_password_credentials` 表，通过 `identity_id` 绑定单一普通用户身份；普通用户密码不写入 `users`。
+- 可选账号密码凭据保存在 `password` provider 对应的 `user_password_credentials` 表，通过 `identity_id` 绑定单一普通用户身份；普通用户密码不写入 `users`。对应的 `password`/`user` 身份 `subject` 为规范化登录名：旧客户端自定义用户名仍兼容，新用户首次设置时由后端静默生成 `mg-...` 稳定随机别名；已验证邮箱可作为密码登录入口，未验证邮箱不可。
 - 同一邮箱可以分别存在于普通用户和 Admin 身份域，不产生跨域关联或权限。
 - `users.lifecycle_status`、`user_identity_tombstones` 与解绑摘要防止注销或解绑身份重新注册；封禁、注销或 `merged` 账号均不能借新登录方式绕过。
 - `user_consent_acceptances` 按用户、协议类型和版本记录同意事实。
@@ -52,6 +53,8 @@
 | Admin↔小程序学习账号关联（条件开放） | Admin：`/api/admin/v1/auth/wechat-binding*`；小程序：`GET /api/v1/auth/admin-binding/current`、`POST /api/v1/auth/admin-binding/lookup|decision|status|unlink` |
 | 解绑 | `DELETE /users/me/identities/{identity_id}`，请求体携带 `step_up_token` |
 | 关联解绑（条件开放） | Web 管理员：`DELETE /api/admin/v1/auth/wechat-binding`（当前管理员密码）；小程序账号所有者：`POST /api/v1/auth/admin-binding/unlink`（`kind=admin|user`、当前用户会话、新鲜 `wx.login` 与关联摘要） |
+
+普通用户首次设置密码时只输入新密码并完成滑块确认，不填写登录账号。`POST /auth/password/set` 在同用户锁和同一事务中创建 `password`/`user` 身份与凭据；无 `username` 或为空白时由后端生成无个人信息的随机别名，规避已有身份与墓碑并对唯一约束碰撞最多尝试 8 次，失败不留下半成品。登录名一旦生成，在登录、OAuth 刷新、修改或重置密码时保持不变；删除密码按现有生命周期移除对应身份和凭据，之后重新设置可生成新的唯一别名。设置响应在保留 `status`/`reauthentication_required` 的同时返回最终登录标识 `login_account`、`login_account_type`（`email`/`username`）和 `email_verified`：存在本站已验证邮箱时优先返回规范化邮箱，否则返回生成的别名或旧客户端提交的规范化用户名。邮箱密码登录只接受 `verified_at` 非空的 `email` 身份；既有密码的登录校验仅保留 bcrypt 72 字节上限，不受新设置策略影响。管理员密码仍独立使用 12 位且含大小写字母和数字的策略。
 
 登录和注册共用前端入口。邮箱或 GitHub 首次验证可直接创建用户；客户端在发起验证前必须确认当前用户协议与隐私政策版本。新身份已属于其他用户时拒绝绑定；普通身份绑定不会自动合并两个既有账号，只有下方单独列出的显式账号统一流程才会迁移学习数据。
 

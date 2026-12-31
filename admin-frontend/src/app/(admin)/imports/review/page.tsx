@@ -103,6 +103,9 @@ import {
 
 type ConfirmState = ReviewActionState | null;
 
+const batchCompleteDraftStorage = () => localStorage;
+const EMPTY_RUNTIME_ISSUES: string[] = [];
+
 export default function ImportReviewPage() {
   const searchParams = useSearchParams();
   const permissions = useAuthStore((state) => state.permissions);
@@ -144,14 +147,14 @@ export default function ImportReviewPage() {
   const updateRejectReason = (next: string) => {
     dispatchActionDialog({ type: "reject-reason", reason: next });
   };
-  const updateMessage = (next: string | null) => {
+  const updateMessage = useCallback((next: string | null) => {
     dispatchActionDialog({ type: "message", message: next });
-  };
+  }, []);
   useEffect(() => {
     if (!message) return;
     const t = setTimeout(() => updateMessage(null), 5000);
     return () => clearTimeout(t);
-  }, [message]);
+  }, [message, updateMessage]);
   const [page, setPage] = useState(1);
   const debouncedKeyword = useDebouncedValue(filters.keyword, 300, () => setPage(1));
   const debouncedBatchId = useDebouncedValue(filters.batch_id, 300, () => setPage(1));
@@ -177,11 +180,21 @@ export default function ImportReviewPage() {
   const [executing, setExecuting] = useState(false);
   const [draftRestored, setDraftRestored] = useState(false);
   const [autoSaveHint, setAutoSaveHint] = useState<string | null>(null);
-  const [runtimeIssues, setRuntimeIssues] = useState<string[]>([]);
-  // Reset runtime issues when switching questions
-  useEffect(() => {
-    setRuntimeIssues([]);
-  }, [previewId]);
+  const [runtimeIssuesState, setRuntimeIssuesState] = useState<{
+    previewId: number | null;
+    issues: string[];
+  }>(() => ({ previewId: null, issues: [] }));
+  const runtimeIssues =
+    runtimeIssuesState.previewId === previewId
+      ? runtimeIssuesState.issues
+      : EMPTY_RUNTIME_ISSUES;
+  const setRuntimeIssues = (update: (previous: string[]) => string[]) =>
+    setRuntimeIssuesState((current) => ({
+      previewId,
+      issues: update(
+        current.previewId === previewId ? current.issues : EMPTY_RUNTIME_ISSUES,
+      ),
+    }));
   const [quickAnswerDrafts, setQuickAnswerDrafts] = useState<Record<number, string>>({});
   const [showBatchAnswerFill, setShowBatchAnswerFill] = useState(false);
   const [batchAnswerRawText, setBatchAnswerRawText] = useState("");
@@ -208,19 +221,21 @@ export default function ImportReviewPage() {
   // Close subject edit dropdown on outside click (portal bypasses drawer's onBlur chain)
   useOutsideClick(subjectEditBtnRef, subjectEditDropdownOpen, () => setSubjectEditDropdownOpen(false));
 
-  const batchCompleteDraftStorage = () => localStorage;
-
-  const saveDraft = (fields: string[], strategy: BatchCompleteStrategy) => {
+  const saveDraft = useCallback((fields: string[], strategy: BatchCompleteStrategy) => {
     saveBatchCompleteDraft(batchCompleteDraftStorage, fields, strategy);
-  };
+  }, []);
 
   const clearDraft = () => {
     clearBatchCompleteDraft(batchCompleteDraftStorage);
   };
 
-  const loadDraft = () => loadBatchCompleteDraft(batchCompleteDraftStorage);
+  const loadDraft = useCallback(
+    () => loadBatchCompleteDraft(batchCompleteDraftStorage),
+    [],
+  );
 
   // restore draft on mount
+  /* eslint-disable react-hooks/set-state-in-effect -- localStorage draft restore must run after hydration */
   useEffect(() => {
     const draft = loadDraft();
     if (draft) {
@@ -228,14 +243,16 @@ export default function ImportReviewPage() {
       setBatchStrategy(draft.strategy);
       setDraftRestored(true);
     }
-  }, []);
+  }, [loadDraft]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // auto-save when form changes
   useEffect(() => {
     if (!showBatchComplete) return;
     saveDraft(batchFields, batchStrategy);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- refresh autosave hint after persisting the draft
     setAutoSaveHint("已自动保存草稿");
-  }, [batchFields, batchStrategy, showBatchComplete]);
+  }, [batchFields, batchStrategy, saveDraft, showBatchComplete]);
 
   // clear auto-save hint after 3s
   useEffect(() => {
@@ -313,7 +330,7 @@ export default function ImportReviewPage() {
     queryFn: () => apiRequest<Array<{id: number; code: string; name: string; path: string; level: number; parent_id?: number | null; is_leaf?: boolean; has_children?: boolean}>>("/imports/subject-options"),
     staleTime: 5 * 60 * 1000,
   });
-  const subjectOptions = subjectsQuery.data ?? [];
+  const subjectOptions = useMemo(() => subjectsQuery.data ?? [], [subjectsQuery.data]);
 
   // ── 批次列表（供批次选择器使用）──
   const batchesQuery = useQuery({
@@ -757,7 +774,7 @@ export default function ImportReviewPage() {
         });
       },
     });
-  }, [canWrite, previewId, apiRequest, setSegmentUploading, setEditedSegments, updateMessage]);
+  }, [canWrite, previewId, setSegmentUploading, setEditedSegments, updateMessage]);
 
   const handleSegmentFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const { file, index } = resolveSegmentFileChange(e, segmentReplaceIdxRef.current);

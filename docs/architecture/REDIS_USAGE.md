@@ -50,14 +50,27 @@ Redis 在本项目中不是可选缓存，而是生产环境的核心基础设�
 | `taskq:v2:processing:{type}` | ZSet | 执行中，score=租约到期 |
 | `taskq:v2:retry:{type}` | ZSet | 重试，score=重试时间 |
 | `taskq:v2:dead:{type}` | List | 死信（LTRIM 最多保留 1000 条） |
+| `taskq:v2:dead_trimmed:{type}` | ZSet | 死信容量裁剪出的溢出 id，上限同为 `TASK_QUEUE_DEAD_MAX`，可检索与恢复 |
 | `taskq:v2:corrupt:{type}` | ZSet | 损坏任务 |
 | `taskq:v2:task:{id}` | Hash | 负载/元数据 |
 | `taskq:v2:heartbeat:{id}` | String | owner token，TTL=租约 |
 | `taskq:v2:idempotent:{id}` | String | 幂等守卫，TTL=8d |
+| `taskq:v2:completed:{id}` | String | 完成回执，TTL=8d；用于区分合法完成与丢任务 |
 | `taskq:v2:fencing:{id}` | Hash | 单调代数；任务终态后 TTL=7d，执行中无 TTL |
+| `memograd:{env}:queue:worker:fencing:{name}` | String | 独立 worker 队列计数器聚合；无 TTL（持久），Lua `INCRBY` + `PERSIST` |
 
 - 入队/认领/心跳/完成/重试/死信/回收均通过 Lua 原子执行。
 - `owner_token` + generation 拒绝过期 worker 写入。
+- 死信超过容量时先把溢出 id 写入 `dead_trimmed` 再裁剪；该 ZSet 超过 `dead_max` 时用 `ZREMRANGEBYRANK` 淘汰最旧成员，避免长期运行时无界增长。reaper 每 60 个周期（默认约 1 小时）调用一次 `purge_dead_v2`，同时清理死信 List 与 `dead_trimmed` 中 task hash 已过期（7d）或载荷超过保留期的幽灵条目。
+- `dead_trimmed` 的键级 TTL 在每次裁剪时刷新，但成员数始终受 `dead_max` 限制；hash 已过期的幽灵成员在下一次 reaper purge（默认 60 个周期，约 1 小时）前可能短暂可见，属于可接受的观测窗口。
+- retry ZSET 满载直接死信会记录 `dead_reason=retry_zset_full`；死信重投通过 `_LUA_RETRY_DEAD_V2` 原子完成（比对期望 data、仅接受 dead/failed/review_required），同时清理 `dead_trimmed`、processing、retry 与残留 `cancel_requested`，并发重投只有一个成功。
+- 管理端列表/详情把 `dead_trimmed` 映射为 `queue_location="dead"` 并附带 `trimmed=true`，沿用现有前端死信重试按钮与 `system:write` 权限入口；hash 已过期的裁剪条目重试返回 404。
+- 任务完成除保留幂等守卫外还写完成回执；只有 task hash 与回执都不存在时才清除残留幂等键，避免把已丢任务误判为已发布。
+- 独立 worker 进程没有 HTTP 监听；worker 进程内 `task_queue_worker.queue_metrics` 直接复用 `task_queue_service.queue_metrics` 这一统一注册表。reaper 每周期把进程内增量写入 `memograd:{env}:queue:worker:fencing:{name}`（String，**无 TTL**，Lua `INCRBY` + `PERSIST`），覆盖 `owner_fencing_rejected`、`permanent_fencing_rejected`、`lease_renewal_failure`、`duplicate_enqueue_prevented`、`reaper_reclaimed`、`enqueue_rejected`、`dead_purge_count`、`corrupt_cleaned`、`queue_redis_failure`、`hard_deadline_exceeded`；API `/health/metrics` 读取后输出对应的 `task_queue_worker_*`。每个进程只发布自身上次成功发布后的增量，发布失败不推进水位，进程重启后从 0 重新累计到同一聚合键。
+- 聚合键不设 TTL，固定低基数（每个环境每个计数器一个键），无需周期清理。每次发布（包括零增量）都执行 `INCRBY` + `PERSIST`：持续活跃时计数不回退，空闲周期也会清除旧版本遗留的 7 天 TTL，保证长时间无事件后的首个新事件仍在上一次总量上单调递增。若键因 Redis 数据清空或人工删除而缺失，Lua `INCRBY` 以原子方式重建，并发 worker 不会丢失增量；同一存活进程在键丢失后只补发未发布增量，Prometheus 会把下降视为一次计数器重置（`rate()`/`increase()` 按重置处理），这是 Redis 数据丢失后的预期语义。
+- `/health/metrics` 同时输出 API 进程本地 `task_queue_*` 与独立 worker 桥接的 `task_queue_worker_*`；两者是不同的进程和指标名，不合并、不相加。生产 web 与 worker 分进程部署。Redis 不可用时 `task_queue_worker_*` 降级为 0，不阻塞 worker 或 scrape。
+- 账号封禁/删除或业务属主缺失触发的永久围栏拒绝会以 `dead_reason=permanent_fencing_rejected` 进入死信，计数为独立的 `permanent_fencing_rejected`；普通租约丢失仍只累计 `owner_fencing_rejected` 且不触碰新租约。
+- 解封账号不会自动重投已终态化的任务。需要恢复时，在 Admin 任务页或 `POST /api/admin/v1/tasks/{task_id}/retry` 对该死信任务执行重试；`retry_task` 成功后只把 pending/failed 或租约已过期的 `task_outbox` 行对齐为 `published`，活跃租约交由 dispatcher 的 `mark_published` 或后续 reconcile 收敛。
 - 租约时间以 Redis 服务器时间为准，避免多机时钟偏差。
 - 独立 worker 进程消费：`python -m app.worker_main`；生产为 `worker` 容器。
 - Redis 不可用时入队返回 `redis_unavailable`；dispatcher 指数退避，连续失败 10 次后打开熔断并周期探测，恢复后自动重入。
@@ -69,7 +82,10 @@ Redis 在本项目中不是可选缓存，而是生产环境的核心基础设�
 - PostgreSQL Outbox 为权威，Redis 只是投递/执行层。
 - dispatcher 用 `FOR UPDATE SKIP LOCKED` 取待发布记录 → `enqueue_v2` → 标记 published。
 - Redis 不可用按基础设施暂停处理，不消耗业务重试次数，采用有界指数退避（默认 5s→60s）。
+- `OutOfMemoryError`、`ReadOnlyError`、`MISCONF` 与 `QueueHealthError`/`TaskQueueUnavailableError` 同属基础设施故障，入队侧映射为 `redis_unavailable` 暂停退避，不计入 10 次发布预算。
 - reconciler 修复 DB/Redis 漂移，并有“仅因 Redis 不可用被错误永久失败”的历史恢复路径。
+- reconciler 对 leased 与 published 分别取样（leased 优先 + published id 游标轮转），并用完成回执和 24h 历史窗口区分合法 hash 过期与任务丢失。
+- reconciler 的 `_reconcile_published_cursor` 是进程级内存游标：进程重启会从 id 头部重新轮转，多实例各自维护游标，只影响 published 行的轮转均匀性，不影响正确性；leased 始终优先占半批。
 
 ### 3.3 分布式锁
 

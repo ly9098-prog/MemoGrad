@@ -152,8 +152,9 @@ export function QuestionAnalysisEditor({
   }, [modules]);
 
   useEffect(() => {
+    const timers = timersRef.current;
     return () => {
-      timersRef.current.forEach((timer) => window.clearTimeout(timer));
+      timers.forEach((timer) => window.clearTimeout(timer));
     };
   }, []);
 

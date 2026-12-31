@@ -18,6 +18,7 @@ export type KnowledgePracticePoint = KnowledgeOutline & KnowledgePracticeCounts 
   subject_name: string;
   has_children: boolean;
   recent_wrong_count: number | null;
+  answer_count_source?: "subtree" | "direct" | "unknown";
 };
 
 export type KnowledgePracticeCatalog = {
@@ -55,26 +56,30 @@ export type KnowledgeMapSubjectResponse = {
     depth: number; descendant_count: number; has_children: boolean;
     trainable_question_count?: number; subtree_trainable_question_count?: number;
     subtree_total_knowledge_points: number; attempt_count?: number;
-    correct_count?: number; wrong_count?: number; recent_wrong_count?: number; status: string;
+    correct_count?: number; wrong_count?: number;
+    subtree_attempt_count?: number; subtree_correct_count?: number;
+    subtree_wrong_count?: number;
+    recent_wrong_count?: number; status: string;
     subtree_coverage_ratio?: number;
     mastery_score?: number | null; confidence?: number;
   }>;
 };
 
 export function mapKnowledgeMapCatalog(response: KnowledgeMapSubjectResponse): KnowledgePracticeCatalog {
-  const nodes = response.nodes.map((node, index): KnowledgePracticePoint => ({
-    knowledge_point_id: node.knowledge_point_id, name: node.name,
-    subject_id: response.subject.subject_id, subject_name: response.subject.subject_name,
-    parent_knowledge_point_id: node.parent_id,
-    has_children: node.has_children,
-    outline_depth: node.depth, outline_order: index,
-    question_count: nonNegativeCount(node.subtree_trainable_question_count),
-    answered_count: nonNegativeCount(node.attempt_count),
-    correct_count: nonNegativeCount(node.correct_count),
-    wrong_count: nonNegativeCount(node.wrong_count),
-    recent_wrong_count: nonNegativeCount(node.recent_wrong_count),
-    coverage_ratio: validRatio(node.subtree_coverage_ratio),
-  }));
+  const nodes = response.nodes.map((node, index): KnowledgePracticePoint => {
+    const answerCounts = resolveAnswerCounts(node);
+    return {
+      knowledge_point_id: node.knowledge_point_id, name: node.name,
+      subject_id: response.subject.subject_id, subject_name: response.subject.subject_name,
+      parent_knowledge_point_id: node.parent_id,
+      has_children: node.has_children,
+      outline_depth: node.depth, outline_order: index,
+      question_count: nonNegativeCount(node.subtree_trainable_question_count),
+      ...answerCounts,
+      recent_wrong_count: nonNegativeCount(node.recent_wrong_count),
+      coverage_ratio: validRatio(node.subtree_coverage_ratio),
+    };
+  });
   const byId = new Map(nodes.map(item => [item.knowledge_point_id, item]));
   const items = nodes.map(item => {
     const path: string[] = [];
@@ -104,6 +109,39 @@ function nonNegativeCount(value: number | null | undefined): number | null {
 
 function validRatio(value: number | null | undefined): number | null {
   return Number.isFinite(value) && value! >= 0 && value! <= 1 ? value! : null;
+}
+
+function resolveAnswerCounts(node: KnowledgeMapSubjectResponse["nodes"][number]) {
+  const subtree = completeAnswerCounts(
+    node.subtree_attempt_count,
+    node.subtree_correct_count,
+    node.subtree_wrong_count,
+  );
+  if (subtree) return { ...subtree, answer_count_source: "subtree" as const };
+  const direct = completeAnswerCounts(
+    node.attempt_count,
+    node.correct_count,
+    node.wrong_count,
+  );
+  if (direct) return { ...direct, answer_count_source: "direct" as const };
+  return {
+    answered_count: null,
+    correct_count: null,
+    wrong_count: null,
+    answer_count_source: "unknown" as const,
+  };
+}
+
+function completeAnswerCounts(
+  attemptCount: number | undefined,
+  correctCount: number | undefined,
+  wrongCount: number | undefined,
+) {
+  const answered = nonNegativeCount(attemptCount);
+  const correct = nonNegativeCount(correctCount);
+  const wrong = nonNegativeCount(wrongCount);
+  if (answered == null || correct == null || wrong == null) return null;
+  return { answered_count: answered, correct_count: correct, wrong_count: wrong };
 }
 
 export const KNOWLEDGE_PRACTICE_PATH = "/practice/knowledge";
@@ -156,13 +194,27 @@ export function knowledgeScopeCounts(catalog: KnowledgePracticeCatalog, scopeId:
   if (!root) return null;
   const ids = knowledgeScopeIds(catalog.items, scopeId);
   const scoped = catalog.items.filter(item => ids.has(item.knowledge_point_id));
+  const recentWrongCount = scoped.some(item => item.recent_wrong_count == null)
+    ? null
+    : scoped.reduce((total, item) => total + item.recent_wrong_count!, 0);
+  if (root.answer_count_source === "subtree") {
+    return {
+      ...root,
+      question_count: root.question_count,
+      answered_count: root.answered_count,
+      correct_count: root.correct_count,
+      wrong_count: root.wrong_count,
+      recent_wrong_count: recentWrongCount,
+      coverage_ratio: root.coverage_ratio,
+    };
+  }
   const aggregate = (key: "answered_count" | "correct_count" | "wrong_count") =>
     scoped.some(item => item[key] == null) ? null : scoped.reduce((total, item) => total + item[key]!, 0);
   return { ...root, question_count: root.question_count,
     answered_count: aggregate("answered_count"),
     correct_count: aggregate("correct_count"),
     wrong_count: aggregate("wrong_count"),
-    recent_wrong_count: scoped.some(item => item.recent_wrong_count == null) ? null : scoped.reduce((total, item) => total + item.recent_wrong_count!, 0),
+    recent_wrong_count: recentWrongCount,
     coverage_ratio: root.coverage_ratio,
   };
 }

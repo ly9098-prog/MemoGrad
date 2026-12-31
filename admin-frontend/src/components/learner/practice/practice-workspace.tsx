@@ -22,6 +22,10 @@ import {
   type PracticeSetupConfig,
   type PracticeSubmissionSnapshot,
 } from "@/lib/learner/practice";
+import {
+  invalidateLearnerKnowledgeQueries,
+  rememberPendingKnowledgeRefresh,
+} from "@/lib/learner/knowledge-practice-refresh";
 import { PracticeSetup } from "./practice-setup";
 import { PracticeSessionView } from "./practice-session";
 import { PracticeResultView } from "./practice-result";
@@ -152,18 +156,22 @@ export function PracticeWorkspace() {
         );
         if (!mountedRef.current) return;
         if (userId != null) {
-          await Promise.all([
-            queryClient.invalidateQueries({ queryKey: ["learner", userId, "trends", 365] }),
-            queryClient.invalidateQueries({ queryKey: ["learner", userId, "dashboard-v2"] }),
-            queryClient.invalidateQueries({ queryKey: ["learner", userId, "knowledge-map-overview"] }),
-            queryClient.invalidateQueries({ queryKey: ["learner", userId, "knowledge-practice"] }),
-          ]);
+          if (session.returnTo?.startsWith("/practice/knowledge")) {
+            rememberPendingKnowledgeRefresh({ userId, requestId: snapshot.sessionId });
+          }
         }
         dispatch({
           type: "SUBMIT_SUCCESS",
           response,
           finishedAtMs: snapshot.finishedAtMs,
         });
+        if (userId != null) {
+          void Promise.all([
+            queryClient.invalidateQueries({ queryKey: ["learner", userId, "trends", 365] }),
+            queryClient.invalidateQueries({ queryKey: ["learner", userId, "dashboard-v2"] }),
+            invalidateLearnerKnowledgeQueries(queryClient, userId),
+          ]);
+        }
       } catch (error) {
         if (!mountedRef.current) return;
         const message =

@@ -248,6 +248,7 @@ export function QuestionImageField({
         isRow ? (
           /* ── Row: compact square thumbnail with hover replace/delete ── */
           <div className="group/img relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-border bg-card">
+            {/* eslint-disable-next-line @next/next/no-img-element -- runtime question image asset */}
             <img src={showImage} alt={alt} className="h-full w-full object-cover" />
             <div className="absolute inset-0 flex items-center justify-center gap-1.5 bg-black/45 opacity-0 transition-opacity duration-150 group-hover/img:opacity-100">
               {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin text-white" /> : overlayButtons}
@@ -256,6 +257,7 @@ export function QuestionImageField({
         ) : (
           /* ── Hero: large stem image fills the insert area ── */
           <div className="group/img relative overflow-hidden rounded-lg border border-border bg-card">
+            {/* eslint-disable-next-line @next/next/no-img-element -- runtime question image asset */}
             <img
               src={showImage}
               alt={alt}

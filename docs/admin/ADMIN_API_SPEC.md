@@ -1,6 +1,6 @@
 # Admin API 规范
 
-> 版本：v2.16（健康检查与发布边界修订） | 状态：Admin API 基础能力已上线，各批次发布时间见 `project/DEPLOY_CHANGELOG.md`；普通用户读取白名单为 2026-12-12 源码口径，通知管理按 2026-12-28 源码核对，健康端点按 2026-12-29 源码核对；目标环境是否启用以运行时 OpenAPI 和发布记录为准 | 更新：2026-12-29
+> 版本：v2.16（健康检查与发布边界修订） | 状态：Admin API 基础能力已上线，各批次发布时间见 `project/DEPLOY_CHANGELOG.md`；普通用户读取白名单为 2026-12-12 源码口径，通知管理按 2026-12-28 源码核对，健康端点按 2026-12-29 源码核对；目标环境是否启用以运行时 OpenAPI 和发布记录为准 | 更新：2026-12-30
 > 2026-12-12 说明：下文变更记录中的“本地实现/未部署”是当时批次状态，不代表示当前环境。当前路由、权限和响应以源码/运行时 OpenAPI 为准，发布状态见 `project/DEPLOY_CHANGELOG.md`。
 > 修订自审计报告 I8（统一 Stripe 风格）、I10（liveness/readiness）、C1（拆分 app-users 与 admin-users）
 >
@@ -135,6 +135,7 @@ POST   /v1/auth/refresh
 - 白名单按 HTTP 方法 + 完整路径匹配，仅允许 `GET`；`HEAD`、尾斜杠、编码路径都不能扩大读面。普通用户即使拥有同名读取概念，也不能访问 `/knowledge/status`、版本历史、导出、写接口或其他管理路由，稳定返回 403。
 - 普通用户响应经 `sanitize_question_content` 清洗 `source_snapshot_url`、`source_snapshot_full_page`、`visual_regions` 等 OCR/视觉元数据，且不返回题目导入批次、原始 OCR、源文件、审核状态、审计时间、图谱置信度、边来源或关系诊断字段；Admin 原响应保持兼容。
 - 用户退出、安全变更或封禁导致的 `user:jwt:nbf` 水位变化立即拒绝旧用户 access；用户 refresh、logout 继续沿用 `/api/v1/auth/web/*` 的既有语义。
+- 共享 Web 客户端调用上述题库/图谱读取接口时，`scope` 只选择业务 URL 前缀；用户 Web 携带普通用户 token，以 `scope: "admin"` 请求 `/api/admin/v1`，401 刷新仍按当前会话走 `/api/v1/auth/web/refresh`。
 - 旧的独立只读方案仅作历史说明，见 [普通用户只读浏览：历史独立只读方案](../auth/ADMIN_READONLY_2026-11-21.md)。
 
 ### 3.2 健康检查（I10 修订，2026-12-29 源码核对）
@@ -907,7 +908,7 @@ Content-Security-Policy: default-src 'self'
 4. 批量操作 ids.length > 50 → 422
 5. 任何 GET 接口不修改服务端状态
 6. 任何 POST/PUT/PATCH/DELETE 必须对应 audit_log 记录（按 severity 分级）
-7. JWT type ≠ "admin" → 401
+7. 除 3.1.1 的共享只读白名单外，JWT type ≠ "admin" → 401
 
 ---
 

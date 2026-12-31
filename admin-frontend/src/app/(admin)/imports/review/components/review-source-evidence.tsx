@@ -104,6 +104,7 @@ function SourceSnapshot({ content }: { content: SourceProps["parsed_content"] })
               rel="noopener noreferrer"
               className="inline-block cursor-zoom-in"
             >
+              {/* eslint-disable-next-line @next/next/no-img-element -- runtime source snapshot asset */}
               <img
                 src={snapUrl}
                 alt="原题快照"
@@ -137,6 +138,7 @@ function RegionImage({ region }: { region: Record<string, unknown> | undefined }
     );
   }
   return (
+    // eslint-disable-next-line @next/next/no-img-element -- runtime imported source image asset
     <img src={resolvedUrl} alt={alt} className="max-w-full rounded-lg border border-border" style={{ maxHeight: "400px" }} />
   );
 }

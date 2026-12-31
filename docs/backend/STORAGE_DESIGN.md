@@ -1,7 +1,7 @@
 # 存储设计
 
 > 2240AI 存储架构设计说明。存储抽象按 `backend/app/services/storage_backend.py` 核对（2026-09-02）；2026-12-28 已将生产运行与持久化描述更新为单节点 K3s，旧 Compose 命名卷仅作回退资料。
-> 2026-12-12 身份存储更正：普通用户身份由 `user_auth_identities` 承载，可选账号密码凭据在 `user_passwords`；`users.openid` 仅为迁移兼容。Admin 密码仍使用独立身份域。下文“用户唯一标识仅微信、系统不保存密码”是旧口径，已按当前实现更新。
+> 2026-12-31 身份存储更正：普通用户身份由 `user_auth_identities` 承载，可选账号密码凭据在 `user_password_credentials`；`users.openid` 仅为迁移兼容。Admin 密码仍使用独立身份域。下文“用户唯一标识仅微信、系统不保存密码”是旧口径，已按当前实现更新。
 
 ---
 
@@ -12,7 +12,7 @@ PostgreSQL 15+（生产，`pgvector/pgvector:pg15`）/ SQLite（开发兼容）
 ### 设计原则
 
 - **用户唯一标识**：`users.id` 拥有学习数据；登录身份由 `user_auth_identities` 承载（微信、验证邮箱、GitHub、可选账号密码），`users.openid` 仅作迁移兼容
-- **普通用户可选账号密码**：凭据存于 `user_passwords`；Admin 仍使用独立用户名/密码域
+- **普通用户可选账号密码**：凭据存于 `user_password_credentials`；Admin 仍使用独立用户名/密码域
 - `content` 为 JSON，题干图片以 segments 的 image segment 表达；选项图片保存在 options 的 image segment，`questions.image_url` 仅作冗余展示字段
 - 不拆选择题/填空题子表，用 `question_type` 区分
 - SM-2 参数统一存储在 `review_schedules`，`WrongQuestion` 不冗余保存复习参数
@@ -23,7 +23,7 @@ PostgreSQL 15+（生产，`pgvector/pgvector:pg15`）/ SQLite（开发兼容）
 | 表名 | 用途 | 行数预估 |
 |------|------|---------|
 | users | 用户信息 | 少 |
-| user_auth_identities / user_passwords | 普通用户登录身份与可选密码凭据 | 少 |
+| user_auth_identities / user_password_credentials | 普通用户登录身份与可选密码凭据 | 少 |
 | questions | 正式题库 | 中 |
 | question_imports | 导入暂存区 | 中 |
 | practice_records | 练习记录 | 中 |

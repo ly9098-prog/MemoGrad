@@ -20,7 +20,7 @@
 | `user_auth_identities` | 普通用户登录身份表，唯一键 `provider + namespace + subject` |
 | provider | 身份提供方：微信、本站邮箱、GitHub、账号密码等 |
 | `users.openid` | 微信 openid 的迁移兼容字段，不再是唯一身份来源 |
-| `user_passwords` | 普通用户可选账号密码凭据表 |
+| `user_password_credentials` | 普通用户可选账号密码凭据表 |
 | Admin JWT | 管理员访问令牌，与普通用户 JWT 隔离 |
 | refresh token | HttpOnly Cookie 中的刷新令牌；轮换和失效由服务端控制 |
 | step-up | 修改敏感身份/安全设置前的一次性验证 |

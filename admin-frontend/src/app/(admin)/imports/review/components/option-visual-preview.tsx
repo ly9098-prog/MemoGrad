@@ -43,6 +43,7 @@ export function OptionVisualPreview({ model, options, onRuntimeIssue }: OptionVi
             <ImageErrorCard segment={gi} url={resolvedUrl} />
           ) : (
             <div className="relative group/img">
+              {/* eslint-disable-next-line @next/next/no-img-element -- runtime imported option image asset */}
               <img
                 src={resolvedUrl}
                 alt={gi.alt || "选项组"}
@@ -139,6 +140,7 @@ export function OptionVisualPreview({ model, options, onRuntimeIssue }: OptionVi
                       }
                       return (
                         <div key={ii} className="group/img relative overflow-hidden rounded-lg border border-border/50">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- runtime imported option image asset */}
                           <img
                             src={imgUrl}
                             alt={img.alt || `选项${key}`}

@@ -133,6 +133,14 @@ function logoLink(tree: unknown): Element {
   return found;
 }
 
+function links(tree: unknown) {
+  const hrefs: string[] = [];
+  walk(tree, (element) => {
+    if (typeof element.props.href === "string") hrefs.push(element.props.href);
+  });
+  return hrefs;
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   h.states = [];
@@ -171,14 +179,6 @@ describe("sidebar reference layout behavior", () => {
     expect(images).toHaveLength(1);
     expect(images[0].props).toMatchObject({ width: 40, height: 40, alt: "" });
   });
-
-  function links(tree: unknown) {
-    const hrefs: string[] = [];
-    walk(tree, (element) => {
-      if (typeof element.props.href === "string") hrefs.push(element.props.href);
-    });
-    return hrefs;
-  }
 
   it("filters permission-restricted routes before searching", () => {
     h.auth = { user: { username: "test-admin" }, role: { name: "editor" }, permissions: ["question:read", "role:read"] };
@@ -533,5 +533,95 @@ describe("sidebar disclosure continuity", () => {
     expect(profileLink).toBeDefined();
     (profileLink!.props.onClick as () => void)();
     expect(onNavigate).toHaveBeenCalledOnce();
+  });
+});
+
+describe("learner practice navigation group", () => {
+  beforeEach(() => {
+    h.auth = {
+      user: null,
+      learnerUser: {
+        id: 7,
+        nickname: "学习者",
+        email: "learner@example.com",
+        avatar_url: null,
+      },
+      accessMode: "user",
+      role: null,
+      permissions: [],
+    };
+  });
+
+  it("groups practice and knowledge practice without changing learner routes", () => {
+    h.pathname = "/dashboard";
+    const tree = renderSidebar();
+    expect(links(tree)).toEqual(expect.arrayContaining([
+      "/dashboard",
+      "/practice",
+      "/practice/knowledge",
+      "/mistakes",
+      "/questions",
+      "/formulas",
+      "/knowledge-graph",
+      "/account",
+    ]));
+    expect(groupExpansion(tree).practice).toBe(false);
+    expect(groupButton(tree, "practice").props["aria-label"]).toBe("练习");
+  });
+
+  it("keeps the active child selected and expands it with keyboard activation", () => {
+    h.pathname = "/practice/knowledge";
+    let tree = renderSidebar();
+    let parentActive = false;
+    let childCurrent = false;
+    let childTabIndex: unknown;
+    walk(tree, (element) => {
+      if (element.type === "button" && element.props["aria-controls"] === "sidebar-group-practice") {
+        parentActive = element.props["data-active"] === "true";
+      }
+      if (element.props.href === "/practice/knowledge") {
+        childCurrent = element.props["aria-current"] === "page";
+        childTabIndex = element.props.tabIndex;
+      }
+    });
+    expect(parentActive).toBe(true);
+    expect(childCurrent).toBe(true);
+    expect(childTabIndex).toBe(-1);
+
+    (groupButton(tree, "practice").props.onClick as () => void)();
+    tree = renderSidebar();
+    expect(groupExpansion(tree).practice).toBe(true);
+    walk(tree, (element) => {
+      if (element.props.href === "/practice/knowledge") {
+        childTabIndex = element.props.tabIndex;
+      }
+    });
+    expect(childTabIndex).toBeUndefined();
+  });
+
+  it("opens the practice group when a search matches only a child route", () => {
+    h.pathname = "/dashboard";
+    renderSidebar();
+    h.states[1] = "知识点";
+    const tree = renderSidebar();
+    expect(links(tree)).toContain("/practice/knowledge");
+    expect(links(tree)).not.toContain("/practice");
+    expect(links(tree)).not.toContain("/mistakes");
+    expect(groupExpansion(tree).practice).toBe(true);
+  });
+
+  it("uses unique mobile disclosure identifiers and collapsed rail behavior", () => {
+    h.pathname = "/practice";
+    const mobile = renderSidebar({ variant: "mobile" });
+    const mobileIds: string[] = [];
+    walk(mobile, (element) => {
+      if (typeof element.props.id === "string") mobileIds.push(element.props.id);
+    });
+    expect(mobileIds).toContain("sidebar-mobile-group-practice");
+    expect(mobileIds).not.toContain("sidebar-group-practice");
+
+    const rail = renderSidebar({ collapsed: true });
+    expect(groupExpansion(rail).practice).toBe(false);
+    expect(links(rail)).toEqual(expect.arrayContaining(["/practice", "/practice/knowledge"]));
   });
 });

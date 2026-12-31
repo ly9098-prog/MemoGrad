@@ -104,6 +104,10 @@ export default function SyllabusPage() {
   const [labelEditor, setLabelEditor] = useState<{item: SyllabusCatalogItem | null; parent?: SyllabusCatalogItem} | null>(null);
   const [jumpTarget, setJumpTarget] = useState<string | null>(null);
   const initializedVersion = useRef<number | null>(null);
+  const updateCatalogKeyword = (value: string) => {
+    setCatalogKeyword(value);
+    if (value.trim()) setCollapsedSubjects(new Set());
+  };
 
   const versionsQuery = useQuery({
     queryKey: ["syllabus", "versions"],
@@ -111,49 +115,52 @@ export default function SyllabusPage() {
       apiRequest<SyllabusVersionSummary[]>("/knowledge/syllabus/versions"),
   });
 
-  useEffect(() => {
-    if (selectedVersionId || !versionsQuery.data?.length) return;
-    const preferred =
-      versionsQuery.data.find((item) => item.status === "draft") ??
-      versionsQuery.data.find((item) => item.status === "active") ??
-      versionsQuery.data[0];
-    setSelectedVersionId(preferred.id);
-  }, [selectedVersionId, versionsQuery.data]);
+  const preferredVersion = useMemo(() => {
+    const versions = versionsQuery.data ?? [];
+    if (!versions.length) return null;
+    return (
+      versions.find((item) => item.status === "draft") ??
+      versions.find((item) => item.status === "active") ??
+      versions[0]
+    );
+  }, [versionsQuery.data]);
+  const effectiveSelectedVersionId =
+    selectedVersionId ?? preferredVersion?.id ?? null;
 
   const detailQuery = useQuery({
-    queryKey: ["syllabus", "detail", selectedVersionId],
-    enabled: Boolean(selectedVersionId),
+    queryKey: ["syllabus", "detail", effectiveSelectedVersionId],
+    enabled: Boolean(effectiveSelectedVersionId),
     queryFn: () =>
       apiRequest<SyllabusVersionDetail>(
-        `/knowledge/syllabus/versions/${selectedVersionId}`,
+        `/knowledge/syllabus/versions/${effectiveSelectedVersionId}`,
       ),
   });
 
   const catalogQuery = useQuery({
-    queryKey: ["syllabus", "catalog", selectedVersionId],
-    enabled: Boolean(selectedVersionId),
+    queryKey: ["syllabus", "catalog", effectiveSelectedVersionId],
+    enabled: Boolean(effectiveSelectedVersionId),
     refetchOnWindowFocus: false,
     queryFn: () =>
       apiRequest<SyllabusCatalogResponse>(
-        `/knowledge/syllabus/versions/${selectedVersionId}/catalog?include_inactive=true`,
+        `/knowledge/syllabus/versions/${effectiveSelectedVersionId}/catalog?include_inactive=true`,
       ),
   });
 
   const coverageQuery = useQuery({
-    queryKey: ["syllabus", "coverage", selectedVersionId],
-    enabled: Boolean(selectedVersionId),
+    queryKey: ["syllabus", "coverage", effectiveSelectedVersionId],
+    enabled: Boolean(effectiveSelectedVersionId),
     queryFn: () =>
       apiRequest<SyllabusCoverageResponse>(
-        `/knowledge/syllabus/versions/${selectedVersionId}/coverage`,
+        `/knowledge/syllabus/versions/${effectiveSelectedVersionId}/coverage`,
       ),
   });
 
   const mappingsQuery = useQuery({
-    queryKey: ["syllabus", "mappings", selectedVersionId],
-    enabled: Boolean(selectedVersionId),
+    queryKey: ["syllabus", "mappings", effectiveSelectedVersionId],
+    enabled: Boolean(effectiveSelectedVersionId),
     queryFn: () =>
       apiRequest<SyllabusMappingItem[]>(
-        `/knowledge/syllabus/versions/${selectedVersionId}/mappings`,
+        `/knowledge/syllabus/versions/${effectiveSelectedVersionId}/mappings`,
       ),
   });
 
@@ -166,24 +173,22 @@ export default function SyllabusPage() {
       ),
   });
 
+  /* eslint-disable react-hooks/set-state-in-effect -- sync server-loaded catalog membership into editable selection */
   useEffect(() => {
     const data = catalogQuery.data;
-    if (!data || data.syllabus_version_id !== selectedVersionId) return;
+    if (!data || data.syllabus_version_id !== effectiveSelectedVersionId) return;
     const enabled = new Set(data.items.filter(item=>item.is_active !== false).map(item=>item.knowledge_point_id));
-    if (initializedVersion.current !== selectedVersionId) {
-      initializedVersion.current = selectedVersionId;
+    if (initializedVersion.current !== effectiveSelectedVersionId) {
+      initializedVersion.current = effectiveSelectedVersionId;
       setSelectedKnowledgePointIds(new Set(data.items.filter(item=>item.included && (detailQuery.data?.status !== "draft" || item.is_active !== false)).map(item=>item.knowledge_point_id)));
     } else if (detailQuery.data?.status === "draft") {
       // A label refresh must not erase the current unsaved member selection.
       setSelectedKnowledgePointIds(current=>new Set([...current].filter(id=>enabled.has(id))));
     }
-  }, [catalogQuery.data, selectedVersionId, detailQuery.data?.status]);
+  }, [catalogQuery.data, effectiveSelectedVersionId, detailQuery.data?.status]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
-  useEffect(() => {
-    if (!catalogKeyword.trim()) return;
-    setCollapsedSubjects(new Set());
-  }, [catalogKeyword]);
-
+  /* eslint-disable react-hooks/set-state-in-effect -- pick the default mapping source once versions load */
   useEffect(() => {
     if (!detailQuery.data || detailQuery.data.status !== "draft") return;
     const source =
@@ -197,7 +202,9 @@ export default function SyllabusPage() {
       null;
     setMappingSourceVersionId(source?.id ?? null);
   }, [detailQuery.data, versionsQuery.data]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
+  /* eslint-disable react-hooks/set-state-in-effect -- keep mapping form endpoints aligned with loaded version details */
   useEffect(() => {
     const fromId = sourceDetailQuery.data?.knowledge_points?.[0]?.id ?? 0;
     const toId = detailQuery.data?.knowledge_points?.[0]?.id ?? 0;
@@ -207,6 +214,7 @@ export default function SyllabusPage() {
       to_syllabus_knowledge_point_id: toId,
     }));
   }, [sourceDetailQuery.data, detailQuery.data]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   async function refreshAll() {
     await Promise.all([
@@ -248,7 +256,7 @@ export default function SyllabusPage() {
   const membershipMutation = useMutation({
     mutationFn: () =>
       apiRequest<SyllabusVersionDetail>(
-        `/knowledge/syllabus/versions/${selectedVersionId}/knowledge-points`,
+        `/knowledge/syllabus/versions/${effectiveSelectedVersionId}/knowledge-points`,
         {
           method: "PUT",
           body: JSON.stringify({
@@ -267,7 +275,7 @@ export default function SyllabusPage() {
   const activateMutation = useMutation({
     mutationFn: () =>
       apiRequest<SyllabusVersionDetail>(
-        `/knowledge/syllabus/versions/${selectedVersionId}/activate`,
+        `/knowledge/syllabus/versions/${effectiveSelectedVersionId}/activate`,
         { method: "POST" },
       ),
     onSuccess: async () => {
@@ -279,7 +287,7 @@ export default function SyllabusPage() {
   const archiveMutation = useMutation({
     mutationFn: () =>
       apiRequest<SyllabusVersionDetail>(
-        `/knowledge/syllabus/versions/${selectedVersionId}/archive`,
+        `/knowledge/syllabus/versions/${effectiveSelectedVersionId}/archive`,
         { method: "POST" },
       ),
     onSuccess: async () => {
@@ -316,7 +324,10 @@ export default function SyllabusPage() {
   });
 
   const detail = detailQuery.data;
-  const catalog = catalogQuery.data?.items ?? [];
+  const catalog = useMemo(
+    () => catalogQuery.data?.items ?? [],
+    [catalogQuery.data?.items],
+  );
   const settledCatalogKeyword = useDebouncedValue(catalogKeyword, 200);
   const normalizedCatalogKeyword = settledCatalogKeyword.trim().toLowerCase();
   const visibleCatalog = useMemo(() => {
@@ -460,7 +471,7 @@ export default function SyllabusPage() {
                 : detail.knowledge_point_count
             }
             hint={detail?.name ?? "选择版本查看范围"}
-            loading={detailQuery.isLoading && Boolean(selectedVersionId)}
+            loading={detailQuery.isLoading && Boolean(effectiveSelectedVersionId)}
           />
           <WorkspaceMetric
             label="基础题库覆盖"
@@ -474,7 +485,7 @@ export default function SyllabusPage() {
                 ? `${coverageQuery.data.covered_knowledge_points} / ${coverageQuery.data.total_knowledge_points} 个知识点有题`
                 : "按所选版本统计"
             }
-            loading={coverageQuery.isLoading && Boolean(selectedVersionId)}
+            loading={coverageQuery.isLoading && Boolean(effectiveSelectedVersionId)}
             tone={coveragePct > 0 && coveragePct < 90 ? "attention" : "default"}
           />
           <WorkspaceMetric
@@ -485,7 +496,7 @@ export default function SyllabusPage() {
                 : mappingsQuery.data.length
             }
             hint="自动关系与手工补充"
-            loading={mappingsQuery.isLoading && Boolean(selectedVersionId)}
+            loading={mappingsQuery.isLoading && Boolean(effectiveSelectedVersionId)}
           />
         </WorkspaceMetrics>
       </WorkspaceSurface>
@@ -510,7 +521,7 @@ export default function SyllabusPage() {
             <div className={ws.versionMobileSelect}>
               <WorkspaceSelect
                 aria-label="选择考纲版本"
-                value={selectedVersionId ? String(selectedVersionId) : ""}
+                value={effectiveSelectedVersionId ? String(effectiveSelectedVersionId) : ""}
                 onChange={(value) => setSelectedVersionId(Number(value))}
                 clearable={false}
                 options={versionsQuery.data.map((item) => ({
@@ -527,7 +538,7 @@ export default function SyllabusPage() {
                 type="button"
                 onClick={() => setSelectedVersionId(item.id)}
                 className={ws.versionButton}
-                aria-pressed={selectedVersionId === item.id}
+                aria-pressed={effectiveSelectedVersionId === item.id}
               >
                 <span className={ws.versionYear}>{item.effective_year}</span>
                 <span className={ws.versionCopy}>
@@ -632,7 +643,7 @@ export default function SyllabusPage() {
           ) : null}
         </aside>
         <div className={ws.versionEditor}>
-          {detailQuery.isLoading && selectedVersionId ? (
+          {detailQuery.isLoading && effectiveSelectedVersionId ? (
             <ManagementSkeletonRows rows={6} />
           ) : detailQuery.isError ? (
             <WorkspaceNotice tone="danger" title="版本详情读取失败">
@@ -781,7 +792,7 @@ export default function SyllabusPage() {
                   <Search aria-hidden="true" />
                   <Input
                     value={catalogKeyword}
-                    onChange={(event) => setCatalogKeyword(event.target.value)}
+                    onChange={(event) => updateCatalogKeyword(event.target.value)}
                     placeholder="搜索知识点或科目"
                     aria-label="搜索知识点"
                     className="pr-10"
@@ -789,7 +800,7 @@ export default function SyllabusPage() {
                   {catalogKeyword ? (
                     <button
                       type="button"
-                      onClick={() => setCatalogKeyword("")}
+                      onClick={() => updateCatalogKeyword("")}
                       aria-label="清空知识点搜索"
                       className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-md"
                     >
@@ -829,7 +840,7 @@ export default function SyllabusPage() {
               <nav className={ws.subjectShortcuts} aria-label="快速跳转科目">
                 <span className={ws.caption}>跳转科目</span>
                 {subjectShortcuts.map(([key, items])=><Button key={key} size="sm" variant="ghost" onClick={()=>{
-                  setCatalogKeyword("");
+                  updateCatalogKeyword("");
                   setCollapsedSubjects(current=>{const next=new Set(current);next.delete(key);return next;});
                   setJumpTarget(key);
                 }}>{items[0].subject_name}</Button>)}
