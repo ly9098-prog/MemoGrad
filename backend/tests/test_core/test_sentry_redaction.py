@@ -169,6 +169,7 @@ def test_init_sentry_maps_profile_sampling_to_sdk3_options(monkeypatch):
     assert kwargs["profile_lifecycle"] == "trace"
     assert kwargs["trace_lifecycle"] == "stream"
     assert kwargs["data_collection"] == sentry._PII_OFF_DATA_COLLECTION
+    assert kwargs["data_collection"]["http_bodies"] == []
     assert "send_default_pii" not in kwargs
     assert kwargs["before_send"] is _redact_sentry_event
     assert kwargs["before_send_span"] is _redact_sentry_span
@@ -196,6 +197,7 @@ def test_init_sentry_starts_real_sdk_with_production_options(monkeypatch, caplog
         assert client.options["profile_lifecycle"] == "trace"
         assert client.options["trace_lifecycle"] == "stream"
         assert client.options["data_collection"]["user_info"] is False
+        assert client.options["data_collection"]["http_bodies"] == []
         assert client.options["before_send"] is _redact_sentry_event
         assert client.options["before_send_span"] is _redact_sentry_span
         assert client.options["before_breadcrumb"] is _redact_sentry_breadcrumb

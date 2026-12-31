@@ -21,6 +21,10 @@ _PRODUCTION_ENVS = frozenset({"production", "prod"})
 _PII_FILTER_TERMS = ["forwarded", "-ip", "remote-", "via", "-user"]
 _PII_OFF_DATA_COLLECTION = {
     "user_info": False,
+    # Explicit opt-out: omitting this key defaults to all body types in 3.x,
+    # which would collect learner request bodies that 2.x dropped via
+    # ``before_send``/``before_send_transaction``.
+    "http_bodies": [],
     "cookies": {"mode": "denylist", "terms": _PII_FILTER_TERMS},
     "http_headers": {"request": {"mode": "denylist", "terms": _PII_FILTER_TERMS}},
     "url_query_params": {"mode": "denylist", "terms": _PII_FILTER_TERMS},
