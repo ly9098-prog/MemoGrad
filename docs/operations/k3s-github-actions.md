@@ -60,7 +60,7 @@ Deploy 的 promote 与独立 Publish 的正式镜像写入，按镜像仓库共�
 
 单节点 Recreate 会有维护停机。传输和预检查在停机前完成，实际停机还取决于备份、退出和启动时长，不承诺零停机。
 
-2027-01-01 `v5.6.6` 发布验证了 Schema 独立维护边界：Deploy `53015628874` 在 `server-dry-run-and-schema-check` 以 `Schema change requires a separate maintenance migration` 拒绝 v38→v41 变更，未停写且无 `PENDING_RELEASE`；owner 授权后以独立 schema-migration Job 完成 v38→v41（停机约 44 秒，停写备份已核对），再经 Deploy `53075717209` 记录正式发布。已完成的 schema-migration Job 保留在 `memograd` namespace，下次 Schema 迁移前需先删除同名 Job。
+2027-01-01 `v5.6.6` 发布验证了 Schema 独立维护边界：Deploy `53015628874` 在 `server-dry-run-and-schema-check` 以 `Schema change requires a separate maintenance migration` 拒绝 v38→v41 变更，未停写且无 `PENDING_RELEASE`；owner 授权后以独立 schema-migration Job 完成 v38→v41（停机约 44 秒，停写备份已核对），再经 Deploy `53075717209` 记录正式发布。已完成的 schema-migration Job 于 2027-01-01T03:02:20Z 在归档日志（`migration-job.log`、`job-cleanup.txt`）后从 `memograd` namespace 删除，删除后 `k3s kubectl -n memograd get jobs` 显示 `No resources found`，当前无残留 Job；8 个应用 Deployment 仍均 1/1，`ops.sh health https://api.xzshub.top` 通过（8 个 Deployment Available，HTTPS `/health/live` 200）。
 
 ## 健康检查边界
 

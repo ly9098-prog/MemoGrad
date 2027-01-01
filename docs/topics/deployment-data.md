@@ -14,7 +14,7 @@
 
 - 当前生产入口：`deploy/k3s/` 的单 server K3s 与内置 SQLite；当前运行 `v5.6.6` / `f2029feca`（Deploy `53075717209`，release_id `53075717209-1`；2027-01-01 已由 v38 经 v39/v40 维护迁移升至 v41，停机约 44 秒），运行与回退见[迁移运行手册](../operations/k3s-single-node-migration.md)。
 - `a064a942c` 的健康探针与角色健康协议 1 改动已随 `v5.6.3` 部署并延续至 `v5.6.6`；服务器 `release.py` 仍为 `2e5feebf…`、网关仍为 `810fc992…`，在线角色探针清单以实际 Deployment 为准。
-- 2027-01-01 已完成的 `schema-migration` Job 保留在 `memograd` namespace，下次 Schema 迁移前需先删除同名 Job；本次停写备份 `sealed-20270101T011545Z-elwFYf`/`sealed-host-20270101T011558Z-e7bjisir` 与正式发布备份均已核对 `COMPLETE` 与 manifest SHA-256，详见 [DEPLOY_CHANGELOG](../project/DEPLOY_CHANGELOG.md)。
+- 2027-01-01 已完成的 `schema-migration` Job 已在归档日志（`migration-job.log`、`job-cleanup.txt`）后于 2027-01-01T03:02:20Z 从 `memograd` namespace 删除，删除后 `k3s kubectl -n memograd get jobs` 显示 `No resources found`，当前无残留 Job；本次停写备份 `sealed-20270101T011545Z-elwFYf`/`sealed-host-20270101T011558Z-e7bjisir` 与正式发布备份均已核对 `COMPLETE` 与 manifest SHA-256，详见 [DEPLOY_CHANGELOG](../project/DEPLOY_CHANGELOG.md)。
 - 生产 K3s 运行 Web/Admin、Nginx、PostgreSQL 15 + pgvector、Redis 7 与 `app`/`worker`/`scheduler`；备份由宿主机 systemd timer 执行。K3s 使用内置 SQLite 作为集群 datastore，不以 SQLite 替代业务 PostgreSQL。
 - 生产必须 `APP_ENV=production`、`DEPLOYMENT_PROFILE=cloud_api`，真实凭据由运维提供。
 - 旧 Compose 容器、镜像与数据卷仅保留作回退资料；`deploy/k3s/.generated/ACTIVE` 会拦截旧发布入口。

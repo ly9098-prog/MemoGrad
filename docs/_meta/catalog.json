@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T10:58:56+08:00",
+  "generated_at": "2027-01-01T11:03:45+08:00",
   "root": "docs",
   "count": 366,
   "documents": [
@@ -5555,7 +5555,7 @@
         "7. 生产执行记录（2027-01-01）"
       ],
       "lines": 129,
-      "bytes": 13201,
+      "bytes": 13482,
       "updated": "2027-01-01",
       "topics": [
         "backend-data",
@@ -8503,7 +8503,7 @@
         "验证与限制"
       ],
       "lines": 198,
-      "bytes": 41112,
+      "bytes": 41393,
       "updated": "2027-01-01",
       "topics": [
         "deployment-data"
@@ -9389,7 +9389,7 @@
         "相关链接"
       ],
       "lines": 906,
-      "bytes": 170105,
+      "bytes": 170407,
       "updated": "2027-01-01",
       "topics": [
         "governance",
@@ -10093,7 +10093,7 @@
         "读发布记录的规则"
       ],
       "lines": 50,
-      "bytes": 4048,
+      "bytes": 4189,
       "updated": "2027-01-01",
       "topics": [
         "deployment-data"
