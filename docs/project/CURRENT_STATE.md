@@ -3,7 +3,7 @@ title: 当前实现快照（2027-01-01）
 type: current
 status: active
 owner: backend
-updated: 2027-01-01
+updated: 2027-01-02
 tags: [current, architecture, api, database, admin, miniprogram, deploy]
 canonical: true
 ---
@@ -22,7 +22,7 @@ canonical: true
 MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 
 - `backend/`：Python 3.11+、FastAPI、SQLAlchemy 2.0 Async、Alembic；App API、Admin API、异步任务、OCR/AI/导入、导出、复习与统计。
-- `admin-frontend/`：Next.js 16.4.6、React 19.3.1、TypeScript 5、Tailwind CSS 4；同时承载用户 Web、`/welcome` 产品官网与管理后台。
+- `admin-frontend/`：Next.js 16.5.3、React 19.3.1、TypeScript 5、Tailwind CSS 4；同时承载用户 Web、`/welcome` 产品官网与管理后台。
 - `miniprogram/`：原生微信小程序；主包 2 页 + 12 个分包内 26 页，共 28 个注册页面。
 - `deploy/`：单节点 K3s 工具、受限发布网关、Nginx、旧 Compose 回退资料及备份/健康检查脚本。
 - 当前 K3s 运行 8 个 Deployment：`postgres`、`redis`、`app`、`worker`、`scheduler`、`admin`、`web`、`nginx`。`app` 是 HTTP 后端；K3s 的 SQLite 仅作控制面 datastore，业务数据仍使用 PostgreSQL 15/pgvector 与 Redis 7。
@@ -37,14 +37,14 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 | SQLAlchemy | 2.0.30 | `backend/requirements.txt` |
 | Alembic | 1.20.1 | `backend/requirements.txt` |
 | pydantic-settings | 2.16.3 | `backend/requirements.txt` |
-| Next.js | 16.4.6 | `admin-frontend/package.json` |
+| Next.js | 16.5.3 | `admin-frontend/package.json` |
 | React / React DOM | 19.3.1 | `admin-frontend/package.json` + lock |
 | TypeScript | `^5`（lock 5.9.3） | `admin-frontend/package.json` |
 | Tailwind CSS | `^4`（lock 4.3.5） | `admin-frontend/package.json` |
-| TanStack Query / Zustand | 5.108.4 / 5.1.0（lock）；未安装 `@tanstack/react-table` | `admin-frontend/package-lock.json` |
+| TanStack Query / Table / Zustand | 5.108.4 / 9.3.8 / 5.1.1（lock） | `admin-frontend/package-lock.json` |
 | Three.js / Theatre.js | 0.188.0 / 0.7.2（lock，用于 `/welcome`） | `admin-frontend/package-lock.json` |
 | Vitest / ESLint | 4.1.12 / 9.39.5（lock） | `admin-frontend/package-lock.json` |
-| 小程序依赖 | 仅 devDependency `acorn@8.19.0`；Lottie 为 vendored 文件 | `miniprogram/package.json`、`subpackages/animation/lottie-vendor/` |
+| 小程序依赖 | 仅 devDependency `acorn@8.19.2`；Lottie 为 vendored 文件 | `miniprogram/package.json`、`subpackages/animation/lottie-vendor/` |
 
 > 精确版本以 `requirements.lock`、`package-lock.json` 和包声明为准。
 
@@ -161,6 +161,12 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 证据：`backend/app/core/config.py`、`deployment_profile.py`、`production_config_validator.py`、`backend/app/main.py`、`backend/app/core/{readiness_cache,readiness_response,runtime_task_registry,role_health,ocr_health}.py`、`backend/app/services/{ocr_readiness,ocr_paddlex_http_client,readiness_dependency_probes}.py`、`.github/workflows/deploy.yml`、`deploy/k3s/render.py`、`deploy/k3s/release.py`。
 
 ## 10. 文档校正记录
+
+### 2027-01-02
+
+| 漂移 | 处理 |
+|---|---|
+| 依赖升级后技术版本仍写 Next.js 16.4.6、Zustand 5.1.0、acorn 8.19.0，且仍称未安装 `@tanstack/react-table` | 按 `admin-frontend/package.json`/lock 与 `miniprogram/package.json` 同步为 Next.js 16.5.3、`@tanstack/react-table` 9.3.8、Zustand 5.1.1、acorn 8.19.2；同步 README、SYSTEM_ARCHITECTURE、ADMIN_ARCHITECTURE 与 Admin README 的版本号 |
 
 ### 2027-01-01
 

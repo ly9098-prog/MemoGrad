@@ -99,7 +99,7 @@
 | 层级 | 技术 |
 | --- | --- |
 | 后端 | Python 3.11+、FastAPI 0.165、SQLAlchemy 2.0 Async、Alembic |
-| Web / Admin | Next.js 16.4.6、React 19.3.1、TypeScript、Tailwind CSS 4、TanStack Query/Table、Zustand |
+| Web / Admin | Next.js 16.5.3、React 19.3.1、TypeScript、Tailwind CSS 4、TanStack Query/Table、Zustand |
 | 微信小程序 | 原生小程序框架，按学习、考试、公式等功能分包 |
 | 数据与任务 | 开发可用 SQLite；生产 PostgreSQL 15 + pgvector、Redis 7 |
 | 生产运行 | 单节点 K3s、containerd、Nginx、GitHub Actions |

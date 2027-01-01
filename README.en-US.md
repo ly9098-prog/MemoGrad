@@ -147,7 +147,7 @@ Local development usually runs the Web learner on port `3000` and Admin on port 
 | --- | --- |
 | Backend runtime | Python 3.11+; the production image uses Python 3.11 |
 | Backend stack | FastAPI 0.165, SQLAlchemy 2.0 Async, Alembic 1.20, Pydantic Settings 2 |
-| Web / Admin | Next.js 16.4.6, React 19.3.1, TypeScript 5, Tailwind CSS 4, TanStack Query/Table, Zustand |
+| Web / Admin | Next.js 16.5.3, React 19.3.1, TypeScript 5, Tailwind CSS 4, TanStack Query/Table, Zustand |
 | Frontend runtime | Node.js 20.9+ (the Next.js 16 minimum), with 22 LTS recommended; the production image uses Node 22 and CI uses Node 20 |
 | Mini Program | Native WeChat Mini Program framework, [iconfont](https://www.iconfont.cn/) ([icon guidelines](docs/project/PROJECT_RULES.md#小程序图标)) |
 | Database | SQLite for development; PostgreSQL 15 + pgvector for production |
