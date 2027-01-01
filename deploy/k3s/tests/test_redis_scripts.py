@@ -47,3 +47,20 @@ def test_scripts_do_not_pin_a_maintenance_secret():
     for path in SCRIPTS:
         text = path.read_text(encoding="utf-8")
         assert "REDIS_MAINTENANCE_PASSWORD=" not in text, path.name
+
+
+def test_ping_gate_matches_the_reply_not_the_exit_code():
+    """`redis-cli` exits 0 on NOAUTH/WRONGPASS and prints the error text.
+
+    Reproduced with redis 7.2.5: an unauthenticated `PING` prints
+    ``NOAUTH Authentication required.`` and returns status 0, so a
+    ``ping >/dev/null || error`` gate never fires on an authentication failure
+    and every later LASTSAVE/CONFIG GET returns that text as data.
+    """
+    backup = SCRIPTS[0].read_text(encoding="utf-8")
+    assert "redis_cli ping 2>/dev/null | grep -qx PONG" in backup
+    assert "redis_cli ping >/dev/null" not in backup
+
+    restore = SCRIPTS[1].read_text(encoding="utf-8")
+    assert "until redis_cli PING 2>/dev/null | grep -qx PONG; do" in restore
+    assert "until redis_cli PING >/dev/null" not in restore

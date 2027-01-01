@@ -196,10 +196,14 @@ start_production() {
   compose up -d "$REDIS_SERVICE" >/dev/null
   PRODUCTION_STARTED=1
   local waited=0
-  until redis_cli PING >/dev/null 2>&1; do
+  # `redis-cli` exits 0 even when the server answers NOAUTH/WRONGPASS, so the
+  # readiness gate has to match the reply itself; otherwise the script proceeds
+  # against an unauthenticated connection and every later read returns the
+  # error text as data.
+  until redis_cli PING 2>/dev/null | grep -qx PONG; do
     sleep 1
     waited=$((waited + 1))
-    [ "$waited" -lt 45 ] || error "生产 Redis 启动超时"
+    [ "$waited" -lt 45 ] || error "生产 Redis 启动超时或认证失败（检查 REDISCLI_AUTH 与 maintenance 用户）"
   done
 }
 

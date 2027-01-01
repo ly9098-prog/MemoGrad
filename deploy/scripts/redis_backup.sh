@@ -103,7 +103,11 @@ require_runtime() {
   # The redis service disables the default user, so an unauthenticated PING
   # returns NOAUTH. Point the operator at the credential instead of reporting a
   # network outage.
-  redis_cli ping >/dev/null 2>&1 \
+  #
+  # The check must look at the reply, not the exit code: `redis-cli` exits 0 for
+  # NOAUTH / WRONGPASS and prints the error text, so `ping >/dev/null ||` would
+  # pass and every later LASTSAVE/CONFIG GET would return that same text.
+  redis_cli ping 2>/dev/null | grep -qx PONG \
     || error "Redis 不可达或认证失败（需 redis 服务注入 REDISCLI_AUTH 与 maintenance 用户），终止备份"
 }
 
