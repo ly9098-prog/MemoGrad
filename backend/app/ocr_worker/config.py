@@ -11,8 +11,12 @@ class OCRWorkerConfig:
     Attributes mirroring the spec in current_task.md section 5.
     """
 
-    # Identity
-    WORKER_ID: str = os.environ.get("OCR_WORKER_ID", "local-ocr-01")
+    # Identity. Never default to a guessable constant: the worker id travels in
+    # the unauthenticated `Worker-API-Key` prefix, so a published value (this
+    # used to be `local-ocr-01`) lets anyone name the live worker. Generate one
+    # per deployment, e.g. `python -c "import secrets; print(secrets.token_hex(8))"`.
+    DEFAULT_WORKER_ID = "replace-with-generated-worker-id"
+    WORKER_ID: str = os.environ.get("OCR_WORKER_ID", DEFAULT_WORKER_ID)
 
     # Concurrency (hard-coded to 1 due to 4GB GPU limit)
     CONCURRENCY: int = 1
@@ -70,8 +74,11 @@ class OCRWorkerConfig:
             errors.append("OCR_WORKER_SERVER_URL is required")
         if not cls.API_KEY:
             errors.append("OCR_WORKER_API_KEY is required")
-        if cls.WORKER_ID == "local-ocr-01" and "OCR_WORKER_ID" not in os.environ:
-            pass  # default is fine
+        if cls.WORKER_ID == cls.DEFAULT_WORKER_ID:
+            errors.append(
+                "OCR_WORKER_ID must be generated for this deployment "
+                "(the guessable placeholder is rejected)"
+            )
         if cls.CONCURRENCY != 1:
             errors.append("CONCURRENCY must be 1 (single GPU)")
         if cls.LEASE_SECONDS < 60:

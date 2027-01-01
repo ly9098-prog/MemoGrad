@@ -43,43 +43,61 @@ _WORKER_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 
 # Fixed-window failure budget for the shared worker key. A legitimate worker
 # polls about once per second and never increments a counter, so the gate only
-# costs two reads per authenticated request. Both an identity-scoped and an
-# IP-scoped budget exist: rotating ``worker_id`` must not reset the limiter.
+# costs two reads per rejected request. Both an identity-scoped and an IP-scoped
+# budget exist: rotating ``worker_id`` must not reset the limiter.
+#
+# The budgets only ever gate *failed* attempts (they are evaluated after the key
+# has already been rejected). ``worker_id`` arrives unauthenticated in the
+# ``Worker-API-Key`` prefix, so a counter checked before verification would let
+# anyone spend the budget of a known worker id and lock that worker out; the
+# correct key therefore always authenticates and is left to the IP dimension and
+# the nginx ``internal_worker`` zone for online-guessing pressure.
 _WORKER_AUTH_WINDOW_SEC = 300
 _WORKER_AUTH_MAX_FAILURES = 10
 _WORKER_AUTH_MAX_FAILURES_PER_IP = 50
 
 
-def _worker_auth_fail_keys(worker_id: str, client_ip: str) -> tuple[str, str]:
-    """Return the (identity, source IP) failure counters as fixed-length keys."""
+def _worker_identity_fail_key(worker_id: str) -> str:
+    """Failure counter for one (unauthenticated) worker id."""
     identity = hashlib.sha256(worker_id.encode("utf-8")).hexdigest()[:32]
+    return f"internal:worker-auth:fail:{identity}"
+
+
+def _worker_ip_fail_key(client_ip: str) -> str:
+    """Failure counter for one source address."""
     ip_digest = hashlib.sha256(client_ip.encode("utf-8")).hexdigest()[:32]
-    return (
-        f"internal:worker-auth:fail:{identity}",
-        f"internal:worker-auth:fail-ip:{ip_digest}",
-    )
+    return f"internal:worker-auth:fail-ip:{ip_digest}"
 
 
-async def _worker_auth_blocked(worker_id: str, client_ip: str) -> bool:
-    """True when this identity or its source IP exhausted its failure budget.
+async def _worker_ip_blocked(client_ip: str) -> bool:
+    """Hard gate on the caller's own address.
 
-    ``cache.get``/``cache.increment`` degrade to this process's own counter when
-    Redis is unavailable, so an outage weakens the limiter to per-process
-    accounting instead of failing open to unlimited key guessing.
+    Only the caller's own failures are metered, so this cannot lock out anyone
+    else: a guesser spends its own budget and the real worker, on its own
+    address, keeps authenticating. ``cache.get``/``cache.increment`` degrade to
+    a process-local counter when Redis is unavailable, so an outage narrows the
+    limiter to per-process accounting instead of failing open.
     """
-    worker_key, ip_key = _worker_auth_fail_keys(worker_id, client_ip)
-    worker_failures = int(await cache.get(worker_key) or 0)
-    ip_failures = int(await cache.get(ip_key) or 0)
-    return (
-        worker_failures >= _WORKER_AUTH_MAX_FAILURES
-        or ip_failures >= _WORKER_AUTH_MAX_FAILURES_PER_IP
-    )
+    failures = int(await cache.get(_worker_ip_fail_key(client_ip)) or 0)
+    return failures >= _WORKER_AUTH_MAX_FAILURES_PER_IP
+
+
+async def _worker_identity_blocked(worker_id: str) -> bool:
+    """Soft gate consulted only after a key has already been rejected.
+
+    The counter is read after this attempt was recorded, so ``>`` keeps the same
+    allowance as the IP budget: the whole window permits
+    ``_WORKER_AUTH_MAX_FAILURES`` rejections and answers 429 from the next one.
+    """
+    failures = int(await cache.get(_worker_identity_fail_key(worker_id)) or 0)
+    return failures > _WORKER_AUTH_MAX_FAILURES
 
 
 async def _record_worker_auth_failure(worker_id: str, client_ip: str) -> None:
-    worker_key, ip_key = _worker_auth_fail_keys(worker_id, client_ip)
-    await cache.increment(worker_key, ttl=_WORKER_AUTH_WINDOW_SEC)
-    await cache.increment(ip_key, ttl=_WORKER_AUTH_WINDOW_SEC)
+    await cache.increment(
+        _worker_identity_fail_key(worker_id), ttl=_WORKER_AUTH_WINDOW_SEC
+    )
+    await cache.increment(_worker_ip_fail_key(client_ip), ttl=_WORKER_AUTH_WINDOW_SEC)
 
 
 # ── Auth dependency ───────────────────────────────────────
@@ -117,11 +135,14 @@ async def verify_worker_api_key(
         )
 
     client_ip = request.client.host if request.client else "unknown"
-    if await _worker_auth_blocked(worker_id, client_ip):
+    # Only the source-address budget can gate before verification. The identity
+    # budget is checked after a rejection below: ``worker_id`` is attacker
+    # controlled, so gating on it here let anyone spend a known worker's budget
+    # (the default id used to be ``local-ocr-01``) and lock the real worker out
+    # for the whole window.
+    if await _worker_ip_blocked(client_ip):
         logger.warning(
-            "Worker key failure budget exhausted: worker_id=%s ip=%s",
-            worker_id,
-            client_ip,
+            "Worker key failure budget exhausted: ip=%s", client_ip
         )
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -147,6 +168,19 @@ async def verify_worker_api_key(
         return worker_id
 
     await _record_worker_auth_failure(worker_id, client_ip)
+    # A correct key has already returned above, so this budget can only ever
+    # stop repeated failures for the same id; it can never reject a valid worker.
+    if await _worker_identity_blocked(worker_id):
+        logger.warning(
+            "Worker key failure budget exhausted: worker_id=%s ip=%s",
+            worker_id,
+            client_ip,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many invalid worker key attempts",
+            headers={"Retry-After": str(_WORKER_AUTH_WINDOW_SEC)},
+        )
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid Worker-API-Key",

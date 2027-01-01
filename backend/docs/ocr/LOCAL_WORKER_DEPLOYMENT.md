@@ -64,7 +64,7 @@ from app.core.database import async_session
 
 async def reg():
     async with async_session() as db:
-        cred, key = await create_credential(db, 'local-ocr-01')
+        cred, key = await create_credential(db, '$OCR_WORKER_ID')
         print(f'Credential ID: {cred.id}')
         print(f'Raw API Key: {key}')
         print(f'Store this key in ocr-worker.env!')
@@ -98,7 +98,8 @@ source .venv/bin/activate
 
 # Export env vars
 export OCR_WORKER_SERVER_URL=https://your-production-domain.example
-export OCR_WORKER_ID=local-ocr-01
+# Generate a private id for this deployment; do not reuse a documented constant.
+export OCR_WORKER_ID="$(python -c 'import secrets; print(secrets.token_hex(8))')"
 export OCR_WORKER_API_KEY=<generated-key>
 
 # Run daemon

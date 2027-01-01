@@ -3,8 +3,11 @@
 The internal OCR worker API sits on the public nginx surface and is guarded by a
 long-lived static shared key. These tests pin the application-layer floor: after
 the failure budget is spent for an identity (or for its source IP) further
-attempts are rejected with 429 instead of being verified, while a valid key is
-never counted and keeps authenticating normally.
+failed attempts are rejected with 429 instead of being verified, while a valid
+key is never counted and keeps authenticating normally.
+
+The ``worker_id`` half of the key is unauthenticated, so these tests also pin the
+DoS boundary: spending an identity's budget must not stop a correct key.
 """
 
 from __future__ import annotations
@@ -95,6 +98,23 @@ async def test_rotating_worker_id_still_hits_the_source_ip_budget(env):
         URL, headers=_key(worker_id="rotating-final", token="secret")
     )
     assert blocked.status_code == 429
+
+
+async def test_spending_an_identity_budget_cannot_lock_out_the_real_worker(env):
+    """Anyone can name a worker id, so the identity budget must stay soft.
+
+    A guessed ``worker_id`` values nothing on its own: ten wrong tokens for the
+    real id used to exhaust that identity's budget and answer 429 to the real
+    worker for the rest of the window. The identity gate now runs only after a
+    rejection, so a correct key authenticates regardless.
+    """
+    for attempt in range(ocr_worker._WORKER_AUTH_MAX_FAILURES + 2):
+        response = await env.client.post(URL, headers=_key(token="wrong"))
+        assert response.status_code in (401, 429), f"attempt {attempt}"
+
+    healthy = await env.client.post(URL, headers=_key(token="secret"))
+
+    assert healthy.status_code == 204
 
 
 async def test_missing_header_stays_a_plain_401(env):
