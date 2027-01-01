@@ -1026,3 +1026,136 @@ async def test_worker_queue_metrics_bridge_from_independent_process_real_redis(
             if raw is not None:
                 await raw.aclose()
         server.stop()
+
+
+SCHEDULER_METRICS_CHILD = r"""
+import asyncio
+import json
+
+from app.core.config import settings
+from app.services import task_queue_service as service
+from app.services import worker_fencing_metrics
+
+TASK_TYPE = "owned_scheduler_metrics"
+
+
+async def main():
+    queue = service.DurableTaskQueue(redis_url=settings.REDIS_URL)
+    try:
+        first = await queue.enqueue_v2(
+            TASK_TYPE, {"synthetic": True}, task_id="scheduler-duplicate"
+        )
+        assert first.accepted and first.reason == "", first
+        duplicate = await queue.enqueue_v2(
+            TASK_TYPE, {"synthetic": True}, task_id="scheduler-duplicate"
+        )
+        assert duplicate.accepted and duplicate.reason == "duplicate", duplicate
+
+        metrics = {
+            name: int(service.queue_metrics.get(name, 0))
+            for name in worker_fencing_metrics.WORKER_QUEUE_COUNTERS
+        }
+        assert metrics["duplicate_enqueue_prevented"] == 1, metrics
+        await worker_fencing_metrics.publish_queue_role_metrics(
+            metrics, role="scheduler", environment="test"
+        )
+        # Publishing an unchanged snapshot must not double count the delta.
+        await worker_fencing_metrics.publish_queue_role_metrics(
+            metrics, role="scheduler", environment="test"
+        )
+        print(json.dumps(metrics))
+    finally:
+        await queue.close()
+
+
+asyncio.run(main())
+"""
+
+
+async def test_scheduler_queue_metrics_bridge_is_isolated_from_worker_real_redis(
+    monkeypatch,
+):
+    """Outbox dispatcher counters must reach the scrape without touching worker keys."""
+    server = OwnedRedis()
+    server.start()
+    cache_client = None
+    try:
+        monkeypatch.setattr(settings, "REDIS_URL", server.url)
+        worker_fencing_metrics.reset_worker_fencing_metrics_state()
+        backend = Path(__file__).resolve().parents[2]
+        paths = [
+            str(backend),
+            *(
+                path
+                for path in os.environ.get("PYTHONPATH", "").split(os.pathsep)
+                if path
+            ),
+        ]
+        environment = {
+            **os.environ,
+            "APP_ENV": "test",
+            "DEPLOYMENT_PROFILE": "local_import",
+            "PROCESS_ROLE": "scheduler",
+            "REDIS_URL": server.url,
+            "ALLOW_IN_MEMORY_TASK_QUEUE": "false",
+            "PYTHONPATH": os.pathsep.join(dict.fromkeys(paths)),
+        }
+        process = await asyncio.create_subprocess_exec(
+            sys.executable,
+            "-c",
+            SCHEDULER_METRICS_CHILD,
+            cwd=backend,
+            env=environment,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=30)
+        assert process.returncode == 0, stderr.decode()
+        counters = json.loads(stdout.decode().splitlines()[-1])
+        assert counters["duplicate_enqueue_prevented"] == 1
+
+        cache_client = CacheClient()
+        scheduler_values = await worker_fencing_metrics.read_queue_role_metrics(
+            role="scheduler", environment="test", store=cache_client
+        )
+        worker_values = await worker_fencing_metrics.read_worker_fencing_metrics(
+            environment="test", store=cache_client
+        )
+        assert scheduler_values["duplicate_enqueue_prevented"] == 1
+        assert scheduler_values["enqueue_rejected"] == 0
+        # The worker series is an independent namespace and stays untouched.
+        assert worker_values["duplicate_enqueue_prevented"] == 0
+        assert worker_values["owner_fencing_rejected"] == 0
+
+        client = await cache_client._ensure_client()
+        assert client is not None
+        scheduler_key = worker_fencing_metrics.queue_role_counter_key(
+            "test", "scheduler", "duplicate_enqueue_prevented"
+        )
+        worker_key = worker_fencing_metrics.worker_fencing_counter_key(
+            "test", "duplicate_enqueue_prevented"
+        )
+        assert scheduler_key != worker_key
+        assert int(await client.get(scheduler_key)) == 1
+        assert await client.get(worker_key) is None
+        assert await client.ttl(scheduler_key) == -1
+
+        lines: list[str] = []
+        await worker_fencing_metrics.append_queue_role_metrics(
+            lines, role="scheduler", environment="test", store=cache_client
+        )
+        assert "task_queue_scheduler_duplicate_enqueue_prevented 1" in lines
+        assert "task_queue_scheduler_enqueue_rejected 0" in lines
+        assert not any(line.startswith("task_queue_worker_") for line in lines)
+        server.record(
+            "verified",
+            scenario="scheduler-metrics-independent-process",
+            counters=counters,
+        )
+    finally:
+        worker_fencing_metrics.reset_worker_fencing_metrics_state()
+        if cache_client is not None:
+            raw = getattr(cache_client, "_client", None)
+            if raw is not None:
+                await raw.aclose()
+        server.stop()

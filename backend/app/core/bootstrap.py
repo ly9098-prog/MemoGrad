@@ -51,6 +51,7 @@ from app.services.runtime_scheduler_startup import (
     start_recommendation_metrics_scheduler,
     start_scheduler_health_task,
     start_scheduler_outbox_tasks,
+    start_scheduler_queue_metrics_publisher,
 )
 from app.services.runtime_staging_startup import sweep_staging_on_startup
 
@@ -153,6 +154,9 @@ async def _init_scheduler_dependencies(registry: TaskRegistry) -> None:
     # and Redis and only logs/reports when the health signature changes, so a
     # persistent incident does not create one alert per polling interval.
     start_scheduler_health_task(registry, logger)
+
+    # Outbox enqueue counters live only in this process; bridge them for scrapes.
+    start_scheduler_queue_metrics_publisher(registry, logger)
 
 
 # ── Shutdown ──

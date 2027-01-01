@@ -2,7 +2,7 @@
 
 核对日期：2026-10-27。对应重构计划阶段 0/3；覆盖 `DurableTaskQueue`、v2 worker/outbox、Redis 键空间及隔离 worker 入口验证，不代表生产 worker 全部业务流程、生产 Redis 故障恢复或备份演练已完成。
 
-本次更新：完成 2026-12-31 Redis 队列 ACK/重试/恢复与 Outbox 可靠性批量修复（H1/H2/M1/M2/M3/L1-L4）及其复核回归（AI 外调释放行锁、`dead_trimmed` 有界与周期清理、管理端兼容死信重试入口、永久围栏独立指标），并处理复审 N1–N6（worker 围栏指标跨进程桥接、活跃 Outbox 租约保护、无锁诊断读取、`dead_trimmed` 清理边界与 Ruff I001）及 F1/F2（worker 指标持久单调、service/worker 统一注册表、supervisor complete 围栏去重）。脚本数量增至 23，键空间新增 `dead_trimmed`、`completed` 与 `memograd:{env}:queue:worker:fencing:*`；第 7、8 节的独立 Redis 恢复与真实 `worker_main` 证据继续保留。
+本次更新：完成 2026-12-31 Redis 队列 ACK/重试/恢复与 Outbox 可靠性批量修复（H1/H2/M1/M2/M3/L1-L4）及其复核回归（AI 外调释放行锁、`dead_trimmed` 有界与周期清理、管理端兼容死信重试入口、永久围栏独立指标），并处理复审 N1–N6（worker 围栏指标跨进程桥接、活跃 Outbox 租约保护、无锁诊断读取、`dead_trimmed` 清理边界与 Ruff I001）及 F1/F2（worker 指标持久单调、service/worker 统一注册表、supervisor complete 围栏去重）。脚本数量增至 23，键空间新增 `dead_trimmed`、`completed` 与 `memograd:{env}:queue:{worker,scheduler}:fencing:*`；第 7、8 节的独立 Redis 恢复与真实 `worker_main` 证据继续保留。2027-01-02 补充：legacy v1 supervisor 不再重复累加 service/contract 已计数的围栏与租约指标，scheduler 角色计数纳入独立桥接序列。
 
 ## 1. 入口与消费者
 
@@ -38,7 +38,7 @@
 - `dead_trimmed` 的键级 TTL 在每次裁剪时刷新，但成员数始终受 `dead_max` 限制；hash 已过期的幽灵条目由 reaper 每 60 个周期清理，最长约 1 小时可见。
 - 管理端列表/详情把 `dead_trimmed` 映射为 `queue_location="dead"` 并附带 `trimmed=true`，复用现有前端死信重试按钮和 `system:write` 权限入口；hash 已过期的裁剪条目重试返回 404。重试成功后只对齐 pending/failed 或已过期租约的 `task_outbox` 行，活跃租约不会被覆盖，由 dispatcher 的 `mark_published` 或后续 reconcile 最终收敛为 `published`。
 - 永久属主失效以 `dead_reason=permanent_fencing_rejected` 进入死信并单独累计 `permanent_fencing_rejected` 指标；解封账号不会自动重投，需要人工在 Admin 任务页或 `POST /api/admin/v1/tasks/{task_id}/retry` 重试。
-- 独立 worker 进程的 `task_queue_worker.queue_metrics` 复用 `task_queue_service.queue_metrics`，complete/fail/heartbeat 围栏、`reaper_reclaimed`、`dead_purge_count` 等统一落入同一注册表；reaper 通过 `memograd:{env}:queue:worker:fencing:*` 以无 TTL 的 `INCRBY` + `PERSIST` 增量桥接全部 10 个 worker 队列计数器，`/health/metrics` 输出 `task_queue_worker_*`。零增量发布也会清理旧版本 7 天 TTL，避免长空闲后的首个事件计数回退；键丢失后由原子 `INCRBY` 重建并表现为 Prometheus 重置。`task_queue_*` 与 `task_queue_worker_*` 是本地进程与独立 worker 的不同序列，不合并相加；supervisor 不再对 service 已计数的 complete 围栏失败重复累加。
+- 独立 worker 进程的 `task_queue_worker.queue_metrics` 复用 `task_queue_service.queue_metrics`，complete/fail/heartbeat 围栏、`reaper_reclaimed`、`dead_purge_count` 等统一落入同一注册表；reaper 通过 `memograd:{env}:queue:worker:fencing:*` 以无 TTL 的 `INCRBY` + `PERSIST` 增量桥接全部 10 个 worker 队列计数器，`/health/metrics` 输出 `task_queue_worker_*`。零增量发布也会清理旧版本 7 天 TTL，避免长空闲后的首个事件计数回退；键丢失后由原子 `INCRBY` 重建并表现为 Prometheus 重置。`task_queue_*` 与 `task_queue_worker_*` 是本地进程与独立 worker 的不同序列，不合并相加；supervisor 不再对 service 已计数的 complete/fail 围栏或 `lease_renewal_failure` 重复累加。独立 scheduler 与 HTTP scheduler 角色的 outbox dispatcher 计数通过 `memograd:{env}:queue:scheduler:fencing:*` 同样桥接，`/health/metrics` 输出 `task_queue_scheduler_*`；worker 与 scheduler 使用不同键，HTTP 进程只读聚合键，`PROCESS_ROLE=all` 单进程三序列重叠属本地调试表现。
 - reconciler 的 published 游标是进程级内存状态，重启回 0、多实例各自独立；只影响轮转均匀性，不影响正确性，leased 始终优先占半批。
 - worker 版本不兼容属于不可重试的业务拒绝，应进入死信/人工处理，而不是无限重试。
 - `TaskQueueUnavailableError` 只在 v2 dequeue/complete/fail 的 Redis 连接、超时或响应协议错误时抛出；调用方据此暂停/降级，不能用空任务代替。
