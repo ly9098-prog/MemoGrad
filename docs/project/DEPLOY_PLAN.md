@@ -222,7 +222,7 @@ bash deploy/scripts/deploy.sh update-all
 > ```
 >
 > 两行必须是**不同**的客户端地址。若都是同一个节点/网关地址，说明对端不在 `--forwarded-allow-ips` 内：
-> K3s 先核对 `inventory.json` 的 `node_addresses` 是否为空（为空时渲染只能回退到默认集合，属**部署前必须实测**项），
+> K3s 先核对 `inventory.json` 的 `node_addresses` 是否为空（为空时 `render.py` 会向 stderr 告警，并在 app Deployment 上打 `memograd.io/node-addresses-missing: "true"` 标记，此时只能回退到默认集合，属**部署前必须实测**项），
 > 再把实际对端地址写入安全配置 `forwarded_allow_ips` 后重新渲染。未做这一步可导致所有管理员共用同一个登录限流桶（5 次失败即全体 429）。
 
 ### 2.3 查看状态

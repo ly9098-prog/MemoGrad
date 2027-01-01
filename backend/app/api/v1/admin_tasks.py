@@ -556,6 +556,12 @@ async def run_scheduled_task(
         # ``failed``/``skipped`` are normal return values, not exceptions, so the
         # audit row must carry that outcome explicitly; otherwise every run is
         # recorded as a success and ``audit_logs.status`` reporting lies.
+        #
+        # ``skipped`` is folded into ``failed`` on purpose: the column is free
+        # text but the audit list filter and reports only distinguish
+        # success/failed, so a `skipped` value would vanish from both. Recording
+        # it as success would hide that nothing ran, which is the worse error.
+        # The original outcome is preserved in ``detail.status``.
         status="success" if outcome.status == "success" else "failed",
         error_message=None if outcome.status == "success" else outcome.message[:500],
     )

@@ -35,6 +35,10 @@ _RATELIMIT_ENDPOINTS: dict[str, int] = {
     # endpoint suffix → requests per minute (plan §3.9)
     "batch": 10,
     "stats": 30,
+    # Task queue operations (run now / retry / cancel) are one click each, but
+    # they must not share the `default` bucket with import approvals: a burst of
+    # approvals would otherwise 429 the very action that drains the queue.
+    "tasks": 120,
 }
 _RATELIMIT_DEFAULT_LIMIT = 60
 _BYPASS_ALLOWED_PATHS = frozenset(
@@ -122,6 +126,8 @@ def _endpoint_class(path: str) -> str:
         return "batch"
     if "stats" in path or "overview" in path or "daily" in path:
         return "stats"
+    if "/tasks" in path:
+        return "tasks"
     return "default"
 
 

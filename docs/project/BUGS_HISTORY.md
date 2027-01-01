@@ -53,6 +53,20 @@
 - **未验证**：本机仍无 docker、nginx 二进制与 pnpm，未实跑 `docker compose build/config`、未跑 `nginx -t`，也未在真实 K3s 集群验证节点地址与 XFF；无隔离 Redis，M4/S3/S4 以 fakeredis 执行真实 Lua 脚本，真实 Redis 并发竞态未复跑。
 - **边界**：M6 仍只做接口预留（管理端登录页未提交 go-captcha 票据，后端单方面强制会让所有登录失败，属跨端契约改动）；L7（CSP nonce）与 L8（sessionStorage）维持原结论，另行排期。未推送、未建 PR、未合并、未部署。
 
+### 第三轮：复审残留项的收尾（2027-01-02，同一分支）
+
+第二轮复审（`verify-phase2-findings.md`）结论为 0 Blocking / 2 Should-fix / 3 Nit，本节记录这五项的处理。
+
+- **S-1 空的 `OCR_WORKER_ID` 绕过守卫**：`OCRWorkerConfig.validate()` 原先只拒绝公开占位符，`OCR_WORKER_ID=`（空值）能通过，而服务端 `Worker-API-Key: <id>/<key>` 拼出的 `worker_id` 为空串会被 `_WORKER_ID_RE` 拒绝——照抄示例文件的新部署会「启动成功但每个请求 401」，并把自己一次次计入失败预算。现在空值与占位符同样报 error（`backend/app/ocr_worker/config.py`），示例文件保留占位符并注明空值会被拒（`deploy/ocr-worker/ocr-worker.env.example`）。
+- **S-2 `redis-cli` 认证门在 NOAUTH 下不生效**：`redis-cli` 对 `NOAUTH` / `WRONGPASS` 的退出码是 **0**，原 `redis_cli ping >/dev/null 2>&1 ||` 实际拦不住认证失败，后续 `LASTSAVE`/`CONFIG GET` 会把错误串当数据（备份路径变成 `.../NOAUTH Authentication required.`）。两处改为按响应内容判定 `2>/dev/null | grep -qx PONG`（与 `deploy/k3s/hardening.py` 的 readiness 写法一致），失败提示同时点明认证与超时。
+- **S-3 `node_addresses` 为空时静默退化**：`render.py` 取不到节点地址时改为向 stderr 打印 WARNING（说明会退回默认集合、公网节点地址会导致 XFF 塌缩），并在 app Deployment 上加 `memograd.io/node-addresses-missing: "true"` 便于在产物中检索；安全配置显式给了 `forwarded_allow_ips` 时视为已人工确认，不告警也不加标记。
+- **N-1 环境键检查器放过空值**：`${VAR:?}` 在空值时同样中止，`check_compose_env_keys.py` 现在把 `KEY=`（值经去注释后为空）计为缺失，并留出 `_ALLOWED_EMPTY_KEYS` 白名单（当前为空）。
+- **N-2 采集为空的测试守护**：与 S-3 合并，新增用例断言空列表会告警 + 打标记，并在显式 `forwarded_allow_ips` 下不告警。
+- **N-3 任务写接口共享 `default` 桶**：`_endpoint_class` 增加 `tasks` 分类（120 req/min），任务重跑/重投/取消不再与导入批量审批抢同一个 60 req/min 桶；`docs/admin/REDIS_PLAN.md` §3.9 同步。
+- **N-4 `skipped` 映射成 `failed`**：保持映射，`admin_tasks.py` 补注释说明「审计列表与报表只区分 success/failed，记 success 会掩盖未执行，原始 outcome 保留在 `detail.status`」。
+- **验证**：`python3 -m pytest deploy/k3s/tests -q` **481 passed / 5 skipped**；后端定向套件（`test_admin_tasks_security`、`test_admin_auth`、`test_ocr_worker_auth_throttle`、`test_task_queue_v2_reclaim_limit`、`test_deploy_nginx_forwarded_for`、`test_deploy_redis_and_forwarded_ips`、`test_task_queue_protocol_boundaries`、`test_ocr_worker_config`、`test_admin_redis_plan`）**140 passed**；`compileall`、`ruff check app/ --ignore I001,F401,N818`、改动文件严格 Ruff 通过。空 `OCR_WORKER_ID` 直调 `validate()` 得 `OCR_WORKER_ID must be generated for this deployment`；用真实 `redis-server`/`redis-cli` 7.2.5（`--requirepass`）复现：匿名 PING `rc=0` + `NOAUTH Authentication required.` 被内容门拒绝，`REDISCLI_AUTH` 正确口令得 `PONG` 通过，错口令被拒。
+- **未验证**：同前两轮（本机无 docker/nginx/pnpm、无隔离 Redis 端口），未跑 `docker compose build/config`、`nginx -t`、真实 K3s XFF 验收；未部署、未触碰生产。
+
 ## 2027-01-01 · Sentry 在 sentry-sdk 3.x 下初始化失败（生产启动 Unknown option，本地 2.75.0 掩盖问题）
 
 - **现象**：生产 K3s app 容器实际安装 `sentry_sdk` 3.0.1，启动日志固定输出 1 条 `Sentry init failed: Unknown option 'profiles_sample_rate'`，Sentry 因此从未初始化成功，异常与性能数据全部丢失。本地 `backend/.venv` 仍是 2.75.0，旧版接受该参数，既有 `tests/test_core/test_sentry_redaction.py` 只覆盖脱敏函数与 `resolve_sentry_options`，未覆盖真实 init 参数集合，问题无法在本地暴露。

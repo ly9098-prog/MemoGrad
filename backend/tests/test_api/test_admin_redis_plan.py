@@ -137,6 +137,16 @@ async def test_ratelimit_blocks_after_limit():
 
 
 @pytest.mark.asyncio
+async def test_task_operations_have_their_own_bucket():
+    """Task retry/cancel must not be starved by a burst of import approvals."""
+    for _ in range(60):
+        assert await check_admin_ratelimit(31, "/api/admin/v1/imports/x/approve")
+    assert not await check_admin_ratelimit(31, "/api/admin/v1/imports/x/approve")
+
+    assert await check_admin_ratelimit(31, "/api/admin/v1/tasks/t-1/retry") is True
+
+
+@pytest.mark.asyncio
 async def test_ratelimit_super_admin_doubled():
     for _ in range(20):
         assert await check_admin_ratelimit(
