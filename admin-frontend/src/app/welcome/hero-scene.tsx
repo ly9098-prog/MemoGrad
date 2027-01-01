@@ -18,6 +18,7 @@ const startupTimeout = 10000;
 
 export function HeroScene({ children, web, repository }: { children: ReactNode; web: string; repository: string }) {
   const section = useRef<HTMLElement>(null);
+  const headerBar = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const copyEdge = useRef(0);
   const hotspot = useRef<HTMLButtonElement>(null);
@@ -35,6 +36,7 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
   const [chapter, setChapter] = useState(0);
   const [runnerHint, setRunnerHint] = useState<"new" | "seen" | "found">("new");
   const [mode, setMode] = useState<"pending" | "static" | "animated">("pending");
+  const [headerOnDark, setHeaderOnDark] = useState(false);
   const ready = mode === "animated";
   const [assetState, setAssetState] = useState<LoadState>("ready");
   const activeAsset = useRef<ReturnType<typeof loadAsset> | undefined>(undefined);
@@ -367,11 +369,43 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
     else goTo(chapter + 1);
   }
 
+  // 顶栏保持全透明；只有当深色区块滑到 76px 顶栏下方时才切换前景色，保证导航与字标可读。
+  useEffect(() => {
+    const bar = headerBar.current;
+    if (!bar) return;
+    let observer: IntersectionObserver | undefined;
+    let frame = 0;
+    const watch = () => {
+      observer?.disconnect();
+      if (typeof IntersectionObserver === "undefined") return setHeaderOnDark(false);
+      const bands = Array.from(document.querySelectorAll<HTMLElement>("[data-header-contrast]"));
+      const height = bar.offsetHeight;
+      if (!bands.length || !height) return setHeaderOnDark(false);
+      const hits = new Set<Element>();
+      observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) hits.add(entry.target);
+          else hits.delete(entry.target);
+        }
+        setHeaderOnDark(hits.size > 0);
+      }, { rootMargin: `0px 0px -${Math.max(0, Math.round(window.innerHeight - height))}px 0px`, threshold: 0 });
+      for (const band of bands) observer.observe(band);
+    };
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(watch); };
+    schedule();
+    window.addEventListener("resize", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener("resize", schedule);
+    };
+  }, []);
+
   const practice = <SubjectPractice />;
   return (
     <>
       <link rel="preload" as="image" href="/welcome/desk-preview.webp" fetchPriority="high" media={motionMedia} />
-      <header className={styles.header}>
+      <header className={styles.header} ref={headerBar} data-on-dark={headerOnDark ? "true" : undefined}>
         <a className={styles.brand} href="#top" aria-label="MemoGrad 首页" onClick={() => { pendingPosition.current = chapterTimes[0]; }}>
           <Image src="/welcome/memograd-mark.svg" width={36} height={36} unoptimized alt="" />
           <span>Memo<em>Grad</em></span>
@@ -386,7 +420,7 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
       </header>
       <main>
         <section className={styles.journey} ref={section} data-ready={ready} data-pending={mode === "pending"} data-scene={chapter} aria-label="MemoGrad 产品介绍">
-          <div className={styles.stage}>
+          <div className={styles.stage} data-welcome-stage>
             <div className={styles.landscape} aria-hidden="true"><div className={styles.sun} /></div>
             <canvas ref={canvas} aria-hidden="true" />
             {chapter === 2 && assetState !== "ready" && (

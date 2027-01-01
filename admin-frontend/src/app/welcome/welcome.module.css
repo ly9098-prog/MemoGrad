@@ -1158,3 +1158,14 @@
   .confetti { display: none; }
   .options button[data-result="wrong"] { animation: none; }
 }
+
+/* 深色区块滑到固定顶栏下方时，仅切换前景色与柔和描边，顶栏背景保持全透明 */
+.header :is(.brand, .navigation a) { transition: color .2s ease; }
+.header[data-on-dark="true"] .brand,
+.header[data-on-dark="true"] .navigation a {
+  color: var(--paper);
+  text-shadow: 0 1px 2px #0c3933b3, 0 0 6px #0c393359;
+}
+.header[data-on-dark="true"] .brand em { color: #ffd98a; }
+.header[data-on-dark="true"] .brand img { box-shadow: 0 6px 16px #0c393338, inset 0 0 0 1px #ffffff80; }
+.header[data-on-dark="true"] .login { background: var(--paper); color: var(--ink); }

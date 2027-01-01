@@ -107,7 +107,9 @@ export function bindPlayback(
   let waitTimer: ReturnType<typeof setTimeout> | undefined;
   // 钉住区间按 sticky 舞台高度计算：画布在第四幕会缩到 100svh-134px，
   // 若用画布高度换算，滚动位置与场景会互相反馈并在切换点来回跳变。
-  const travel = () => element.offsetHeight - (surface.parentElement?.clientHeight || surface.clientHeight);
+  // 舞台通过 data-welcome-stage 显式标记，避免依赖「canvas.parentElement 恰好是舞台」的隐式结构。
+  const stage = () => surface.closest?.("[data-welcome-stage]") ?? null;
+  const travel = () => element.offsetHeight - (stage()?.clientHeight ?? surface.clientHeight);
   const pinned = () => {
     const top = element.getBoundingClientRect().top;
     return top <= 1 && top >= -travel() - 1;
