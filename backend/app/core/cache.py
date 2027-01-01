@@ -170,6 +170,30 @@ class CacheClient:
         expiry = None if ttl is None else __import__("time").time() + _safe_ttl(ttl)
         self._local[key] = (expiry, value)
 
+    def _local_increment(self, key: str, ttl: int) -> int:
+        """Increment a process-local counter without extending its window.
+
+        Mirrors the Redis path, which runs ``INCR`` and sets ``EXPIRE`` only when
+        the counter was created: the window is anchored at the first increment
+        and later increments inside it only add to the value. Refreshing the
+        expiry on every write instead would let a caller whose requests are
+        already over the limit keep pushing the end of its own window back, so a
+        client that keeps retrying stays blocked until it goes quiet for a full
+        window rather than recovering when the window elapses.
+        """
+        now = __import__("time").time()
+        entry = self._local.get(key)
+        if entry is not None and (entry[0] is None or entry[0] >= now):
+            expiry, stored = entry
+            self._stats["hits"] += 1
+            value = int(stored) + 1
+            # Keep the original expiry, including ``None`` for a persistent key.
+            self._local[key] = (expiry, value)
+            return value
+        self._stats["misses"] += 1
+        self._local_set(key, 1, ttl)
+        return 1
+
     def _local_delete(self, pattern: str) -> int:
         import fnmatch
 
@@ -638,29 +662,25 @@ class CacheClient:
             return False
 
     async def increment(self, key: str, *, ttl: int) -> int:
-        """Atomically increment a short-lived counter and return its value."""
+        """Atomically increment a fixed-window counter and return its value.
+
+        The window starts at the first increment and is not extended by later
+        ones; both the Redis branch and its process-local fallback behave the
+        same way (see ``_local_increment``).
+        """
         ttl = _safe_ttl(ttl)
         if not self._enabled:
-            current = self._local_get(key) or 0
-            value = int(current) + 1
-            self._local_set(key, value, ttl)
-            return value
+            return self._local_increment(key, ttl)
         try:
             client = await self._ensure_client()
             if client is None:
-                current = self._local_get(key) or 0
-                value = int(current) + 1
-                self._local_set(key, value, ttl)
-                return value
+                return self._local_increment(key, ttl)
             value = int(await client.incr(key))
             if value == 1:
                 await client.expire(key, ttl)
             return value
         except Exception:
-            current = self._local_get(key) or 0
-            value = int(current) + 1
-            self._local_set(key, value, ttl)
-            return value
+            return self._local_increment(key, ttl)
 
     async def increment_strict(self, key: str, *, ttl: int) -> int:
         ttl = _safe_ttl(ttl)
