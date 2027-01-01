@@ -106,6 +106,10 @@ export function bindPlayback(
   let snapTimer: ReturnType<typeof setTimeout> | undefined;
   let waitTimer: ReturnType<typeof setTimeout> | undefined;
   const travel = () => element.offsetHeight - surface.clientHeight;
+  const pinned = () => {
+    const top = element.getBoundingClientRect().top;
+    return top <= 1 && top >= -travel() - 1;
+  };
   const entering = () => run?.tour && run.end === introEnd;
   const scrollTime = () => scrollPosition(-element.getBoundingClientRect().top, travel());
 
@@ -260,7 +264,7 @@ export function bindPlayback(
         // 连续跟随滚动；停稳后仅在已临近分幕落点时轻吸附，中段停留保持不动
         clearTimeout(snapTimer);
         snapTimer = setTimeout(() => {
-          if (run || seek !== null) return;
+          if (run || seek !== null || !pinned()) return;
           const target = nearestStop(sequence.position);
           if (Math.abs(target - sequence.position) <= snapRadius) goTo(target);
         }, snapDelay);
@@ -281,6 +285,8 @@ export function bindPlayback(
   window.addEventListener("scroll", () => {
     if (touch && run && !entering()) return;
     if (Math.abs(scrollY - expectedScroll) < (touch ? 1.5 : .5)) return;
+    clearTimeout(snapTimer);
+    if (!pinned()) return;
     const position = scrollTime();
     if (position === null) return;
     expectedScroll = -Infinity;
