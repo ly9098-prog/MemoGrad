@@ -161,6 +161,20 @@ def test_redaction_leaves_ordinary_diagnostics_alone():
     assert admin_tasks._redact_secret_text(text) == text
 
 
+def test_redaction_accepts_the_prose_false_positive():
+    """Documented trade-off, not a guarantee.
+
+    ``varying token: abc123`` is ordinary prose, but a free-text redactor cannot
+    tell it from ``token: abc123`` without weakening the rule for short secrets.
+    Over-redacting only costs readability on the admin detail page, so the false
+    positive is accepted deliberately; ``token_count=`` (no separator) is not
+    affected because the rule requires ``:``/``=`` right after the key.
+    """
+    assert admin_tasks._redact_secret_text("varying token: abc123") == (
+        "varying token: <redacted>"
+    )
+
+
 @pytest.mark.asyncio
 async def test_inspect_task_keeps_bounded_error_length(patch_client):
     client = AsyncMock()

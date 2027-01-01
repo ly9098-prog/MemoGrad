@@ -95,6 +95,13 @@ def test_passwordless_redis_url_is_gone_from_the_compose_profile():
 
 
 # ── Proxy trust scope ──
+#
+# These cases are static: they pin the configured value, not uvicorn's parsing.
+# The local dev interpreter may carry uvicorn 0.29, whose ProxyHeadersMiddleware
+# compares `trusted_hosts` as literal strings (`'10.42.0.7' in {'10.42.0.0/16'}`
+# is False), while production pins uvicorn 0.54 where `_TrustedHosts` parses CIDR
+# ranges. Do not draw behaviour conclusions from a local X-Forwarded-For
+# assertion; the lock file version decides production behaviour.
 
 
 def test_dockerfile_does_not_trust_every_forwarding_peer():

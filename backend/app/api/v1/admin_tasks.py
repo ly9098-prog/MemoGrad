@@ -298,6 +298,10 @@ def _owner_token_fingerprint(owner_token: str) -> str:
 
     ``owner_token`` is the heartbeat value and the fencing comparison secret,
     so only a short hash prefix may leave the server.
+
+    Not a credential: 32 bits is enough for an operator to confirm "same owner"
+    against the worker logs, far too little to authenticate with. Do not start
+    accepting it as proof of ownership anywhere.
     """
     return hashlib.sha256(owner_token.encode("utf-8")).hexdigest()[:8]
 

@@ -93,6 +93,12 @@ def build_v2_enqueue_plan(
         # Deduplication needs an explicit caller id to deduplicate against; a
         # generated id plus ``idempotent=False`` must stay non-idempotent so a
         # caller asking for repeats actually gets them.
+        #
+        # An explicit ``task_id`` with ``idempotent=False`` means "re-place this id",
+        # not "run it twice": the non-idempotent script only rewrites data/status,
+        # so the same id then appears in ready twice and both claims fence each
+        # other through the generation counter. That combination is only used for
+        # overwrite-style rescheduling of one id; do not use it to fan out work.
         idempotent=idempotent and task_id is not None,
     )
 
