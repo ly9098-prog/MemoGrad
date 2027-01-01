@@ -103,7 +103,10 @@ from app.services.task_queue_metrics import (
     append_queue_counters,
     append_queue_depth_metrics,
 )
-from app.services.worker_fencing_metrics import append_worker_fencing_metrics
+from app.services.worker_fencing_metrics import (
+    append_queue_role_metrics,
+    append_worker_fencing_metrics,
+)
 
 setup_logging()
 init_sentry()
@@ -252,6 +255,7 @@ async def lifespan(app: FastAPI):
                         scheduler_tasks.answer_projection_task,
                     ),
                     ("async-task-health-monitor", scheduler_tasks.health_monitor_task),
+                    ("queue-metrics-publisher", scheduler_tasks.queue_metrics_publisher_task),
                 ],
                 grace_seconds=settings.WORKER_SHUTDOWN_GRACE_SEC,
             )
@@ -391,6 +395,9 @@ async def metrics_endpoint(request: Request):
     await append_sse_metrics(lines)
     append_worker_scheduler_metrics(lines)
     await append_worker_fencing_metrics(lines, environment=settings.APP_ENV)
+    await append_queue_role_metrics(
+        lines, role="scheduler", environment=settings.APP_ENV
+    )
     append_staging_cleanup_metrics(lines)
 
     # Prometheus text format requires trailing newline

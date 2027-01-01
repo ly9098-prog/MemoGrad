@@ -19,6 +19,7 @@ def test_http_scheduler_startup_dependencies_and_budgets():
         "app.services.outbox_service", "app.services.task_queue_service",
         "app.services.practice.projection_reconciliation_service",
         "app.services.task_observability_service",
+        "app.services.worker_fencing_metrics",
     }
     assert "app.services.runtime_http_scheduler_startup" in graph["app.main"]
     source = (APP / "services/runtime_http_scheduler_startup.py").read_text()
@@ -76,6 +77,7 @@ def test_lifespan_uses_real_state_and_helper_with_original_ports_and_position():
     assert values["outbox-reconciler"] == "scheduler_tasks.outbox_reconciler_task"
     assert values["answer-projection-reconciler"] == "scheduler_tasks.answer_projection_task"
     assert values["async-task-health-monitor"] == "scheduler_tasks.health_monitor_task"
+    assert values["queue-metrics-publisher"] == "scheduler_tasks.queue_metrics_publisher_task"
     assert [ast.unparse(k.value) for k in shutdown.keywords if k.arg == "grace_seconds"] == [
         "settings.WORKER_SHUTDOWN_GRACE_SEC"
     ]

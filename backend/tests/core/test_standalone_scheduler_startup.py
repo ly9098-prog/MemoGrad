@@ -11,6 +11,7 @@ TASKS = [
     "scheduler-heartbeat", "token-cleanup", "staging-cleanup", "export-processor",
     "export-cleanup", "notification-dispatch", "outbox-dispatcher", "outbox-reconciler",
     "answer-projection-reconciler", "async-task-health-monitor",
+    "queue-metrics-publisher",
 ]
 
 
