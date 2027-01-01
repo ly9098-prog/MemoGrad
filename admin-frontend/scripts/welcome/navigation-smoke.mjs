@@ -118,6 +118,38 @@ for (const [device, viewport, hasTouch] of [
     } finally {
       await noScript.close();
     }
+    if (!hasTouch) {
+      const animated = await browser.newContext({ viewport, hasTouch, reducedMotion: "no-preference" });
+      try {
+        const scroller = await animated.newPage();
+        await scroller.goto(welcomeUrl, { waitUntil: "domcontentloaded" });
+        await scroller.waitForSelector('section[data-ready="true"]', { timeout: 20000 });
+        await scroller.waitForTimeout(1200);
+        const height = await scroller.evaluate(() => document.querySelector('section[aria-label="MemoGrad 产品介绍"]').offsetHeight);
+        await scroller.evaluate(y => window.scrollTo(0, y), height - 900);
+        await scroller.waitForTimeout(1500);
+        const pinEnd = await scroller.evaluate(() => {
+          const el = document.querySelector('section[aria-label="MemoGrad 产品介绍"]');
+          const canvas = el.querySelector("canvas");
+          return Math.round(el.getBoundingClientRect().top + scrollY + el.offsetHeight - (canvas?.clientHeight ?? 0));
+        });
+        await scroller.mouse.move(viewport.width / 2, viewport.height / 2);
+        for (let i = 0; i < 12; i++) {
+          await scroller.mouse.wheel(0, 120);
+          await scroller.waitForTimeout(40);
+          if (await scroller.evaluate(() => scrollY) > pinEnd + 150) break;
+        }
+        const wheeled = await scroller.evaluate(() => Math.round(scrollY));
+        assert.ok(wheeled > pinEnd + 50, `wheel must cross the pinned end (${pinEnd})`);
+        assert.ok(wheeled < height - 30, `wheel must stay inside the journey (${wheeled} < ${height})`);
+        await scroller.waitForTimeout(2200);
+        const settled = await scroller.evaluate(() => Math.round(scrollY));
+        assert.ok(Math.abs(settled - wheeled) <= 4, `scene 4 must not snap back (${wheeled} -> ${settled})`);
+        console.log("PASS", name, "scene 4 scroll into next section stays put");
+      } finally {
+        await animated.close();
+      }
+    }
   } finally {
     await browser.close();
   }

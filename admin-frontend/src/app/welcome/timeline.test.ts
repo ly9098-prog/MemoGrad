@@ -317,6 +317,42 @@ describe("welcome timeline", () => {
     expect(nearestStop(19.6)).toBe(20);
   });
 
+  it("does not snap back when native scroll leaves the pinned journey range", async () => {
+    const project = getProject("MemoGrad Unpinned Scroll", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const controller = new AbortController();
+    const stage = Object.assign(new EventTarget(), {
+      offsetHeight: 4400, getBoundingClientRect: () => ({ top: -scrollY }),
+    }) as HTMLElement;
+    const viewport = Object.assign(new EventTarget(), {
+      scrollTo: vi.fn(), matchMedia: () => ({ matches: false }),
+    });
+    vi.useFakeTimers();
+    vi.stubGlobal("window", viewport);
+    vi.stubGlobal("document", new EventTarget());
+    vi.stubGlobal("Element", class {});
+    vi.stubGlobal("navigator", { platform: "Linux", maxTouchPoints: 0, userAgent: "Chrome" });
+    vi.stubGlobal("location", { hash: "" });
+    vi.stubGlobal("scrollY", 0);
+    try {
+      const controls = bindPlayback(stage, { clientHeight: 666 } as HTMLCanvasElement, score,
+        createRafDriver({ name: "Unpinned scroll" }), {} as HTMLAudioElement, vi.fn(), controller.signal, vi.fn(), { state: "ready" });
+      for (let step = 0; step < 100; step++) controls.tick(step * 16, .016);
+      // 旅程高 4400、第三幕画布 666，钉住区间只到 3734；滚到仍在视口内的 4000 不应被吸回。
+      vi.stubGlobal("scrollY", 4000);
+      viewport.dispatchEvent(new Event("scroll"));
+      for (let step = 0; step < 240; step++) controls.tick(5000 + step * 16, .016);
+      vi.advanceTimersByTime(1000);
+      expect(viewport.scrollTo).not.toHaveBeenCalled();
+      expect(score.sequence.position).toBeLessThan(endTime);
+    } finally {
+      controller.abort();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("uses the same timing for numbered scenes and swipe steps", () => {
     for (const [index, start] of chapterTimes.slice(0, -1).entries()) {
       const end = chapterTimes[index + 1];
