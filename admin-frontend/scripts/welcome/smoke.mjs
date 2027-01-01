@@ -38,6 +38,20 @@ async function selectPreview(page) {
 }
 
 try {
+  await check("wheel follows native scroll between chapters", "**/run.glb", async page => {
+    await page.waitForSelector('section[data-ready="true"]');
+    await page.mouse.move(350, 300);
+    for (const [delta, offset] of [[120, 120], [120, 240], [-120, 120], [480, 600]]) {
+      await page.mouse.wheel(0, delta);
+      await page.waitForFunction(target => scrollY === target, offset, { timeout: 5000 });
+    }
+    await page.waitForSelector('section[data-scene="1"]:not([data-flying])');
+    assert.equal(await page.evaluate(() => scrollY), 600);
+    const background = await page.locator("section[data-ready] canvas").evaluate(canvas =>
+      getComputedStyle(canvas.parentElement, "::after").backgroundImage);
+    assert.match(background, /radial-gradient.*linear-gradient/);
+  });
+
   await check("preview selection survives hydration", "**/frog-desk.glb*", async (page, requested, release) => {
     await selectPreview(page);
     await requested;

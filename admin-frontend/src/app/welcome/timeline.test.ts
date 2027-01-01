@@ -4,7 +4,9 @@ import { handWeights, laughPose, stanceWeights } from "./frog";
 import { bindPlayback, createRunPace } from "./playback";
 import { bindReactions } from "./reactions";
 import { bindScore } from "./score";
-import { chapterTimes, endTime, nextStop, playbackRange, sceneDestination, screens, screenTimes, scrollPosition } from "./timeline";
+import {
+  chapterTimes, endTime, nearestStop, nextStop, playbackRange, sceneDestination, screens, screenTimes, scrollPosition,
+} from "./timeline";
 import state from "./welcome.theatre.json";
 
 describe("welcome timeline", () => {
@@ -42,29 +44,29 @@ describe("welcome timeline", () => {
       page.dispatchEvent(new Event("visibilitychange"));
       tick(11600);
       expect(score.sequence.position).toBe(before);
-      tick(13000);
+      tick(14200);
       await vi.waitFor(() => expect(controls.destination()).toBe(chapterTimes[2]));
       page.hidden = true;
       page.dispatchEvent(new Event("visibilitychange"));
       page.hidden = false;
       page.dispatchEvent(new Event("visibilitychange"));
-      tick(23000);
+      tick(24200);
       tick(24500);
       expect(score.sequence.position).toBe(chapterTimes[1]);
       runnerReady = true;
       tick(24600);
-      tick(24700);
-      expect(score.sequence.position).toBeCloseTo(6.1);
-      tick(28700);
+      tick(24735);
+      expect(score.sequence.position).toBeCloseTo(6.00025, 5);
+      tick(30000);
       await vi.waitFor(() => expect(controls.destination()).toBe(chapterTimes[3]));
-      tick(37000);
-      tick(37500);
+      tick(38100);
+      tick(38600);
       expect(score.sequence.position).toBeGreaterThan(chapterTimes[2]);
-      tick(41500);
+      tick(43500);
       await vi.waitFor(() => expect(controls.destination()).toBe(screenTimes[1]));
       controls.goTo(chapterTimes[0]);
       expect(controls.destination()).toBe(chapterTimes[0]);
-      tick(41600);
+      tick(43600);
       expect(score.sequence.position).toBeLessThan(chapterTimes[3]);
     } finally {
       controller.abort();
@@ -104,7 +106,7 @@ describe("welcome timeline", () => {
       tick(8100);
       tick(8300);
       expect(score.sequence.position).toBeGreaterThan(settled);
-      tick(13000);
+      tick(13500);
       await vi.waitFor(() => expect(controls.current()).toBe(target));
       expect(score.read().scenery.caption).toBe(1);
     } finally {
@@ -133,7 +135,7 @@ describe("welcome timeline", () => {
         controls.toggle();
         expect(controls.moving()).toBe(true);
         expect(controls.destination()).toBe(target);
-        controls.tick(performance.now() + 4100, .1);
+        controls.tick(performance.now() + 5400, .1);
         await vi.waitFor(() => expect(controls.current()).toBe(target));
         expect(score.sequence.position).toBe(target);
         expect(score.read().scenery.caption).toBe(1);
@@ -207,7 +209,7 @@ describe("welcome timeline", () => {
       viewport.dispatchEvent(new Event("touchstart"));
       viewport.dispatchEvent(new Event("scroll"));
       expect(onPlaying).toHaveBeenLastCalledWith(true);
-      controls.tick(performance.now() + 2000, .1);
+      controls.tick(performance.now() + 2300, .1);
       expect(score.sequence.position).toBe(chapterTimes[2]);
       touch("touchstart", 240);
       expect(touch("touchmove", 320)).toBe(false);
@@ -266,14 +268,24 @@ describe("welcome timeline", () => {
       tick(6100);
       expect(controls.current()).toBe(chapterTimes[1]);
       tick(6200);
-      tick(6400);
-      expect(score.sequence.position).toBeCloseTo(6.2);
+      tick(6470);
+      expect(score.sequence.position).toBeCloseTo(6.002, 4);
+      tick(7550);
+      expect(score.sequence.position).toBeCloseTo(6.25);
+      Object.assign(document, { hidden: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      Object.assign(document, { hidden: false });
+      tick(12550);
+      expect(score.sequence.position).toBeCloseTo(6.25);
+      tick(15250);
+      expect(score.sequence.position).toBeCloseTo(9.75);
       controls.goTo(chapterTimes[1]);
       expect(controls.touring()).toBe(false);
-      tick(7000);
+      tick(17450);
+      expect(score.sequence.position).toBe(chapterTimes[1]);
       controls.goTo(chapterTimes[2]);
       expect(controls.moving()).toBe(true);
-      tick(8800);
+      tick(19750);
       expect(score.sequence.position).toBe(chapterTimes[2]);
     } finally {
       controller.abort();
@@ -298,7 +310,134 @@ describe("welcome timeline", () => {
     });
   });
 
-  it("uses the same timing for numbered scenes and wheel steps", () => {
+  it("finds the nearest stop regardless of distance", () => {
+    expect(nearestStop(2.1)).toBe(2);
+    expect(nearestStop(5.6)).toBe(6);
+    expect(nearestStop(12.4)).toBe(14);
+    expect(nearestStop(19.6)).toBe(20);
+  });
+
+  it("does not snap back when native scroll leaves the pinned journey range", async () => {
+    const project = getProject("MemoGrad Unpinned Scroll", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const controller = new AbortController();
+    const stage = Object.assign(new EventTarget(), {
+      offsetHeight: 4400, getBoundingClientRect: () => ({ top: -scrollY }),
+    }) as HTMLElement;
+    const viewport = Object.assign(new EventTarget(), {
+      scrollTo: vi.fn(), matchMedia: () => ({ matches: false }),
+    });
+    vi.useFakeTimers();
+    vi.stubGlobal("window", viewport);
+    vi.stubGlobal("document", new EventTarget());
+    vi.stubGlobal("Element", class {});
+    vi.stubGlobal("navigator", { platform: "Linux", maxTouchPoints: 0, userAgent: "Chrome" });
+    vi.stubGlobal("location", { hash: "" });
+    vi.stubGlobal("scrollY", 0);
+    try {
+      const surface = { clientHeight: 666, parentElement: { clientHeight: 800 } };
+      const controls = bindPlayback(stage, surface as unknown as HTMLCanvasElement, score,
+        createRafDriver({ name: "Unpinned scroll" }), {} as HTMLAudioElement, vi.fn(), controller.signal, vi.fn(), { state: "ready" });
+      for (let step = 0; step < 100; step++) controls.tick(step * 16, .016);
+      // 旅程高 4400、舞台高 800，钉住区间到 3600 为止；滚到仍在视口内的 3700 不应被吸回。
+      vi.stubGlobal("scrollY", 3700);
+      viewport.dispatchEvent(new Event("scroll"));
+      for (let step = 0; step < 240; step++) controls.tick(5000 + step * 16, .016);
+      vi.advanceTimersByTime(1000);
+      expect(viewport.scrollTo).not.toHaveBeenCalled();
+      expect(score.sequence.position).toBeLessThan(endTime);
+    } finally {
+      controller.abort();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps one scroll-to-time mapping when scene 3 shrinks the canvas", async () => {
+    const project = getProject("MemoGrad Canvas Shrink", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const controller = new AbortController();
+    const stage = Object.assign(new EventTarget(), {
+      offsetHeight: 4400, getBoundingClientRect: () => ({ top: -scrollY }),
+    }) as HTMLElement;
+    const viewport = Object.assign(new EventTarget(), {
+      scrollTo: vi.fn(), matchMedia: () => ({ matches: false }),
+    });
+    vi.useFakeTimers();
+    vi.stubGlobal("window", viewport);
+    vi.stubGlobal("document", new EventTarget());
+    vi.stubGlobal("Element", class {});
+    vi.stubGlobal("navigator", { platform: "Linux", maxTouchPoints: 0, userAgent: "Chrome" });
+    vi.stubGlobal("location", { hash: "" });
+    vi.stubGlobal("scrollY", 0);
+    try {
+      const surface = { clientHeight: 800, parentElement: { clientHeight: 800 } };
+      const controls = bindPlayback(stage, surface as unknown as HTMLCanvasElement, score,
+        createRafDriver({ name: "Canvas shrink" }), {} as HTMLAudioElement, vi.fn(), controller.signal, vi.fn(), { state: "ready" });
+      vi.stubGlobal("scrollY", 2000);
+      viewport.dispatchEvent(new Event("scroll"));
+      for (let step = 0; step < 240; step++) controls.tick(1000 + step * 16, .016);
+      const before = score.sequence.position;
+      expect(before).toBeCloseTo(scrollPosition(2000, 3600)!, 3);
+      // 第四幕把画布缩到 800-134：若用画布高度换算，同一滚动位置会退回上一场并来回跳变。
+      surface.clientHeight = 666;
+      viewport.dispatchEvent(new Event("scroll"));
+      for (let step = 0; step < 240; step++) controls.tick(6000 + step * 16, .016);
+      expect(score.sequence.position).toBeCloseTo(before, 3);
+    } finally {
+      controller.abort();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("lets a scroll below the pinned range interrupt the running tour", async () => {
+    const project = getProject("MemoGrad Scroll Interrupt", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const controller = new AbortController();
+    const stage = Object.assign(new EventTarget(), {
+      offsetHeight: 4400, getBoundingClientRect: () => ({ top: -scrollY }),
+    }) as HTMLElement;
+    const viewport = Object.assign(new EventTarget(), {
+      scrollTo: vi.fn(), matchMedia: () => ({ matches: false }),
+    });
+    const onPlaying = vi.fn();
+    vi.useFakeTimers();
+    vi.stubGlobal("window", viewport);
+    vi.stubGlobal("document", new EventTarget());
+    vi.stubGlobal("Element", class {});
+    vi.stubGlobal("navigator", { platform: "Linux", maxTouchPoints: 0, userAgent: "Chrome" });
+    vi.stubGlobal("location", { hash: "" });
+    vi.stubGlobal("scrollY", 0);
+    try {
+      const surface = { clientHeight: 666, parentElement: { clientHeight: 800 } };
+      const controls = bindPlayback(stage, surface as unknown as HTMLCanvasElement, score,
+        createRafDriver({ name: "Scroll interrupt" }), {} as HTMLAudioElement, onPlaying, controller.signal, vi.fn(), { state: "ready" });
+      for (let step = 0; step < 100; step++) controls.tick(step * 16, .016);
+      controls.toggle();
+      expect(controls.touring()).toBe(true);
+      controls.tick(2000, .016);
+      const frozen = score.sequence.position;
+      // 钉住区间到 3600 结束，3700 已是未钉住尾部。
+      viewport.scrollTo.mockClear();
+      vi.stubGlobal("scrollY", 3700);
+      viewport.dispatchEvent(new Event("scroll"));
+      expect(controls.touring()).toBe(false);
+      expect(onPlaying).toHaveBeenLastCalledWith(false);
+      for (let step = 0; step < 120; step++) controls.tick(3000 + step * 16, .016);
+      expect(score.sequence.position).toBeCloseTo(frozen, 3);
+      expect(viewport.scrollTo).not.toHaveBeenCalled();
+    } finally {
+      controller.abort();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("uses the same timing for numbered scenes and swipe steps", () => {
     for (const [index, start] of chapterTimes.slice(0, -1).entries()) {
       const end = chapterTimes[index + 1];
       const forward = playbackRange(start, nextStop(start, 1)!, false);

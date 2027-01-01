@@ -25,10 +25,27 @@
   },
   "runSky": "#ffbc88",
   "studio": {
-    "key": { "position": [-4, 6, 4], "color": "#fff0d9", "intensity": 2.45 },
+    "key": {
+      "position": [
+        -4,
+        6,
+        4
+      ],
+      "color": "#fff0d9",
+      "intensity": 2.45
+    },
     "sky": "#fffff5",
     "bounce": "#a4bfaf",
     "fill": 2.15,
-    "glass": 0.19
+    "glass": 0.19,
+    "rim": {
+      "position": [
+        5,
+        3.5,
+        -4
+      ],
+      "color": "#ffd9a8",
+      "intensity": 1.1
+    }
   }
 }
