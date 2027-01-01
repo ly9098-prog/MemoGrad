@@ -5,9 +5,13 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
+import fakeredis.aioredis
 import pytest
+import pytest_asyncio
 
 from app.services import task_queue_worker as worker
+from app.services.task_queue_contract import Task
+from app.services.task_queue_service import DurableTaskQueue, queue_metrics
 
 
 class Ports:
@@ -145,7 +149,7 @@ async def test_success_path_supervises_then_completes(ports, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_processing_cancellation_counts_twice_and_skips_settlement(
+async def test_processing_cancellation_is_not_recounted_and_skips_settlement(
     ports, monkeypatch
 ):
     never = asyncio.Event()
@@ -165,7 +169,7 @@ async def test_processing_cancellation_counts_twice_and_skips_settlement(
 
     assert ports.complete_calls == []
     assert ports.fail_calls == []
-    assert ports.metrics == {"owner_fencing_rejected": 2}
+    assert ports.metrics == {"owner_fencing_rejected": 0}
     assert "Processing cancelled (owner lost): task_id=%s" in log_messages(
         ports, "warning"
     )
@@ -196,7 +200,9 @@ async def test_owner_lost_without_cancellation_skips_without_counting(
 
 
 @pytest.mark.asyncio
-async def test_complete_rejection_counts_owner_fencing(ports, monkeypatch):
+async def test_complete_rejection_is_counted_by_the_service_layer_only(
+    ports, monkeypatch
+):
     async def process(value):
         worker._worker_running = False
 
@@ -206,7 +212,7 @@ async def test_complete_rejection_counts_owner_fencing(ports, monkeypatch):
 
     await worker.run_pipeline_worker(poll_interval=1.0, lease_sec=5)
 
-    assert ports.metrics == {"owner_fencing_rejected": 1}
+    assert ports.metrics == {"owner_fencing_rejected": 0}
     assert "Complete rejected (owner mismatch, fencing): task_id=%s" in log_messages(
         ports, "warning"
     )
@@ -232,7 +238,9 @@ async def test_processing_exception_routes_to_fail(ports, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_fail_rejection_counts_owner_fencing(ports, monkeypatch):
+async def test_fail_rejection_is_counted_by_the_contract_layer_only(
+    ports, monkeypatch
+):
     async def process(value):
         worker._worker_running = False
         raise RuntimeError("boom")
@@ -243,7 +251,7 @@ async def test_fail_rejection_counts_owner_fencing(ports, monkeypatch):
 
     await worker.run_pipeline_worker(poll_interval=1.0, lease_sec=5)
 
-    assert ports.metrics == {"owner_fencing_rejected": 1}
+    assert ports.metrics == {"owner_fencing_rejected": 0}
     assert "Fail rejected (owner mismatch, fencing): task_id=%s" in log_messages(
         ports, "warning"
     )
@@ -262,7 +270,7 @@ async def test_processing_exception_after_owner_loss_skips_fail(ports, monkeypat
     await worker.run_pipeline_worker(poll_interval=1.0, lease_sec=5)
 
     assert ports.fail_calls == []
-    assert ports.metrics == {"owner_fencing_rejected": 1}
+    assert ports.metrics == {"owner_fencing_rejected": 0}
     assert "Owner lost during processing, skipping fail: task_id=%s" in log_messages(
         ports, "warning"
     )
@@ -389,7 +397,7 @@ async def test_cancellation_while_processing_is_swallowed_by_owner_loss(
     await asyncio.wait_for(runner, 3)
 
     assert worker._worker_running is False
-    assert ports.metrics == {"owner_fencing_rejected": 2}
+    assert ports.metrics == {"owner_fencing_rejected": 0}
     assert ports.complete_calls == []
     assert ports.fail_calls == []
     assert "Processing cancelled (owner lost): task_id=%s" in log_messages(
@@ -432,3 +440,83 @@ async def test_heartbeat_failure_after_cancel_only_warns(ports, monkeypatch):
     ]
     assert str(warns[0][1][1]) == "hb-fail"
     assert ports.complete_calls[0].task_id == "task-1"
+
+
+@pytest_asyncio.fixture
+async def v1_service_queue(monkeypatch):
+    """Real DurableTaskQueue over fakeredis with v1 Lua scripts available."""
+    client = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    queue = DurableTaskQueue(redis_url="redis://unused")
+    queue._redis_enabled = True
+
+    async def script_client():
+        return client
+
+    monkeypatch.setattr(queue, "_get_script_client", script_client)
+    monkeypatch.setattr(worker, "task_queue", queue)
+    monkeypatch.setattr(worker, "_worker_running", True)
+    yield client
+    await client.aclose()
+
+
+def v1_task(owner_token: str = "stale-owner") -> Task:
+    return Task(
+        task_id="legacy-1",
+        task_type="import_pipeline",
+        payload={},
+        owner_token=owner_token,
+    )
+
+
+@pytest.mark.asyncio
+async def test_v1_complete_rejection_counts_exactly_once(v1_service_queue):
+    before = queue_metrics["owner_fencing_rejected"]
+
+    await worker._complete_supervised_task(v1_task())
+
+    assert queue_metrics["owner_fencing_rejected"] == before + 1
+
+
+@pytest.mark.asyncio
+async def test_v1_fail_rejection_counts_exactly_once(v1_service_queue):
+    before = queue_metrics["owner_fencing_rejected"]
+
+    await worker._fail_supervised_task(v1_task(), RuntimeError("boom"), asyncio.Event())
+
+    assert queue_metrics["owner_fencing_rejected"] == before + 1
+
+
+@pytest.mark.asyncio
+async def test_v1_fail_skip_after_owner_loss_does_not_recount(v1_service_queue):
+    owner_lost = asyncio.Event()
+    owner_lost.set()
+    before = queue_metrics["owner_fencing_rejected"]
+
+    await worker._fail_supervised_task(v1_task(), RuntimeError("boom"), owner_lost)
+
+    assert queue_metrics["owner_fencing_rejected"] == before
+
+
+@pytest.mark.asyncio
+async def test_v1_heartbeat_rejection_counts_once_and_sets_owner_lost(v1_service_queue):
+    owner_lost = asyncio.Event()
+    before_lease = queue_metrics["lease_renewal_failure"]
+    before_fence = queue_metrics["owner_fencing_rejected"]
+
+    await worker._heartbeat_loop(v1_task(), lease_sec=30, owner_lost=owner_lost)
+
+    assert owner_lost.is_set()
+    assert queue_metrics["lease_renewal_failure"] == before_lease + 1
+    assert queue_metrics["owner_fencing_rejected"] == before_fence + 1
+
+
+@pytest.mark.asyncio
+async def test_v1_cancelled_processing_outcome_is_not_recounted(v1_service_queue):
+    before = queue_metrics["owner_fencing_rejected"]
+    processing = asyncio.create_task(asyncio.sleep(3600))
+    processing.cancel()
+    await asyncio.gather(processing, return_exceptions=True)
+
+    await worker._dispatch_supervised_outcome(v1_task(), processing, asyncio.Event())
+
+    assert queue_metrics["owner_fencing_rejected"] == before
