@@ -6,6 +6,16 @@
 
 ---
 
+## 2027-01-02 — 清理旧 Docker/containerd 回退资料（单节点 75% 降至 42%）
+
+- **授权与范围**：owner 明确答复“放弃旧 Docker 回退资料，Deploy 重新上传”，据此执行 2027-01-01 条目列出的待授权项；仅清理主机上的旧 Compose Docker 运行时数据，不改代码、K8s 清单、镜像或 tag，不部署，不重启 Pod 或节点，未动数据库与持久卷。生产拓扑为单节点 K3s（节点 `memograd-1`，`v1.37.4+k3s1`，SQLite + 内置 containerd），当前版本 `v5.6.6`，revision `f2029fecaea75e5f975715dfacf3062d691e3fd8`，Deploy `53075717209`。
+- **删除前只读校对**：`docker.service`、`docker.socket`、`containerd.service` 均为 inactive 且 `enabled=disabled`；无 `dockerd`、`docker-containerd` 或引用 `/var/lib/docker` 的进程；无指向这两个目录的挂载点，也无进程持有其中文件的 fd；`/etc/systemd/system`、`/etc/cron.d`、`/etc/crontab`、`/usr/lib/systemd/system` 中无引用这两个路径的单元；9 个 PVC 对应的 PV 均为 `spec.local.path=/var/lib/memograd-k3s/*`，与旧 Docker 目录无关，删除不影响 K3s 持久卷。
+- **删除对象**：`rm -rf /var/lib/docker`（约 2.5G：9 个容器目录、17 个卷，含 `deploy_pgdata`、`deploy_pgdata_prod`、`deploy_redisdata_prod`、`deploy_nginx_config`、`deploy_nginx_logs`、`deploy_staging_data`、`deploy_worker_scratch_data`、`buildx_buildkit_pa-rounded-bounded0_state`、`metadata.db` 等）与 `/var/lib/containerd`（约 11G，moby 命名空间，262 个 overlayfs 快照）。两者均为 2026-12-27 迁移前的旧 Compose Docker 运行时数据。
+- **删除前后根分区**：删除前 `/dev/vda1` 共 42,881,495,040 B、已用 31,752,867,840 B、可用 11,128,627,200 B、使用率 75%；删除后已用 17,762,619,392 B、可用 25,118,875,648 B、使用率 42%；本次净释放 13,990,248,448 B（约 13.0 GiB），两个目录均已不存在。
+- **验收**：服务器 `ops.sh health https://api.xzshub.top` 返回 All 8 Deployments are Available with active replicas 且 HTTPS health/live 返回 200；节点 MemoryPressure/DiskPressure/PIDPressure 均为 False、Ready 为 True；8 个 Pod 均 1/1 Running、重启次数均为 0（postgres/redis 5 天，其余 14 小时）；9 个 PVC 均 Bound；应用容器内 `/health/live` 返回 200、`/health/ready` 返回 200 `{"status":"ok","degraded":false}`；PostgreSQL `pg_isready` 接受连接；Redis 日志 5 分钟内 0 条 error/fatal/warning；app 与 worker 近 10 分钟日志 0 条 error/traceback；`memograd-backup.timer` 与 `certbot-renew.timer` 均 active。
+- **后果与边界**：删除后不再具备回退到 2026-12-27 迁移前 Compose 运行时（旧容器、旧镜像层、旧命名卷）的能力；K3s 数据库与文件卷 `/var/lib/memograd-k3s` 及 `/var/backups/memograd-k3s` 备份不受影响。当前可离线回退的镜像为后端 `16f646abb`（`v5.6.5`）、`14a5a5639`（`v5.6.3`）与前端 `1b017bbc`（`v5.6.3`）；`v5.6.5` 前端镜像本机已无，owner 已接受后续如需回退 `v5.6.5` 前端则经 Deploy 重新上传。本次未部署、未打 tag、未重启 Pod 或节点、未动数据库与持久卷、未动备份定时器。
+- **证据**：服务器 `/root/memograd-disk-cleanup-20270102.log`（删除前尺寸与卷清单、删除后 `df`、目录不存在、Deployment/Pod/PVC 核对）；上一轮日志 `/root/memograd-disk-cleanup-20270101.log` 保留。
+
 ## 2027-01-01 — 生产主机磁盘清理（K3s 单节点 82% 降至 75%）
 
 - **授权与范围**：按 owner 授权执行生产主机磁盘清理；仅处理主机上的历史发布归档、旧应用镜像与系统日志，不改代码、K8s 清单、镜像或 tag，不部署，不重启 Pod 或节点，未动数据库与持久卷。生产拓扑为单节点 K3s（节点 `memograd-1`，`v1.37.4+k3s1`，SQLite + 内置 containerd），当前版本 `v5.6.6`，revision `f2029fecaea75e5f975715dfacf3062d691e3fd8`，Deploy `53075717209`。

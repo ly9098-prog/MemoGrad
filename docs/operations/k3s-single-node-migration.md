@@ -119,6 +119,8 @@ python3 deploy/k3s/migrate_data.py copy \
 
 复制成功后，检查 Docker 没有其他仍需运行的业务容器；若仅用于本项目，在本次授权范围内停止 docker.service 与 docker.socket，释放 daemon 占用，再启动 K3s 业务。保留其安装、配置、镜像、源容器和源卷，回退时恢复服务；不要删除 /var/lib/docker。若 Docker 还承载其他业务，则不能直接停它，必须重新核算两套运行时并存预算。
 
+> 2027-01-02 更新：owner 已明确放弃旧 Docker 回退资料，`/var/lib/docker` 与 `/var/lib/containerd` 已经授权删除，上句“不要删除 /var/lib/docker”仅作为迁移当时的历史记录保留，不再是当前约束。删除前的只读校对与删除后验收见 [DEPLOY_CHANGELOG](../project/DEPLOY_CHANGELOG.md) 的 2027-01-02 条目。
+
 ## 6. 分阶段启动与验收
 
 先应用命名空间，并在该命名空间创建 registry-pull Secret。建议从现有受保护的 Docker config.json 文件创建，避免把凭据放在命令行或终端输出。若所有镜像均公开，可重新渲染时省略 --pull-secret。
@@ -174,6 +176,8 @@ k3s kubectl top pods -n memograd
 
 新旧卷、镜像与备份在验收和保留期结束前都不删除。本工具不自动执行卸载、prune、反向覆盖或恢复。
 
+> 2027-01-02 更新：旧 Compose 运行时目录 `/var/lib/docker` 与 `/var/lib/containerd` 已按 owner 授权删除，该保留约定不再适用于这两个目录；K3s 数据与文件卷 `/var/lib/memograd-k3s`、PVC 与 `/var/backups/memograd-k3s` 备份未受影响。
+
 ## 8. 切换后的运维
 
 - `deploy/k3s/backup.sh memograd <backup-dir>` 生成 PostgreSQL 业务库、`postgres-globals.sql` 全局角色与 Redis 原生备份并校验格式；脚本不恢复、不加密、不清理历史文件。数据库与 Redis 是独立时间点，不是跨系统原子快照。仍需配置磁盘告警并定期做恢复演练。
@@ -184,6 +188,8 @@ k3s kubectl top pods -n memograd
 - 替换旧 Docker 专用备份 timer/cron、健康检查与证书续期后的 reload 动作。Nginx 模板/证书更新后受控重建或 reload 新 Pod；ConfigMap 与 Secret 更新不能代替完整发布。
 - 仅更新业务镜像时，由 GitHub Deploy 上传固定 digest 的 OCI 包，再由 `release.py` 完成停写备份、导入镜像和 Recreate 发布；配置或清单变更仍需重新渲染受保护的新 release。Recreate 会带来维护停机，新清单默认零应用副本，不直接向运行中命名空间无检查地全量 apply。
 - 备份/迁移 Job 额外占用内存，应安排错峰；旧 Docker 与 BuildKit 的停用和保留镜像策略在完成回退验证后另行处理，不在安装 K3s 时顺便清理。
+
+> 2027-01-02 更新：旧 Docker 与 BuildKit 运行时数据的清理已完成：owner 授权后删除 `/var/lib/docker`（约 2.5G）与 `/var/lib/containerd`（约 11G），主机根分区使用率由 75% 降至 42%；此后不再具备回退到 2026-12-27 迁移前 Compose 运行时的能力。记录与证据见 [DEPLOY_CHANGELOG](../project/DEPLOY_CHANGELOG.md)。
 
 ### 日常日志与只读快捷指令（2026-12-29）
 

@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**367**
-- 生成时间：2027-01-01T18:41:54+08:00
+- 生成时间：2027-01-02T01:46:21+08:00
 
 ## 根目录入口（29）
 
@@ -393,7 +393,7 @@
 | [部署与运维文档](../operations/README.md) | reference | 2027-01-01 | 本目录集中维护当前生产运行手册、发布记录和机器证据。生产操作必须先获得单独授权 |
 | [客户端协议版本与登录发布检查](../operations/client-consent-release.md) | active | 2026-12-29 | 适用于小程序、用户 Web、Admin 共用前端工程和后端的发布、回退与登录排障。每次发布都核对协议兼容性；只有协议内容或明确的同意要求发生变化时才评审升级协议版本，不随应用 tag、发布日期或普通 UI 修改自动更新 |
 | [GitHub Actions 发布单节点 K3s](../operations/k3s-github-actions.md) | reference | 2027-01-01 | .github/workflows/deploy.yml 的 Deploy 工作流提供按 release tag 手动发布镜像的入口，不再调用 Compose，不在生产主机构建，不公开 Kubernetes API，也不执行数据库 Schema 迁移 |
-| [单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md) | reference | 2027-01-01 | 决策日期：2026-12-27。已复用现有 4 vCPU / 约 3.57 GiB / 40 GB 单机，迁移到一个 K3s server 与内置 SQLite。生产已于当日 18:40（UTC+8）恢复公网访问；本次实际执行与验收见文末记录。以下分阶段命令作为迁移步骤保留，不代表需要再次执行 |
+| [单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md) | reference | 2027-01-02 | 决策日期：2026-12-27。已复用现有 4 vCPU / 约 3.57 GiB / 40 GB 单机，迁移到一个 K3s server 与内置 SQLite。生产已于当日 18:40（UTC+8）恢复公网访问；本次实际执行与验收见文末记录。以下分阶段命令作为迁移步骤保留，不代表需要再次执行 |
 | [小程序真机问题与登录 422 · 2026-12-29](../operations/miniapp-device-regressions_2026-12-29.md) | reference | 2027-01-01 | 本页保留当次故障与验证证据；后续协议版本、构建和部署检查按客户端协议版本与登录发布检查执行，“当前线上”等表述仅代表本次记录时点 |
 | [个人中心关联操作、排版与默认头像发布记录](../operations/releases/profile-binding-layout-avatar-2026-11-29.md) | historical | 2027-01-01 | - 发布日期：2026-11-29（Asia/Shanghai） - 功能提交：aeac415f，小程序控制器整理：860fd58d - 分支：codex/account-binding-boundaries - 生产证据：<backup-dir/profile-binding-20261129 |
 
@@ -417,7 +417,7 @@
 | [变更日志](../project/CHANGELOG.md) | historical | 2027-01-01 | 记录项目重大变更 |
 | [当前实现快照（2026-12-29）](../project/CURRENT_STATE.md) | active | 2026-12-29 | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 f2029fecaea75e5f975715dfacf3062d691e3fd8（annotated tag v5.6.6，Deploy 53075717209，releaseid 53075717209-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 v5.6.3 已部署基线。2… |
 | [Deploy Bugs History — 部署问题与修复记录](../project/DEPLOY_BUGS_HISTORY.md) | historical | 2027-01-01 | 2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md |
-| [Deploy Changelog — 生产发布与部署变更记录](../project/DEPLOY_CHANGELOG.md) | historical | 2027-01-01 | 2026-11-08 自 docs/project/DEPLOYPLAN.md 拆分（原 §0.1–0.3、§6–§8），章节编号沿用原文件，外部引用按号检索仍有效。 现行部署架构、流程与环境变量见 docs/project/DEPLOYPLAN.md；部署问题与修复记录见 docs/project/DEPLOYBUGSHISTORY.md。 2026-10-23 变更：移除原 §9.6/§9.7 两条生产补录番茄钟记录（一次性运维操作，留痕移至 docs/project/C… |
+| [Deploy Changelog — 生产发布与部署变更记录](../project/DEPLOY_CHANGELOG.md) | historical | 2027-01-02 | 2026-11-08 自 docs/project/DEPLOYPLAN.md 拆分（原 §0.1–0.3、§6–§8），章节编号沿用原文件，外部引用按号检索仍有效。 现行部署架构、流程与环境变量见 docs/project/DEPLOYPLAN.md；部署问题与修复记录见 docs/project/DEPLOYBUGSHISTORY.md。 2026-10-23 变更：移除原 §9.6/§9.7 两条生产补录番茄钟记录（一次性运维操作，留痕移至 docs/project/C… |
 | [部署方案：K3s 当前入口与旧 Compose 回退参考](../project/DEPLOY_PLAN.md) | reference | 2027-01-01 | 更新时间：2027-01-01（当前生产入口与迁移 head；历史发布条目保留原日期） 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 operations/README.md、GitHub Actions 发布单节点 K3s 和单节点 K3s 迁移运行手册。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／deploy.sh 命令仅在明确回退时使用。 当前迁移事实（2027-01-01 仓库与生产核验）：Alembic… |
 | [ENV-01..06 最终环境验收规划与执行记录](../project/ENV_ACCEPTANCE_PLAN_2026-10-31.md) | reference | 2027-01-01 | 更新：2026-11-01，Asia/Shanghai。生产依据为 DEPLOYPLAN.md，入口为 deploy/docker-compose.prod.yml 和 deploy/scripts/deploy.sh。小程序三处修复及隔离验收保留；2026-11-01经授权修复ENV-02登录/单题审核审计、上传取消和重置后迟响应竞态，隔离API/浏览器复验通过，见§11；旧统计门禁和提交准入收尾见§12。专用合成身份、角色及微信模拟器续验与清理见§13。最终环境验收尚未全… |
 | [2027 年 408 真题选择题知识点映射表（questions.id 4885–4924）](../project/EXAM2027_MCQ_KNOWLEDGE_MAPPING.md) | reference | 2027-01-01 | 用途：供 owner 逐题抽查 2027 年 408 真题选择题（试卷 exampapers.id=20）的知识点映射依据。 生成时间：2027-01-01（Asia/Shanghai）；候选集合为生产库 knowledgepoints 中 isactive 且 subjectid∈(7,8,9,10) 的 499 条（7：132、8：135、9：104、10：128）。 口径：每题 1 个叶子级知识点；role=main、weight=1、position=0、source… |

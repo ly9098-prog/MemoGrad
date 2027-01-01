@@ -28,6 +28,8 @@
 
 本次安装、停写和切流已经用户授权并执行。生产 `.generated/ACTIVE` 记录本次操作目录，`CURRENT_RELEASE` 记录清单目录；二者都不提交。源 Docker 服务、socket 与专用 containerd 已停止并禁用自动启动，源卷保留。新环境已有写入，回退须先停止新写入并以新数据为准，不能直接启动旧卷。
 
+> 2027-01-02 更新：owner 已授权放弃旧 Docker 回退资料，`/var/lib/docker` 与 `/var/lib/containerd` 已删除，旧容器、镜像层与命名卷不再保留；回退只能依靠 K3s 卷、`/var/backups/memograd-k3s` 备份与可重新上传的镜像。详见 [DEPLOY_CHANGELOG](../../docs/project/DEPLOY_CHANGELOG.md) 的 2027-01-02 条目。
+
 ## 生产目录与同步边界
 
 `<deploy-root>` 只保留最小运行时布局：
