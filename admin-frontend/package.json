@@ -20,7 +20,7 @@
     "@number-flow/react": "^0.6.2",
     "@radix-ui/react-dialog": "1.3.1",
     "@radix-ui/react-popover": "1.3.1",
-    "@radix-ui/react-slider": "1.6.1",
+    "@radix-ui/react-slider": "1.7.3",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-table": "^9.3.8",
     "@theatre/core": "^0.7.2",
