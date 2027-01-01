@@ -71,6 +71,23 @@ for (const [device, viewport, hasTouch] of [
       assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundImage), "none");
       await page.goBack();
       await page.locator("#intro").waitFor();
+      const topBar = await page.evaluate(() => {
+        const header = document.querySelector("header");
+        const nav = document.querySelector('nav[aria-label="页面导航"]');
+        const navStyle = getComputedStyle(nav);
+        const before = getComputedStyle(header, "::before");
+        return {
+          navBg: navStyle.backgroundColor,
+          navBackdrop: navStyle.backdropFilter ?? navStyle.webkitBackdropFilter ?? "none",
+          beforeContent: before.content,
+          beforeBg: before.backgroundColor,
+        };
+      });
+      assert.equal(topBar.navBg, "rgba(0, 0, 0, 0)", "Top nav background must be fully transparent");
+      assert.equal(topBar.navBackdrop, "none", "Top nav must not use backdrop-filter");
+      assert.ok(["none", "normal"].includes(topBar.beforeContent), "Header must not render a frosted background band");
+      assert.equal(topBar.beforeBg, "rgba(0, 0, 0, 0)", "Header band must have no background");
+      console.log("PASS", name, "transparent top navigation");
       assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(255, 250, 240)");
       assert.equal(await page.locator("[data-admin-auth-shell]").count(), 0);
       assert.deepEqual(documents, [welcomeUrl]);

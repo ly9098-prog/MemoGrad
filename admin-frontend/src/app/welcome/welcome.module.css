@@ -901,15 +901,14 @@
   .formulaCard { flex-direction: column; align-items: flex-start; }
 }
 
-/* --- 玻璃拟态：只用在浮在内容之上的元素（导航、场景控件、深色条数据卡） --- */
+/* --- 玻璃拟态：只用在浮在内容之上的元素（场景控件、深色条数据卡） --- */
+/* 顶栏导航容器保持全透明：不加背景、边框与 backdrop-filter，仅保留原有内边距布局 */
 .navigation {
-  background: #fffaf08c;
-  -webkit-backdrop-filter: blur(16px) saturate(1.5);
-  backdrop-filter: blur(16px) saturate(1.5);
-  border: 1px solid #ffffffa6;
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: 999px;
   padding: 4px 24px;
-  box-shadow: 0 12px 32px #1737291a, inset 0 1px 0 #ffffffcc;
+  box-shadow: none;
 }
 .controls nav {
   background: #fffaf099;
@@ -1054,22 +1053,6 @@
 }
 .journey[data-scene="3"] .controls { right: clamp(20px, 4vw, 56px); bottom: 18px; }
 
-/* 固定顶栏半透明底，滚动时正文不穿过字标与导航 */
-.header::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto auto 50%;
-  width: 100vw;
-  height: 76px;
-  transform: translateX(-50%);
-  background: #fffaf0cc;
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  backdrop-filter: blur(14px) saturate(1.4);
-  border-bottom: 1px solid #0c393314;
-  pointer-events: none;
-  z-index: -1;
-}
 @media (max-width: 740px) {
   .header { min-height: 68px; }
-  .header::before { height: 68px; }
 }

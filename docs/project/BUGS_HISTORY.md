@@ -1,5 +1,12 @@
 # Bugs History
 
+## 2027-01-02 · 欢迎页顶栏导航改为全透明（本地改动）
+
+- 现象：用户要求顶栏导航容器底色完全透明，去掉截图中的米白横条与导航胶囊的毛玻璃底；此前为遮挡滚动时穿行的正文，顶栏设置了 76/68px 半透明毛玻璃条，导航链接另有一层毛玻璃胶囊。
+- 处理：删除 `.header::before` 伪元素的半透明毛玻璃底与底部描边（含 740px 高度覆盖），`.navigation` 去除背景、`backdrop-filter`、边框与阴影，仅保留原有内边距与圆角以维持导航项间距与布局；场景控件、数据卡与弹窗的毛玻璃保持不变。
+- 验证：Chromium 1280×800 实测 `nav` 为 `background-color: rgba(0, 0, 0, 0)`、`backdrop-filter: none`、`box-shadow: none`，`header::before` `content: none` 且背景透明；`navigation-smoke.mjs` 桌面与平板各 4 项通过（新增 transparent top navigation 断言）；`typecheck`、`eslint` 与 `src/app/welcome` 92 项测试通过。仅本地预览。
+- 风险：顶栏去底后滚动到正文时内容可能从字标与导航下方穿过，属用户明确要求的透明效果；若要兼顾可改为按滚动状态动态加底。
+
 ## 2027-01-02 · 欢迎页审查修复：失效吸附、计数回跳、动态渲染与顶栏遮挡（本地修复）
 
 - 现象：滚动停稳后的吸附从未生效；统计数字在进入视口时先跳到 0 再滚到终值；`/welcome` 因读取 `searchParams` 退化为动态渲染；桌面顶栏透明时正文从字标下方穿过。
