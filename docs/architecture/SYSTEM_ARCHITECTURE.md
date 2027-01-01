@@ -86,7 +86,7 @@ OCR 架构测试 `backend/tests/architecture/test_architecture_boundaries.py` �
 | PDF | PyMuPDF | `>=2.2` (fitz)，见 `backend/requirements.txt`；生产锁文件 `requirements.lock` 当前为 `pymupdf==2.2` |
 | Excel | openpyxl | 3.1.5 |
 | 前端（学员） | 微信小程序 | 原生框架 |
-| 管理端 | Next.js 16.4.6 + React 19.3.1 | TypeScript, React Query, Zustand, Tailwind 4 |
+| 管理端 | Next.js 16.5.3 + React 19.3.1 | TypeScript, React Query, Zustand, Tailwind 4 |
 | 容器与编排 | Docker 多阶段构建；生产运行于单节点 K3s + containerd | 旧 Compose 仅保留作回退 |
 | 反向代理 | Nginx | 1.25-alpine, HTTPS |
 

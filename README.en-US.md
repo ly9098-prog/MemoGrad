@@ -3,8 +3,8 @@
 <p align="center"><strong>An open-source, self-hostable practice and study platform built for the CS 408 exam</strong></p>
 
 <p align="center">
-  Built-in 2009–2026 exam questions and companion practice, connected through a full loop of practice, mistakes, spaced review, formula recall, and AI explanations.<br />
-  WeChat Mini Program · Web Learner · Admin Console · FastAPI · Docker Compose
+  Built-in 2009–2027 exam questions and companion practice, connected through a full loop of practice, mistakes, spaced review, formula recall, and AI explanations.<br />
+  WeChat Mini Program · Web Learner · Admin Console · FastAPI · PostgreSQL · Redis · K3s
 </p>
 
 <p align="center">
@@ -43,14 +43,13 @@
 
 ### Take a tour with MemoGrad
 
-Explore the study room, focused exercises, mistake review, and Mini Program in the [interactive welcome page](https://xzshub.top/welcome).
+Explore the study room, focused exercises, mistake review, and Mini Program in this 19-second demo animation, or click the image to open the [interactive welcome page](https://xzshub.top/welcome).
 
 <p align="center">
   <a href="https://xzshub.top/welcome">
     <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="assets/welcome-poster.webp" />
-      <source type="image/webp" srcset="assets/welcome-tour.webp" />
-      <img src="assets/welcome-tour.gif" alt="MemoGrad four-scene welcome animation: study room, topic exercises, mistake review, and Mini Program" width="100%" />
+      <source media="(prefers-reduced-motion: reduce)" srcset="assets/welcome-tour-poster.webp" />
+      <img src="assets/welcome-tour.gif" alt="MemoGrad four-scene demo animation: study room, topic exercises, mistake review, and Mini Program" width="100%" />
     </picture>
   </a>
 </p>
@@ -91,6 +90,7 @@ Review study trends, activity landscape, subject performance, and weak knowledge
 - One-tap WeChat login. Guests can browse public formulas and subjects and try 5/10/20/30 questions, with drafts and results kept locally for 24 hours.
 - Daily Recall shows one published formula on the home page each day (Beijing time). Tap to practice that formula in recall mode.
 - Practice, mistake book, today's review, mastery state, study plans, study reports, and learning paths.
+- Spaced review is versioned per schedule: new mistake schedules default to `retention_v2` (1/2/4-day early steps, then adaptive low-frequency maintenance up to 90 days), replacing the old SM-2 default; existing schedules keep SM-2 (`sm2_v1`) compatibility.
 - 408 multiple-choice papers, formula library and reader, function graphs, knowledge graph, Pomodoro timer, and capability-gated PDF/Word export.
 - AI teacher, mistake diagnosis, and study suggestions. The practice and review flows continue to work when AI is unavailable.
 
@@ -101,11 +101,13 @@ Web and Admin share the `admin-frontend/` codebase, but production runs separate
 - Sign-in: account and password, email verification code, GitHub OAuth, and WeChat Web login when enabled by deployment.
 - `/dashboard`: learning workbench, trends, subject performance, weak knowledge points, review risk, recent practice, and mistakes.
 - `/practice`: random, sequential, and smart practice, knowledge-point focus, and wrong-question redo.
+- `/practice/knowledge`: knowledge-point practice built from the knowledge map, with search, sorting, and post-submit summary refresh.
 - `/mistakes`: mistake statistics, filters, detail view, batch mastery, redo, and deployment-gated export.
+- `/mistakes/review`: today's review workspace shared with the Mini Program (`/review/today/*`), with a soft daily budget, exam-phase spreading, batch grading, mastery toggle, and variants via regular practice.
 - `/formulas`, `/questions`, and `/knowledge-graph`: read-only access to published formula cards, the question bank, and the knowledge graph.
 - `/account` and `/account/settings`: account overview, sign-in identities, email/GitHub management, and WeChat Mini Program account linking.
 
-The 408 paper flow, the dedicated today's-review page, Pomodoro, and AI diagnosis remain Mini Program-first. The Web mistake book includes a due-question queue.
+The 408 paper flow, Pomodoro, and AI diagnosis remain Mini Program-first; today's review is available on both the Web (`/mistakes/review`) and the Mini Program.
 
 ### Administrators
 
@@ -140,7 +142,7 @@ The backend uses `PROCESS_ROLE` to separate runtime roles:
 | `scheduler` | Scheduled jobs, cleanup, reminders, and export processing |
 | `all` | Single-process mode for local development only |
 
-Local development usually runs the Web learner on port `3000` and Admin on port `3002`. Production Compose starts separate `web` and `admin` services, and Nginx forwards requests by hostname.
+Local development usually runs the Web learner on port `3000` and Admin on port `3002`. Production runs separate `web` and `admin` Deployments on single-node K3s, and Nginx forwards requests by hostname.
 
 ### Tech Stack
 
@@ -148,12 +150,12 @@ Local development usually runs the Web learner on port `3000` and Admin on port 
 | --- | --- |
 | Backend runtime | Python 3.11+; the production image uses Python 3.11 |
 | Backend stack | FastAPI 0.165, SQLAlchemy 2.0 Async, Alembic 1.20, Pydantic Settings 2 |
-| Web / Admin | Next.js 16.4.6, React 19.3.1, TypeScript 5, Tailwind CSS 4, TanStack Query/Table, Zustand |
+| Web / Admin | Next.js 16.5.3, React 19.3.1, TypeScript 5, Tailwind CSS 4, TanStack Query/Table, Zustand |
 | Frontend runtime | Node.js 20.9+ (the Next.js 16 minimum), with 22 LTS recommended; the production image uses Node 22 and CI uses Node 20 |
 | Mini Program | Native WeChat Mini Program framework, [iconfont](https://www.iconfont.cn/) ([icon guidelines](docs/project/PROJECT_RULES.md#小程序图标)) |
 | Database | SQLite for development; PostgreSQL 15 + pgvector for production |
 | Cache and queue | Redis 7 |
-| Deployment | Docker Compose, Nginx 1.25, GitHub Actions |
+| Deployment | Single-node K3s, containerd, Nginx, GitHub Actions (legacy Compose kept for reference) |
 
 <a id="repository-layout"></a>
 ## Repository Layout
@@ -163,7 +165,7 @@ Local development usually runs the Web learner on port `3000` and Admin on port 
 ├── backend/                  # FastAPI, Public/Admin APIs, services, OCR/AI, migrations, and tests
 ├── admin-frontend/           # Next.js: Web learner + Admin console
 ├── miniprogram/              # Native Mini Program main package and study/exam/formula/export subpackages
-├── deploy/                   # Production Compose, Nginx, systemd, backup, and deployment scripts
+├── deploy/                   # K3s tooling, Nginx, backups, release gateway, and legacy Compose rollback docs
 ├── sql/                      # PostgreSQL question, formula, and vector initialization data
 ├── docs/                     # Tracked project rules, authentication, and design documents
 ├── scripts/                  # Root-level import, audit, OCR, and data tools
@@ -190,9 +192,9 @@ Local development usually runs the Web learner on port `3000` and Admin on port 
 | PostgreSQL | 15 + pgvector | Full question bank, production database, and vector retrieval |
 | Redis | 7 | Cache, task queue, and background jobs |
 | WeChat DevTools | Latest | Mini Program compilation, preview, and device validation |
-| Docker | Optional | Local dependencies or production orchestration |
+| Docker | Optional | Local dependencies or legacy Compose rollback (production runs on K3s) |
 
-> The root `docker-compose.yml` only defines PostgreSQL, Redis, and FastAPI. It does not include the Web/Admin services and does not load the full question bank, so it is not a complete one-command startup path. The production definition is [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml).
+> The root `docker-compose.yml` only defines PostgreSQL, Redis, and FastAPI. It does not include the Web/Admin services and does not load the full question bank, so it is not a complete one-command startup path. Current production runs on single-node K3s under [`deploy/k3s/`](deploy/k3s/README.md); `deploy/docker-compose.prod.yml` is kept for legacy Compose reference only.
 
 To load a complete question bank, follow [Question Bank & Data](#question-bank) and prepare the PostgreSQL data.
 
@@ -352,7 +354,7 @@ Run `python scripts/seed_local_test_user.py` from `backend/` to create or verify
 <a id="question-bank"></a>
 ## Question Bank & Data
 
-`sql/` provides PostgreSQL initialization data for self-hosting, covering 2009–2026 CS 408 past-exam multiple-choice questions and companion practice sets. It is intended for preparing or completing a controlled question bank and is not part of the default SQLite development database.
+`sql/` provides PostgreSQL initialization data for self-hosting, covering 2009–2027 CS 408 past-exam multiple-choice questions and companion practice sets. It is intended for preparing or completing a controlled question bank and is not part of the default SQLite development database.
 
 | File | Contents |
 | --- | --- |
@@ -448,7 +450,7 @@ Production also requires `DEPLOYMENT_PROFILE=cloud_api`, `CORS_ORIGINS`, and `PU
 
 | Variable | Description |
 | --- | --- |
-| `AI_TIMEOUT` | AI request timeout; code default is 150 seconds and production Compose can override it |
+| `AI_TIMEOUT` | AI request timeout; code default is 150 seconds and the production environment can override it |
 | `AI_DAILY_TOKEN_LIMIT` | Daily token budget; code default is 50000 |
 | `AI_MAX_CONCURRENCY` | Shared AI concurrency cap; code default is 3 |
 | `AI_USER_RPM_LIMIT` | Per-user RPM limit; code default is 12 |
@@ -511,10 +513,10 @@ Core data domains include users and refresh tokens, questions and versions, prac
 
 | Workflow | Trigger | Coverage |
 | --- | --- | --- |
-| **CI** | Push / PR to `main` | Python syntax, Ruff, MyPy/security scans, static architecture, regression tests, Docker build, and migration cycles |
-| **Reliability Gate** | All PRs; pushes to `main` / `master` | PostgreSQL + pgvector, Redis, Alembic, integration tests, OpenAPI, Admin build, and Mini Program regressions |
-| **Publish Container Images** | Release or manual | Publishes backend and Admin images |
-| **Deploy** | Manual | Runs tests, then updates the server over SSH |
+| **CI** | Push / PR to `main` | Python syntax, lint, security and architecture checks, fixed regressions, build/migration checks, and K3s tooling validation |
+| **Reliability Gate** | Push / PR to `main` when matching paths change | PostgreSQL/pgvector, Redis, Alembic, integration and contract tests, frontend build, and Mini Program regressions |
+| **Publish Container Images** | Release published, manual, or reused by Deploy | Builds and publishes backend and Web/Admin images |
+| **Deploy** | Manual dispatch on `main` with a release tag | Runs tests, builds, and deploys to single-node K3s |
 
 ### Backend
 
@@ -574,13 +576,13 @@ After changing pages or rendering logic, also compile in WeChat DevTools and val
 
 ### Services and configuration
 
-Production migrated on 2026-12-27 to single-node K3s (one server / SQLite with embedded containerd). See [`deploy/k3s/`](deploy/k3s/README.md) and the [migration runbook](docs/operations/k3s-single-node-migration.md). The previous Compose containers and volumes remain as rollback material, and the legacy deploy entrypoint is blocked by the `deploy/k3s/.generated/ACTIVE` marker. Production services are:
+Production migrated on 2026-12-27 to single-node K3s (one server / SQLite with embedded containerd). See [`deploy/k3s/`](deploy/k3s/README.md) and the [migration runbook](docs/operations/k3s-single-node-migration.md). The legacy Compose deploy entrypoint is blocked by the `deploy/k3s/.generated/ACTIVE` marker, and the old Docker/containerd runtime data was removed from the host on 2027-01-02; rollback now uses retained K3s image releases (see [DEPLOY_CHANGELOG](docs/project/DEPLOY_CHANGELOG.md)). Production services are:
 
 | Service | Responsibility |
 | --- | --- |
 | `app` | FastAPI web process |
-| `worker` | Redis task consumer, pipeline dispatcher, and AI prewarming |
-| `scheduler` | Scheduled jobs, exports, and cleanup |
+| `worker` | Redis task consumer, reaper, pipeline dispatcher, and AI prewarming |
+| `scheduler` | Scheduled jobs, cleanup, outbox dispatch, notification/email delivery, recommendation metrics, health monitoring, and exports |
 | `admin` | Admin console Next.js service |
 | `web` | Web learner Next.js service |
 | `nginx` | TLS, host routing, and reverse proxy |
@@ -602,7 +604,7 @@ sudo systemctl list-timers memograd-backup.timer certbot-renew.timer
 
 Releases are built in CI as immutable digest images. The `Deploy` workflow uploads only `request.json`, `backend.oci.tar`, `frontend.oci.tar`, and `release.py` to `<deploy-root>/deploy/k3s/.generated/actions-<run_id>-<attempt>/`. On the host, `release.py` pauses maintenance timers, stops the edge and writers, creates a backup, imports the images, rolls out the candidate with Recreate, verifies readiness, and restores the edge. It never rsyncs the repository root or copies source trees.
 
-Only reviewed configuration or Schema changes require a new rendered release and an explicit migration Job. Normal image releases do not run database migrations. Do not apply the initial zero-replica bundle to a live namespace without review. The legacy Compose deploy script is blocked by `deploy/k3s/.generated/ACTIVE`; Compose containers, images, and volumes remain rollback material only. Before any rollback, stop new writers and verify data consistency according to the [migration runbook](docs/operations/k3s-single-node-migration.md).
+Only reviewed configuration or Schema changes require a new rendered release and an explicit migration Job. Normal image releases do not run database migrations. Do not apply the initial zero-replica bundle to a live namespace without review. The legacy Compose deploy script is blocked by `deploy/k3s/.generated/ACTIVE`; the old Docker/containerd runtime data was removed from the host on 2027-01-02, so the old Compose runtime is no longer available for rollback and rollback relies on retained K3s image releases (see [DEPLOY_CHANGELOG](docs/project/DEPLOY_CHANGELOG.md)). Before any rollback, stop new writers and verify data consistency according to the [migration runbook](docs/operations/k3s-single-node-migration.md).
 
 **Production directory sync boundary.** Keep `<deploy-root>` limited to the runtime layout:
 
@@ -633,11 +635,11 @@ Never run `rsync -az ./ <production-host>:<deploy-root>/` or a root sync with `-
 
 MemoGrad is evolving from a complete study loop into a more stable, easier-to-self-host, and easier-to-maintain open-source project:
 
-- [x] 2009–2026 CS 408 past-exam multiple-choice questions and companion practice sets
+- [x] 2009–2027 CS 408 past-exam multiple-choice questions and companion practice sets
 - [x] WeChat Mini Program, Web learner, and Admin console in one product
-- [x] Mistakes, spaced review, formula recall, knowledge graph, and study reports
+- [x] Mistakes, versioned spaced review (new schedules default to `retention_v2`; legacy schedules keep SM-2 compatibility), formula recall, knowledge graph, and study reports
 - [x] OCR/AI imports, human review, RBAC, audit, and asynchronous jobs
-- [x] PostgreSQL + pgvector, Redis, Nginx, and Docker Compose self-hosting
+- [x] PostgreSQL + pgvector, Redis, Nginx, and single-node K3s self-hosting
 - [ ] Complete the full-stack compatibility refactor and real-environment acceptance
 - [ ] Strengthen links among questions, knowledge points, syllabus, and formulas
 - [ ] Improve cross-surface consistency, accessibility, and mobile experience
@@ -699,7 +701,7 @@ This project is released under [PolyForm Noncommercial 1.0.0](LICENSE). Personal
 
 The bundled question bank is provided for personal study and noncommercial research only. Commercial redistribution is prohibited. Past-exam questions, images, and explanations may carry separate rights; contact the author for verification and removal if you believe your rights are infringed.
 
-Copyright © 2026 [ly9098-prog](https://github.com/ly9098-prog).
+Copyright © 2027 [ly9098-prog](https://github.com/ly9098-prog).
 
 <div align="center">
   <sub>MemoGrad · A practice, review, and question-governance platform for the CS 408 exam</sub>

@@ -28,14 +28,13 @@
 
 ### 跟着奶蛙，逛一遍 MemoGrad
 
-从电脑里的学习书房，到专项练习、错题复盘，再到随身的小程序。点击画面，体验完整的 [官网互动导览](https://xzshub.top/welcome)。
+从电脑里的学习书房，到专项练习、错题复盘，再到随身的小程序，这张约 19 秒的演示动图带你逛完四幕。也可点击画面或打开完整的 [官网互动导览](https://xzshub.top/welcome)。
 
 <p align="center">
   <a href="https://xzshub.top/welcome">
     <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="assets/welcome-poster.webp" />
-      <source type="image/webp" srcset="assets/welcome-tour.webp" />
-      <img src="assets/welcome-tour.gif" alt="MemoGrad 官网四幕动画：电脑书房、奶蛙陪练、错题复盘跑道与小程序预览" width="100%" />
+      <source media="(prefers-reduced-motion: reduce)" srcset="assets/welcome-tour-poster.webp" />
+      <img src="assets/welcome-tour.gif" alt="MemoGrad 官网四幕演示动图：电脑书房、奶蛙陪练、错题复盘跑道与小程序预览" width="100%" />
     </picture>
   </a>
 </p>
@@ -77,7 +76,7 @@
 | 学习场景 | MemoGrad 提供什么 |
 | --- | --- |
 | 不知道从哪里开始 | 首页每日目标、学习计划与专项入口；支持随机、顺序、智能练习 |
-| 刷完就忘 | 错题本、掌握状态、版本化间隔复习与低频维护；小程序支持直接复盘和盲测闪卡 |
+| 刷完就忘 | 错题本、掌握状态、版本化间隔复习（新错题默认 `retention_v2`，取代原先默认的 SM-2：连续答对 1/2/4 天后转入适应性低频维护、最长 90 天；存量排期保持 `sm2_v1` 兼容）；小程序支持直接复盘和盲测闪卡 |
 | 想按真题节奏练习 | 小程序提供 408 选择题套卷、按年练习、计时作答与考试记录 |
 | 零碎时间也想积累 | 小程序每日公式背诵、公式库、知识图谱与番茄钟 |
 | 想看见自己的进步 | Web 学习工作台、学习趋势、练习地形、学科表现与薄弱知识点 |
@@ -88,10 +87,10 @@
 **学习者与维护者，各有自己的工作台。**
 
 - **微信小程序**：微信登录，覆盖练习、错题、今日复习、套卷、公式、计时和学习报告，部分导出能力受配置控制。
-- **Web 学习端**：提供账号密码、邮箱验证码、GitHub 等登录方式，具体可用方式由部署配置决定；支持练习、错题、公式、题库和知识图谱浏览，以及登录身份管理。
-- **管理后台**：题库与版本治理、导入审核、公式与知识点管理、用户与 RBAC、AI/OCR 配置、审计和系统任务。管理员与学习者身份域隔离。
+- **Web 学习端**：提供账号密码、邮箱验证码、GitHub 等登录方式，具体可用方式由部署配置决定；支持练习、知识点练习（`/practice/knowledge`）、错题与今日复习（`/mistakes/review`）、公式、题库、知识图谱、通知和登录身份管理。
+- **管理后台**：题库与版本治理、导入审核、公式与知识点管理、用户与 RBAC、AI/OCR 配置、通知管理、审计和系统任务。管理员与学习者身份域隔离。
 
-> 三端并非功能完全相同：套卷、独立今日复习页、番茄钟和 AI 诊断仍以小程序为主。AI、OCR、向量检索及部分导出能力按部署配置启用，不承诺所有环境默认可用。
+> 三端并非功能完全相同：套卷、番茄钟和 AI 诊断仍以小程序为主；今日复习页在 Web（`/mistakes/review`）与小程序均可使用。AI、OCR、向量检索及部分导出能力按部署配置启用，不承诺所有环境默认可用。
 
 <a id="architecture"></a>
 ## 架构与技术栈
@@ -103,7 +102,7 @@
 | 层级 | 技术 |
 | --- | --- |
 | 后端 | Python 3.11+、FastAPI 0.165、SQLAlchemy 2.0 Async、Alembic |
-| Web / Admin | Next.js 16.4.6、React 19.3.1、TypeScript、Tailwind CSS 4、TanStack Query/Table、Zustand |
+| Web / Admin | Next.js 16.5.3、React 19.3.1、TypeScript、Tailwind CSS 4、TanStack Query/Table、Zustand |
 | 微信小程序 | 原生小程序框架，按学习、考试、公式等功能分包 |
 | 数据与任务 | 开发可用 SQLite；生产 PostgreSQL 15 + pgvector、Redis 7 |
 | 生产运行 | 单节点 K3s、containerd、Nginx、GitHub Actions |
@@ -214,7 +213,7 @@ AI 模型的 API Key、Base URL 与模型名由管理后台维护，保存在数
 <a id="question-bank"></a>
 ## 题库与数据
 
-项目提供覆盖 **2009–2026 年 408 统考选择题与配套练习**的 PostgreSQL 数据快照。数据文件不是完整站点备份，也不会在默认 SQLite 开发库中自动加载。
+项目提供覆盖 **2009–2027 年 408 统考选择题与配套练习**的 PostgreSQL 数据快照。数据文件不是完整站点备份，也不会在默认 SQLite 开发库中自动加载。
 
 | 文件 | 用途 |
 | --- | --- |
@@ -247,7 +246,7 @@ AI 模型的 API Key、Base URL 与模型名由管理后台维护，保存在数
 
 `Deploy` 在 `main` 上手动选择 release tag，先测试并构建固定版本镜像，再经受限 SSH 网关发布。**普通镜像更新不自动执行数据库迁移**；Schema、配置变更和恢复需独立维护流程。单节点 Recreate 发布允许维护停机，不承诺高可用或零停机。
 
-根目录 `docker-compose.yml` 仅用于局部开发依赖；原生产 Compose 与旧脚本保留作回退资料，不再作为当前生产发布入口。
+根目录 `docker-compose.yml` 仅用于局部开发依赖；原生产 Compose 与旧脚本只在仓库中保留作历史资料，主机上的旧 Docker/containerd 运行时数据已于 2027-01-02 清理，不再作为当前生产发布或回退入口；回退使用保留的 K3s 镜像版本，见[部署记录](docs/project/DEPLOY_CHANGELOG.md)。
 
 > 生产必须使用 `APP_ENV=production` 与 `DEPLOYMENT_PROFILE=cloud_api`，由运维提供真实配置。不要提交 `.env`、密钥、证书、数据库、备份或真实用户数据；不要把整个仓库同步覆盖生产目录。
 

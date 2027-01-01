@@ -50,7 +50,8 @@
 | `practice_sessions` | 一次完整练习会话 |
 | `practice_records` | 单题作答记录 |
 | 错题本 | `wrong_questions` 及诊断/掌握/重练能力 |
-| SM-2 | 间隔复习调度算法；质量 0–5、EF 下限 1.3、早期 1/6 天间隔 |
+| SM-2 (`sm2_v1`) | 存量排期使用的间隔复习调度算法；质量 0–5、EF 下限 1.3、早期 1/6 天间隔；新错题默认改用 `retention_v2` |
+| `retention_v2` | 新错题排期的默认间隔策略：连续答对 1/2/4 天后转入适应性低频维护（最长 90 天），见 [复习算法](architecture/REVIEW_ALGORITHM.md) |
 | Leitner | 练习选题使用的分箱机制；不要与 SM-2 复习调度混写 |
 | `ReviewSchedule` | 复习调度参数权威表 |
 | 错题 AI 洞察 v2 | `/api/v1/stats/ai-diagnosis` 的当前版本，60 天证据窗口、LLM + 规则降级 |
