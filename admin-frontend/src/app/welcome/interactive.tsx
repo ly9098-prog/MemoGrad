@@ -78,6 +78,7 @@ function PracticeQuestion({ subject }: { subject: typeof subjects[number] }) {
       <div aria-live="polite">
         {answered && (
           <div className={styles.answer}>
+            {choice === subject.answer && <span className={styles.confetti} aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--i": i } as React.CSSProperties} />)}</span>}
             <strong>{choice === subject.answer ? "答对了！" : "再看一下思路，正确答案是 " + "ABCD"[subject.answer] + "。"}</strong>
             <p>{subject.explanation}</p>
             <button onClick={() => setChoice(null)}>重新作答</button>

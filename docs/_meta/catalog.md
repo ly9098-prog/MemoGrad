@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**367**
-- 生成时间：2027-01-02T02:08:12+08:00
+- 生成时间：2027-01-02T02:50:05+08:00
 
 ## 根目录入口（29）
 
@@ -413,7 +413,7 @@
 | 文档 | 类型 | 更新 | 摘要 |
 |---|---|---|---|
 | [OCR识别异常](../project/BUGS.md) | reference | 2027-01-01 | 本轮修复已全面处理以下 5 个案例 + 5 个系统性架构问题（P0-P1）， 详见下方各案例标记和文末修复总结 |
-| [Bugs History](../project/BUGS_HISTORY.md) | historical | 2027-01-02 | - 现象：用户要求顶栏导航容器底色完全透明，去掉截图中的米白横条与导航胶囊的毛玻璃底；此前为遮挡滚动时穿行的正文，顶栏设置了 76/68px 半透明毛玻璃条，导航链接另有一层毛玻璃胶囊。 - 处理：删除 .header::before 伪元素的半透明毛玻璃底与底部描边（含 740px 高度覆盖），.navigation 去除背景、backdrop-filter、边框与阴影，仅保留原有内边距与圆角以维持导航项间距与布局；场景控件、数据卡与弹窗的毛玻璃保持不变 |
+| [Bugs History](../project/BUGS_HISTORY.md) | historical | 2027-01-02 | - 现象：final20 补丁重建了欢迎页样式与交互（品牌锁定、徽章位置、3D 卡片倾斜、答对彩带、数字带前缀滚动等），但它基于旧基线重加了顶栏毛玻璃条与导航胶囊，将 .copy h1 置于响应式规则之后，并用弹簧缓动替换已回归的 easeInOutCubic。 - 处理：以 final20 为基线合并，同时保留既有提交意图：顶栏无 .header::before 毛玻璃条、导航容器透明；.reveal 默认可见保证无脚本可读；.copy h1 前置于媒体查询恢复手机字号；停… |
 | [变更日志](../project/CHANGELOG.md) | historical | 2027-01-01 | 记录项目重大变更 |
 | [当前实现快照（2026-12-29）](../project/CURRENT_STATE.md) | active | 2026-12-29 | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 f2029fecaea75e5f975715dfacf3062d691e3fd8（annotated tag v5.6.6，Deploy 53075717209，releaseid 53075717209-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 v5.6.3 已部署基线。2… |
 | [Deploy Bugs History — 部署问题与修复记录](../project/DEPLOY_BUGS_HISTORY.md) | historical | 2027-01-01 | 2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md |

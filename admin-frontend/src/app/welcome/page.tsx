@@ -17,7 +17,7 @@ const web = process.env.NEXT_PUBLIC_USER_WEB_BASE_URL || "";
 const repository = "https://github.com/ly9098-prog/MemoGrad";
 
 const stats = [
-  { value: "2009–2027", label: "计算机统考真题" },
+  { value: <CountUp end={2027} prefix="2009–" />, label: "计算机统考真题" },
   { value: <CountUp end={4} suffix=" 科" />, label: "数据结构 · 计组 · 操作系统 · 计网" },
   { value: <CountUp end={238} suffix=" 条" />, label: "公式速记" },
   { value: "自动回流", label: "错题进入间隔复习" },

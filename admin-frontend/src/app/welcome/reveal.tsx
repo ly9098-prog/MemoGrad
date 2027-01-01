@@ -36,7 +36,7 @@ export function Reveal({ children, delay = 0 }: { children: ReactNode; delay?: n
  * 数据条数字滚动计数：服务端与首屏直出终值；仅在元素位于视口外时归零，
  * 进入视口后再缓动到终值，避免读数从终值回跳。
  */
-export function CountUp({ end, suffix = "" }: { end: number; suffix?: string }) {
+export function CountUp({ end, prefix = "", suffix = "" }: { end: number; prefix?: string; suffix?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [value, setValue] = useState(end);
 
@@ -72,6 +72,7 @@ export function CountUp({ end, suffix = "" }: { end: number; suffix?: string }) 
 
   return (
     <span ref={ref}>
+      {prefix}
       {value}
       {suffix}
     </span>
