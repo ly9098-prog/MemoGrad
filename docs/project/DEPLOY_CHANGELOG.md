@@ -6,6 +6,28 @@
 
 ---
 
+## 2027-01-02 — 清理旧 Docker/containerd 回退资料（单节点 75% 降至 42%）
+
+- **授权与范围**：owner 明确答复“放弃旧 Docker 回退资料，Deploy 重新上传”，据此执行 2027-01-01 条目列出的待授权项；仅清理主机上的旧 Compose Docker 运行时数据，不改代码、K8s 清单、镜像或 tag，不部署，不重启 Pod 或节点，未动数据库与持久卷。生产拓扑为单节点 K3s（节点 `memograd-1`，`v1.37.4+k3s1`，SQLite + 内置 containerd），当前版本 `v5.6.6`，revision `f2029fecaea75e5f975715dfacf3062d691e3fd8`，Deploy `53075717209`。
+- **删除前只读校对**：`docker.service`、`docker.socket`、`containerd.service` 均为 inactive 且 `enabled=disabled`；无 `dockerd`、`docker-containerd` 或引用 `/var/lib/docker` 的进程；无指向这两个目录的挂载点，也无进程持有其中文件的 fd；`/etc/systemd/system`、`/etc/cron.d`、`/etc/crontab`、`/usr/lib/systemd/system` 中无引用这两个路径的单元；9 个 PVC 对应的 PV 均为 `spec.local.path=/var/lib/memograd-k3s/*`，与旧 Docker 目录无关，删除不影响 K3s 持久卷。
+- **删除对象**：`rm -rf /var/lib/docker`（约 2.5G：9 个容器目录、17 个卷，含 `deploy_pgdata`、`deploy_pgdata_prod`、`deploy_redisdata_prod`、`deploy_nginx_config`、`deploy_nginx_logs`、`deploy_staging_data`、`deploy_worker_scratch_data`、`buildx_buildkit_pa-rounded-bounded0_state`、`metadata.db` 等）与 `/var/lib/containerd`（约 11G，moby 命名空间，262 个 overlayfs 快照）。两者均为 2026-12-27 迁移前的旧 Compose Docker 运行时数据。
+- **删除前后根分区**：删除前 `/dev/vda1` 共 42,881,495,040 B、已用 31,752,867,840 B、可用 11,128,627,200 B、使用率 75%；删除后已用 17,762,619,392 B、可用 25,118,875,648 B、使用率 42%；本次净释放 13,990,248,448 B（约 13.0 GiB），两个目录均已不存在。
+- **验收**：服务器 `ops.sh health https://api.xzshub.top` 返回 All 8 Deployments are Available with active replicas 且 HTTPS health/live 返回 200；节点 MemoryPressure/DiskPressure/PIDPressure 均为 False、Ready 为 True；8 个 Pod 均 1/1 Running、重启次数均为 0（postgres/redis 5 天，其余 14 小时）；9 个 PVC 均 Bound；应用容器内 `/health/live` 返回 200、`/health/ready` 返回 200 `{"status":"ok","degraded":false}`；PostgreSQL `pg_isready` 接受连接；Redis 日志 5 分钟内 0 条 error/fatal/warning；app 与 worker 近 10 分钟日志 0 条 error/traceback；`memograd-backup.timer` 与 `certbot-renew.timer` 均 active。
+- **后果与边界**：删除后不再具备回退到 2026-12-27 迁移前 Compose 运行时（旧容器、旧镜像层、旧命名卷）的能力；K3s 数据库与文件卷 `/var/lib/memograd-k3s` 及 `/var/backups/memograd-k3s` 备份不受影响。当前可离线回退的镜像为后端 `16f646abb`（`v5.6.5`）、`14a5a5639`（`v5.6.3`）与前端 `1b017bbc`（`v5.6.3`）；`v5.6.5` 前端镜像本机已无，owner 已接受后续如需回退 `v5.6.5` 前端则经 Deploy 重新上传。本次未部署、未打 tag、未重启 Pod 或节点、未动数据库与持久卷、未动备份定时器。
+- **证据**：服务器 `/root/memograd-disk-cleanup-20270102.log`（删除前尺寸与卷清单、删除后 `df`、目录不存在、Deployment/Pod/PVC 核对）；上一轮日志 `/root/memograd-disk-cleanup-20270101.log` 保留。
+
+## 2027-01-01 — 生产主机磁盘清理（K3s 单节点 82% 降至 75%）
+
+- **授权与范围**：按 owner 授权执行生产主机磁盘清理；仅处理主机上的历史发布归档、旧应用镜像与系统日志，不改代码、K8s 清单、镜像或 tag，不部署，不重启 Pod 或节点，未动数据库与持久卷。生产拓扑为单节点 K3s（节点 `memograd-1`，`v1.37.4+k3s1`，SQLite + 内置 containerd），当前版本 `v5.6.6`，revision `f2029fecaea75e5f975715dfacf3062d691e3fd8`，Deploy `53075717209`。
+- **清理前后根分区**：`/dev/vda1`（40G）清理前已用 35,076,718,592 B、可用 7,804,776,448 B、使用率 82%；清理后已用 31,801,077,760 B、可用 11,080,417,280 B、使用率 75%。
+- **删除 1：历史发布目录中的 OCI 归档**：在 6 个历史发布目录 `actions-52167904340-1`、`actions-52205116984-1`、`actions-52355473130-1`、`actions-52486148175-1`、`actions-52506927563-1`、`actions-52780840564-1` 中各删除 `backend.oci.tar` 与 `frontend.oci.tar` 两个归档；各目录的 `request.json`、`result.json`、`operations.log`、`previous-deployments.json`、`desired-deployments.json`、`timer-state.json`、`UPLOADED` 等证据保留。当前发布目录 `actions-53075717209-1` 未改动（含归档）。
+- **删除 2：旧应用镜像**：用 `k3s crictl rmi` 删除 9 个既非当前也非回退版本的旧应用镜像（4 个后端、5 个前端），镜像条目由 28 降至 19。保留当前 `v5.6.6` 后端 `069fa2485`、前端 `123af0cf9`，回退后端 `16f646abb`（`v5.6.5`）与 `14a5a5639`（`v5.6.3`）、回退前端 `1b017bbc`（`v5.6.3`）。`v5.6.5` 的前端镜像此前已不在本机，因此前端可离线回退点为 `v5.6.3`；回退到 `v5.6.5` 前端需经 Deploy 重新上传镜像。
+- **删除 3：主机日志**：执行 `journalctl --vacuum-size=64M`；`/var/log/messages`、`/var/log/secure`、`/var/log/cron` 各截断至最近 2 MiB。
+- **保留项**：`/var/lib/docker`（约 2.5G）与 `/var/lib/containerd`（约 11G，moby 命名空间，旧 Docker 镜像库）按迁移手册作为回退资料保留；`/var/backups/memograd-k3s`（36 份，约 1.7G）按 14 天保留策略全部保留；`.generated/ACTIVE` 指向的 `cutover-20261227-RfLZCI`（约 1.1G）保留；PVC、Secret、Deployment 清单与备份定时器均未改动。
+- **验收**：服务器 `ops.sh health` 返回 All 8 Deployments are Available with active replicas 且 HTTPS `/health/live` 返回 200；节点 MemoryPressure/DiskPressure/PIDPressure 均为 False、Ready 为 True；8 个 Pod 重启次数均为 0；公网 `https://api.xzshub.top/health/live` 返回 200、`https://api.xzshub.top/health/ready` 返回 403（既有鉴权行为）、`https://xzshub.top/` 返回 307、`https://admin.xzshub.top/` 返回 307。
+- **证据**：服务器 `/root/memograd-disk-cleanup-20270101.log`（清理前后 `df`、删除清单、`crictl rmi` 输出）。
+- **边界与待授权项**：未部署、未打 tag、未重启 Pod 或节点、未动数据库与持久卷。如确认放弃旧 Docker 回退资料，可再释放约 13 GiB（`/var/lib/containerd` 与 `/var/lib/docker` 合计），需 owner 单独授权。
+
 ## 2027-01-01 — 生产数据完善：2027 真题卷改名、40 题知识点关联与 embedding 补齐
 
 - **授权与范围**：owner 明确授权本次生产数据写入，仅改数据（试卷标题、知识点关联、向量），不改代码、Schema、K8s 清单、镜像或 tag，不重新部署。对象为 `questions.id` 4885–4924（`exam_papers.id=20`，`question_versions.id` 8749–8788）。
