@@ -15,9 +15,11 @@ from unittest.mock import AsyncMock
 import pytest
 import pytest_asyncio
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.api.v1 import admin_tasks
+from app.models.admin import AdminUser, AuditLog, Role
 from app.models.task_outbox import TaskOutbox
 from app.services import task_queue_service
 from app.services.system_task_service import TaskRunOutcome
@@ -51,6 +53,24 @@ def audit(monkeypatch):
     mock = AsyncMock()
     monkeypatch.setattr(admin_tasks, "write_admin_audit", mock)
     return mock
+
+
+@pytest_asyncio.fixture
+async def audit_db(tmp_path):
+    """Real SQLite carrying only the tables a genuine audit write touches.
+
+    The mock-based cases prove the call happens; this fixture proves the row
+    actually reaches ``audit_logs`` through ``write_admin_audit`` (operators,
+    action and resource id intact), so a lost commit or a swapped session
+    cannot pass unnoticed.
+    """
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'audit-real.db'}")
+    async with engine.begin() as connection:
+        for table in (Role.__table__, AdminUser.__table__, AuditLog.__table__):
+            await connection.run_sync(lambda sync, t=table: t.create(sync))
+    factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    yield factory
+    await engine.dispose()
 
 
 def _hash(**fields) -> dict[str, str]:
@@ -365,3 +385,54 @@ async def test_scheduled_run_writes_admin_audit(monkeypatch, audit, db_factory):
     assert args[3] == "scheduled_task"
     assert args[4] == "token_cleanup"
     assert kwargs["detail"]["status"] == "success"
+    assert kwargs["status"] == "success"
+    assert kwargs["error_message"] is None
+
+
+@pytest.mark.asyncio
+async def test_scheduled_run_failure_is_audited_as_failed(monkeypatch, audit, db_factory):
+    """``failed``/``skipped`` are return values, so the audit row must say so."""
+    outcome = TaskRunOutcome(status="failed", message="backup target missing")
+    monkeypatch.setattr(
+        "app.services.system_task_service.run_scheduled_task_now",
+        AsyncMock(return_value=outcome),
+    )
+
+    async with db_factory() as db:
+        result = await admin_tasks.run_scheduled_task("token_cleanup", None, ADMIN, db)
+
+    assert result.success is False
+    audit.assert_awaited_once()
+    _args, kwargs = audit.await_args
+    assert kwargs["status"] == "failed"
+    assert kwargs["error_message"] == "backup target missing"
+    assert kwargs["detail"]["status"] == "failed"
+
+
+@pytest.mark.asyncio
+async def test_cancel_persists_a_real_audit_row(patch_client, cancel_v2, audit_db):
+    """End-to-end: the cancelling administrator must be findable in the table."""
+    patch_client(
+        AsyncMock(
+            hgetall=AsyncMock(
+                return_value=_hash(task_type="import_pipeline", status="pending")
+            )
+        )
+    )
+
+    async with audit_db() as db:
+        result = await admin_tasks.cancel_task("t-real", None, ADMIN, db)
+
+    assert result.success is True
+    async with audit_db() as db:
+        rows = (await db.execute(select(AuditLog))).scalars().all()
+
+    assert len(rows) == 1, rows
+    row = rows[0]
+    assert row.operator_id == 7
+    assert row.operator_name == "operator"
+    assert row.action == "task.cancel"
+    assert row.resource_type == "task"
+    assert row.resource_id == "t-real"
+    assert row.status == "success"
+    assert row.detail == {"task_type": "import_pipeline", "previous_status": "pending"}

@@ -20,6 +20,7 @@ from fastapi import status as http_status
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.admin_guards import admin_write_rate_limit
 from app.core.admin_security import require_permissions
 from app.core.database import get_db
 from app.core.error_codes import ApiError, ErrorCode, task_not_found
@@ -340,6 +341,9 @@ async def _audit_queue_operation(
     resource_type: str,
     resource_id: str | int,
     detail: dict | None = None,
+    *,
+    status: str = "success",
+    error_message: str | None = None,
 ) -> None:
     """Record one administrator queue operation in its own commit.
 
@@ -349,6 +353,10 @@ async def _audit_queue_operation(
     transaction. It is therefore written afterwards and best-effort: a failed
     audit is logged and swallowed rather than turning an already-applied
     retry/cancel into an error the operator would repeat.
+
+    ``status``/``error_message`` map a non-raising failure outcome (e.g. a
+    scheduled job that returned ``failed``) onto the audit row, so reports
+    filtered by ``audit_logs.status`` do not count it as a success.
     """
     if db is None or current_admin is None:
         return
@@ -361,6 +369,8 @@ async def _audit_queue_operation(
             resource_id,
             detail=detail,
             request=request,
+            status=status,
+            error_message=error_message,
         )
         await db.commit()
     except Exception:
@@ -505,6 +515,7 @@ async def run_scheduled_task(
     request: Request,
     current_admin=Depends(require_permissions("system:write")),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(admin_write_rate_limit),
 ):
     """Run a recurring maintenance job with explicit system privileges.
 
@@ -538,6 +549,11 @@ async def run_scheduled_task(
         "scheduled_task",
         task_id,
         detail={"status": outcome.status, "message": outcome.message[:200]},
+        # ``failed``/``skipped`` are normal return values, not exceptions, so the
+        # audit row must carry that outcome explicitly; otherwise every run is
+        # recorded as a success and ``audit_logs.status`` reporting lies.
+        status="success" if outcome.status == "success" else "failed",
+        error_message=None if outcome.status == "success" else outcome.message[:500],
     )
     return TaskOperationResult(
         task_id=task_id,
@@ -754,6 +770,7 @@ async def retry_outbox(
     request: Request,
     current_admin=Depends(require_permissions("system:write")),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(admin_write_rate_limit),
 ):
     """Reset a permanently failed Outbox row to pending for normal dispatch."""
     from app.services.outbox_service import retry_failed_outbox
@@ -784,6 +801,7 @@ async def retry_task(
     request: Request,
     current_admin=Depends(require_permissions("system:write")),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(admin_write_rate_limit),
 ):
     """Retry a failed/dead/review_required task from dead-letter."""
     from app.services.task_queue_service import _v2_task_hash_key, task_queue
@@ -867,6 +885,7 @@ async def cancel_task(
     request: Request,
     current_admin=Depends(require_permissions("system:write")),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(admin_write_rate_limit),
 ):
     """Cancel a pending/retry task or request cancellation for a processing task.
 
