@@ -139,12 +139,19 @@ for (const [device, viewport, hasTouch] of [
           await scroller.waitForTimeout(40);
           if (await scroller.evaluate(() => scrollY) > pinEnd + 150) break;
         }
-        const wheeled = await scroller.evaluate(() => Math.round(scrollY));
+        // 等滚轮事件全部落账再取基线，避免把尾部动量误判为回弹
+        let wheeled = await scroller.evaluate(() => Math.round(scrollY));
+        for (let i = 0; i < 25; i++) {
+          await scroller.waitForTimeout(60);
+          const next = await scroller.evaluate(() => Math.round(scrollY));
+          if (next === wheeled) break;
+          wheeled = next;
+        }
         assert.ok(wheeled > pinEnd + 50, `wheel must cross the pinned end (${pinEnd})`);
         assert.ok(wheeled < height - 30, `wheel must stay inside the journey (${wheeled} < ${height})`);
         await scroller.waitForTimeout(2200);
         const settled = await scroller.evaluate(() => Math.round(scrollY));
-        assert.ok(Math.abs(settled - wheeled) <= 4, `scene 4 must not snap back (${wheeled} -> ${settled})`);
+        assert.ok(settled >= wheeled - 4, `scene 4 must not snap back (${wheeled} -> ${settled})`);
         console.log("PASS", name, "scene 4 scroll into next section stays put");
       } finally {
         await animated.close();
