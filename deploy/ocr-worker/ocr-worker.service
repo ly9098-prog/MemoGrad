@@ -12,10 +12,12 @@ WorkingDirectory=/opt/22408-ai/backend
 
 # Use the backend runtime, not the removed WSL GPU venv.
 # Current local GPU OCR runs as: WSL backend -> httpx -> Windows PaddleX GPU service.
+# No --worker-id flag on purpose: the id comes from OCR_WORKER_ID in the
+# environment file (0600) so it can be generated per deployment and is never
+# committed. The daemon refuses the guessable placeholder default.
 ExecStart=/opt/22408-ai/backend/.venv/bin/python \
     -m app.ocr_worker.daemon \
-    --server https://your-production-domain.example \
-    --worker-id local-ocr-01
+    --server https://your-production-domain.example
 
 # Environment file (0600 permissions required)
 EnvironmentFile=/opt/22408-ai/deploy/ocr-worker/ocr-worker.env

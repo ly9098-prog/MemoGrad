@@ -212,7 +212,18 @@ bash deploy/scripts/deploy.sh update-all
 >
 > 每次 `deploy.sh update`（或任何重建 app/scheduler 容器的操作）后都建议执行一次 reload；若更新后 `curl https://www.xzshub.top/api/v1/health` 非 200，先 reload nginx 再排查其它。
 
-> **X-Forwarded-For 信任边界（2026-10-31 安全审计修复）：** `deploy/nginx/nginx.conf.template` 所有反代 location 一律 `proxy_set_header X-Forwarded-For $remote_addr;`（覆盖而非追加客户端自带的 XFF），否则攻击者可伪造 XFF 绕过按 IP 的登录限流。后端 Dockerfile 仍为 `--forwarded-allow-ips=*`，依赖 app 端口仅绑定 `127.0.0.1:8000`（同 compose 网络内的容器仍可直连 app，需自行保证其可信）；不要把 8000 暴露到公网。若日后在 nginx 前加 CDN/LB，必须同时配置 `set_real_ip_from <LB CIDR>` + `real_ip_header`，否则所有客户端共用同一限流桶。`nginx.conf.template` 以文件级 bind mount 挂到 nginx 容器的 `/etc/nginx/templates/default.conf.template`，容器启动时由镜像的 envsubst 入口渲染为 `/etc/nginx/conf.d/default.conf`；因此改模板后需重建 nginx 容器（`up -d --no-deps --force-recreate nginx`），`nginx -s reload` 只重载已渲染的配置、不会重新渲染模板（见上文）。2026-11-20 已随四域 Nginx force-recreate 上线，启动语法与公网身份边界验证通过。
+> **X-Forwarded-For 信任边界（2026-10-31 安全审计修复）：** `deploy/nginx/nginx.conf.template` 所有反代 location 一律 `proxy_set_header X-Forwarded-For $remote_addr;`（覆盖而非追加客户端自带的 XFF），否则攻击者可伪造 XFF 绕过按 IP 的登录限流。后端 Dockerfile 自 2027-01-02 起不再使用 `--forwarded-allow-ips=*`，默认只信任具体跳数而非整个 RFC1918：`127.0.0.1/32,172.16.0.0/12,10.42.0.0/16,10.43.0.0/16`（loopback + Compose 桥接池 + k3s pod/service 网段；可用 `FORWARDED_ALLOW_IPS` 覆盖）。`10.0.0.0/8` 与 `192.168.0.0/16` 故意不在列表内：前者覆盖企业 VPN 客户端，后者覆盖普通局域网，信任它们等于任何同网主机都能改写 XFF。K3s 渲染使用同一集合，并由 `migrate_data.py inventory` 记录节点地址、`render.py` **自动**并入 `--forwarded-allow-ips`（安全配置中的 `forwarded_allow_ips` 优先级最高）。这一步是必须的：边缘 Nginx 以 hostNetwork 访问 app 的 ClusterIP，app 看到的对端是节点地址；节点地址若为公网而不在名单内，XFF 链被丢弃，所有客户端塌缩到同一个按 IP 的限流桶。app 端口仍仅绑定 `127.0.0.1:8000`，不要把 8000 暴露到公网。若日后在 nginx 前加 CDN/LB，必须同时配置 `set_real_ip_from <LB CIDR>` + `real_ip_header`，并把这些 CIDR 加入 `FORWARDED_ALLOW_IPS`/`forwarded_allow_ips`，否则所有客户端共用同一限流桶。`nginx.conf.template` 以文件级 bind mount 挂到 nginx 容器的 `/etc/nginx/templates/default.conf.template`，容器启动时由镜像的 envsubst 入口渲染为 `/etc/nginx/conf.d/default.conf`；因此改模板后需重建 nginx 容器（`up -d --no-deps --force-recreate nginx`），`nginx -s reload` 只重载已渲染的配置、不会重新渲染模板（见上文）。2026-11-20 已随四域 Nginx force-recreate 上线，启动语法与公网身份边界验证通过。
+
+> **部署后必测：XFF 未被塌缩（2027-01-02 安全复审）：** 从**两个不同公网客户端**各请求一次 `https://$(PRODUCTION_DOMAIN)/health`，然后比对 app 访问日志中两次请求的 `client_addr`：
+>
+> ```bash
+> docker compose -p deploy -f deploy/docker-compose.prod.yml --env-file backend/.env logs --tail=200 app | grep '/health'
+> # K3s：k3s kubectl -n memograd logs deployment/app --tail=200 | grep '/health'
+> ```
+>
+> 两行必须是**不同**的客户端地址。若都是同一个节点/网关地址，说明对端不在 `--forwarded-allow-ips` 内：
+> K3s 先核对 `inventory.json` 的 `node_addresses` 是否为空（为空时 `render.py` 会向 stderr 告警，并在 app Deployment 上打 `memograd.io/node-addresses-missing: "true"` 标记，此时只能回退到默认集合，属**部署前必须实测**项），
+> 再把实际对端地址写入安全配置 `forwarded_allow_ips` 后重新渲染。未做这一步可导致所有管理员共用同一个登录限流桶（5 次失败即全体 429）。
 
 ### 2.3 查看状态
 
@@ -346,7 +357,9 @@ OCR_EXECUTION_BACKEND: "disabled"  # worker；web 使用外部 OCR 配置
 APP_ENV=production
 APP_SECRET=...
 DATABASE_URL=postgresql+asyncpg://user:<db-password>@postgres:5432/postgraduate
-REDIS_URL=redis://redis:6379/0
+REDIS_URL=redis://app:<redis-password>@redis:6379/0       # 必填；app 为受限 ACL 用户
+REDIS_PASSWORD=<redis-password>                          # 必填；Compose 启动时生成 ACL 文件（默认用户关闭）
+REDIS_MAINTENANCE_PASSWORD=<redis-maintenance-password>   # 必填；备份/恢复脚本用的全权 maintenance 用户，成对注入 REDISCLI_AUTH，必须与 REDIS_PASSWORD 不同
 AI_CONFIG_ENCRYPT_KEY=...                      # AI 模型凭据加密密钥（凭据存 DB admin_ai_model_configs）
 WECHAT_APP_ID=...
 WECHAT_APP_SECRET=...
@@ -367,7 +380,7 @@ SLOW_QUERY_MS=500            # 慢查询阈值（毫秒）
 
 > 生产 web 默认 `GUNICORN_WORKERS=4`。该默认不与服务器 CPU/内存资源绑定：OCR 功能只在本地使用，生产仅通过轻量外部 HTTPS API 调用，生产镜像不安装本地 PaddleOCR。示例值见 `deploy/.env.example`。
 
-> compose 以 `${VAR:?}` 强制校验以下变量，缺失会让 `docker compose` 直接报错退出：`PRODUCTION_DOMAIN`（nginx 模板域名与证书文件名）、`CORS_ORIGINS`、`ALLOWED_HOSTS`、`PUBLIC_BASE_URL`、`USER_WEB_BASE_URL`、`ADMIN_WEB_BASE_URL`、`APP_SECRET`、`DATABASE_URL`、`WECHAT_APP_ID`、`WECHAT_APP_SECRET`、`AI_CONFIG_ENCRYPT_KEY`。`HEALTH_HOST` 由 `deploy/scripts/deploy.sh` 强制要求（`${HEALTH_HOST:?}`）并用于 app 容器的 `/health/live` healthcheck Host 头。
+> compose 以 `${VAR:?}` 强制校验以下变量，缺失会让 `docker compose` 直接报错退出：`PRODUCTION_DOMAIN`（nginx 模板域名与证书文件名）、`CORS_ORIGINS`、`ALLOWED_HOSTS`、`PUBLIC_BASE_URL`、`USER_WEB_BASE_URL`、`ADMIN_WEB_BASE_URL`、`APP_SECRET`、`DATABASE_URL`、`WECHAT_APP_ID`、`WECHAT_APP_SECRET`、`AI_CONFIG_ENCRYPT_KEY`、`REDIS_PASSWORD`、`REDIS_MAINTENANCE_PASSWORD`、`REDIS_URL`。CI 的 `docker-build` 用 `deploy/scripts/check_compose_env_keys.py` 比对同一份必填键集合与 `backend/.env.ci`，新增必填项而未补 CI 时会直接报出缺失名单。`HEALTH_HOST` 由 `deploy/scripts/deploy.sh` 强制要求（`${HEALTH_HOST:?}`）并用于 app 容器的 `/health/live` healthcheck Host 头。
 
 > 普通用户只读浏览复用原 Admin 题库/图谱 API：普通用户继续使用用户 token 与 `/api/v1/auth/web/refresh`，后端按方法/路径白名单和安全投影限制读取，不需要 `ADMIN_READONLY_*` 配置、独立只读 JWT 或跨域交接构建变量。2026-11-21 已授权切换：生产 `web` 与 `admin` 均从 `admin-frontend/` 构建；旧 Web 源码目录随后按用户授权在本地删除，不删除生产服务、域名或已有账号数据。现行发布事实见 [统一工程生产记录](../auth/UNIFIED_WEB_PRODUCTION_2026-11-21.md)。
 

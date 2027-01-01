@@ -30,8 +30,11 @@ class AdminHarness:
         monkeypatch.setattr(svc, "_FENCING_TOMBSTONE_TTL", 211)
         monkeypatch.setattr(svc, "_DEAD_HASH_TTL", 212)
         monkeypatch.setattr(
-            svc, "settings", SimpleNamespace(TASK_QUEUE_CORRUPT_MAX=123)
+            svc,
+            "settings",
+            SimpleNamespace(TASK_QUEUE_CORRUPT_MAX=123, TASK_QUEUE_DEAD_MAX=125),
         )
+        monkeypatch.setattr(svc, "_RECLAIM_LIMIT_DEFAULT", 126)
         monkeypatch.setattr(svc, "_get_max_ready", lambda task_type: 124)
         self.logger.info.side_effect = lambda *args: self.record("info")
         self.logger.warning.side_effect = lambda *args: self.record("warning")

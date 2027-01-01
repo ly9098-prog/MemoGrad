@@ -10,7 +10,7 @@ Runs as a long-lived process that:
 Usage:
     PYTHONPATH=. python -m app.ocr_worker.daemon \\
       --server https://production.example.com \\
-      --worker-id local-ocr-01
+      --worker-id "$(python -c 'import secrets; print(secrets.token_hex(8))')"
 """
 
 from __future__ import annotations

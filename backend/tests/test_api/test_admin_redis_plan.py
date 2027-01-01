@@ -137,6 +137,16 @@ async def test_ratelimit_blocks_after_limit():
 
 
 @pytest.mark.asyncio
+async def test_task_operations_have_their_own_bucket():
+    """Task retry/cancel must not be starved by a burst of import approvals."""
+    for _ in range(60):
+        assert await check_admin_ratelimit(31, "/api/admin/v1/imports/x/approve")
+    assert not await check_admin_ratelimit(31, "/api/admin/v1/imports/x/approve")
+
+    assert await check_admin_ratelimit(31, "/api/admin/v1/tasks/t-1/retry") is True
+
+
+@pytest.mark.asyncio
 async def test_ratelimit_super_admin_doubled():
     for _ in range(20):
         assert await check_admin_ratelimit(
@@ -156,6 +166,27 @@ async def test_ratelimit_allows_when_redis_unavailable(monkeypatch):
 
     monkeypatch.setattr(cache, "increment_strict", boom)
     assert await check_admin_ratelimit(12, "/any/path") is True
+
+
+@pytest.mark.asyncio
+async def test_write_ratelimit_degrades_to_process_counter_when_redis_down(monkeypatch):
+    """A write must keep a limit during a Redis outage instead of dropping it."""
+    from app.core.cache import CacheUnavailableError
+
+    async def boom(*args, **kwargs):
+        raise CacheUnavailableError("down")
+
+    monkeypatch.setattr(cache, "increment_strict", boom)
+    path = "/api/admin/v1/imports/batch"
+    allowed = [
+        await check_admin_ratelimit(21, path, fail_open=False) for _ in range(10)
+    ]
+    assert all(allowed)
+    assert await check_admin_ratelimit(21, path, fail_open=False) is False
+
+    # Reads keep the historical fail-open policy for an untouched user.
+    assert await check_admin_ratelimit(22, path) is True
+
 
 
 @pytest.mark.asyncio
@@ -231,6 +262,7 @@ async def test_admin_rate_limit_unloaded_role_does_not_lazy_load(
                 "/api/admin/v1/dashboard/daily",
                 is_super_admin=is_super,
                 bypass_token=None,
+                fail_open=True,
             )
             assert "role" in inspect(user).unloaded
     finally:

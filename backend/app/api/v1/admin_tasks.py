@@ -9,20 +9,24 @@ GET  /api/admin/v1/tasks/queue-status — aggregated queue metrics
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import status as http_status
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.admin_guards import admin_write_rate_limit
 from app.core.admin_security import require_permissions
 from app.core.database import get_db
 from app.core.error_codes import ApiError, ErrorCode, task_not_found
 from app.core.runtime_paths import API_ADMIN_V1_PREFIX
 from app.schemas.observability import TaskDiagnosticsResponse, TaskTraceResponse
+from app.services.admin_audit_service import write_admin_audit
 
 logger = logging.getLogger(__name__)
 
@@ -258,6 +262,50 @@ _SENSITIVE_PAYLOAD_KEY_PARTS = (
 )
 
 
+# Free-text redaction for values that bypass the key-based scrubber: an
+# unparsable payload tail or an exception message may embed credentials.
+_SECRET_TEXT_PATTERNS = (
+    re.compile(
+        r"(?i)\b(password|passwd|secret|token|api[_-]?key|apikey|authorization|cookie)"
+        r"(\s*[:=]\s*)(?:(?:bearer|basic)\s+)?([^\s,;&'\"\]\}]+)"
+    ),
+    re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"),
+    # scheme://user:password@host — connection strings carried by driver errors.
+    re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://[^\s/@:]+):[^\s/@]+@"),
+)
+
+
+def _redact_secret_text(text: str) -> str:
+    """Redact credential-looking fragments from free-form text."""
+    redacted = _SECRET_TEXT_PATTERNS[1].sub(
+        lambda match: f"{match.group(1)} <redacted>", text
+    )
+    redacted = _SECRET_TEXT_PATTERNS[0].sub(
+        lambda match: f"{match.group(1)}{match.group(2)}<redacted>", redacted
+    )
+    return _SECRET_TEXT_PATTERNS[2].sub(
+        lambda match: f"{match.group(1)}:<redacted>@", redacted
+    )
+
+
+def _redact_and_truncate(text: str, limit: int) -> str:
+    """Redact before truncating so a cut cannot hide the credential prefix."""
+    return _redact_secret_text(text)[:limit]
+
+
+def _owner_token_fingerprint(owner_token: str) -> str:
+    """Return an irreversible owner fingerprint for manual comparison.
+
+    ``owner_token`` is the heartbeat value and the fencing comparison secret,
+    so only a short hash prefix may leave the server.
+
+    Not a credential: 32 bits is enough for an operator to confirm "same owner"
+    against the worker logs, far too little to authenticate with. Do not start
+    accepting it as proof of ownership anywhere.
+    """
+    return hashlib.sha256(owner_token.encode("utf-8")).hexdigest()[:8]
+
+
 def _sanitize_payload_summary(value, *, depth: int = 0):
     """Return a bounded, recursively redacted representation of a task payload."""
     if depth >= 5:
@@ -287,6 +335,56 @@ def _sanitize_payload_summary(value, *, depth: int = 0):
     if isinstance(value, (int, float, bool)) or value is None:
         return value
     return str(value)[:500]
+
+
+async def _audit_queue_operation(
+    db: AsyncSession | None,
+    current_admin,
+    request: Request | None,
+    action: str,
+    resource_type: str,
+    resource_id: str | int,
+    detail: dict | None = None,
+    *,
+    status: str = "success",
+    error_message: str | None = None,
+) -> None:
+    """Record one administrator queue operation in its own commit.
+
+    The queue service and the Outbox service own and commit their own
+    transactions (Redis transitions plus ``db.commit()`` inside
+    ``retry_failed_outbox``), so the audit row cannot join the business
+    transaction. It is therefore written afterwards and best-effort: a failed
+    audit is logged and swallowed rather than turning an already-applied
+    retry/cancel into an error the operator would repeat.
+
+    ``status``/``error_message`` map a non-raising failure outcome (e.g. a
+    scheduled job that returned ``failed``) onto the audit row, so reports
+    filtered by ``audit_logs.status`` do not count it as a success.
+    """
+    if db is None or current_admin is None:
+        return
+    try:
+        await write_admin_audit(
+            db,
+            current_admin,
+            action,
+            resource_type,
+            resource_id,
+            detail=detail,
+            request=request,
+            status=status,
+            error_message=error_message,
+        )
+        await db.commit()
+    except Exception:
+        logger.exception(
+            "Failed to write queue audit action=%s id=%s", action, resource_id
+        )
+        try:
+            await db.rollback()
+        except Exception:
+            logger.exception("Failed to roll back queue audit action=%s", action)
 
 
 # ── Routes ──
@@ -418,8 +516,10 @@ async def postgres_backup_history(
 @router.post("/scheduled/{task_id}/run", response_model=TaskOperationResult)
 async def run_scheduled_task(
     task_id: str,
+    request: Request,
     current_admin=Depends(require_permissions("system:write")),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(admin_write_rate_limit),
 ):
     """Run a recurring maintenance job with explicit system privileges.
 
@@ -445,6 +545,26 @@ async def run_scheduled_task(
         logger.exception("Admin scheduled task run failed: task_id=%s", task_id)
         raise HTTPException(status_code=500, detail=str(exc)[:300]) from exc
 
+    await _audit_queue_operation(
+        db,
+        current_admin,
+        request,
+        "task.scheduled_run",
+        "scheduled_task",
+        task_id,
+        detail={"status": outcome.status, "message": outcome.message[:200]},
+        # ``failed``/``skipped`` are normal return values, not exceptions, so the
+        # audit row must carry that outcome explicitly; otherwise every run is
+        # recorded as a success and ``audit_logs.status`` reporting lies.
+        #
+        # ``skipped`` is folded into ``failed`` on purpose: the column is free
+        # text but the audit list filter and reports only distinguish
+        # success/failed, so a `skipped` value would vanish from both. Recording
+        # it as success would hide that nothing ran, which is the worse error.
+        # The original outcome is preserved in ``detail.status``.
+        status="success" if outcome.status == "success" else "failed",
+        error_message=None if outcome.status == "success" else outcome.message[:500],
+    )
     return TaskOperationResult(
         task_id=task_id,
         operation="run_now",
@@ -464,6 +584,13 @@ async def list_tasks(
     _=Depends(require_permissions("system:read")),
 ):
     """List live async task instances across ready/processing/retry/dead/corrupt queues."""
+    if task_type is not None and task_type not in TASK_TYPES:
+        # The value becomes a Redis key suffix, so only known queue namespaces
+        # may be addressed; anything else is a malformed request, not a 404.
+        raise HTTPException(
+            status_code=http_status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Unknown task_type '{task_type}'",
+        )
     from app.services.task_queue_service import (
         _v2_corrupt_key,
         _v2_dead_key,
@@ -607,7 +734,9 @@ async def inspect_task(
                 payload = json.loads(payload_raw)
                 payload_summary = _sanitize_payload_summary(payload)
             except (json.JSONDecodeError, TypeError):
-                payload_summary = {"_raw_str": payload_raw[:200]}
+                # The fallback tail never went through the key-based scrubber,
+                # so redact it as free text before exposing it.
+                payload_summary = {"_raw_str": _redact_and_truncate(payload_raw, 200)}
 
         # Heartbeat check
         hb = await client.get(_v2_heartbeat_key(task_id))
@@ -616,8 +745,9 @@ async def inspect_task(
         owner_prefix = None
         owner_token = data.get("owner_token", "")
         if owner_token:
-            owner_prefix = owner_token[:16]
+            owner_prefix = _owner_token_fingerprint(owner_token)
 
+        raw_error = data.get("error", "")
         return TaskDetail(
             task_id=task_id,
             task_type=task_type,
@@ -629,7 +759,9 @@ async def inspect_task(
             request_id=str(parsed.get("request_id") or "") or None,
             # Detail view keeps the full queue-side diagnostic (worker currently
             # caps it at 500 chars); list responses remain intentionally concise.
-            last_error=data.get("error", "")[:1000] if data.get("error") else None,
+            # Exception text is redacted first: it can embed connection strings
+            # or URLs carrying tokens.
+            last_error=_redact_and_truncate(raw_error, 1000) if raw_error else None,
             created_at=_format_task_timestamp(parsed.get("created_at")),
             updated_at=_format_task_timestamp(parsed.get("updated_at")),
             payload_summary=payload_summary,
@@ -645,8 +777,10 @@ async def inspect_task(
 @router.post("/outbox/{outbox_id}/retry", response_model=TaskOperationResult)
 async def retry_outbox(
     outbox_id: int,
-    _=Depends(require_permissions("system:write")),
+    request: Request,
+    current_admin=Depends(require_permissions("system:write")),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(admin_write_rate_limit),
 ):
     """Reset a permanently failed Outbox row to pending for normal dispatch."""
     from app.services.outbox_service import retry_failed_outbox
@@ -654,6 +788,15 @@ async def retry_outbox(
     row = await retry_failed_outbox(db, outbox_id)
     if row is None:
         raise HTTPException(status_code=409, detail="Outbox row is not in failed state")
+    await _audit_queue_operation(
+        db,
+        current_admin,
+        request,
+        "task.outbox_retry",
+        "task_outbox",
+        outbox_id,
+        detail={"task_id": row.task_id, "task_type": row.task_type},
+    )
     return TaskOperationResult(
         task_id=row.task_id,
         operation="outbox_retry",
@@ -665,8 +808,10 @@ async def retry_outbox(
 @router.post("/{task_id}/retry", response_model=TaskOperationResult)
 async def retry_task(
     task_id: str,
-    _=Depends(require_permissions("system:write")),
+    request: Request,
+    current_admin=Depends(require_permissions("system:write")),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(admin_write_rate_limit),
 ):
     """Retry a failed/dead/review_required task from dead-letter."""
     from app.services.task_queue_service import _v2_task_hash_key, task_queue
@@ -717,6 +862,15 @@ async def retry_task(
             from app.services.outbox_service import mark_outbox_published_for_task
 
             await mark_outbox_published_for_task(db, task_id)
+            await _audit_queue_operation(
+                db,
+                current_admin,
+                request,
+                "task.retry",
+                "task",
+                task_id,
+                detail={"task_type": task_type, "previous_status": status},
+            )
             logger.info("Admin retry: task_id=%s type=%s", task_id, task_type)
             return TaskOperationResult(
                 task_id=task_id,
@@ -738,7 +892,10 @@ async def retry_task(
 @router.post("/{task_id}/cancel", response_model=TaskOperationResult)
 async def cancel_task(
     task_id: str,
-    _=Depends(require_permissions("system:write")),
+    request: Request,
+    current_admin=Depends(require_permissions("system:write")),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(admin_write_rate_limit),
 ):
     """Cancel a pending/retry task or request cancellation for a processing task.
 
@@ -765,6 +922,7 @@ async def cancel_task(
         raise HTTPException(
             status_code=400, detail=f"Cannot determine task_type for {task_id}"
         )
+    previous_status = data.get("status", "")
 
     reason = "cancelled by admin"
     result = await task_queue.cancel_v2(task_id, task_type, reason=reason)
@@ -776,6 +934,15 @@ async def cancel_task(
         4: f"Task {task_id} cancelled (was in dead-letter).",
     }
     if result in messages:
+        await _audit_queue_operation(
+            db,
+            current_admin,
+            request,
+            "task.cancel",
+            "task",
+            task_id,
+            detail={"task_type": task_type, "previous_status": previous_status},
+        )
         logger.info(
             "Admin cancel: task_id=%s type=%s code=%d", task_id, task_type, result
         )

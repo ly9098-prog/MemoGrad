@@ -7,6 +7,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from app.services import worker_task_types
 from app.services.practice.answer_projection_contract import (
     ANSWER_PROJECTION_TASK_TYPE,
     parse_answer_projection_payload,
@@ -19,12 +20,30 @@ from app.services.task_queue_contract import (
     _normalize_task_schema_version,
 )
 
+# The ops smoke test enqueues into a throwaway namespace it consumes itself.
+# The prefix keeps that self-check possible without opening the whitelist.
+_SMOKE_TASK_TYPE_PREFIX = "smoke_test_"
+
 
 @dataclass(slots=True)
 class V2EnqueuePlan:
     task: Task
     task_json: str
     idempotent: bool
+
+
+def _validate_task_type(task_type: str) -> None:
+    """Reject task types no consumer will ever drain.
+
+    A typo or a producer added ahead of its worker creates a ready key nobody
+    reads and a task hash that outlives it. Only the types the worker and
+    reaper actually consume (plus the smoke-test namespace) may be admitted.
+    """
+    allowed = worker_task_types.enqueue_task_types()
+    if task_type in allowed or task_type.startswith(_SMOKE_TASK_TYPE_PREFIX):
+        return
+    known = ", ".join(sorted(allowed))
+    raise ValueError(f"unknown task_type {task_type!r}; expected one of: {known}")
 
 
 def build_v2_enqueue_plan(
@@ -36,8 +55,10 @@ def build_v2_enqueue_plan(
     schema_version: int | None,
     minimum_worker_version: int | None,
     correlation: Callable[[dict[str, Any]], tuple[str, str]],
+    idempotent: bool = True,
 ) -> V2EnqueuePlan:
     """Validate producer inputs and build the immutable v2 task payload."""
+    _validate_task_type(task_type)
     tid = task_id or f"task_{uuid.uuid4().hex}"
     trace_id, request_id = correlation(payload)
     effective_schema_version = int(
@@ -70,7 +91,16 @@ def build_v2_enqueue_plan(
     return V2EnqueuePlan(
         task=task,
         task_json=json.dumps(task.to_dict(), default=str),
-        idempotent=task_id is not None,
+        # Deduplication needs an explicit caller id to deduplicate against; a
+        # generated id plus ``idempotent=False`` must stay non-idempotent so a
+        # caller asking for repeats actually gets them.
+        #
+        # An explicit ``task_id`` with ``idempotent=False`` means "re-place this id",
+        # not "run it twice": the non-idempotent script only rewrites data/status,
+        # so the same id then appears in ready twice and both claims fence each
+        # other through the generation counter. That combination is only used for
+        # overwrite-style rescheduling of one id; do not use it to fan out work.
+        idempotent=idempotent and task_id is not None,
     )
 
 

@@ -24,7 +24,7 @@ def correlation(payload):
 
 def test_plan_generates_task_id_and_serializes_task_payload():
     plan = build_v2_enqueue_plan(
-        "demo",
+        "import_pipeline",
         {"trace_id": "trace", "request_id": "request"},
         task_id=None,
         max_retries=3,
@@ -36,7 +36,7 @@ def test_plan_generates_task_id_and_serializes_task_payload():
 
     assert plan.idempotent is False
     assert plan.task.task_id.startswith("task_")
-    assert data["task_type"] == "demo"
+    assert data["task_type"] == "import_pipeline"
     assert data["schema_version"] == 2
     assert data["minimum_worker_version"] == 1
     assert data["trace_id"] == "trace"
@@ -45,7 +45,7 @@ def test_plan_generates_task_id_and_serializes_task_payload():
 
 def test_explicit_task_id_selects_idempotent_enqueue_and_preserves_versions():
     plan = build_v2_enqueue_plan(
-        "demo",
+        "import_pipeline",
         {},
         task_id="task-1",
         max_retries=1,
@@ -61,10 +61,154 @@ def test_explicit_task_id_selects_idempotent_enqueue_and_preserves_versions():
     assert plan.task.minimum_worker_version == 4
 
 
+def test_unknown_task_type_is_rejected_before_redis_access():
+    """A type no worker consumes would strand a ready key and a task hash."""
+    with pytest.raises(ValueError, match="unknown task_type"):
+        build_v2_enqueue_plan(
+            "import_pipelin",
+            {},
+            task_id="task-1",
+            max_retries=1,
+            schema_version=None,
+            minimum_worker_version=None,
+            correlation=correlation,
+        )
+
+
+def test_synthetic_namespace_stays_rejected_by_default():
+    """Integration suites register their own names; production must not.
+
+    ``tests/integration`` drives the real queue with namespaces such as
+    ``owned_recovery`` and extends the whitelist inside its own process. Nothing
+    in the application does that, so the strict answer is kept here.
+    """
+    with pytest.raises(ValueError, match="unknown task_type 'owned_recovery'"):
+        build_v2_enqueue_plan(
+            "owned_recovery",
+            {},
+            task_id="task-1",
+            max_retries=0,
+            schema_version=None,
+            minimum_worker_version=None,
+            correlation=correlation,
+        )
+
+
+def test_a_test_registered_namespace_is_admissible(monkeypatch):
+    """The call-time lookup is the test hook, and only the patch is widened."""
+    from app.services import worker_task_types
+
+    monkeypatch.setattr(
+        worker_task_types,
+        "ENQUEUE_TASK_TYPES",
+        worker_task_types.ENQUEUE_TASK_TYPES | {"owned_recovery"},
+    )
+
+    plan = build_v2_enqueue_plan(
+        "owned_recovery",
+        {},
+        task_id="task-1",
+        max_retries=0,
+        schema_version=None,
+        minimum_worker_version=None,
+        correlation=correlation,
+    )
+    assert plan.task.task_type == "owned_recovery"
+    with pytest.raises(ValueError, match="unknown task_type"):
+        build_v2_enqueue_plan(
+            "owned_recover",
+            {},
+            task_id="task-2",
+            max_retries=0,
+            schema_version=None,
+            minimum_worker_version=None,
+            correlation=correlation,
+        )
+
+
+def test_every_consumed_task_type_is_admissible():
+    from app.services.worker_task_types import (
+        DISPATCHER_TASK_TYPES,
+        ENQUEUE_TASK_TYPES,
+        REAPER_TASK_TYPES,
+    )
+
+    assert set(DISPATCHER_TASK_TYPES) <= ENQUEUE_TASK_TYPES
+    assert "prewarm_analysis" in ENQUEUE_TASK_TYPES
+    assert ENQUEUE_TASK_TYPES == frozenset(REAPER_TASK_TYPES)
+    assert "ocr_pipeline" not in ENQUEUE_TASK_TYPES
+    # answer_projection carries its own payload contract; every other type only
+    # needs to clear the task-type whitelist.
+    payloads = {"answer_projection": {"practice_record_id": 1}}
+    for task_type in sorted(ENQUEUE_TASK_TYPES):
+        plan = build_v2_enqueue_plan(
+            task_type,
+            payloads.get(task_type, {}),
+            task_id=None,
+            max_retries=0,
+            schema_version=None,
+            minimum_worker_version=None,
+            correlation=correlation,
+        )
+        assert plan.task.task_type == task_type
+
+
+def test_smoke_test_namespace_stays_admissible():
+    plan = build_v2_enqueue_plan(
+        "smoke_test_ns1",
+        {},
+        task_id=None,
+        max_retries=0,
+        schema_version=None,
+        minimum_worker_version=None,
+        correlation=correlation,
+    )
+    assert plan.task.task_type == "smoke_test_ns1"
+
+
+def test_idempotent_flag_requires_a_caller_supplied_task_id():
+    generated = build_v2_enqueue_plan(
+        "import_pipeline",
+        {},
+        task_id=None,
+        max_retries=0,
+        schema_version=None,
+        minimum_worker_version=None,
+        correlation=correlation,
+        idempotent=True,
+    )
+    assert generated.idempotent is False
+
+    suppressed = build_v2_enqueue_plan(
+        "import_pipeline",
+        {},
+        task_id="task-1",
+        max_retries=0,
+        schema_version=None,
+        minimum_worker_version=None,
+        correlation=correlation,
+        idempotent=False,
+    )
+    assert suppressed.idempotent is False
+    assert suppressed.task.task_id == "task-1"
+
+    deduplicated = build_v2_enqueue_plan(
+        "import_pipeline",
+        {},
+        task_id="task-1",
+        max_retries=0,
+        schema_version=None,
+        minimum_worker_version=None,
+        correlation=correlation,
+        idempotent=True,
+    )
+    assert deduplicated.idempotent is True
+
+
 def test_invalid_versions_are_rejected_before_redis_access():
     with pytest.raises(ValueError, match="schema_version must be positive"):
         build_v2_enqueue_plan(
-            "demo",
+            "import_pipeline",
             {},
             task_id=None,
             max_retries=1,
@@ -74,7 +218,7 @@ def test_invalid_versions_are_rejected_before_redis_access():
         )
     with pytest.raises(ValueError, match="minimum_worker_version must be positive"):
         build_v2_enqueue_plan(
-            "demo",
+            "import_pipeline",
             {},
             task_id=None,
             max_retries=1,

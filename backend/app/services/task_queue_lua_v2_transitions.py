@@ -261,10 +261,11 @@ return redis.call("DEL", KEYS[3])
 
 # RETRY_DEAD_V2 — atomically requeue one dead/failed task for an admin retry.
 # KEYS: [queue_key, dead_key, dead_trimmed_key, processing_key, retry_key, task_hash_prefix]
-# ARGS: [task_id, expected_data, new_task_json]
+# ARGS: [task_id, expected_data, new_task_json, pending_hash_ttl_sec]
 # Returns: 1 on success, 0 when the row changed (concurrent retry/claim/expiry).
 _LUA_RETRY_DEAD_V2 = """
 local task_id = ARGV[1]
+local pending_ttl = tonumber(ARGV[4])
 local task_key = KEYS[6] .. ":" .. task_id
 local current = redis.call("HGET", task_key, "data")
 if not current or current ~= ARGV[2] then return 0 end
@@ -280,7 +281,15 @@ redis.call("ZREM", KEYS[5], task_id)
 redis.call("HSET", task_key,
     "data", ARGV[3], "status", "pending", "retry_count", 0,
     "error", "", "dead_reason", "", "owner_token", "", "lease_expires_at", 0)
-redis.call("HDEL", task_key, "cancel_requested", "cancel_reason")
+-- reclaim_count is the reaper's re-admission budget. Retrying from dead must
+-- hand the task a full budget again, otherwise the first reclaim after an
+-- operator fixes the cause sends it straight back to dead.
+redis.call("HDEL", task_key, "cancel_requested", "cancel_reason", "reclaim_count")
+-- The dead hash carried the short terminal TTL; restore the admission-state TTL
+-- so a late retry does not return a hash that expires right after enqueue.
+if pending_ttl and pending_ttl > 0 then
+    redis.call("EXPIRE", task_key, pending_ttl)
+end
 redis.call("RPUSH", KEYS[1], task_id)
 return 1
 """
