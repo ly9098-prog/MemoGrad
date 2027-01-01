@@ -8,6 +8,13 @@ const browserName = process.argv[3] ?? "chromium";
 assert.ok(["chromium", "webkit"].includes(browserName), "Choose chromium or webkit");
 const engine = browserName === "webkit" ? webkit : chromium;
 
+// CI 的 admin-build 运行 Node 20，没有 Promise.withResolvers；用等价的最小实现保证脚本可移植。
+function deferred() {
+  let resolve;
+  const promise = new Promise((next) => { resolve = next; });
+  return { promise, resolve };
+}
+
 function luminance(rgb) {
   const channels = String(rgb).match(/[0-9.]+/g).slice(0, 3).map(Number)
     .map((channel) => channel / 255)
@@ -36,8 +43,8 @@ for (const [device, viewport, hasTouch] of [
       if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents.push(request.url());
     });
     page.on("pageerror", error => errors.push(error.message));
-    const pending = Promise.withResolvers();
-    const requested = Promise.withResolvers();
+    const pending = deferred();
+    const requested = deferred();
     let released = false;
     await page.route("**/*", async route => {
       const target = new URL(route.request().url());
