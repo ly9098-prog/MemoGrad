@@ -74,10 +74,13 @@ class OCRWorkerConfig:
             errors.append("OCR_WORKER_SERVER_URL is required")
         if not cls.API_KEY:
             errors.append("OCR_WORKER_API_KEY is required")
-        if cls.WORKER_ID == cls.DEFAULT_WORKER_ID:
+        if not cls.WORKER_ID or cls.WORKER_ID == cls.DEFAULT_WORKER_ID:
+            # An empty id is as unusable as the published placeholder: the server
+            # parses `Worker-API-Key: <id>/<key>` and rejects the result, so the
+            # worker would start cleanly and then fail every request with 401.
             errors.append(
                 "OCR_WORKER_ID must be generated for this deployment "
-                "(the guessable placeholder is rejected)"
+                "(empty and placeholder values are rejected)"
             )
         if cls.CONCURRENCY != 1:
             errors.append("CONCURRENCY must be 1 (single GPU)")
