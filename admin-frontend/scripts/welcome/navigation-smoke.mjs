@@ -71,6 +71,23 @@ for (const [device, viewport, hasTouch] of [
       assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundImage), "none");
       await page.goBack();
       await page.locator("#intro").waitFor();
+      const topBar = await page.evaluate(() => {
+        const header = document.querySelector("header");
+        const nav = document.querySelector('nav[aria-label="页面导航"]');
+        const navStyle = getComputedStyle(nav);
+        const before = getComputedStyle(header, "::before");
+        return {
+          navBg: navStyle.backgroundColor,
+          navBackdrop: navStyle.backdropFilter ?? navStyle.webkitBackdropFilter ?? "none",
+          beforeContent: before.content,
+          beforeBg: before.backgroundColor,
+        };
+      });
+      assert.equal(topBar.navBg, "rgba(0, 0, 0, 0)", "Top nav background must be fully transparent");
+      assert.equal(topBar.navBackdrop, "none", "Top nav must not use backdrop-filter");
+      assert.ok(["none", "normal"].includes(topBar.beforeContent), "Header must not render a frosted background band");
+      assert.equal(topBar.beforeBg, "rgba(0, 0, 0, 0)", "Header band must have no background");
+      console.log("PASS", name, "transparent top navigation");
       assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(255, 250, 240)");
       assert.equal(await page.locator("[data-admin-auth-shell]").count(), 0);
       assert.deepEqual(documents, [welcomeUrl]);
@@ -83,6 +100,17 @@ for (const [device, viewport, hasTouch] of [
     const noScript = await browser.newContext({ viewport, javaScriptEnabled: false });
     try {
       const direct = await noScript.newPage();
+      await direct.goto(welcomeUrl);
+      const stats = direct.locator('[aria-label="MemoGrad 概览"] strong');
+      assert.deepEqual(await stats.allTextContents(), ["2009–2027", "4 科", "238 条", "自动回流"]);
+      const cards = direct.locator('[aria-labelledby="features-title"] article');
+      assert.equal(await cards.count(), 3);
+      assert.ok(await cards.evaluateAll(items => items.every(item => item.checkVisibility({ opacityProperty: true }))));
+      assert.match(await direct.locator('[aria-labelledby="loop-title"]').innerText(), /小程序开启 AI 后/);
+      await direct.setViewportSize({ width: 390, height: 844 });
+      assert.ok(await direct.locator("#intro").evaluate(title => parseFloat(getComputedStyle(title).fontSize) >= 47));
+      await direct.setViewportSize(viewport);
+      console.log("PASS", name, "server-rendered welcome and mobile title");
       await direct.goto(new URL("/account/login", base).href);
       assert.equal(await direct.locator("#learner-login-title").isVisible(), true);
       assert.equal(await direct.evaluate(() => getComputedStyle(document.body).backgroundImage), "none");

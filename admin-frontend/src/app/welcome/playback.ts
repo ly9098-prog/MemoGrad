@@ -2,12 +2,16 @@ import type { IRafDriver, ISequence } from "@theatre/core";
 import { bindReactions, type Reactions } from "./reactions";
 import type { LoadState } from "./resources";
 import {
-  chapterTimes, duration, endTime, introEnd, nextStop, playbackRange, screenTimes, scrollPosition, snapTime, usesTouchNavigation,
+  chapterTimes, duration, endTime, introEnd, nearestStop, nextStop, playbackRange, screenTimes, scrollPosition, snapTime,
+  usesTouchNavigation,
 } from "./timeline";
 
 const tourStops = [chapterTimes[1], chapterTimes[2], ...screenTimes];
 const touchRunwayWait = 1200;
 const assetWait = 8000;
+const segmentDurationScale = 1.35;
+const snapDelay = 380;
+const snapRadius = .35;
 
 export function createRunPace() {
   const stridesPerTile = 4;
@@ -84,17 +88,22 @@ export function bindPlayback(
   const reactions = bindReactions(score, rafDriver, voice);
   const pace = createRunPace();
   const touch = usesTouchNavigation();
-  type Run = { end: number; stop: number; tour: boolean; waiting?: { target: number; deadline: number } };
+  type Run = {
+    end: number;
+    stop: number;
+    tour: boolean;
+    waiting?: { target: number; deadline: number };
+    anim?: { from: number; to: number; start: number; span: number };
+  };
   let run: Run | null = null;
   let hiddenAt = document.hidden ? performance.now() : undefined;
   let inView = true;
   let idle = false;
   let posing = false;
   let frozen = false;
-  let lastWheel = -Infinity;
-  let direction = 0;
   let expectedScroll = -Infinity;
   let seek: number | null = null;
+  let snapTimer: ReturnType<typeof setTimeout> | undefined;
   let waitTimer: ReturnType<typeof setTimeout> | undefined;
   const travel = () => element.offsetHeight - surface.clientHeight;
   const entering = () => run?.tour && run.end === introEnd;
@@ -136,6 +145,7 @@ export function bindPlayback(
   function setVisible(visible: boolean) {
     inView = visible;
     if (!visible) {
+      clearTimeout(snapTimer);
       pause();
       reactions.stop();
     }
@@ -152,25 +162,17 @@ export function bindPlayback(
 
   function playSegment(current: Run) {
     if (hiddenAt !== undefined) return;
-    const { end, tour, stop } = current;
-    const options = playbackRange(sequence.position, stop, tour);
+    const { tour, stop } = current;
+    const from = sequence.position;
+    const options = playbackRange(from, stop, tour);
     if (!options) {
       run = null;
       onPlaying(false);
       return syncScroll();
     }
-    void sequence.play({ ...options, rafDriver }).then((complete) => {
-      if (signal.aborted || run !== current) return;
-      if (complete) syncScroll();
-      if (complete && stop < end) {
-        current.stop = nextStop(stop, 1) ?? end;
-        waitFor(current, current.stop);
-        wake();
-        return;
-      }
-      run = null;
-      onPlaying(false);
-    });
+    const span = Math.max(1, Math.abs(stop - from) / options.rate * 1000 * segmentDurationScale);
+    current.anim = { from, to: stop, start: performance.now(), span };
+    wake();
   }
 
   function goTo(end: number, tour = false) {
@@ -204,30 +206,6 @@ export function bindPlayback(
     goTo(endTime, true);
   }
 
-  function wheel(event: WheelEvent) {
-    if (!event.cancelable || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey
-      || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-    if (!(event.target instanceof Element) || (!element.contains(event.target) && !event.target.closest("header"))) return;
-    const { top } = element.getBoundingClientRect();
-    if (top > 1 || top < -travel() - 1) return;
-    const sign = Math.sign(event.deltaY);
-    const tail = direction === sign && event.timeStamp - lastWheel < 350;
-    lastWheel = event.timeStamp;
-    if (tail || (run && !run.tour && Math.sign(run.end - sequence.position) === sign)) {
-      event.preventDefault();
-      return;
-    }
-    const end = nextStop(Math.max(introEnd, sequence.position), sign);
-    if (end === undefined) {
-      direction = 0;
-      if (sequence.position >= introEnd) pause();
-      return;
-    }
-    event.preventDefault();
-    direction = sign;
-    goTo(end);
-  }
-
   function tick(now: number, delta: number) {
     if (document.hidden) return;
     if (hiddenAt !== undefined) {
@@ -235,6 +213,7 @@ export function bindPlayback(
       hiddenAt = undefined;
       setIdle(inView && !frozen);
       if (run?.waiting) run.waiting.deadline += elapsed;
+      else if (run?.anim) run.anim.start += elapsed;
       else if (run) playSegment(run);
     }
     if (run) setIdle(!run.waiting || sequence.position < screenTimes[0] - .015);
@@ -254,14 +233,39 @@ export function bindPlayback(
     if (showcase.position && (sequence.position <= chapterTimes[0] || sequence.position >= chapterTimes[2])) showcase.position = 0;
     if (idle && !run && !reactions.busy() && Math.abs(sequence.position - chapterTimes[2]) < .5) pace.advance(delta);
     else pace.stop();
-    if (run) syncScroll();
-    else if (seek !== null) {
+    if (run?.waiting) return syncScroll();
+    if (run?.anim) {
+      const { from, to, start, span } = run.anim;
+      const progress = Math.max(0, Math.min(1, (now - start) / span));
+      const eased = progress < .5 ? 4 * progress ** 3 : 1 - 4 * (1 - progress) ** 3;
+      sequence.position = progress === 1 ? to : from + (to - from) * eased;
+      if (progress === 1) {
+        run.anim = undefined;
+        if (run.stop < run.end) {
+          run.stop = nextStop(run.stop, 1) ?? run.end;
+          waitFor(run, run.stop);
+          wake();
+        } else {
+          run = null;
+          onPlaying(false);
+        }
+      }
+      return syncScroll();
+    }
+    if (seek !== null) {
       const remaining = seek - sequence.position;
       if (Math.abs(remaining) < .003) {
         sequence.position = seek;
         seek = null;
+        // 连续跟随滚动；停稳后仅在已临近分幕落点时轻吸附，中段停留保持不动
+        clearTimeout(snapTimer);
+        snapTimer = setTimeout(() => {
+          if (run || seek !== null) return;
+          const target = nearestStop(sequence.position);
+          if (Math.abs(target - sequence.position) <= snapRadius) goTo(target);
+        }, snapDelay);
       } else {
-        sequence.position += remaining * (1 - Math.exp(-delta * 14));
+        sequence.position += remaining * (1 - Math.exp(-delta * 5.5));
       }
     }
   }
@@ -285,7 +289,6 @@ export function bindPlayback(
     seek = position;
     wake();
   }, { passive: true, signal });
-  window.addEventListener("wheel", wheel, { passive: false, signal });
   for (const type of ["touchstart", "keydown", "pointerdown"]) {
     window.addEventListener(type, (event) => {
       if (entering() || (event.target instanceof Element && event.target.closest("[data-controls]"))) return;
@@ -300,10 +303,6 @@ export function bindPlayback(
     clearTimeout(waitTimer);
     setIdle(false);
     reactions.stop();
-    if (run && !run.waiting) {
-      run = { ...run };
-      sequence.pause();
-    }
   }, { signal });
   signal.addEventListener("abort", () => setVisible(false));
   const anchor = location.hash === "#subjects" ? chapterTimes[1] : location.hash === "#features" ? chapterTimes[3] : undefined;

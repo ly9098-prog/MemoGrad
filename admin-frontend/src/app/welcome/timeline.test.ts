@@ -4,7 +4,9 @@ import { handWeights, laughPose, stanceWeights } from "./frog";
 import { bindPlayback, createRunPace } from "./playback";
 import { bindReactions } from "./reactions";
 import { bindScore } from "./score";
-import { chapterTimes, endTime, nextStop, playbackRange, sceneDestination, screens, screenTimes, scrollPosition } from "./timeline";
+import {
+  chapterTimes, endTime, nearestStop, nextStop, playbackRange, sceneDestination, screens, screenTimes, scrollPosition,
+} from "./timeline";
 import state from "./welcome.theatre.json";
 
 describe("welcome timeline", () => {
@@ -42,29 +44,29 @@ describe("welcome timeline", () => {
       page.dispatchEvent(new Event("visibilitychange"));
       tick(11600);
       expect(score.sequence.position).toBe(before);
-      tick(13000);
+      tick(14200);
       await vi.waitFor(() => expect(controls.destination()).toBe(chapterTimes[2]));
       page.hidden = true;
       page.dispatchEvent(new Event("visibilitychange"));
       page.hidden = false;
       page.dispatchEvent(new Event("visibilitychange"));
-      tick(23000);
+      tick(24200);
       tick(24500);
       expect(score.sequence.position).toBe(chapterTimes[1]);
       runnerReady = true;
       tick(24600);
-      tick(24700);
-      expect(score.sequence.position).toBeCloseTo(6.1);
-      tick(28700);
+      tick(24735);
+      expect(score.sequence.position).toBeCloseTo(6.00025, 5);
+      tick(30000);
       await vi.waitFor(() => expect(controls.destination()).toBe(chapterTimes[3]));
-      tick(37000);
-      tick(37500);
+      tick(38100);
+      tick(38600);
       expect(score.sequence.position).toBeGreaterThan(chapterTimes[2]);
-      tick(41500);
+      tick(43500);
       await vi.waitFor(() => expect(controls.destination()).toBe(screenTimes[1]));
       controls.goTo(chapterTimes[0]);
       expect(controls.destination()).toBe(chapterTimes[0]);
-      tick(41600);
+      tick(43600);
       expect(score.sequence.position).toBeLessThan(chapterTimes[3]);
     } finally {
       controller.abort();
@@ -104,7 +106,7 @@ describe("welcome timeline", () => {
       tick(8100);
       tick(8300);
       expect(score.sequence.position).toBeGreaterThan(settled);
-      tick(13000);
+      tick(13500);
       await vi.waitFor(() => expect(controls.current()).toBe(target));
       expect(score.read().scenery.caption).toBe(1);
     } finally {
@@ -133,7 +135,7 @@ describe("welcome timeline", () => {
         controls.toggle();
         expect(controls.moving()).toBe(true);
         expect(controls.destination()).toBe(target);
-        controls.tick(performance.now() + 4100, .1);
+        controls.tick(performance.now() + 5400, .1);
         await vi.waitFor(() => expect(controls.current()).toBe(target));
         expect(score.sequence.position).toBe(target);
         expect(score.read().scenery.caption).toBe(1);
@@ -207,7 +209,7 @@ describe("welcome timeline", () => {
       viewport.dispatchEvent(new Event("touchstart"));
       viewport.dispatchEvent(new Event("scroll"));
       expect(onPlaying).toHaveBeenLastCalledWith(true);
-      controls.tick(performance.now() + 2000, .1);
+      controls.tick(performance.now() + 2300, .1);
       expect(score.sequence.position).toBe(chapterTimes[2]);
       touch("touchstart", 240);
       expect(touch("touchmove", 320)).toBe(false);
@@ -266,14 +268,24 @@ describe("welcome timeline", () => {
       tick(6100);
       expect(controls.current()).toBe(chapterTimes[1]);
       tick(6200);
-      tick(6400);
-      expect(score.sequence.position).toBeCloseTo(6.2);
+      tick(6470);
+      expect(score.sequence.position).toBeCloseTo(6.002, 4);
+      tick(7550);
+      expect(score.sequence.position).toBeCloseTo(6.25);
+      Object.assign(document, { hidden: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      Object.assign(document, { hidden: false });
+      tick(12550);
+      expect(score.sequence.position).toBeCloseTo(6.25);
+      tick(15250);
+      expect(score.sequence.position).toBeCloseTo(9.75);
       controls.goTo(chapterTimes[1]);
       expect(controls.touring()).toBe(false);
-      tick(7000);
+      tick(17450);
+      expect(score.sequence.position).toBe(chapterTimes[1]);
       controls.goTo(chapterTimes[2]);
       expect(controls.moving()).toBe(true);
-      tick(8800);
+      tick(19750);
       expect(score.sequence.position).toBe(chapterTimes[2]);
     } finally {
       controller.abort();
@@ -298,7 +310,14 @@ describe("welcome timeline", () => {
     });
   });
 
-  it("uses the same timing for numbered scenes and wheel steps", () => {
+  it("finds the nearest stop regardless of distance", () => {
+    expect(nearestStop(2.1)).toBe(2);
+    expect(nearestStop(5.6)).toBe(6);
+    expect(nearestStop(12.4)).toBe(14);
+    expect(nearestStop(19.6)).toBe(20);
+  });
+
+  it("uses the same timing for numbered scenes and swipe steps", () => {
     for (const [index, start] of chapterTimes.slice(0, -1).entries()) {
       const end = chapterTimes[index + 1];
       const forward = playbackRange(start, nextStop(start, 1)!, false);

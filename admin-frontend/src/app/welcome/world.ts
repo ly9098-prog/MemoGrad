@@ -45,7 +45,10 @@ export async function createWorld(
   keyLight.position.fromArray(studio.key.position);
   const fillLight = new HemisphereLight(studio.sky, studio.bounce, studio.fill);
   fillLight.groundColor.lerp(keyLight.color, clay.wrap);
-  rooms.add(keyLight, fillLight);
+  // 暖色轮廓光：从右后方勾出奶蛙与电脑边缘，补足平面光影层次（不启用实时阴影）
+  const rimLight = new DirectionalLight(studio.rim.color, studio.rim.intensity);
+  rimLight.position.fromArray(studio.rim.position);
+  rooms.add(keyLight, fillLight, rimLight);
   let track: ReturnType<typeof createRunner> | undefined;
   let runnerAsset: ReturnType<typeof loadAsset> | undefined;
   function loadRunner(priority: RequestPriority) {
@@ -182,7 +185,7 @@ export async function createWorld(
     next.morphTargetInfluences = full.morphTargetInfluences;
     optimizeFrogSkin(next);
     const staging = new Scene();
-    staging.add(next, keyLight.clone(), fillLight.clone());
+    staging.add(next, keyLight.clone(), fillLight.clone(), rimLight.clone());
     try {
       if (!await preparation.enqueue(() => renderer.compileAsync(staging, camera), 15, "poses")) return;
       if (!await preparation.enqueue(() => drawClipped(renderer, staging, camera), 15, "poses") || signal.aborted) return;
@@ -270,7 +273,7 @@ export async function createWorld(
     width = Math.max(1, canvas.clientWidth);
     height = Math.max(1, canvas.clientHeight);
     const ratio = preview
-      ? Math.min(Math.max(1.6, window.devicePixelRatio), 3, Math.sqrt(5_000_000 / (width * height)))
+      ? Math.min(Math.max(1.6, window.devicePixelRatio), 2.25, Math.sqrt(3_400_000 / (width * height)))
       : Math.min(window.devicePixelRatio, ratioLimit, maxSceneRatio(),
         Math.sqrt(3_400_000 / (width * height)), 2880 / width);
     if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio) || renderer.getPixelRatio() !== ratio) {
@@ -280,10 +283,10 @@ export async function createWorld(
 
   function sampleFrame(interval: number) {
     if (preview || window.devicePixelRatio <= 1 || interval <= 0) return;
-    slowFrames = interval > 45 && interval < 500 ? slowFrames + 1 : 0;
+    slowFrames = interval > 34 && interval < 500 ? slowFrames + 1 : 0;
     fastFrames = interval < 21 ? fastFrames + 1 : 0;
     const ratio = renderer.getPixelRatio();
-    if (slowFrames >= 10 && ratio > 1.15) {
+    if (slowFrames >= 6 && ratio > 1.15) {
       ratioLimit = Math.max(1.15, ratio * .8);
     } else if (fastFrames >= 120 && ratioLimit < maxSceneRatio()) {
       const nextLimit = Math.min(maxSceneRatio(), ratioLimit + .2);

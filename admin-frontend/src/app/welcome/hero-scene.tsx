@@ -373,7 +373,8 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
       <link rel="preload" as="image" href="/welcome/desk-preview.webp" fetchPriority="high" media={motionMedia} />
       <header className={styles.header}>
         <a className={styles.brand} href="#top" aria-label="MemoGrad 首页" onClick={() => { pendingPosition.current = chapterTimes[0]; }}>
-          <Image src="/welcome/memograd-mark.svg" width={40} height={40} unoptimized alt="" />MemoGrad
+          <Image src="/welcome/memograd-mark.svg" width={36} height={36} unoptimized alt="" />
+          <span>Memo<em>Grad</em></span>
         </a>
         <nav aria-label="页面导航" className={styles.navigation}>
           <a href="#subjects" onClick={(event) => { pendingPosition.current = chapterTimes[1]; if (ready) { event.preventDefault(); goTo(1); } }}>四科试练</a>
