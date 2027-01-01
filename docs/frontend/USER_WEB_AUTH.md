@@ -1,8 +1,9 @@
 # 用户 Web 认证入口
 
-> 更新时间：2026-12-31
-> 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页、首次设置密码与登录衔接，2026-12-31 优化交互与刷新）：
+> 更新时间：2027-01-01
+> 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页、首次设置密码与登录衔接，2026-12-31 优化交互与刷新，2027-01-01 增补今日复习工作区）：
 > - 用户 Web 侧栏将“刷题”和“知识点练习”收拢到“练习”分组；`/practice/knowledge` 保留知识地图目录、随机练习与交卷后统计刷新，见 [知识点练习页](#2026-12-31-知识点练习页practiceknowledge)。
+> - 用户 Web 新增 `/mistakes/review` 今日复习工作区，统一承接首页今日复习与错题本“到期复习”入口，见 [今日复习工作区](#2027-01-01-今日复习工作区mistakesreview)。
 > - 2026-12-30 普通用户首次设置密码改为只输入新密码并完成滑块确认；后端静默生成稳定随机登录名。重新登录页通过同源一次性 `sessionStorage` 消费并预填后端返回的最终登录标识（优先已验证邮箱，否则生成别名），不写入 URL、不使用 `localStorage`，无该状态时安全回退。普通用户密码策略统一为至少 8 个 Unicode 码点、至多 72 个 UTF-8 字节，允许空格和中文，不再强制大小写/数字组合；Admin 密码策略保持独立。
 > - 根路径按请求 `Host` 分流（`admin-frontend/src/app/page.tsx:8-17`）：Admin Host 进入 `/dashboard`，其他 Host 进入 `/welcome`。`/welcome` 为 Three.js + Theatre.js 四幕产品官网，未登录访客仍可通过页面入口进入用户登录/注册流程。
 > - 用户 `/account/login` 当前包含账号密码、邮箱验证码、注册、GitHub，以及由 `/auth/wechat/capabilities` 能力接口条件启用的微信 Web 登录；管理员 `/login` 支持用户名密码、已验证邮箱验证码与 `/forgot-password` 找回密码。
@@ -113,6 +114,19 @@
 - 未连接微信的用户看到“绑定微信账号 · 敬请期待”静态占位；无微信绑定接口、挑战、二维码或实际账号合并功能。
 - OAuth 参考：[GitHub 官方授权流程](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)。真实 GitHub 授权和收件箱验码尚需真实账号验收；本地验证使用临时数据库与隔离 API fixture。相关后端错误回跳和前端流程已随 `f8d46d9b` 发布生产。
 
+<a id="2027-01-01-今日复习工作区mistakesreview"></a>
+
+## 2027-01-01 今日复习工作区（/mistakes/review）
+
+- 路由与入口：页面为 `admin-frontend/src/app/(admin)/mistakes/review/page.tsx`，交互集中在 `admin-frontend/src/components/learner/mistakes/review-workspace.tsx`，逐题反馈与变式入口在 `review-feedback.tsx`。首页今日复习卡以 `?autostart=1` 进入并自动领取首批；错题本“到期复习”按所选每组题数跳转 `?batch_size=`（10/20/30，选“全部”按后端单组上限 40）；普通错题重练仍走 `/practice`，不得借 `/practice/batch-submit` 代替复习提交。管理员会话（`accessMode !== "user"`）显示“今日复习”引导占位，不请求用户复习接口。
+- URL 与题量：`batch_size` 取 5/10/20/30/40，默认 10，越界值夹到该区间，页面内也可切换每组题数；`autostart=1` 仅在概览仍有剩余题时自动领取，且只执行一次。
+- 数据与契约（复用现有 `/api/v1`，无新增 API、表结构或迁移）：`GET /review/today/overview`、`POST /review/today/next-batch`（`batch_size`）、`POST /review/grade-batch`、`GET /review/today/result`、`POST /review/{schedule_id}/master`/`unmaster`、`GET /review/questions/{question_id}/variants`。字段与排序口径见 [错题与复习 API](../backend/api/03-wrong-review.md) 与 [复习算法](../architecture/REVIEW_ALGORITHM.md)。
+- 概览：展示剩余题量、今日进度（已完成/到期）、预计分钟、今日到期、已逾期、剩余批次与“建议先做”；软预算提示为“今日建议先做 X 道，其余 Y 道可以继续领取，不会硬截断”；目标考期已过时提示预算已回退为每日 40 道软建议，考期提示按 `exam_phase`、`days_to_exam`、`plan_target_date` 展示；剩余为 0 时开始按钮禁用并提供“去练习新题”。
+- 作答与草稿：逐题作答，答案与当前题按“用户 + `group_id`”写入 `localStorage`，同组重新领取或刷新后恢复，提交成功后清除；草稿读写失败（隐私模式、配额）不阻断流程。
+- 提交与幂等：只提交已作答题，未答题留在待复习队列；至少作答一题才可提交。每份提交带逐题 `request_id`，网络失败保留同一份 payload 重试，不重复计时；400/409 或逐题 `refresh_required` 视为任务状态已变化，锁定作答并提示刷新后重新领取最新概览与题目，已成功题目不重复计入；`grade-batch` 超时为 120 秒。
+- 反馈与后续：逐题展示结果、下次复习时间与解析；同知识点变式可用时以单题随机练习打开 `/practice`（`question_ids`、`autostart=1`，回跳 `/mistakes/review`）。可对题目标记掌握（从当前批次移除并刷新概览，提示可撤销）或撤销掌握；撤销时若排期已移出复习计划（`active=false`）则提示无法撤销。提交后失效 `wrong-questions`、`wrong-stats`、`wrong-task-flow`、`review-today` 缓存；“继续”时重新获取概览，仍有剩余则领取下一组，否则展示 `/review/today/result` 今日结果。
+- 边界：页面只是 `/review/today/*` 契约的 Web 外壳，复习排序、今日软预算、版本化间隔（新错题 `retention_v2`、存量 `sm2_v1`）、考期分散与并发锁均以后端为准；`v5.6.6`（`f2029feca`，Deploy `53075717209`）的部署验收未包含本页逐功能生产验收，真实复习流程仍待生产账号验证。
+
 <a id="2026-12-30-知识点练习页practiceknowledge"></a>
 <a id="2026-12-31-知识点练习页practiceknowledge"></a>
 
@@ -126,7 +140,7 @@
 - 交卷后：交卷成功后立即失效当前用户的 knowledge-map 概览、知识点目录与 `practice-subjects` 前缀缓存，并记录待确认的练习 `request_id`。结果页与提前返回的知识点页都调用 `GET /api/v1/practice/session/knowledge-summary?request_id=<submission_request_id>`：`processing` 每 2 秒轮询、最多 8 次（约 16 秒）；网络或 5xx 最多 3 次按 1/2/4 秒退避，也可手动重新检查；404/401/422 不自动重试并分别处理。等待耗尽仍为 `processing` 时显示“知识点仍在汇总中”和“重新检查”，不显示最终 0 或空变化。`ready` 后停止轮询、展示 chapter/points，并在返回或刷新知识点页前再次失效 overview、`knowledge-practice` 与 `practice-subjects` 前缀；`unavailable` 不显示知识点变化区、不自动重试，并仍失效一次知识地图查询。响应不存在 `failed`，继续轮询或投影异常停留在 `processing` 时由上述超时态兜底，避免无限轮询。知识点页重新挂载时也会重新请求概览与当前科目目录；页面不乐观累加或伪造统计。结果页继续识别知识点练习的 `return_to` 并显示“返回知识点练习”入口。401 沿用现有会话过期处理（跳转 `/account/login?next=…` 且不触发知识点接口）；目录 404 提示目录已变化并可重载；其他失败可重试重载。
 - 文案与范围边界：“目录关联题量”只说明考纲关联的题目数，不代表练习服务实际题池或本次发题数；实际发题以 `GET /practice/questions` 返回为准，多父边场景下练习范围可能大于目录题量（见 [知识图谱兼容基线](../architecture/KNOWLEDGE_GRAPH_COMPATIBILITY.md)）。
 - 验证（2026-12-31）：`admin-frontend/npm run check` 通过：TypeScript、全量 ESLint（0 errors、73 条既有 warnings）、267 个 Vitest 文件／2787 项测试与 Next 生产构建。真实浏览器 fixture 在 1440px 与 390px 下验证侧栏“练习”二级目录、目录一级收起与二级展开、即输即搜/IME/清空、筛选高度过渡、排序 FLIP 与 reduced-motion、帮助弹层键盘与裁切、精简文案，以及交卷返回后的有限轮询与缓存失效。另以 `tellin` 后端独立 web/worker/scheduler 和 Redis 完成真实联调：父知识点 `include_descendants=1` 作答两题后，列表与概览从 `4/3/1` 刷新为 `6/4/2`，父节点 direct 仍为 0，`knowledge-summary` 从 `processing/2` 轮询到 `ready/0` 后重新请求 overview 与 subject；1440px 与 390px 无横向溢出。本轮未修改后端；`scope_ready=false`、目录 404 等稳定环境分支由 fixture 与单测覆盖，PostgreSQL 大数据量性能不在本轮验收范围。
-- 提交与发布状态：本轮为本地可审阅改动，未提交、未推送、未部署；2026-12-30 的历史实现记录见 [BUGS_HISTORY](../project/BUGS_HISTORY.md)。
+- 提交与发布状态（2027-01-01 核验）：本页交互优化 `89ca768c0`（2026-12-31）已合入 `main`；初版 `fa60a3b7a` 随 `v5.6.5` 部署，优化后的页面代码随 `v5.6.6`（`f2029fecaea75e5f975715dfacf3062d691e3fd8`，Deploy `53075717209`）进入生产镜像，未单独执行该页面的生产逐功能验收。2026-12-30 的历史实现记录见 [BUGS_HISTORY](../project/BUGS_HISTORY.md) 与 [CHANGELOG](../project/CHANGELOG.md)。
 
 ## 2026-11-27 用户 Web 学习端（/dashboard、/practice、/mistakes）
 

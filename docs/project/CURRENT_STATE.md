@@ -1,14 +1,14 @@
 ---
-title: 当前实现快照（2026-12-29）
+title: 当前实现快照（2027-01-01）
 type: current
 status: active
 owner: backend
-updated: 2026-12-29
+updated: 2027-01-01
 tags: [current, architecture, api, database, admin, miniprogram, deploy]
 canonical: true
 ---
 
-# 当前实现快照（2026-12-29）
+# 当前实现快照（2027-01-01）
 
 > 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。
 > **版本边界**：生产运行 revision 为 `f2029fecaea75e5f975715dfacf3062d691e3fd8`（annotated tag `v5.6.6`，Deploy `53075717209`，release_id `53075717209-1`）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 `v5.6.3` 已部署基线。2027-01-01 已执行一次 v38→v41 Schema 维护迁移，生产库 `alembic_version=v41_review_schedule_mastered_at`；后续文档提交不改写生产版本。
@@ -232,7 +232,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 - `a064a942c` 的 readiness、role health、OCR readiness 与 K3s 协议 1 改动已随 `v5.6.3` 部署；服务器 `release.py` 已安装协议预检并经 `v5.6.3` 发布实际验证。普通 Deploy 只替换镜像，是否已将 worker/scheduler exec 探针写入在线 Deployment 清单需以实际清单核验，本页不据渲染器源码断言。
 - `.gitignore` 当前放行 `docs/**/*.md`、`_meta/catalog.json`、`_meta/search-index.json` 和 `scripts/docs` 的维护文件；既有已跟踪的图片、日志、JSON 等证据不会因此自动取消跟踪。核验时 `docs/` 有 520 个已跟踪文件（365 个 Markdown 及 155 个既有证据/工具文件）。实际状态仍以 `git status` 和 `git ls-files docs` 为准。
 - 此前的 CodeQL / Secret Scanning 整改、Admin 权限边界修复已随 `v5.6.1` 发布并包含在 `v5.6.2` 生产基线中；`a064a942c` 是 2026-12-29 的 readiness/role health/K3s 发布协议提交，不应与旧安全整改或生产版本混同。
-- 按知识点练习（后端 `50a3b6d80`、前端 `fa60a3b7a`）已包含在 `v5.6.5` 生产镜像中；现有验证只覆盖隔离 SQLite 真实后端联调、浏览器 E2E 与定向回归，本次部署验收未包含该功能的生产流程验收；真实异步投影 worker 更新、PostgreSQL 大数据量性能与微信小程序真机验收仍未完成。目录题量与练习实际题池在多父边场景和整科目入口下可能不一致，详见 [知识图谱兼容基线](../architecture/KNOWLEDGE_GRAPH_COMPATIBILITY.md)。
+- 按知识点练习（后端 `50a3b6d80`、前端初版 `fa60a3b7a`）已包含在 `v5.6.5` 生产镜像中，交互优化 `89ca768c0`（搜索/排序/帮助/交卷统计刷新）已随 `v5.6.6` 进入生产；现有验证覆盖隔离 SQLite 真实后端联调、浏览器 E2E、定向回归与前端全量检查，部署验收未包含该功能的生产逐功能流程，真实异步投影 worker 更新、PostgreSQL 大数据量性能与微信小程序真机验收仍未完成。目录题量与练习实际题池在多父边场景和整科目入口下可能不一致，详见 [知识图谱兼容基线](../architecture/KNOWLEDGE_GRAPH_COMPATIBILITY.md)。
 - `v5.6.6` 部署验收覆盖镜像 digest、8/8 Deployment 与 Pod、集群内 readiness、公网五项入口、Sentry 3.x 初始化日志、迁移标记、定时器与备份；复习调度 v38→v41 迁移核对了存量策略与掌握时间戳数据，但未做逐功能生产验收、小程序真机验收或恢复演练；offsite 备份仍按配置 inactive。
 
 ## 12. 继续阅读

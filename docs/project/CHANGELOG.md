@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-12-31：复习调度重构与 Web 今日复习工作区（`9303061be`，已随 v5.6.6 部署）
+
+- **合并与范围**：`9303061be` 将 `ly9098-prog/review-scheduling-feasibility`（`3f71eb066`）合入 `main`，包含版本化复习间隔策略、今日软预算与考期分散、同知识点变式、计时归属表与并发安全改造，以及 Web `/mistakes/review` 工作区与小程序今日复习同步更新；合并无冲突，合并树与受审特性提交一致，无部署工具变更。
+- **后端**：新增 `REVIEW_SCHEDULE_POLICY`（新错题默认 `retention_v2`，存量与历史记录保真为 `sm2_v1`）、`review_interval_policy.py`、`review_exam_planning.py`（按学习计划与考期计算软预算、14 天内降载 25%、考前最多 7 天分散）、`review_variants.py` 与 `review_session_occurrences` 计时归属；`review_scheduler.py` 按用户全局锁与规范题目锁顺序串行，批内重复返回 `REVIEW_BATCH_DUPLICATE`，错误结果使用所属排期的 `algorithm_version`。迁移 `v39_review_interval_policy`、`v40_review_session_occurrences`、`v41_review_schedule_mastered_at`（当前 head）。
+- **前端与小程序**：Web 新增 `/mistakes/review` 今日复习工作区（软预算与优先级、逐题提交与幂等重试、旧版本刷新、变式入口、掌握/撤销），首页与错题本入口统一进入该页；小程序 `review-today` 同步阶段、优先级与考期提示。
+- **验证**：合并后 `compileall`、`ruff` 通过，`alembic heads` 单头 `v41_review_schedule_mastered_at`；后端复习套件 212 项通过、32 项 PostgreSQL-only 跳过，`deploy/k3s/tests` 469 项通过、5 项跳过，小程序复习断言 32 项与 Vitest 复习/路由 29 项通过，`docs/kb.py check --strict` 与 `git diff --check` 通过。PostgreSQL 专属用例与新增 CI PostgreSQL 服务在合并时尚未在 CI/生产验证。
+- **部署与边界**：生产于 2027-01-01 由 `v38_notification_channels` 经 v39/v40 维护迁移升至 v41（停机约 44 秒），随后 `v5.6.6`（`f2029feca`，Deploy `53075717209`）完成发布；页面与调度的生产逐功能验收未执行，详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 与 [复习间隔策略迁移](../backend/REVIEW_INTERVAL_POLICY_MIGRATION.md)。
+
+## 2026-12-31：知识点练习页交互优化与交卷统计刷新（`89ca768c0`，已随 v5.6.6 部署）
+
+- **交互**：`/practice/knowledge` 增加即输即搜（250ms 防抖、IME 期间不提交、回车立即提交、Escape/清空即时）、搜索与筛选只作用于当前范围子树、“只看有题知识点”与按目录/题量排序（FLIP 过渡并遵循 `prefers-reduced-motion`）、可访问帮助弹层说明题量/覆盖/答题记录/当前范围口径；目录一级可收起、二级默认收起并在切换科目后重置。
+- **刷新**：交卷后记录待确认练习 `request_id`，结果页与返回知识点页通过 `GET /practice/session/knowledge-summary` 有限轮询（`processing` 每 2 秒、最多 8 次；网络/5xx 最多 3 次退避）；`ready` 后再次失效 overview、`knowledge-practice` 与 `practice-subjects` 缓存，`unavailable` 不展示变化区；等待耗尽显示“仍在汇总中”与手动重新检查，不伪造 0 或空变化。
+- **验证与边界**：`admin-frontend/npm run check` 通过（TypeScript、ESLint 0 errors/73 条既有 warnings、267 个 Vitest 文件 2787 项测试与 Next 构建）；本地真实后端联调验证父知识点作答后的列表/概览刷新与 `knowledge-summary` 轮询；未修改后端，未执行生产逐功能或小程序真机验收。详见 [USER_WEB_AUTH](../frontend/USER_WEB_AUTH.md#2026-12-31-知识点练习页practiceknowledge)。
+
 ## 2026-12-30：Web 按知识点练习页与知识地图可练题量（本地提交）
 
 - **前端（`fa60a3b7a`，分支 `ly9098-prog/web-knowledge-practice`）**：新增用户 Web `/practice/knowledge` 知识点练习页，读取 `knowledge-map/overview` 与 `subjects/{subject_id}` 展示知识点目录、去重可练题量与答题统计，按 `knowledge_point_id` + `include_descendants` 发起随机练习；交卷后失效知识地图缓存并返回该页。非法深链、`scope_ready=false`、404/503 与 Admin 会话有独立状态，不把未知题量显示为 0；整科目入口只展示概览并禁用开始，避免与普通科目题池口径混淆。详见 [USER_WEB_AUTH](../frontend/USER_WEB_AUTH.md#2026-12-30-知识点练习页practiceknowledge)。
