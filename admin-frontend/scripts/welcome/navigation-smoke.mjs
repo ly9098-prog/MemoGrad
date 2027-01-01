@@ -83,6 +83,17 @@ for (const [device, viewport, hasTouch] of [
     const noScript = await browser.newContext({ viewport, javaScriptEnabled: false });
     try {
       const direct = await noScript.newPage();
+      await direct.goto(welcomeUrl);
+      const stats = direct.locator('[aria-label="MemoGrad 概览"] strong');
+      assert.deepEqual(await stats.allTextContents(), ["2009–2027", "4 科", "238 条", "自动回流"]);
+      const cards = direct.locator('[aria-labelledby="features-title"] article');
+      assert.equal(await cards.count(), 3);
+      assert.ok(await cards.evaluateAll(items => items.every(item => item.checkVisibility({ opacityProperty: true }))));
+      assert.match(await direct.locator('[aria-labelledby="loop-title"]').innerText(), /小程序开启 AI 后/);
+      await direct.setViewportSize({ width: 390, height: 844 });
+      assert.ok(await direct.locator("#intro").evaluate(title => parseFloat(getComputedStyle(title).fontSize) >= 47));
+      await direct.setViewportSize(viewport);
+      console.log("PASS", name, "server-rendered welcome and mobile title");
       await direct.goto(new URL("/account/login", base).href);
       assert.equal(await direct.locator("#learner-login-title").isVisible(), true);
       assert.equal(await direct.evaluate(() => getComputedStyle(document.body).backgroundImage), "none");

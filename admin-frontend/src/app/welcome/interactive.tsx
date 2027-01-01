@@ -14,7 +14,7 @@ export function MiniProgram() {
         <span className={styles.chat} aria-hidden><MessageCircle /><MessageCircle /></span>
         微信小程序
       </DialogTrigger>
-      <DialogContent className="max-w-sm text-center">
+      <DialogContent className={`max-w-sm text-center ${styles.glassDialog}`} overlayClassName={styles.glassOverlay}>
         <DialogTitle>微信打开 MemoGrad</DialogTitle>
         <Image className="mx-auto my-5" src="/images/memograd-mini.jpg" width={210} height={210} unoptimized alt="MemoGrad 微信小程序码" />
         <DialogDescription>用微信扫一扫，或保存小程序码后在微信中识别。</DialogDescription>
@@ -98,7 +98,7 @@ export function SubjectPractice() {
               <Image src={"/welcome/" + subject.icon + ".webp"} alt="" width={96} height={96} unoptimized />
               <span>{subject.title}<small>试做一题 <ArrowUpRight size={16} aria-hidden /></small></span>
             </DialogTrigger>
-            <DialogContent className="max-w-lg"><PracticeQuestion subject={subject} /></DialogContent>
+            <DialogContent className={`max-w-lg ${styles.glassDialog}`} overlayClassName={styles.glassOverlay}><PracticeQuestion subject={subject} /></DialogContent>
           </Dialog>
         ))}
       </div>

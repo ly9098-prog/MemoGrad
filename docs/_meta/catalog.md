@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**367**
-- 生成时间：2027-01-01T12:52:53+08:00
+- 生成时间：2027-01-02T01:44:10+08:00
 
 ## 根目录入口（29）
 
@@ -413,7 +413,7 @@
 | 文档 | 类型 | 更新 | 摘要 |
 |---|---|---|---|
 | [OCR识别异常](../project/BUGS.md) | reference | 2027-01-01 | 本轮修复已全面处理以下 5 个案例 + 5 个系统性架构问题（P0-P1）， 详见下方各案例标记和文末修复总结 |
-| [Bugs History](../project/BUGS_HISTORY.md) | historical | 2027-01-01 | 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准 |
+| [Bugs History](../project/BUGS_HISTORY.md) | historical | 2027-01-02 | - 现象：滚动停稳后的吸附从未生效；统计数字在进入视口时先跳到 0 再滚到终值；/welcome 因读取 searchParams 退化为动态渲染；桌面顶栏透明时正文从字标下方穿过。 - 原因：吸附用 snapTime 取落点，其自身已把差值限制在 0.015 秒内，守卫却要求大于 0.02 秒，条件恒为假。计数把 useState 初值设为终值以保证无脚本可读，动画又从 0 开始，首次渲染因此回跳。首屏标题为支持 ?hero=hook 读取了 searchParams。顶栏… |
 | [变更日志](../project/CHANGELOG.md) | historical | 2027-01-01 | 记录项目重大变更 |
 | [当前实现快照（2026-12-29）](../project/CURRENT_STATE.md) | active | 2026-12-29 | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 f2029fecaea75e5f975715dfacf3062d691e3fd8（annotated tag v5.6.6，Deploy 53075717209，releaseid 53075717209-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 v5.6.3 已部署基线。2… |
 | [Deploy Bugs History — 部署问题与修复记录](../project/DEPLOY_BUGS_HISTORY.md) | historical | 2027-01-01 | 2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md |
