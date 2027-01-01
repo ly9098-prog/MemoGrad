@@ -23,6 +23,7 @@ function contrast(a, b) {
 for (const [device, viewport, hasTouch] of [
   ["desktop", { width: 1280, height: 800 }, false],
   ["tablet", { width: 834, height: 1194 }, true],
+  ["mobile", { width: 390, height: 844 }, true],
 ]) {
   const name = browserName + " " + device;
   const browser = await engine.launch();
@@ -142,6 +143,25 @@ for (const [device, viewport, hasTouch] of [
       assert.ok(await direct.locator("#intro").evaluate(title => parseFloat(getComputedStyle(title).fontSize) >= 47));
       await direct.setViewportSize(viewport);
       console.log("PASS", name, "server-rendered welcome and mobile title");
+      // 无脚本时 IntersectionObserver 不存在，固定透明顶栏会压在深色条上（同色 1:1）；顶栏必须回退为随文档滚动。
+      const noScriptHeader = await direct.evaluate(() => {
+        const header = document.querySelector("header");
+        const style = getComputedStyle(header);
+        return { position: style.position, background: style.backgroundColor, onDark: header.dataset.onDark ?? null };
+      });
+      assert.equal(noScriptHeader.position, "absolute", "without scripting the header must not stay fixed over dark bands");
+      assert.equal(noScriptHeader.background, "rgba(0, 0, 0, 0)", "the no-script header must stay fully transparent");
+      assert.equal(noScriptHeader.onDark, null, "the no-script header cannot switch its foreground colour");
+      const noScriptOverlap = await direct.evaluate(() => {
+        const band = document.querySelector('[aria-label="MemoGrad 概览"]');
+        window.scrollTo(0, band.getBoundingClientRect().top + scrollY - 8);
+        return {
+          headerBottom: Math.round(document.querySelector("header").getBoundingClientRect().bottom),
+          bandTop: Math.round(band.getBoundingClientRect().top),
+        };
+      });
+      assert.ok(noScriptOverlap.headerBottom <= noScriptOverlap.bandTop + 1, `without scripting the header must not cover the dark band (${noScriptOverlap.headerBottom} > ${noScriptOverlap.bandTop})`);
+      console.log("PASS", name, "no-script header falls back above the dark bands");
       await direct.goto(new URL("/account/login", base).href);
       assert.equal(await direct.locator("#learner-login-title").isVisible(), true);
       assert.equal(await direct.evaluate(() => getComputedStyle(document.body).backgroundImage), "none");
@@ -156,11 +176,16 @@ for (const [device, viewport, hasTouch] of [
         await scroller.goto(welcomeUrl, { waitUntil: "domcontentloaded" });
         await scroller.waitForSelector('section[data-ready="true"]', { timeout: 20000 });
         await scroller.waitForTimeout(1200);
+        // 生产结构断言：舞台必须由 data-welcome-stage 标记、正好一屏高，旅程为 5.5 屏。
         const journey = await scroller.evaluate(() => {
           const el = document.querySelector('section[aria-label="MemoGrad 产品介绍"]');
-          const canvas = el.querySelector("canvas");
-          return { height: el.offsetHeight, stage: canvas?.parentElement?.clientHeight ?? canvas?.clientHeight ?? 0 };
+          const stage = el.querySelector("[data-welcome-stage]");
+          return { height: el.offsetHeight, stage: stage?.clientHeight ?? 0, viewport: innerHeight };
         });
+        assert.ok(journey.stage > 0, "the journey must expose its sticky stage via data-welcome-stage");
+        assert.ok(Math.abs(journey.stage - journey.viewport) <= 1, `the stage must stay one viewport tall (${journey.stage} vs ${journey.viewport})`);
+        assert.ok(Math.abs(journey.height - journey.stage * 5.5) <= 2, `the journey must stay 5.5 stages tall (${journey.height} vs ${journey.stage * 5.5})`);
+        console.log("PASS", name, "production stage geometry");
         const readScene = () => scroller.evaluate(() => {
           const el = document.querySelector('section[aria-label="MemoGrad 产品介绍"]');
           return { y: Math.round(scrollY), scene: el.getAttribute("data-scene"), canvas: Math.round(el.querySelector("canvas").clientHeight) };
@@ -176,6 +201,44 @@ for (const [device, viewport, hasTouch] of [
         assert.deepEqual(scenes, [...scenes].sort((a, b) => a - b), `scene must never step back while scrolling down: ${JSON.stringify(sweep)}`);
         assert.ok(sweep.every(sample => (Number(sample.scene) === 3) === (sample.canvas < journey.stage)), `canvas height must follow the scene: ${JSON.stringify(sweep)}`);
         console.log("PASS", name, `scene 3 handoff stays monotonic (${scenes.join(",")})`);
+        // 第四幕画布带 margin-top 与 translate/scale：热点必须按真实渲染盒落在画面上（修复前偏上约 124px）。
+        // 先进入第四幕稳定区（caption 到 1 热点才显示），再触发一帧让 align() 用当前画布盒重算。
+        await scroller.evaluate(() => window.scrollTo(0, 2400));
+        await scroller.waitForFunction(() => document.querySelector("[data-hotspot]")?.hidden === false, undefined, { timeout: 8000 });
+        await scroller.waitForTimeout(900);
+        await scroller.mouse.move(viewport.width / 2, viewport.height / 2);
+        const hotspot = await scroller.evaluate(() => {
+          const el = document.querySelector('section[aria-label="MemoGrad 产品介绍"]');
+          const button = el.querySelector("[data-hotspot]");
+          const canvas = el.querySelector("canvas");
+          const stage = el.querySelector("[data-welcome-stage]");
+          if (!button?.dataset.canvasArea) return null;
+          const area = JSON.parse(button.dataset.canvasArea);
+          const canvasBox = canvas.getBoundingClientRect();
+          const stageBox = stage.getBoundingClientRect();
+          const scaleX = canvasBox.width / canvas.clientWidth;
+          const scaleY = canvasBox.height / canvas.clientHeight;
+          const expected = {
+            left: canvasBox.left - stageBox.left + area.left * scaleX,
+            top: canvasBox.top - stageBox.top + area.top * scaleY,
+          };
+          const box = button.getBoundingClientRect();
+          return {
+            dx: Math.round(box.left - stageBox.left - expected.left),
+            dy: Math.round(box.top - stageBox.top - expected.top),
+            canvasOffset: Math.round(canvasBox.top - stageBox.top),
+            canvasShrunk: Math.round(stageBox.height - canvasBox.height),
+            rawOffset: Math.round(expected.top - area.top),
+            scene: el.getAttribute("data-scene"),
+          };
+        });
+        assert.ok(hotspot, "scene 4 must position its hotspot from the rendered canvas");
+        assert.equal(hotspot.scene, "3", "the hotspot coordinate check must run in scene 4");
+        assert.ok(hotspot.canvasOffset > 40, `scene 4 canvas must sit below the stage top (${hotspot.canvasOffset}px)`);
+        assert.ok(hotspot.canvasShrunk > 40, `scene 4 canvas must be shorter than the stage (${hotspot.canvasShrunk}px)`);
+        assert.ok(hotspot.rawOffset > 50, `the canvas offset must really shift hotspot coordinates (${hotspot.rawOffset}px)`);
+        assert.ok(Math.abs(hotspot.dx) <= 2 && Math.abs(hotspot.dy) <= 2, `hotspot must match the rendered canvas area (dx=${hotspot.dx}, dy=${hotspot.dy})`);
+        console.log("PASS", name, `scene 4 hotspot tracks the canvas (${hotspot.rawOffset}px offset absorbed)`);
         // 从第四幕连续下滑到第五幕：过程不得倒退，落点必须越过旅程进入功能区。
         await scroller.evaluate(y => window.scrollTo(0, y), journey.height - journey.stage - 60);
         await scroller.waitForTimeout(1800);

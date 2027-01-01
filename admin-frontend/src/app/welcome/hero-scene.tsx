@@ -12,6 +12,7 @@ import { fetchModel, type loadAsset, type LoadState } from "./resources";
 import { chapters, chapterTimes, deskFrogUrl, introEnd, screenTimes, studyUrl } from "./timeline";
 import state from "./welcome.theatre.json";
 import styles from "./welcome.module.css";
+import { mapCanvasArea } from "./geometry";
 
 const motionMedia = "(prefers-reduced-motion: no-preference) and (min-height: 511px)";
 const startupTimeout = 10000;
@@ -155,16 +156,33 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
       const startTime = performance.now();
       let last = startTime;
       let painted = -Infinity;
+      // 第四幕画布带 margin-top 与 translate/scale，热点必须按真实渲染盒换算，否则会与画面错位。
+      let frameRects: { canvas: DOMRect; stage: DOMRect; size: { width: number; height: number } } | undefined;
+      const boxes = () => {
+        if (!frameRects) {
+          const stageBox = element.querySelector("[data-welcome-stage]") ?? element;
+          frameRects = {
+            canvas: target.getBoundingClientRect(),
+            stage: stageBox.getBoundingClientRect(),
+            size: { width: target.clientWidth, height: target.clientHeight },
+          };
+        }
+        return frameRects;
+      };
       function align(control: HTMLButtonElement, area: { left: number; top: number; width: number; height: number }, shown: boolean) {
         if (control.hidden === shown) control.hidden = !shown;
         if (!shown) return;
-        const position = `translate(${area.left}px, ${area.top}px)`;
+        const { canvas, stage, size } = boxes();
+        const mapped = mapCanvasArea(area, canvas, stage, size);
+        control.dataset.canvasArea = JSON.stringify(area);
+        const position = `translate(${mapped.left}px, ${mapped.top}px)`;
         if (control.style.transform !== position) control.style.transform = position;
-        if (control.style.width !== area.width + "px") control.style.width = area.width + "px";
-        if (control.style.height !== area.height + "px") control.style.height = area.height + "px";
+        if (control.style.width !== mapped.width + "px") control.style.width = mapped.width + "px";
+        if (control.style.height !== mapped.height + "px") control.style.height = mapped.height + "px";
       }
       const draw = (now: number) => {
         frame = 0;
+        frameRects = undefined;
         if (!visible || document.hidden || signal.aborted) return;
         const delta = Math.min(Math.max(0, now - last) / 1000, .14);
         world.sampleFrame(now - last);
@@ -431,7 +449,7 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
               disabled={!ready || playing || chapter !== 0}><span>敲敲键盘</span></button>
             <button ref={mouse} data-controls className={styles.prop} aria-label="点鼠标，发射星星"
               onClick={() => playback.current?.launch()} disabled={!ready || playing || chapter !== 0}><span>发射星星</span></button>
-            <button ref={hotspot} className={styles.hotspot} data-controls disabled={!ready || playing}
+            <button ref={hotspot} className={styles.hotspot} data-controls data-hotspot disabled={!ready || playing}
               style={phoneStatus ? { "--preview-offset": screen * 100 / (screenTimes.length - 1) + "%" } as CSSProperties : undefined}
               data-preview-poster={phoneStatus ? "" : undefined}
               aria-label={chapter === 2 ? "单击打开小程序预览，连点两下奶蛙试试" : phoneStatus ?? action} onClick={interact}
