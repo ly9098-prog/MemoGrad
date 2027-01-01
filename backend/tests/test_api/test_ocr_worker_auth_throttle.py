@@ -12,6 +12,9 @@ DoS boundary: spending an identity's budget must not stop a correct key.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import logging
 from types import SimpleNamespace
 
 import httpx
@@ -22,6 +25,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 import app.models  # noqa: F401 - register relationships before create_all
 from app.api.internal import ocr_worker
+from app.core.config import settings
 from app.core.database import Base, get_db
 
 pytestmark = pytest.mark.asyncio
@@ -121,3 +125,40 @@ async def test_missing_header_stays_a_plain_401(env):
     response = await env.client.post(URL)
     assert response.status_code == 401
     assert response.json()["detail"] == "Missing Worker-API-Key header"
+
+
+def test_failure_keys_are_keyed_digests_not_raw_values():
+    """Neither the attacker-chosen id nor the source address may be a key name.
+
+    A bare SHA-256 of a short, guessable value such as an IPv4 address is
+    reversible by enumeration; the counter is keyed with the server secret
+    instead. Changing the algorithm only resets the 300s window.
+    """
+    expected = hmac.new(
+        settings.APP_SECRET.encode("utf-8"),
+        b"internal-worker-auth\0worker\0gpu-1",
+        hashlib.sha256,
+    ).hexdigest()[:32]
+    key = ocr_worker._worker_identity_fail_key("gpu-1")
+
+    assert key == f"internal:worker-auth:fail:{expected}"
+    assert "gpu-1" not in key
+    assert key != ocr_worker._worker_identity_fail_key("gpu-2")
+    ip_key = ocr_worker._worker_ip_fail_key("203.0.113.7")
+    assert "203.0.113.7" not in ip_key
+
+
+async def test_failure_logs_carry_no_raw_identity_or_address(env, caplog, monkeypatch):
+    """The budget warning is a log line, so it must not leak the id or the IP."""
+    monkeypatch.setattr(ocr_worker, "_WORKER_AUTH_MAX_FAILURES", 0)
+
+    with caplog.at_level(
+        logging.WARNING, logger="postgraduate-ai.internal.ocr-worker"
+    ):
+        response = await env.client.post(URL, headers=_key(token="wrong"))
+
+    assert response.status_code == 429
+    messages = " ".join(record.getMessage() for record in caplog.records)
+    assert "identity_fingerprint=" in messages
+    assert f"{WORKER}/" not in messages
+    assert "ip=" not in messages

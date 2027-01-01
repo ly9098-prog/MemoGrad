@@ -10,6 +10,7 @@ Worker authentication:
 from __future__ import annotations
 
 import hashlib
+import hmac
 import logging
 import re
 import secrets
@@ -57,16 +58,31 @@ _WORKER_AUTH_MAX_FAILURES = 10
 _WORKER_AUTH_MAX_FAILURES_PER_IP = 50
 
 
+def _auth_fingerprint(kind: str, value: str) -> str:
+    """Keyed digest of a value that must not be stored or logged in clear text.
+
+    ``worker_id`` arrives unauthenticated in the ``Worker-API-Key`` prefix and a
+    client address is personal data, so neither may appear in a Redis key or a
+    log line. The server secret keys the digest (a bare SHA-256 of a short,
+    guessable value is reversible by enumeration); the counter only needs to be
+    stable, not reversible. Rotating ``APP_SECRET`` merely resets the 300s
+    failure window.
+    """
+    return hmac.new(
+        settings.APP_SECRET.encode("utf-8"),
+        f"internal-worker-auth\0{kind}\0{value}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()[:32]
+
+
 def _worker_identity_fail_key(worker_id: str) -> str:
     """Failure counter for one (unauthenticated) worker id."""
-    identity = hashlib.sha256(worker_id.encode("utf-8")).hexdigest()[:32]
-    return f"internal:worker-auth:fail:{identity}"
+    return f"internal:worker-auth:fail:{_auth_fingerprint('worker', worker_id)}"
 
 
 def _worker_ip_fail_key(client_ip: str) -> str:
     """Failure counter for one source address."""
-    ip_digest = hashlib.sha256(client_ip.encode("utf-8")).hexdigest()[:32]
-    return f"internal:worker-auth:fail-ip:{ip_digest}"
+    return f"internal:worker-auth:fail-ip:{_auth_fingerprint('ip', client_ip)}"
 
 
 async def _worker_ip_blocked(client_ip: str) -> bool:
@@ -142,7 +158,8 @@ async def verify_worker_api_key(
     # for the whole window.
     if await _worker_ip_blocked(client_ip):
         logger.warning(
-            "Worker key failure budget exhausted: ip=%s", client_ip
+            "Worker key failure budget exhausted: dimension=ip fingerprint=%s",
+            _auth_fingerprint("ip", client_ip),
         )
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -171,10 +188,13 @@ async def verify_worker_api_key(
     # A correct key has already returned above, so this budget can only ever
     # stop repeated failures for the same id; it can never reject a valid worker.
     if await _worker_identity_blocked(worker_id):
+        # Fingerprints only: the id is unauthenticated input and the address is
+        # personal data, so the warning carries neither in clear text.
         logger.warning(
-            "Worker key failure budget exhausted: worker_id=%s ip=%s",
-            worker_id,
-            client_ip,
+            "Worker key failure budget exhausted: dimension=identity "
+            "identity_fingerprint=%s ip_fingerprint=%s",
+            _auth_fingerprint("worker", worker_id),
+            _auth_fingerprint("ip", client_ip),
         )
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
