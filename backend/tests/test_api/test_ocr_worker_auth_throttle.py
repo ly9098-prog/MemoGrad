@@ -12,8 +12,6 @@ DoS boundary: spending an identity's budget must not stop a correct key.
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import logging
 from types import SimpleNamespace
 
@@ -25,7 +23,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 import app.models  # noqa: F401 - register relationships before create_all
 from app.api.internal import ocr_worker
-from app.core.config import settings
 from app.core.database import Base, get_db
 
 pytestmark = pytest.mark.asyncio
@@ -127,25 +124,28 @@ async def test_missing_header_stays_a_plain_401(env):
     assert response.json()["detail"] == "Missing Worker-API-Key header"
 
 
-def test_failure_keys_are_keyed_digests_not_raw_values():
-    """Neither the attacker-chosen id nor the source address may be a key name.
+def test_identity_counter_uses_a_keyed_slow_derivation():
+    """The id is credential-like, so a fast hash of it is not enough.
 
-    A bare SHA-256 of a short, guessable value such as an IPv4 address is
-    reversible by enumeration; the counter is keyed with the server secret
-    instead. Changing the algorithm only resets the 300s window.
+    ``worker_id`` is attacker-chosen and has a small input space; a bare SHA-256
+    (and equally an HMAC) over it is reversible by enumeration, which is what
+    CodeQL's ``py/weak-sensitive-data-hashing`` reported. The counter name now
+    derives from PBKDF2 keyed with the server secret - stability is all the
+    counter needs, so a rotation just resets the 300s window.
     """
-    expected = hmac.new(
-        settings.APP_SECRET.encode("utf-8"),
-        b"internal-worker-auth\0worker\0gpu-1",
-        hashlib.sha256,
-    ).hexdigest()[:32]
-    key = ocr_worker._worker_identity_fail_key("gpu-1")
+    fingerprint = ocr_worker._identity_fingerprint("gpu-1")
 
-    assert key == f"internal:worker-auth:fail:{expected}"
-    assert "gpu-1" not in key
-    assert key != ocr_worker._worker_identity_fail_key("gpu-2")
+    assert ocr_worker._IDENTITY_FINGERPRINT_ITERATIONS >= 100_000
+    assert len(fingerprint) == 32
+    assert "gpu-1" not in fingerprint
+    assert fingerprint != ocr_worker._identity_fingerprint("gpu-2")
+    assert ocr_worker._worker_identity_fail_key(fingerprint) == (
+        f"internal:worker-auth:fail:{fingerprint}"
+    )
+
     ip_key = ocr_worker._worker_ip_fail_key("203.0.113.7")
     assert "203.0.113.7" not in ip_key
+    assert ip_key != ocr_worker._worker_ip_fail_key("203.0.113.8")
 
 
 async def test_failure_logs_carry_no_raw_identity_or_address(env, caplog, monkeypatch):

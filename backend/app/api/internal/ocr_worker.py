@@ -58,16 +58,26 @@ _WORKER_AUTH_MAX_FAILURES = 10
 _WORKER_AUTH_MAX_FAILURES_PER_IP = 50
 
 
-def _auth_fingerprint(kind: str, value: str) -> str:
-    """Keyed digest of a value that must not be stored or logged in clear text.
+# Neither counter name may contain the value it counts. A client address is
+# personal data, and ``worker_id`` arrives unauthenticated in the
+# ``Worker-API-Key`` prefix, i.e. it is credential-like input with a small,
+# attacker-chosen space. The two dimensions therefore use different derivations:
+#
+# - the IP name uses a fast keyed digest (HMAC-SHA256). It is a stable opaque
+#   name, nothing more, and the value is not guessable-and-verified material.
+# - the identity name uses PBKDF2, the recommended derivation for
+#   limited-input-space values: a fast hash of a short credential-like id is
+#   reversible by enumeration, which is what
+#   ``py/weak-sensitive-data-hashing`` reported for the earlier bare SHA-256.
+#   It is computed only on a *rejected* attempt, after the IP gate has already
+#   passed, so its cost is bounded by ``_WORKER_AUTH_MAX_FAILURES_PER_IP`` per
+#   address per window and can never amplify a request flood; a successful
+#   verification never pays it.
+_IDENTITY_FINGERPRINT_ITERATIONS = 100_000
 
-    ``worker_id`` arrives unauthenticated in the ``Worker-API-Key`` prefix and a
-    client address is personal data, so neither may appear in a Redis key or a
-    log line. The server secret keys the digest (a bare SHA-256 of a short,
-    guessable value is reversible by enumeration); the counter only needs to be
-    stable, not reversible. Rotating ``APP_SECRET`` merely resets the 300s
-    failure window.
-    """
+
+def _auth_fingerprint(kind: str, value: str) -> str:
+    """Fast keyed digest used as an opaque counter key name."""
     return hmac.new(
         settings.APP_SECRET.encode("utf-8"),
         f"internal-worker-auth\0{kind}\0{value}".encode("utf-8"),
@@ -75,9 +85,21 @@ def _auth_fingerprint(kind: str, value: str) -> str:
     ).hexdigest()[:32]
 
 
-def _worker_identity_fail_key(worker_id: str) -> str:
-    """Failure counter for one (unauthenticated) worker id."""
-    return f"internal:worker-auth:fail:{_auth_fingerprint('worker', worker_id)}"
+def _identity_fingerprint(worker_id: str) -> str:
+    """Slow, keyed derivation of the credential-like worker id."""
+    salt = b"internal-worker-auth-identity\0" + settings.APP_SECRET.encode("utf-8")
+    return hashlib.pbkdf2_hmac(
+        "sha256",
+        worker_id.encode("utf-8"),
+        salt,
+        _IDENTITY_FINGERPRINT_ITERATIONS,
+        dklen=16,
+    ).hex()
+
+
+def _worker_identity_fail_key(identity_fingerprint: str) -> str:
+    """Failure counter for one (unauthenticated) worker id fingerprint."""
+    return f"internal:worker-auth:fail:{identity_fingerprint}"
 
 
 def _worker_ip_fail_key(client_ip: str) -> str:
@@ -98,20 +120,22 @@ async def _worker_ip_blocked(client_ip: str) -> bool:
     return failures >= _WORKER_AUTH_MAX_FAILURES_PER_IP
 
 
-async def _worker_identity_blocked(worker_id: str) -> bool:
+async def _worker_identity_blocked(identity_fingerprint: str) -> bool:
     """Soft gate consulted only after a key has already been rejected.
 
     The counter is read after this attempt was recorded, so ``>`` keeps the same
     allowance as the IP budget: the whole window permits
     ``_WORKER_AUTH_MAX_FAILURES`` rejections and answers 429 from the next one.
     """
-    failures = int(await cache.get(_worker_identity_fail_key(worker_id)) or 0)
+    failures = int(await cache.get(_worker_identity_fail_key(identity_fingerprint)) or 0)
     return failures > _WORKER_AUTH_MAX_FAILURES
 
 
-async def _record_worker_auth_failure(worker_id: str, client_ip: str) -> None:
+async def _record_worker_auth_failure(
+    identity_fingerprint: str, client_ip: str
+) -> None:
     await cache.increment(
-        _worker_identity_fail_key(worker_id), ttl=_WORKER_AUTH_WINDOW_SEC
+        _worker_identity_fail_key(identity_fingerprint), ttl=_WORKER_AUTH_WINDOW_SEC
     )
     await cache.increment(_worker_ip_fail_key(client_ip), ttl=_WORKER_AUTH_WINDOW_SEC)
 
@@ -184,16 +208,18 @@ async def verify_worker_api_key(
     ):
         return worker_id
 
-    await _record_worker_auth_failure(worker_id, client_ip)
+    # One derivation per rejected attempt, reused for the counter and the log.
+    identity_fingerprint = _identity_fingerprint(worker_id)
+    await _record_worker_auth_failure(identity_fingerprint, client_ip)
     # A correct key has already returned above, so this budget can only ever
     # stop repeated failures for the same id; it can never reject a valid worker.
-    if await _worker_identity_blocked(worker_id):
+    if await _worker_identity_blocked(identity_fingerprint):
         # Fingerprints only: the id is unauthenticated input and the address is
         # personal data, so the warning carries neither in clear text.
         logger.warning(
             "Worker key failure budget exhausted: dimension=identity "
             "identity_fingerprint=%s ip_fingerprint=%s",
-            _auth_fingerprint("worker", worker_id),
+            identity_fingerprint,
             _auth_fingerprint("ip", client_ip),
         )
         raise HTTPException(
