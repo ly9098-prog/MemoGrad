@@ -7,6 +7,7 @@ copy command only during the authorized production maintenance window.
 
 import argparse
 import hashlib
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -47,9 +48,38 @@ def _docker_volume_names():
     return {line for line in output.splitlines() if line}
 
 
+def _local_node_addresses():
+    """Addresses this host answers on, for the proxy-trust list (render.py).
+
+    The edge Nginx runs with hostNetwork, so the app container sees the node
+    address as its peer; capturing the addresses here (the inventory step runs
+    on the node itself) lets ``render.py`` build ``--forwarded-allow-ips``
+    without a manual step. Link-local and unspecified values are skipped, and a
+    lookup failure only leaves the list empty: ``render.py`` then falls back to
+    its defaults, which must be verified before the first deploy.
+    """
+    found = set()
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None):
+            found.add(info[4][0])
+    except OSError:
+        pass
+    addresses = []
+    for value in sorted(found):
+        try:
+            address = ipaddress.ip_address(value)
+        except ValueError:
+            continue
+        if address.is_loopback or address.is_link_local or address.is_unspecified:
+            continue
+        addresses.append(address.compressed)
+    return addresses
+
+
 def inventory(config):
     result = {
         "hostname": socket.gethostname(),
+        "node_addresses": _local_node_addresses(),
         "compose_sha256": config_hash(config),
         "created_at": datetime.now(timezone.utc).isoformat(),
         "volumes": {},

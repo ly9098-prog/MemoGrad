@@ -116,6 +116,14 @@ def test_forwarded_allow_ips_is_narrowed_and_overridable(source):
     ]
     assert "*" not in render.FORWARDED_ALLOW_IPS
     assert "127.0.0.1/32" in render.FORWARDED_ALLOW_IPS
+    # Concrete hops only: the Docker bridge pool plus the k3s pod/service CIDRs.
+    entries = set(render.FORWARDED_ALLOW_IPS.split(","))
+    assert entries == {
+        "127.0.0.1/32",
+        "172.16.0.0/12",
+        "10.42.0.0/16",
+        "10.43.0.0/16",
+    }
 
     overridden = render.render(
         *source,
@@ -126,6 +134,55 @@ def test_forwarded_allow_ips_is_narrowed_and_overridable(source):
         security={**SECURITY, "forwarded_allow_ips": "192.0.2.10/32"},
     )
     assert app_forwarded(overridden) == ["--forwarded-allow-ips=192.0.2.10/32"]
+
+
+def test_node_addresses_from_the_inventory_are_trusted_automatically(source):
+    """A public node address must not silently drop the X-Forwarded-For chain.
+
+    The edge Nginx runs with hostNetwork, so the app's peer is the node address.
+    If that address is public it matches none of the defaults, the chain is
+    discarded, and every client collapses onto one IP-keyed rate-limit bucket.
+    ``migrate_data.py inventory`` records the addresses so rendering can merge
+    them without a manual step.
+    """
+    config, inventory = source
+    inventory = {
+        **inventory,
+        "node_addresses": ["203.0.113.7", "10.42.0.9", "2001:db8::1"],
+    }
+
+    output = render.render(
+        config,
+        inventory,
+        BACKEND,
+        FRONTEND,
+        "memograd-1",
+        "/var/lib/memograd-k3s",
+        security=SECURITY,
+    )
+    app = objects(output, "Deployment")["app"]["spec"]["template"]["spec"]
+    command = app["containers"][0]["command"]
+    forwarded = next(
+        item for item in command if item.startswith("--forwarded-allow-ips=")
+    )
+
+    entries = forwarded.split("=", 1)[1].split(",")
+    assert "203.0.113.7/32" in entries
+    assert "2001:db8::1/128" in entries
+    # An address already covered by a default range is not duplicated.
+    assert entries.count("10.42.0.9/32") == 1
+    # The default scope is unchanged.
+    assert {"10.42.0.0/16", "10.43.0.0/16", "172.16.0.0/12"}.issubset(entries)
+
+
+def test_inventory_records_node_addresses_without_loopback():
+    """The inventory must carry the node addresses render.py merges."""
+    addresses = migrate_data._local_node_addresses()
+
+    assert isinstance(addresses, list)
+    for value in addresses:
+        assert not value.startswith("127.")
+        assert value not in ("0.0.0.0", "::")
 
 
 def test_redis_pins_server_flags_and_never_copies_the_compose_entrypoint(source):

@@ -104,12 +104,17 @@ def test_dockerfile_does_not_trust_every_forwarding_peer():
     match = re.search(r"--forwarded-allow-ips=\$\{FORWARDED_ALLOW_IPS:-([^}]+)\}", text)
     assert match, "forwarded-allow-ips must keep an overridable default"
     cidrs = match.group(1).split(",")
-    assert "127.0.0.1/32" in cidrs
-    # Only private ranges / loopback may be trusted by default.
-    for cidr in cidrs:
-        assert cidr in {
-            "127.0.0.1/32",
-            "10.0.0.0/8",
-            "172.16.0.0/12",
-            "192.168.0.0/16",
-        }, cidr
+    assert cidrs[0] == "127.0.0.1/32"
+    # Only concrete hops may be trusted: the Docker bridge pool Compose assigns
+    # from, plus the k3s pod/service CIDRs.
+    assert set(cidrs) == {
+        "127.0.0.1/32",
+        "172.16.0.0/12",
+        "10.42.0.0/16",
+        "10.43.0.0/16",
+    }
+    # RFC1918 wholesale is gone: 10.0.0.0/8 also covers corporate VPN clients and
+    # 192.168.0.0/16 covers ordinary LANs, so trusting them would let any host on
+    # those networks rewrite X-Forwarded-For and skew the IP-keyed limits.
+    assert "10.0.0.0/8" not in cidrs
+    assert "192.168.0.0/16" not in cidrs

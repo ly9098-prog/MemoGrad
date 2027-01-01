@@ -8,6 +8,7 @@ commit it. Rendering does not contact Kubernetes or change the source deployment
 import argparse
 import copy
 import hashlib
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -46,13 +47,21 @@ IMAGE = re.compile(r"^[a-z0-9][a-z0-9._:/-]*@sha256:[a-f0-9]{64}$")
 
 # Hop addresses allowed to set X-Forwarded-For. The edge Nginx runs with
 # hostNetwork on the node and reaches the app through a ClusterIP, so the direct
-# peer is either the node address or an in-cluster address. Trusting only
-# RFC1918 (which contains the k3s pod CIDR 10.42.0.0/16 and service CIDR
-# 10.43.0.0/16) plus loopback means a caller that connects straight to the pod
-# from a public address can no longer rewrite `request.client.host`, while the
-# normal Nginx chain keeps working. If the node address is public, add it here
-# through `forwarded_allow_ips` in the security configuration.
-FORWARDED_ALLOW_IPS = "127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+# peer is either the node address or an in-cluster address.
+#
+# Only concrete ranges are trusted: the k3s pod/service CIDRs, loopback, and the
+# Docker bridge pool (172.16.0.0/12) that also covers a Compose fallback. The
+# whole of RFC1918 is deliberately excluded: 10.0.0.0/8 covers corporate VPNs
+# and 192.168.0.0/16 covers ordinary LANs, so trusting them would let any host on
+# such a network rewrite `request.client.host`. The node's own addresses are
+# merged in automatically by ``forwarded_allow_ips`` below, and an explicit
+# ``forwarded_allow_ips`` in the security configuration still wins.
+K3S_POD_CIDR = "10.42.0.0/16"
+K3S_SERVICE_CIDR = "10.43.0.0/16"
+DOCKER_BRIDGE_CIDRS = "172.16.0.0/12"
+FORWARDED_ALLOW_IPS = ",".join(
+    ("127.0.0.1/32", DOCKER_BRIDGE_CIDRS, K3S_POD_CIDR, K3S_SERVICE_CIDR)
+)
 DNS = re.compile(r"^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$")
 
 
@@ -67,6 +76,39 @@ def object_for(kind, name, namespace, spec=None, api="v1"):
 
 def resource_list(items):
     return {"apiVersion": "v1", "kind": "List", "items": items}
+
+
+def _node_trust_entries(values):
+    """Normalize inventory host addresses to single-host CIDR entries."""
+    entries = []
+    for value in values or ():
+        try:
+            address = ipaddress.ip_address(str(value).strip())
+        except ValueError as exc:
+            raise ValueError(f"invalid node address: {value!r}") from exc
+        entries.append(f"{address.compressed}/{address.max_prefixlen}")
+    return entries
+
+
+def forwarded_allow_ips(inventory, security=None):
+    """Return the ``--forwarded-allow-ips`` value for this bundle.
+
+    An explicit ``forwarded_allow_ips`` in the security configuration wins. Otherwise
+    the defaults are extended with every address recorded for the node by
+    ``migrate_data.py inventory``: the edge Nginx runs with hostNetwork and
+    reaches the app through a ClusterIP, so the app's peer is the node address,
+    and a public node address is outside every default range. Dropping it would
+    silently discard the X-Forwarded-For chain, collapsing every client onto one
+    address and therefore onto one IP-keyed rate-limit bucket.
+    """
+    configured = (security or {}).get("forwarded_allow_ips")
+    if configured:
+        return configured
+    entries = FORWARDED_ALLOW_IPS.split(",")
+    for entry in _node_trust_entries(inventory.get("node_addresses")):
+        if entry not in entries:
+            entries.append(entry)
+    return ",".join(entries)
 
 
 def private_json(path, value):
@@ -288,9 +330,7 @@ def render(
         if pull_secret:
             pod["imagePullSecrets"] = [{"name": pull_secret}]
         if name == "app":
-            forwarded_allow_ips = (security or {}).get(
-                "forwarded_allow_ips", FORWARDED_ALLOW_IPS
-            )
+            forwarded_ips = forwarded_allow_ips(inventory, security)
             container["command"] = [
                 "gunicorn",
                 "app.main:app",
@@ -300,7 +340,7 @@ def render(
                 "1",
                 "--bind",
                 "0.0.0.0:8000",
-                f"--forwarded-allow-ips={forwarded_allow_ips}",
+                f"--forwarded-allow-ips={forwarded_ips}",
                 "--access-logfile",
                 "-",
                 "--error-logfile",
