@@ -86,10 +86,11 @@ def _account_fail_key(username: str) -> str:
     return f"admin:login:account_fail:{_username_digest(username)}"
 
 
-# Progressive account throttle. Each attempt on an account that already
-# exceeded its failure budget pays a growing fixed delay, capped so one request
-# can never hold a worker for long. Distributed key-spraying therefore costs the
-# attacker several seconds per attempt while the real owner is never denied.
+# Progressive account throttle. Each *rejected* attempt on an account that
+# already exceeded its failure budget pays a growing fixed delay, capped so one
+# request can never hold a worker for long. Distributed key-spraying therefore
+# costs the attacker latency per guess, while the real owner is neither denied
+# nor delayed (a correct password skips the charge entirely).
 _ACCOUNT_DELAY_BASE_SEC = 0.5
 _ACCOUNT_DELAY_MAX_SEC = 2.0
 
@@ -271,21 +272,26 @@ async def login(
         )
 
     # Account-level throttle: a distributed spray against one administrator pays
-    # a growing delay per attempt instead of being hard-locked.
-    account_failures = await _read_fail_count(account_fail_key)
-    delay_sec = _account_login_delay(account_failures)
-    if delay_sec > 0:
-        logger.warning(
-            "Admin login throttled by account-level failures",
-            extra={"admin_username": data.username.strip(), "delay_sec": delay_sec},
-        )
-        await asyncio.sleep(delay_sec)
-
+    # a growing delay per *failed* attempt instead of being hard-locked. The
+    # delay is charged after verification fails, never before it: charging it
+    # up front made every attempt on a sprayed account slow, including the real
+    # owner's correct login, so the throttle only cost latency to legitimate
+    # administrators while a proxy pool still got ~1 guess per 2s.
     try:
         admin_user = await authenticate_admin(db, data)
     except ValueError:
         await _increment_fail_count(rate_key)
         account_fails = await _increment_fail_count(account_fail_key)
+        delay_sec = _account_login_delay(account_fails)
+        if delay_sec > 0:
+            logger.warning(
+                "Admin login throttled by account-level failures",
+                extra={
+                    "admin_username": data.username.strip(),
+                    "delay_sec": delay_sec,
+                },
+            )
+            await asyncio.sleep(delay_sec)
         if account_fails >= settings.ADMIN_LOGIN_MAX_FAILURES:
             await _report_login_failure_burst(db, request, data.username)
         await _write_login_audit_once(

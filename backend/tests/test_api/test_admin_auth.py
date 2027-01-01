@@ -953,8 +953,14 @@ def test_account_delay_grows_and_saturates():
     assert not admin_auth._account_captcha_required(threshold * 2 - 1)
 
 
-def test_login_applies_account_delay_without_locking(monkeypatch):
-    """A sprayed account still authenticates; it just pays a delay."""
+def test_account_delay_is_charged_only_to_rejected_attempts(monkeypatch):
+    """Spraying pays the latency; a correct login never waits on it.
+
+    The delay used to run before verification, so every attempt against a
+    sprayed account was slowed - including the real owner's correct login -
+    while a proxy pool still got roughly one guess per two seconds. Charging it
+    after a rejection keeps the cost on the guesser.
+    """
     import asyncio
 
     from app.core.cache import cache
@@ -973,21 +979,16 @@ def test_login_applies_account_delay_without_locking(monkeypatch):
     monkeypatch.setattr(admin_auth.asyncio, "sleep", record_sleep)
     app.dependency_overrides[get_db] = _override_db
     try:
-        for _ in range(threshold):
+        # Below the budget each rejection is free: the delay must not tax
+        # ordinary mistyped passwords.
+        for _ in range(threshold - 1):
             client.post(
                 "/api/admin/v1/auth/login",
                 json={"username": "admin", "password": "wrong"},
             )
-        # Same source is now hard-blocked per (IP, username) — the account
-        # delay has to be observed from a different source.
         assert sleeps == []
 
-        class SourceOverride:
-            async def __call__(self, scope, receive, send):
-                scope = {**scope, "client": ("198.51.100.9", 50000)}
-                await app(scope, receive, send)
-
-        bombarded = TestClient(SourceOverride()).post(
+        reaching = client.post(
             "/api/admin/v1/auth/login",
             json={"username": "admin", "password": "wrong"},
         )
@@ -996,9 +997,73 @@ def test_login_applies_account_delay_without_locking(monkeypatch):
         asyncio.run(cache.delete_strict(_ip_rate_key("admin")))
         asyncio.run(cache.delete_strict(admin_auth._account_fail_key("admin")))
 
-    assert bombarded.status_code == 401
+    assert reaching.status_code == 401
     assert len(sleeps) == 1
     assert 0 < sleeps[0] <= admin_auth._ACCOUNT_DELAY_MAX_SEC
+
+
+def test_correct_login_pays_no_account_delay(monkeypatch):
+    """An over-budget account still logs in immediately with the right password."""
+    import asyncio
+
+    from app.core.cache import cache
+
+    threshold = settings.ADMIN_LOGIN_MAX_FAILURES
+    monkeypatch.setattr(
+        admin_auth,
+        "authenticate_admin",
+        AsyncMock(side_effect=ValueError("用户名或密码错误")),
+    )
+    sleeps: list[float] = []
+
+    async def record_sleep(seconds):
+        sleeps.append(seconds)
+
+    monkeypatch.setattr(admin_auth.asyncio, "sleep", record_sleep)
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        # Someone else burned the account budget from another source.
+        for _ in range(threshold + 2):
+            client.post(
+                "/api/admin/v1/auth/login",
+                json={"username": "admin", "password": "wrong"},
+            )
+        sleeps.clear()
+
+        user = _admin_user()
+        monkeypatch.setattr(
+            admin_auth, "authenticate_admin", AsyncMock(return_value=user)
+        )
+        monkeypatch.setattr(
+            admin_auth,
+            "build_admin_login_response",
+            AsyncMock(
+                return_value=(
+                    create_admin_token(user),
+                    "refresh",
+                    user,
+                    _role(),
+                    ["dashboard:read"],
+                )
+            ),
+        )
+
+        class SourceOverride:
+            async def __call__(self, scope, receive, send):
+                scope = {**scope, "client": ("198.51.100.8", 50000)}
+                await app(scope, receive, send)
+
+        allowed = TestClient(SourceOverride()).post(
+            "/api/admin/v1/auth/login",
+            json={"username": "admin", "password": "right"},
+        )
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        asyncio.run(cache.delete_strict(_ip_rate_key("admin")))
+        asyncio.run(cache.delete_strict(admin_auth._account_fail_key("admin")))
+
+    assert allowed.status_code == 200
+    assert sleeps == []
 
 
 def test_login_failure_burst_is_reported(monkeypatch):
