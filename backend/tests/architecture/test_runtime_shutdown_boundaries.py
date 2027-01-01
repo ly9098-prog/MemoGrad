@@ -14,6 +14,7 @@ TASK_NAMES = [
     "scheduler-heartbeat",
     "outbox-dispatcher", "outbox-reconciler",
     "answer-projection-reconciler", "async-task-health-monitor",
+    "queue-metrics-publisher",
 ]
 
 
