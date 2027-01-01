@@ -29,7 +29,7 @@
 #     `np.float_`（numpy 2 已移除），该模块只被训练期增强路径引用，推理链路
 #     不导入，实测 PaddleOCR 识别结果正常。
 paddlepaddle>=2.6.2
-Cython>=0.29.36
+Cython>=3.3.2
 stringzilla<4.6.2
 opencv-python-headless>=5.1.0.95
 shapely
