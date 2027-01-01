@@ -169,6 +169,3 @@ backend/backend/.venv-ocr-gpu/
 
 # K3s rendered Secrets and resolved production Compose configuration
 /deploy/k3s/.generated/
-
-# Local agent working exports (scratch data, not source)
-/.generated/
