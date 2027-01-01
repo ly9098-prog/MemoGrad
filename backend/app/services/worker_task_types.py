@@ -35,3 +35,9 @@ REAPER_TASK_TYPES = [
     *DISPATCHER_TASK_TYPES,
     "prewarm_analysis",
 ]
+
+# Producer whitelist. Deliberately identical to REAPER_TASK_TYPES: a task type
+# with no consuming loop would leave a ready key and a task hash nobody drains.
+# ``export_mistakes`` / ``ocr_pipeline`` stay visible to admin inspection but are
+# not producible until a worker loop owns them.
+ENQUEUE_TASK_TYPES = frozenset(REAPER_TASK_TYPES)

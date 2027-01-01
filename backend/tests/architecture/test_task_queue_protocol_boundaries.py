@@ -71,10 +71,10 @@ EXPECTED_SCRIPT_SHA256 = {
         "3c44c77584f930d2e071d7460492de2fd9f075edda51bab2b8ac4525f1bbe112"
     ),
     "_LUA_ENQUEUE_V2": (
-        "7746e6dfd1e7667903b818d4a4150e5e081c448537c3c6de7a8f3e8b6fa2d558"
+        "266f65769ae4fb74247ffa36fc40ad82b146d58295c82350e2541d28fefc8de6"
     ),
     "_LUA_ENQUEUE_NON_IDEMPOTENT_V2": (
-        "9f4d1ecdf2745a91caa22492bfecaaa9297f7253afaf1424d3c0f077ad6abc53"
+        "cf65692d3ef6eca5cf9ad682cc0cb1eeb2fd499d74c5cac7abdcdc4e7e3a8b77"
     ),
     "_LUA_CLAIM_V2": (
         "c9f7717da14fdd23ffc9786369b23099b630649b4e9f9dffe567c6f9522d64dd"
@@ -92,7 +92,7 @@ EXPECTED_SCRIPT_SHA256 = {
         "8555f33aad156bc44f57e0fb3b38ba347698f9f098fa7493cc4d44ba0e8effb0"
     ),
     "_LUA_REAPER_V2": (
-        "59c199c6d000a8b1ab9a9e546c98135993f5da45b35e234fc82ee7840a456f8a"
+        "7491af7ce108cb9c16c43017441afd062a7c3403691a7278f29902ae770ce69a"
     ),
     "_LUA_RETRY_CLAIM_V2": (
         "fd6e97fc1cfa1ed47fe009c5904d1b96f96f7fa1236e2700f0cd431f33b5bb4b"
@@ -207,7 +207,12 @@ def test_protocol_modules_are_data_only_and_below_line_budget() -> None:
 
 
 def test_queue_service_stays_below_extraction_baseline() -> None:
-    assert len(SERVICE_PATH.read_text().splitlines()) <= 2392
+    # 2027-01-02: raised from 2392 by 13 lines for the reaper re-admission
+    # budget and the admission-state hash TTL (constants, the enqueue keyword
+    # arguments that carry them, and the formatter's reflow of one guard). The
+    # guard's purpose — no Lua literal or extracted helper may be re-inlined
+    # into the service — is unchanged.
+    assert len(SERVICE_PATH.read_text().splitlines()) <= 2405
 
 
 def test_redis_key_builders_preserve_namespaces() -> None:
