@@ -69,7 +69,7 @@ export default function Welcome() {
         </div>
       </HeroScene>
 
-      <section className={styles.stats} aria-label="MemoGrad 概览">
+      <section className={styles.stats} aria-label="MemoGrad 概览" data-header-contrast>
         <div>
           {stats.map(({ value, label }) => (
             <div key={label}><strong>{value}</strong><span>{label}</span></div>
@@ -124,7 +124,7 @@ export default function Welcome() {
           ))}
         </ol>
         <Reveal>
-        <div className={styles.formulaCard}>
+        <div className={styles.formulaCard} data-header-contrast>
           <div>
             <span>公式速记</span>
             <h3>238 条公式，碎片时间过一遍。</h3>
@@ -161,7 +161,7 @@ export default function Welcome() {
         </div>
       </section>
 
-      <footer className={styles.footer}>
+      <footer className={styles.footer} data-header-contrast>
         <div>
           <a className={styles.brand} href="#top" aria-label="MemoGrad 首页">
             <Image src="/welcome/memograd-mark.svg" width={36} height={36} unoptimized alt="" />

@@ -8,6 +8,18 @@ const browserName = process.argv[3] ?? "chromium";
 assert.ok(["chromium", "webkit"].includes(browserName), "Choose chromium or webkit");
 const engine = browserName === "webkit" ? webkit : chromium;
 
+function luminance(rgb) {
+  const channels = String(rgb).match(/[0-9.]+/g).slice(0, 3).map(Number)
+    .map((channel) => channel / 255)
+    .map((channel) => (channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function contrast(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 for (const [device, viewport, hasTouch] of [
   ["desktop", { width: 1280, height: 800 }, false],
   ["tablet", { width: 834, height: 1194 }, true],
@@ -88,6 +100,25 @@ for (const [device, viewport, hasTouch] of [
       assert.ok(["none", "normal"].includes(topBar.beforeContent), "Header must not render a frosted background band");
       assert.equal(topBar.beforeBg, "rgba(0, 0, 0, 0)", "Header band must have no background");
       console.log("PASS", name, "transparent top navigation");
+      // 顶栏保持全透明，但经过深色数据条时必须切换为高对比前景，否则导航与字标会与底色同色。
+      const darkBar = await page.evaluate(() => {
+        const band = document.querySelector('[aria-label="MemoGrad 概览"]');
+        const top = band.getBoundingClientRect().top + scrollY;
+        window.scrollTo({ top: top - 8, behavior: "instant" });
+        return getComputedStyle(band).backgroundColor;
+      });
+      await page.waitForFunction(() => document.querySelector("header")?.dataset.onDark === "true", undefined, { timeout: 5000 });
+      const readable = await page.evaluate(() => ({
+        brand: getComputedStyle(document.querySelector('header a[aria-label="MemoGrad 首页"]')).color,
+        link: getComputedStyle(document.querySelector('nav[aria-label="页面导航"] a')).color,
+        navBg: getComputedStyle(document.querySelector('nav[aria-label="页面导航"]')).backgroundColor,
+      }));
+      assert.equal(readable.navBg, "rgba(0, 0, 0, 0)", "Top nav must stay transparent over the dark band");
+      for (const [part, value] of Object.entries({ brand: readable.brand, link: readable.link })) {
+        const ratio = contrast(value, darkBar);
+        assert.ok(ratio >= 4.5, `${part} contrast over the dark band must reach 4.5:1 (got ${ratio.toFixed(2)}:1)`);
+      }
+      console.log("PASS", name, "header readable over the dark overview band");
       assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(255, 250, 240)");
       assert.equal(await page.locator("[data-admin-auth-shell]").count(), 0);
       assert.deepEqual(documents, [welcomeUrl]);
