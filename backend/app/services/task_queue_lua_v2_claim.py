@@ -220,9 +220,20 @@ for _, task_id in ipairs(expired) do
                 end
                 redis.call("EXPIRE", KEYS[7], terminal_ttl)
                 redis.call("EXPIRE", KEYS[8], terminal_ttl)
+                local dead_error = dead_reason .. ": reaper reclaimed this task " .. tostring(reclaim_count) .. " times without a worker failure report"
+                -- Payload must be rewritten like FAIL_RETRY_V2/FAIL_DEAD_V2;
+                -- otherwise the hash says dead while `data` still says pending.
+                local dead_json = raw_data
+                if decoded_ok and type(decoded) == "table" then
+                    decoded["status"], decoded["owner_token"] = "dead", ""
+                    decoded["lease_expires_at"] = 0
+                    decoded["error"], decoded["dead_reason"] = dead_error, dead_reason
+                    dead_json = cjson.encode(decoded)
+                end
                 redis.call("HSET", task_key,
+                    "data", dead_json,
                     "status", "dead", "owner_token", "", "lease_expires_at", 0,
-                    "error", dead_reason .. ": reaper reclaimed this task " .. tostring(reclaim_count) .. " times without a worker failure report",
+                    "error", dead_error,
                     "dead_reason", dead_reason)
                 redis.call("EXPIRE", task_key, terminal_ttl)
                 redis.call("EXPIRE", KEYS[6] .. ":" .. task_id, terminal_ttl)

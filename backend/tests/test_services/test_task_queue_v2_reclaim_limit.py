@@ -9,6 +9,8 @@ and park the task in the existing dead-letter list.
 
 from __future__ import annotations
 
+import json
+
 import fakeredis
 import fakeredis.aioredis
 import pytest
@@ -158,9 +160,80 @@ async def test_reaper_parks_task_in_dead_after_reclaim_budget(fake_queue):
     assert data["dead_reason"] == "reclaim_limit_exceeded"
     assert data["owner_token"] == ""
     assert "reclaim_limit_exceeded" in data["error"]
+    # The payload JSON must agree with the hash: the other failure paths rewrite
+    # `data` before parking a task in dead-letter, and consumers of the payload
+    # (duplicate-publish coordination, diagnostics) would otherwise see a task
+    # whose hash says dead while its payload still says pending.
+    payload = json.loads(data["data"])
+    assert payload["status"] == "dead"
+    assert payload["dead_reason"] == "reclaim_limit_exceeded"
+    assert payload["owner_token"] == ""
+    assert payload["lease_expires_at"] == 0
+    assert "reclaim_limit_exceeded" in payload["error"]
     assert dead_ids == ["t-reclaim"]
     assert "t-reclaim" not in processing
     assert "t-reclaim" not in ready
+
+
+@pytest.mark.asyncio
+async def test_admin_retry_restores_the_reclaim_budget(fake_queue):
+    """An operator retry must hand the task a full re-admission budget again.
+
+    Without resetting ``reclaim_count`` the next reclaim after the fix sends the
+    task straight back to dead, which silently defeats the only manual recovery
+    path the reaper offers.
+    """
+    max_retries = 1
+    budget = max_retries + 2
+    await fake_queue.queue.enqueue_v2(
+        _TASK_TYPE,
+        {"pipeline_id": "p-5"},
+        task_id="t-retried",
+        max_retries=max_retries,
+    )
+
+    async def kill_once() -> int:
+        claimed = await fake_queue.queue.dequeue_v2(_TASK_TYPE, lease_sec=30)
+        assert claimed is not None
+        await _kill_worker(fake_queue, "t-retried")
+        return await fake_queue.queue._reclaim_expired_v2(_TASK_TYPE)
+
+    for _ in range(budget):
+        assert await kill_once() == 1
+    # One more kill exceeds the budget and parks the task in dead-letter.
+    assert await kill_once() == 0
+
+    redis_client = fake_queue.client()
+    try:
+        assert await redis_client.hget(_v2_task_hash_key("t-retried"), "status") == "dead"
+    finally:
+        await redis_client.aclose()
+
+    assert await fake_queue.queue.retry_from_dead_v2(_TASK_TYPE, "t-retried") is True
+
+    redis_client = fake_queue.client()
+    try:
+        reset = await redis_client.hgetall(_v2_task_hash_key("t-retried"))
+        ttl = await redis_client.ttl(_v2_task_hash_key("t-retried"))
+    finally:
+        await redis_client.aclose()
+    assert reset["status"] == "pending"
+    assert "reclaim_count" not in reset
+    # The dead hash held the short terminal TTL; a retry must restore the
+    # admission-state window or a late retry returns a hash about to expire.
+    assert abs(ttl - _PENDING_HASH_TTL) <= 1
+
+    for attempt in range(budget):
+        assert await kill_once() == 1, f"reclaim {attempt} lost the restored budget"
+    assert await kill_once() == 0
+
+    redis_client = fake_queue.client()
+    try:
+        after = await redis_client.hgetall(_v2_task_hash_key("t-retried"))
+    finally:
+        await redis_client.aclose()
+    assert after["status"] == "dead"
+    assert after["dead_reason"] == "reclaim_limit_exceeded"
 
 
 @pytest.mark.asyncio

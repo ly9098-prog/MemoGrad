@@ -2174,6 +2174,7 @@ class DurableTaskQueue:
             task_id,
             expected,
             task_json,
+            str(_PENDING_HASH_TTL),
         )
         return int(result or 0) == 1
 
