@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import hmac
 import logging
@@ -74,15 +75,45 @@ def _login_rate_key(request: Request, username: str) -> str:
 
 
 def _account_fail_key(username: str) -> str:
-    """Account-level failure counter used for attack monitoring.
+    """Account-level failure counter used for throttling and monitoring.
 
-    This counter deliberately does not lock the account: a hard global lock
+    This counter deliberately never locks the account: a hard global lock
     lets any unauthenticated caller deny service to a known administrator
     (OWASP Authentication Cheat Sheet discourages lockout for this reason).
-    Throttling is enforced per (client IP, username) below, with nginx/IP-level
-    limits in front.
+    It instead drives the progressive delay in ``_account_login_delay``, while
+    the per (client IP, username) counter below stays the only hard gate.
     """
     return f"admin:login:account_fail:{_username_digest(username)}"
+
+
+# Progressive account throttle. Each attempt on an account that already
+# exceeded its failure budget pays a growing fixed delay, capped so one request
+# can never hold a worker for long. Distributed key-spraying therefore costs the
+# attacker several seconds per attempt while the real owner is never denied.
+_ACCOUNT_DELAY_BASE_SEC = 0.5
+_ACCOUNT_DELAY_MAX_SEC = 2.0
+
+
+def _account_captcha_required(account_failures: int) -> bool:
+    """Reserved seam for the account-level CAPTCHA challenge.
+
+    The admin login page does not yet submit a captcha ticket, so no challenge
+    is demanded; until it does, an account past this threshold simply pays the
+    maximum delay instead. When the client ships the challenge, gate it on this
+    same counter and threshold.
+    """
+    return account_failures >= settings.ADMIN_LOGIN_MAX_FAILURES * 2
+
+
+def _account_login_delay(account_failures: int) -> float:
+    """Per-attempt delay for an account under cross-source key-spraying."""
+    threshold = settings.ADMIN_LOGIN_MAX_FAILURES
+    if account_failures < threshold:
+        return 0.0
+    if _account_captcha_required(account_failures):
+        return _ACCOUNT_DELAY_MAX_SEC
+    over = account_failures - threshold
+    return min(_ACCOUNT_DELAY_MAX_SEC, _ACCOUNT_DELAY_BASE_SEC * (2**over))
 
 
 async def _report_login_failure_burst(
@@ -239,6 +270,17 @@ async def login(
             headers={"Retry-After": str(settings.ADMIN_LOGIN_WINDOW_SEC)},
         )
 
+    # Account-level throttle: a distributed spray against one administrator pays
+    # a growing delay per attempt instead of being hard-locked.
+    account_failures = await _read_fail_count(account_fail_key)
+    delay_sec = _account_login_delay(account_failures)
+    if delay_sec > 0:
+        logger.warning(
+            "Admin login throttled by account-level failures",
+            extra={"admin_username": data.username.strip(), "delay_sec": delay_sec},
+        )
+        await asyncio.sleep(delay_sec)
+
     try:
         admin_user = await authenticate_admin(db, data)
     except ValueError:
@@ -292,7 +334,8 @@ async def refresh(
         if request.headers.get("x-session-intent") == "restore":
             return Response(status_code=204, headers={"Cache-Control": "no-store"})
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
             headers={"Cache-Control": "no-store"},
         )
     try:
@@ -302,7 +345,8 @@ async def refresh(
         if exc.status_code != status.HTTP_401_UNAUTHORIZED:
             raise
         raise HTTPException(
-            status_code=exc.status_code, detail=exc.detail,
+            status_code=exc.status_code,
+            detail=exc.detail,
             headers={**(exc.headers or {}), "Cache-Control": "no-store"},
         ) from exc
     (

@@ -938,6 +938,69 @@ def test_login_failures_do_not_globally_lock_the_account(monkeypatch):
     assert allowed.status_code == 200
 
 
+def test_account_delay_grows_and_saturates():
+    """Account-level throttling adds latency, never a denial."""
+    threshold = settings.ADMIN_LOGIN_MAX_FAILURES
+
+    assert admin_auth._account_login_delay(0) == 0.0
+    assert admin_auth._account_login_delay(threshold - 1) == 0.0
+    first = admin_auth._account_login_delay(threshold)
+    second = admin_auth._account_login_delay(threshold + 1)
+    assert 0 < first < second
+    assert admin_auth._account_login_delay(10_000) == admin_auth._ACCOUNT_DELAY_MAX_SEC
+    # The reserved CAPTCHA seam saturates the delay instead of denying.
+    assert admin_auth._account_captcha_required(threshold * 2)
+    assert not admin_auth._account_captcha_required(threshold * 2 - 1)
+
+
+def test_login_applies_account_delay_without_locking(monkeypatch):
+    """A sprayed account still authenticates; it just pays a delay."""
+    import asyncio
+
+    from app.core.cache import cache
+
+    threshold = settings.ADMIN_LOGIN_MAX_FAILURES
+    monkeypatch.setattr(
+        admin_auth,
+        "authenticate_admin",
+        AsyncMock(side_effect=ValueError("用户名或密码错误")),
+    )
+    sleeps: list[float] = []
+
+    async def record_sleep(seconds):
+        sleeps.append(seconds)
+
+    monkeypatch.setattr(admin_auth.asyncio, "sleep", record_sleep)
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        for _ in range(threshold):
+            client.post(
+                "/api/admin/v1/auth/login",
+                json={"username": "admin", "password": "wrong"},
+            )
+        # Same source is now hard-blocked per (IP, username) — the account
+        # delay has to be observed from a different source.
+        assert sleeps == []
+
+        class SourceOverride:
+            async def __call__(self, scope, receive, send):
+                scope = {**scope, "client": ("198.51.100.9", 50000)}
+                await app(scope, receive, send)
+
+        bombarded = TestClient(SourceOverride()).post(
+            "/api/admin/v1/auth/login",
+            json={"username": "admin", "password": "wrong"},
+        )
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        asyncio.run(cache.delete_strict(_ip_rate_key("admin")))
+        asyncio.run(cache.delete_strict(admin_auth._account_fail_key("admin")))
+
+    assert bombarded.status_code == 401
+    assert len(sleeps) == 1
+    assert 0 < sleeps[0] <= admin_auth._ACCOUNT_DELAY_MAX_SEC
+
+
 def test_login_failure_burst_is_reported(monkeypatch):
     """Cross-IP failure bursts are alerted once instead of hard-locking."""
     monkeypatch.setattr(

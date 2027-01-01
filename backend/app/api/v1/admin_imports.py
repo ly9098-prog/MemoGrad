@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import app.services.import_sse_metrics as import_sse_metrics
 from app.api.v1.admin_import_ocr_text import router as ocr_text_router
 from app.core.admin_guards import (
-    admin_rate_limit,
+    admin_write_rate_limit,
     finish_idempotency,
     require_idempotency,
 )
@@ -662,7 +662,7 @@ async def approve_import_batch_items(
     batch_id: str,
     request: Request,
     current_admin: AdminPrincipal = Depends(require_permissions("import:write")),
-    _: None = Depends(admin_rate_limit),
+    _: None = Depends(admin_write_rate_limit),
     idem: IdempotencyClaim = Depends(require_idempotency),
     db: AsyncSession = Depends(get_db),
 ):
@@ -708,7 +708,7 @@ async def reject_import_batch_items(
     request: Request,
     data: AdminImportRejectRequest | None = None,
     current_admin: AdminPrincipal = Depends(require_permissions("import:write")),
-    _: None = Depends(admin_rate_limit),
+    _: None = Depends(admin_write_rate_limit),
     idem: IdempotencyClaim = Depends(require_idempotency),
     db: AsyncSession = Depends(get_db),
 ):
