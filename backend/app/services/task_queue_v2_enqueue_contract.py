@@ -7,6 +7,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from app.services import worker_task_types
 from app.services.practice.answer_projection_contract import (
     ANSWER_PROJECTION_TASK_TYPE,
     parse_answer_projection_payload,
@@ -18,7 +19,6 @@ from app.services.task_queue_contract import (
     _minimum_worker_version_for_task,
     _normalize_task_schema_version,
 )
-from app.services.worker_task_types import ENQUEUE_TASK_TYPES
 
 # The ops smoke test enqueues into a throwaway namespace it consumes itself.
 # The prefix keeps that self-check possible without opening the whitelist.
@@ -39,9 +39,10 @@ def _validate_task_type(task_type: str) -> None:
     reads and a task hash that outlives it. Only the types the worker and
     reaper actually consume (plus the smoke-test namespace) may be admitted.
     """
-    if task_type in ENQUEUE_TASK_TYPES or task_type.startswith(_SMOKE_TASK_TYPE_PREFIX):
+    allowed = worker_task_types.enqueue_task_types()
+    if task_type in allowed or task_type.startswith(_SMOKE_TASK_TYPE_PREFIX):
         return
-    known = ", ".join(sorted(ENQUEUE_TASK_TYPES))
+    known = ", ".join(sorted(allowed))
     raise ValueError(f"unknown task_type {task_type!r}; expected one of: {known}")
 
 

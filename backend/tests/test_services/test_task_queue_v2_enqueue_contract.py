@@ -75,6 +75,57 @@ def test_unknown_task_type_is_rejected_before_redis_access():
         )
 
 
+def test_synthetic_namespace_stays_rejected_by_default():
+    """Integration suites register their own names; production must not.
+
+    ``tests/integration`` drives the real queue with namespaces such as
+    ``owned_recovery`` and extends the whitelist inside its own process. Nothing
+    in the application does that, so the strict answer is kept here.
+    """
+    with pytest.raises(ValueError, match="unknown task_type 'owned_recovery'"):
+        build_v2_enqueue_plan(
+            "owned_recovery",
+            {},
+            task_id="task-1",
+            max_retries=0,
+            schema_version=None,
+            minimum_worker_version=None,
+            correlation=correlation,
+        )
+
+
+def test_a_test_registered_namespace_is_admissible(monkeypatch):
+    """The call-time lookup is the test hook, and only the patch is widened."""
+    from app.services import worker_task_types
+
+    monkeypatch.setattr(
+        worker_task_types,
+        "ENQUEUE_TASK_TYPES",
+        worker_task_types.ENQUEUE_TASK_TYPES | {"owned_recovery"},
+    )
+
+    plan = build_v2_enqueue_plan(
+        "owned_recovery",
+        {},
+        task_id="task-1",
+        max_retries=0,
+        schema_version=None,
+        minimum_worker_version=None,
+        correlation=correlation,
+    )
+    assert plan.task.task_type == "owned_recovery"
+    with pytest.raises(ValueError, match="unknown task_type"):
+        build_v2_enqueue_plan(
+            "owned_recover",
+            {},
+            task_id="task-2",
+            max_retries=0,
+            schema_version=None,
+            minimum_worker_version=None,
+            correlation=correlation,
+        )
+
+
 def test_every_consumed_task_type_is_admissible():
     from app.services.worker_task_types import (
         DISPATCHER_TASK_TYPES,

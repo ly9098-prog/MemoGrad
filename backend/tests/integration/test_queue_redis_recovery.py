@@ -876,10 +876,17 @@ from dataclasses import replace
 from app.core.config import settings
 from app.services import task_queue_service as service
 from app.services import task_queue_worker as worker
+from app.services import worker_task_types
 from app.services.task_queue_keys import _v2_task_hash_key
 
 TASK_TYPE = "owned_worker_metrics"
 REAP_TYPE = "owned_worker_metrics_reap"
+# A child process does not inherit the parent's monkeypatch, so it registers the
+# synthetic namespaces it drives itself. The production whitelist is unchanged.
+worker_task_types.ENQUEUE_TASK_TYPES = worker_task_types.ENQUEUE_TASK_TYPES | {
+    TASK_TYPE,
+    REAP_TYPE,
+}
 
 
 async def main():
@@ -1035,8 +1042,14 @@ import json
 from app.core.config import settings
 from app.services import task_queue_service as service
 from app.services import worker_fencing_metrics
+from app.services import worker_task_types
 
 TASK_TYPE = "owned_scheduler_metrics"
+# See WORKER_METRICS_CHILD: a child process registers its own synthetic
+# namespace; the production producer whitelist is not widened.
+worker_task_types.ENQUEUE_TASK_TYPES = worker_task_types.ENQUEUE_TASK_TYPES | {
+    TASK_TYPE
+}
 
 
 async def main():
