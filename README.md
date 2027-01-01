@@ -28,13 +28,16 @@
 
 ### 跟着奶蛙，逛一遍 MemoGrad
 
-从电脑里的学习书房，到专项练习、错题复盘，再到随身的小程序，这段约 19 秒的演示视频带你逛完四幕。也可打开完整的 [官网互动导览](https://xzshub.top/welcome)。
+从电脑里的学习书房，到专项练习、错题复盘，再到随身的小程序，这张约 19 秒的演示动图带你逛完四幕。也可点击画面或打开完整的 [官网互动导览](https://xzshub.top/welcome)。
 
 <p align="center">
-  <video src="assets/welcome-tour.mp4" poster="assets/welcome-tour-poster.webp" autoplay muted loop playsinline controls preload="metadata" width="100%" aria-label="MemoGrad 官网四幕演示视频：电脑书房、奶蛙陪练、错题复盘跑道与小程序预览"></video>
+  <a href="https://xzshub.top/welcome">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="assets/welcome-tour-poster.webp" />
+      <img src="assets/welcome-tour.gif" alt="MemoGrad 官网四幕演示动图：电脑书房、奶蛙陪练、错题复盘跑道与小程序预览" width="100%" />
+    </picture>
+  </a>
 </p>
-
-<p align="center"><sub>若上方未显示播放器，<a href="assets/welcome-tour.mp4">点击打开演示视频（MP4，约 19 秒）</a>。</sub></p>
 
 不止有导览，奶蛙还藏了两个小动作：[点开看看大笑与翻滚彩蛋](#frog-easter-eggs)。
 

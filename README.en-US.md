@@ -43,13 +43,16 @@
 
 ### Take a tour with MemoGrad
 
-Explore the study room, focused exercises, mistake review, and Mini Program in this 19-second demo video, or open the [interactive welcome page](https://xzshub.top/welcome).
+Explore the study room, focused exercises, mistake review, and Mini Program in this 19-second demo animation, or click the image to open the [interactive welcome page](https://xzshub.top/welcome).
 
 <p align="center">
-  <video src="assets/welcome-tour.mp4" poster="assets/welcome-tour-poster.webp" autoplay muted loop playsinline controls preload="metadata" width="100%" aria-label="MemoGrad four-scene demo video: study room, topic exercises, mistake review, and Mini Program"></video>
+  <a href="https://xzshub.top/welcome">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="assets/welcome-tour-poster.webp" />
+      <img src="assets/welcome-tour.gif" alt="MemoGrad four-scene demo animation: study room, topic exercises, mistake review, and Mini Program" width="100%" />
+    </picture>
+  </a>
 </p>
-
-<p align="center"><sub>If the player does not appear, <a href="assets/welcome-tour.mp4">open the demo video (MP4, ~19 s)</a>.</sub></p>
 
 There is more to discover: [meet the frog's laughter and tumble Easter eggs](#frog-easter-eggs).
 
