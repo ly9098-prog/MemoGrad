@@ -5,6 +5,7 @@
 > 事实依据：源码、K3s/旧 Compose 配置、生产只读探测。未执行过写操作/压测的内容会明确标注。
 > 2026-12-28 生产范围更新：Redis 仍在单节点 K3s 内运行，机制、键空间和稳定性约束继续适用；当前运行、只读检查与备份命令见 §8，当前运维入口见 [operations/README.md](../operations/README.md)。§2 表中的旧 Compose 服务名与 §9 的 `docker exec`/`deploy.sh` 命令仅用于旧 Compose 回退，不再代表当前生产操作。
 > 2026-12-29 发布说明：根 `/health/ready` 的 4 秒总 deadline、3 秒关键依赖检查、Alembic/staging 进程内 TTL 缓存及 250ms staging-space/queue probe 已随 `v5.6.3`（`cce2f3863`）部署生产。
+> 2027-01-02 补充：§3.2.1 汇总 2026-12-31 `b2fe6a738` 的队列/Outbox 租约、重试与失败处理状态，并区分已实现、已验证与待确认。
 
 ## 1. 结论摘要
 
@@ -86,6 +87,14 @@ Redis 在本项目中不是可选缓存，而是生产环境的核心基础设�
 - reconciler 修复 DB/Redis 漂移，并有“仅因 Redis 不可用被错误永久失败”的历史恢复路径。
 - reconciler 对 leased 与 published 分别取样（leased 优先 + published id 游标轮转），并用完成回执和 24h 历史窗口区分合法 hash 过期与任务丢失。
 - reconciler 的 `_reconcile_published_cursor` 是进程级内存游标：进程重启会从 id 头部重新轮转，多实例各自维护游标，只影响 published 行的轮转均匀性，不影响正确性；leased 始终优先占半批。
+
+### 3.2.1 租约、重试与失败处理的状态
+
+3.1 与 3.2 的行为由 2026-12-31 的合并提交 `b2fe6a738` 引入，已包含在 `v5.6.6` 镜像中。参数默认值、失败路径与验证证据集中记录在[运行稳定性治理](../backend/RUNTIME_RELIABILITY.md#redis-队列与-outbox-的租约重试与失败处理)，本节只给状态摘要，不复制参数表。
+
+- **已实现**（当前 `main` 源码可核对）：worker 租约 600 秒，心跳间隔为租约的 1/3（最少 10 秒）；reaper 每 60 秒回收过期且无心跳的任务，每 60 个周期清理死信幽灵条目；重试默认 3 次上限，10 秒起指数退避（上限 300 秒、20% 抖动）；retry 500 / dead 1000 / corrupt 100 的容量上限；Outbox 租约 120 秒、10 次发布上限、60 秒重试间隔、对账 300 秒一轮。
+- **已验证**（2026-12-31 本地隔离环境）：单元与契约回归、私有 Redis 与 PostgreSQL 集成、真实 `worker_main` 进程 SIGKILL/SIGTERM；2027-01-02 复跑 3 个可靠性回归文件 30 项通过。
+- **待确认**：生产环境的故障注入与逐项验收（192MB `noeviction` 限额压测、AOF 截断/断电、多实例 scheduler 对账、K3s 真机）；发布只验证了健康检查，不等于队列故障路径已通过生产验收。
 
 ### 3.3 分布式锁
 

@@ -2,6 +2,8 @@
 
 本轮继续使用 Docker Compose，复用现有 AI 保护器、Redis 租约、任务队列和 SQLAlchemy 连接池。本文描述当前分支实现，生产尚未发布；测试证据和完成状态记录于 `prompts/tasks/current_task.md`。
 
+> 2027-01-02 更正：上一段保留原文，它只代表 2026 年运行稳定性治理轮次的当时状态。当前生产已迁移到单节点 K3s（见[单节点迁移手册](../operations/k3s-single-node-migration.md)），Compose 命令与 `x-runtime-reliability` 配置仅作旧环境回退；测试证据和发布状态改以 [BUGS_HISTORY](../project/BUGS_HISTORY.md)、[CHANGELOG](../project/CHANGELOG.md) 和 [DEPLOY_CHANGELOG](../project/DEPLOY_CHANGELOG.md) 为准。
+
 ## 七项技术的处理
 
 | 控制 | 行为与边界 |
@@ -71,6 +73,41 @@
 只有完整、大小合规的响应可以返回池中。重定向、HEAD、服务端关闭、截断响应、超时和异常连接均关闭。连接池在借出前检查过期和可读/关闭状态，禁止 http.client 在失效连接上自行重连。连接池等待也消耗调用 deadline；失败后不会重放可能已发送的 POST。
 
 关闭服务会关闭空闲连接、禁止创建新连接，并用池代次保证旧请求归还时关闭连接。空闲连接在下次借用时回收，进程退出也会关闭；没有额外后台清理线程。HTTP 复用可通过 `AI_HTTP_POOL_ENABLED=false` 回退，SSRF 防护仍保持。
+
+## Redis 队列与 Outbox 的租约、重试与失败处理
+
+本节汇总 2026-12-31 合入 `main` 的 Redis 队列 / Outbox 可靠性修复（合并提交 `b2fe6a738`，缺陷条目见 [BUGS_HISTORY](../project/BUGS_HISTORY.md) 同日记录）。机制、键空间与状态机以 [REDIS_USAGE](../architecture/REDIS_USAGE.md) 3.1/3.2 节和 [TASK_QUEUE_COMPATIBILITY](../architecture/TASK_QUEUE_COMPATIBILITY.md) 为唯一正文；本节只记录参数、失败路径和验证状态，不复制机制描述。
+
+状态词：**已实现**＝当前 `main` 源码可核对；**已验证**＝有可复现的执行记录（命令、环境、结果）；**待确认**＝没有证据或只在生产环境成立。
+
+下表按环节列出当前参数、实现位置与证据状态；参数默认值以 `backend/app/core/config.py` 和源码常量为准，2027-01-02 逐项核对：
+
+| 环节 | 当前行为与参数 | 实现位置 | 状态 |
+|---|---|---|---|
+| 执行租约 | worker 认领默认租约 600 秒（`_LEASE_SEC`），`DurableTaskQueue` 默认 300 秒；认领 Lua 用 Redis `TIME`，`processing` ZSet 分值为到期时间，heartbeat 键 TTL=租约 | `task_queue_worker.py`、`task_queue_lua_v2_claim.py` | 已实现；集成已验证 |
+| 心跳与 owner-lost | 间隔 `max(lease_sec // 3, 10)`（600 秒租约即 200 秒）；owner token 或 generation 不匹配立即判定 owner-lost；连接/超时异常时若剩余租约 < 2 倍间隔则放弃，否则 1 秒后重试一次 | `task_queue_worker.py` | 已实现；单测已验证 |
+| 过期回收 | reaper 每 60 秒扫描 `processing`，只回收“租约到期且 heartbeat 键不存在”的任务；终态残留只移除 ZSet 成员，缺 payload 转 corrupt | `task_queue_lua_v1_recovery.py`（`_LUA_REAPER`）、`task_queue_worker.run_reaper_loop_v2` | 已实现；集成已验证 |
+| 重试预算与退避 | 失败时 `retry_count+1`，`retry_count < max_retries`（默认 3，即首次执行 + 最多 2 次重试）才重排；延迟 10 秒起按 2 的幂增长、上限 `TASK_RETRY_MAX_DELAY_SEC`=300 秒，并在 `[nominal×0.8, nominal]` 内抖动；调用方 `Retry-After` 夹到 300 秒后与计划延迟取较大值 | `task_retry_policy.py`、`task_queue_v2_fail_contract.py` | 已实现；单测已验证 |
+| 死信与损坏 | retry ZSet 达 `TASK_QUEUE_RETRY_MAX`=500 直接死信并写 `dead_reason=retry_zset_full`；预算耗尽写 `retry_exhausted`；永久围栏写 `permanent_fencing_rejected`；死信 List 与 `dead_trimmed` 各限 `TASK_QUEUE_DEAD_MAX`=1000，corrupt 限 100 | `task_queue_lua_v2_transitions.py`、`task_queue_v2_dead_management.py` | 已实现；集成已验证 |
+| 终态保留 | 完成回执 `taskq:v2:completed:{id}` 24 小时，幂等键 8 天，fencing tombstone 与死信 hash 7 天；reaper 每 60 个周期（默认约 1 小时）执行 `purge_dead_v2` 清理 hash/TTL 已过期的幽灵条目 | `task_queue_service.py` | 已实现；集成已验证 |
+| Outbox 租约与重试 | `FOR UPDATE SKIP LOCKED` 认领，批量 20，租约 120 秒；租约过期重认领不消耗重试次数；发布失败 60 秒后才能重试，`retry_count` 达 10 次转 `failed`；published 行保留 7 天后清理 | `outbox_service.py` | 已实现；PostgreSQL 集成已验证 |
+| 基础设施暂停 | OOM / ReadOnly / MISCONF 与 `QueueHealthError` / `TaskQueueUnavailableError` 归为基础设施故障：入队返回 `redis_unavailable`，dispatcher 释放租约并 5 秒→60 秒退避，不计发布重试预算 | `outbox_runtime.py`、`outbox_service.py` | 已实现；集成已验证（真实 maxmemory OOM / MISCONF） |
+| Outbox 对账 | 每 300 秒一轮、每批 50 条；leased 优先占半批 + published 按 id 游标轮转；用完成回执、24 小时历史窗口和幂等键区分“合法完成”与“任务丢失” | `outbox_service.reconcile` | 已实现；单测已验证 |
+| 管理端重投 | 只对齐 pending/failed 或租约已过期的 `task_outbox` 行，活跃租约不被覆盖；裁剪死信以 `trimmed=true` 进入既有重试入口 | `outbox_service.mark_outbox_published_for_task`、`task_queue_v2_admin_ops.py` | 已实现；PostgreSQL 集成已验证 |
+
+### 验证证据（2026-12-31 至 2027-01-02）
+
+- 单元与契约：新增 `tests/test_services/test_queue_reliability_regressions.py`、`test_outbox_reliability_regressions.py`、`test_error_diagnosis_ai_idempotency.py`，已加入 `.github/workflows/ci.yml` 固定清单；2027-01-02 本轮复跑 30 项通过（`PYTHONPATH=/tmp/audit-deps APP_ENV=test`，pytest 9.2.0）。2026-12-31 记录为队列/Outbox/诊断/管理端定向 859 项、复审后 931 项通过。
+- 真实 Redis：`tests/integration/test_queue_redis_recovery.py --run-integration` 26→28 项通过（并发认领唯一属主、SIGKILL 后“业务提交成功但未 ACK”重投幂等、租约过期迟到 ACK 被围栏拒绝、断连重启恢复、真实 `maxmemory` OOM 与磁盘故障 MISCONF 分类、死信裁剪上限与幽灵清理、并发重投）。
+- 真实 PostgreSQL：`tests/integration/test_runtime_reliability.py --run-integration` 4→5 项通过（3 秒 `lock_timeout` 下慢模型并发确认、单飞租约、活跃 Outbox 租约保护、死信重投后可再认领完成）。
+- 真实 worker 进程：`tests/integration/test_worker_process_recovery.py --run-integration` 的 SIGTERM 排空与提交后 ACK 前 SIGKILL 重投幂等通过（其中一轮 713.96 秒）。
+
+### 边界与待确认
+
+- 生产故障注入未做：未在生产 192MB `noeviction` 限额下压测，未演练 AOF 截断或整机断电（`appendfsync everysec` 有约 1 秒丢失窗口），未做多实例 scheduler 对账并发与 K3s 真机演练，均待确认。
+- 部署状态：修复随 `b2fe6a738` 合入 `main`，并包含在 `v5.6.6` tag（revision `f2029feca`）的镜像中进入生产；发布验收只做了健康检查和既有回归，没有逐项验收队列故障路径，生产行为待确认（见 [DEPLOY_CHANGELOG](../project/DEPLOY_CHANGELOG.md) 2027-01-01 条目）。
+- legacy v1 worker 路径（`task_queue_worker._complete_supervised_task` 等）在 service 已计数后重复累加围栏指标；生产只运行 v2，是否需要修正待确认。
+- scheduler 进程的 `duplicate_enqueue_prevented` / `enqueue_rejected` 不在 worker 指标桥接内；单进程 `PROCESS_ROLE=all` 时 `/health/metrics` 会同时输出 `task_queue_*` 与 `task_queue_worker_*` 两套同值序列（生产分进程部署不受影响）。这是已知观测缺口，是否补齐待确认。
 
 ## 指标与观测
 
