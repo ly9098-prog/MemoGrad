@@ -24,7 +24,8 @@
 # 每个进程设置对应角色
 PROCESS_ROLE=web        # 或 worker / scheduler
 DEPLOYMENT_PROFILE=cloud_api
-REDIS_URL=redis://redis:6379/0
+REDIS_URL=redis://app:<redis-password>@redis:6379/0   # 必填；受限 ACL 用户（默认用户已关闭）
+REDIS_PASSWORD=<redis-password>                      # 必填；Compose 生成 ACL 文件使用
 DATABASE_URL=postgresql+asyncpg://pguser:<db-password>@postgres:5432/postgraduate
 ```
 

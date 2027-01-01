@@ -43,6 +43,16 @@ MARKER = ".memograd-migrated"
 STATE_DIR = "migration-state"
 COMPLETION_MARKER = "COMPLETE"
 IMAGE = re.compile(r"^[a-z0-9][a-z0-9._:/-]*@sha256:[a-f0-9]{64}$")
+
+# Hop addresses allowed to set X-Forwarded-For. The edge Nginx runs with
+# hostNetwork on the node and reaches the app through a ClusterIP, so the direct
+# peer is either the node address or an in-cluster address. Trusting only
+# RFC1918 (which contains the k3s pod CIDR 10.42.0.0/16 and service CIDR
+# 10.43.0.0/16) plus loopback means a caller that connects straight to the pod
+# from a public address can no longer rewrite `request.client.host`, while the
+# normal Nginx chain keeps working. If the node address is public, add it here
+# through `forwarded_allow_ips` in the security configuration.
+FORWARDED_ALLOW_IPS = "127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
 DNS = re.compile(r"^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$")
 
 
@@ -112,6 +122,10 @@ def render(
     if set(SERVICES) - services.keys():
         raise ValueError("production Compose services are incomplete")
     envs = {name: environment(services[name]) for name in SERVICES}
+    # REDIS_PASSWORD only exists so the Compose entrypoint can render its ACL
+    # file. K3s supplies the equivalent policy from the `redis-acl` Secret, so
+    # carrying the plaintext into a Pod Secret would be dead weight.
+    envs["redis"].pop("REDIS_PASSWORD", None)
     for name, role in (
         ("app", "web"),
         ("worker", "worker"),
@@ -274,6 +288,9 @@ def render(
         if pull_secret:
             pod["imagePullSecrets"] = [{"name": pull_secret}]
         if name == "app":
+            forwarded_allow_ips = (security or {}).get(
+                "forwarded_allow_ips", FORWARDED_ALLOW_IPS
+            )
             container["command"] = [
                 "gunicorn",
                 "app.main:app",
@@ -283,7 +300,7 @@ def render(
                 "1",
                 "--bind",
                 "0.0.0.0:8000",
-                "--forwarded-allow-ips=*",
+                f"--forwarded-allow-ips={forwarded_allow_ips}",
                 "--access-logfile",
                 "-",
                 "--error-logfile",
@@ -350,7 +367,20 @@ def render(
                 "timeoutSeconds": 5,
             }
         elif name == "redis":
-            container["args"] = copy.deepcopy(services[name]["command"])
+            # The Compose profile renders its ACL file through a shell entrypoint
+            # with REDIS_PASSWORD; K3s supplies the same policy from the mounted
+            # `redis-acl` Secret, so the server flags are pinned here instead of
+            # copied from Compose. configure_redis() appends --aclfile.
+            container["args"] = [
+                "--appendonly",
+                "yes",
+                "--appendfsync",
+                "everysec",
+                "--maxmemory",
+                "192mb",
+                "--maxmemory-policy",
+                "noeviction",
+            ]
             container["readinessProbe"] = {
                 "exec": {"command": ["redis-cli", "ping"]},
                 "periodSeconds": 10,

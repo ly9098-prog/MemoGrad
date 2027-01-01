@@ -105,6 +105,47 @@ def objects(output, kind):
     }
 
 
+def test_forwarded_allow_ips_is_narrowed_and_overridable(source):
+    def app_forwarded(output):
+        app = objects(output, "Deployment")["app"]["spec"]["template"]["spec"]
+        command = app["containers"][0]["command"]
+        return [item for item in command if item.startswith("--forwarded-allow-ips=")]
+
+    assert app_forwarded(bundle(source)) == [
+        f"--forwarded-allow-ips={render.FORWARDED_ALLOW_IPS}"
+    ]
+    assert "*" not in render.FORWARDED_ALLOW_IPS
+    assert "127.0.0.1/32" in render.FORWARDED_ALLOW_IPS
+
+    overridden = render.render(
+        *source,
+        BACKEND,
+        FRONTEND,
+        "memograd-1",
+        "/var/lib/memograd-k3s",
+        security={**SECURITY, "forwarded_allow_ips": "192.0.2.10/32"},
+    )
+    assert app_forwarded(overridden) == ["--forwarded-allow-ips=192.0.2.10/32"]
+
+
+def test_redis_pins_server_flags_and_never_copies_the_compose_entrypoint(source):
+    redis = objects(bundle(source), "Deployment")["redis"]["spec"]["template"][
+        "spec"
+    ]["containers"][0]
+    args = redis["args"]
+
+    assert args[args.index("--appendonly") + 1] == "yes"
+    assert args[args.index("--maxmemory-policy") + 1] == "noeviction"
+    assert args[args.index("--aclfile") + 1] == "/etc/redis-auth/users.acl"
+    # The Compose profile renders its ACL with `sh -c`; that script must not
+    # leak into the Pod, which owns its policy through the mounted Secret.
+    assert "sh" not in args
+    assert redis["readinessProbe"]["exec"]["command"][:2] == ["sh", "-ec"]
+    assert "REDIS_PASSWORD" not in objects(bundle(source), "Secret")[
+        "redis-env"
+    ]["stringData"]
+
+
 def test_single_node_stages_and_limits(source):
     output = bundle(source)
     deployments = objects(output, "Deployment")

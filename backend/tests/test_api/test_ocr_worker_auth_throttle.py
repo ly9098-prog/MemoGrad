@@ -1,0 +1,103 @@
+"""Internal worker key failure budget: fixed-window counting plus short ban.
+
+The internal OCR worker API sits on the public nginx surface and is guarded by a
+long-lived static shared key. These tests pin the application-layer floor: after
+the failure budget is spent for an identity (or for its source IP) further
+attempts are rejected with 429 instead of being verified, while a valid key is
+never counted and keeps authenticating normally.
+"""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import httpx
+import pytest
+import pytest_asyncio
+from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+import app.models  # noqa: F401 - register relationships before create_all
+from app.api.internal import ocr_worker
+from app.core.database import Base, get_db
+
+pytestmark = pytest.mark.asyncio
+
+WORKER = "gpu-1"
+URL = "/api/internal/ocr-worker/jobs/claim"
+
+
+@pytest_asyncio.fixture
+async def env(tmp_path, monkeypatch):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'ocr.db'}")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def fake_verify(_db, worker_id, token):
+        return object() if (worker_id, token) == (WORKER, "secret") else None
+
+    monkeypatch.setattr(ocr_worker, "verify_credential", fake_verify)
+    app = FastAPI()
+    app.include_router(ocr_worker.router)
+
+    async def override_db():
+        async with factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = override_db
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+        yield SimpleNamespace(client=client)
+    await engine.dispose()
+
+
+def _key(worker_id: str = WORKER, token: str = "wrong") -> dict[str, str]:
+    return {"Worker-API-Key": f"{worker_id}/{token}"}
+
+
+async def test_invalid_key_is_rejected_without_ban_until_budget_is_spent(env):
+    limit = ocr_worker._WORKER_AUTH_MAX_FAILURES
+    for attempt in range(limit):
+        response = await env.client.post(URL, headers=_key())
+        assert response.status_code == 401, f"attempt {attempt}"
+
+    banned = await env.client.post(URL, headers=_key())
+    assert banned.status_code == 429
+    assert banned.headers["Retry-After"] == str(ocr_worker._WORKER_AUTH_WINDOW_SEC)
+    assert "worker_id" not in banned.text and "secret" not in banned.text
+
+
+async def test_valid_key_is_never_counted_and_keeps_working(env):
+    limit = ocr_worker._WORKER_AUTH_MAX_FAILURES
+    for attempt in range(limit):
+        response = await env.client.post(
+            URL, headers=_key(worker_id="gpu-2", token="wrong")
+        )
+        assert response.status_code == 401, f"attempt {attempt}"
+
+    # gpu-2 is banned, the healthy worker is not.
+    blocked = await env.client.post(URL, headers=_key(worker_id="gpu-2", token="wrong"))
+    assert blocked.status_code == 429
+    healthy = await env.client.post(URL, headers=_key(token="secret"))
+    assert healthy.status_code == 204
+
+
+async def test_rotating_worker_id_still_hits_the_source_ip_budget(env):
+    budget = ocr_worker._WORKER_AUTH_MAX_FAILURES_PER_IP
+    for index in range(budget):
+        response = await env.client.post(
+            URL, headers=_key(worker_id=f"rotating-{index}", token="wrong")
+        )
+        assert response.status_code == 401, f"attempt {index}"
+
+    blocked = await env.client.post(
+        URL, headers=_key(worker_id="rotating-final", token="secret")
+    )
+    assert blocked.status_code == 429
+
+
+async def test_missing_header_stays_a_plain_401(env):
+    response = await env.client.post(URL)
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Missing Worker-API-Key header"

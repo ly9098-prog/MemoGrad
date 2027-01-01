@@ -29,7 +29,7 @@ Redis 在本项目中不是可选缓存，而是生产环境的核心基础设�
 | 客户端库 | `redis[hiredis]==8.2.0`（`backend/requirements.txt`） |
 | 配置项 | 单一 `REDIS_URL`（`backend/app/core/config.py`） |
 | 默认（本地） | 空，未配置即禁用 Redis |
-| 生产配置 | 当前 K3s 通过 Secret 注入带 ACL 的用户连接；旧 Compose 回退默认使用 `redis://redis:6379/0` |
+| 生产配置 | K3s 通过 Secret 注入带 ACL 的用户连接；旧 Compose 回退自 2027-01-02 起同样 `user default off` + 受限 `app` 用户（`REDIS_PASSWORD` 启动时生成 ACL 文件），`REDIS_URL` 改为必填（`deploy/docker-compose.prod.yml`） |
 | 生产校验 | 受限环境强制 `REDIS_URL` 且 PING 成功（`production_config_validator.py`） |
 | 服务镜像 | `redis:7-alpine`（生产实测 7.4.10） |
 

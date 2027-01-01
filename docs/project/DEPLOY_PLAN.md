@@ -212,7 +212,7 @@ bash deploy/scripts/deploy.sh update-all
 >
 > 每次 `deploy.sh update`（或任何重建 app/scheduler 容器的操作）后都建议执行一次 reload；若更新后 `curl https://www.xzshub.top/api/v1/health` 非 200，先 reload nginx 再排查其它。
 
-> **X-Forwarded-For 信任边界（2026-10-31 安全审计修复）：** `deploy/nginx/nginx.conf.template` 所有反代 location 一律 `proxy_set_header X-Forwarded-For $remote_addr;`（覆盖而非追加客户端自带的 XFF），否则攻击者可伪造 XFF 绕过按 IP 的登录限流。后端 Dockerfile 仍为 `--forwarded-allow-ips=*`，依赖 app 端口仅绑定 `127.0.0.1:8000`（同 compose 网络内的容器仍可直连 app，需自行保证其可信）；不要把 8000 暴露到公网。若日后在 nginx 前加 CDN/LB，必须同时配置 `set_real_ip_from <LB CIDR>` + `real_ip_header`，否则所有客户端共用同一限流桶。`nginx.conf.template` 以文件级 bind mount 挂到 nginx 容器的 `/etc/nginx/templates/default.conf.template`，容器启动时由镜像的 envsubst 入口渲染为 `/etc/nginx/conf.d/default.conf`；因此改模板后需重建 nginx 容器（`up -d --no-deps --force-recreate nginx`），`nginx -s reload` 只重载已渲染的配置、不会重新渲染模板（见上文）。2026-11-20 已随四域 Nginx force-recreate 上线，启动语法与公网身份边界验证通过。
+> **X-Forwarded-For 信任边界（2026-10-31 安全审计修复）：** `deploy/nginx/nginx.conf.template` 所有反代 location 一律 `proxy_set_header X-Forwarded-For $remote_addr;`（覆盖而非追加客户端自带的 XFF），否则攻击者可伪造 XFF 绕过按 IP 的登录限流。后端 Dockerfile 自 2027-01-02 起不再使用 `--forwarded-allow-ips=*`，默认只信任 `127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`（Compose 容器网段；可用 `FORWARDED_ALLOW_IPS` 覆盖），K3s 渲染同样收窄并在安全配置中支持 `forwarded_allow_ips` 覆盖；app 端口仍仅绑定 `127.0.0.1:8000`，不要把 8000 暴露到公网。若日后在 nginx 前加 CDN/LB，必须同时配置 `set_real_ip_from <LB CIDR>` + `real_ip_header`，并把这些 CIDR 加入 `FORWARDED_ALLOW_IPS`/`forwarded_allow_ips`，否则所有客户端共用同一限流桶。`nginx.conf.template` 以文件级 bind mount 挂到 nginx 容器的 `/etc/nginx/templates/default.conf.template`，容器启动时由镜像的 envsubst 入口渲染为 `/etc/nginx/conf.d/default.conf`；因此改模板后需重建 nginx 容器（`up -d --no-deps --force-recreate nginx`），`nginx -s reload` 只重载已渲染的配置、不会重新渲染模板（见上文）。2026-11-20 已随四域 Nginx force-recreate 上线，启动语法与公网身份边界验证通过。
 
 ### 2.3 查看状态
 
@@ -346,7 +346,8 @@ OCR_EXECUTION_BACKEND: "disabled"  # worker；web 使用外部 OCR 配置
 APP_ENV=production
 APP_SECRET=...
 DATABASE_URL=postgresql+asyncpg://user:<db-password>@postgres:5432/postgraduate
-REDIS_URL=redis://redis:6379/0
+REDIS_URL=redis://app:<redis-password>@redis:6379/0       # 必填；app 为受限 ACL 用户
+REDIS_PASSWORD=<redis-password>                          # 必填；Compose 启动时生成 ACL 文件（默认用户关闭）
 AI_CONFIG_ENCRYPT_KEY=...                      # AI 模型凭据加密密钥（凭据存 DB admin_ai_model_configs）
 WECHAT_APP_ID=...
 WECHAT_APP_SECRET=...

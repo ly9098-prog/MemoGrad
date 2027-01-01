@@ -72,10 +72,17 @@ EXPOSE 8000
 # Use GUNICORN_WORKERS env var. Production defaults to 4 in compose because
 # local PaddleOCR is not installed in the production image; tune with the DB
 # connection-pool budget in mind.
+#
+# --forwarded-allow-ips restricts which peer may set X-Forwarded-For. Only the
+# Compose edge Nginx (a container on a private bridge network) talks to this
+# process, so the RFC1918 ranges plus loopback are enough and a caller from a
+# public address can no longer rewrite request.client.host. Set
+# FORWARDED_ALLOW_IPS explicitly if the edge runs on an unusual address (for
+# example a CDN or a host-network proxy).
 CMD gunicorn app.main:app \
     -k uvicorn_worker.UvicornWorker \
     -w ${GUNICORN_WORKERS:-4} \
     --bind 0.0.0.0:8000 \
-    --forwarded-allow-ips=* \
+    --forwarded-allow-ips=${FORWARDED_ALLOW_IPS:-127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16} \
     --access-logfile - \
     --error-logfile -

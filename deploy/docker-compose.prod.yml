@@ -68,25 +68,42 @@ services:
     # noeviction policy so queue/security keys are never silently evicted.
     mem_limit: 256m
     mem_reservation: 128m
+    # Authentication mirrors the K3s profile (deploy/k3s/hardening.py): the
+    # default user is disabled and the application connects as a restricted
+    # `app` user. This Redis also stores `admin:jwt:blacklist:*`,
+    # `user:jwt:nbf:*` and the bypass/rate-limit namespaces, so an
+    # unauthenticated client on this host could otherwise revive revoked JWTs.
+    # The password comes from REDIS_PASSWORD and is rendered into an ACL file as
+    # a SHA-256 digest at start-up, so the plaintext never lands on disk and
+    # never appears in the server's process arguments.
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?必须设置 REDIS_PASSWORD}
     # appendonly: crash-safe task queue / security state.
     # maxmemory leaves headroom below mem_limit for AOF rewrite buffers,
     # replication state and allocator fragmentation.
     command:
-      - redis-server
-      - --appendonly
-      - "yes"
-      - --appendfsync
-      - everysec
-      - --maxmemory
-      - 192mb
-      - --maxmemory-policy
-      - noeviction
+      - sh
+      - -c
+      - |
+        umask 077
+        digest="$$(printf '%s' "$$REDIS_PASSWORD" | sha256sum | cut -d' ' -f1)"
+        {
+          printf 'user default off\n'
+          printf 'user app on #%s ~* &* +@all -acl -config -debug -shutdown -replicaof -slaveof -module -migrate -flushall -flushdb -save -bgsave -sync -psync\n' "$$digest"
+        } > /tmp/users.acl
+        exec redis-server --aclfile /tmp/users.acl --appendonly yes --appendfsync everysec --maxmemory 192mb --maxmemory-policy noeviction
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
       - redisdata_prod:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      # `redis-cli ping` without credentials returns NOAUTH once the default
+      # user is off, so probe as the application user.
+      test:
+        [
+          "CMD-SHELL",
+          "redis-cli --user app -a \"$$REDIS_PASSWORD\" --no-auth-warning ping",
+        ]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -117,7 +134,10 @@ services:
       DATABASE_URL: ${DATABASE_URL:?必须设置 DATABASE_URL}
       AI_TIMEOUT: ${AI_TIMEOUT:-60}
       AI_DAILY_TOKEN_LIMIT: ${AI_DAILY_TOKEN_LIMIT:-50000}
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      # Must carry the `app` ACL user and REDIS_PASSWORD (redis://app:...@redis:6379/0).
+      # The Redis service disables the default user, so the old passwordless
+      # default URL can no longer connect — set REDIS_URL explicitly.
+      REDIS_URL: ${REDIS_URL:?必须设置 REDIS_URL（app 用户口令，格式 redis://app:<password>@redis:6379/0）}
       WECHAT_APP_ID: ${WECHAT_APP_ID:?必须设置 WECHAT_APP_ID}
       WECHAT_APP_SECRET: ${WECHAT_APP_SECRET:?必须设置 WECHAT_APP_SECRET}
       # Enable only after the confirmation page is published and verified.
@@ -270,7 +290,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:?必须设置 DATABASE_URL}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      REDIS_URL: ${REDIS_URL:?必须设置 REDIS_URL（app 用户口令，格式 redis://app:<password>@redis:6379/0）}
       DEPLOYMENT_PROFILE: ${DEPLOYMENT_PROFILE:-cloud_api}
       EXPORT_DIR: ${EXPORT_DIR:-/app/exports}
       STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
@@ -338,7 +358,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:?必须设置 DATABASE_URL}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      REDIS_URL: ${REDIS_URL:?必须设置 REDIS_URL（app 用户口令，格式 redis://app:<password>@redis:6379/0）}
       DEPLOYMENT_PROFILE: ${DEPLOYMENT_PROFILE:-cloud_api}
       STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
       EXPORT_DIR: ${EXPORT_DIR:-/app/exports}

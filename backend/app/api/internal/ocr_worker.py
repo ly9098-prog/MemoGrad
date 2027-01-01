@@ -9,6 +9,7 @@ Worker authentication:
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import secrets
@@ -17,6 +18,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import cache
 from app.core.config import settings
 from app.core.database import get_db
 from app.schemas.ocr_job import (
@@ -39,11 +41,52 @@ logger = logging.getLogger("postgraduate-ai.internal.ocr-worker")
 router = APIRouter(prefix="/api/internal/ocr-worker", tags=["ocr-worker"])
 _WORKER_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 
+# Fixed-window failure budget for the shared worker key. A legitimate worker
+# polls about once per second and never increments a counter, so the gate only
+# costs two reads per authenticated request. Both an identity-scoped and an
+# IP-scoped budget exist: rotating ``worker_id`` must not reset the limiter.
+_WORKER_AUTH_WINDOW_SEC = 300
+_WORKER_AUTH_MAX_FAILURES = 10
+_WORKER_AUTH_MAX_FAILURES_PER_IP = 50
+
+
+def _worker_auth_fail_keys(worker_id: str, client_ip: str) -> tuple[str, str]:
+    """Return the (identity, source IP) failure counters as fixed-length keys."""
+    identity = hashlib.sha256(worker_id.encode("utf-8")).hexdigest()[:32]
+    ip_digest = hashlib.sha256(client_ip.encode("utf-8")).hexdigest()[:32]
+    return (
+        f"internal:worker-auth:fail:{identity}",
+        f"internal:worker-auth:fail-ip:{ip_digest}",
+    )
+
+
+async def _worker_auth_blocked(worker_id: str, client_ip: str) -> bool:
+    """True when this identity or its source IP exhausted its failure budget.
+
+    ``cache.get``/``cache.increment`` degrade to this process's own counter when
+    Redis is unavailable, so an outage weakens the limiter to per-process
+    accounting instead of failing open to unlimited key guessing.
+    """
+    worker_key, ip_key = _worker_auth_fail_keys(worker_id, client_ip)
+    worker_failures = int(await cache.get(worker_key) or 0)
+    ip_failures = int(await cache.get(ip_key) or 0)
+    return (
+        worker_failures >= _WORKER_AUTH_MAX_FAILURES
+        or ip_failures >= _WORKER_AUTH_MAX_FAILURES_PER_IP
+    )
+
+
+async def _record_worker_auth_failure(worker_id: str, client_ip: str) -> None:
+    worker_key, ip_key = _worker_auth_fail_keys(worker_id, client_ip)
+    await cache.increment(worker_key, ttl=_WORKER_AUTH_WINDOW_SEC)
+    await cache.increment(ip_key, ttl=_WORKER_AUTH_WINDOW_SEC)
+
 
 # ── Auth dependency ───────────────────────────────────────
 
 
 async def verify_worker_api_key(
+    request: Request,
     worker_api_key: Annotated[str | None, Header(alias="Worker-API-Key")] = None,
     db: AsyncSession = Depends(get_db),
 ) -> str:
@@ -73,6 +116,19 @@ async def verify_worker_api_key(
             detail="Invalid Worker-API-Key",
         )
 
+    client_ip = request.client.host if request.client else "unknown"
+    if await _worker_auth_blocked(worker_id, client_ip):
+        logger.warning(
+            "Worker key failure budget exhausted: worker_id=%s ip=%s",
+            worker_id,
+            client_ip,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many invalid worker key attempts",
+            headers={"Retry-After": str(_WORKER_AUTH_WINDOW_SEC)},
+        )
+
     # 1. Try database-backed credential verification
     try:
         matched = await verify_credential(db, worker_id, token)
@@ -90,6 +146,7 @@ async def verify_worker_api_key(
     ):
         return worker_id
 
+    await _record_worker_auth_failure(worker_id, client_ip)
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid Worker-API-Key",
