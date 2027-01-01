@@ -266,7 +266,7 @@ _SENSITIVE_PAYLOAD_KEY_PARTS = (
 _SECRET_TEXT_PATTERNS = (
     re.compile(
         r"(?i)\b(password|passwd|secret|token|api[_-]?key|apikey|authorization|cookie)"
-        r"(\s*[:=]\s*)([^\s,;&'\"\]\}]+)"
+        r"(\s*[:=]\s*)(?:(?:bearer|basic)\s+)?([^\s,;&'\"\]\}]+)"
     ),
     re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"),
     # scheme://user:password@host — connection strings carried by driver errors.
@@ -276,11 +276,11 @@ _SECRET_TEXT_PATTERNS = (
 
 def _redact_secret_text(text: str) -> str:
     """Redact credential-looking fragments from free-form text."""
-    redacted = _SECRET_TEXT_PATTERNS[0].sub(
-        lambda match: f"{match.group(1)}{match.group(2)}<redacted>", text
-    )
     redacted = _SECRET_TEXT_PATTERNS[1].sub(
-        lambda match: f"{match.group(1)} <redacted>", redacted
+        lambda match: f"{match.group(1)} <redacted>", text
+    )
+    redacted = _SECRET_TEXT_PATTERNS[0].sub(
+        lambda match: f"{match.group(1)}{match.group(2)}<redacted>", redacted
     )
     return _SECRET_TEXT_PATTERNS[2].sub(
         lambda match: f"{match.group(1)}:<redacted>@", redacted

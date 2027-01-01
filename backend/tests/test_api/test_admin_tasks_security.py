@@ -114,6 +114,33 @@ async def test_inspect_task_redacts_credentials_in_last_error(patch_client):
     assert "could not connect" in detail.last_error
 
 
+@pytest.mark.parametrize(
+    "secret_text, token",
+    [
+        ("Authorization: Bearer {token}", "eyJhbGciOiJIUzI1NiJ9.payload.signature"),
+        ("authorization=Basic {token}", "dXNlcjpwYXNzd29yZA=="),
+        ("Authorization: {token}", "eyJhbGciOiJIUzI1NiJ9.payload.signature"),
+    ],
+)
+def test_redaction_covers_scheme_prefixed_tokens(secret_text, token):
+    """The token itself must go, not just the ``Bearer``/``Basic`` scheme word.
+
+    The first pattern used to match ``authorization`` and replace the scheme
+    word with ``<redacted>``, which left the actual credential in the text and
+    made the ``Bearer|Basic <token>`` rule unreachable.
+    """
+    redacted = admin_tasks._redact_secret_text(secret_text.format(token=token))
+
+    assert token not in redacted
+    assert "<redacted>" in redacted
+
+
+def test_redaction_leaves_ordinary_diagnostics_alone():
+    text = "token_count=5 job failed after 3 attempts"
+
+    assert admin_tasks._redact_secret_text(text) == text
+
+
 @pytest.mark.asyncio
 async def test_inspect_task_keeps_bounded_error_length(patch_client):
     client = AsyncMock()
