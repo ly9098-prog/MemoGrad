@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T00:24:43+08:00",
+  "generated_at": "2027-01-01T10:58:56+08:00",
   "root": "docs",
   "count": 366,
   "documents": [
@@ -5551,11 +5551,12 @@
         "4. 回退演练",
         "4.1 v41 降级会删除排期掌握事件时间戳",
         "5. 观测与告警建议",
-        "6. 回退边界"
+        "6. 回退边界",
+        "7. 生产执行记录（2027-01-01）"
       ],
-      "lines": 121,
-      "bytes": 11448,
-      "updated": "2026-12-31",
+      "lines": 129,
+      "bytes": 13201,
+      "updated": "2027-01-01",
       "topics": [
         "backend-data",
         "learning"
@@ -8501,9 +8502,9 @@
         "启用 registry 增量拉取",
         "验证与限制"
       ],
-      "lines": 195,
-      "bytes": 39867,
-      "updated": "2026-12-30",
+      "lines": 198,
+      "bytes": 41112,
+      "updated": "2027-01-01",
       "topics": [
         "deployment-data"
       ]
@@ -8961,6 +8962,7 @@
       "summary": "历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准",
       "tags": [],
       "headings": [
+        "2027-01-01 · Sentry 在 sentry-sdk 3.x 下初始化失败（生产启动 Unknown option，本地 2.75.0 掩盖问题）",
         "2026-12-31 · Reliability Gate 双回归修复（生产档案集成测试环境、复习概览 VM 函数预算）",
         "2026-12-31 · 今日复习终审低风险尾项（回退顺序、Deploy 守卫间接调用与完整路径、v41 迁移回归，本地修复，未提交/未发布）",
         "2026-12-31 · 今日复习第五轮复审低风险尾项（Deploy 收集守卫按实际 import 覆盖、v41 降级影响归档，本地修复，未提交/未发布）",
@@ -9143,8 +9145,8 @@
         "2026-05-31 — users.is_banned 缺列导致登录/用户查询失败（已修复）",
         "相关链接"
       ],
-      "lines": 1426,
-      "bytes": 310289,
+      "lines": 1443,
+      "bytes": 314863,
       "updated": "2027-01-01",
       "topics": [
         "governance",
@@ -9215,7 +9217,7 @@
       "area": "project",
       "lifecycle": "active",
       "authority": "canonical",
-      "summary": "用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 2a21a49a412a25666b303aa544ddc0a9adf8fdba（annotated tag v5.6.5，Deploy 52780840564，releaseid 52780840564-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 v5.6.3 已部署基线，本…",
+      "summary": "用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 f2029fecaea75e5f975715dfacf3062d691e3fd8（annotated tag v5.6.6，Deploy 53075717209，releaseid 53075717209-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 v5.6.3 已部署基线。2…",
       "tags": [
         "current",
         "architecture",
@@ -9242,6 +9244,7 @@
         "生产与发布基线",
         "健康检查与发布协议 1（已随 v5.6.3 部署）",
         "10. 文档校正记录",
+        "2027-01-01",
         "2026-12-31",
         "2026-12-30",
         "2026-12-29",
@@ -9250,8 +9253,8 @@
         "11. 待确认 / 未验证",
         "12. 继续阅读"
       ],
-      "lines": 238,
-      "bytes": 32248,
+      "lines": 246,
+      "bytes": 33411,
       "updated": "2026-12-29",
       "topics": [
         "governance"
@@ -9305,6 +9308,7 @@
       "summary": "2026-11-08 自 docs/project/DEPLOYPLAN.md 拆分（原 §0.1–0.3、§6–§8），章节编号沿用原文件，外部引用按号检索仍有效。 现行部署架构、流程与环境变量见 docs/project/DEPLOYPLAN.md；部署问题与修复记录见 docs/project/DEPLOYBUGSHISTORY.md。 2026-10-23 变更：移除原 §9.6/§9.7 两条生产补录番茄钟记录（一次性运维操作，留痕移至 docs/project/C…",
       "tags": [],
       "headings": [
+        "2027-01-01 — v5.6.6 生产发布与 v38→v41 Schema 维护迁移（f2029feca / Deploy 53075717209）",
         "2026-12-31 — v5.6.5 生产更新与离线差量上传（2a21a49a4 / Deploy 52780840564）",
         "2026-12-30 — 测试通知物理清理（通知 ID 2–6）",
         "2026-12-30 — v5.6.4 Release 与镜像发布（3f34d6ee4 / Publish 52563691265）",
@@ -9384,9 +9388,9 @@
         "8.6 服务器 .env 推荐值（完整版）",
         "相关链接"
       ],
-      "lines": 895,
-      "bytes": 163238,
-      "updated": "2026-12-31",
+      "lines": 906,
+      "bytes": 170105,
+      "updated": "2027-01-01",
       "topics": [
         "governance",
         "deployment-data",
@@ -9399,11 +9403,11 @@
       "area": "project",
       "lifecycle": "reference",
       "authority": "canonical",
-      "summary": "更新时间：2026-12-31（当前生产入口与迁移 head；历史发布条目保留原日期） 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 operations/README.md、GitHub Actions 发布单节点 K3s 和单节点 K3s 迁移运行手册。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／deploy.sh 命令仅在明确回退时使用。 当前迁移事实（2026-12-28 离线核验）：Alembic hea…",
+      "summary": "更新时间：2027-01-01（当前生产入口与迁移 head；历史发布条目保留原日期） 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 operations/README.md、GitHub Actions 发布单节点 K3s 和单节点 K3s 迁移运行手册。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／deploy.sh 命令仅在明确回退时使用。 当前迁移事实（2027-01-01 仓库与生产核验）：Alembic…",
       "tags": [],
       "headings": [
         "0. 服务器迁移状态",
-        "0.1 当前 K3s 生产快照（2026-12-29）",
+        "0.1 当前 K3s 生产快照（2027-01-01）",
         "1. 旧 Compose 回退架构（当前生产使用 K3s）",
         "服务组成",
         "网络拓扑",
@@ -9431,8 +9435,8 @@
         "相关链接"
       ],
       "lines": 534,
-      "bytes": 79904,
-      "updated": "2026-12-31",
+      "bytes": 80384,
+      "updated": "2027-01-01",
       "topics": [
         "governance",
         "deployment-data"
@@ -10079,7 +10083,7 @@
       "area": "topics",
       "lifecycle": "reference",
       "authority": "reference",
-      "summary": "主题导航，更新于 2026-12-31。生产操作必须单独授权；本文不是执行授权",
+      "summary": "主题导航，更新于 2027-01-01。生产操作必须单独授权；本文不是执行授权",
       "tags": [],
       "headings": [
         "先读",
@@ -10088,9 +10092,9 @@
         "快速定位",
         "读发布记录的规则"
       ],
-      "lines": 49,
-      "bytes": 3639,
-      "updated": "2026-12-31",
+      "lines": 50,
+      "bytes": 4048,
+      "updated": "2027-01-01",
       "topics": [
         "deployment-data"
       ]

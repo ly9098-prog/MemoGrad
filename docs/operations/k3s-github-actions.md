@@ -60,6 +60,8 @@ Deploy 的 promote 与独立 Publish 的正式镜像写入，按镜像仓库共�
 
 单节点 Recreate 会有维护停机。传输和预检查在停机前完成，实际停机还取决于备份、退出和启动时长，不承诺零停机。
 
+2027-01-01 `v5.6.6` 发布验证了 Schema 独立维护边界：Deploy `53015628874` 在 `server-dry-run-and-schema-check` 以 `Schema change requires a separate maintenance migration` 拒绝 v38→v41 变更，未停写且无 `PENDING_RELEASE`；owner 授权后以独立 schema-migration Job 完成 v38→v41（停机约 44 秒，停写备份已核对），再经 Deploy `53075717209` 记录正式发布。已完成的 schema-migration Job 保留在 `memograd` namespace，下次 Schema 迁移前需先删除同名 Job。
+
 ## 健康检查边界
 
 2026-12-29 已随 `main@a064a942c` 提交，并经 `v5.6.3`（`cce2f3863`）生产部署；以下为当前已上线语义：
@@ -127,7 +129,7 @@ PENDING_RELEASE 从预检完成起持续保留。候选尚未写入且原业务�
 - 后继发布在候选可能写入后失败：关闭入口并保留新的 PENDING，不自动回退旧镜像或旧备份；按“候选可能已有写入”人工复核。
 - 另一个发布或核准持有 `release.lock`：命令立即失败，不写任何标记；不能并发放行。
 
-`ROLE_HEALTH_PROBE` 与当前集群兼容性：当前线上 app/worker/scheduler 镜像为失败候选 `fab61851...`，其 `app.core.role_health` 协议为 1，`schema-probe-env` 仅含 `DATABASE_URL`，数据库 `alembic_version=v38_notification_channels`；失败发布的 schema 阶段已在 7 秒内通过。本工具的 probe 只使用候选镜像自带模块、标准库和容器内临时目录，不启动应用启动钩子；后继镜像若缺少协议 1 仍会在停写前被拒绝。服务器工具更新后应先用只读 `kubectl exec` 在现有候选容器执行同一 probe，再走正式授权。
+`ROLE_HEALTH_PROBE` 与当前集群兼容性：2026-12-29 向前恢复时线上 app/worker/scheduler 为失败候选 `fab61851...`（`app.core.role_health` 协议为 1），`schema-probe-env` 仅含 `DATABASE_URL`，数据库 `alembic_version=v38_notification_channels`，该次 schema 阶段已在 7 秒内通过；当前（2027-01-01）生产为 `v5.6.6`（`f2029feca`），`alembic_version=v41_review_schedule_mastered_at`，无 `PENDING_RELEASE`。本工具的 probe 只使用候选镜像自带模块、标准库和容器内临时目录，不启动应用启动钩子；后继镜像若缺少协议 1 仍会在停写前被拒绝。服务器工具更新后应先用只读 `kubectl exec` 在现有候选容器执行同一 probe，再走正式授权。
 
 ## 发布耗时与优化
 
@@ -175,6 +177,7 @@ CI 的后端使用 Python 3.12，Deploy 回归使用 Python 3.11，本轮保留�
 
 ## 验证与限制
 
+- 2027-01-01 `v5.6.6` Deploy `53075717209` 成功（release_id `53075717209-1`，`elapsed_seconds=57`，阶段耗时 2/6/7/0/7/16/0/11/3/0/0/0 秒），8 个 Deployment 1/1、Pod 0 重启，`alembic_version=v41_review_schedule_mastered_at`，内部 readiness 与公网五项入口 200，Sentry 3.x 初始化成功。此前 Deploy `53068012497` 在 upload 阶段因远端 120 秒无数据触发 `no upload byte progress for 120s` 失败，未发出 start、无 `PENDING_RELEASE`，生产保持 `v5.6.6` 镜像；未做逐功能生产验收、小程序真机验收或恢复演练。
 - 2026-12-29 `v5.6.3` Deploy `52506927563` 完成首次生产受控向前恢复接续与新版服务器工具验收：12 个 job 全部成功，服务器侧耗时 63 秒（非停机时长，含完整阶段计时），旧失败 `52486148175-1` 归档证据并接续为 `52506927563-1`；新镜像 readiness、公网入口、timer 与备份均通过，且 `CURRENT_IMAGE_RELEASE` 仅在成功 `record-release` 后更新。
 - 2026-12-29 发布链路收口批次通过完整 K3s 回归 393 项、119 个 subtest，无跳过。新增 annotated tag 强制刷新与轻量本地 tag 替换回归、上传子进程忽略 SIGTERM 时的外层超时回收回归，并验证已回收进程不会再次收到进程组信号。Deploy job 现为 180 分钟、上传总时限 60 分钟且外层强杀宽限 15 秒；Actionlint v1.7.12（未启用 ShellCheck）、Ruff lint/format、Python 编译和严格文档链接检查通过。随后由 Deploy `52355473130` 在生产完成验证；服务器配套工具升级已于同日晚些时候独立完成。
 - 2026-12-29 已通过 Deploy `52355473130` 发布 tag `v5.6.2`、revision `b6c2e3aaf`。工作流记录 `K3s release succeeded`；公网 API 健康、用户 `/welcome`、Admin `/login` 与 `/welcome` 及 Admin 受保护接口 401 边界均通过。整体 run 约 14 分 58 秒，deploy job 约 6 分 45 秒；服务器仍使用旧工具，仅记录 Actions 侧上传、排队与监控耗时。

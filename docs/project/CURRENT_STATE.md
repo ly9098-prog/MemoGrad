@@ -11,11 +11,11 @@ canonical: true
 # 当前实现快照（2026-12-29）
 
 > 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。
-> **版本边界**：生产运行 revision 为 `2a21a49a412a25666b303aa544ddc0a9adf8fdba`（annotated tag `v5.6.5`，Deploy `52780840564`，release_id `52780840564-1`）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 `v5.6.3` 已部署基线，本次无数据库 Schema 迁移。`v5.6.5` 目标 tag 指向该 revision 且无 GitHub Release；后续文档提交不改写生产版本。
+> **版本边界**：生产运行 revision 为 `f2029fecaea75e5f975715dfacf3062d691e3fd8`（annotated tag `v5.6.6`，Deploy `53075717209`，release_id `53075717209-1`）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 `v5.6.3` 已部署基线。2027-01-01 已执行一次 v38→v41 Schema 维护迁移，生产库 `alembic_version=v41_review_schedule_mastered_at`；后续文档提交不改写生产版本。
 > **核验方式（2026-12-29）**：静态扫描当前工作树的 `backend/`、`admin-frontend/`、`miniprogram/`、`deploy/` 与 `.github/workflows/`；直接导入路由并生成 OpenAPI，使用 AST/文件遍历统计测试与模型，离线执行 `alembic heads`。生产版本、CI 和公网结果沿用已有发布记录，本轮未重新查询生产数据库或公网服务。
 > **本轮边界**：当前实现仅完成静态核验与计数，未执行完整测试套件、真实账号登录态全流程、小程序真机或生产发布验收。“已实现”表示当前工作树源码存在；“已验证”只指已有 CI、发布运行或历史验收记录确认的事实。
-> **发布记录**：`2a21a49a4` 的 CI `52777185512`、Reliability Gate `52777185362`、CodeQL `52777183818` 均成功；Deploy `52780840564` 已发布 `v5.6.5`，12 个 job 全部成功，上传 `upload-delta` 273,742,252 字节耗时 9300 秒（慢因为 GitHub runner 到服务器的上传链路），8 个 Deployment 与 Pod 就绪、0 重启。发布证据与镜像 digest 见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md#2026-12-31--v565-生产更新与离线差量上传2a21a49a4--deploy-52780840564)。`v5.6.4` 只发布了 GitHub Release 与镜像，未再次部署；`v5.6.3` 与 Deploy `52506927563` 作为上一版生产基线保留；工作流成功不等于所有安全告警已由 GitHub 重扫关闭。
-> **服务器发布工具**：发布 `v5.6.5` 时服务器 `release.py` 仍为含角色健康协议 1 预检的 `2e5feebf…`，`deploy_gateway.py` 仍为 `810fc992…`，两者及 `.github/workflows/deploy.yml` 相对 `cce2f3863` 无变更；发布后无 `PENDING_RELEASE`，详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md#2026-12-31--v565-生产更新与离线差量上传2a21a49a4--deploy-52780840564)。
+> **发布记录**：`f2029feca` 的 CI `53012628323`、Reliability Gate `53012628403`、CodeQL `53012628207` 均成功；Deploy `53075717209` 已发布 `v5.6.6`，release_id `53075717209-1`，`result.json` 为 `status=succeeded`/`stage=complete`/`elapsed_seconds=57`，8 个 Deployment 与 Pod 就绪、0 重启。此前 Deploy `53015628874` 因候选 heads v41 与生产 v38 不一致在 schema 预检失败，Deploy `53068012497` 在 upload 阶段因 120 秒无字节进度失败，均未停写或形成 `PENDING_RELEASE`；owner 授权后于 2027-01-01T01:15:40Z–01:16:24Z 执行 v38→v41 维护迁移（停机约 44 秒）。发布证据、镜像 digest 与迁移数据核对见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。`v5.6.5` 与 Deploy `52780840564` 作为上一版生产基线保留；工作流成功不等于所有安全告警已由 GitHub 重扫关闭。
+> **服务器发布工具**：发布 `v5.6.6` 时服务器 `release.py` 仍为含角色健康协议 1 预检的 `2e5feebf…`，`deploy_gateway.py` 仍为 `810fc992…`；本次无部署工具、配置或网关变更，发布后无 `PENDING_RELEASE`。
 
 ## 1. 产品与服务面
 
@@ -66,6 +66,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 - ORM（2026-12-31 静态复核）：54 个模型模块（排除 `__init__.py`），51 个含表，95 个不同 `__tablename__`。
 - Alembic：160 个迁移文件；离线 `alembic heads` 唯一 head 为 `v41_review_schedule_mastered_at (head)`。
 - 历史核验口径：2026-11-20 生产审查记录为 81 张物理表；2026-12-27 单节点 K3s 切换停写基线为 96 张 public 表、48,212 行，迁移版本已是 `v38_notification_channels`。这两个数字均为日期快照，本轮未直接连接生产库。
+- 生产迁移口径（2027-01-01）：维护迁移已将生产库由 `v38_notification_channels` 经 v39/v40 升至 `v41_review_schedule_mastered_at`；迁移后 `review_schedules` 552 条、`review_records` 1349 条均为 `sm2_v1`，`review_session_occurrences` 1349 条，`review_schedules.mastered_at` 非空 418 条而 `mastered=true` 426 条（8 条孤儿排期按设计保持 `NULL`），详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。
 - 主要数据域：身份/Admin/RBAC、题库/版本/知识点、导入/pipeline/batch、错题/复习/练习/行为、AI 日志/模型配置、番茄钟/水印/绑定/考试、通知与邮件投递、推荐/学习计划/导出/向量。
 
 证据：`backend/app/models/`、`backend/alembic/versions/`、`docs/backend/DB_SCHEMA.md`、`docs/backend/notifications.md` 及[K3s 迁移运行手册](../operations/k3s-single-node-migration.md)。
@@ -139,7 +140,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 ### 生产与发布基线
 
 - 生产入口：单节点 K3s v1.37.4+k3s1（单 server；内置 SQLite 仅作集群 datastore，应用数据为 PostgreSQL 15/pgvector 与 Redis 7）；8 个 Deployment 为 `postgres`、`redis`、`app`、`worker`、`scheduler`、`admin`、`web`、`nginx`。GitHub Actions 经受限网关发布固定 digest 镜像，由服务器侧 `release.py` 导入并更新，见[迁移运行手册](../operations/k3s-single-node-migration.md)和 [GitHub Actions 发布](../operations/k3s-github-actions.md)。旧 `deploy/scripts/deploy.sh` 受 `deploy/k3s/.generated/ACTIVE` 标记拦截，仅保留作回退资料。
-- 生产运行版本：tag `v5.6.5`（annotated tag object `3bf0fc6c…`）、revision `2a21a49a412a25666b303aa544ddc0a9adf8fdba`；Deploy run `52780840564`（`image_transport=offline`，`upload-delta` 传输 273,742,252 字节、9300 秒）已完成，release_id 为 `52780840564-1`，8 个 Deployment/Pod 就绪、0 重启，镜像 digest、readiness、公网健康、备份与受保护结果核对通过，详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。本次无数据库 Schema 迁移。
+- 生产运行版本：tag `v5.6.6`（annotated tag object `89b48df4…`）、revision `f2029fecaea75e5f975715dfacf3062d691e3fd8`；Deploy run `53075717209`（`image_transport=offline`）已完成，release_id 为 `53075717209-1`，8 个 Deployment/Pod 就绪、0 重启，镜像 digest、readiness、公网健康、备份与受保护结果核对通过，详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。2027-01-01 已执行 v38→v41 Schema 维护迁移（停机约 44 秒），生产 `alembic_version=v41_review_schedule_mastered_at`；此前两次失败 Deploy 均未停写或形成 PENDING。
 - GitHub workflow 共 4 个：`ci.yml`（主质量门禁）、`reliability.yml`、`deploy.yml`（tag + 固定 commit 发布）与 `publish-images.yml`（镜像构建/发布）。部署不自动执行 Schema 迁移。
 - 生产配置必须满足 `APP_ENV=production` 且 `DEPLOYMENT_PROFILE=cloud_api`。
 - 后端角色：`app`（HTTP）、`worker`（pipeline/reaper/AI prewarm）、`scheduler`（清理/导出/outbox/通知派发/邮件投递/推荐指标/健康监控）；可选 `ocr_worker.daemon` 独立轮询远程 OCR 并在子进程运行 PaddleOCR。K3s 渲染器将 `worker` 的 `OCR_EXECUTION_BACKEND` 设为 `disabled`。
@@ -160,6 +161,13 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 证据：`backend/app/core/config.py`、`deployment_profile.py`、`production_config_validator.py`、`backend/app/main.py`、`backend/app/core/{readiness_cache,readiness_response,runtime_task_registry,role_health,ocr_health}.py`、`backend/app/services/{ocr_readiness,ocr_paddlex_http_client,readiness_dependency_probes}.py`、`.github/workflows/deploy.yml`、`deploy/k3s/render.py`、`deploy/k3s/release.py`。
 
 ## 10. 文档校正记录
+
+### 2027-01-01
+
+| 漂移 | 处理 |
+|---|---|
+| 本页生产版本仍写 `v5.6.5`、迁移状态仍为 v38 | 更新生产为 `v5.6.6@f2029feca`、Deploy `53075717209`、release_id `53075717209-1`；补充 v38→v41 维护迁移、停机约 44 秒、数据核对、两次失败 Deploy 与服务器工具未变；Sentry 3.x 初始化修复纳入生产基线 |
+| 生产迁移 head 仍按 v38 快照描述 | 当前生产与仓库唯一 head 均为 `v41_review_schedule_mastered_at`；保留 2026-12-27 v38 历史快照说明 |
 
 ### 2026-12-31
 
@@ -225,7 +233,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 - `.gitignore` 当前放行 `docs/**/*.md`、`_meta/catalog.json`、`_meta/search-index.json` 和 `scripts/docs` 的维护文件；既有已跟踪的图片、日志、JSON 等证据不会因此自动取消跟踪。核验时 `docs/` 有 520 个已跟踪文件（365 个 Markdown 及 155 个既有证据/工具文件）。实际状态仍以 `git status` 和 `git ls-files docs` 为准。
 - 此前的 CodeQL / Secret Scanning 整改、Admin 权限边界修复已随 `v5.6.1` 发布并包含在 `v5.6.2` 生产基线中；`a064a942c` 是 2026-12-29 的 readiness/role health/K3s 发布协议提交，不应与旧安全整改或生产版本混同。
 - 按知识点练习（后端 `50a3b6d80`、前端 `fa60a3b7a`）已包含在 `v5.6.5` 生产镜像中；现有验证只覆盖隔离 SQLite 真实后端联调、浏览器 E2E 与定向回归，本次部署验收未包含该功能的生产流程验收；真实异步投影 worker 更新、PostgreSQL 大数据量性能与微信小程序真机验收仍未完成。目录题量与练习实际题池在多父边场景和整科目入口下可能不一致，详见 [知识图谱兼容基线](../architecture/KNOWLEDGE_GRAPH_COMPATIBILITY.md)。
-- `v5.6.5` 部署验收覆盖镜像 digest、8/8 Deployment 与 Pod、集群内 readiness、公网健康、迁移标记、定时器与备份；知识点练习、小程序学习/考试/阅读模式、认证登录与微信服务异常处理未在本轮做逐功能生产验收或小程序真机验收。
+- `v5.6.6` 部署验收覆盖镜像 digest、8/8 Deployment 与 Pod、集群内 readiness、公网五项入口、Sentry 3.x 初始化日志、迁移标记、定时器与备份；复习调度 v38→v41 迁移核对了存量策略与掌握时间戳数据，但未做逐功能生产验收、小程序真机验收或恢复演练；offsite 备份仍按配置 inactive。
 
 ## 12. 继续阅读
 

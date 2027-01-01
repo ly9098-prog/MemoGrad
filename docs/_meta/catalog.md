@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**366**
-- 生成时间：2027-01-01T00:24:43+08:00
+- 生成时间：2027-01-01T10:58:56+08:00
 
 ## 根目录入口（29）
 
@@ -246,7 +246,7 @@
 | [错题导出功能 — 发布与回滚手册](../backend/EXPORT_RELEASE.md) | reference | 2026-12-30 | 原适用范围：旧 Compose 生产机，部署目录 <deploy-root。旧服务器已停用，不要再按历史 IP 或旧部署目录操作。服务器身份见 docs/project/DEPLOYPLAN.md |
 | [一元函数积分学几何应用：生产公式卡导入记录](../backend/FORMULA_GEOMETRY_IMPORT_2026-11-24.md) | reference | 2026-11-24 | 更新时间：2026-11-24T17:06:24+08:00 |
 | [积分学几何应用公式：标题、章节及逐图复核](../backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md) | audit | 2026-11-24 | 更新时间：2026-11-24T17:06:24+08:00 |
-| [复习间隔策略迁移与回退](../backend/REVIEW_INTERVAL_POLICY_MIGRATION.md) | reference | 2026-12-31 | 适用于 v39reviewintervalpolicy、v40reviewsessionoccurrences、v41reviewschedulemasteredat 与 REVIEWSCHEDULEPOLICY。生产执行仍须按发布/维护流程单独授权、备份和验收；本文不构成生产变更授权 |
+| [复习间隔策略迁移与回退](../backend/REVIEW_INTERVAL_POLICY_MIGRATION.md) | reference | 2027-01-01 | 适用于 v39reviewintervalpolicy、v40reviewsessionoccurrences、v41reviewschedulemasteredat 与 REVIEWSCHEDULEPOLICY。生产执行仍须按发布/维护流程单独授权、备份和验收；本文不构成生产变更授权 |
 | [复习系统 Smoke Test 检查清单](../backend/REVIEW_SMOKE_CHECKLIST.md) | reference | 2026-12-31 | 开发者手工验证步骤。每次修改复习调度相关逻辑后执行，确保核心流程不退化。最后更新：2026-12-31（接口与回归测试清单按当前源码核对；练习提交走 batch-submit，复习评分统一走 grade-batch） |
 | [运行稳定性治理](../backend/RUNTIME_RELIABILITY.md) | reference | 2026-12-30 | 本轮继续使用 Docker Compose，复用现有 AI 保护器、Redis 租约、任务队列和 SQLAlchemy 连接池。本文描述当前分支实现，生产尚未发布；测试证据和完成状态记录于 prompts/tasks/currenttask.md |
 | [存储设计](../backend/STORAGE_DESIGN.md) | reference | 2026-12-31 | 2240AI 存储架构设计说明。存储抽象按 backend/app/services/storagebackend.py 核对（2026-09-02）；2026-12-28 已将生产运行与持久化描述更新为单节点 K3s，旧 Compose 命名卷仅作回退资料。 2026-12-31 身份存储更正：普通用户身份由 userauthidentities 承载，可选账号密码凭据在 userpasswordcredentials；users.openid 仅为迁移兼容。Admin 密… |
@@ -392,7 +392,7 @@
 |---|---|---|---|
 | [部署与运维文档](../operations/README.md) | reference | 2026-12-30 | 本目录集中维护当前生产运行手册、发布记录和机器证据。生产操作必须先获得单独授权 |
 | [客户端协议版本与登录发布检查](../operations/client-consent-release.md) | active | 2026-12-29 | 适用于小程序、用户 Web、Admin 共用前端工程和后端的发布、回退与登录排障。每次发布都核对协议兼容性；只有协议内容或明确的同意要求发生变化时才评审升级协议版本，不随应用 tag、发布日期或普通 UI 修改自动更新 |
-| [GitHub Actions 发布单节点 K3s](../operations/k3s-github-actions.md) | reference | 2026-12-30 | .github/workflows/deploy.yml 的 Deploy 工作流提供按 release tag 手动发布镜像的入口，不再调用 Compose，不在生产主机构建，不公开 Kubernetes API，也不执行数据库 Schema 迁移 |
+| [GitHub Actions 发布单节点 K3s](../operations/k3s-github-actions.md) | reference | 2027-01-01 | .github/workflows/deploy.yml 的 Deploy 工作流提供按 release tag 手动发布镜像的入口，不再调用 Compose，不在生产主机构建，不公开 Kubernetes API，也不执行数据库 Schema 迁移 |
 | [单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md) | reference | 2026-12-30 | 决策日期：2026-12-27。已复用现有 4 vCPU / 约 3.57 GiB / 40 GB 单机，迁移到一个 K3s server 与内置 SQLite。生产已于当日 18:40（UTC+8）恢复公网访问；本次实际执行与验收见文末记录。以下分阶段命令作为迁移步骤保留，不代表需要再次执行 |
 | [小程序真机问题与登录 422 · 2026-12-29](../operations/miniapp-device-regressions_2026-12-29.md) | reference | 2026-12-30 | 本页保留当次故障与验证证据；后续协议版本、构建和部署检查按客户端协议版本与登录发布检查执行，“当前线上”等表述仅代表本次记录时点 |
 | [个人中心关联操作、排版与默认头像发布记录](../operations/releases/profile-binding-layout-avatar-2026-11-29.md) | historical | 2026-12-30 | - 发布日期：2026-11-29（Asia/Shanghai） - 功能提交：aeac415f，小程序控制器整理：860fd58d - 分支：codex/account-binding-boundaries - 生产证据：<backup-dir/profile-binding-20261129 |
@@ -415,10 +415,10 @@
 | [OCR识别异常](../project/BUGS.md) | reference | 2026-12-30 | 本轮修复已全面处理以下 5 个案例 + 5 个系统性架构问题（P0-P1）， 详见下方各案例标记和文末修复总结 |
 | [Bugs History](../project/BUGS_HISTORY.md) | historical | 2027-01-01 | 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 DEPLOYCHANGELOG 和运行时证据为准 |
 | [变更日志](../project/CHANGELOG.md) | historical | 2026-12-30 | 记录项目重大变更 |
-| [当前实现快照（2026-12-29）](../project/CURRENT_STATE.md) | active | 2026-12-29 | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 2a21a49a412a25666b303aa544ddc0a9adf8fdba（annotated tag v5.6.5，Deploy 52780840564，releaseid 52780840564-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 v5.6.3 已部署基线，本… |
+| [当前实现快照（2026-12-29）](../project/CURRENT_STATE.md) | active | 2026-12-29 | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 f2029fecaea75e5f975715dfacf3062d691e3fd8（annotated tag v5.6.6，Deploy 53075717209，releaseid 53075717209-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 v5.6.3 已部署基线。2… |
 | [Deploy Bugs History — 部署问题与修复记录](../project/DEPLOY_BUGS_HISTORY.md) | historical | 2026-12-30 | 2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md |
-| [Deploy Changelog — 生产发布与部署变更记录](../project/DEPLOY_CHANGELOG.md) | historical | 2026-12-31 | 2026-11-08 自 docs/project/DEPLOYPLAN.md 拆分（原 §0.1–0.3、§6–§8），章节编号沿用原文件，外部引用按号检索仍有效。 现行部署架构、流程与环境变量见 docs/project/DEPLOYPLAN.md；部署问题与修复记录见 docs/project/DEPLOYBUGSHISTORY.md。 2026-10-23 变更：移除原 §9.6/§9.7 两条生产补录番茄钟记录（一次性运维操作，留痕移至 docs/project/C… |
-| [部署方案：K3s 当前入口与旧 Compose 回退参考](../project/DEPLOY_PLAN.md) | reference | 2026-12-31 | 更新时间：2026-12-31（当前生产入口与迁移 head；历史发布条目保留原日期） 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 operations/README.md、GitHub Actions 发布单节点 K3s 和单节点 K3s 迁移运行手册。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／deploy.sh 命令仅在明确回退时使用。 当前迁移事实（2026-12-28 离线核验）：Alembic hea… |
+| [Deploy Changelog — 生产发布与部署变更记录](../project/DEPLOY_CHANGELOG.md) | historical | 2027-01-01 | 2026-11-08 自 docs/project/DEPLOYPLAN.md 拆分（原 §0.1–0.3、§6–§8），章节编号沿用原文件，外部引用按号检索仍有效。 现行部署架构、流程与环境变量见 docs/project/DEPLOYPLAN.md；部署问题与修复记录见 docs/project/DEPLOYBUGSHISTORY.md。 2026-10-23 变更：移除原 §9.6/§9.7 两条生产补录番茄钟记录（一次性运维操作，留痕移至 docs/project/C… |
+| [部署方案：K3s 当前入口与旧 Compose 回退参考](../project/DEPLOY_PLAN.md) | reference | 2027-01-01 | 更新时间：2027-01-01（当前生产入口与迁移 head；历史发布条目保留原日期） 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 operations/README.md、GitHub Actions 发布单节点 K3s 和单节点 K3s 迁移运行手册。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／deploy.sh 命令仅在明确回退时使用。 当前迁移事实（2027-01-01 仓库与生产核验）：Alembic… |
 | [ENV-01..06 最终环境验收规划与执行记录](../project/ENV_ACCEPTANCE_PLAN_2026-10-31.md) | reference | 2026-12-30 | 更新：2026-11-01，Asia/Shanghai。生产依据为 DEPLOYPLAN.md，入口为 deploy/docker-compose.prod.yml 和 deploy/scripts/deploy.sh。小程序三处修复及隔离验收保留；2026-11-01经授权修复ENV-02登录/单题审核审计、上传取消和重置后迟响应竞态，隔离API/浏览器复验通过，见§11；旧统计门禁和提交准入收尾见§12。专用合成身份、角色及微信模拟器续验与清理见§13。最终环境验收尚未全… |
 | [生产库 408 公式卡内容修订记录（2026-11-25）](../project/FORMULA_408_CONTENT_REVISION_2026-11-25.md) | reference | 2026-12-30 | 范围：生产库 formulacards.examscope = 'exam408' 的 135 张已发布卡片。 本次实际修订 71 张；其余 64 张逐项复核后未改动。 生产入口：<production-host:<deploy-root，数据库 deploy-postgres-1 / postgraduate |
 | [GitHub Packages 发布说明](../project/GITHUB_PACKAGES.md) | reference | 2026-12-30 | 本项目通过 GitHub Container Registry（GHCR）发布可部署的容器镜像。容器包由 .github/workflows/publish-images.yml 构建，不在仓库中保存个人访问令牌 |
@@ -452,7 +452,7 @@
 | [认证、身份与账号安全](../topics/auth.md) | reference | 2026-12-31 | 主题导航，更新于 2026-12-31。安全边界以代码、当前授权和专项 auth 记录为准 |
 | [后端、API 与数据库](../topics/backend-data.md) | reference | 2026-12-30 | 主题导航，更新于 2026-12-29。路由/字段的最终事实是代码与运行时 OpenAPI；本文只负责找入口 |
 | [小程序、用户 Web 与 UI](../topics/clients.md) | reference | 2026-12-30 | 主题导航，更新于 2026-12-29。小程序和 Web 共享后端，但页面/渲染/交互规则不同，不要互相套用 |
-| [部署、环境与数据安全](../topics/deployment-data.md) | reference | 2026-12-31 | 主题导航，更新于 2026-12-31。生产操作必须单独授权；本文不是执行授权 |
+| [部署、环境与数据安全](../topics/deployment-data.md) | reference | 2027-01-01 | 主题导航，更新于 2027-01-01。生产操作必须单独授权；本文不是执行授权 |
 | [公式、函数图、知识图谱与导出](../topics/formula-export.md) | reference | 2026-12-30 | 主题导航，更新于 2026-12-29。公式与导出是独立内容域，不要混入刷题/复习核心链路 |
 | [治理、规则与协作](../topics/governance.md) | reference | 2026-12-31 | 主题导航，更新于 2026-12-31。本页不复制规则正文；改动前以根 AGENTS.md、项目规则、当前源码/环境开关和当前授权为准 |
 | [OCR、AI 与导入](../topics/import-ai.md) | reference | 2026-12-30 | 主题导航，更新于 2026-12-29。OCR/AI 是辅助能力；不可用时核心刷题必须继续工作 |

@@ -1,10 +1,10 @@
 # 部署方案：K3s 当前入口与旧 Compose 回退参考
 
-> 更新时间：2026-12-31（当前生产入口与迁移 head；历史发布条目保留原日期）
+> 更新时间：2027-01-01（当前生产入口与迁移 head；历史发布条目保留原日期）
 > 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 [operations/README.md](../operations/README.md)、[GitHub Actions 发布单节点 K3s](../operations/k3s-github-actions.md) 和[单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md)。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／`deploy.sh` 命令仅在明确回退时使用。
-> 当前迁移事实（2026-12-28 离线核验）：Alembic head 为 `v38_notification_channels`，迁移源文件 157 个。下文顶部滚动发布条目是历史记录，完整发布/回滚标签见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)；旧条目中的 `v33` 是当时状态，不代表当前 head。
+> 当前迁移事实（2027-01-01 仓库与生产核验）：Alembic head 为 `v41_review_schedule_mastered_at`，迁移源文件 160 个；生产库已于 2027-01-01 由 `v38_notification_channels` 经 v39/v40 维护迁移升至该 head。下文顶部滚动发布条目是历史记录，完整发布/回滚标签见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)；旧条目中的 `v33`、`v38` 是当时状态，不代表当前 head。
 >
-> **当前状态（2026-12-31）：** 生产运行 `v5.6.5`，tag revision 为 `2a21a49a412a25666b303aa544ddc0a9adf8fdba`（annotated tag object `3bf0fc6c733306d2a54c9fe666100eb267ece311`，无 GitHub Release），release_id 为 `52780840564-1`；Deploy `52780840564`（`main`、`workflow_dispatch`、`run_attempt 1`、`image_transport=offline`/`upload-delta`）12 个 job 全部成功，2026-12-30 15:28:01 UTC 触发、2026-12-31 02:13:46 Asia/Shanghai 完成，上传 273,742,252 字节耗时 9300 秒（约 29.5 KB/s，慢因是 runner 到服务器的上传链路），服务器发布监控 66 秒。`result.json` 为 `status=succeeded`/`stage=complete`/`new_writers_started=true`/`recovered=false`，`CURRENT_IMAGE_RELEASE` 指向 `actions-52780840564-1`，无 `PENDING_RELEASE`；8 个 Deployment 与 Pod 就绪、0 重启，集群内 readiness 与公网健康均通过。生产发布入口是 `.github/workflows/deploy.yml` 的手动 Deploy，默认 `offline` 传输，`registry` 模式仍为可选且尚未做生产验收。服务器侧 `release.py` 仍为包含角色健康协议 1 预检的 `2e5feebf…` 版本，`deploy_gateway.py` 保持 `810fc992…`，两者及 `.github/workflows/deploy.yml` 相对 `cce2f3863` 无变更；本次无数据库 Schema 迁移，健康检查与角色健康协议 1 沿用 `v5.6.3` 已部署基线。
+> **当前状态（2027-01-01）：** 生产运行 `v5.6.6`，tag revision 为 `f2029fecaea75e5f975715dfacf3062d691e3fd8`（annotated tag object `89b48df412d36bef9e8a8019be61bbd58dc6bac2`），release_id 为 `53075717209-1`；Deploy `53075717209`（`main`、`image_transport=offline`）于 2027-01-01 02:26:19 UTC 触发、02:50:39 UTC 成功，`result.json` 为 `status=succeeded`/`stage=complete`/`elapsed_seconds=57`。此前 Deploy `53015628874` 在 `server-dry-run-and-schema-check` 因生产 v38 与候选 heads v41 不一致被拒绝（未停写、无 `PENDING_RELEASE`），owner 授权后于 01:15:40–01:16:24 UTC 执行 v38→v41 维护迁移（停机约 44 秒，停写备份 `sealed-20270101T011545Z-elwFYf`/`sealed-host-20270101T011558Z-e7bjisir`）；Deploy `53068012497` 在 upload 阶段因 120 秒无字节进度失败（未发出 start、无 `PENDING_RELEASE`）。`CURRENT_IMAGE_RELEASE` 指向 `actions-53075717209-1`，无 `PENDING_RELEASE`；8 个 Deployment 与 Pod 就绪、0 重启，`alembic_version=v41_review_schedule_mastered_at`，内部 readiness 与公网健康均通过。生产发布入口是 `.github/workflows/deploy.yml` 的手动 Deploy，默认 `offline` 传输，`registry` 模式仍为可选且尚未做生产验收。服务器侧 `release.py` 仍为包含角色健康协议 1 预检的 `2e5feebf…` 版本，`deploy_gateway.py` 保持 `810fc992…`，本次无部署工具、配置或网关变更；健康检查与角色健康协议 1 沿用 `v5.6.3` 已部署基线。
 >
 > **以下为旧 Compose 时期滚动发布记录，仅供历史追溯；当前生产状态以本节摘要、[DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和 K3s 发布手册为准。**
 > 2026-12-03 15:21（Asia/Shanghai）：按“提交并部署”发布首页四科掌握度可靠证据聚合 `e2ae0199`。整科分数与置信度改为只聚合达到 `0.3` 门槛的知识点，并要求至少 3 个可靠知识点；计组生产投影由“样本积累中”恢复为 `44% / 持续巩固`。标准 `deploy.sh update` 替换 app/worker/scheduler 并重建 reload Nginx，三容器 running、`restart=0`、app healthy；运行源码哈希一致，内部 readiness 未降级，三个公网 health 入口 200，Alembic 无迁移，近段日志无错误。证据 `<backup-dir>/study-hub-mastery-e2ae0199-20261203-151921/`，回滚标签 `deploy-{app,worker,scheduler}:before-study-hub-e2ae0199-20261203-151921`；`.deploy-backend-revision=e2ae0199`。
@@ -70,18 +70,18 @@
 
 迁移期间完成的事项：应用代码与镜像、PostgreSQL 数据、Redis 数据、Nginx 配置与 SSL 证书、服务器环境配置迁移，以及生产自检和核心链路验证（SSE / 导入 / OCR / 刷题）。
 
-### 0.1 当前 K3s 生产快照（2026-12-29）
+### 0.1 当前 K3s 生产快照（2027-01-01）
 
 | 项目 | 当前事实 |
 |------|----------|
-| 运行版本 | `v5.6.2` / `b6c2e3aaf36c689143f159e3777beb8f5d3e7734` |
-| 生产 release | `52355473130-1`；Deploy `52355473130` 使用 `offline` 传输完成 |
-| 生产工作负载 | 单节点 K3s，共 8 个 Deployment；数据库结构与迁移 head 未变化 |
-| 数据库 | Alembic `v38_notification_channels`；本轮无 Schema 迁移 |
+| 运行版本 | `v5.6.6` / `f2029fecaea75e5f975715dfacf3062d691e3fd8` |
+| 生产 release | `53075717209-1`；Deploy `53075717209` 使用 `offline` 传输完成 |
+| 生产工作负载 | 单节点 K3s，共 8 个 Deployment，均 1/1，Pod 0 重启 |
+| 数据库 | Alembic `v41_review_schedule_mastered_at`；2027-01-01 由 v38 经 v39/v40 维护迁移升级，停机约 44 秒 |
 | 发布入口 | `.github/workflows/deploy.yml` 手动选择 main 与语义化 tag；按完整 commit SHA 固定源码和镜像 |
-| 镜像发布 | GitHub Release `v5.6.2` 已触发 Publish `52373586532`，成功发布 `5.6.2`、`5.6`、`5`、`v5.6.2`、`sha-b6c2e3aa` 与 `latest` 标签 |
-| 服务器工具 | 新版 `release.py`、`deploy_gateway.py` 已独立安装并完成只读预检与 notify 冒烟；完整生产发布链路待下一次 Deploy 验收 |
-| 发布门禁修复 | `main@72129ccca` 已修复小程序体积门禁；该提交晚于 `v5.6.2` tag，不包含在 Release 中 |
+| 镜像发布 | Deploy `53075717209` 提升 `v5.6.6` 镜像：backend `ghcr.io/ly9098-prog/postgraduate-exam-ai-backend@sha256:069fa2485209577ed4db4c6bb6d031186c31fe700a13869f049d313645f97813`、frontend `ghcr.io/ly9098-prog/postgraduate-exam-ai-admin@sha256:123af0cf95ef20695b038fc24f47fce0fc2bf14fbde8f9956139c51a46e54baf` |
+| 服务器工具 | `release.py`（`2e5feebf…`）与 `deploy_gateway.py`（`810fc992…`）本次未改；部署工具仍为 2026-12-29 安装基线 |
+| 发布门禁 | 目标 revision `f2029feca` 的 CI `53012628323`、Reliability Gate `53012628403`、CodeQL `53012628207` 均成功 |
 
 ---
 

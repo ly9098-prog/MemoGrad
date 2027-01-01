@@ -118,4 +118,12 @@ WHERE mastered_at IS NOT NULL;
 
 - 本文迁移不改变 `WrongQuestion` 的既有字段和错题本权限。
 - 不批量重排全库；如业务决定整体切换，必须另写数据审计、分批转换和回退方案并单独授权。
-- 生产环境验证、真实用户数据操作、备份恢复和部署不在本工作树范围内。
+- 本文不构成生产变更授权；2027-01-01 已按单独授权完成一次生产迁移，执行记录见第 7 节。
+
+## 7. 生产执行记录（2027-01-01）
+
+- **授权与窗口**：owner 在 Deploy `53015628874` 因 schema 预检失败后明确授权“授权迁移并发布”。2027-01-01T01:15:40Z–01:16:24Z 在维护窗口执行，停机约 44 秒；维护脚本以 transient systemd 单元 `memograd-schema-migration-20270101` 运行并持有 `release.lock`。
+- **停写备份**：`sealed-20270101T011545Z-elwFYf`（数据库）与 `sealed-host-20270101T011558Z-e7bjisir`（主机快照）均为 `COMPLETE`，manifest SHA-256 核对通过。
+- **迁移过程**：`alembic upgrade head` 输出 `v38_notification_channels → v39_review_interval_policy → v40_review_session_occurrences → v41_review_schedule_mastered_at`，耗时 7 秒；随后应用 `v5.6.6` 候选 Deployment（revision `f2029feca`），恢复入口与定时器。
+- **数据核对**：`review_schedules` 552 条全为 `sm2_v1`；`review_records` 1349 条全为 `sm2_v1`；`review_session_occurrences` 1349 条；`review_schedules.mastered_at` 非空 418 条、`mastered=true` 426 条（8 条孤儿排期按迁移设计保持 `NULL`）。
+- **验收与后续**：迁移后 8 个 Deployment 均 1/1，内部 `/health/ready` 返回 200 且 `degraded=false`，公网健康检查 200，定时器恢复 active；随后 Deploy `53075717209` 完成正式发布记录，生产 `alembic_version=v41_review_schedule_mastered_at`。证据保留在 `.generated/schema-migration-20270101T0115Z/`；未做逐功能生产验收、小程序真机验收或恢复演练，offsite 备份仍按配置 inactive；已完成的 schema-migration Job 保留在 `memograd` namespace，下次 Schema 迁移前需先删除同名 Job。详见 [DEPLOY_CHANGELOG](../project/DEPLOY_CHANGELOG.md)。
