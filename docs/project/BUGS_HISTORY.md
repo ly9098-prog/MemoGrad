@@ -2,6 +2,37 @@
 
 > 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和运行时证据为准。
 
+## 2027-01-02 · 安全审查第一阶段修复（内部 Worker 暴露、队列无审计/无上限、Redis 无认证、登录喷洒、信息外泄）
+
+- **范围与基准**：独立工作树 `security-review-queue`（分支 `ly9098-prog/security-review-queue`，基准 HEAD `4a753a5c3`）。依据 `security-review-2027-01-02.md` 的 6 项 Medium 与 7 项 Low，只做必要修复，未扩大范围。未推送、未建 PR、未合并、未部署。
+- **现象与原因**（同源一组“边界加固与可追溯性”缺口）：
+  1. **内部 OCR Worker API 无纵深防御**：`backend/app/api/router.py:13` 把 `/api/internal/ocr-worker` 挂到主应用，nginx 仅用通用 `location /api/` 反代到公网；`backend/app/api/internal/ocr_worker.py` 的静态共享密钥校验失败路径没有计数、延迟或封禁。
+  2. **管理端队列写操作无审计**：`backend/app/api/v1/admin_tasks.py` 全文 `write_admin_audit` 调用为 0，而 retry/cancel/outbox-retry/scheduled-run 都能对任意 `task_id` 生效；同时任务详情把不可解析 payload 的 200 字符明文和 `last_error` 原样返回，`owner_token` 前 16 字符（64 bit 围栏凭据）也随只读视图外泄；`task_type` 查询参数直接拼进 Redis key。
+  3. **Compose 回退 Redis 无认证**：`deploy/docker-compose.prod.yml` 的 `redis-server` 没有 `--requirepass`/ACL，`REDIS_URL` 缺省值 `redis://redis:6379/0` 不带口令。该实例同时存 `admin:jwt:blacklist:*` 与 `user:jwt:nbf:*`，本机进程删除这些键即可复活已吊销的 JWT。
+  4. **Reaper 回灌无尝试上限**：`_LUA_REAPER_V2` 只做 `ZREM`→`HSET status=pending`→`RPUSH`，不递增任何计数；被 OOM/SIGKILL 杀死的 worker 走不到 `fail_v2`，`retry_count` 恒为 0，于是一个稳定杀死 worker 的任务会无限重投，形成跨用户的崩溃循环。
+  5. **入队态 task hash 无 TTL、`task_type` 无白名单**：入队脚本只 `SETEX` 幂等键，task hash 永久驻留；`_IDEMPOTENT_TTL` 为 8d，过期后同一 `task_id` 可再入队并产生第二个 hash，第一个永远残留。
+  6. **管理员登录无账号维度节制**：唯一硬门是每 (IP, 用户名) 计数，代理池对同一账号喷洒时每组合落在自己的窗口内，账号维度只有告警。
+  7. **管理端限流在 Redis 故障时 fail-open、`--forwarded-allow-ips=*`**：写接口失去应用层唯一限流；uvicorn 信任任意对端的 `X-Forwarded-For`。
+  8. **`enqueue_v2` 的 `idempotent` 参数被静默忽略**，调用方契约与实现不一致；`semver` 6.3.1 存在 ReDoS（GHSA-rfgr-cjwv-66j6）。
+- **处理**：
+  1. **M1 内部 Worker**：`deploy/nginx/nginx.conf.template` 新增 `internal_worker` 限流区（60r/m，独立于通用 `/api/` 桶）与 `location ^~ /api/internal/` 反代（apex/api 域），admin 域对该前缀返回 404；`ocr_worker.py` 增加按 `worker_id` 与来源 IP 的固定窗口失败计数（5 分钟窗、10/50 次）与 429 短封禁。限流走 `cache.get`/`cache.increment`，Redis 不可用时退化为进程内计数而非 fail-open；鉴权语义（DB 哈希 + 显式开启的 legacy 回退）不变。
+  2. **M2 审计**：retry / cancel / outbox-retry / scheduled-run 四个成功分支调用 `write_admin_audit`，action 为 `task.retry`/`task.cancel`/`task.outbox_retry`/`task.scheduled_run`，字段与 `admin_redis.py` 现有用法一致。**审计写入独立提交、失败不影响主操作**：队列与 Outbox 服务各自持有并提交自己的事务（`retry_failed_outbox` 内已 `commit`），审计无法加入同一事务，因此由 `_audit_queue_operation` 事后写入，异常只记日志并回滚，避免把已经生效的 retry/cancel 变成错误让管理员重复操作。此取舍已写入函数 docstring。
+  3. **M3 Compose Redis**：redis 服务改为 `sh -c` 入口，以 `REDIS_PASSWORD`（必填 `${REDIS_PASSWORD:?...}`）的 SHA-256 摘要生成 `/tmp/users.acl`（`umask 077`），执行 `user default off` + 受限 `app` 用户（剥夺 acl/config/debug/shutdown/replicaof/slaveof/module/migrate/flushall/flushdb/save/bgsave/sync/psync），与 `deploy/k3s/hardening.py` 口径一致；healthcheck 改为以 `app` 用户认证；`REDIS_URL` 在 app/worker/scheduler 三处改为必填。`render.py` 不再拷 Compose 的 `sh -c` 入口，改为在渲染时固定 redis 服务参数（`configure_redis()` 继续追加 `--aclfile`），并剔除只对 Compose 入口有意义的 `REDIS_PASSWORD`。
+  4. **M4 回灌上限**：`_LUA_REAPER_V2` 增加 `HINCRBY task_key reclaim_count 1`，阈值取 payload 自身的 `max_retries + 2`（无法解码的回退 `_RECLAIM_LIMIT_DEFAULT=5`），超限直接 `LPUSH` 进既有 dead 列表（含 `dead_trimmed` 溢出处理与 TTL）并写 `dead_reason=reclaim_limit_exceeded`，因此复用现有管理端死信可见面。Lua 仍保持单脚本原子性与既有键契约（KEYS 追加 dead/dead_trimmed，原 6 个键顺序未变）。
+  5. **M5 入队加固**：两个入队脚本都对 task hash 设 `EXPIRE`，值等于幂等键窗口（`_PENDING_HASH_TTL = _IDEMPOTENT_TTL = 8d`）——这样 hash 与幂等键同时过期，8d 后重入队不会留下第一个 hash；同时 8d 远大于最长合法驻留（lease 300s + 重试退避 + 4h 硬上限），在途任务的 hash 不会中途消失。`build_v2_enqueue_plan` 引入 `ENQUEUE_TASK_TYPES` 白名单（= `REAPER_TASK_TYPES`，即所有真有消费循环的类型，另有 `smoke_test_` 前缀放行运维自检），未知类型直接抛 `ValueError`。`export_mistakes`/`ocr_pipeline` 仍可被管理端检视但不可入队。
+  6. **M6 登录节制**：`admin_auth.py` 增加账号维度渐进式延迟（超过 `ADMIN_LOGIN_MAX_FAILURES` 后 0.5s 起指数增长，封顶 2s），**不引入硬锁定**；`_account_captcha_required` 作为 CAPTCHA 接口预留（客户端尚未提交票据，命中后只付最大延迟）。每 (IP, 用户名) 计数仍是唯一硬门。
+  7. **L1–L6**：`idempotent` 真正转发进 plan（`idempotent and task_id is not None`）并补契约测试；非 JSON payload 回退与 `last_error` 先过正则脱敏再截断（`_redact_and_truncate`），覆盖 `password=/token=`、`Bearer`、`scheme://user:pass@host` 三类；`owner_token` 改为 `sha256` 前 8 位指纹；Dockerfile 与 `render.py` 的 `--forwarded-allow-ips` 收窄为 `127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`（可用 `FORWARDED_ALLOW_IPS` / 安全配置 `forwarded_allow_ips` 覆盖，未硬编码 127.0.0.1 破坏链路）；`task_type` 查询参数白名单校验，不匹配返回 422；管理端写接口改用 `admin_write_rate_limit`，Redis 不可用时降级为进程内计数，只读保留 fail-open。
+  8. **L9**：`admin-frontend/package-lock.json` 中 `semver` 6.3.1 → 6.3.2（含官方 integrity），`npm audit --package-lock-only` 归零。
+- **验证**：
+  - 定向套件 315 passed：`test_admin_tasks_security.py`、`test_admin_tasks_cancel.py`、`test_admin_auth.py`、`test_admin_redis_plan.py`、`test_ocr_worker_auth_throttle.py`、`test_deploy_redis_and_forwarded_ips.py`、`test_task_queue_v2_reclaim_limit.py`、`test_task_queue_v2_enqueue_contract.py`、`test_task_queue_v2_admin_execution.py`、`test_task_queue_v2_admin_ports.py`、`test_task_queue_v2_reaper_contract.py`、`test_task_queue_service_entry_contract.py`、`test_task_queue_protocol_boundaries.py`。
+  - 广域回归 1623 passed / 1 failed：失败为 `tests/test_services/test_dev_permissions.py::test_get_user_response_marks_local_dev_user_super_admin`，已在未改动的 `HEAD` 临时工作树上复现同样失败，属既有基线问题，与本次改动无关。
+  - 部署工具：`python3 -m pytest deploy/k3s/tests -q` 471 passed / 5 skipped；`tests/test_deploy_nginx_forwarded_for.py`、`test_deploy_route_inspection.py`、`test_deploy_auth_domains.py`、`test_deploy_redis_and_forwarded_ips.py` 共 24 passed。
+  - 新增回归：M4 用 fakeredis 真实执行 `_LUA_REAPER_V2`，断言达上限后 `status=dead`、`dead_reason=reclaim_limit_exceeded`、进入 dead 列表且移出 processing/ready，并覆盖 `max_retries=0` 与无法解码 payload 的回退预算；M5 断言两种入队脚本都设 hash TTL 且与幂等键同步过期、未知 `task_type` 抛错、白名单覆盖全部消费类型；L1 断言 `idempotent=False + task_id` 与 `idempotent=True + task_id=None` 两种组合都不去重。
+  - 静态检查：`python -m compileall -q app` 通过；`ruff check app/ --ignore I001,F401,N818` 与改动文件严格 Ruff 均通过。
+  - M3 在真实 `redis-server` 上按渲染后的启动脚本验证：匿名 `PING` 返回 `NOAUTH`，`app` 用户 `PING` 返回 `PONG`，`CONFIG GET`/`FLUSHALL`/`ACL WHOAMI` 均返回 `NOPERM`，ACL 文件权限 `0600` 且只含摘要，healthcheck 形态的命令返回 `PONG`。
+- **未验证**：未部署生产，未在真实 K3s 集群验证收窄后的 `--forwarded-allow-ips` 与真实流量；未对生产 `/api/internal/ocr-worker` 做可达性探测；未用 `curl`/WAF 验证 nginx 新 location 的线上行为（仅静态与 `nginx` 语法级检查）；前端未执行 `npm ci`/`npm run check`（本机无 pnpm，本次只改 lockfile 中 `semver` 一行，`npm audit --package-lock-only` 已归零）。
+- **边界**：L7（CSP nonce 迁移）与 L8（token 存 `sessionStorage`，报告结论为维持现状）明确不做；I 类项已核实安全，未改动。审计与限流改动未触及身份权限隔离、数据库 schema 与导入审核边界，未新增迁移。
+
 ## 2027-01-01 · Sentry 在 sentry-sdk 3.x 下初始化失败（生产启动 Unknown option，本地 2.75.0 掩盖问题）
 
 - **现象**：生产 K3s app 容器实际安装 `sentry_sdk` 3.0.1，启动日志固定输出 1 条 `Sentry init failed: Unknown option 'profiles_sample_rate'`，Sentry 因此从未初始化成功，异常与性能数据全部丢失。本地 `backend/.venv` 仍是 2.75.0，旧版接受该参数，既有 `tests/test_core/test_sentry_redaction.py` 只覆盖脱敏函数与 `resolve_sentry_options`，未覆盖真实 init 参数集合，问题无法在本地暴露。
