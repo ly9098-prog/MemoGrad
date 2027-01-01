@@ -1,17 +1,24 @@
 # Bugs History
 
+## 2027-01-02 · 欢迎页第四幕热点错位、无脚本顶栏同色与 CI 缺浏览器回归（第二轮审查修复）
+
+- 现象：第四幕（小程序一览）点击热区比手机画面偏上约 124px、偏左约 32px，点手机下半部分无效、点手机上方空白反而切页；禁用脚本时固定透明顶栏压在深色条上仍为 1.00:1；`npm run smoke:welcome` 在干净安装下 `MODULE_NOT_FOUND`，CI 从未执行这些浏览器断言。
+- 原因：`world.ts` 投影包围盒给出的是画布局部像素，`hero-scene.tsx` 直接把它当作舞台坐标 `translate()`，而第四幕画布另加了 `margin-top: 60px`、`translateY(7svh) scale(.94)`；无脚本时 `IntersectionObserver` 不存在，`data-on-dark` 恒为空；`playwright` 未声明为 devDependency，`reliability.yml` 只跑 `npm run check`。
+- 处理：新增 `geometry.ts` 的 `mapCanvasArea()`，用每帧缓存的 `getBoundingClientRect`（画布与 `[data-welcome-stage]`）把画布局部坐标换算到舞台坐标，位移/缩放自动吸收并输出 `data-canvas-area` 供回归取样；无脚本兜底 `@media (scripting: none) { .header { position: absolute } }`（顶栏背景仍全透明）；第四幕画布几何合并为单条规则并删除失效的 `scale` 覆盖；`playwright@1.66.1` 入 devDependencies，Reliability Gate 的 admin-build 复用已构建产物启动 `next start` 跑 `npm run smoke:welcome`。
+- 验证：`geometry.test.ts` 复现 1280×800 下 (100,200)→(126,312) 的映射与旧坐标偏差；`navigation-smoke.mjs` 浏览器断言热点与真实画布盒偏差 ≤2px、偏移确实 >50px，并新增舞台一屏高、旅程 5.5 屏、无脚本顶栏 `position: absolute` 且不覆盖深色条的断言（桌面 1280×800、平板 834×1194、手机 390×844）；`static-audit.mjs` 10 项包含上述结构守卫；欢迎页单测、typecheck、eslint 与 `npm run check` 均通过。仅本地与 PR 分支，未发布。
+
 ## 2027-01-02 · 欢迎页透明顶栏经过深色数据条时控件同色（审查修复）
 
 - 现象：深色概览数据条（scrollY≈4324–4573）滑到固定顶栏下方时，导航链接与字标沿用深绿前景，与深绿底色对比度仅 1.00:1，字标与导航实际不可见；顶栏导航容器透明本身符合需求。
 - 原因：顶栏只固定使用 `--ink` 前景，没有感知「当前顶栏下方是深色区块」的状态；导航与页头也没有任何对比度回归断言。
 - 处理：保持顶栏背景全透明，新增 `data-header-contrast` 标记深色区块（概览数据条、公式卡、页脚），用只监测顶栏高度的 IntersectionObserver 在区块进入顶栏时给 header 加 `data-on-dark`，切换字标/导航为 `--paper` 前景并加柔和描边阴影，登录按钮改浅底深字；不改动布局与导航项。
-- 验证：`scripts/welcome/static-audit.mjs` 用 WCAG 公式断言 paper/ink 对比度 12.24:1、导航背景仍为 `transparent` 且无 `backdrop-filter`、无 `header::before`；`navigation-smoke.mjs` 新增浏览器断言（深色条进入顶栏后可读前景对比度 ≥4.5:1，导航背景仍为透明）；`welcome-theme.test.ts` 与 CI 通过 `npm run audit:welcome` 进入 `npm run check`。
+- 验证：`scripts/welcome/static-audit.mjs` 解析三个深色区块自身生效的 background（含 `var()` 与渐变端点），用 WCAG 公式与 `data-on-dark` 前景求真实比值（当前最差 6.74:1，区块改回浅色即失败），并断言导航背景仍为 `transparent`、无 `backdrop-filter`、无 `header::before`；`navigation-smoke.mjs` 断言浏览器中深色条进入顶栏后可读对比度 ≥4.5:1 且导航背景仍透明；该审计通过 `npm run audit:welcome` 进入 `npm run check`，并由 CI 执行。
 
 ## 2027-01-02 · 欢迎页场景跳变与滚动无法中断运镜（独立审查后修复）
 
 - 现象：在约 2000–2060px 处 `data-scene` 与画布高度在 2/800 与 3/666 之间来回跳变（2000→3/666、2030→2/800、2060→3/666），伴随 134px 布局跳动；另在未钉住尾部滚动时，正在进行的程序运镜与反馈动画不会被中断，其 `syncScroll()` 仍可能把页面拉回旅程。
 - 原因：`travel()` 用实时 `surface.clientHeight` 换算滚动位置，而第四幕 CSS 又按 `data-scene` 把画布缩为 `100svh-134px`，形成「位置→场景→画布高度→位置」的反馈环；滚动监听在 `!pinned()` 时提前 return，跳过了 `pause()` 与 `reactions.stop()`。
-- 处理：钉住区间改用 sticky 舞台高度 `surface.parentElement.clientHeight`，与画布在第四幕的缩放解耦；滚动监听先执行 `pause()` 与 `reactions.stop()` 再判断是否在钉住区间内，保证用户滚动总能中断程序运镜。
+- 处理：钉住区间改用显式标记的 sticky 舞台高度（`surface.closest("[data-welcome-stage]").clientHeight`），与画布在第四幕的缩放解耦；滚动监听先执行 `pause()` 与 `reactions.stop()` 再判断是否在钉住区间内，保证用户滚动总能中断程序运镜。`dev` 明确禁止回归到 `canvas.parentElement` 的隐式结构。
 - 验证：新增「画布 800→666 后同一滚动位置映射不变」与「未钉住尾部滚动中断 tour」两项单测，去掉修复后分别失败；`navigation-smoke.mjs` 新增交接点单调性（2,2,3,3,3,3,3，旧实现为 3/2/3 回退）、连续下滑到功能区的无倒退断言与 `scrollY` 落点断言，以及未钉住尾部滚动中断 tour 的浏览器断言，旧实现回滚时会失败；欢迎页 95 项、全量 271 文件 2837 项、typecheck、eslint 与 `next build` 均通过，全透明导航回归保持通过。
 
 ## 2027-01-02 · 欢迎页第四幕下滑后被吸附回第四幕（本地修复）

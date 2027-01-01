@@ -401,7 +401,7 @@ jobs:
 
   admin-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -801,3 +801,29 @@ jobs:
         env:
           NEXT_PUBLIC_ADMIN_API_BASE_URL: /api/admin/v1
         run: npm run check
+
+      - name: Install browser for welcome smoke
+        if: steps.admin-manifest.outputs.present == 'true'
+        working-directory: admin-frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Welcome page browser smoke
+        if: steps.admin-manifest.outputs.present == 'true'
+        working-directory: admin-frontend
+        env:
+          NEXT_PUBLIC_ADMIN_API_BASE_URL: /api/admin/v1
+        run: |
+          npx next start --port 3002 &
+          server=$!
+          trap 'kill $server' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3002/welcome > /dev/null; then
+              break
+            fi
+            if (( attempt == 60 )); then
+              echo "welcome page did not become ready" >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          npm run smoke:welcome -- http://127.0.0.1:3002 chromium

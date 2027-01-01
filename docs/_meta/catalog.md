@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**367**
-- 生成时间：2027-01-02T04:56:12+08:00
+- 生成时间：2027-01-02T06:13:12+08:00
 
 ## 根目录入口（29）
 
@@ -413,7 +413,7 @@
 | 文档 | 类型 | 更新 | 摘要 |
 |---|---|---|---|
 | [OCR识别异常](../project/BUGS.md) | reference | 2027-01-01 | 本轮修复已全面处理以下 5 个案例 + 5 个系统性架构问题（P0-P1）， 详见下方各案例标记和文末修复总结 |
-| [Bugs History](../project/BUGS_HISTORY.md) | historical | 2027-01-02 | - 现象：深色概览数据条（scrollY≈4324–4573）滑到固定顶栏下方时，导航链接与字标沿用深绿前景，与深绿底色对比度仅 1.00:1，字标与导航实际不可见；顶栏导航容器透明本身符合需求。 - 原因：顶栏只固定使用 --ink 前景，没有感知「当前顶栏下方是深色区块」的状态；导航与页头也没有任何对比度回归断言。 - 处理：保持顶栏背景全透明，新增 data-header-contrast 标记深色区块（概览数据条、公式卡、页脚），用只监测顶栏高度的 Intersect… |
+| [Bugs History](../project/BUGS_HISTORY.md) | historical | 2027-01-02 | - 现象：第四幕（小程序一览）点击热区比手机画面偏上约 124px、偏左约 32px，点手机下半部分无效、点手机上方空白反而切页；禁用脚本时固定透明顶栏压在深色条上仍为 1.00:1；npm run smoke:welcome 在干净安装下 MODULENOTFOUND，CI 从未执行这些浏览器断言。 - 原因：world.ts 投影包围盒给出的是画布局部像素，hero-scene.tsx 直接把它当作舞台坐标 translate()，而第四幕画布另加了 margin-top… |
 | [变更日志](../project/CHANGELOG.md) | historical | 2027-01-01 | 记录项目重大变更 |
 | [当前实现快照（2026-12-29）](../project/CURRENT_STATE.md) | active | 2026-12-29 | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 f2029fecaea75e5f975715dfacf3062d691e3fd8（annotated tag v5.6.6，Deploy 53075717209，releaseid 53075717209-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 v5.6.3 已部署基线。2… |
 | [Deploy Bugs History — 部署问题与修复记录](../project/DEPLOY_BUGS_HISTORY.md) | historical | 2027-01-01 | 2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md |

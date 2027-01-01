@@ -3,8 +3,8 @@
 # 知识库健康报告
 
 - 文档数：**367**
-- 总行数：**61,314**
-- 生成时间：2027-01-02T04:56:18+08:00
+- 总行数：**61,321**
+- 生成时间：2027-01-02T06:13:19+08:00
 - 非研究类本地断链：**0**
 - 本地锚点失配：**0**
 - 研究资料相对链接（单独统计）：**157**
@@ -55,7 +55,7 @@
 | 行数 | 文档 |
 |---:|---|
 | 1826 | [生产数据库逐字段结构清单（2026-11-19）](../audit/PRODUCTION_DATABASE_FIELDS_2026-11-19.md) |
-| 1496 | [Bugs History](../project/BUGS_HISTORY.md) |
+| 1503 | [Bugs History](../project/BUGS_HISTORY.md) |
 | 970 | [Admin API 规范](../admin/ADMIN_API_SPEC.md) |
 | 930 | [Deploy Changelog — 生产发布与部署变更记录](../project/DEPLOY_CHANGELOG.md) |
 
