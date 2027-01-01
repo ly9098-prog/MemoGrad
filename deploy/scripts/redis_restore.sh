@@ -32,6 +32,12 @@ REDIS_VOLUME="${REDIS_VOLUME:-deploy_redisdata_prod}"
 HELPER_CONTAINER="${REDIS_HELPER_CONTAINER:-deploy-redis-restore-helper}"
 HELPER_PORT="${REDIS_HELPER_PORT:-6390}"
 PRESERVE_ROOT="${REDIS_RESTORE_PRESERVE_DIR:-${PROJECT_DIR}/redis_backups/restore-snapshots}"
+# Production Redis uses the `maintenance` ACL account here: `app` is denied
+# CONFIG/INFO persistence, which this verification path reads. The password is
+# supplied by REDISCLI_AUTH inside the redis container, never on the command
+# line. The throwaway helper below runs its own server with the default user
+# open and no password, so it needs no credentials.
+REDIS_MAINTENANCE_USER="${REDIS_MAINTENANCE_USER:-maintenance}"
 PRESERVE_DIR=""
 REDIS_STOPPED=0
 PRODUCTION_STARTED=0
@@ -47,10 +53,13 @@ compose() {
 }
 
 redis_cli() {
-  compose exec -T "$REDIS_SERVICE" redis-cli "$@"
+  # Maintenance account; the password comes from REDISCLI_AUTH in the container.
+  compose exec -T "$REDIS_SERVICE" redis-cli --user "$REDIS_MAINTENANCE_USER" "$@"
 }
 
 helper_cli() {
+  # No credentials on purpose: the helper is a throwaway redis-server started
+  # below with appendonly=no and no ACL file (default user, no password).
   docker exec -i "$HELPER_CONTAINER" redis-cli -p "$HELPER_PORT" "$@"
 }
 

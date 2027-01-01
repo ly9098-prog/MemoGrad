@@ -76,8 +76,17 @@ services:
     # The password comes from REDIS_PASSWORD and is rendered into an ACL file as
     # a SHA-256 digest at start-up, so the plaintext never lands on disk and
     # never appears in the server's process arguments.
+    #
+    # ``maintenance`` mirrors the K3s profile: it is the only account allowed to
+    # run CONFIG/BGSAVE, which `deploy/scripts/redis_backup.sh` and
+    # `redis_restore.sh` need. `REDISCLI_AUTH` + `REDIS_USERNAME` are injected so
+    # those scripts can call `redis-cli` without credentials in the command line
+    # (the password is read from the container environment instead).
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?必须设置 REDIS_PASSWORD}
+      REDIS_MAINTENANCE_PASSWORD: ${REDIS_MAINTENANCE_PASSWORD:?必须设置 REDIS_MAINTENANCE_PASSWORD}
+      REDISCLI_AUTH: ${REDIS_MAINTENANCE_PASSWORD:?必须设置 REDIS_MAINTENANCE_PASSWORD}
+      REDIS_USERNAME: maintenance
     # appendonly: crash-safe task queue / security state.
     # maxmemory leaves headroom below mem_limit for AOF rewrite buffers,
     # replication state and allocator fragmentation.
@@ -87,9 +96,11 @@ services:
       - |
         umask 077
         digest="$$(printf '%s' "$$REDIS_PASSWORD" | sha256sum | cut -d' ' -f1)"
+        maintenance_digest="$$(printf '%s' "$$REDIS_MAINTENANCE_PASSWORD" | sha256sum | cut -d' ' -f1)"
         {
           printf 'user default off\n'
           printf 'user app on #%s ~* &* +@all -acl -config -debug -shutdown -replicaof -slaveof -module -migrate -flushall -flushdb -save -bgsave -sync -psync\n' "$$digest"
+          printf 'user maintenance on #%s ~* &* +@all\n' "$$maintenance_digest"
         } > /tmp/users.acl
         exec redis-server --aclfile /tmp/users.acl --appendonly yes --appendfsync everysec --maxmemory 192mb --maxmemory-policy noeviction
     ports:

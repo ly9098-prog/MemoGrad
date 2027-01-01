@@ -57,6 +57,24 @@ def test_redis_start_script_disables_default_user_and_pins_aclfile(
         assert denied in script, denied
 
 
+def test_redis_defines_a_maintenance_user_for_backup_and_restore(
+    redis_service: dict,
+):
+    """`app` cannot run CONFIG/BGSAVE, so backups need a separate full account."""
+    script = redis_service["command"][2]
+    assert "user maintenance on #%s ~* &* +@all" in script
+    env = redis_service["environment"]
+    assert "${REDIS_MAINTENANCE_PASSWORD:?" in env["REDIS_MAINTENANCE_PASSWORD"]
+    # redis-cli inside the container (docker compose exec) reads the credential
+    # from the environment instead of a command-line argument.
+    assert env["REDISCLI_AUTH"].startswith("${REDIS_MAINTENANCE_PASSWORD:?")
+    assert env["REDIS_USERNAME"] == "maintenance"
+    # The maintenance digest must be derived from its own secret, never reused
+    # from REDIS_PASSWORD.
+    assert "$$REDIS_MAINTENANCE_PASSWORD" in script
+    assert "REDISCLI_AUTH" not in script
+
+
 def test_redis_healthcheck_authenticates_as_the_app_user(redis_service: dict):
     test = redis_service["healthcheck"]["test"]
     assert test[0] == "CMD-SHELL"

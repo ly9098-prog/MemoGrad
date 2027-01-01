@@ -26,6 +26,7 @@ PROCESS_ROLE=web        # 或 worker / scheduler
 DEPLOYMENT_PROFILE=cloud_api
 REDIS_URL=redis://app:<redis-password>@redis:6379/0   # 必填；受限 ACL 用户（默认用户已关闭）
 REDIS_PASSWORD=<redis-password>                      # 必填；Compose 生成 ACL 文件使用
+REDIS_MAINTENANCE_PASSWORD=<redis-maintenance-password>      # 必填；仅注入 redis 容器，供备份/恢复脚本使用，必须与 REDIS_PASSWORD 不同
 DATABASE_URL=postgresql+asyncpg://pguser:<db-password>@postgres:5432/postgraduate
 ```
 
