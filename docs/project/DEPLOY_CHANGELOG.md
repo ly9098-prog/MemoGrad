@@ -6,6 +6,17 @@
 
 ---
 
+## 2027-01-01 — 生产数据完善：2027 真题卷改名、40 题知识点关联与 embedding 补齐
+
+- **授权与范围**：owner 明确授权本次生产数据写入，仅改数据（试卷标题、知识点关联、向量），不改代码、Schema、K8s 清单、镜像或 tag，不重新部署。对象为 `questions.id` 4885–4924（`exam_papers.id=20`，`question_versions.id` 8749–8788）。
+- **试卷改名**：`exam_papers.id=20` 的 `title` 由“2027 年 408 真题（选择题）”改为精确文本“2027真题（回忆版）”，同步 `updated_at`；`paper_type=past_exam_choice`、`year=2027`、`status=published`、`version=1`、`public_id=89f7cf58ada3439388ae65293efb1ff4` 均未变。
+- **知识点映射**：以生产库 `knowledge_points` 中 `is_active` 且科目 7/8/9/10 的全部 499 条（132/135/104/128）为唯一候选集，逐题阅读题干、选项、答案与解析后映射到叶子级节点；每题 1 行，`role=main`、`weight=1`、`position=0`、`source=imported`（本批 `questions.source` 是试卷来源自由文本，不属关联表 `imported/sync/admin` 词表，故取保守值），版本级同时写 `syllabus_knowledge_point_id=knowledge_point_id`（与库内既有 6660 行口径一致）。写入时在 SQL 内以 JOIN `knowledge_points.subject_id = questions.subject_id AND is_active` 做硬校验，并以 `NOT EXISTS` 幂等跳过已存在的题目/版本。共新增 `question_knowledge_points` 40 行、`question_version_knowledge_points` 40 行，均 0 跳过。40 题使用 36 个不同叶子节点；被多题共用的节点为 指令集体系结构（194，3 题）、内部排序算法的比较（125，2 题）、TCP连接管理（478，2 题）。逐题映射表（题号、question_id、科目、知识点 id、考纲全路径、判断依据、次考点）见 `docs/project/EXAM2027_MCQ_KNOWLEDGE_MAPPING.md`。
+- **embedding 补齐**：复用仓内既有实现 `app.services.vector_retrieval_service.backfill_question_embeddings`（即 Admin `POST /api/admin/v1/questions/embeddings/backfill` 的后端逻辑），在 app 容器内以只读配置受控执行，未打印或写入任何密钥。运行参数 `after_id=4884`、`limit=40`；dry-run 先确认目标集为 40 且 `model_id=70`、`embedding_dim=1024`，正式运行 `created=40、updated=0、skipped=0、failed=0`。`content_text` 沿用既有字段顺序（科目/题型/难度/知识点/题干/选项/解析摘要），已含映射后的知识点名；`content_hash` 用同一 `sha256` 算法，`embedded_at` 为 `2027-01-01 04:46:44Z`；`question_type=single_choice`、`subject_id` 与题目一致。
+- **备份（写前）**：对 `exam_papers`、`question_knowledge_points`、`question_version_knowledge_points`、`question_embeddings` 做 PostgreSQL custom 格式备份至 `/var/backups/memograd-k3s/manual-2027-mcq-metadata-20270101T043649Z/`（目录 0700、文件 0600）：`memograd_2027_mcq_metadata.dump`（23,985,581 字节，`pg_restore --list` 82 行/4 个 TABLE DATA 校验通过）、`restore.list`、`SHA256SUMS`。dump SHA-256 `f62266a4ee989f5d42cf0056c1f0b3da470ee1a65328dc84bd6b8844e72ab01d`；`restore.list` SHA-256 `e12b162f0badc2cede2ab8ab4b858bb54de71e8d69a863157f15334855340515`（`sha256sum -c` 通过）。
+- **前后行数**：`exam_papers` 20→20，`questions` 4840→4840，`question_knowledge_points` 4800→4840（+40），`question_version_knowledge_points` 6660→6700（+40），`question_embeddings` 4797→4837（+40，其中 `model_id=70` 4797→4837）；目标区间外各表无变化。
+- **验收（应用内 service 只读路径，等价 Admin `/questions` 与 `/exams`，未使用/未泄露管理员会话）**：`list_exam_papers(year=2027)` 仅返回 1 卷且 `title` 为“2027真题（回忆版）”；`get_exam_paper_detail(20)` 返回同名标题与 40 个题项；`list_admin_questions(import_batch_id=PAST_EXAM_2027_RECALL_20270101)` 返回 `total=40` 且 40 题全部能读到知识点（缺失 0）；`get_admin_question_detail` 抽查 8 题（每科 2 题：4885/4889、4897/4903、4908/4914、4918/4924）知识点均合理。数据侧校验：40 题各 1 行、科目不匹配 0、孤儿 0、题目级与版本级知识点差异 0、重复 0；embedding 40/40 为 `model_id=70`、`embedding_dim=1024`、`vector_dims=1024`、`vector_norm<>0`、`content_hash` 长度 64，无重复 `(question_id, model_id)`。HNSW 索引 `ix_question_embeddings_embedding_hnsw` 存在且在常数向量 + 关闭 seqscan 的只读事务中可正常用于 `ORDER BY embedding <=> ...` 近似检索（自匹配距离 0，近邻值合理）；当前 4837 行规模下生产规划器仍选择顺序扫描，属预期行为。
+- **边界与未完成项**：题目来源为“回忆版”，题干与官方真题可能存在差异；保持“每题 1 个主知识点”的既有约定，多考点题目的次考点仅在映射表备注中标注，不额外写入关联行（如以 ISA 为载体的 3 题、设备管理综合题）；未使用管理员会话登录 Admin 页面人工点击核验（本次无会话凭据），改用与页面相同的 service 只读路径验证；本次未改任何应用代码、未新增 Alembic 迁移、未推送 tag、未重新部署。
+
 ## 2027-01-01 — 生产数据变更：导入 2027 年 408 真题选择题（回忆版）并新建真题卷
 
 - **授权与范围**：owner 明确授权本次生产数据写入（题库与试卷）。仅新增数据，不改部署配置、K8s 清单、镜像或 tag，不重新部署，不修改任何既有试卷。来源页面 `https://www.csgraduates.com/study_methods/408quiz/2027/`，标题与正文均标注“回忆版”，与官方真题可能存在差异。
@@ -16,6 +27,8 @@
 - **备份**：写入前对受影响表（`questions`、`question_versions`、`question_knowledge_points`、`question_imports`、`exam_papers`、`exam_paper_questions`）做 PostgreSQL custom 格式备份至 `/var/backups/memograd-k3s/manual-2027-mcq-import-20270101T041307Z/`（目录 0700、文件 0600）：`affected_tables.dump`（9,155,532 字节，`pg_restore --list` 113 项 TOC 校验通过）、`affected_tables.list`、`pre_row_counts.txt`、`SHA256SUMS`；dump 的 SHA-256 `152d9b9ddac896e4cb51f011862e5a23dc8f1784dbb8763b45d2bb73989d7243`，主机与容器内一致。
 - **验收（应用内 service 只读路径，等价 Admin /questions 与 /exams，未使用/未泄露会话 token）**：`list_exam_papers(year=2027)` 返回 1 卷（40 题、总分 80、`published`）；`get_exam_paper_detail(20)` 返回 `question_count=40`、`total_choice_score=80.0`、`validation_errors=[]`、position 1–40 连续、40 题互不重复、`version_is_current` 与 `is_active` 全为真；`list_admin_questions(year=2027)` 返回 `total=40`；抽查 Q1（数据结构）、Q12（组成原理）、Q23（操作系统）、Q33（计算机网络）的题干/选项/答案/解析与页面一致；全 40 题 278 段 LaTeX 经 KaTeX `throwOnError` 渲染 0 错误；重复检查 40 条记录 40 个不同 `source_question_no` 与 40 个不同 `question_hash`。
 - **边界与未完成项**：页面为“回忆版”，与官方真题可能略有出入；公式为 KaTeX HTML 反向重建（非原始 TeX），已用 KaTeX 严格渲染校验；题干/解析配图以 PNG 呈现，解析中嵌入的表格降级为 `|` 分隔文本、代码降级为换行文本；题目知识点未映射（`question_knowledge_points` 未新增，知识点练习/知识图谱不覆盖）；难度统一取 3。因 Admin `/exams` 写入需管理员会话鉴权、且真题卷固定题号布局会触发服务层按 10/12/10/8 蓝图重排，建卷采用直接 ORM 写入并复用 `validate_exam_paper` 校验与 `AuditLog(exam.paper.create/publish)` 留痕；本次未改任何应用代码、未新增 Alembic 迁移、未推送 tag、未重新部署。
+
+> 后续更正（2027-01-01）：该批 40 题的“知识点未映射”已被同日“生产数据完善：2027 真题卷改名、40 题知识点关联与 embedding 补齐”取代，映射表见 `docs/project/EXAM2027_MCQ_KNOWLEDGE_MAPPING.md`。
 
 ## 2027-01-01 — v5.6.6 生产发布与 v38→v41 Schema 维护迁移（f2029feca / Deploy 53075717209）
 
