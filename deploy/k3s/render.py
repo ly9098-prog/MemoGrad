@@ -62,6 +62,9 @@ DOCKER_BRIDGE_CIDRS = "172.16.0.0/12"
 FORWARDED_ALLOW_IPS = ",".join(
     ("127.0.0.1/32", DOCKER_BRIDGE_CIDRS, K3S_POD_CIDR, K3S_SERVICE_CIDR)
 )
+# Set on the app Deployment when the inventory recorded no node address and the
+# security configuration did not pin ``forwarded_allow_ips`` itself.
+NODE_ADDRESSES_MISSING_ANNOTATION = "memograd.io/node-addresses-missing"
 DNS = re.compile(r"^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$")
 
 
@@ -90,6 +93,17 @@ def _node_trust_entries(values):
     return entries
 
 
+def _node_addresses_missing(inventory, security=None):
+    """True when the trust list cannot include the node address.
+
+    An explicit ``forwarded_allow_ips`` in the security configuration is the
+    operator saying they reviewed the hops, so a missing inventory list is fine.
+    """
+    if (security or {}).get("forwarded_allow_ips"):
+        return False
+    return not _node_trust_entries(inventory.get("node_addresses"))
+
+
 def forwarded_allow_ips(inventory, security=None):
     """Return the ``--forwarded-allow-ips`` value for this bundle.
 
@@ -105,7 +119,24 @@ def forwarded_allow_ips(inventory, security=None):
     if configured:
         return configured
     entries = FORWARDED_ALLOW_IPS.split(",")
-    for entry in _node_trust_entries(inventory.get("node_addresses")):
+    node_entries = _node_trust_entries(inventory.get("node_addresses"))
+    if not node_entries:
+        # Never degrade quietly: the rendered bundle then trusts only the default
+        # ranges, which is the collapsed-rate-limit failure described above when
+        # the node address is public. Rendering still succeeds so an operator can
+        # inspect the output, but the warning and the app Deployment annotation
+        # (NODE_ADDRESSES_MISSING_ANNOTATION) both record that it happened.
+        print(
+            "WARNING: inventory has no node_addresses; --forwarded-allow-ips "
+            f"falls back to the defaults ({FORWARDED_ALLOW_IPS}). If the node "
+            "address is outside those ranges (e.g. a public address), the "
+            "X-Forwarded-For chain is dropped and every client collapses onto "
+            "one IP-keyed rate-limit bucket. Re-run `migrate_data.py inventory` "
+            "on the node, or set forwarded_allow_ips in the security "
+            "configuration, before deploying this bundle.",
+            file=sys.stderr,
+        )
+    for entry in node_entries:
         if entry not in entries:
             entries.append(entry)
     return ",".join(entries)
@@ -539,6 +570,22 @@ def render(
             "app.kubernetes.io/name": name,
             "app.kubernetes.io/part-of": "memograd",
         }
+        annotations = {
+            "memograd.io/config-sha256": hashlib.sha256(
+                (
+                    json.dumps(envs[name], sort_keys=True)
+                    + (
+                        cm["data"]["default.conf.template"]
+                        if name == "nginx"
+                        else ""
+                    )
+                ).encode()
+            ).hexdigest(),
+        }
+        if name == "app" and _node_addresses_missing(inventory, security):
+            # Machine-checkable record of the degraded trust list warned about in
+            # forwarded_allow_ips; a reviewer can grep the bundle for this key.
+            annotations[NODE_ADDRESSES_MISSING_ANNOTATION] = "true"
         stages[stage].append(
             object_for(
                 "Deployment",
@@ -552,18 +599,7 @@ def render(
                     "template": {
                         "metadata": {
                             "labels": labels,
-                            "annotations": {
-                                "memograd.io/config-sha256": hashlib.sha256(
-                                    (
-                                        json.dumps(envs[name], sort_keys=True)
-                                        + (
-                                            cm["data"]["default.conf.template"]
-                                            if name == "nginx"
-                                            else ""
-                                        )
-                                    ).encode()
-                                ).hexdigest(),
-                            },
+                            "annotations": annotations,
                         },
                         "spec": pod,
                     },

@@ -21,7 +21,10 @@ from pathlib import Path
 
 # ``${NAME:?message}`` is the fail-fast form used by the production compose file.
 _REQUIRED = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*):\?")
-_ENV_KEY = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
+_ENV_KEY = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
+# ``${NAME:?}`` also aborts on an *empty* value, so ``NAME=`` counts as missing.
+# A key that must legitimately stay blank in CI belongs here, with a note saying why.
+_ALLOWED_EMPTY_KEYS: frozenset[str] = frozenset()
 
 
 def _strip_comment(line: str) -> str:
@@ -46,13 +49,18 @@ def compose_required_keys(path: Path) -> set[str]:
 
 
 def env_file_keys(path: Path) -> set[str]:
+    """Return the keys the env file defines with a non-empty value."""
     keys: set[str] = set()
     for raw in path.read_text(encoding="utf-8").splitlines():
         if raw.lstrip().startswith("#"):
             continue
         match = _ENV_KEY.match(raw)
-        if match:
-            keys.add(match.group(1))
+        if not match:
+            continue
+        name, value = match.group(1), _strip_comment(match.group(2)).strip()
+        if not value and name not in _ALLOWED_EMPTY_KEYS:
+            continue
+        keys.add(name)
     return keys
 
 

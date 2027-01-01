@@ -185,6 +185,71 @@ def test_inventory_records_node_addresses_without_loopback():
         assert value not in ("0.0.0.0", "::")
 
 
+def test_empty_node_addresses_warns_and_marks_the_bundle(source, capsys):
+    """A missing node address must not degrade the trust list silently.
+
+    ``migrate_data._local_node_addresses`` can legitimately return ``[]`` (host
+    lookup failure, or every address is loopback/link-local), and the rendered
+    app then trusts only the defaults. When the node address is public that drops
+    the X-Forwarded-For chain and every client shares one rate-limit bucket, so
+    the operator has to see it: a stderr warning plus an annotation in the
+    rendered Deployment.
+    """
+    config, inventory = source
+    inventory = {**inventory, "node_addresses": []}
+
+    output = render.render(
+        config,
+        inventory,
+        BACKEND,
+        FRONTEND,
+        "memograd-1",
+        "/var/lib/memograd-k3s",
+        security=SECURITY,
+    )
+
+    err = capsys.readouterr().err
+    assert "WARNING" in err
+    assert "node_addresses" in err
+    template = objects(output, "Deployment")["app"]["spec"]["template"]
+    assert template["metadata"]["annotations"][
+        render.NODE_ADDRESSES_MISSING_ANNOTATION
+    ] == "true"
+    command = template["spec"]["containers"][0]["command"]
+    assert f"--forwarded-allow-ips={render.FORWARDED_ALLOW_IPS}" in command
+
+    # An explicit trust list means the hops were reviewed, so nothing is missing.
+    overridden = render.render(
+        config,
+        inventory,
+        BACKEND,
+        FRONTEND,
+        "memograd-1",
+        "/var/lib/memograd-k3s",
+        security={**SECURITY, "forwarded_allow_ips": "192.0.2.10/32"},
+    )
+    assert "WARNING" not in capsys.readouterr().err
+    template = objects(overridden, "Deployment")["app"]["spec"]["template"]
+    assert render.NODE_ADDRESSES_MISSING_ANNOTATION not in template["metadata"][
+        "annotations"
+    ]
+
+
+def test_node_address_collection_failure_is_the_warned_about_case(
+    monkeypatch, capsys
+):
+    """The collector itself may find nothing; rendering is what must complain."""
+
+    def unresolvable(*_args, **_kwargs):
+        raise OSError("hostname does not resolve")
+
+    monkeypatch.setattr(migrate_data.socket, "getaddrinfo", unresolvable)
+    assert migrate_data._local_node_addresses() == []
+
+    render.forwarded_allow_ips({"node_addresses": []}, SECURITY)
+    assert "WARNING" in capsys.readouterr().err
+
+
 def test_redis_pins_server_flags_and_never_copies_the_compose_entrypoint(source):
     redis = objects(bundle(source), "Deployment")["redis"]["spec"]["template"][
         "spec"

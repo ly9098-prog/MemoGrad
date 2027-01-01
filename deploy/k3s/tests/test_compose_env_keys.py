@@ -80,3 +80,18 @@ def test_checker_reports_a_missing_required_variable(tmp_path):
 
     assert result.returncode == 1
     assert "REDIS_URL" in result.stdout
+
+
+def test_checker_rejects_a_required_variable_with_an_empty_value(tmp_path):
+    """``${VAR:?}`` aborts on an empty value, so ``VAR=`` is not "defined"."""
+    lines = [
+        "REDIS_URL=" if line.startswith("REDIS_URL=") else line
+        for line in ci_env_lines()
+    ]
+    env_file = tmp_path / ".env.ci"
+    env_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    result = run_checker(env_file)
+
+    assert result.returncode == 1
+    assert "REDIS_URL" in result.stdout
