@@ -1062,7 +1062,22 @@ jobs:
           ADMIN_WEB_BASE_URL=https://admin.ci.example
           HEALTH_HOST=ci.example
           PIP_INDEX_URL=https://pypi.org/simple/
+          # Placeholders only: compose declares these as required (`${VAR:?}`), so
+          # the build fails at project-load time when they are absent. The
+          # values never reach a real Redis; CI has no Redis service.
+          REDIS_PASSWORD=ci-only-redis-PASSWORD-not-a-secret
+          REDIS_MAINTENANCE_PASSWORD=ci-only-redis-maintenance-not-a-secret
+          REDIS_URL=redis://app:ci-only-redis-PASSWORD-not-a-secret@redis:6379/0
           CIEOF
+
+      - name: Check compose required variables are defined for CI
+        # Guards against a new `${VAR:?}` in the production compose file making
+        # this job fail without a readable reason (and against the reverse: a
+        # variable that is set here but has no consumer left).
+        run: |
+          python3 deploy/scripts/check_compose_env_keys.py \
+            --compose deploy/docker-compose.prod.yml \
+            --env-file backend/.env.ci
 
       - name: Build app Docker image
         # GitHub-hosted runners use official PyPI via backend/.env.ci
