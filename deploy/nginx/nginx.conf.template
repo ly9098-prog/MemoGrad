@@ -259,7 +259,12 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_connect_timeout 5s;
         proxy_read_timeout 60s;
-        client_max_body_size 64M;
+        # OCR artifacts are uploaded as hex-encoded JSON, i.e. two characters per
+        # decoded byte, so the wire size is about twice the application limit:
+        # OCR_WORKER_ARTIFACT_MAX_BYTES (64MB) -> max_body_bytes (128MB + 4K).
+        # Keep this >= 2 * OCR_WORKER_ARTIFACT_MAX_BYTES + 4K. The previous 64M
+        # rejected large uploads with 413 before the app's own check could run.
+        client_max_body_size 160M;
         proxy_buffering off;
     }
 
@@ -638,7 +643,12 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_connect_timeout 5s;
         proxy_read_timeout 60s;
-        client_max_body_size 64M;
+        # OCR artifacts are uploaded as hex-encoded JSON, i.e. two characters per
+        # decoded byte, so the wire size is about twice the application limit:
+        # OCR_WORKER_ARTIFACT_MAX_BYTES (64MB) -> max_body_bytes (128MB + 4K).
+        # Keep this >= 2 * OCR_WORKER_ARTIFACT_MAX_BYTES + 4K. The previous 64M
+        # rejected large uploads with 413 before the app's own check could run.
+        client_max_body_size 160M;
         proxy_buffering off;
     }
 
