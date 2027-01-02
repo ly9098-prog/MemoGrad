@@ -20,7 +20,7 @@
 - **限流与暴露面实测**：`admin.xzshub.top/api/internal/__probe` 返回 404（Nginx 直接拒绝）；apex 80 次并发探测为 63×404 + 17×429，`api.xzshub.top` 同规模为 4×404 + 76×429，`internal_worker` 60r/m 生效；同期 `api.xzshub.top/api/v1/health` 40 次并发与限流后复测全部 200，通用 `/api/` 桶未受影响；`POST /api/internal/ocr-worker/jobs/claim` 在 apex 与 `api.` 返回 401、在 admin 返回 404，说明该前缀已代理到后端鉴权而非被入口误杀。
 - **客户端地址透传**：外网请求在 app 访问日志中记录真实客户端地址（如 `171.39.76.105`），未塌缩成节点地址；从节点本机伪造 `X-Forwarded-For: 1.2.3.4` 的请求仍记为 `101.33.231.186`，伪造头未被信任，收紧后的信任列表覆盖真实链路。
 - **备份与回滚**：变更前的 `cm-nginx-template.json`（`123b369a…`）、`deploy-app.json`（`8cbcdcbe…`）、`deploy-nginx.json`（`5320067e…`）与 `security.json`（`a66dce37…`）、`render.py`（`e8bcd759…`）、`nginx.conf.template`（`0d88c3ac…`）原始副本存放在服务器私有目录 `.generated/config-refresh-20270102T1150Z-cfg/rollback/`（目录 `0700 root:root`）；渲染产物、候选模板与变更前后 nginx 生成配置同目录留档，回滚即恢复两份 Deployment 字段与 ConfigMap 原文后重新滚动。
-- **未生效与边界**：`30-data.json` 未应用，Redis Deployment 的 `args` 仍为线上原值（保留 `redis-server` 前缀），渲染器中“固定启动参数”的差异仍未上线；网络策略与存储清单未动；nginx 容器日志未检索到 `limit_req` 告警行，限流以 429 响应码为证据，错误日志目标/级别待确认；未做逐功能生产验收、小程序真机验收或恢复演练，offsite 备份仍按配置 inactive。
+- **未生效与边界**：`30-data.json` 未应用，Redis Deployment 的 `args` 仍为线上原值（保留 `redis-server` 前缀）。这与渲染器输出的写法（`args` 以 `--appendonly` 开头）在镜像 entrypoint 层等价，不是缺陷：镜像 `/usr/local/bin/docker-entrypoint.sh` 在首个参数以 `-` 开头时执行 `set -- redis-server "$@"`，实测容器 PID 1 为 `redis-server *:6379`，`--aclfile` 也由 `configure_redis()` 追加；未应用该清单只是避免 `Recreate` 策略下为纯文本漂移重启 Redis、重载 AOF，后续若因换镜像或改 `maxmemory` 需要动 Redis 时再一并应用即可；网络策略与存储清单未动；nginx 容器日志未检索到 `limit_req` 告警行，限流以 429 响应码为证据，错误日志目标/级别待确认；未做逐功能生产验收、小程序真机验收或恢复演练，offsite 备份仍按配置 inactive。
 
 ## 2027-01-02 — v5.6.7 生产发布（1560a2167 / Deploy 53244973429）
 
