@@ -590,7 +590,7 @@ class TestV2EnqueueEntry:
     async def test_redis_disabled_returns_structural_unavailable(self, harness):
         built = harness(enabled=False)
 
-        result = await built.queue.enqueue_v2("ocr_pipeline", {})
+        result = await built.queue.enqueue_v2("import_pipeline", {})
 
         assert result.accepted is False
         assert result.reason == "redis_unavailable"
@@ -601,7 +601,7 @@ class TestV2EnqueueEntry:
         before = built.metrics()
 
         result = await built.queue.enqueue_v2(
-            "ocr_pipeline", {"pipeline_id": "p-1"}, task_id="t-1"
+            "import_pipeline", {"pipeline_id": "p-1"}, task_id="t-1"
         )
 
         assert result.accepted is True
@@ -610,10 +610,10 @@ class TestV2EnqueueEntry:
         name, num_keys, args = built.script_log[0]
         assert name == "_lua_enqueue_v2"
         assert num_keys == 3
-        assert args[0] == _v2_q_key("ocr_pipeline")
+        assert args[0] == _v2_q_key("import_pipeline")
         assert args[3] == as_duplicate
         assert args[5] == str(_IDEMPOTENT_TTL)
-        assert args[6] == str(_get_max_ready("ocr_pipeline"))
+        assert args[6] == str(_get_max_ready("import_pipeline"))
         assert built.metrics()["duplicate_enqueue_prevented"] == (
             before["duplicate_enqueue_prevented"] + 1
         )
@@ -621,14 +621,14 @@ class TestV2EnqueueEntry:
     async def test_queue_full_mapping_and_non_idempotent_script(self, harness):
         full = harness(responses={"script:_lua_enqueue_v2": ["__queue_full__"]})
 
-        result = await full.queue.enqueue_v2("ocr_pipeline", {}, task_id="t-1")
+        result = await full.queue.enqueue_v2("import_pipeline", {}, task_id="t-1")
 
         assert result.accepted is False
         assert result.reason == "queue_full"
 
         generated = harness(responses={"script:_lua_enqueue_non_idempotent_v2": ["OK"]})
 
-        accepted = await generated.queue.enqueue_v2("ocr_pipeline", {})
+        accepted = await generated.queue.enqueue_v2("import_pipeline", {})
 
         assert accepted.accepted is True
         assert generated.script_log[0][0] == "_lua_enqueue_non_idempotent_v2"
@@ -639,7 +639,7 @@ class TestV2EnqueueEntry:
             responses={"script:_lua_enqueue_v2": [redis_exc.TimeoutError("slow")]}
         )
 
-        result = await built.queue.enqueue_v2("ocr_pipeline", {}, task_id="t-1")
+        result = await built.queue.enqueue_v2("import_pipeline", {}, task_id="t-1")
 
         assert result.accepted is False
         assert result.reason == "redis_unavailable"

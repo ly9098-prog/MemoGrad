@@ -28,6 +28,12 @@ REDIS_IMAGE="${REDIS_IMAGE:-redis:7-alpine}"
 REDIS_VOLUME="${REDIS_VOLUME:-}"
 REDIS_DATA_DIR="${REDIS_DATA_DIR:-/data}"
 HELPER_CONTAINER="${REDIS_HELPER_CONTAINER:-deploy-redis-backup-helper}"
+# Backup needs CONFIG GET + BGSAVE, which the restricted `app` ACL user does not
+# have, so this script authenticates as the Compose `maintenance` account (same
+# split as the K3s profile). The password is never placed on the command
+# line: the redis service exports REDISCLI_AUTH from REDIS_MAINTENANCE_PASSWORD,
+# so `redis-cli` inside the container reads it from its environment.
+REDIS_MAINTENANCE_USER="${REDIS_MAINTENANCE_USER:-maintenance}"
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
@@ -40,7 +46,8 @@ compose() {
 }
 
 redis_cli() {
-  compose exec -T "$REDIS_SERVICE" redis-cli "$@"
+  # --user only: the password comes from REDISCLI_AUTH in the container.
+  compose exec -T "$REDIS_SERVICE" redis-cli --user "$REDIS_MAINTENANCE_USER" "$@"
 }
 
 resolve_redis_volume() {
@@ -93,7 +100,15 @@ require_runtime() {
   [ -f "$COMPOSE_FILE" ] || error "$COMPOSE_FILE 文件不存在"
   [ -f "$ENV_FILE" ] || error "$ENV_FILE 文件不存在"
   mkdir -p "$BACKUP_DIR"
-  redis_cli ping >/dev/null 2>&1 || error "Redis 不可达，终止备份"
+  # The redis service disables the default user, so an unauthenticated PING
+  # returns NOAUTH. Point the operator at the credential instead of reporting a
+  # network outage.
+  #
+  # The check must look at the reply, not the exit code: `redis-cli` exits 0 for
+  # NOAUTH / WRONGPASS and prints the error text, so `ping >/dev/null ||` would
+  # pass and every later LASTSAVE/CONFIG GET would return that same text.
+  redis_cli ping 2>/dev/null | grep -qx PONG \
+    || error "Redis 不可达或认证失败（需 redis 服务注入 REDISCLI_AUTH 与 maintenance 用户），终止备份"
 }
 
 do_backup() {

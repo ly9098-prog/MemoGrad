@@ -38,7 +38,7 @@ async def test_cancel_closes_client_when_hgetall_raises(patch_client):
     client = patch_client(_client(AsyncMock(side_effect=RuntimeError("redis down"))))
 
     with pytest.raises(RuntimeError):
-        await admin_tasks.cancel_task("t1", None)
+        await admin_tasks.cancel_task("t1", None, None)
 
     assert client.aclose.await_count == 1
 
@@ -59,7 +59,7 @@ async def test_cancel_closes_client_once_on_missing_task(patch_client, cancel_v2
     client = patch_client(_client(AsyncMock(return_value={})))
 
     with pytest.raises(ApiError) as exc:
-        await admin_tasks.cancel_task("t1", None)
+        await admin_tasks.cancel_task("t1", None, None)
 
     assert exc.value.code == ErrorCode.TASK_NOT_FOUND
     assert client.aclose.await_count == 1
@@ -71,7 +71,7 @@ async def test_cancel_rejects_hash_without_task_type(patch_client, cancel_v2):
     client = patch_client(_client(AsyncMock(return_value=_task_hash(""))))
 
     with pytest.raises(HTTPException) as exc:
-        await admin_tasks.cancel_task("t1", None)
+        await admin_tasks.cancel_task("t1", None, None)
 
     assert exc.value.status_code == 400
     assert client.aclose.await_count == 1
@@ -85,11 +85,11 @@ async def test_cancel_result_codes_unchanged(patch_client, cancel_v2, code, outc
     cancel_v2.return_value = code
 
     if outcome is True:
-        result = await admin_tasks.cancel_task("t1", None)
+        result = await admin_tasks.cancel_task("t1", None, None)
         assert result.success is True
         return
     with pytest.raises(HTTPException) as exc:
-        await admin_tasks.cancel_task("t1", None)
+        await admin_tasks.cancel_task("t1", None, None)
     assert exc.value.status_code == outcome
 
 
@@ -111,7 +111,7 @@ async def test_cancel_closes_client_before_cancel_v2(patch_client, monkeypatch):
 
     monkeypatch.setattr(task_queue_service.task_queue, "cancel_v2", fake_cancel)
 
-    result = await admin_tasks.cancel_task("t1", None)
+    result = await admin_tasks.cancel_task("t1", None, None)
 
     assert result.success is True
     assert order == ["aclose", ("cancel_v2", "t1", "import_pipeline")]
@@ -122,7 +122,7 @@ async def test_list_tasks_surfaces_dead_trimmed_entries(patch_client):
     client = AsyncMock()
     client.lrange = AsyncMock(return_value=[])
     client.zrange = AsyncMock(side_effect=lambda key, *_args, **_kwargs: (
-        ["t-trim"] if key == "taskq:v2:dead_trimmed:demo" else []
+        ["t-trim"] if key == "taskq:v2:dead_trimmed:import_pipeline" else []
     ))
     client.hgetall = AsyncMock(return_value={
         "status": "dead",
@@ -137,7 +137,7 @@ async def test_list_tasks_surfaces_dead_trimmed_entries(patch_client):
     patch_client(client)
 
     result = await admin_tasks.list_tasks(
-        task_type="demo",
+        task_type="import_pipeline",
         status=None,
         limit=50,
         offset=0,
@@ -223,7 +223,7 @@ async def test_retry_task_requeues_trimmed_and_aligns_outbox(
         patch_client(client)
 
         async with factory() as db:
-            result = await admin_tasks.retry_task("t-trim", None, db)
+            result = await admin_tasks.retry_task("t-trim", None, None, db)
 
         assert result.success is True
         assert result.operation == "retry"
@@ -249,7 +249,7 @@ async def test_retry_task_rejects_trimmed_entry_whose_hash_expired(
     patch_client(client)
 
     with pytest.raises(ApiError) as exc:
-        await admin_tasks.retry_task("t-expired", None, None)
+        await admin_tasks.retry_task("t-expired", None, None, None)
 
     assert exc.value.code == ErrorCode.TASK_NOT_FOUND
     retry.assert_not_awaited()

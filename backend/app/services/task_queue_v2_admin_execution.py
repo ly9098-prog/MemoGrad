@@ -87,17 +87,21 @@ async def execute_v2_reclaim(
             await queue._evalsha_or_reload(
                 client,
                 "_lua_reaper_v2",
-                6,
+                8,
                 namespace["_v2_p_key"](task_type),
                 namespace["_v2_q_key"](task_type),
                 namespace["_V2_HEARTBEAT_PREFIX"],
                 namespace["_V2_TASK_PREFIX"],
                 namespace["_v2_corrupt_key"](task_type),
                 namespace["_V2_FENCING_PREFIX"],
+                namespace["_v2_dead_key"](task_type),
+                namespace["_v2_dead_trimmed_key"](task_type),
                 "100",
                 str(namespace["_get_max_ready"](task_type)),
                 str(namespace["settings"].TASK_QUEUE_CORRUPT_MAX),
                 str(namespace["_DEAD_HASH_TTL"]),
+                str(namespace["_RECLAIM_LIMIT_DEFAULT"]),
+                str(namespace["settings"].TASK_QUEUE_DEAD_MAX),
             )
             or 0
         )

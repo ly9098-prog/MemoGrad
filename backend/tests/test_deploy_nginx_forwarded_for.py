@@ -117,3 +117,39 @@ def test_user_admin_proxy_allows_only_five_read_routes():
     assert "if ($user_admin_read_allowed = 0)" in guarded_proxy
     assert "return 404;" in guarded_proxy
     assert "proxy_pass http://backend;" in guarded_proxy
+
+
+def _nginx_size(value: str) -> int:
+    units = {"k": 1024, "m": 1024**2, "g": 1024**3}
+    suffix = value[-1].lower()
+    return int(value[:-1]) * units[suffix] if suffix in units else int(value)
+
+
+def test_internal_artifact_body_limit_covers_the_hex_upload_wire_size():
+    """nginx must not be stricter than the application's own artifact limit.
+
+    The worker uploads artifacts as hex-encoded JSON (two characters per decoded
+    byte), so the wire body is about twice ``OCR_WORKER_ARTIFACT_MAX_BYTES``. A
+    64M limit was below the application's 128MB+4K allowance and returned 413
+    for uploads the app would have accepted.
+    """
+    from app.core.config import settings
+
+    app_limit = settings.OCR_WORKER_ARTIFACT_MAX_BYTES * 2 + 4096
+    text = (ROOT / "deploy/nginx/nginx.conf.template").read_text(encoding="utf-8")
+    # The admin host answers this prefix with 404 and has no proxy/body limit;
+    # only the proxying locations under the apex and api host are relevant.
+    internal_blocks = [
+        block for block in _location_blocks(text)
+        if block.startswith("location ^~ /api/internal/ {")
+        and "proxy_pass" in block
+    ]
+    assert len(internal_blocks) == 2, internal_blocks
+    for block in internal_blocks:
+        sizes = [
+            _nginx_size(line.split()[1].rstrip(";"))
+            for line in block.splitlines()
+            if line.startswith("client_max_body_size ")
+        ]
+        assert len(sizes) == 1, block
+        assert sizes[0] >= app_limit, (sizes[0], app_limit)

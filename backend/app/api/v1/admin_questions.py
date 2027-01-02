@@ -17,7 +17,7 @@ from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.admin_guards import (
-    admin_rate_limit,
+    admin_write_rate_limit,
     finish_idempotency,
     require_idempotency,
 )
@@ -423,7 +423,7 @@ async def batch_delete_questions(
     data: AdminQuestionBatchRequest,
     request: Request,
     current_admin: AdminPrincipal = Depends(require_permissions("question:delete")),
-    _: None = Depends(admin_rate_limit),
+    _: None = Depends(admin_write_rate_limit),
     idem: IdempotencyClaim = Depends(require_idempotency),
     db: AsyncSession = Depends(get_db),
 ):
@@ -450,7 +450,7 @@ async def batch_approve_questions(
     current_admin: AdminPrincipal = Depends(
         require_permissions("question:batch_review")
     ),
-    _: None = Depends(admin_rate_limit),
+    _: None = Depends(admin_write_rate_limit),
     idem: IdempotencyClaim = Depends(require_idempotency),
     db: AsyncSession = Depends(get_db),
 ):
@@ -481,7 +481,7 @@ async def batch_reject_questions(
     current_admin: AdminPrincipal = Depends(
         require_permissions("question:batch_review")
     ),
-    _: None = Depends(admin_rate_limit),
+    _: None = Depends(admin_write_rate_limit),
     idem: IdempotencyClaim = Depends(require_idempotency),
     db: AsyncSession = Depends(get_db),
 ):

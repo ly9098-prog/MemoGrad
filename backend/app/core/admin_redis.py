@@ -7,7 +7,8 @@ Implements the planned ``admin:online:*``, ``admin:ratelimit:*``,
 Failure semantics follow the plan's degradation matrix:
 
 - online presence — best-effort, Redis down changes nothing
-- rate limiting — best-effort, Redis down means "no limit" (skip)
+- rate limiting — reads are best-effort (Redis down means "no limit"); writes
+  degrade to a process-local counter so the limit is narrowed, never removed
 - idempotency — strict, Redis down means 503 for the wrapped write
 - bypass — strict read, Redis down means "no exemption"
 """
@@ -34,6 +35,10 @@ _RATELIMIT_ENDPOINTS: dict[str, int] = {
     # endpoint suffix → requests per minute (plan §3.9)
     "batch": 10,
     "stats": 30,
+    # Task queue operations (run now / retry / cancel) are one click each, but
+    # they must not share the `default` bucket with import approvals: a burst of
+    # approvals would otherwise 429 the very action that drains the queue.
+    "tasks": 120,
 }
 _RATELIMIT_DEFAULT_LIMIT = 60
 _BYPASS_ALLOWED_PATHS = frozenset(
@@ -121,6 +126,8 @@ def _endpoint_class(path: str) -> str:
         return "batch"
     if "stats" in path or "overview" in path or "daily" in path:
         return "stats"
+    if "/tasks" in path:
+        return "tasks"
     return "default"
 
 
@@ -130,10 +137,17 @@ async def check_admin_ratelimit(
     *,
     is_super_admin: bool = False,
     bypass_token: str | None = None,
+    fail_open: bool = True,
 ) -> bool:
     """Fixed-window per-user rate limit (``admin:ratelimit:{userId}:{class}``).
 
-    Returns True when allowed. Best-effort: Redis unavailable → allow.
+    Returns True when allowed. Reads keep the historical best-effort policy
+    (``fail_open=True``: Redis unavailable → allow). Write endpoints pass
+    ``fail_open=False`` and degrade to this process's own counter instead of
+    dropping the limit entirely, so a Redis outage narrows the window to one
+    worker rather than removing it; the admin API already runs as a single
+    K3s ``web`` replica, and gunicorn workers share the process-local map only
+    per worker, so the effective limit is per worker process.
     """
     if path in _BYPASS_ALLOWED_PATHS and await is_bypass_allowed(bypass_token):
         return True
@@ -142,12 +156,17 @@ async def check_admin_ratelimit(
     if is_super_admin:
         limit *= _RATELIMIT_SUPER_ADMIN_MULTIPLIER
     key = f"admin:ratelimit:{user_id}:{endpoint_class}"
-    try:
-        count = await cache.increment_strict(key, ttl=_RATELIMIT_TTL_SEC)
-    except CacheUnavailableError:
-        return True
-    except Exception:
-        return True
+    if fail_open:
+        try:
+            count = await cache.increment_strict(key, ttl=_RATELIMIT_TTL_SEC)
+        except CacheUnavailableError:
+            return True
+        except Exception:
+            return True
+        return count <= limit
+    # Write path: ``cache.increment`` never raises — it counts in this process
+    # when Redis is unreachable, which is exactly the degraded mode wanted.
+    count = await cache.increment(key, ttl=_RATELIMIT_TTL_SEC)
     return count <= limit
 
 

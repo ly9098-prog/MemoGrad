@@ -29,7 +29,8 @@ Redis 在本项目中不是可选缓存，而是生产环境的核心基础设�
 | 客户端库 | `redis[hiredis]==8.2.0`（`backend/requirements.txt`） |
 | 配置项 | 单一 `REDIS_URL`（`backend/app/core/config.py`） |
 | 默认（本地） | 空，未配置即禁用 Redis |
-| 生产配置 | 当前 K3s 通过 Secret 注入带 ACL 的用户连接；旧 Compose 回退默认使用 `redis://redis:6379/0` |
+| 生产配置 | K3s 通过 Secret 注入带 ACL 的用户连接；旧 Compose 回退自 2027-01-02 起同样 `user default off` + 受限 `app` 用户（`REDIS_PASSWORD` 启动时生成 ACL 文件），`REDIS_URL` 改为必填（`deploy/docker-compose.prod.yml`） |
+| 维护账号 | 两套部署都另建全权 `maintenance` 用户：Compose 用 `REDIS_MAINTENANCE_PASSWORD`（必填）写入同一份 `/tmp/users.acl`，并把该口令作为 `REDISCLI_AUTH` + `REDIS_USERNAME=maintenance` 注入 redis 容器；K3s 用 `redis_admin_password`。备份/恢复需要 `CONFIG`/`BGSAVE`，受限 `app` 用户已被剥夺，因此 `deploy/scripts/redis_backup.sh` / `redis_restore.sh` 均以 `maintenance` 身份认证，口令不进命令行 |
 | 生产校验 | 受限环境强制 `REDIS_URL` 且 PING 成功（`production_config_validator.py`） |
 | 服务镜像 | `redis:7-alpine`（生产实测 7.4.10） |
 
@@ -296,10 +297,11 @@ bash deploy/scripts/redis_backup.sh list
 bash deploy/scripts/deploy.sh redis-restore <backup-dir>/redis_YYYYmmdd_HHMMSS.rdb
 
 # 旧 Compose Redis 状态（只读）
-docker exec deploy-redis-1 redis-cli INFO memory
-docker exec deploy-redis-1 redis-cli INFO persistence
-docker exec deploy-redis-1 redis-cli CONFIG GET appendonly maxmemory maxmemory-policy
-docker exec deploy-redis-1 redis-cli DBSIZE
+# redis 容器已注入 REDISCLI_AUTH + REDIS_USERNAME=maintenance；不要在命令行传 -a。
+docker exec deploy-redis-1 sh -ec 'redis-cli --user "$REDIS_USERNAME" INFO memory'
+docker exec deploy-redis-1 sh -ec 'redis-cli --user "$REDIS_USERNAME" INFO persistence'
+docker exec deploy-redis-1 sh -ec 'redis-cli --user "$REDIS_USERNAME" CONFIG GET appendonly maxmemory maxmemory-policy'
+docker exec deploy-redis-1 sh -ec 'redis-cli --user "$REDIS_USERNAME" DBSIZE'
 
 # 旧 Compose：应用 Redis 配置（重建 Redis 容器，不会删除命名卷）
 bash deploy/scripts/deploy.sh update      # 如仅 Redis 配置变更，可单独重建 redis 服务
