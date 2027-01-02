@@ -18,6 +18,7 @@ def test_scheduler_startup_dependencies_and_function_budgets():
         "app.core.runtime_task_registry", "app.services.outbox_queue_adapter",
         "app.services.outbox_service", "app.services.task_queue_service",
         "app.services.practice.projection_reconciliation_service", "app.services.task_observability_service",
+        "app.services.worker_fencing_metrics", "app.core.config",
     }
     for module in ["app.services.runtime_http_scheduler_startup", "app.core.bootstrap"]:
         assert "app.services.runtime_scheduler_startup" in graph[module]

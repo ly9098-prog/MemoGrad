@@ -32,6 +32,12 @@ REDIS_VOLUME="${REDIS_VOLUME:-deploy_redisdata_prod}"
 HELPER_CONTAINER="${REDIS_HELPER_CONTAINER:-deploy-redis-restore-helper}"
 HELPER_PORT="${REDIS_HELPER_PORT:-6390}"
 PRESERVE_ROOT="${REDIS_RESTORE_PRESERVE_DIR:-${PROJECT_DIR}/redis_backups/restore-snapshots}"
+# Production Redis uses the `maintenance` ACL account here: `app` is denied
+# CONFIG/INFO persistence, which this verification path reads. The password is
+# supplied by REDISCLI_AUTH inside the redis container, never on the command
+# line. The throwaway helper below runs its own server with the default user
+# open and no password, so it needs no credentials.
+REDIS_MAINTENANCE_USER="${REDIS_MAINTENANCE_USER:-maintenance}"
 PRESERVE_DIR=""
 REDIS_STOPPED=0
 PRODUCTION_STARTED=0
@@ -47,10 +53,13 @@ compose() {
 }
 
 redis_cli() {
-  compose exec -T "$REDIS_SERVICE" redis-cli "$@"
+  # Maintenance account; the password comes from REDISCLI_AUTH in the container.
+  compose exec -T "$REDIS_SERVICE" redis-cli --user "$REDIS_MAINTENANCE_USER" "$@"
 }
 
 helper_cli() {
+  # No credentials on purpose: the helper is a throwaway redis-server started
+  # below with appendonly=no and no ACL file (default user, no password).
   docker exec -i "$HELPER_CONTAINER" redis-cli -p "$HELPER_PORT" "$@"
 }
 
@@ -187,10 +196,14 @@ start_production() {
   compose up -d "$REDIS_SERVICE" >/dev/null
   PRODUCTION_STARTED=1
   local waited=0
-  until redis_cli PING >/dev/null 2>&1; do
+  # `redis-cli` exits 0 even when the server answers NOAUTH/WRONGPASS, so the
+  # readiness gate has to match the reply itself; otherwise the script proceeds
+  # against an unauthenticated connection and every later read returns the
+  # error text as data.
+  until redis_cli PING 2>/dev/null | grep -qx PONG; do
     sleep 1
     waited=$((waited + 1))
-    [ "$waited" -lt 45 ] || error "生产 Redis 启动超时"
+    [ "$waited" -lt 45 ] || error "生产 Redis 启动超时或认证失败（检查 REDISCLI_AUTH 与 maintenance 用户）"
   done
 }
 

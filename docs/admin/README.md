@@ -2,7 +2,7 @@
 
 > 本目录包含 2240AI 后台管理系统（Admin Dashboard）的所有设计文档。
 > 当前文档版本：**v2.16（健康检查与发布边界，2026-12-29）**
-> **当前状态：Admin Backend 已并入现有 FastAPI 后端，在 `/api/admin/v1` 命名空间实现；实际 route 文件位于 `backend/app/api/v1/admin_*.py`，由 `backend/app/api/admin/router.py` 聚合。ORM 使用 SQLAlchemy，迁移使用 Alembic，不采用独立 NestJS + Prisma + BullMQ 后端。Admin Frontend 使用 Next.js 16.4.6 + React 19.3.1；AI 配置、题目图片/公式卡、导入审核、通知管理、系统任务与备份管理均已有对应实现；页面与权限计数见 [CURRENT_STATE](../project/CURRENT_STATE.md)。**
+> **当前状态：Admin Backend 已并入现有 FastAPI 后端，在 `/api/admin/v1` 命名空间实现；实际 route 文件位于 `backend/app/api/v1/admin_*.py`，由 `backend/app/api/admin/router.py` 聚合。ORM 使用 SQLAlchemy，迁移使用 Alembic，不采用独立 NestJS + Prisma + BullMQ 后端。Admin Frontend 使用 Next.js 16.5.3 + React 19.3.1；AI 配置、题目图片/公式卡、导入审核、通知管理、系统任务与备份管理均已有对应实现；页面与权限计数见 [CURRENT_STATE](../project/CURRENT_STATE.md)。**
 >
 > - **更新时间**：2026-12-29
 > - **变更原因**：同步 Admin 健康检查命名空间与公开根探针边界、当前 RBAC/架构/UI 文档版本，并明确历史计划与运行时参考的分工；健康检查实现已随 `v5.6.3` 部署，详见 [CURRENT_STATE](../project/CURRENT_STATE.md)。

@@ -40,7 +40,9 @@ async def test_live_queue_methods_and_wire_config(monkeypatch, harness):
         monkeypatch.setattr(state.queue, "_evalsha_or_reload", new_eval)
         monkeypatch.setattr(svc, "_V2_FENCING_PREFIX", "replacement-fencing")
         monkeypatch.setattr(
-            svc, "settings", SimpleNamespace(TASK_QUEUE_CORRUPT_MAX=999)
+            svc,
+            "settings",
+            SimpleNamespace(TASK_QUEUE_CORRUPT_MAX=999, TASK_QUEUE_DEAD_MAX=887),
         )
         monkeypatch.setattr(svc, "_FENCING_TOMBSTONE_TTL", 777)
         monkeypatch.setattr(svc, "_DEAD_HASH_TTL", 778)
@@ -60,7 +62,8 @@ async def test_live_queue_methods_and_wire_config(monkeypatch, harness):
     assert seen == ["load", "eval", "close"]
     assert "replacement:demo" in state.wire and "replacement-fencing" in state.wire
     if state.operation == "reaper":
-        assert state.wire[-3:] == ("888", "999", "778")
+        # tail: corrupt_max, terminal_ttl, reclaim_max_default, dead_max
+        assert state.wire[-4:] == ("999", "778", "126", "887")
     elif state.operation == "corrupt":
         assert state.wire[-2:] == ("999", "777")
     else:

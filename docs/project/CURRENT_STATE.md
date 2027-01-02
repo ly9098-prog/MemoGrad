@@ -1,14 +1,14 @@
 ---
-title: 当前实现快照（2026-12-29）
+title: 当前实现快照（2027-01-01）
 type: current
 status: active
 owner: backend
-updated: 2026-12-29
+updated: 2027-01-02
 tags: [current, architecture, api, database, admin, miniprogram, deploy]
 canonical: true
 ---
 
-# 当前实现快照（2026-12-29）
+# 当前实现快照（2027-01-01）
 
 > 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。
 > **版本边界**：生产运行 revision 为 `f2029fecaea75e5f975715dfacf3062d691e3fd8`（annotated tag `v5.6.6`，Deploy `53075717209`，release_id `53075717209-1`）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 `v5.6.3` 已部署基线。2027-01-01 已执行一次 v38→v41 Schema 维护迁移，生产库 `alembic_version=v41_review_schedule_mastered_at`；后续文档提交不改写生产版本。
@@ -22,7 +22,7 @@ canonical: true
 MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 
 - `backend/`：Python 3.11+、FastAPI、SQLAlchemy 2.0 Async、Alembic；App API、Admin API、异步任务、OCR/AI/导入、导出、复习与统计。
-- `admin-frontend/`：Next.js 16.4.6、React 19.3.1、TypeScript 5、Tailwind CSS 4；同时承载用户 Web、`/welcome` 产品官网与管理后台。
+- `admin-frontend/`：Next.js 16.5.3、React 19.3.1、TypeScript 5、Tailwind CSS 4；同时承载用户 Web、`/welcome` 产品官网与管理后台。
 - `miniprogram/`：原生微信小程序；主包 2 页 + 12 个分包内 26 页，共 28 个注册页面。
 - `deploy/`：单节点 K3s 工具、受限发布网关、Nginx、旧 Compose 回退资料及备份/健康检查脚本。
 - 当前 K3s 运行 8 个 Deployment：`postgres`、`redis`、`app`、`worker`、`scheduler`、`admin`、`web`、`nginx`。`app` 是 HTTP 后端；K3s 的 SQLite 仅作控制面 datastore，业务数据仍使用 PostgreSQL 15/pgvector 与 Redis 7。
@@ -37,14 +37,14 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 | SQLAlchemy | 2.0.30 | `backend/requirements.txt` |
 | Alembic | 1.20.1 | `backend/requirements.txt` |
 | pydantic-settings | 2.16.3 | `backend/requirements.txt` |
-| Next.js | 16.4.6 | `admin-frontend/package.json` |
+| Next.js | 16.5.3 | `admin-frontend/package.json` |
 | React / React DOM | 19.3.1 | `admin-frontend/package.json` + lock |
 | TypeScript | `^5`（lock 5.9.3） | `admin-frontend/package.json` |
 | Tailwind CSS | `^4`（lock 4.3.5） | `admin-frontend/package.json` |
-| TanStack Query / Zustand | 5.108.4 / 5.1.0（lock）；未安装 `@tanstack/react-table` | `admin-frontend/package-lock.json` |
+| TanStack Query / Table / Zustand | 5.108.4 / 9.3.8 / 5.1.1（lock） | `admin-frontend/package-lock.json` |
 | Three.js / Theatre.js | 0.188.0 / 0.7.2（lock，用于 `/welcome`） | `admin-frontend/package-lock.json` |
 | Vitest / ESLint | 4.1.12 / 9.39.5（lock） | `admin-frontend/package-lock.json` |
-| 小程序依赖 | 仅 devDependency `acorn@8.19.0`；Lottie 为 vendored 文件 | `miniprogram/package.json`、`subpackages/animation/lottie-vendor/` |
+| 小程序依赖 | 仅 devDependency `acorn@8.19.2`；Lottie 为 vendored 文件 | `miniprogram/package.json`、`subpackages/animation/lottie-vendor/` |
 
 > 精确版本以 `requirements.lock`、`package-lock.json` 和包声明为准。
 
@@ -162,6 +162,12 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 
 ## 10. 文档校正记录
 
+### 2027-01-02
+
+| 漂移 | 处理 |
+|---|---|
+| 依赖升级后技术版本仍写 Next.js 16.4.6、Zustand 5.1.0、acorn 8.19.0，且仍称未安装 `@tanstack/react-table` | 按 `admin-frontend/package.json`/lock 与 `miniprogram/package.json` 同步为 Next.js 16.5.3、`@tanstack/react-table` 9.3.8、Zustand 5.1.1、acorn 8.19.2；同步 README、SYSTEM_ARCHITECTURE、ADMIN_ARCHITECTURE 与 Admin README 的版本号 |
+
 ### 2027-01-01
 
 | 漂移 | 处理 |
@@ -232,7 +238,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 - `a064a942c` 的 readiness、role health、OCR readiness 与 K3s 协议 1 改动已随 `v5.6.3` 部署；服务器 `release.py` 已安装协议预检并经 `v5.6.3` 发布实际验证。普通 Deploy 只替换镜像，是否已将 worker/scheduler exec 探针写入在线 Deployment 清单需以实际清单核验，本页不据渲染器源码断言。
 - `.gitignore` 当前放行 `docs/**/*.md`、`_meta/catalog.json`、`_meta/search-index.json` 和 `scripts/docs` 的维护文件；既有已跟踪的图片、日志、JSON 等证据不会因此自动取消跟踪。核验时 `docs/` 有 520 个已跟踪文件（365 个 Markdown 及 155 个既有证据/工具文件）。实际状态仍以 `git status` 和 `git ls-files docs` 为准。
 - 此前的 CodeQL / Secret Scanning 整改、Admin 权限边界修复已随 `v5.6.1` 发布并包含在 `v5.6.2` 生产基线中；`a064a942c` 是 2026-12-29 的 readiness/role health/K3s 发布协议提交，不应与旧安全整改或生产版本混同。
-- 按知识点练习（后端 `50a3b6d80`、前端 `fa60a3b7a`）已包含在 `v5.6.5` 生产镜像中；现有验证只覆盖隔离 SQLite 真实后端联调、浏览器 E2E 与定向回归，本次部署验收未包含该功能的生产流程验收；真实异步投影 worker 更新、PostgreSQL 大数据量性能与微信小程序真机验收仍未完成。目录题量与练习实际题池在多父边场景和整科目入口下可能不一致，详见 [知识图谱兼容基线](../architecture/KNOWLEDGE_GRAPH_COMPATIBILITY.md)。
+- 按知识点练习（后端 `50a3b6d80`、前端初版 `fa60a3b7a`）已包含在 `v5.6.5` 生产镜像中，交互优化 `89ca768c0`（搜索/排序/帮助/交卷统计刷新）已随 `v5.6.6` 进入生产；现有验证覆盖隔离 SQLite 真实后端联调、浏览器 E2E、定向回归与前端全量检查，部署验收未包含该功能的生产逐功能流程，真实异步投影 worker 更新、PostgreSQL 大数据量性能与微信小程序真机验收仍未完成。目录题量与练习实际题池在多父边场景和整科目入口下可能不一致，详见 [知识图谱兼容基线](../architecture/KNOWLEDGE_GRAPH_COMPATIBILITY.md)。
 - `v5.6.6` 部署验收覆盖镜像 digest、8/8 Deployment 与 Pod、集群内 readiness、公网五项入口、Sentry 3.x 初始化日志、迁移标记、定时器与备份；复习调度 v38→v41 迁移核对了存量策略与掌握时间戳数据，但未做逐功能生产验收、小程序真机验收或恢复演练；offsite 备份仍按配置 inactive。
 
 ## 12. 继续阅读

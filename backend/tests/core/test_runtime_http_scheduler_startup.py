@@ -14,12 +14,13 @@ TASK_NAMES = [
     "export-processor", "export-cleanup", "notification-dispatch",
     "outbox-dispatcher", "outbox-reconciler",
     "answer-projection-reconciler", "async-task-health-monitor",
+    "queue-metrics-publisher",
 ]
 TASK_FIELDS = [
     "scheduler_heartbeat_task", "cleanup_task", "staging_cleanup_task",
     "export_processor_task", "export_cleanup_task", "notification_dispatch_task",
     "outbox_dispatcher_task", "outbox_reconciler_task",
-    "answer_projection_task", "health_monitor_task",
+    "answer_projection_task", "health_monitor_task", "queue_metrics_publisher_task",
 ]
 FATAL_COMPONENTS = [
     ("create:scheduler-heartbeat", "Scheduler heartbeat"),

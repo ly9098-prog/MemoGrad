@@ -43,6 +43,7 @@ async def execute_v2_enqueue(
     idempotent: bool,
     max_ready: int,
     idempotent_ttl: int,
+    pending_hash_ttl: int,
     metrics: dict[str, int],
 ) -> EnqueueResult | None:
     """Return the enqueue result, or None when Redis becomes unavailable."""
@@ -51,29 +52,30 @@ async def execute_v2_enqueue(
         return None
     try:
         await load_scripts(client)
+        keys = (_v2_q_key(task_type), _V2_TASK_PREFIX)
         if idempotent:
             result = await evalsha(
                 client,
                 "_lua_enqueue_v2",
                 3,
-                _v2_q_key(task_type),
-                _V2_TASK_PREFIX,
+                *keys,
                 _V2_IDEMPOTENCY_PREFIX,
                 task_id,
                 task_json,
                 str(idempotent_ttl),
                 str(max_ready),
+                str(pending_hash_ttl),
             )
         else:
             result = await evalsha(
                 client,
                 "_lua_enqueue_non_idempotent_v2",
                 2,
-                _v2_q_key(task_type),
-                _V2_TASK_PREFIX,
+                *keys,
                 task_id,
                 task_json,
                 str(max_ready),
+                str(pending_hash_ttl),
             )
         return interpret_v2_enqueue_result(
             result, task_id=task_id, task_type=task_type, metrics=metrics

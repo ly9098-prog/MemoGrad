@@ -24,7 +24,9 @@
 # 每个进程设置对应角色
 PROCESS_ROLE=web        # 或 worker / scheduler
 DEPLOYMENT_PROFILE=cloud_api
-REDIS_URL=redis://redis:6379/0
+REDIS_URL=redis://app:<redis-password>@redis:6379/0   # 必填；受限 ACL 用户（默认用户已关闭）
+REDIS_PASSWORD=<redis-password>                      # 必填；Compose 生成 ACL 文件使用
+REDIS_MAINTENANCE_PASSWORD=<redis-maintenance-password>      # 必填；仅注入 redis 容器，供备份/恢复脚本使用，必须与 REDIS_PASSWORD 不同
 DATABASE_URL=postgresql+asyncpg://pguser:<db-password>@postgres:5432/postgraduate
 ```
 
@@ -41,6 +43,8 @@ DATABASE_URL=postgresql+asyncpg://pguser:<db-password>@postgres:5432/postgraduat
 | `scheduler` | scheduler | `python -m app.scheduler_main` | 不发布端口 |
 
 - 角色由入口模块自身写入 `PROCESS_ROLE`（`backend/app/worker_main.py`、`backend/app/scheduler_main.py`），compose 中的 `PROCESS_ROLE` 仅为显式声明与校验用，不是启动入口。
+- Redis 已关闭默认用户。业务三角色用受限 `app` 用户；`deploy/scripts/redis_backup.sh` / `redis_restore.sh` 需要 `CONFIG GET`/`BGSAVE`/`INFO persistence`，`app` 已被剥夺这些命令，所以它们改以全权 `maintenance` 用户认证：compose 把 `REDIS_MAINTENANCE_PASSWORD` 注入为 redis 容器的 `REDISCLI_AUTH` + `REDIS_USERNAME=maintenance`，脚本只在命令行传 `--user`，口令不进命令行、日志或备份目录。手工只读排查同理：
+  `docker exec deploy-redis-1 sh -ec 'redis-cli --user "$REDIS_USERNAME" DBSIZE'`（不要在命令行传 `-a`）。
 - 查看与排障：`bash deploy/scripts/deploy.sh status`（`docker compose ps` + app 健康检查）、`docker compose --env-file backend/.env -f deploy/docker-compose.prod.yml logs --tail=100 worker`。
 
 ---

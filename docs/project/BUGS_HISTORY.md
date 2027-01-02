@@ -48,6 +48,89 @@
 - 处理：新增 `nearestStop` 按最近落点计算，停稳 380ms 后在 0.35 秒半径内才吸附，中段停留保持不动。计数保持服务端直出终值，仅在元素位于视口外时归零，进入视口后缓动。标题变体拆到客户端 `hero-title.tsx`，用 `useSyncExternalStore` 读取查询参数，页面恢复静态渲染。顶栏毛玻璃底提升为基础样式，桌面 76px、740px 及以下 68px。
 - 验证：Chromium 1280×800 下吸附 792→800、中段 1200 与 1000 不动；计数采样 0→3→4 单调递增，无回跳；禁用脚本时统计为 2009–2027、4 科、238 条、自动回流且三张卡片可见；`next build` 路由表将 `/welcome` 标为静态。`typecheck`、`eslint`、271 个测试文件 2834 项与导航回归通过。仅本地预览。
 
+## 2027-01-02 · 队列低优先尾项：legacy v1 指标重复计数、scheduler 计数桥接与 TTL 文案统一（已提交并推送至 `ly9098-prog/audit-low-priority-queue`，未合并/部署）
+
+- **现象与根因**：
+  1. legacy v1 supervisor（`task_queue_worker._complete_supervised_task`/`_fail_supervised_task`/`_settle_supervised_task`/`_dispatch_supervised_outcome`/`_heartbeat_loop`）在 `task_queue_service.complete/fail/heartbeat` 与 `task_queue_v1_fail_redis_contract` 已对同一围栏/租约事件计数后再次 `+1`。F2 统一 service/worker 注册表后，同一 v1 事件会被计 2 次；因生产只运行 v2 `run_dispatcher_v2`/`run_reaper_loop_v2`、`run_pipeline_worker` 在应用内无调用方，属潜在缺陷。
+  2. scheduler 进程（`python -m app.scheduler_main` 的 outbox dispatcher）的 `duplicate_enqueue_prevented`/`enqueue_rejected`（及 `queue_redis_failure`/`hard_deadline_exceeded`）只存在于该无 HTTP 进程内；原桥接仅由 worker reaper 发布，`/health/metrics` 完全看不到 scheduler 计数。
+  3. `BUGS_HISTORY` N1 条仍写“TTL 7d，Lua `INCRBY` + 首次 TTL”，与本批 F1 条的“无 TTL 持久计数”矛盾。
+- **处理**：
+  1. 移除 supervisor 对 service/contract 已计数事件的重复累加（complete/fail 围栏、heartbeat 的 `lease_renewal_failure`、owner-loss 取消路径），计数唯一来源保留在 `task_queue_service`/v1 fail contract。legacy 循环本身未重构。
+  2. 将 `worker_fencing_metrics` 泛化为按角色命名空间：`queue_role_counter_key(environment, role, name)`；worker 保持 `memograd:{env}:queue:worker:fencing:{name}` 与 `task_queue_worker_*`，scheduler 使用 `memograd:{env}:queue:scheduler:fencing:{name}` 与 `task_queue_scheduler_*`，两者互不写入。`/health/metrics` 读取两类桥接序列。
+  3. standalone scheduler 与 HTTP scheduler 角色在 `runtime_scheduler_startup`/`runtime_http_scheduler_startup` 注册 `queue-metrics-publisher` 任务（默认 60s，懒取统一注册表，发布失败不推进水位、不阻塞角色）；worker 仍由 reaper 发布。
+  4. 统一 N1 文案为“当时为 TTL 7d + 首次 `EXPIRE`；已被 F1 的 `INCRBY` + `PERSIST` 无 TTL 取代”。
+- **验证**：
+  - 新增 v1 单次计数回归（fakeredis 真实 Lua + 真实 `DurableTaskQueue`）：complete/fail/heartbeat 围栏各恰好 +1、owner-loss 取消路径不计数；原 supervisor 计数用例改为“service/contract 单次计数”。
+  - 新增真实 Redis 独立 scheduler 子进程用例：scheduler/worker 键隔离、重复发布不双计、`ttl=-1`、`task_queue_scheduler_*` 输出；`tests/integration/test_queue_redis_recovery.py --run-integration` **29 passed**（含 3 项指标用例）。
+  - 定向（scheduler/metrics 契约、architecture boundaries、legacy loop contract）**199 passed**；队列/Outbox/worker 回归 **90 passed**；`tests/core tests/architecture` **2900 passed / 4 skipped**，仅 2 项干净基线既有失败（`test_document_ir_no_production_write_violations`、`test_no_new_legacy_call_sites`），与本批无关。
+  - `compileall`、全应用 `ruff check app/ --ignore I001,F401,N818`、改动文件严格 Ruff、`git diff --check` 通过；`python3 scripts/docs/kb.py build` 与 `check --strict` 通过（仅既有 177 条本地证据缺失提示），`docs/_meta` 生成物恢复 HEAD。
+- **边界**：已提交并推送至 `ly9098-prog/audit-low-priority-queue`，提交标题 `fix(queue): 修复 legacy v1 指标重复计数并桥接 scheduler 队列指标`，未合并 main、未部署、未连接生产；未压测生产 192MB/noeviction、未演练 AOF 截断/整机断电；§4-3 单进程 `PROCESS_ROLE=all` 下本地 `task_queue_*`、`task_queue_worker_*`、`task_queue_scheduler_*` 多序列并存仍是本地调试表现，生产分进程不受影响；§4-4 Redis 服务器时钟回拨边界未修改。
+
+## 2027-01-02 · 安全审查第一阶段修复（内部 Worker 暴露、队列无审计/无上限、Redis 无认证、登录喷洒、信息外泄）
+
+- **范围与基准**：独立工作树 `security-review-queue`（分支 `ly9098-prog/security-review-queue`，基准 HEAD `4a753a5c3`）。依据 `security-review-2027-01-02.md` 的 6 项 Medium 与 7 项 Low，只做必要修复，未扩大范围。未推送、未建 PR、未合并、未部署。
+- **现象与原因**（同源一组“边界加固与可追溯性”缺口）：
+  1. **内部 OCR Worker API 无纵深防御**：`backend/app/api/router.py:13` 把 `/api/internal/ocr-worker` 挂到主应用，nginx 仅用通用 `location /api/` 反代到公网；`backend/app/api/internal/ocr_worker.py` 的静态共享密钥校验失败路径没有计数、延迟或封禁。
+  2. **管理端队列写操作无审计**：`backend/app/api/v1/admin_tasks.py` 全文 `write_admin_audit` 调用为 0，而 retry/cancel/outbox-retry/scheduled-run 都能对任意 `task_id` 生效；同时任务详情把不可解析 payload 的 200 字符明文和 `last_error` 原样返回，`owner_token` 前 16 字符（64 bit 围栏凭据）也随只读视图外泄；`task_type` 查询参数直接拼进 Redis key。
+  3. **Compose 回退 Redis 无认证**：`deploy/docker-compose.prod.yml` 的 `redis-server` 没有 `--requirepass`/ACL，`REDIS_URL` 缺省值 `redis://redis:6379/0` 不带口令。该实例同时存 `admin:jwt:blacklist:*` 与 `user:jwt:nbf:*`，本机进程删除这些键即可复活已吊销的 JWT。
+  4. **Reaper 回灌无尝试上限**：`_LUA_REAPER_V2` 只做 `ZREM`→`HSET status=pending`→`RPUSH`，不递增任何计数；被 OOM/SIGKILL 杀死的 worker 走不到 `fail_v2`，`retry_count` 恒为 0，于是一个稳定杀死 worker 的任务会无限重投，形成跨用户的崩溃循环。
+  5. **入队态 task hash 无 TTL、`task_type` 无白名单**：入队脚本只 `SETEX` 幂等键，task hash 永久驻留；`_IDEMPOTENT_TTL` 为 8d，过期后同一 `task_id` 可再入队并产生第二个 hash，第一个永远残留。
+  6. **管理员登录无账号维度节制**：唯一硬门是每 (IP, 用户名) 计数，代理池对同一账号喷洒时每组合落在自己的窗口内，账号维度只有告警。
+  7. **管理端限流在 Redis 故障时 fail-open、`--forwarded-allow-ips=*`**：写接口失去应用层唯一限流；uvicorn 信任任意对端的 `X-Forwarded-For`。
+  8. **`enqueue_v2` 的 `idempotent` 参数被静默忽略**，调用方契约与实现不一致；`semver` 6.3.1 存在 ReDoS（GHSA-rfgr-cjwv-66j6）。
+- **处理**：
+  1. **M1 内部 Worker**：`deploy/nginx/nginx.conf.template` 新增 `internal_worker` 限流区（60r/m，独立于通用 `/api/` 桶）与 `location ^~ /api/internal/` 反代（apex/api 域），admin 域对该前缀返回 404；`ocr_worker.py` 增加固定窗口失败计数（5 分钟窗）与 429 短封禁：来源 IP 维度 50 次在鉴权前就硬拦截，`worker_id` 维度 10 次只在本次已鉴权失败后才生效（`worker_id` 来自未认证请求头，前置判定会让人定向耗尽合法 worker 的预算，见本日第二轮 S5）。限流走 `cache.get`/`cache.increment`，Redis 不可用时退化为进程内计数而非 fail-open；鉴权语义（DB 哈希 + 显式开启的 legacy 回退）不变。
+  2. **M2 审计**：retry / cancel / outbox-retry / scheduled-run 四个成功分支调用 `write_admin_audit`，action 为 `task.retry`/`task.cancel`/`task.outbox_retry`/`task.scheduled_run`，字段与 `admin_redis.py` 现有用法一致。**审计写入独立提交、失败不影响主操作**：队列与 Outbox 服务各自持有并提交自己的事务（`retry_failed_outbox` 内已 `commit`），审计无法加入同一事务，因此由 `_audit_queue_operation` 事后写入，异常只记日志并回滚，避免把已经生效的 retry/cancel 变成错误让管理员重复操作。此取舍已写入函数 docstring。
+  3. **M3 Compose Redis**：redis 服务改为 `sh -c` 入口，以 `REDIS_PASSWORD`（必填 `${REDIS_PASSWORD:?...}`）的 SHA-256 摘要生成 `/tmp/users.acl`（`umask 077`），执行 `user default off` + 受限 `app` 用户（剥夺 acl/config/debug/shutdown/replicaof/slaveof/module/migrate/flushall/flushdb/save/bgsave/sync/psync）与同文件的全权 `maintenance` 用户（口令来自必填 `REDIS_MAINTENANCE_PASSWORD`，与 K3s 的 `maintenance` 对齐；redis 服务将其注入为 `REDISCLI_AUTH` + `REDIS_USERNAME=maintenance`，供备份/恢复脚本使用），与 `deploy/k3s/hardening.py` 口径一致；healthcheck 改为以 `app` 用户认证；`REDIS_URL` 在 app/worker/scheduler 三处改为必填。`render.py` 不再拷 Compose 的 `sh -c` 入口，改为在渲染时固定 redis 服务参数（`configure_redis()` 继续追加 `--aclfile`），并剔除只对 Compose 入口有意义的 `REDIS_PASSWORD`。
+  4. **M4 回灌上限**：`_LUA_REAPER_V2` 增加 `HINCRBY task_key reclaim_count 1`，阈值取 payload 自身的 `max_retries + 2`（无法解码的回退 `_RECLAIM_LIMIT_DEFAULT=5`），超限直接 `LPUSH` 进既有 dead 列表（含 `dead_trimmed` 溢出处理与 TTL）并写 `dead_reason=reclaim_limit_exceeded`，因此复用现有管理端死信可见面。Lua 仍保持单脚本原子性与既有键契约（KEYS 追加 dead/dead_trimmed，原 6 个键顺序未变）。
+  5. **M5 入队加固**：两个入队脚本都对 task hash 设 `EXPIRE`，值等于幂等键窗口（`_PENDING_HASH_TTL = _IDEMPOTENT_TTL = 8d`）——这样 hash 与幂等键同时过期，8d 后重入队不会留下第一个 hash；同时 8d 远大于最长合法驻留（lease 300s + 重试退避 + 4h 硬上限），在途任务的 hash 不会中途消失。`build_v2_enqueue_plan` 引入 `ENQUEUE_TASK_TYPES` 白名单（= `REAPER_TASK_TYPES`，即所有真有消费循环的类型，另有 `smoke_test_` 前缀放行运维自检），未知类型直接抛 `ValueError`。`export_mistakes`/`ocr_pipeline` 仍可被管理端检视但不可入队。
+  6. **M6 登录节制**：`admin_auth.py` 增加账号维度渐进式延迟（超过 `ADMIN_LOGIN_MAX_FAILURES` 后 0.5s 起指数增长，封顶 2s），**不引入硬锁定**；`_account_captcha_required` 作为 CAPTCHA 接口预留（客户端尚未提交票据，命中后只付最大延迟）。每 (IP, 用户名) 计数仍是唯一硬门。
+  7. **L1–L6**：`idempotent` 真正转发进 plan（`idempotent and task_id is not None`）并补契约测试；非 JSON payload 回退与 `last_error` 先过正则脱敏再截断（`_redact_and_truncate`），覆盖 `password=/token=`、`Bearer`、`scheme://user:pass@host` 三类；`owner_token` 改为 `sha256` 前 8 位指纹；Dockerfile 与 `render.py` 的 `--forwarded-allow-ips` 收窄为 `127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`（可用 `FORWARDED_ALLOW_IPS` / 安全配置 `forwarded_allow_ips` 覆盖，未硬编码 127.0.0.1 破坏链路）；`task_type` 查询参数白名单校验，不匹配返回 422；管理端写接口改用 `admin_write_rate_limit`，Redis 不可用时降级为进程内计数，只读保留 fail-open。
+  8. **L9**：`admin-frontend/package-lock.json` 中 `semver` 6.3.1 → 6.3.2（含官方 integrity），`npm audit --package-lock-only` 归零。
+- **验证**：
+  - 定向套件 315 passed：`test_admin_tasks_security.py`、`test_admin_tasks_cancel.py`、`test_admin_auth.py`、`test_admin_redis_plan.py`、`test_ocr_worker_auth_throttle.py`、`test_deploy_redis_and_forwarded_ips.py`、`test_task_queue_v2_reclaim_limit.py`、`test_task_queue_v2_enqueue_contract.py`、`test_task_queue_v2_admin_execution.py`、`test_task_queue_v2_admin_ports.py`、`test_task_queue_v2_reaper_contract.py`、`test_task_queue_service_entry_contract.py`、`test_task_queue_protocol_boundaries.py`。
+  - 广域回归 1623 passed / 1 failed：失败为 `tests/test_services/test_dev_permissions.py::test_get_user_response_marks_local_dev_user_super_admin`，已在未改动的 `HEAD` 临时工作树上复现同样失败，属既有基线问题，与本次改动无关。
+  - 部署工具：`python3 -m pytest deploy/k3s/tests -q` 471 passed / 5 skipped；`tests/test_deploy_nginx_forwarded_for.py`、`test_deploy_route_inspection.py`、`test_deploy_auth_domains.py`、`test_deploy_redis_and_forwarded_ips.py` 共 24 passed。
+  - 新增回归：M4 用 fakeredis 真实执行 `_LUA_REAPER_V2`，断言达上限后 `status=dead`、`dead_reason=reclaim_limit_exceeded`、进入 dead 列表且移出 processing/ready，并覆盖 `max_retries=0` 与无法解码 payload 的回退预算；M5 断言两种入队脚本都设 hash TTL 且与幂等键同步过期、未知 `task_type` 抛错、白名单覆盖全部消费类型；L1 断言 `idempotent=False + task_id` 与 `idempotent=True + task_id=None` 两种组合都不去重。
+  - 静态检查：`python -m compileall -q app` 通过；`ruff check app/ --ignore I001,F401,N818` 与改动文件严格 Ruff 均通过。
+  - M3 在真实 `redis-server` 上按渲染后的启动脚本验证：匿名 `PING` 返回 `NOAUTH`，`app` 用户 `PING` 返回 `PONG`，`CONFIG GET`/`FLUSHALL`/`ACL WHOAMI` 均返回 `NOPERM`，ACL 文件权限 `0600` 且只含摘要，healthcheck 形态的命令返回 `PONG`。
+- **未验证**：未部署生产，未在真实 K3s 集群验证收窄后的 `--forwarded-allow-ips` 与真实流量；未对生产 `/api/internal/ocr-worker` 做可达性探测；未用 `curl`/WAF 验证 nginx 新 location 的线上行为；本机没有 nginx 可执行文件，**未跑 `nginx -t`**，新 location/`limit_req` 只做了模板文本的静态核对；前端未执行 `npm ci`/`npm run check`（本机无 pnpm，本次只改 lockfile 中 `semver` 一行，`npm audit --package-lock-only` 已归零）。
+- **边界**：L7（CSP nonce 迁移）与 L8（token 存 `sessionStorage`，报告结论为维持现状）明确不做；I 类项已核实安全，未改动。审计与限流改动未触及身份权限隔离、数据库 schema 与导入审核边界，未新增迁移。
+
+### 第二轮：独立复审后的修复（2027-01-02，同一分支，未推送）
+
+独立复审报告（`review-phase1-findings.md`）在上一节基础上给出 2 Blocking / 8 Should-fix / 6 Nit，均以代码与可执行验证为准：
+
+- **Blocking**：B1 `deploy/docker-compose.prod.yml` 新增的 `${REDIS_PASSWORD:?}` 与 `${REDIS_URL:?}` 未写入 CI 的 `backend/.env.ci`，`docker-build` 在加载项目模型阶段就会中止；B2 关闭默认用户后，`deploy/scripts/redis_backup.sh` / `redis_restore.sh` 在容器内裸调 `redis-cli` 一律 `NOAUTH`，且备份所需的 `CONFIG GET`/`BGSAVE` 已被 `app` 用户剥夺。
+- **Should-fix**：nginx `/api/internal/` 的 `client_max_body_size 64M` 小于应用自身的 `max_body_bytes()`（hex 上传约 2 倍）；自由文本脱敏先跑 `key=value` 规则，把 `authorization:` 后的 `Bearer`/`Basic` 词替换掉而**留下真令牌**；`reclaim_count` 从不重置，管理端重投后任务下一次被杀立刻再进 dead；reaper 转 dead 只改 hash 字段、`data` 仍是 `pending`；失败计数前置判定可被匿名定向耗尽；`forwarded_allow_ips` 仍信任整个 RFC1918，且 K3s 节点为公网地址时 XFF 链被丢弃、所有客户端塌缩到同一限流桶；`run_scheduled_task` 的 failed/skipped 仍写 `status=success` 审计；M2 审计测试只断言 mock。
+- **处理**（逐条对应）：
+  - B1：`.env.ci` 补 `REDIS_PASSWORD`/`REDIS_MAINTENANCE_PASSWORD`/`REDIS_URL` 假值，并新增 `deploy/scripts/check_compose_env_keys.py` 做「compose 必填键集合 ⊆ env 文件键集合」差集检查，接入 `docker-build` job。
+  - B2：compose 的 redis 服务写入全权 `maintenance` 用户并注入 `REDISCLI_AUTH`/`REDIS_USERNAME`，两个脚本改为以该用户调 `redis-cli`（口令不进命令行）；新增静态守卫断言脚本内不存在无凭据 `redis-cli` 调用。
+  - S1：两处 `client_max_body_size` 改为 `160M`，并加「必须 ≥ `OCR_WORKER_ARTIFACT_MAX_BYTES` × 2 + 4K」注释；回归测试从 `settings` 推导应用上限后比较。
+  - S2：先跑 `Bearer`/`Basic` 规则，`key=value` 规则改为可吞掉可选 scheme 词；三形态令牌串断言均不出现。
+  - S3/S4/N3：`_LUA_RETRY_DEAD_V2` 补 `HDEL reclaim_count`、`EXPIRE task_key <pending_ttl>`，reaper dead 分支重写 `data` JSON；fakeredis 真实执行脚本验证「满预算 → dead → 管理端重投 → 预算与 TTL 恢复 → 重新满预算」。
+  - S5：`worker_id` 维度改为「已鉴权失败后才生效」的软限流，IP 维度仍是硬门；默认值 `local-ocr-01` 换为被 `validate()` 拒绝的占位符，systemd 单元不再硬编码 `--worker-id`（改由 0600 env 文件提供）。
+  - S6：`FORWARDED_ALLOW_IPS` 收窄为 `127.0.0.1/32,172.16.0.0/12,10.42.0.0/16,10.43.0.0/16`；`migrate_data.py inventory` 记录节点地址，`render.py` 自动并入，不再依赖人工步骤。
+  - S7/S8/N6：审计 `status` 映射 `success`/`failed` 并写入 `error_message`；补真实 SQLite 落库用例断言 `audit_logs` 行；`admin_tasks` 四个写接口补 `admin_write_rate_limit`。
+  - N1/N2/N4/N5：只改注释与测试注释（指纹不得当凭据、`task_id` + `idempotent=False` 语义、本机 uvicorn 版本不支持 CIDR、散文误伤为已知取舍）。
+- **验证**：定向 pytest（含新增用例）与 `python3 -m pytest deploy/k3s/tests -q` **477 passed / 5 skipped**；`compileall`、`ruff check app/ --ignore I001,F401,N818` 通过；`_redact_secret_text` 三组输入直接调用自证；「compose 必填键 vs `.env.ci`」用脚本静态自证差集为空。
+- **未验证**：本机仍无 docker、nginx 二进制与 pnpm，未实跑 `docker compose build/config`、未跑 `nginx -t`，也未在真实 K3s 集群验证节点地址与 XFF；无隔离 Redis，M4/S3/S4 以 fakeredis 执行真实 Lua 脚本，真实 Redis 并发竞态未复跑。
+- **边界**：M6 仍只做接口预留（管理端登录页未提交 go-captcha 票据，后端单方面强制会让所有登录失败，属跨端契约改动）；L7（CSP nonce）与 L8（sessionStorage）维持原结论，另行排期。未推送、未建 PR、未合并、未部署。
+
+### 第三轮：复审残留项的收尾（2027-01-02，同一分支）
+
+第二轮复审（`verify-phase2-findings.md`）结论为 0 Blocking / 2 Should-fix / 3 Nit，本节记录这五项的处理。
+
+- **S-1 空的 `OCR_WORKER_ID` 绕过守卫**：`OCRWorkerConfig.validate()` 原先只拒绝公开占位符，`OCR_WORKER_ID=`（空值）能通过，而服务端 `Worker-API-Key: <id>/<key>` 拼出的 `worker_id` 为空串会被 `_WORKER_ID_RE` 拒绝——照抄示例文件的新部署会「启动成功但每个请求 401」，并把自己一次次计入失败预算。现在空值与占位符同样报 error（`backend/app/ocr_worker/config.py`），示例文件保留占位符并注明空值会被拒（`deploy/ocr-worker/ocr-worker.env.example`）。
+- **S-2 `redis-cli` 认证门在 NOAUTH 下不生效**：`redis-cli` 对 `NOAUTH` / `WRONGPASS` 的退出码是 **0**，原 `redis_cli ping >/dev/null 2>&1 ||` 实际拦不住认证失败，后续 `LASTSAVE`/`CONFIG GET` 会把错误串当数据（备份路径变成 `.../NOAUTH Authentication required.`）。两处改为按响应内容判定 `2>/dev/null | grep -qx PONG`（与 `deploy/k3s/hardening.py` 的 readiness 写法一致），失败提示同时点明认证与超时。
+- **S-3 `node_addresses` 为空时静默退化**：`render.py` 取不到节点地址时改为向 stderr 打印 WARNING（说明会退回默认集合、公网节点地址会导致 XFF 塌缩），并在 app Deployment 上加 `memograd.io/node-addresses-missing: "true"` 便于在产物中检索；安全配置显式给了 `forwarded_allow_ips` 时视为已人工确认，不告警也不加标记。
+- **N-1 环境键检查器放过空值**：`${VAR:?}` 在空值时同样中止，`check_compose_env_keys.py` 现在把 `KEY=`（值经去注释后为空）计为缺失，并留出 `_ALLOWED_EMPTY_KEYS` 白名单（当前为空）。
+- **N-2 采集为空的测试守护**：与 S-3 合并，新增用例断言空列表会告警 + 打标记，并在显式 `forwarded_allow_ips` 下不告警。
+- **N-3 任务写接口共享 `default` 桶**：`_endpoint_class` 增加 `tasks` 分类（120 req/min），任务重跑/重投/取消不再与导入批量审批抢同一个 60 req/min 桶；`docs/admin/REDIS_PLAN.md` §3.9 同步。
+- **N-4 `skipped` 映射成 `failed`**：保持映射，`admin_tasks.py` 补注释说明「审计列表与报表只区分 success/failed，记 success 会掩盖未执行，原始 outcome 保留在 `detail.status`」。
+- **验证**：`python3 -m pytest deploy/k3s/tests -q` **481 passed / 5 skipped**；后端定向套件（`test_admin_tasks_security`、`test_admin_auth`、`test_ocr_worker_auth_throttle`、`test_task_queue_v2_reclaim_limit`、`test_deploy_nginx_forwarded_for`、`test_deploy_redis_and_forwarded_ips`、`test_task_queue_protocol_boundaries`、`test_ocr_worker_config`、`test_admin_redis_plan`）**140 passed**；`compileall`、`ruff check app/ --ignore I001,F401,N818`、改动文件严格 Ruff 通过。空 `OCR_WORKER_ID` 直调 `validate()` 得 `OCR_WORKER_ID must be generated for this deployment`；用真实 `redis-server`/`redis-cli` 7.2.5（`--requirepass`）复现：匿名 PING `rc=0` + `NOAUTH Authentication required.` 被内容门拒绝，`REDISCLI_AUTH` 正确口令得 `PONG` 通过，错口令被拒。
+- **未验证**：同前两轮（本机无 docker/nginx/pnpm、无隔离 Redis 端口），未跑 `docker compose build/config`、`nginx -t`、真实 K3s XFF 验收；未部署、未触碰生产。
+
 ## 2027-01-01 · 欢迎页连续滚动时第二幕出现竖直分界线（本地修复）
 
 - 原因：final13 的径向暗角覆盖了桌面端原有的文案渐变，露出 WebGL 在文案右侧开始绘制的边界。
@@ -182,7 +265,7 @@
 - **L3 仅残留幂等键的丢任务**：complete 成功写入 `taskq:v2:completed:{id}` 回执（TTL 8d）；对账据此区分“合法完成、24h 历史兼容、真正丢失”，新增 `_LUA_CLEAR_STALE_IDEMPOTENCY_V2` 仅在 task hash 与完成回执都不存在时删除残留守卫，避免把已丢任务误判为已发布。
 - **L4 死信重试与 Outbox 协调**：dispatcher 命中 duplicate 时读取实时任务状态，dead/dead_trimmed 自动 `retry_from_dead_v2`，corrupt 等终态标记 failed；管理端 `retry_task` 成功后把 outbox 同步为 published，避免重试后的任务又被 outbox 重投。
 - **复核 D 指标与解封恢复**：永久围栏拒绝与普通租约丢失拆分指标，新增 `permanent_fencing_rejected`（service/worker/metrics 端点同步），普通丢失仍计 `owner_fencing_rejected`；解封账号不会自动重投已终态任务，需在 Admin 任务页或 `POST /api/admin/v1/tasks/{task_id}/retry` 人工重试，已在 `REDIS_USAGE.md` 与兼容基线注明。
-- **复审 N1 worker 围栏指标跨进程可观测**：独立 worker 无 HTTP 监听，`task_queue_worker.queue_metrics` 与 API 的 `task_queue_service.queue_metrics` 分属不同进程和字典。新增 `worker_fencing_metrics.py` 通过现有 Redis 通道把 `owner_fencing_rejected`/`permanent_fencing_rejected` 的进程内增量写入 `memograd:{env}:queue:worker:fencing:{name}`（TTL 7d，Lua `INCRBY` + 首次 TTL；后续 F1 改为无 TTL 持久计数），由 worker reaper 每周期发布；`/health/metrics` 读取后输出 `task_queue_worker_owner_fencing_rejected` 与 `task_queue_worker_permanent_fencing_rejected`，API 进程自身的 `task_queue_*` 计数保持独立。发布失败不推进水位，Redis 不可用时指标降级为 0，不阻塞 worker 或 scrape。
+- **复审 N1 worker 围栏指标跨进程可观测**：独立 worker 无 HTTP 监听，`task_queue_worker.queue_metrics` 与 API 的 `task_queue_service.queue_metrics` 分属不同进程和字典。新增 `worker_fencing_metrics.py` 通过现有 Redis 通道把 `owner_fencing_rejected`/`permanent_fencing_rejected` 的进程内增量写入 `memograd:{env}:queue:worker:fencing:{name}`（当时为 TTL 7d + 首次 `EXPIRE`；该写法已被下方 F1 条替换为无 TTL 的 Lua `INCRBY` + `PERSIST`，当前实现不再设置任何 TTL），由 worker reaper 每周期发布；`/health/metrics` 读取后输出 `task_queue_worker_owner_fencing_rejected` 与 `task_queue_worker_permanent_fencing_rejected`，API 进程自身的 `task_queue_*` 计数保持独立。发布失败不推进水位，Redis 不可用时指标降级为 0，不阻塞 worker 或 scrape。
 - **复审 N2 对账游标**：`_reconcile_published_cursor` 保持进程级内存游标（重启归零、多实例各自独立），仅影响 published 行轮转均匀性，不影响正确性；leased 优先占半批、published 按 id 旋转的现有单测与真实 Redis 四态测试可复验，无需扩大改造。
 - **复审 N3 管理重投不覆盖活跃 Outbox 租约**：`mark_outbox_published_for_task` 改为仅对齐 pending/failed 或 `lease_expires_at` 已过期的 leased 行；活跃 lease 的状态与 token 保持不变，由 dispatcher 的 `mark_published` 或后续 reconcile 最终收敛为 `published`。真实 PostgreSQL 测试验证活跃 lease 不被覆盖、过期 lease/pending 对齐，以及死信重投后任务可重新认领并完成。
 - **复审 N4 无锁诊断读取**：`get_diagnosis_by_id` 仅在 `lock=True` 时启用 `populate_existing`（PostgreSQL 同时 `FOR UPDATE`）；无锁读不再覆盖同一 session 内未 flush 的对象状态。回归覆盖无锁读保留本地未提交字段、加锁读刷新数据库状态。
@@ -193,7 +276,7 @@
 - **验证**：锁定依赖（`PYTHONPATH=/tmp/audit-deps APP_ENV=test`，redis 8.2.0、fakeredis 2.41.0）下定向队列/Outbox/诊断/管理端/架构 859 项通过；`tests/architecture tests/core` 2886 项通过、4 项失败均为干净基线既有失败（2 项 HTTP middleware 契约、1 项 legacy document-ir、1 项 legacy call-site），4 项跳过。私有 Redis 集成 26 项通过（`test_queue_redis_recovery.py --run-integration`，含并发认领唯一属主、SIGKILL 后“业务提交成功但未 ACK”重投幂等、租约过期迟到 ACK 被围栏拒绝、Redis 断连重启恢复、真实 `maxmemory` OOM 与磁盘故障 MISCONF 分类、死信裁剪上限/幽灵清理/并发重投、完成回执与历史数据区分）；私有 PostgreSQL 集成 4 项通过（`test_runtime_reliability.py --run-integration`，含 3s `lock_timeout` 慢模型并行确认/重试、单飞租约与租约丢失恢复）；真实 worker 进程 SIGKILL/SIGTERM 3 项通过（`test_worker_process_recovery.py --run-integration`，713.96s）。`compileall`、全应用 Ruff（忽略 `I001,F401,N818`）通过；改动文件严格 Ruff 共 19 条告警（16 条既有 F401、2 条既有 I001、1 条既有 N818）均为基线同名同量或更少（基线 35 条），未新增。`git diff --check` 与 `python3 scripts/docs/kb.py check --strict` 通过；`docs/_meta` 生成物已恢复 HEAD，未纳入本次改动。
 - **复审 N1–N6 验证**：锁定依赖（`PYTHONPATH=/tmp/audit-deps APP_ENV=test`）下指标/管理端/架构/队列/Outbox/诊断定向 125 项与 worker/队列契约 261 项、诊断 API/功能 90 项全部通过；`tests/architecture tests/core` 2891 项通过、2 项失败均为干净基线既有 `document_ir` 遗留检查（4 项跳过），无新增失败。私有 Redis 集成 27 项通过（含真实 Redis 围栏指标增量发布/读取/重启累计与 TTL）；私有 PostgreSQL 集成 5 项通过（含真实 PG 活跃 Outbox 租约保护、死信重投后可再认领完成）；真实 `worker_main` SIGTERM 排空与“业务提交后 ACK 前 SIGKILL”重投幂等 2 项复跑通过，10 分钟自然租约到期用例沿用上一轮 3/3 通过证据（本轮未重复等待）。`compileall`、全应用 Ruff（忽略 `I001,F401,N818`）通过；改动文件严格 Ruff 的 17 条告警均为基线既有（16 F401、1 N818），I001 已清零且新增/核心文件严格 Ruff 通过。`git diff --check`、`python3 scripts/docs/kb.py check --strict` 通过（仅 177 条 gitignore 本地证据缺失提示）；`docs/_meta` 无改动。codebase-memory 无 loach 工作树项目，父 `postgraduate-ai` 图 generation 为 2026-11-23T07:55:22Z，对新增/改动文件为 missing/metadata_changed、集成测试与 docs 为 excluded；本轮结论均以源码定向核实与真实依赖测试为准。
 - **复审 F1/F2 验证**：锁定依赖（`PYTHONPATH=/tmp/audit-deps APP_ENV=test`，redis 8.2.0、SQLAlchemy 2.0.30、pytest 9.0.3）下队列/worker/指标/缓存/管理端定向 931 项通过；`tests/core` 1817 项通过、4 项跳过；`tests/architecture` 1074 项通过、2 项失败均为干净基线既有 `normalized_blocks` 债务（`test_document_ir_no_production_write_violations`、`test_no_new_legacy_call_sites`），与本次无关。私有 Redis `test_queue_redis_recovery.py --run-integration` 28 项全部通过（含真实 `PEXPIRE`/长空闲/连续活跃/到期并发重建/独立 worker 子进程桥接）；真实 `worker_main` SIGTERM 排空与提交后 ACK 前 SIGKILL 重投 2 项通过（10 分钟自然租约用例未重复等待）。`compileall`、全应用 Ruff（忽略 `I001,F401,N818`）通过；本次修改文件严格 Ruff 无新增告警（仅 `task_queue_service.py` 保留 12 条未触碰导入的既有 F401）；`git diff --check`、`python3 scripts/docs/kb.py check --strict` 通过（仅 177 条 gitignore 本地证据缺失提示）；`docs/_meta` 无改动。未新增提交/推送/部署/生产操作。
-- **后续低优先改进（独立审查 §4 记录，未在本批修改）**：legacy v1 worker 路径（`task_queue_worker._complete_supervised_task`/`_fail_supervised_task`/`_heartbeat_loop`）在 service 已计数后再次累加同一围栏指标，字典统一后同一 v1 事件会记 2 次；生产只运行 v2 `run_dispatcher_v2`/`run_reaper_loop_v2`，`run_pipeline_worker` 在应用内无调用方，故为潜在问题，后续如需保留 v1 循环按 v2 方式去重。scheduler 进程（outbox dispatcher）的 `duplicate_enqueue_prevented`/`enqueue_rejected` 不在 worker 桥接内，属 F2 范围外既有观测缺口。单进程同时服务 HTTP 与 worker（本地 `PROCESS_ROLE=all`）时 `/health/metrics` 会同时输出 `task_queue_*` 与 `task_queue_worker_*` 两个数值相同但名字不同的序列，生产 web/worker 分进程不受影响。- **边界**：未提交、未推送、未部署，未连接生产。未在生产 192MB noeviction 限额下压测，未演练 AOF 截断或整机断电恢复；真实进程恢复仅验证 `appendfsync always` 下 SIGKILL 的 AOF 完整恢复，不代表 `everysec` 的 1s 丢失窗口。未做多实例 scheduler 对账并发与 K3s 真机演练；管理端验证为后端路由函数与权限依赖实测 + 前端源码核对，未运行 `npm run typecheck`（本次无前端改动）。
+- **后续低优先改进（独立审查 §4 记录，当时未在本批修改；其中前两项已由 2027-01-02 条目修复）**：legacy v1 worker 路径（`task_queue_worker._complete_supervised_task`/`_fail_supervised_task`/`_heartbeat_loop`）在 service 已计数后再次累加同一围栏指标，字典统一后同一 v1 事件会记 2 次；生产只运行 v2 `run_dispatcher_v2`/`run_reaper_loop_v2`，`run_pipeline_worker` 在应用内无调用方，故为潜在问题，后续如需保留 v1 循环按 v2 方式去重。scheduler 进程（outbox dispatcher）的 `duplicate_enqueue_prevented`/`enqueue_rejected` 不在 worker 桥接内，属 F2 范围外既有观测缺口。单进程同时服务 HTTP 与 worker（本地 `PROCESS_ROLE=all`）时 `/health/metrics` 会同时输出 `task_queue_*` 与 `task_queue_worker_*` 两个数值相同但名字不同的序列，生产 web/worker 分进程不受影响。- **边界**：未提交、未推送、未部署，未连接生产。未在生产 192MB noeviction 限额下压测，未演练 AOF 截断或整机断电恢复；真实进程恢复仅验证 `appendfsync always` 下 SIGKILL 的 AOF 完整恢复，不代表 `everysec` 的 1s 丢失窗口。未做多实例 scheduler 对账并发与 K3s 真机演练；管理端验证为后端路由函数与权限依赖实测 + 前端源码核对，未运行 `npm run typecheck`（本次无前端改动）。
 
 ## 2026-12-30 · GitHub 用户首次设置密码静默生成登录名与普通用户密码策略放宽（已修复并合并 main，未部署）
 

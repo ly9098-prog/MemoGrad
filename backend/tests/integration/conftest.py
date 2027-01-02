@@ -98,3 +98,34 @@ def redis_session(redis_client):
 def integration_env(pg_session, redis_session):
     """Both a sessionmaker and a clean Redis client."""
     return {"pg": pg_session, "redis": redis_session}
+
+
+# ── Synthetic queue namespaces ──
+
+# These suites drive the real DurableTaskQueue with namespaces no production
+# consumer drains (``owned_recovery``, ``v2_fence``, ``test_dead``, ...).
+# ``worker_task_types.ENQUEUE_TASK_TYPES`` stays the strict production whitelist:
+# this fixture only extends it for the duration of the test process, so a typo or
+# a genuinely unknown type still raises ValueError. A child process does not
+# inherit the patch and registers its own names inside its own script.
+SYNTHETIC_TASK_TYPE_PREFIXES = ("owned_", "v2_", "test_")
+
+
+class _SyntheticQueueTaskTypes(frozenset):
+    """Production whitelist plus the synthetic namespaces of this test run."""
+
+    def __contains__(self, item: object) -> bool:
+        if frozenset.__contains__(self, item):
+            return True
+        return isinstance(item, str) and item.startswith(SYNTHETIC_TASK_TYPE_PREFIXES)
+
+
+@pytest.fixture(autouse=True)
+def allow_synthetic_queue_task_types(monkeypatch):
+    from app.services import worker_task_types
+
+    monkeypatch.setattr(
+        worker_task_types,
+        "ENQUEUE_TASK_TYPES",
+        _SyntheticQueueTaskTypes(worker_task_types.ENQUEUE_TASK_TYPES),
+    )

@@ -251,10 +251,19 @@ _REAPER_INTERVAL_SEC = 60
 _LOCAL_TASK_MAX = 100  # bounded local fallback (dev only)
 _DEAD_MAX = 1000  # max dead-letter entries
 _CORRUPT_MAX = 100  # max corrupt entries
-_IDEMPOTENT_TTL = 86400 * 8  # 8d — deliberately outlives 7d Outbox/dead retention boundary
+_IDEMPOTENT_TTL = (
+    86400 * 8
+)  # 8d — deliberately outlives 7d Outbox/dead retention boundary
 _COMPLETED_TTL = 86400  # 24h retention for completed task hashes
 _DEAD_HASH_TTL = 86400 * 7  # 7d retention for dead task hashes
 _FENCING_TOMBSTONE_TTL = 86400 * 7  # 7d — covers lease + retry window + late writes
+# Admission-state cap for an admitted hash that is never consumed. It equals
+# the idempotency window so both keys expire together and a later re-enqueue
+# cannot leave a first hash behind while creating a second.
+_PENDING_HASH_TTL = _IDEMPOTENT_TTL
+# Reaper re-admissions above the payload's own ``max_retries`` (see
+# _LUA_REAPER_V2); also the budget when the payload cannot be decoded.
+_RECLAIM_LIMIT_DEFAULT = 5
 
 
 def _task_correlation(payload: dict[str, Any]) -> tuple[str, str]:
@@ -1404,12 +1413,16 @@ class DurableTaskQueue:
 
         Same semantics as ``enqueue()`` but uses v2 Redis keys
         (``taskq:v2:*`` namespace).
+
+        ``idempotent`` reaches the plan: deduplication needs both a
+        caller-supplied ``task_id`` and ``idempotent=True``.
         """
         plan = build_v2_enqueue_plan(
             task_type,
             payload,
             task_id=task_id,
             max_retries=max_retries,
+            idempotent=idempotent,
             schema_version=schema_version,
             minimum_worker_version=minimum_worker_version,
             correlation=_task_correlation,
@@ -1435,6 +1448,7 @@ class DurableTaskQueue:
                 idempotent=plan.idempotent,
                 max_ready=max_ready,
                 idempotent_ttl=_IDEMPOTENT_TTL,
+                pending_hash_ttl=_PENDING_HASH_TTL,
                 metrics=queue_metrics,
             )
         except (redis_exc.ConnectionError, redis_exc.TimeoutError) as e:
@@ -1681,12 +1695,7 @@ class DurableTaskQueue:
            -1 — generation mismatch
         """
         identity = resolve_v2_fail_identity(task_or_id, task_type=task_type)
-        if (
-            identity is None
-            or not identity.task_id
-            or not identity.task_type
-            or not identity.owner_token
-        ):
+        if not (identity and identity.task_id and identity.task_type and identity.owner_token):
             return 0
         task_id = identity.task_id
         tt = identity.task_type
@@ -1707,7 +1716,8 @@ class DurableTaskQueue:
             retry_count=retry_count,
             max_retries=max_retries,
             retry_plan=retry_plan,
-            error=error, force_dead=force_dead,
+            error=error,
+            force_dead=force_dead,
         )
 
     def _v2_fail_retry_budget(
@@ -1757,7 +1767,9 @@ class DurableTaskQueue:
                 owner_token=owner_token,
                 error=error,
                 retry_count=retry_count,
-                dead_reason="permanent_fencing_rejected" if force_dead else "retry_exhausted",
+                dead_reason="permanent_fencing_rejected"
+                if force_dead
+                else "retry_exhausted",
             )
         except (
             redis_exc.ConnectionError,
@@ -2027,7 +2039,9 @@ class DurableTaskQueue:
         if not self._redis_enabled:
             return 0
         try:
-            purged = await purge_dead(self, task_type, max_age_sec, metrics=queue_metrics)
+            purged = await purge_dead(
+                self, task_type, max_age_sec, metrics=queue_metrics
+            )
             if purged:
                 logger.info("v2 Purged %d old dead tasks for %s", purged, task_type)
             return purged
@@ -2160,6 +2174,7 @@ class DurableTaskQueue:
             task_id,
             expected,
             task_json,
+            str(_PENDING_HASH_TTL),
         )
         return int(result or 0) == 1
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 from app.services.outbox_queue_adapter import build_outbox_enqueue
@@ -74,3 +75,34 @@ def start_scheduler_health_task(registry: TaskRegistry, logger: logging.Logger) 
         logger.info("Async task health monitor started")
     except Exception as e:
         logger.warning("Async task health monitor init failed (non-fatal): %s", e)
+
+
+def scheduler_queue_metrics_provider() -> Mapping[str, int]:
+    """Resolve the shared queue counter registry lazily."""
+    from app.services.task_queue_service import queue_metrics
+
+    return queue_metrics
+
+
+def start_scheduler_queue_metrics_publisher(
+    registry: TaskRegistry, logger: logging.Logger
+) -> None:
+    try:
+        from app.core.config import settings
+        from app.services.worker_fencing_metrics import (
+            run_queue_role_metrics_publisher,
+        )
+
+        registry.create(
+            run_queue_role_metrics_publisher(
+                "scheduler",
+                environment=settings.APP_ENV,
+                metrics_provider=scheduler_queue_metrics_provider,
+            ),
+            "queue-metrics-publisher",
+        )
+        logger.info("Scheduler queue metrics publisher started")
+    except Exception as e:
+        logger.warning(
+            "Scheduler queue metrics publisher init failed (non-fatal): %s", e
+        )

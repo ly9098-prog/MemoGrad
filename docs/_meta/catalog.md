@@ -5,7 +5,7 @@
 > 按目录分组的全量目录。需要检索时运行 `python scripts/docs/kb.py search "关键词"`；人工入口见 [README](../README.md) 与 [INDEX](../INDEX.md)。
 
 - 文档数：**367**
-- 生成时间：2027-01-02T06:13:12+08:00
+- 生成时间：2027-01-02T09:32:00+08:00
 
 ## 根目录入口（29）
 
@@ -25,7 +25,7 @@
 | [Deploy Plan](../DEPLOY_PLAN.md) | stub | 2027-01-01 | 一级目录兼容入口。权威内容请维护 docs/project/DEPLOYPLAN.md； 生产发布记录与部署问题史见 docs/project/DEPLOYCHANGELOG.md、docs/project/DEPLOYBUGSHISTORY.md |
 | [双环境 OCR 架构](../DUAL_ENV_OCR.md) | stub | 2026-06-21 | 一级目录兼容入口。权威内容请维护 /docs/architecture/DUALENVOCR.md |
 | [错题导出为试卷 PDF](../EXPORT_PDF.md) | reference | 2027-01-01 | 更新：2026-12-29。本文描述当前导出功能；生产已迁移到单节点 K3s，普通发布不自动迁移 Schema，历史 Compose 命令仅在明确回退时使用。完整发布与迁移边界见GitHub Actions 发布单节点 K3s和单节点 K3s 迁移运行手册 |
-| [术语表](../GLOSSARY.md) | reference | 2027-01-01 | 统一项目文档中的高频术语。定义是导航用的短解释；完整契约见链接正文 |
+| [术语表](../GLOSSARY.md) | reference | 2027-01-02 | 统一项目文档中的高频术语。定义是导航用的短解释；完整契约见链接正文 |
 | [文档总索引](../INDEX.md) | reference | 2027-01-01 | 面向人和 Agent 的策展入口。完整清单在 生成目录；查询命令见 README。 当前实现以代码、运行时配置和 CURRENTSTATE 为准。历史、计划、审计不得覆盖当前事实。 维护规范：MAINTENANCE。本页只保留高层路由，不逐篇罗列全部文件 |
 | [知识库维护规范](../MAINTENANCE.md) | reference | 2027-01-01 | 适用对象：项目维护者、文档维护 Agent、代码审查者。 生效日期：2026-12-12。本文定义“怎么写、放哪里、何时更新、如何验证”，不复制业务正文 |
 | [Memory System](../MEMORY_SYSTEM.md) | stub | 2027-01-01 | 一级目录兼容入口。权威正文见 记忆系统架构（2026-10-29 已复核模型、缓存判定与模块归属）。请在该正文维护实现说明 |
@@ -59,7 +59,7 @@
 | 文档 | 类型 | 更新 | 摘要 |
 |---|---|---|---|
 | [Admin API 规范](../admin/ADMIN_API_SPEC.md) | reference | 2027-01-01 | 版本：v2.16（健康检查与发布边界修订） \| 状态：Admin API 基础能力已上线，各批次发布时间见 project/DEPLOYCHANGELOG.md；普通用户读取白名单为 2026-12-12 源码口径，通知管理按 2026-12-28 源码核对，健康端点按 2026-12-29 源码核对；目标环境是否启用以运行时 OpenAPI 和发布记录为准 \| 更新：2026-12-30 2026-12-12 说明：下文变更记录中的“本地实现/未部署”是当时批次状态，不代表… |
-| [后台管理系统 — 总体架构设计](../admin/ADMIN_ARCHITECTURE.md) | reference | 2027-01-01 | 版本：v2.5（当前前端/权限/能力边界同步版） \| 状态：核心 Admin 能力已实施 \| 更新：2026-12-29 修订自审计报告 C1/C2、模块拆分调整；2026-05-29 根据维护者确认收敛为现有 FastAPI 后端内实现。 - 变更原因：Admin Backend 已确认遵循 docs/PROJECTRULES.md，并入现有 FastAPI + SQLAlchemy + Alembic 技术栈；不再采用独立 NestJS + Prisma + BullMQ… |
+| [后台管理系统 — 总体架构设计](../admin/ADMIN_ARCHITECTURE.md) | reference | 2027-01-02 | 版本：v2.5（当前前端/权限/能力边界同步版） \| 状态：核心 Admin 能力已实施 \| 更新：2026-12-29 修订自审计报告 C1/C2、模块拆分调整；2026-05-29 根据维护者确认收敛为现有 FastAPI 后端内实现。 - 变更原因：Admin Backend 已确认遵循 docs/PROJECTRULES.md，并入现有 FastAPI + SQLAlchemy + Alembic 技术栈；不再采用独立 NestJS + Prisma + BullMQ… |
 | [审计日志规范（Audit Log）](../admin/AUDIT_LOG.md) | reference | 2026-05-29 | 版本：v2.7（补齐通知管理与邮件派发审计） \| 状态：已同步 \| 更新：2026-12-28 修订自审计报告 C5（分级写入策略）、I7（分区与归档） 取代旧文档 OPERATIONLOG.md 2026-12-28 补充：通知创建/编辑/删除/撤回分别在 Admin service 同事务写入 notification.send、notification.schedule、notification.update、notification.delete、notificati… |
 | [后台管理系统规划方案 — 生产环境级架构审计报告](../admin/AUDIT_REPORT.md) | reference | 2027-01-01 | 历史审计边界：本报告完成于 2026-05-26，审计对象是当时由 Sonnet 生成的 9 份独立 Admin 规划稿；其中的 NestJS、Prisma、BullMQ、Next.js 15 与独立后台判断不代表当前架构。现行实现已经收敛为现有 FastAPI + SQLAlchemy + Alembic 与共享 admin-frontend/，请以 ADMINARCHITECTURE、ADMINAPISPEC 和 RBACRULES 为准；下文保留原样用于追溯决策 |
 | [数据库设计规划](../admin/DB_SCHEMA_ADMIN.md) | reference | 2027-01-01 | 版本：v2.8（Admin 邮箱验证和首登改密） \| 状态：正文主要保留 2026-12-12 的 Admin schema 设计与实施快照 \| 更新：2026-12-28 2026-12-28 核验：当前 schema 事实以 SQLAlchemy 模型、Alembic revisions 和 DBSCHEMA 索引为准；Alembic 链离线核验到 v38notificationchannels。 2026-12-12 说明：下文 v24/v27 等行的“未部署”是当时批… |
@@ -67,7 +67,7 @@
 | [分阶段开发计划](../admin/PHASE_PLAN.md) | plan | 2027-01-01 | 版本：v2.7（重审工作台与版本回滚状态同步） \| 状态：Phase 0-7+ 核心能力已实施 \| 更新：2026-10-25 修订自审计报告 I1（subjects）、I2（明确不实现 questionbanks）、C6（questionversions）、C5（auditlog 分级）；2026-05-29 根据维护者确认收敛为现有 FastAPI 后端内实现。 - 变更原因：同步 Phase 7 后台 AI 解析设置、全局月度额度、权限拦截、前端入口与验证结果 |
 | [RBAC 权限系统设计规范](../admin/RBAC_RULES.md) | reference | 2027-01-01 | 版本：v2.7（权限总数、默认 admin 与角色缓存现状同步版） \| 状态：已实施 \| 更新：2026-12-29 修订自审计报告 C1（移除 normaluser）、C3（superadmin 走 rolepermissions）、C4（删除方案 B）、I5（双维度限流）、I6（role-version）、I9（用户级 nbf） - 变更原因：2026-05-30 同步 Phase 7 新增 aisetting:read / aisetting:write 权限、seed… |
 | [Admin 文档体系索引](../admin/README.md) | reference | 2026-12-29 | 本目录包含 2240AI 后台管理系统（Admin Dashboard）的所有设计文档。 当前文档版本：v2.16（健康检查与发布边界，2026-12-29） 当前状态：Admin Backend 已并入现有 FastAPI 后端，在 /api/admin/v1 命名空间实现；实际 route 文件位于 backend/app/api/v1/admin.py，由 backend/app/api/admin/router.py 聚合。ORM 使用 SQLAlchemy，迁移使用… |
-| [Redis 使用规划](../admin/REDIS_PLAN.md) | plan | 2027-01-01 | ✅ 2026-09-28 更新：本规划中的键已全部落地（admin:perm: 以按角色的 admin:perm:role:{roleId} 形式实现，幂等先接入 batch-delete 与 imports 批量 approve/reject）。 键空间与失败语义的权威清单见 docs/architecture/REDISUSAGE.md 3.4 节。 版本：v2.1（FastAPI 方案确认版） \| 状态：历史设计参考（运行时以实现清单为准） \| 更新：2026-09-2… |
+| [Redis 使用规划](../admin/REDIS_PLAN.md) | plan | 2027-01-02 | ✅ 2026-09-28 更新：本规划中的键已全部落地（admin:perm: 以按角色的 admin:perm:role:{roleId} 形式实现，幂等先接入 batch-delete 与 imports 批量 approve/reject）。 键空间与失败语义的权威清单见 docs/architecture/REDISUSAGE.md 3.4 节。 版本：v2.1（FastAPI 方案确认版） \| 状态：历史设计参考（运行时以实现清单为准） \| 更新：2026-09-2… |
 | [题目审核流程设计](../admin/REVIEW_FLOW.md) | reference | 2027-01-01 | 版本：v2.5（补齐单题导入审核成功审计） \| 状态：部分实现 \| 更新：2026-11-01 修订自审计报告 C6：完善 editing/repending 状态机；引入 questionversions 快照；权限分级 2026-05-30 变更原因：同步题库 Level 1 完全重复检测；导入阶段标记疑似重复，审核发布阶段按 subject + questionhash 拦截。 2026-08-10 变更原因：题目知识点改由 questionknowledgepoint… |
 
 ## 架构决策（`adr/`，1）
@@ -82,7 +82,7 @@
 |---|---|---|---|
 | [AI Debug Rules](../ai/AI_DEBUG_RULES.md) | reference | 2027-01-01 | 任何 BUG 禁止直接修复。进入修复前必须完成根因报告，并将阶段推进到 ROOTCAUSECONFIRMED 或 FIXAPPROVED |
 | [AI Pipeline](../ai/AI_PIPELINE.md) | reference | 2027-01-01 | OpenAI-compatible 网关直连方案（Qwen / GLM 等，模型由 Admin API 配置于数据库 adminaimodelconfigs），无 langchain/llamaindex，一次请求一次调用。 2026-12-29 核对：导入管线当前为 27 阶段；错题复盘走 POST /api/v1/ai/error-analysis 与当前 grounded Prompt；用户侧计费 AI 入口经用户 Token 预算预留，导入 OCR/修复使用独立全局预… |
-| [OCR 策略](../ai/OCR_STRATEGY.md) | reference | 2027-01-01 | 2240AI 的 OCR 策略：可选、轻量、AI 辅助、规则优先。 2026-06-21 的 P8 功能冻结为历史基线；2026-12-29 已按当前 27 阶段管线、PaddleOCR 2.10 依赖和 OCR capability 口径核对。AI 视觉能力已从 DeepSeek VL 切换为 PaddleOCR-VL 外部 API |
+| [OCR 策略](../ai/OCR_STRATEGY.md) | reference | 2027-01-02 | 2240AI 的 OCR 策略：可选、轻量、AI 辅助、规则优先。 2026-06-21 的 P8 功能冻结为历史基线；2026-12-29 已按当前 27 阶段管线、PaddleOCR 2.10 依赖和 OCR capability 口径核对。AI 视觉能力已从 DeepSeek VL 切换为 PaddleOCR-VL 外部 API |
 | [Question Normalization](../ai/STANDARDIZATION_FLOW.md) | reference | 2027-01-01 | 2026-12-29 核对：当前导入管线为 27 阶段，Phase 1 去重仍以标准化 hash 精确匹配为准；题目 embedding 与向量检索已作为独立能力实现，不替代 Level 1 完全重复拦截。数据库内容既支持传统 text/images，也支持 rendermode="segments" + segments |
 | [阶段一：OCR可行性评估报告](../ai/ocr_phase1_assessment.md) | reference | 2027-01-01 | - 文件：backend/tests/fixtures/wangdao408.pdf - 总页数：312页 - 格式：PDF 1.7 - 创建时间：2025-01-09 |
 
@@ -142,7 +142,7 @@
 | [刷题签发与提交语义兼容基线](../architecture/PRACTICE_SUBMISSION_COMPATIBILITY.md) | reference | 2027-01-01 | 核对日期：2026-10-24。对应重构计划阶段 0；范围仅限 Public 刷题批次签发、batch-submit、顺序刷题预留、答案投影 outbox 和小程序提交恢复链路，不代表学习域、任务队列、OCR/AI 或全栈语义审查全部完成 |
 | [刷题提交兼容基线 — 批记历史](../architecture/PRACTICE_SUBMISSION_HISTORY.md) | historical | 2027-01-01 | 2026-11-08 自 docs/architecture/PRACTICESUBMISSIONCOMPATIBILITY.md 拆分：本文件只承接原 §6 起的编号批记（重构批次登记，只增不改），章节编号沿用原文件，按号检索仍有效。 稳定契约（入口/事务/基线/未完成项）见 docs/architecture/PRACTICESUBMISSIONCOMPATIBILITY.md；本文件不承载新的契约结论 |
 | [生产架构：单节点 K3s 与管道历史边界](../architecture/PRODUCTION_ARCH.md) | reference | 2026-12-28 | 2026-12-28 校正。本文前半部分给出当前生产入口；后半部分保留 2026-06-24 的三层 CI Gate / 四层 Pipeline 原文，仅用于追溯历史决策 |
-| [Redis 使用情况与稳定性设计](../architecture/REDIS_USAGE.md) | reference | 2027-01-01 | 状态：2026-12-29 核验当前依赖、键空间与 readiness 边界；2026-09-28/29 的生产实测继续按历史日期理解 适用范围：backend/、deploy/ 及生产 K3s 配置 事实依据：源码、K3s/旧 Compose 配置、生产只读探测。未执行过写操作/压测的内容会明确标注。 2026-12-28 生产范围更新：Redis 仍在单节点 K3s 内运行，机制、键空间和稳定性约束继续适用；当前运行、只读检查与备份命令见 §8，当前运维入口见 opera… |
+| [Redis 使用情况与稳定性设计](../architecture/REDIS_USAGE.md) | reference | 2027-01-02 | 状态：2026-12-29 核验当前依赖、键空间与 readiness 边界；2026-09-28/29 的生产实测继续按历史日期理解 适用范围：backend/、deploy/ 及生产 K3s 配置 事实依据：源码、K3s/旧 Compose 配置、生产只读探测。未执行过写操作/压测的内容会明确标注。 2026-12-28 生产范围更新：Redis 仍在单节点 K3s 内运行，机制、键空间和稳定性约束继续适用；当前运行、只读检查与备份命令见 §8，当前运维入口见 opera… |
 | [全栈重构源码盘点](../architecture/REFACTOR_INVENTORY.md) | reference | 2027-01-01 | 用户明确顺序：小程序接口 后台管理系统接口 OCR 接口。先按小程序真实调用链处理Public API及必要后端职责，再处理Admin API/管理端接口编排，最后处理OCR专用导入、识别与恢复接口。下文历史批次及热点表不是调度顺序；保持完整业务链路一批与兼容验证，不按文件长度机械排序。当前OCR后续只有只读盘点、无新增实现；错题AI剩余长函数已核对为依赖装配，避免只为行数再拆。小程序公式库Public API、导出请求生命周期及错题Public API完整请求链路已完成，分… |
 | [Review Algorithm (Versioned)](../architecture/REVIEW_ALGORITHM.md) | reference | 2027-01-01 | 2026-12-31 起按 ReviewSchedule.algorithmversion 逐条选择算法；存量排期保持 SM-2 |
 | [审核队列语义与兼容基线](../architecture/REVIEW_QUEUE_COMPATIBILITY.md) | reference | 2027-01-01 | 核对日期：2026-10-22。对应重构计划阶段 0；范围仅限 Admin 导入审核队列及审核动作，不表示导入流水线、OCR 或题库治理全域已完成审查 |
@@ -150,8 +150,8 @@
 | [版本化复习调度系统设计](../architecture/REVIEW_SYSTEM_DESIGN.md) | reference | 2027-01-01 | 基于代码真实状态的架构设计文档。描述当前系统边界、数据职责、同步策略与技术债。 2026-12-31 增补 retentionv2。本文中“SM-2 规则冻结”及后续 2026-12-29 基线是 sm2v1 兼容规则；当前按每条排期的 algorithmversion 选择策略 |
 | [错题本与复习调度兼容基线](../architecture/REVIEW_WRONG_BOOK_COMPATIBILITY.md) | reference | 2027-01-01 | 核对日期：2026-10-24。对应重构计划阶段 0；范围仅限 Public 错题本、今日复习、SM-2 当前状态、错因诊断事实表和小程序对应消费者，不代表学习域、任务队列、OCR/AI 或全栈语义审查全部完成 |
 | [学习计划与报告兼容基线](../architecture/STUDY_PLAN_COMPATIBILITY.md) | reference | 2027-01-01 | 核对日期：2026-10-30；第 8 节保留 2026-10-29 的规则/完成度/视图拆分记录，第 9 节登记本轮活动日期与快照/配置写入职责。对应重构计划阶段 0；范围仅限学习计划与报告，不表示学习域、OCR 导入或全栈阶段 0 完成 |
-| [2240AI 系统架构](../architecture/SYSTEM_ARCHITECTURE.md) | reference | 2027-01-01 | 基于代码与运行时索引（Codebase Memory）整理，不含未来设计。全篇核对：2026-09-02；2026-10-19/20 补充分批职责拆分说明；2026-10-23 修正模块清单文件名、services 文件数、gradebatch 端点与时区表述；2026-12-27 生产运行已迁移到单节点 K3s；2026-12-28 校正 FastAPI 版本、普通用户多身份口径、服务目录描述与当前生产入口；2026-12-29 校正 PyMuPDF 版本、批量图片服务位置… |
-| [任务队列语义与兼容基线](../architecture/TASK_QUEUE_COMPATIBILITY.md) | reference | 2027-01-01 | 核对日期：2026-10-27。对应重构计划阶段 0/3；覆盖 DurableTaskQueue、v2 worker/outbox、Redis 键空间及隔离 worker 入口验证，不代表生产 worker 全部业务流程、生产 Redis 故障恢复或备份演练已完成 |
+| [2240AI 系统架构](../architecture/SYSTEM_ARCHITECTURE.md) | reference | 2027-01-02 | 基于代码与运行时索引（Codebase Memory）整理，不含未来设计。全篇核对：2026-09-02；2026-10-19/20 补充分批职责拆分说明；2026-10-23 修正模块清单文件名、services 文件数、gradebatch 端点与时区表述；2026-12-27 生产运行已迁移到单节点 K3s；2026-12-28 校正 FastAPI 版本、普通用户多身份口径、服务目录描述与当前生产入口；2026-12-29 校正 PyMuPDF 版本、批量图片服务位置… |
+| [任务队列语义与兼容基线](../architecture/TASK_QUEUE_COMPATIBILITY.md) | reference | 2027-01-02 | 核对日期：2026-10-27。对应重构计划阶段 0/3；覆盖 DurableTaskQueue、v2 worker/outbox、Redis 键空间及隔离 worker 入口验证，不代表生产 worker 全部业务流程、生产 Redis 故障恢复或备份演练已完成 |
 | [任务队列兼容基线 — 批记历史](../architecture/TASK_QUEUE_HISTORY.md) | historical | 2027-01-01 | 2026-11-08 自 docs/architecture/TASKQUEUECOMPATIBILITY.md 拆分：本文件只承接原 §6 起的编号批记（重构批次登记，只增不改），章节编号沿用原文件，按号检索仍有效。 稳定契约（入口/事务/基线/未完成项）见 docs/architecture/TASKQUEUECOMPATIBILITY.md；本文件不承载新的契约结论 |
 | [错题本页面兼容边界](../architecture/WRONG_BOOK_COMPATIBILITY.md) | reference | 2027-01-01 | 核对日期：2026-10-29。覆盖小程序错题本页面的值格式化、题目装饰、任务分组、统计分析投影、加载请求、选择交互、批量请求/撤销、生命周期、导航/导出及 AI 状态/缓存/设置/请求/交互编排，不表示错题学习闭环或真实客户端验收完成 |
 | [小程序错题 Public API 请求兼容边界](../architecture/WRONG_BOOK_REQUEST_COMPATIBILITY.md) | reference | 2027-01-01 | 2026-10-30 按“小程序接口 后台管理系统接口 OCR 接口”优先级，以错题本、 错题详情及诊断消费的请求链路为一个批次。实际调用方包括 wrong-book 的列表/ 统计/任务流/批量操作、wrong-detail 的加载/诊断/掌握与移出、dashboard 和考试/ 刷题结果页的诊断入口。原小程序页面及底层业务 service 保持原实现 |
@@ -248,7 +248,7 @@
 | [积分学几何应用公式：标题、章节及逐图复核](../backend/FORMULA_GEOMETRY_REVIEW_2026-11-24.md) | audit | 2026-11-24 | 更新时间：2026-11-24T17:06:24+08:00 |
 | [复习间隔策略迁移与回退](../backend/REVIEW_INTERVAL_POLICY_MIGRATION.md) | reference | 2027-01-01 | 适用于 v39reviewintervalpolicy、v40reviewsessionoccurrences、v41reviewschedulemasteredat 与 REVIEWSCHEDULEPOLICY。生产执行仍须按发布/维护流程单独授权、备份和验收；本文不构成生产变更授权 |
 | [复习系统 Smoke Test 检查清单](../backend/REVIEW_SMOKE_CHECKLIST.md) | reference | 2027-01-01 | 开发者手工验证步骤。每次修改复习调度相关逻辑后执行，确保核心流程不退化。最后更新：2026-12-31（接口与回归测试清单按当前源码核对；练习提交走 batch-submit，复习评分统一走 grade-batch） |
-| [运行稳定性治理](../backend/RUNTIME_RELIABILITY.md) | reference | 2027-01-01 | 本轮继续使用 Docker Compose，复用现有 AI 保护器、Redis 租约、任务队列和 SQLAlchemy 连接池。本文描述当前分支实现，生产尚未发布；测试证据和完成状态记录于 prompts/tasks/currenttask.md |
+| [运行稳定性治理](../backend/RUNTIME_RELIABILITY.md) | reference | 2027-01-02 | 本轮继续使用 Docker Compose，复用现有 AI 保护器、Redis 租约、任务队列和 SQLAlchemy 连接池。本文描述当前分支实现，生产尚未发布；测试证据和完成状态记录于 prompts/tasks/currenttask.md |
 | [存储设计](../backend/STORAGE_DESIGN.md) | reference | 2027-01-01 | 2240AI 存储架构设计说明。存储抽象按 backend/app/services/storagebackend.py 核对（2026-09-02）；2026-12-28 已将生产运行与持久化描述更新为单节点 K3s，旧 Compose 命名卷仅作回退资料。 2026-12-31 身份存储更正：普通用户身份由 userauthidentities 承载，可选账号密码凭据在 userpasswordcredentials；users.openid 仅为迁移兼容。Admin 密… |
 | [本地→云端增量同步](../backend/SYNC_LOCAL_TO_CLOUD.md) | reference | 2027-01-01 | 本地开发环境（i7 + RTX3060）执行大规模 OCR 导入后，通过增量同步将 questions、tags 以及题目知识点关联（questionknowledgepoints）推送到生产环境（2026-12-27 迁移后的单节点 K3s，宿主机 4 vCPU / 约 3.57 GiB RAM + PostgreSQL，见单节点迁移运行手册） |
 | [AI Prompts 当前索引](../backend/ai-prompts.md) | reference | 2027-01-01 | 最后核对：2026-12-29。运行时 Prompt 的权威来源是 backend/app/ai/prompts.py 与调用它们的 service；adminaiconfigs 中可读写的键只有在调用方实际读取并传入时才会覆盖，不能仅按配置表里存在该键推断生效。本页只维护索引、版本与用途，不再复制容易漂移的大段模板正文 |
@@ -348,7 +348,7 @@
 | [小程序刷题配置页参考图重构](../frontend/PRACTICE_SETUP_REFERENCE_2026-11-30.md) | reference | 2027-01-01 | 2026-11-30，本地实现，尚未通过微信开发者工具运行或真机验收 |
 | [小程序页面转场规范](../frontend/ROUTE_TRANSITIONS.md) | reference | 2027-01-01 | 2026-12-29 按 miniprogram/styles/route-transition.wxss、miniprogram/app.json 的 28 个注册页面与 miniprogram/tests/test-route-transition-contract.js 复核；当前共享样式以提交 1103d6ac4 后的实现为准。微信开发者工具/真机视觉验收仍未完成 |
 | [UI Rules](../frontend/UI_RULES.md) | reference | 2027-01-01 | 2240AI 原生微信小程序设计规范。包含基础样式、共享组件原语、页面结构、交互规则。 2026-12-29 复核：miniprogram/styles/tokens.wxss 与 styles/components.wxss 已精简，旧颜色/间距/圆角/文字/阴影与按钮、卡片、标签等全局工具类不再存在；现行样式以 app.wxss 页面默认值、页面/组件局部 WXSS 与少量共享原语为准。 适用范围：miniprogram/ 的 WXML／WXSS／rpx；Web Admi… |
-| [用户 Web 认证入口](../frontend/USER_WEB_AUTH.md) | reference | 2026-12-31 | 更新时间：2026-12-31 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页、首次设置密码与登录衔接，2026-12-31 优化交互与刷新）： - 用户 Web 侧栏将“刷题”和“知识点练习”收拢到“练习”分组；/practice/knowledge 保留知识地图目录、随机练习与交卷后统计刷新，见 知识点练习页。 - 2026-12-30 普通用户首次设置密码改为只输入新密码并完成滑块确认；后端静默生成稳定随机登录名。重新登录页通过同源一次… |
+| [用户 Web 认证入口](../frontend/USER_WEB_AUTH.md) | reference | 2027-01-01 | 更新时间：2027-01-01 当前实现（2026-12-29 源码核对，2026-12-30 增补知识点练习页、首次设置密码与登录衔接，2026-12-31 优化交互与刷新，2027-01-01 增补今日复习工作区）： - 用户 Web 侧栏将“刷题”和“知识点练习”收拢到“练习”分组；/practice/knowledge 保留知识地图目录、随机练习与交卷后统计刷新，见 知识点练习页。 - 用户 Web 新增 /mistakes/review 今日复习工作区，统一承接首页… |
 | [错题详情错因弹层参考图重构](../frontend/WRONG_DIAGNOSIS_SHEET_REFERENCE_2026-12-01.md) | reference | 2027-01-01 | 2026-12-01，本地实现，尚未在微信开发者工具或真机中运行验收 |
 | [顺序推进的章节诊断题量](../frontend/practice-diagnosed-count_2026-11-30.md) | reference | 2027-01-01 | 2026-11-30，按用户要求同步修复小程序与 Web 的刷题配置 |
 | [Render Invariant — 小程序题干渲染架构规范](../frontend/render-invariant.md) | reference | 2027-01-01 | 同一份题干只能经过一个渲染引擎，产生一个渲染根节点 |
@@ -393,7 +393,7 @@
 | [部署与运维文档](../operations/README.md) | reference | 2027-01-01 | 本目录集中维护当前生产运行手册、发布记录和机器证据。生产操作必须先获得单独授权 |
 | [客户端协议版本与登录发布检查](../operations/client-consent-release.md) | active | 2026-12-29 | 适用于小程序、用户 Web、Admin 共用前端工程和后端的发布、回退与登录排障。每次发布都核对协议兼容性；只有协议内容或明确的同意要求发生变化时才评审升级协议版本，不随应用 tag、发布日期或普通 UI 修改自动更新 |
 | [GitHub Actions 发布单节点 K3s](../operations/k3s-github-actions.md) | reference | 2027-01-01 | .github/workflows/deploy.yml 的 Deploy 工作流提供按 release tag 手动发布镜像的入口，不再调用 Compose，不在生产主机构建，不公开 Kubernetes API，也不执行数据库 Schema 迁移 |
-| [单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md) | reference | 2027-01-01 | 决策日期：2026-12-27。已复用现有 4 vCPU / 约 3.57 GiB / 40 GB 单机，迁移到一个 K3s server 与内置 SQLite。生产已于当日 18:40（UTC+8）恢复公网访问；本次实际执行与验收见文末记录。以下分阶段命令作为迁移步骤保留，不代表需要再次执行 |
+| [单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md) | reference | 2027-01-02 | 决策日期：2026-12-27。已复用现有 4 vCPU / 约 3.57 GiB / 40 GB 单机，迁移到一个 K3s server 与内置 SQLite。生产已于当日 18:40（UTC+8）恢复公网访问；本次实际执行与验收见文末记录。以下分阶段命令作为迁移步骤保留，不代表需要再次执行 |
 | [小程序真机问题与登录 422 · 2026-12-29](../operations/miniapp-device-regressions_2026-12-29.md) | reference | 2027-01-01 | 本页保留当次故障与验证证据；后续协议版本、构建和部署检查按客户端协议版本与登录发布检查执行，“当前线上”等表述仅代表本次记录时点 |
 | [个人中心关联操作、排版与默认头像发布记录](../operations/releases/profile-binding-layout-avatar-2026-11-29.md) | historical | 2027-01-01 | - 发布日期：2026-11-29（Asia/Shanghai） - 功能提交：aeac415f，小程序控制器整理：860fd58d - 分支：codex/account-binding-boundaries - 生产证据：<backup-dir/profile-binding-20261129 |
 
@@ -414,10 +414,10 @@
 |---|---|---|---|
 | [OCR识别异常](../project/BUGS.md) | reference | 2027-01-01 | 本轮修复已全面处理以下 5 个案例 + 5 个系统性架构问题（P0-P1）， 详见下方各案例标记和文末修复总结 |
 | [Bugs History](../project/BUGS_HISTORY.md) | historical | 2027-01-02 | - 现象：第四幕（小程序一览）点击热区比手机画面偏上约 124px、偏左约 32px，点手机下半部分无效、点手机上方空白反而切页；禁用脚本时固定透明顶栏压在深色条上仍为 1.00:1；npm run smoke:welcome 在干净安装下 MODULENOTFOUND，CI 从未执行这些浏览器断言。 - 原因：world.ts 投影包围盒给出的是画布局部像素，hero-scene.tsx 直接把它当作舞台坐标 translate()，而第四幕画布另加了 margin-top… |
-| [变更日志](../project/CHANGELOG.md) | historical | 2027-01-01 | 记录项目重大变更 |
-| [当前实现快照（2026-12-29）](../project/CURRENT_STATE.md) | active | 2026-12-29 | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 f2029fecaea75e5f975715dfacf3062d691e3fd8（annotated tag v5.6.6，Deploy 53075717209，releaseid 53075717209-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 v5.6.3 已部署基线。2… |
+| [变更日志](../project/CHANGELOG.md) | historical | 2027-01-02 | 记录项目重大变更 |
+| [当前实现快照（2027-01-01）](../project/CURRENT_STATE.md) | active | 2027-01-02 | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 f2029fecaea75e5f975715dfacf3062d691e3fd8（annotated tag v5.6.6，Deploy 53075717209，releaseid 53075717209-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 v5.6.3 已部署基线。2… |
 | [Deploy Bugs History — 部署问题与修复记录](../project/DEPLOY_BUGS_HISTORY.md) | historical | 2027-01-01 | 2026-11-08 自 docs/project/DEPLOYPLAN.md §9 拆分，编号沿用原 §9.x（含原始排列顺序 9.1/9.2/9.5/9.3/9.4）。 现行部署操作见 docs/project/DEPLOYPLAN.md；生产发布记录见 docs/project/DEPLOYCHANGELOG.md；产品缺陷史见 docs/project/BUGSHISTORY.md |
-| [Deploy Changelog — 生产发布与部署变更记录](../project/DEPLOY_CHANGELOG.md) | historical | 2027-01-01 | 2026-11-08 自 docs/project/DEPLOYPLAN.md 拆分（原 §0.1–0.3、§6–§8），章节编号沿用原文件，外部引用按号检索仍有效。 现行部署架构、流程与环境变量见 docs/project/DEPLOYPLAN.md；部署问题与修复记录见 docs/project/DEPLOYBUGSHISTORY.md。 2026-10-23 变更：移除原 §9.6/§9.7 两条生产补录番茄钟记录（一次性运维操作，留痕移至 docs/project/C… |
+| [Deploy Changelog — 生产发布与部署变更记录](../project/DEPLOY_CHANGELOG.md) | historical | 2027-01-02 | 2026-11-08 自 docs/project/DEPLOYPLAN.md 拆分（原 §0.1–0.3、§6–§8），章节编号沿用原文件，外部引用按号检索仍有效。 现行部署架构、流程与环境变量见 docs/project/DEPLOYPLAN.md；部署问题与修复记录见 docs/project/DEPLOYBUGSHISTORY.md。 2026-10-23 变更：移除原 §9.6/§9.7 两条生产补录番茄钟记录（一次性运维操作，留痕移至 docs/project/C… |
 | [部署方案：K3s 当前入口与旧 Compose 回退参考](../project/DEPLOY_PLAN.md) | reference | 2027-01-01 | 更新时间：2027-01-01（当前生产入口与迁移 head；历史发布条目保留原日期） 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 operations/README.md、GitHub Actions 发布单节点 K3s 和单节点 K3s 迁移运行手册。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／deploy.sh 命令仅在明确回退时使用。 当前迁移事实（2027-01-01 仓库与生产核验）：Alembic… |
 | [ENV-01..06 最终环境验收规划与执行记录](../project/ENV_ACCEPTANCE_PLAN_2026-10-31.md) | reference | 2027-01-01 | 更新：2026-11-01，Asia/Shanghai。生产依据为 DEPLOYPLAN.md，入口为 deploy/docker-compose.prod.yml 和 deploy/scripts/deploy.sh。小程序三处修复及隔离验收保留；2026-11-01经授权修复ENV-02登录/单题审核审计、上传取消和重置后迟响应竞态，隔离API/浏览器复验通过，见§11；旧统计门禁和提交准入收尾见§12。专用合成身份、角色及微信模拟器续验与清理见§13。最终环境验收尚未全… |
 | [2027 年 408 真题选择题知识点映射表（questions.id 4885–4924）](../project/EXAM2027_MCQ_KNOWLEDGE_MAPPING.md) | reference | 2027-01-01 | 用途：供 owner 逐题抽查 2027 年 408 真题选择题（试卷 exampapers.id=20）的知识点映射依据。 生成时间：2027-01-01（Asia/Shanghai）；候选集合为生产库 knowledgepoints 中 isactive 且 subjectid∈(7,8,9,10) 的 499 条（7：132、8：135、9：104、10：128）。 口径：每题 1 个叶子级知识点；role=main、weight=1、position=0、source… |
@@ -435,7 +435,7 @@
 | [生产空表删除与恢复记录（2026-11-01）](../project/PRODUCTION_TABLE_ROLLBACK_2026-11-01.md) | reference | 2027-01-01 | 最终状态：用户撤回删除要求后，已恢复本轮删除的全部 17 张空表。恢复事务已提交，2026-11-01 13:24:45（Asia/Shanghai）完成校验。未覆盖其他 64 张表的数据，没有修改 Alembic 版本或重启服务。本记录不代表 ENV-06 最终验收通过 |
 | [项目规则](../project/PROJECT_RULES.md) | reference | 2027-01-01 | 2026-12-27 已按用户授权将现有 4 核 / 约 4 GB 单机部署迁移到 K3s v1.37.4+k3s1，18:40（UTC+8）恢复公网访问。采用单 server / SQLite，保留现有业务角色和身份域，不扩大为微服务或三节点高可用。后续生产变更仍按维护窗口单独授权。执行、备份与验收见 迁移运行手册。原 Docker 运行时已停用，旧容器和源卷保留作迁移前副本；ACTIVE 标记拦截旧 Compose 发布入口，新写入后回退必须以新数据为准 |
 | [项目路线图](../project/ROADMAP.md) | plan | 2027-01-01 | 2026-09-23 重写，2026-12-29 按 v5.6.2、通知中心和单节点 K3s 现状校正。旧版仍写着「MVP 完成 + 导入管线开发中」，和现行代码不符。 能力细节以仓库根目录 README.md、docs/project/CHANGELOG.md 和代码为准。本文件只说明现在做到哪，以及哪些旧文档不能再当施工单 |
-| [web / worker / scheduler 角色拆分部署指南](../project/ROLE_DEPLOYMENT.md) | reference | 2027-01-01 | 范围更新（2026-12-27）：生产已迁移到单节点 K3s，角色拆分、并发与安全边界继续适用；当前运行、发布与回退见 operations/README.md。下文 Compose、deploy.sh、systemd 与 supervisor 仅保留作旧 Compose 回退或裸机参考 |
+| [web / worker / scheduler 角色拆分部署指南](../project/ROLE_DEPLOYMENT.md) | reference | 2027-01-02 | 范围更新（2026-12-27）：生产已迁移到单节点 K3s，角色拆分、并发与安全边界继续适用；当前运行、发布与回退见 operations/README.md。下文 Compose、deploy.sh、systemd 与 supervisor 仅保留作旧 Compose 回退或裸机参考 |
 
 ## 安全（`security/`，2）
 
@@ -452,7 +452,7 @@
 | [架构与运行时](../topics/architecture.md) | reference | 2027-01-01 | 主题导航，更新于 2026-12-29。架构事实以代码、K3s 清单和运行时配置为准 |
 | [认证、身份与账号安全](../topics/auth.md) | reference | 2027-01-01 | 主题导航，更新于 2026-12-31。安全边界以代码、当前授权和专项 auth 记录为准 |
 | [后端、API 与数据库](../topics/backend-data.md) | reference | 2027-01-01 | 主题导航，更新于 2026-12-29。路由/字段的最终事实是代码与运行时 OpenAPI；本文只负责找入口 |
-| [小程序、用户 Web 与 UI](../topics/clients.md) | reference | 2027-01-01 | 主题导航，更新于 2026-12-29。小程序和 Web 共享后端，但页面/渲染/交互规则不同，不要互相套用 |
+| [小程序、用户 Web 与 UI](../topics/clients.md) | reference | 2027-01-02 | 主题导航，更新于 2026-12-29。小程序和 Web 共享后端，但页面/渲染/交互规则不同，不要互相套用 |
 | [部署、环境与数据安全](../topics/deployment-data.md) | reference | 2027-01-01 | 主题导航，更新于 2027-01-01。生产操作必须单独授权；本文不是执行授权 |
 | [公式、函数图、知识图谱与导出](../topics/formula-export.md) | reference | 2027-01-01 | 主题导航，更新于 2026-12-29。公式与导出是独立内容域，不要混入刷题/复习核心链路 |
 | [治理、规则与协作](../topics/governance.md) | reference | 2027-01-01 | 主题导航，更新于 2026-12-31。本页不复制规则正文；改动前以根 AGENTS.md、项目规则、当前源码/环境开关和当前授权为准 |

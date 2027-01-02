@@ -8,12 +8,13 @@ scripts.
 
 # ENQUEUE_V2 with idempotency and capacity limit (v2 keys)
 # KEYS: [queue_key, task_hash_prefix, idempotent_prefix]
-# ARGS: [task_id, task_json, idempotent_ttl_sec, max_ready]
+# ARGS: [task_id, task_json, idempotent_ttl_sec, max_ready, pending_hash_ttl_sec]
 _LUA_ENQUEUE_V2 = """
 local task_id = ARGV[1]
 local task_json = ARGV[2]
 local idem_ttl = tonumber(ARGV[3])
 local max_ready = tonumber(ARGV[4])
+local pending_ttl = tonumber(ARGV[5])
 
 local exists = redis.call("EXISTS", KEYS[3] .. ":" .. task_id)
 if exists == 1 then
@@ -33,17 +34,25 @@ redis.call("HSET", KEYS[2] .. ":" .. task_id, "data", task_json,
     "generation", 0,
     "retry_count", 0)
 
+-- Admission-state cap for a hash that is never consumed: the caller passes the
+-- idempotency window so both keys expire together and a later re-enqueue cannot
+-- leave a first hash behind while it creates a second.
+if pending_ttl and pending_ttl > 0 then
+    redis.call("EXPIRE", KEYS[2] .. ":" .. task_id, pending_ttl)
+end
+
 redis.call("RPUSH", KEYS[1], task_id)
 return task_id
 """
 
 # ENQUEUE_NON_IDEMPOTENT_V2 (v2 keys)
 # KEYS: [queue_key, task_hash_prefix]
-# ARGS: [task_id, task_json, max_ready]
+# ARGS: [task_id, task_json, max_ready, pending_hash_ttl_sec]
 _LUA_ENQUEUE_NON_IDEMPOTENT_V2 = """
 local task_id = ARGV[1]
 local task_json = ARGV[2]
 local max_ready = tonumber(ARGV[3])
+local pending_ttl = tonumber(ARGV[4])
 
 local ready_len = redis.call("LLEN", KEYS[1])
 if max_ready > 0 and ready_len >= max_ready then
@@ -52,6 +61,10 @@ end
 
 redis.call("HSET", KEYS[2] .. ":" .. task_id, "data", task_json,
     "status", "pending")
+-- Same admission-state cap as _LUA_ENQUEUE_V2; see the comment there.
+if pending_ttl and pending_ttl > 0 then
+    redis.call("EXPIRE", KEYS[2] .. ":" .. task_id, pending_ttl)
+end
 redis.call("RPUSH", KEYS[1], task_id)
 return task_id
 """
@@ -143,15 +156,18 @@ return 1
 # REAPER_V2 — reclaim expired tasks using Redis server time
 # Uses ``redis.call("TIME")`` instead of client-provided timestamps
 # so that all workers agree on lease expiry regardless of clock skew.
-# KEYS: [processing_key, queue_key, heartbeat_prefix, task_hash_prefix, corrupt_key, fencing_prefix]
-# ARGS: [batch_size, max_ready, corrupt_max, terminal_ttl_sec]
-# Returns: count of reclaimed tasks (tasks that exceeded capacity are skipped)
+# KEYS: [processing, queue, heartbeat_prefix, task_hash_prefix, corrupt_key,
+#        fencing_prefix, dead_key, dead_trimmed_key]
+# ARGS: [batch_size, max_ready, corrupt_max, terminal_ttl_sec, reclaim_max_default, dead_max]
+# Returns: reclaimed count (capacity-skipped tasks and dead-parked tasks excluded)
 _LUA_REAPER_V2 = """
 local now = tonumber(redis.call("TIME")[1])
 local limit = tonumber(ARGV[1]) or 100
 local max_ready = tonumber(ARGV[2]) or 0
 local corrupt_max = tonumber(ARGV[3]) or 100
 local terminal_ttl = tonumber(ARGV[4]) or 604800
+local default_reclaim_max = tonumber(ARGV[5]) or 5
+local dead_max = tonumber(ARGV[6]) or 1000
 local expired = redis.call("ZRANGEBYSCORE", KEYS[1], 0, now, "LIMIT", 0, limit)
 local count = 0
 for _, task_id in ipairs(expired) do
@@ -172,12 +188,62 @@ for _, task_id in ipairs(expired) do
             if max_ready > 0 and ready_len >= max_ready then
                 break
             end
+            -- A worker killed before it can call fail_v2 (OOM, SIGKILL, eviction)
+            -- never increments retry_count, so the reaper keeps its own
+            -- re-admission budget; without it such a task loops forever.
+            local reclaim_max = default_reclaim_max
+            local raw_data = redis.call("HGET", task_key, "data")
+            local decoded_ok, decoded = pcall(cjson.decode, raw_data)
+            if decoded_ok and type(decoded) == "table" then
+                local task_max_retries = tonumber(decoded["max_retries"])
+                if task_max_retries then
+                    reclaim_max = task_max_retries + 2
+                end
+            end
+            local reclaim_count = redis.call("HINCRBY", task_key, "reclaim_count", 1)
             redis.call("ZREM", KEYS[1], task_id)
-            redis.call("HSET", task_key,
-                "status", "pending", "owner_token", "", "lease_expires_at", 0)
-            redis.call("HDEL", task_key, "cancel_requested", "cancel_reason")
-            redis.call("RPUSH", KEYS[2], task_id)
-            count = count + 1
+            if reclaim_max > 0 and reclaim_count > reclaim_max then
+                -- Budget exhausted: park in dead so the admin dead view sees it.
+                local dead_reason = "reclaim_limit_exceeded"
+                redis.call("LPUSH", KEYS[7], task_id)
+                local dead_len = redis.call("LLEN", KEYS[7])
+                if dead_max > 0 and dead_len > dead_max then
+                    local overflow = redis.call("LRANGE", KEYS[7], dead_max, -1)
+                    for _, trimmed_id in ipairs(overflow) do
+                        redis.call("ZADD", KEYS[8], now, trimmed_id)
+                    end
+                    local trimmed_len = redis.call("ZCARD", KEYS[8])
+                    if trimmed_len > dead_max then
+                        redis.call("ZREMRANGEBYRANK", KEYS[8], 0, trimmed_len - dead_max - 1)
+                    end
+                    redis.call("LTRIM", KEYS[7], 0, dead_max - 1)
+                end
+                redis.call("EXPIRE", KEYS[7], terminal_ttl)
+                redis.call("EXPIRE", KEYS[8], terminal_ttl)
+                local dead_error = dead_reason .. ": reaper reclaimed this task " .. tostring(reclaim_count) .. " times without a worker failure report"
+                -- Payload must be rewritten like FAIL_RETRY_V2/FAIL_DEAD_V2;
+                -- otherwise the hash says dead while `data` still says pending.
+                local dead_json = raw_data
+                if decoded_ok and type(decoded) == "table" then
+                    decoded["status"], decoded["owner_token"] = "dead", ""
+                    decoded["lease_expires_at"] = 0
+                    decoded["error"], decoded["dead_reason"] = dead_error, dead_reason
+                    dead_json = cjson.encode(decoded)
+                end
+                redis.call("HSET", task_key,
+                    "data", dead_json,
+                    "status", "dead", "owner_token", "", "lease_expires_at", 0,
+                    "error", dead_error,
+                    "dead_reason", dead_reason)
+                redis.call("EXPIRE", task_key, terminal_ttl)
+                redis.call("EXPIRE", KEYS[6] .. ":" .. task_id, terminal_ttl)
+            else
+                redis.call("HSET", task_key,
+                    "status", "pending", "owner_token", "", "lease_expires_at", 0)
+                redis.call("HDEL", task_key, "cancel_requested", "cancel_reason")
+                redis.call("RPUSH", KEYS[2], task_id)
+                count = count + 1
+            end
         else
             redis.call("ZREM", KEYS[1], task_id)
             redis.call("HSET", task_key,

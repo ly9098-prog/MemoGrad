@@ -134,7 +134,7 @@ backend/alembic/               # Alembic migrations
 ### Admin Frontend (Next.js)
 
 **当前实现（2026-12-29 源码核对；2026-05-30 Phase 6 与 2026-10-02 记录为历史阶段）**：
-- `admin-frontend` 使用 Next.js 16.4.6、React 19.3.1、TypeScript、Tailwind CSS 4、TanStack Query、Zustand、Radix UI、Lucide、Recharts、`react-force-graph-2d`/`d3-force` 与 Three/Theatre；依赖中没有 `@tanstack/react-table`。2026-05-30 记录中的 TanStack Table、`http://localhost:8000/api/admin/v1` 默认地址和仅内存 token 均已过时。
+- `admin-frontend` 使用 Next.js 16.5.3、React 19.3.1、TypeScript、Tailwind CSS 4、TanStack Query、Zustand、Radix UI、Lucide、Recharts、`react-force-graph-2d`/`d3-force` 与 Three/Theatre；依赖中没有 `@tanstack/react-table`。2026-05-30 记录中的 TanStack Table、`http://localhost:8000/api/admin/v1` 默认地址和仅内存 token 均已过时。
 - 统一 Web 工程同时承载 Admin 与普通用户 Web；Admin scope 默认同源 `/api/admin/v1`（可由 `NEXT_PUBLIC_ADMIN_API_BASE_URL` 覆盖），用户 scope 默认 `/api/v1`（可由 `NEXT_PUBLIC_USER_API_BASE_URL` 覆盖），请求统一使用 `credentials: include`。
 - 当前主要页面按功能包括：认证/账号（`/login`、`/account/login`、`/account`、`/profile`、`/security`、`/change-password`）；运营（`/dashboard`、`/app-users`、`/admin-users`、`/roles`、`/learning-analytics`、`/audit-logs`）；内容与学习（`/questions`、`/review`、`/subjects`、`/syllabus`、`/coverage`、`/exams`、`/mistakes`、`/imports/*`、`/formulas/*`）；洞察与配置（`/knowledge-graph`、`/recommendation/*`、`/ai-settings`、`/notification-management`、`/notifications/*`、`/system/tasks`）。完整页面以 `admin-frontend/src/app/**/page.tsx` 为准。
 - 通知管理已实现站内、邮件和双通道发送，支持定时、编辑、删除、撤回及投递状态。题目库 CSV/DOCX 导出通过同步 HTTP 响应返回，知识图谱 PNG/JPG/SVG/HTML 在浏览器端生成，导入失败案例与 OCR 文本也提供导出入口；`export_tasks`/`export_snapshots` 承载的是用户错题 PDF/DOCX 异步导出，不能把这些 Admin 导出统称为异步任务，也不能继续按 2026 年初范围把这些能力列为未实现。
