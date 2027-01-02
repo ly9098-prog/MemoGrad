@@ -15,7 +15,7 @@ canonical: true
 > **核验方式（2026-12-29）**：静态扫描当前工作树的 `backend/`、`admin-frontend/`、`miniprogram/`、`deploy/` 与 `.github/workflows/`；直接导入路由并生成 OpenAPI，使用 AST/文件遍历统计测试与模型，离线执行 `alembic heads`。生产版本、CI 和公网结果沿用已有发布记录，本轮未重新查询生产数据库或公网服务。
 > **本轮边界**：当前实现仅完成静态核验与计数，未执行完整测试套件、真实账号登录态全流程、小程序真机或生产发布验收。“已实现”表示当前工作树源码存在；“已验证”只指已有 CI、发布运行或历史验收记录确认的事实。
 > **发布记录**：`1560a2167` 的 CI `53243461055`、Reliability Gate `53243461022`、CodeQL `53243460599` 均成功；Deploy `53244973429` 已发布 `v5.6.7`（annotated tag object `0c2963ad4…`），release_id `53244973429-1`，`result.json` 为 `status=succeeded`/`stage=complete`/`elapsed_seconds=65`，8 个 Deployment 与 Pod 就绪、0 重启，本次为纯应用镜像发布、无 Alembic 迁移。上一版 `v5.6.6`（`f2029feca`、Deploy `53075717209`、release_id `53075717209-1`）与 `v5.6.5`（Deploy `52780840564`）作为生产基线保留；`v5.6.6` 发布前的两次失败 Deploy（`53015628874` schema 预检、`53068012497` upload 中断）均未停写或形成 `PENDING_RELEASE`，v38→v41 维护迁移于 2027-01-01T01:15:40Z–01:16:24Z 完成（停机约 44 秒）。发布证据、镜像 digest 与迁移数据核对见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。`#85` 的 `render.py`、nginx 模板与 `forwarded_allow_ips` 属清单/配置层变更，本次镜像发布未使其生效；工作流成功不等于所有安全告警已由 GitHub 重扫关闭。
-> **服务器发布工具**：`v5.6.6` 与 `v5.6.7` 发布时服务器 `release.py` 仍为含角色健康协议 1 预检的 `2e5feebf…`，`deploy_gateway.py` 仍为 `810fc992…`；两次发布均无部署工具、配置或网关变更，发布后无 `PENDING_RELEASE`。
+> **服务器发布工具**：`v5.6.6` 与 `v5.6.7` 发布时服务器 `release.py` 仍为含角色健康协议 1 预检的 `2e5feebf…`，`deploy_gateway.py` 仍为 `810fc992…`；两次发布均无部署工具、配置或网关变更，发布后无 `PENDING_RELEASE`。2027-01-02 维护窗口另把服务器 `render.py`（`ddc94726…`）、`hardening.py`（`413fb07f…`）与 nginx 模板（`2d315dcf…`）更新为含 `#85` 的版本并在私密 `security.json` 固定 `forwarded_allow_ips`；`release.py` 与网关未变。
 
 ## 1. 产品与服务面
 
@@ -140,7 +140,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 ### 生产与发布基线
 
 - 生产入口：单节点 K3s v1.37.4+k3s1（单 server；内置 SQLite 仅作集群 datastore，应用数据为 PostgreSQL 15/pgvector 与 Redis 7）；8 个 Deployment 为 `postgres`、`redis`、`app`、`worker`、`scheduler`、`admin`、`web`、`nginx`。GitHub Actions 经受限网关发布固定 digest 镜像，由服务器侧 `release.py` 导入并更新，见[迁移运行手册](../operations/k3s-single-node-migration.md)和 [GitHub Actions 发布](../operations/k3s-github-actions.md)。旧 `deploy/scripts/deploy.sh` 受 `deploy/k3s/.generated/ACTIVE` 标记拦截，仅保留作回退资料。
-- 生产运行版本：tag `v5.6.7`（annotated tag object `0c2963ad4…`）、revision `1560a2167336a568d938bca1754e973a76f874eb`；Deploy run `53244973429`（`image_transport=offline`）已完成，release_id 为 `53244973429-1`，8 个 Deployment/Pod 就绪、0 重启，镜像 digest、readiness、公网健康、备份与受保护结果核对通过，详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。本次为纯应用镜像发布、无 Schema 变更，生产 `alembic_version` 保持 `v41_review_schedule_mastered_at`（2027-01-01 v38→v41 维护迁移，停机约 44 秒）；`#85` 的 `forwarded_allow_ips`、`/api/internal/` 限流与 Admin 404 需另行授权的维护窗口重新渲染清单后才会生效。
+- 生产运行版本：tag `v5.6.7`（annotated tag object `0c2963ad4…`）、revision `1560a2167336a568d938bca1754e973a76f874eb`；Deploy run `53244973429`（`image_transport=offline`）已完成，release_id 为 `53244973429-1`，8 个 Deployment/Pod 就绪、0 重启，镜像 digest、readiness、公网健康、备份与受保护结果核对通过，详见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md)。本次为纯应用镜像发布、无 Schema 变更，生产 `alembic_version` 保持 `v41_review_schedule_mastered_at`（2027-01-01 v38→v41 维护迁移，停机约 44 秒）；`#85` 的 `forwarded_allow_ips`、`/api/internal/` 限流与 Admin 404 已由同日维护窗口随配置层落地生效（镜像与 tag 未变，见 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 的“#85 配置层落地”条目）。
 - GitHub workflow 共 4 个：`ci.yml`（主质量门禁）、`reliability.yml`、`deploy.yml`（tag + 固定 commit 发布）与 `publish-images.yml`（镜像构建/发布）。部署不自动执行 Schema 迁移。
 - 生产配置必须满足 `APP_ENV=production` 且 `DEPLOYMENT_PROFILE=cloud_api`。
 - 后端角色：`app`（HTTP）、`worker`（pipeline/reaper/AI prewarm）、`scheduler`（清理/导出/outbox/通知派发/邮件投递/推荐指标/健康监控）；可选 `ocr_worker.daemon` 独立轮询远程 OCR 并在子进程运行 PaddleOCR。K3s 渲染器将 `worker` 的 `OCR_EXECUTION_BACKEND` 设为 `disabled`。
@@ -166,7 +166,8 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 
 | 漂移 | 处理 |
 |---|---|
-| 本页生产版本仍写 `v5.6.6@f2029feca`、Deploy `53075717209` | 更新生产为 `v5.6.7@1560a2167`、Deploy `53244973429`、release_id `53244973429-1`；补充纯应用镜像发布无 Schema 变更、生产 `alembic_version` 保持 v41，以及 `#85` 的 render/nginx/`forwarded_allow_ips` 配置层变更尚未生效的边界 |
+| 本页生产版本仍写 `v5.6.6@f2029feca`、Deploy `53075717209` | 更新生产为 `v5.6.7@1560a2167`、Deploy `53244973429`、release_id `53244973429-1`；补充纯应用镜像发布无 Schema 变更与生产 `alembic_version` 保持 v41 |
+| `#85` 的 render/nginx/`forwarded_allow_ips` 属配置层变更，镜像发布后仍未生效 | 同日维护窗口重新渲染并以补丁方式应用 `nginx-template` ConfigMap 与 `app`/`nginx` 两个 Deployment：`--forwarded-allow-ips` 收紧为固定网段、`/api/internal/` 60r/m 限流与 Admin 404 生效；镜像 digest、tag 与 `source-revision` 未变 |
 | 依赖升级后技术版本仍写 Next.js 16.4.6、Zustand 5.1.0、acorn 8.19.0，且仍称未安装 `@tanstack/react-table` | 按 `admin-frontend/package.json`/lock 与 `miniprogram/package.json` 同步为 Next.js 16.5.3、`@tanstack/react-table` 9.3.8、Zustand 5.1.1、acorn 8.19.2；同步 README、SYSTEM_ARCHITECTURE、ADMIN_ARCHITECTURE 与 Admin README 的版本号 |
 
 ### 2027-01-01
@@ -240,7 +241,7 @@ MemoGrad / 22408AI 是考研刷题与题库治理系统，当前包含：
 - `.gitignore` 当前放行 `docs/**/*.md`、`_meta/catalog.json`、`_meta/search-index.json` 和 `scripts/docs` 的维护文件；既有已跟踪的图片、日志、JSON 等证据不会因此自动取消跟踪。核验时 `docs/` 有 520 个已跟踪文件（365 个 Markdown 及 155 个既有证据/工具文件）。实际状态仍以 `git status` 和 `git ls-files docs` 为准。
 - 此前的 CodeQL / Secret Scanning 整改、Admin 权限边界修复已随 `v5.6.1` 发布并包含在 `v5.6.2` 生产基线中；`a064a942c` 是 2026-12-29 的 readiness/role health/K3s 发布协议提交，不应与旧安全整改或生产版本混同。
 - 按知识点练习（后端 `50a3b6d80`、前端初版 `fa60a3b7a`）已包含在 `v5.6.5` 生产镜像中，交互优化 `89ca768c0`（搜索/排序/帮助/交卷统计刷新）已随 `v5.6.6` 进入生产；现有验证覆盖隔离 SQLite 真实后端联调、浏览器 E2E、定向回归与前端全量检查，部署验收未包含该功能的生产逐功能流程，真实异步投影 worker 更新、PostgreSQL 大数据量性能与微信小程序真机验收仍未完成。目录题量与练习实际题池在多父边场景和整科目入口下可能不一致，详见 [知识图谱兼容基线](../architecture/KNOWLEDGE_GRAPH_COMPATIBILITY.md)。
-- `v5.6.7` 部署验收覆盖镜像 digest、8/8 Deployment 与 Pod（`postgres`/`redis` 为原 Pod 未替换）、集群内 readiness、公网五项入口、Sentry 初始化日志、staging 标记、定时器与停写备份；`v5.6.6` 的复习调度 v38→v41 迁移另核对了存量策略与掌握时间戳数据。两次发布均未做逐功能生产验收、小程序真机验收或恢复演练；offsite 备份仍按配置 inactive。
+- `v5.6.7` 部署验收覆盖镜像 digest、8/8 Deployment 与 Pod（`postgres`/`redis` 为原 Pod 未替换）、集群内 readiness、公网五项入口、Sentry 初始化日志、staging 标记、定时器与停写备份；同日配置层维护窗口另核对 8 个 Deployment 均 1/1、`app`/`nginx` 重启 0、`/api/internal/` 在 apex 与 `api.` 返回 429、Admin 主机返回 404、普通 `/api/` 未受影响且客户端真实 IP 未被节点地址覆盖；`v5.6.6` 的复习调度 v38→v41 迁移核对了存量策略与掌握时间戳数据。以上均未做逐功能生产验收、小程序真机验收或恢复演练；offsite 备份仍按配置 inactive。
 
 ## 12. 继续阅读
 

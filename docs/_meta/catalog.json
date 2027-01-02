@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-02T19:24:24+08:00",
+  "generated_at": "2027-01-02T21:01:13+08:00",
   "root": "docs",
   "count": 367,
   "documents": [
@@ -9274,8 +9274,8 @@
         "11. 待确认 / 未验证",
         "12. 继续阅读"
       ],
-      "lines": 253,
-      "bytes": 34791,
+      "lines": 254,
+      "bytes": 35651,
       "updated": "2027-01-02",
       "topics": [
         "governance"
@@ -9329,6 +9329,7 @@
       "summary": "2026-11-08 自 docs/project/DEPLOYPLAN.md 拆分（原 §0.1–0.3、§6–§8），章节编号沿用原文件，外部引用按号检索仍有效。 现行部署架构、流程与环境变量见 docs/project/DEPLOYPLAN.md；部署问题与修复记录见 docs/project/DEPLOYBUGSHISTORY.md。 2026-10-23 变更：移除原 §9.6/§9.7 两条生产补录番茄钟记录（一次性运维操作，留痕移至 docs/project/C…",
       "tags": [],
       "headings": [
+        "2027-01-02 — #85 配置层落地：Nginx 内部前缀限流与 forwarded_allow_ips（维护窗口，镜像未变）",
         "2027-01-02 — v5.6.7 生产发布（1560a2167 / Deploy 53244973429）",
         "2027-01-02 — 清理旧 Docker/containerd 回退资料（单节点 75% 降至 42%）",
         "2027-01-01 — 生产主机磁盘清理（K3s 单节点 82% 降至 75%）",
@@ -9414,8 +9415,8 @@
         "8.6 服务器 .env 推荐值（完整版）",
         "相关链接"
       ],
-      "lines": 963,
-      "bytes": 192999,
+      "lines": 981,
+      "bytes": 199599,
       "updated": "2027-01-02",
       "topics": [
         "governance",
@@ -9461,7 +9462,7 @@
         "相关链接"
       ],
       "lines": 547,
-      "bytes": 83194,
+      "bytes": 83486,
       "updated": "2027-01-02",
       "topics": [
         "governance",
@@ -10141,8 +10142,8 @@
         "快速定位",
         "读发布记录的规则"
       ],
-      "lines": 50,
-      "bytes": 4247,
+      "lines": 51,
+      "bytes": 4721,
       "updated": "2027-01-02",
       "topics": [
         "deployment-data"
