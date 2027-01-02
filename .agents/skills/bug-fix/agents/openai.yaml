@@ -1,0 +1,4 @@
+interface:
+  display_name: "MemoGrad 缺陷诊断与修复"
+  short_description: "检索同类故障，复现并定位根因，完成回归验证和缺陷历史记录"
+  default_prompt: "使用 $bug-fix 复现当前故障，定位根因并修复，补齐回归测试和问题记录。"

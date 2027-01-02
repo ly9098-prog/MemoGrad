@@ -1,0 +1,4 @@
+interface:
+  display_name: "MemoGrad 发布预检"
+  short_description: "核对目标版本、镜像与数据库兼容性、三端登录协议和回退条件"
+  default_prompt: "使用 $release-preflight 只读核对候选版本的发布条件，列出阻塞项和待验收项。"

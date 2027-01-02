@@ -1,0 +1,4 @@
+interface:
+  display_name: "MemoGrad 代码审查"
+  short_description: "审查工作区、提交或拉取请求，按影响列出可复现的问题和验证缺口"
+  default_prompt: "使用 $code-review 只读审查当前未提交的改动，按严重程度列出证据和修复建议。"

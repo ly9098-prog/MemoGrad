@@ -1,0 +1,4 @@
+interface:
+  display_name: "MemoGrad 开发工作流"
+  short_description: "从需求拆解、编码与测试到 Git 提交和拉取请求，按项目门禁交付"
+  default_prompt: "使用 $engineering-workflow 实现当前需求，核对受影响的调用方并运行对应验证。"
