@@ -1,6 +1,52 @@
 # Bugs History
 
-> 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和运行时证据为准。
+## 2027-01-02 · 欢迎页第四幕热点错位、无脚本顶栏同色与 CI 缺浏览器回归（第二轮审查修复）
+
+- 现象：第四幕（小程序一览）点击热区比手机画面偏上约 124px、偏左约 32px，点手机下半部分无效、点手机上方空白反而切页；禁用脚本时固定透明顶栏压在深色条上仍为 1.00:1；`npm run smoke:welcome` 在干净安装下 `MODULE_NOT_FOUND`，CI 从未执行这些浏览器断言。
+- 原因：`world.ts` 投影包围盒给出的是画布局部像素，`hero-scene.tsx` 直接把它当作舞台坐标 `translate()`，而第四幕画布另加了 `margin-top: 60px`、`translateY(7svh) scale(.94)`；无脚本时 `IntersectionObserver` 不存在，`data-on-dark` 恒为空；`playwright` 未声明为 devDependency，`reliability.yml` 只跑 `npm run check`。
+- 处理：新增 `geometry.ts` 的 `mapCanvasArea()`，用每帧缓存的 `getBoundingClientRect`（画布与 `[data-welcome-stage]`）把画布局部坐标换算到舞台坐标，位移/缩放自动吸收并输出 `data-canvas-area` 供回归取样；无脚本兜底 `@media (scripting: none) { .header { position: absolute } }`（顶栏背景仍全透明）；第四幕画布几何合并为单条规则并删除失效的 `scale` 覆盖；`playwright@1.66.1` 入 devDependencies，Reliability Gate 的 admin-build 复用已构建产物启动 `next start` 跑 `npm run smoke:welcome`。
+- 验证：`geometry.test.ts` 复现 1280×800 下 (100,200)→(126,312) 的映射与旧坐标偏差；`navigation-smoke.mjs` 浏览器断言热点与真实画布盒偏差 ≤2px、偏移确实 >50px，并新增舞台一屏高、旅程 5.5 屏、无脚本顶栏 `position: absolute` 且不覆盖深色条的断言（桌面 1280×800、平板 834×1194、手机 390×844）；`static-audit.mjs` 10 项包含上述结构守卫；欢迎页单测、typecheck、eslint 与 `npm run check` 均通过。仅本地与 PR 分支，未发布。
+
+## 2027-01-02 · 欢迎页透明顶栏经过深色数据条时控件同色（审查修复）
+
+- 现象：深色概览数据条（scrollY≈4324–4573）滑到固定顶栏下方时，导航链接与字标沿用深绿前景，与深绿底色对比度仅 1.00:1，字标与导航实际不可见；顶栏导航容器透明本身符合需求。
+- 原因：顶栏只固定使用 `--ink` 前景，没有感知「当前顶栏下方是深色区块」的状态；导航与页头也没有任何对比度回归断言。
+- 处理：保持顶栏背景全透明，新增 `data-header-contrast` 标记深色区块（概览数据条、公式卡、页脚），用只监测顶栏高度的 IntersectionObserver 在区块进入顶栏时给 header 加 `data-on-dark`，切换字标/导航为 `--paper` 前景并加柔和描边阴影，登录按钮改浅底深字；不改动布局与导航项。
+- 验证：`scripts/welcome/static-audit.mjs` 解析三个深色区块自身生效的 background（含 `var()` 与渐变端点），用 WCAG 公式与 `data-on-dark` 前景求真实比值（当前最差 6.74:1，区块改回浅色即失败），并断言导航背景仍为 `transparent`、无 `backdrop-filter`、无 `header::before`；`navigation-smoke.mjs` 断言浏览器中深色条进入顶栏后可读对比度 ≥4.5:1 且导航背景仍透明；该审计通过 `npm run audit:welcome` 进入 `npm run check`，并由 CI 执行。
+
+## 2027-01-02 · 欢迎页场景跳变与滚动无法中断运镜（独立审查后修复）
+
+- 现象：在约 2000–2060px 处 `data-scene` 与画布高度在 2/800 与 3/666 之间来回跳变（2000→3/666、2030→2/800、2060→3/666），伴随 134px 布局跳动；另在未钉住尾部滚动时，正在进行的程序运镜与反馈动画不会被中断，其 `syncScroll()` 仍可能把页面拉回旅程。
+- 原因：`travel()` 用实时 `surface.clientHeight` 换算滚动位置，而第四幕 CSS 又按 `data-scene` 把画布缩为 `100svh-134px`，形成「位置→场景→画布高度→位置」的反馈环；滚动监听在 `!pinned()` 时提前 return，跳过了 `pause()` 与 `reactions.stop()`。
+- 处理：钉住区间改用显式标记的 sticky 舞台高度（`surface.closest("[data-welcome-stage]").clientHeight`），与画布在第四幕的缩放解耦；滚动监听先执行 `pause()` 与 `reactions.stop()` 再判断是否在钉住区间内，保证用户滚动总能中断程序运镜。`dev` 明确禁止回归到 `canvas.parentElement` 的隐式结构。
+- 验证：新增「画布 800→666 后同一滚动位置映射不变」与「未钉住尾部滚动中断 tour」两项单测，去掉修复后分别失败；`navigation-smoke.mjs` 新增交接点单调性（2,2,3,3,3,3,3，旧实现为 3/2/3 回退）、连续下滑到功能区的无倒退断言与 `scrollY` 落点断言，以及未钉住尾部滚动中断 tour 的浏览器断言，旧实现回滚时会失败；欢迎页 95 项、全量 271 文件 2837 项、typecheck、eslint 与 `next build` 均通过，全透明导航回归保持通过。
+
+## 2027-01-02 · 欢迎页第四幕下滑后被吸附回第四幕（本地修复）
+
+- 现象：在第四幕（小程序一览）向下滚动进入后续内容时，页面约 0.4 秒后被拉回第四幕末尾的钉住位置；桌面 1280×800 实测 scrollY 4100→3734。
+- 原因：`travel()` 取 `element.offsetHeight - canvas.clientHeight`，第三幕画布缩为 666px 使钉住区间在 3734 结束，但 journey 元素高 4400、仍与视口相交；滚入 3734–4400 的未钉住尾部时，`scrollPosition` 把偏移夹到 1 得到 endTime=20（本身就是停靠点），停稳 380ms 后吸附调用 `goTo(20)`，其 `syncScroll()` 又把 scrollY 拉回 3734。滚动事件也未清除挂起的吸附定时器。
+- 处理：新增 `pinned()` 判定（`top ≤ 1 且 top ≥ -travel()-1`），滚动监听只在钉住区间内更新 `seek`，真实滚动时先清除挂起的 `snapTimer`，吸附回调也校验仍处于钉住区间；与 `bindSwipe` 原有边界判断保持一致。
+- 验证：新增 `timeline.test.ts` 未钉住滚动回归（去修复会失败）；`navigation-smoke.mjs` 新增桌面连续从第四幕下滑到后续区块的断言（去修复时 4100→3734 失败，修复后保持不动）；欢迎页 93 项单测、navigation-smoke 9 项、typecheck、eslint 与全量 Web 测试通过。仅本地。
+
+## 2027-01-02 · 欢迎页合并 final20 补丁：保留透明顶栏与静态渲染（本地改动）
+
+- 现象：final20 补丁重建了欢迎页样式与交互（品牌锁定、徽章位置、3D 卡片倾斜、答对彩带、数字带前缀滚动等），但它基于旧基线重加了顶栏毛玻璃条与导航胶囊，将 `.copy h1` 置于响应式规则之后，并用弹簧缓动替换已回归的 easeInOutCubic。
+- 处理：以 final20 为基线合并，同时保留既有提交意图：顶栏无 `.header::before` 毛玻璃条、导航容器透明；`.reveal` 默认可见保证无脚本可读；`.copy h1` 前置于媒体查询恢复手机字号；停稳吸附用 `nearestStop` 加半径、滚轮不拦截；首屏标题用客户端 `HeroTitle` 保持静态渲染；文案保留「小程序开启 AI 后」「看解析找出错因」的准确表述；计数支持 `prefix` 且仍服务端直出终值。缓动保留已测试的 easeInOutCubic。
+- 验证：`typecheck`、`eslint` 通过；`vitest src/app/welcome` 92 项通过；`navigation-smoke.mjs`（Chromium 桌面+平板）8 项通过（含透明顶栏、无脚本统计/卡片、手机标题字号）；`git diff --check` 干净。仅本地合并，未 push。
+
+## 2027-01-02 · 欢迎页顶栏导航改为全透明（本地改动）
+
+- 现象：用户要求顶栏导航容器底色完全透明，去掉截图中的米白横条与导航胶囊的毛玻璃底；此前为遮挡滚动时穿行的正文，顶栏设置了 76/68px 半透明毛玻璃条，导航链接另有一层毛玻璃胶囊。
+- 处理：删除 `.header::before` 伪元素的半透明毛玻璃底与底部描边（含 740px 高度覆盖），`.navigation` 去除背景、`backdrop-filter`、边框与阴影，仅保留原有内边距与圆角以维持导航项间距与布局；场景控件、数据卡与弹窗的毛玻璃保持不变。
+- 验证：Chromium 1280×800 实测 `nav` 为 `background-color: rgba(0, 0, 0, 0)`、`backdrop-filter: none`、`box-shadow: none`，`header::before` `content: none` 且背景透明；`navigation-smoke.mjs` 桌面与平板各 4 项通过（新增 transparent top navigation 断言）；`typecheck`、`eslint` 与 `src/app/welcome` 92 项测试通过。仅本地预览。
+- 风险：顶栏去底后滚动到正文时内容可能从字标与导航下方穿过，属用户明确要求的透明效果；若要兼顾可改为按滚动状态动态加底。
+
+## 2027-01-02 · 欢迎页审查修复：失效吸附、计数回跳、动态渲染与顶栏遮挡（本地修复）
+
+- 现象：滚动停稳后的吸附从未生效；统计数字在进入视口时先跳到 0 再滚到终值；`/welcome` 因读取 `searchParams` 退化为动态渲染；桌面顶栏透明时正文从字标下方穿过。
+- 原因：吸附用 `snapTime` 取落点，其自身已把差值限制在 0.015 秒内，守卫却要求大于 0.02 秒，条件恒为假。计数把 `useState` 初值设为终值以保证无脚本可读，动画又从 0 开始，首次渲染因此回跳。首屏标题为支持 `?hero=hook` 读取了 `searchParams`。顶栏背景此前只在 740px 以下媒体查询内。
+- 处理：新增 `nearestStop` 按最近落点计算，停稳 380ms 后在 0.35 秒半径内才吸附，中段停留保持不动。计数保持服务端直出终值，仅在元素位于视口外时归零，进入视口后缓动。标题变体拆到客户端 `hero-title.tsx`，用 `useSyncExternalStore` 读取查询参数，页面恢复静态渲染。顶栏毛玻璃底提升为基础样式，桌面 76px、740px 及以下 68px。
+- 验证：Chromium 1280×800 下吸附 792→800、中段 1200 与 1000 不动；计数采样 0→3→4 单调递增，无回跳；禁用脚本时统计为 2009–2027、4 科、238 条、自动回流且三张卡片可见；`next build` 路由表将 `/welcome` 标为静态。`typecheck`、`eslint`、271 个测试文件 2834 项与导航回归通过。仅本地预览。
 
 ## 2027-01-02 · 队列低优先尾项：legacy v1 指标重复计数、scheduler 计数桥接与 TTL 文案统一（已提交并推送至 `ly9098-prog/audit-low-priority-queue`，未合并/部署）
 
@@ -84,6 +130,20 @@
 - **N-4 `skipped` 映射成 `failed`**：保持映射，`admin_tasks.py` 补注释说明「审计列表与报表只区分 success/failed，记 success 会掩盖未执行，原始 outcome 保留在 `detail.status`」。
 - **验证**：`python3 -m pytest deploy/k3s/tests -q` **481 passed / 5 skipped**；后端定向套件（`test_admin_tasks_security`、`test_admin_auth`、`test_ocr_worker_auth_throttle`、`test_task_queue_v2_reclaim_limit`、`test_deploy_nginx_forwarded_for`、`test_deploy_redis_and_forwarded_ips`、`test_task_queue_protocol_boundaries`、`test_ocr_worker_config`、`test_admin_redis_plan`）**140 passed**；`compileall`、`ruff check app/ --ignore I001,F401,N818`、改动文件严格 Ruff 通过。空 `OCR_WORKER_ID` 直调 `validate()` 得 `OCR_WORKER_ID must be generated for this deployment`；用真实 `redis-server`/`redis-cli` 7.2.5（`--requirepass`）复现：匿名 PING `rc=0` + `NOAUTH Authentication required.` 被内容门拒绝，`REDISCLI_AUTH` 正确口令得 `PONG` 通过，错口令被拒。
 - **未验证**：同前两轮（本机无 docker/nginx/pnpm、无隔离 Redis 端口），未跑 `docker compose build/config`、`nginx -t`、真实 K3s XFF 验收；未部署、未触碰生产。
+
+## 2027-01-01 · 欢迎页连续滚动时第二幕出现竖直分界线（本地修复）
+
+- 原因：final13 的径向暗角覆盖了桌面端原有的文案渐变，露出 WebGL 在文案右侧开始绘制的边界。
+- 处理：桌面端叠加暗角和文案渐变。滚轮使用原生连续滚动，跟随系数调整为 5.5。顶栏统一改为半透明毛玻璃底，桌面 76px、740px 及以下 68px，滚动时正文不再穿过字标与导航。
+- 验证：Chromium 960×600 下滚轮依次停在 120、240、120、600px，第二幕截图中分界线消失。1280×800、1440×900、960×600 顶栏均为 76px 带 0.8 透明度背景，390×844 与 740×900 为 68px。仅本地预览。
+
+> 历史缺陷记录。条目中的“本地修复/未发布”是当时状态，不代表当前是否已部署；发布状态以 [DEPLOY_CHANGELOG](DEPLOY_CHANGELOG.md) 和运行时证据为准。
+
+## 2027-01-01 · 欢迎页补丁的无脚本内容、移动标题与 AI 说明（本地修复）
+
+- 原因：统计从零渲染，功能卡默认透明，脚本未执行时无法恢复。后置桌面样式覆盖手机标题字号，错题说明遗漏小程序 AI 开关条件。
+- 处理：服务端输出统计终值和可见卡片，年份保持完整，入场后再执行动画。桌面标题规则移至响应式规则前，错题诊断注明开启条件。页头恢复 76px 毛玻璃条遮住穿行的正文，第四幕画布下移避让导航与底部控件。
+- 验证：Chromium 禁用脚本时三张卡片可见，统计为 2009–2027、4 科、238 条；390×844 标题由 29.64px 恢复到 47.775px。1280×800 与 390×844 下第四幕画布顶部为 136/140px，未压住 76px 页头。导航回归、类型检查、ESLint 和 2833 项 Web 测试通过。仅本地预览。
 
 ## 2027-01-01 · Sentry 在 sentry-sdk 3.x 下初始化失败（生产启动 Unknown option，本地 2.75.0 掩盖问题）
 

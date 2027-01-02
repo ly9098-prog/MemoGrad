@@ -46,6 +46,10 @@ export function snapTime(time: number) {
   return stops.find(stop => Math.abs(stop - time) <= .015) ?? time;
 }
 
+export function nearestStop(time: number) {
+  return stops.reduce((nearest, stop) => Math.abs(stop - time) < Math.abs(nearest - time) ? stop : nearest);
+}
+
 export function playbackRange(from: number, to: number, tour: boolean) {
   const distance = Math.abs(from - to);
   if (distance < .001) return null;
