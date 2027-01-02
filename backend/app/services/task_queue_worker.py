@@ -760,7 +760,11 @@ async def _cancel_supervised_tasks(
 
 
 async def _complete_supervised_task(task: Task) -> None:
-    """Complete a supervised task, counting owner-fencing rejections."""
+    """Complete a supervised task.
+
+    Fencing rejections are counted once by the queue service/contract layer;
+    the supervisor must not add a second increment for the same event.
+    """
     ok = await task_queue.complete(task)
     if ok:
         logger.info(
@@ -772,19 +776,21 @@ async def _complete_supervised_task(task: Task) -> None:
             "Complete rejected (owner mismatch, fencing): task_id=%s",
             task.task_id,
         )
-        queue_metrics["owner_fencing_rejected"] += 1
 
 
 async def _fail_supervised_task(
     task: Task, error: Exception, owner_lost: asyncio.Event
 ) -> None:
-    """Fail a supervised task unless the owner was lost mid-processing."""
+    """Fail a supervised task unless the owner was lost mid-processing.
+
+    Owner loss is already counted by the heartbeat transition, and a rejected
+    fail is counted by the v1 fail contract; the supervisor does not recount.
+    """
     if owner_lost.is_set():
         logger.warning(
             "Owner lost during processing, skipping fail: task_id=%s",
             task.task_id,
         )
-        queue_metrics["owner_fencing_rejected"] += 1
     else:
         ok = await task_queue.fail(task, str(error))
         if not ok:
@@ -792,7 +798,6 @@ async def _fail_supervised_task(
                 "Fail rejected (owner mismatch, fencing): task_id=%s",
                 task.task_id,
             )
-            queue_metrics["owner_fencing_rejected"] += 1
 
 
 async def _dispatch_supervised_outcome(
@@ -806,8 +811,6 @@ async def _dispatch_supervised_outcome(
             "Owner lost, skipping complete/fail: task_id=%s",
             task.task_id,
         )
-        if was_cancelled:
-            queue_metrics["owner_fencing_rejected"] += 1
     else:
         await _complete_supervised_task(task)
 
@@ -829,7 +832,6 @@ async def _settle_supervised_task(
                 "Processing cancelled (owner lost): task_id=%s",
                 task.task_id,
             )
-            queue_metrics["owner_fencing_rejected"] += 1
 
         await _dispatch_supervised_outcome(task, processing_task, owner_lost)
     except asyncio.CancelledError:
@@ -1486,7 +1488,6 @@ async def _heartbeat_loop(
                     "Heartbeat rejected (owner lost), halting: task_id=%s",
                     task.task_id,
                 )
-                queue_metrics["lease_renewal_failure"] += 1
                 if owner_lost is not None:
                     owner_lost.set()
                 break

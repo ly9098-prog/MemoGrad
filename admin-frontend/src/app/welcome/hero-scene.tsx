@@ -12,12 +12,14 @@ import { fetchModel, type loadAsset, type LoadState } from "./resources";
 import { chapters, chapterTimes, deskFrogUrl, introEnd, screenTimes, studyUrl } from "./timeline";
 import state from "./welcome.theatre.json";
 import styles from "./welcome.module.css";
+import { mapCanvasArea } from "./geometry";
 
 const motionMedia = "(prefers-reduced-motion: no-preference) and (min-height: 511px)";
 const startupTimeout = 10000;
 
 export function HeroScene({ children, web, repository }: { children: ReactNode; web: string; repository: string }) {
   const section = useRef<HTMLElement>(null);
+  const headerBar = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const copyEdge = useRef(0);
   const hotspot = useRef<HTMLButtonElement>(null);
@@ -35,6 +37,7 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
   const [chapter, setChapter] = useState(0);
   const [runnerHint, setRunnerHint] = useState<"new" | "seen" | "found">("new");
   const [mode, setMode] = useState<"pending" | "static" | "animated">("pending");
+  const [headerOnDark, setHeaderOnDark] = useState(false);
   const ready = mode === "animated";
   const [assetState, setAssetState] = useState<LoadState>("ready");
   const activeAsset = useRef<ReturnType<typeof loadAsset> | undefined>(undefined);
@@ -153,16 +156,33 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
       const startTime = performance.now();
       let last = startTime;
       let painted = -Infinity;
+      // 第四幕画布带 margin-top 与 translate/scale，热点必须按真实渲染盒换算，否则会与画面错位。
+      let frameRects: { canvas: DOMRect; stage: DOMRect; size: { width: number; height: number } } | undefined;
+      const boxes = () => {
+        if (!frameRects) {
+          const stageBox = element.querySelector("[data-welcome-stage]") ?? element;
+          frameRects = {
+            canvas: target.getBoundingClientRect(),
+            stage: stageBox.getBoundingClientRect(),
+            size: { width: target.clientWidth, height: target.clientHeight },
+          };
+        }
+        return frameRects;
+      };
       function align(control: HTMLButtonElement, area: { left: number; top: number; width: number; height: number }, shown: boolean) {
         if (control.hidden === shown) control.hidden = !shown;
         if (!shown) return;
-        const position = `translate(${area.left}px, ${area.top}px)`;
+        const { canvas, stage, size } = boxes();
+        const mapped = mapCanvasArea(area, canvas, stage, size);
+        control.dataset.canvasArea = JSON.stringify(area);
+        const position = `translate(${mapped.left}px, ${mapped.top}px)`;
         if (control.style.transform !== position) control.style.transform = position;
-        if (control.style.width !== area.width + "px") control.style.width = area.width + "px";
-        if (control.style.height !== area.height + "px") control.style.height = area.height + "px";
+        if (control.style.width !== mapped.width + "px") control.style.width = mapped.width + "px";
+        if (control.style.height !== mapped.height + "px") control.style.height = mapped.height + "px";
       }
       const draw = (now: number) => {
         frame = 0;
+        frameRects = undefined;
         if (!visible || document.hidden || signal.aborted) return;
         const delta = Math.min(Math.max(0, now - last) / 1000, .14);
         world.sampleFrame(now - last);
@@ -367,11 +387,43 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
     else goTo(chapter + 1);
   }
 
+  // 顶栏保持全透明；只有当深色区块滑到 76px 顶栏下方时才切换前景色，保证导航与字标可读。
+  useEffect(() => {
+    const bar = headerBar.current;
+    if (!bar) return;
+    let observer: IntersectionObserver | undefined;
+    let frame = 0;
+    const watch = () => {
+      observer?.disconnect();
+      if (typeof IntersectionObserver === "undefined") return setHeaderOnDark(false);
+      const bands = Array.from(document.querySelectorAll<HTMLElement>("[data-header-contrast]"));
+      const height = bar.offsetHeight;
+      if (!bands.length || !height) return setHeaderOnDark(false);
+      const hits = new Set<Element>();
+      observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) hits.add(entry.target);
+          else hits.delete(entry.target);
+        }
+        setHeaderOnDark(hits.size > 0);
+      }, { rootMargin: `0px 0px -${Math.max(0, Math.round(window.innerHeight - height))}px 0px`, threshold: 0 });
+      for (const band of bands) observer.observe(band);
+    };
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(watch); };
+    schedule();
+    window.addEventListener("resize", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener("resize", schedule);
+    };
+  }, []);
+
   const practice = <SubjectPractice />;
   return (
     <>
       <link rel="preload" as="image" href="/welcome/desk-preview.webp" fetchPriority="high" media={motionMedia} />
-      <header className={styles.header}>
+      <header className={styles.header} ref={headerBar} data-on-dark={headerOnDark ? "true" : undefined}>
         <a className={styles.brand} href="#top" aria-label="MemoGrad 首页" onClick={() => { pendingPosition.current = chapterTimes[0]; }}>
           <Image src="/welcome/memograd-mark.svg" width={36} height={36} unoptimized alt="" />
           <span>Memo<em>Grad</em></span>
@@ -386,7 +438,7 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
       </header>
       <main>
         <section className={styles.journey} ref={section} data-ready={ready} data-pending={mode === "pending"} data-scene={chapter} aria-label="MemoGrad 产品介绍">
-          <div className={styles.stage}>
+          <div className={styles.stage} data-welcome-stage>
             <div className={styles.landscape} aria-hidden="true"><div className={styles.sun} /></div>
             <canvas ref={canvas} aria-hidden="true" />
             {chapter === 2 && assetState !== "ready" && (
@@ -397,7 +449,7 @@ export function HeroScene({ children, web, repository }: { children: ReactNode; 
               disabled={!ready || playing || chapter !== 0}><span>敲敲键盘</span></button>
             <button ref={mouse} data-controls className={styles.prop} aria-label="点鼠标，发射星星"
               onClick={() => playback.current?.launch()} disabled={!ready || playing || chapter !== 0}><span>发射星星</span></button>
-            <button ref={hotspot} className={styles.hotspot} data-controls disabled={!ready || playing}
+            <button ref={hotspot} className={styles.hotspot} data-controls data-hotspot disabled={!ready || playing}
               style={phoneStatus ? { "--preview-offset": screen * 100 / (screenTimes.length - 1) + "%" } as CSSProperties : undefined}
               data-preview-poster={phoneStatus ? "" : undefined}
               aria-label={chapter === 2 ? "单击打开小程序预览，连点两下奶蛙试试" : phoneStatus ?? action} onClick={interact}

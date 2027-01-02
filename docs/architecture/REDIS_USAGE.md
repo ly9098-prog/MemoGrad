@@ -29,7 +29,8 @@ Redis 在本项目中不是可选缓存，而是生产环境的核心基础设�
 | 客户端库 | `redis[hiredis]==8.2.0`（`backend/requirements.txt`） |
 | 配置项 | 单一 `REDIS_URL`（`backend/app/core/config.py`） |
 | 默认（本地） | 空，未配置即禁用 Redis |
-| 生产配置 | 当前 K3s 通过 Secret 注入带 ACL 的用户连接；旧 Compose 回退默认使用 `redis://redis:6379/0` |
+| 生产配置 | K3s 通过 Secret 注入带 ACL 的用户连接；旧 Compose 回退自 2027-01-02 起同样 `user default off` + 受限 `app` 用户（`REDIS_PASSWORD` 启动时生成 ACL 文件），`REDIS_URL` 改为必填（`deploy/docker-compose.prod.yml`） |
+| 维护账号 | 两套部署都另建全权 `maintenance` 用户：Compose 用 `REDIS_MAINTENANCE_PASSWORD`（必填）写入同一份 `/tmp/users.acl`，并把该口令作为 `REDISCLI_AUTH` + `REDIS_USERNAME=maintenance` 注入 redis 容器；K3s 用 `redis_admin_password`。备份/恢复需要 `CONFIG`/`BGSAVE`，受限 `app` 用户已被剥夺，因此 `deploy/scripts/redis_backup.sh` / `redis_restore.sh` 均以 `maintenance` 身份认证，口令不进命令行 |
 | 生产校验 | 受限环境强制 `REDIS_URL` 且 PING 成功（`production_config_validator.py`） |
 | 服务镜像 | `redis:7-alpine`（生产实测 7.4.10） |
 
@@ -59,6 +60,7 @@ Redis 在本项目中不是可选缓存，而是生产环境的核心基础设�
 | `taskq:v2:completed:{id}` | String | 完成回执，TTL=8d；用于区分合法完成与丢任务 |
 | `taskq:v2:fencing:{id}` | Hash | 单调代数；任务终态后 TTL=7d，执行中无 TTL |
 | `memograd:{env}:queue:worker:fencing:{name}` | String | 独立 worker 队列计数器聚合；无 TTL（持久），Lua `INCRBY` + `PERSIST` |
+| `memograd:{env}:queue:scheduler:fencing:{name}` | String | 独立 scheduler（outbox dispatcher）队列计数器聚合；无 TTL（持久），同一 Lua `INCRBY` + `PERSIST` |
 
 - 入队/认领/心跳/完成/重试/死信/回收均通过 Lua 原子执行。
 - `owner_token` + generation 拒绝过期 worker 写入。
@@ -69,7 +71,8 @@ Redis 在本项目中不是可选缓存，而是生产环境的核心基础设�
 - 任务完成除保留幂等守卫外还写完成回执；只有 task hash 与回执都不存在时才清除残留幂等键，避免把已丢任务误判为已发布。
 - 独立 worker 进程没有 HTTP 监听；worker 进程内 `task_queue_worker.queue_metrics` 直接复用 `task_queue_service.queue_metrics` 这一统一注册表。reaper 每周期把进程内增量写入 `memograd:{env}:queue:worker:fencing:{name}`（String，**无 TTL**，Lua `INCRBY` + `PERSIST`），覆盖 `owner_fencing_rejected`、`permanent_fencing_rejected`、`lease_renewal_failure`、`duplicate_enqueue_prevented`、`reaper_reclaimed`、`enqueue_rejected`、`dead_purge_count`、`corrupt_cleaned`、`queue_redis_failure`、`hard_deadline_exceeded`；API `/health/metrics` 读取后输出对应的 `task_queue_worker_*`。每个进程只发布自身上次成功发布后的增量，发布失败不推进水位，进程重启后从 0 重新累计到同一聚合键。
 - 聚合键不设 TTL，固定低基数（每个环境每个计数器一个键），无需周期清理。每次发布（包括零增量）都执行 `INCRBY` + `PERSIST`：持续活跃时计数不回退，空闲周期也会清除旧版本遗留的 7 天 TTL，保证长时间无事件后的首个新事件仍在上一次总量上单调递增。若键因 Redis 数据清空或人工删除而缺失，Lua `INCRBY` 以原子方式重建，并发 worker 不会丢失增量；同一存活进程在键丢失后只补发未发布增量，Prometheus 会把下降视为一次计数器重置（`rate()`/`increase()` 按重置处理），这是 Redis 数据丢失后的预期语义。
-- `/health/metrics` 同时输出 API 进程本地 `task_queue_*` 与独立 worker 桥接的 `task_queue_worker_*`；两者是不同的进程和指标名，不合并、不相加。生产 web 与 worker 分进程部署。Redis 不可用时 `task_queue_worker_*` 降级为 0，不阻塞 worker 或 scrape。
+- 独立 scheduler 进程（`python -m app.scheduler_main`）运行 outbox dispatcher，其 `duplicate_enqueue_prevented`、`enqueue_rejected`、`queue_redis_failure`、`hard_deadline_exceeded` 同样只存在于该进程内。scheduler 角色启动时额外注册 `queue-metrics-publisher` 任务，每 60 秒把同一统一注册表的增量写入 `memograd:{env}:queue:scheduler:fencing:{name}`（无 TTL）；HTTP 进程只读该键，不发布。worker 与 scheduler 使用不同命名空间，同一事件不会写入对方序列。独立 scheduler（`python -m app.scheduler_main`）与 HTTP scheduler 角色（本地 `PROCESS_ROLE=scheduler/all`）启动时都会注册 `queue-metrics-publisher`；本地 `PROCESS_ROLE=all` 单进程同时运行 worker 与 scheduler，本地 `task_queue_*`、桥接的 `task_queue_worker_*` 与 `task_queue_scheduler_*` 会反映相同计数，这是既有单进程调试下的双序列表现，生产 web/worker/scheduler 分进程不受影响。
+- `/health/metrics` 同时输出 API 进程本地 `task_queue_*`、独立 worker 桥接的 `task_queue_worker_*` 与独立 scheduler 桥接的 `task_queue_scheduler_*`；三者是不同的进程和指标名，不合并、不相加。生产 web、worker 与 scheduler 分进程部署。Redis 不可用时 `task_queue_worker_*`/`task_queue_scheduler_*` 降级为 0，不阻塞对应角色或 scrape。
 - 账号封禁/删除或业务属主缺失触发的永久围栏拒绝会以 `dead_reason=permanent_fencing_rejected` 进入死信，计数为独立的 `permanent_fencing_rejected`；普通租约丢失仍只累计 `owner_fencing_rejected` 且不触碰新租约。
 - 解封账号不会自动重投已终态化的任务。需要恢复时，在 Admin 任务页或 `POST /api/admin/v1/tasks/{task_id}/retry` 对该死信任务执行重试；`retry_task` 成功后只把 pending/failed 或租约已过期的 `task_outbox` 行对齐为 `published`，活跃租约交由 dispatcher 的 `mark_published` 或后续 reconcile 收敛。
 - 租约时间以 Redis 服务器时间为准，避免多机时钟偏差。
@@ -294,10 +297,11 @@ bash deploy/scripts/redis_backup.sh list
 bash deploy/scripts/deploy.sh redis-restore <backup-dir>/redis_YYYYmmdd_HHMMSS.rdb
 
 # 旧 Compose Redis 状态（只读）
-docker exec deploy-redis-1 redis-cli INFO memory
-docker exec deploy-redis-1 redis-cli INFO persistence
-docker exec deploy-redis-1 redis-cli CONFIG GET appendonly maxmemory maxmemory-policy
-docker exec deploy-redis-1 redis-cli DBSIZE
+# redis 容器已注入 REDISCLI_AUTH + REDIS_USERNAME=maintenance；不要在命令行传 -a。
+docker exec deploy-redis-1 sh -ec 'redis-cli --user "$REDIS_USERNAME" INFO memory'
+docker exec deploy-redis-1 sh -ec 'redis-cli --user "$REDIS_USERNAME" INFO persistence'
+docker exec deploy-redis-1 sh -ec 'redis-cli --user "$REDIS_USERNAME" CONFIG GET appendonly maxmemory maxmemory-policy'
+docker exec deploy-redis-1 sh -ec 'redis-cli --user "$REDIS_USERNAME" DBSIZE'
 
 # 旧 Compose：应用 Redis 配置（重建 Redis 容器，不会删除命名卷）
 bash deploy/scripts/deploy.sh update      # 如仅 Redis 配置变更，可单独重建 redis 服务

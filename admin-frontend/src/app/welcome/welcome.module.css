@@ -51,17 +51,20 @@
   z-index: 20;
 }
 .brand {
-  gap: 10px;
-  font-weight: 820;
-  font-size: 27px;
-  letter-spacing: -.055em;
+  gap: 11px;
+  font-weight: 800;
+  font-size: 24px;
+  letter-spacing: -.04em;
+  color: var(--ink);
 }
 .brand img {
-  width: 1.45em;
-  height: auto;
-  border-radius: 30%;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  box-shadow: 0 6px 16px #1737292e, inset 0 0 0 1px #ffffff66;
   transition: transform .22s;
 }
+.brand em { font-style: normal; color: #096552; }
 .navigation {
   gap: clamp(24px, 3.2vw, 50px);
   font-size: 16px;
@@ -778,12 +781,20 @@
 .featureCard { position: relative; height: 100%; }
 .featureIndex {
   position: absolute;
-  top: 18px;
-  right: 22px;
+  top: -12px;
+  left: -8px;
+  z-index: 2;
   font-size: 15px;
   font-weight: 800;
   letter-spacing: .18em;
-  color: #0c494033;
+  color: #ffd98a;
+  background: #0c3933e6;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid #ffffff59;
+  border-radius: 999px;
+  padding: 3px 10px;
+  box-shadow: 0 8px 20px #17372933;
 }
 .loop {
   width: var(--width);
@@ -917,15 +928,6 @@
   backdrop-filter: blur(10px);
   box-shadow: inset 0 1px 0 #ffffff2e;
 }
-.featureIndex {
-  color: #0c494099;
-  background: #fffaf0b3;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  border: 1px solid #ffffffb3;
-  border-radius: 999px;
-  padding: 3px 10px;
-}
 @media (max-width: 740px) {
   .navigation { display: none; }
 }
@@ -1042,86 +1044,26 @@
   height: calc(clamp(300px, 34vw, 460px) + 28px);
   margin-top: -14px;
 }
-.featureIndex { z-index: 2; }
-.featureIndex {
-  background: #0c3933e6;
-  color: #ffd98a;
-  border-color: #ffffff59;
-  box-shadow: 0 8px 20px #17372933;
-}
-.featureCard .featureIndex { color: #ffd98a; }
-.featureCard .featureIndex { top: -12px; right: -8px; }
-/* 编号徽章移到左上角，避开截图右上角的小程序胶囊按钮 */
-.featureCard .featureIndex { right: auto; left: -8px; }
-/* 第四幕手机下移避开固定导航按钮 */
+/* 第四幕手机下移避开固定导航按钮；位移与缩放在此一次性定义，热点按真实渲染盒换算即可对齐 */
 .stage canvas { transition: opacity .9s ease, transform .8s cubic-bezier(.22, 1, .36, 1); }
-.journey[data-scene="3"] .stage canvas { transform: translateY(4.5svh) scale(.965); }
 @media (prefers-reduced-motion: reduce) {
   .stage canvas { transition: opacity .9s ease; }
-}
-.journey[data-scene="3"] .stage canvas { transform: translateY(7svh) scale(.94); }
-.journey[data-scene="3"] .stage canvas { margin-top: 7svh; }
-.journey[data-scene="3"] .stage canvas { margin-top: 5.5svh; }
-.journey[data-scene="3"] .stage canvas {
-  margin-top: 92px;
-  height: calc(100svh - 92px) !important;
-}
-.journey[data-scene="3"] .stage canvas {
-  margin-top: 46px;
-  height: calc(100svh - 46px) !important;
-}
-.journey[data-scene="3"] .controls { right: clamp(20px, 4vw, 56px); bottom: 18px; }
-/* 顶栏保持 76px，导航容器全透明，不加背景与毛玻璃底 */
-.header { min-height: 76px; }
-.journey[data-scene="3"] .stage canvas {
-  margin-top: 84px;
-  height: calc(100svh - 158px) !important;
 }
 .journey[data-scene="3"] .stage canvas {
   margin-top: 60px;
   height: calc(100svh - 134px) !important;
+  transform: translateY(7svh) scale(.94);
 }
-.brand {
-  padding: 6px 14px 6px 8px;
-  border-radius: 999px;
-  background: #fffaf099;
-  border: 1px solid #ffffff80;
-  backdrop-filter: blur(12px) saturate(1.4);
-  box-shadow: 0 6px 18px #17372914;
-}
-/* Logo 锁定版：无胶囊底，图标瓷砖 + 双色字标（参考 Linear/21st.dev 的克制锁定） */
-.brand {
-  padding: 0;
-  background: none;
-  border: 0;
-  backdrop-filter: none;
-  box-shadow: none;
-  gap: 11px;
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -.04em;
-  color: var(--ink);
-}
-.brand img {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  box-shadow: 0 6px 16px #1737292e, inset 0 0 0 1px #ffffff66;
-}
-.brand em {
-  font-style: normal;
-  color: #096552;
-}
+.journey[data-scene="3"] .controls { right: clamp(20px, 4vw, 56px); bottom: 18px; }
+/* 顶栏保持 76px，导航容器全透明，不加背景与毛玻璃底 */
+.header { min-height: 76px; }
 .brand:hover img { transform: translateY(-1px) rotate(-3deg); }
 .footer .brand { color: #fffaf0; }
 .footer .brand em { color: #ffd98a; }
-/* 电影感：画布轻微放大裁边 + 更深暗角，文案与场景分层 */
-.stage canvas { scale: 1.045; }
 @media (max-width: 740px) {
   .header { min-height: 68px; }
 }
-/* 修复第四幕双手机重影：取消画布放大，场景就绪后海报层彻底隐藏 */
-.stage canvas { scale: 1; }
+/* 场景就绪后海报层彻底隐藏，避免第四幕双手机重影 */
 .journey[data-ready="true"] .stage::before { opacity: 0 !important; }
 /* 3D 卡片倾斜（参考 stringers motion 的 3D cards） */
 .featureCard { transition: transform .45s cubic-bezier(.22, 1, .36, 1), box-shadow .45s; transform-style: preserve-3d; }
@@ -1157,4 +1099,21 @@
 @media (prefers-reduced-motion: reduce) {
   .confetti { display: none; }
   .options button[data-result="wrong"] { animation: none; }
+}
+
+/* 深色区块滑到固定顶栏下方时，仅切换前景色与柔和描边，顶栏背景保持全透明 */
+.header :is(.brand, .navigation a) { transition: color .2s ease; }
+.header[data-on-dark="true"] .brand,
+.header[data-on-dark="true"] .navigation a {
+  color: var(--paper);
+  text-shadow: 0 1px 2px #0c3933b3, 0 0 6px #0c393359;
+}
+.header[data-on-dark="true"] .brand em { color: #ffd98a; }
+.header[data-on-dark="true"] .brand img { box-shadow: 0 6px 16px #0c393338, inset 0 0 0 1px #ffffff80; }
+.header[data-on-dark="true"] .login { background: var(--paper); color: var(--ink); }
+
+/* 无脚本兜底：不能依赖 IntersectionObserver 切换配色，顶栏改为随页面滚动而非固定悬浮，
+   深色区块滑过时不再有透明顶栏压在深色底上，透明背景要求保持不变。 */
+@media (scripting: none) {
+  .header { position: absolute; }
 }

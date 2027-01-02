@@ -30,6 +30,30 @@ async def admin_rate_limit(
     current_admin: AdminPrincipal = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
 ) -> None:
+    await _enforce_admin_rate_limit(request, current_admin, db, fail_open=True)
+
+
+async def admin_write_rate_limit(
+    request: Request,
+    current_admin: AdminPrincipal = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """Rate limit a state-changing admin endpoint with degraded counting.
+
+    Reads keep the historical fail-open policy; writes must not lose their
+    only application-layer limit when Redis is down, so they fall back to a
+    process-local counter (see ``check_admin_ratelimit``).
+    """
+    await _enforce_admin_rate_limit(request, current_admin, db, fail_open=False)
+
+
+async def _enforce_admin_rate_limit(
+    request: Request,
+    current_admin: AdminPrincipal,
+    db: AsyncSession,
+    *,
+    fail_open: bool,
+) -> None:
     # Async ORM relationships cannot be lazy-loaded by attribute access here.
     # The seeded super_admin has role id 1; also support roles named super_admin
     # with a different id without triggering implicit synchronous database IO.
@@ -44,6 +68,7 @@ async def admin_rate_limit(
         request.url.path,
         is_super_admin=is_super,
         bypass_token=request.headers.get(_BYPASS_HEADER),
+        fail_open=fail_open,
     )
     if not allowed:
         raise HTTPException(

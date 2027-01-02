@@ -461,6 +461,72 @@ async def test_metrics_endpoint_reads_worker_fencing_bridge(monkeypatch, metrics
 
 
 @pytest.mark.asyncio
+async def test_scheduler_queue_metrics_use_a_separate_role_series():
+    store = FakeMetricStore()
+    counters = {"duplicate_enqueue_prevented": 3, "enqueue_rejected": 1}
+
+    await worker_fencing_metrics.publish_queue_role_metrics(
+        counters, role="scheduler", environment="production", store=store
+    )
+
+    scheduler_key = worker_fencing_metrics.queue_role_counter_key(
+        "production", "scheduler", "duplicate_enqueue_prevented"
+    )
+    worker_key = worker_fencing_metrics.worker_fencing_counter_key(
+        "production", "duplicate_enqueue_prevented"
+    )
+    assert scheduler_key == (
+        "memograd:production:queue:scheduler:fencing:duplicate_enqueue_prevented"
+    )
+    assert (scheduler_key, 3) in store.increments
+    assert not any(key == worker_key for key, _ in store.increments)
+
+    values = await worker_fencing_metrics.read_queue_role_metrics(
+        role="scheduler", environment="production", store=store
+    )
+    assert values["duplicate_enqueue_prevented"] == 3
+    assert values["enqueue_rejected"] == 1
+    assert values["owner_fencing_rejected"] == 0
+
+    lines: list[str] = []
+    await worker_fencing_metrics.append_queue_role_metrics(
+        lines, role="scheduler", environment="production", store=store
+    )
+    assert "task_queue_scheduler_duplicate_enqueue_prevented 3" in lines
+    assert "task_queue_scheduler_enqueue_rejected 1" in lines
+    assert not any(line.startswith("task_queue_worker_") for line in lines)
+
+
+@pytest.mark.asyncio
+async def test_rejects_unknown_queue_metric_roles():
+    with pytest.raises(ValueError, match="Unsupported queue metric role"):
+        worker_fencing_metrics.queue_role_counter_key("production", "web", "reaper_reclaimed")
+
+
+@pytest.mark.asyncio
+async def test_metrics_endpoint_reads_scheduler_queue_bridge(monkeypatch, metrics_ports):
+    env = main.settings.APP_ENV
+    bridged = {
+        "duplicate_enqueue_prevented": 47,
+        "enqueue_rejected": 53,
+        "queue_redis_failure": 59,
+    }
+    store = FakeMetricStore({
+        worker_fencing_metrics.queue_role_counter_key(env, "scheduler", name): value
+        for name, value in bridged.items()
+    })
+    monkeypatch.setattr(worker_fencing_metrics, "_default_cache", lambda: store)
+
+    lines = (await main.metrics_endpoint(incoming())).body.decode().splitlines()
+
+    for name, value in bridged.items():
+        assert f"task_queue_scheduler_{name} {value}" in lines
+    assert "task_queue_scheduler_reaper_reclaimed 0" in lines
+    assert "task_queue_worker_reaper_reclaimed 0" in lines
+    assert lines[-1] == "staging_orphan_count 2"
+
+
+@pytest.mark.asyncio
 async def test_metrics_endpoint_worker_fencing_outage_keeps_staging_tail(
     monkeypatch, metrics_ports
 ):

@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint --no-cache",
     "test": "vitest run",
-    "check": "npm run typecheck && npm run lint && npm run test && npm run build"
+    "check": "npm run typecheck && npm run lint && npm run audit:welcome && npm run test && npm run build",
+    "audit:welcome": "node scripts/welcome/static-audit.mjs",
+    "smoke:welcome": "node scripts/welcome/navigation-smoke.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -55,6 +57,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "meshoptimizer": "~1.1.1",
+    "playwright": "1.66.1",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^4.1.12"

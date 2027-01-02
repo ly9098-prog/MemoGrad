@@ -23,6 +23,7 @@ class HttpSchedulerTasks:
     outbox_reconciler_task: asyncio.Task | None = None
     answer_projection_task: asyncio.Task | None = None
     health_monitor_task: asyncio.Task | None = None
+    queue_metrics_publisher_task: asyncio.Task | None = None
 
 
 def _create_periodic_tasks(tasks: HttpSchedulerTasks, logger: logging.Logger) -> None:
@@ -98,6 +99,33 @@ def _create_monitor_tasks(tasks: HttpSchedulerTasks, logger: logging.Logger) -> 
         logger.warning("Async task health monitor init failed (non-fatal): %s", e)
 
 
+def _create_queue_metrics_publisher(
+    tasks: HttpSchedulerTasks, logger: logging.Logger
+) -> None:
+    try:
+        from app.core.config import settings
+        from app.services.runtime_scheduler_startup import (
+            scheduler_queue_metrics_provider,
+        )
+        from app.services.worker_fencing_metrics import (
+            run_queue_role_metrics_publisher,
+        )
+
+        tasks.queue_metrics_publisher_task = asyncio.create_task(
+            run_queue_role_metrics_publisher(
+                "scheduler",
+                environment=settings.APP_ENV,
+                metrics_provider=scheduler_queue_metrics_provider,
+            ),
+            name="queue-metrics-publisher",
+        )
+        logger.info("Scheduler queue metrics publisher started")
+    except Exception as e:
+        logger.warning(
+            "Scheduler queue metrics publisher init failed (non-fatal): %s", e
+        )
+
+
 async def start_http_scheduler_tasks(
     tasks: HttpSchedulerTasks,
     production_mode: bool,
@@ -138,3 +166,4 @@ async def start_http_scheduler_tasks(
         logger.warning("Outbox dispatcher start failed (non-fatal): %s", e)
 
     _create_monitor_tasks(tasks, logger)
+    _create_queue_metrics_publisher(tasks, logger)

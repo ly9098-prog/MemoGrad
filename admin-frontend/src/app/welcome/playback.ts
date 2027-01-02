@@ -105,7 +105,11 @@ export function bindPlayback(
   let seek: number | null = null;
   let snapTimer: ReturnType<typeof setTimeout> | undefined;
   let waitTimer: ReturnType<typeof setTimeout> | undefined;
-  const travel = () => element.offsetHeight - surface.clientHeight;
+  // 钉住区间按 sticky 舞台高度计算：画布在第四幕会缩到 100svh-134px，
+  // 若用画布高度换算，滚动位置与场景会互相反馈并在切换点来回跳变。
+  // 舞台通过 data-welcome-stage 显式标记，避免依赖「canvas.parentElement 恰好是舞台」的隐式结构。
+  const stage = () => surface.closest?.("[data-welcome-stage]") ?? null;
+  const travel = () => element.offsetHeight - (stage()?.clientHeight ?? surface.clientHeight);
   const pinned = () => {
     const top = element.getBoundingClientRect().top;
     return top <= 1 && top >= -travel() - 1;
@@ -286,12 +290,13 @@ export function bindPlayback(
     if (touch && run && !entering()) return;
     if (Math.abs(scrollY - expectedScroll) < (touch ? 1.5 : .5)) return;
     clearTimeout(snapTimer);
+    // 用户滚动优先：先中断程序运镜与反馈动画，再决定是否接管时间轴
+    pause();
+    reactions.stop();
     if (!pinned()) return;
     const position = scrollTime();
     if (position === null) return;
     expectedScroll = -Infinity;
-    pause();
-    reactions.stop();
     seek = position;
     wake();
   }, { passive: true, signal });

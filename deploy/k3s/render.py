@@ -8,6 +8,7 @@ commit it. Rendering does not contact Kubernetes or change the source deployment
 import argparse
 import copy
 import hashlib
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -43,6 +44,27 @@ MARKER = ".memograd-migrated"
 STATE_DIR = "migration-state"
 COMPLETION_MARKER = "COMPLETE"
 IMAGE = re.compile(r"^[a-z0-9][a-z0-9._:/-]*@sha256:[a-f0-9]{64}$")
+
+# Hop addresses allowed to set X-Forwarded-For. The edge Nginx runs with
+# hostNetwork on the node and reaches the app through a ClusterIP, so the direct
+# peer is either the node address or an in-cluster address.
+#
+# Only concrete ranges are trusted: the k3s pod/service CIDRs, loopback, and the
+# Docker bridge pool (172.16.0.0/12) that also covers a Compose fallback. The
+# whole of RFC1918 is deliberately excluded: 10.0.0.0/8 covers corporate VPNs
+# and 192.168.0.0/16 covers ordinary LANs, so trusting them would let any host on
+# such a network rewrite `request.client.host`. The node's own addresses are
+# merged in automatically by ``forwarded_allow_ips`` below, and an explicit
+# ``forwarded_allow_ips`` in the security configuration still wins.
+K3S_POD_CIDR = "10.42.0.0/16"
+K3S_SERVICE_CIDR = "10.43.0.0/16"
+DOCKER_BRIDGE_CIDRS = "172.16.0.0/12"
+FORWARDED_ALLOW_IPS = ",".join(
+    ("127.0.0.1/32", DOCKER_BRIDGE_CIDRS, K3S_POD_CIDR, K3S_SERVICE_CIDR)
+)
+# Set on the app Deployment when the inventory recorded no node address and the
+# security configuration did not pin ``forwarded_allow_ips`` itself.
+NODE_ADDRESSES_MISSING_ANNOTATION = "memograd.io/node-addresses-missing"
 DNS = re.compile(r"^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$")
 
 
@@ -57,6 +79,67 @@ def object_for(kind, name, namespace, spec=None, api="v1"):
 
 def resource_list(items):
     return {"apiVersion": "v1", "kind": "List", "items": items}
+
+
+def _node_trust_entries(values):
+    """Normalize inventory host addresses to single-host CIDR entries."""
+    entries = []
+    for value in values or ():
+        try:
+            address = ipaddress.ip_address(str(value).strip())
+        except ValueError as exc:
+            raise ValueError(f"invalid node address: {value!r}") from exc
+        entries.append(f"{address.compressed}/{address.max_prefixlen}")
+    return entries
+
+
+def _node_addresses_missing(inventory, security=None):
+    """True when the trust list cannot include the node address.
+
+    An explicit ``forwarded_allow_ips`` in the security configuration is the
+    operator saying they reviewed the hops, so a missing inventory list is fine.
+    """
+    if (security or {}).get("forwarded_allow_ips"):
+        return False
+    return not _node_trust_entries(inventory.get("node_addresses"))
+
+
+def forwarded_allow_ips(inventory, security=None):
+    """Return the ``--forwarded-allow-ips`` value for this bundle.
+
+    An explicit ``forwarded_allow_ips`` in the security configuration wins. Otherwise
+    the defaults are extended with every address recorded for the node by
+    ``migrate_data.py inventory``: the edge Nginx runs with hostNetwork and
+    reaches the app through a ClusterIP, so the app's peer is the node address,
+    and a public node address is outside every default range. Dropping it would
+    silently discard the X-Forwarded-For chain, collapsing every client onto one
+    address and therefore onto one IP-keyed rate-limit bucket.
+    """
+    configured = (security or {}).get("forwarded_allow_ips")
+    if configured:
+        return configured
+    entries = FORWARDED_ALLOW_IPS.split(",")
+    node_entries = _node_trust_entries(inventory.get("node_addresses"))
+    if not node_entries:
+        # Never degrade quietly: the rendered bundle then trusts only the default
+        # ranges, which is the collapsed-rate-limit failure described above when
+        # the node address is public. Rendering still succeeds so an operator can
+        # inspect the output, but the warning and the app Deployment annotation
+        # (NODE_ADDRESSES_MISSING_ANNOTATION) both record that it happened.
+        print(
+            "WARNING: inventory has no node_addresses; --forwarded-allow-ips "
+            f"falls back to the defaults ({FORWARDED_ALLOW_IPS}). If the node "
+            "address is outside those ranges (e.g. a public address), the "
+            "X-Forwarded-For chain is dropped and every client collapses onto "
+            "one IP-keyed rate-limit bucket. Re-run `migrate_data.py inventory` "
+            "on the node, or set forwarded_allow_ips in the security "
+            "configuration, before deploying this bundle.",
+            file=sys.stderr,
+        )
+    for entry in node_entries:
+        if entry not in entries:
+            entries.append(entry)
+    return ",".join(entries)
 
 
 def private_json(path, value):
@@ -112,6 +195,10 @@ def render(
     if set(SERVICES) - services.keys():
         raise ValueError("production Compose services are incomplete")
     envs = {name: environment(services[name]) for name in SERVICES}
+    # REDIS_PASSWORD only exists so the Compose entrypoint can render its ACL
+    # file. K3s supplies the equivalent policy from the `redis-acl` Secret, so
+    # carrying the plaintext into a Pod Secret would be dead weight.
+    envs["redis"].pop("REDIS_PASSWORD", None)
     for name, role in (
         ("app", "web"),
         ("worker", "worker"),
@@ -274,6 +361,7 @@ def render(
         if pull_secret:
             pod["imagePullSecrets"] = [{"name": pull_secret}]
         if name == "app":
+            forwarded_ips = forwarded_allow_ips(inventory, security)
             container["command"] = [
                 "gunicorn",
                 "app.main:app",
@@ -283,7 +371,7 @@ def render(
                 "1",
                 "--bind",
                 "0.0.0.0:8000",
-                "--forwarded-allow-ips=*",
+                f"--forwarded-allow-ips={forwarded_ips}",
                 "--access-logfile",
                 "-",
                 "--error-logfile",
@@ -350,7 +438,20 @@ def render(
                 "timeoutSeconds": 5,
             }
         elif name == "redis":
-            container["args"] = copy.deepcopy(services[name]["command"])
+            # The Compose profile renders its ACL file through a shell entrypoint
+            # with REDIS_PASSWORD; K3s supplies the same policy from the mounted
+            # `redis-acl` Secret, so the server flags are pinned here instead of
+            # copied from Compose. configure_redis() appends --aclfile.
+            container["args"] = [
+                "--appendonly",
+                "yes",
+                "--appendfsync",
+                "everysec",
+                "--maxmemory",
+                "192mb",
+                "--maxmemory-policy",
+                "noeviction",
+            ]
             container["readinessProbe"] = {
                 "exec": {"command": ["redis-cli", "ping"]},
                 "periodSeconds": 10,
@@ -469,6 +570,22 @@ def render(
             "app.kubernetes.io/name": name,
             "app.kubernetes.io/part-of": "memograd",
         }
+        annotations = {
+            "memograd.io/config-sha256": hashlib.sha256(
+                (
+                    json.dumps(envs[name], sort_keys=True)
+                    + (
+                        cm["data"]["default.conf.template"]
+                        if name == "nginx"
+                        else ""
+                    )
+                ).encode()
+            ).hexdigest(),
+        }
+        if name == "app" and _node_addresses_missing(inventory, security):
+            # Machine-checkable record of the degraded trust list warned about in
+            # forwarded_allow_ips; a reviewer can grep the bundle for this key.
+            annotations[NODE_ADDRESSES_MISSING_ANNOTATION] = "true"
         stages[stage].append(
             object_for(
                 "Deployment",
@@ -482,18 +599,7 @@ def render(
                     "template": {
                         "metadata": {
                             "labels": labels,
-                            "annotations": {
-                                "memograd.io/config-sha256": hashlib.sha256(
-                                    (
-                                        json.dumps(envs[name], sort_keys=True)
-                                        + (
-                                            cm["data"]["default.conf.template"]
-                                            if name == "nginx"
-                                            else ""
-                                        )
-                                    ).encode()
-                                ).hexdigest(),
-                            },
+                            "annotations": annotations,
                         },
                         "spec": pod,
                     },

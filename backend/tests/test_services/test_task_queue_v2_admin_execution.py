@@ -47,17 +47,21 @@ def expected_wire(state):
         )
     return prefix + (
         "_lua_reaper_v2",
-        6,
+        8,
         "taskq:v2:processing:demo",
         "taskq:v2:ready:demo",
         "taskq:v2:heartbeat",
         "taskq:v2:task",
         "taskq:v2:corrupt:demo",
         "taskq:v2:fencing",
+        "taskq:v2:dead:demo",
+        "taskq:v2:dead_trimmed:demo",
         "100",
         "124",
         "123",
         "212",
+        "126",
+        "125",
     )
 
 

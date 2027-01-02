@@ -336,16 +336,188 @@ describe("welcome timeline", () => {
     vi.stubGlobal("location", { hash: "" });
     vi.stubGlobal("scrollY", 0);
     try {
-      const controls = bindPlayback(stage, { clientHeight: 666 } as HTMLCanvasElement, score,
+      const surface = { clientHeight: 666, closest: () => ({ clientHeight: 800 }) };
+      const controls = bindPlayback(stage, surface as unknown as HTMLCanvasElement, score,
         createRafDriver({ name: "Unpinned scroll" }), {} as HTMLAudioElement, vi.fn(), controller.signal, vi.fn(), { state: "ready" });
       for (let step = 0; step < 100; step++) controls.tick(step * 16, .016);
-      // 旅程高 4400、第三幕画布 666，钉住区间只到 3734；滚到仍在视口内的 4000 不应被吸回。
-      vi.stubGlobal("scrollY", 4000);
+      // 旅程高 4400、舞台高 800，钉住区间到 3600 为止；滚到仍在视口内的 3700 不应被吸回。
+      vi.stubGlobal("scrollY", 3700);
       viewport.dispatchEvent(new Event("scroll"));
       for (let step = 0; step < 240; step++) controls.tick(5000 + step * 16, .016);
       vi.advanceTimersByTime(1000);
       expect(viewport.scrollTo).not.toHaveBeenCalled();
       expect(score.sequence.position).toBeLessThan(endTime);
+    } finally {
+      controller.abort();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps one scroll-to-time mapping when scene 3 shrinks the canvas", async () => {
+    const project = getProject("MemoGrad Canvas Shrink", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const controller = new AbortController();
+    const stage = Object.assign(new EventTarget(), {
+      offsetHeight: 4400, getBoundingClientRect: () => ({ top: -scrollY }),
+    }) as HTMLElement;
+    const viewport = Object.assign(new EventTarget(), {
+      scrollTo: vi.fn(), matchMedia: () => ({ matches: false }),
+    });
+    vi.useFakeTimers();
+    vi.stubGlobal("window", viewport);
+    vi.stubGlobal("document", new EventTarget());
+    vi.stubGlobal("Element", class {});
+    vi.stubGlobal("navigator", { platform: "Linux", maxTouchPoints: 0, userAgent: "Chrome" });
+    vi.stubGlobal("location", { hash: "" });
+    vi.stubGlobal("scrollY", 0);
+    try {
+      const surface = { clientHeight: 800, closest: () => ({ clientHeight: 800 }) };
+      const controls = bindPlayback(stage, surface as unknown as HTMLCanvasElement, score,
+        createRafDriver({ name: "Canvas shrink" }), {} as HTMLAudioElement, vi.fn(), controller.signal, vi.fn(), { state: "ready" });
+      vi.stubGlobal("scrollY", 2000);
+      viewport.dispatchEvent(new Event("scroll"));
+      for (let step = 0; step < 240; step++) controls.tick(1000 + step * 16, .016);
+      const before = score.sequence.position;
+      expect(before).toBeCloseTo(scrollPosition(2000, 3600)!, 3);
+      // 第四幕把画布缩到 800-134：若用画布高度换算，同一滚动位置会退回上一场并来回跳变。
+      surface.clientHeight = 666;
+      viewport.dispatchEvent(new Event("scroll"));
+      for (let step = 0; step < 240; step++) controls.tick(6000 + step * 16, .016);
+      expect(score.sequence.position).toBeCloseTo(before, 3);
+    } finally {
+      controller.abort();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps continuous downward scrolling monotonic across the pin boundary", async () => {
+    const project = getProject("MemoGrad Continuous Wheel", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const controller = new AbortController();
+    const stage = Object.assign(new EventTarget(), {
+      offsetHeight: 4400, getBoundingClientRect: () => ({ top: -scrollY }),
+    }) as HTMLElement;
+    const viewport = Object.assign(new EventTarget(), {
+      scrollTo: vi.fn(), matchMedia: () => ({ matches: false }),
+    });
+    vi.useFakeTimers();
+    vi.stubGlobal("window", viewport);
+    vi.stubGlobal("document", new EventTarget());
+    vi.stubGlobal("Element", class {});
+    vi.stubGlobal("navigator", { platform: "Linux", maxTouchPoints: 0, userAgent: "Chrome" });
+    vi.stubGlobal("location", { hash: "" });
+    vi.stubGlobal("scrollY", 0);
+    try {
+      const surface = { clientHeight: 666, closest: () => ({ clientHeight: 800 }) };
+      const controls = bindPlayback(stage, surface as unknown as HTMLCanvasElement, score,
+        createRafDriver({ name: "Continuous wheel" }), {} as HTMLAudioElement, vi.fn(), controller.signal, vi.fn(), { state: "ready" });
+      let now = 0;
+      const positions: number[] = [];
+      for (let offset = 3400; offset <= 4700; offset += 50) {
+        vi.stubGlobal("scrollY", offset);
+        viewport.dispatchEvent(new Event("scroll"));
+        for (let step = 0; step < 30; step++) { now += 16; controls.tick(now, .016); }
+        vi.advanceTimersByTime(400);
+        positions.push(score.sequence.position);
+      }
+      for (let index = 1; index < positions.length; index++) {
+        expect(positions[index]).toBeGreaterThanOrEqual(positions[index - 1] - 1e-6);
+      }
+      expect(viewport.scrollTo).not.toHaveBeenCalled();
+    } finally {
+      controller.abort();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("reads the pinned range from the annotated stage instead of the canvas height", async () => {
+    const markedProject = getProject("MemoGrad Stage Marker On", { state });
+    const fallbackProject = getProject("MemoGrad Stage Marker Off", { state });
+    await Promise.all([markedProject.ready, fallbackProject.ready]);
+    const markedScore = bindScore(markedProject, types);
+    const fallbackScore = bindScore(fallbackProject, types);
+    const stage = Object.assign(new EventTarget(), {
+      offsetHeight: 4400, getBoundingClientRect: () => ({ top: -scrollY }),
+    }) as HTMLElement;
+    const viewport = Object.assign(new EventTarget(), {
+      scrollTo: vi.fn(), matchMedia: () => ({ matches: false }),
+    });
+    vi.useFakeTimers();
+    vi.stubGlobal("window", viewport);
+    vi.stubGlobal("document", new EventTarget());
+    vi.stubGlobal("Element", class {});
+    vi.stubGlobal("navigator", { platform: "Linux", maxTouchPoints: 0, userAgent: "Chrome" });
+    vi.stubGlobal("location", { hash: "" });
+    vi.stubGlobal("scrollY", 0);
+    try {
+      // 同一画布高度 666，仅舞台标记不同：带标记 travel=3600（3700 在钉住区外），无标记回退 3734（3700 仍在区内）。
+      const run = (score: ReturnType<typeof bindScore>, marker: boolean, name: string) => {
+        const controller = new AbortController();
+        const surface = {
+          clientHeight: 666,
+          closest: (selector: string) => marker && selector === "[data-welcome-stage]" ? { clientHeight: 800 } : null,
+        };
+        const controls = bindPlayback(stage, surface as unknown as HTMLCanvasElement, score,
+          createRafDriver({ name }), {} as HTMLAudioElement, vi.fn(), controller.signal, vi.fn(), { state: "ready" });
+        vi.stubGlobal("scrollY", 3700);
+        viewport.dispatchEvent(new Event("scroll"));
+        for (let step = 0; step < 90; step++) controls.tick(1000 + step * 16, .016);
+        const position = score.sequence.position;
+        controller.abort();
+        return position;
+      };
+      const marked = run(markedScore, true, "Stage marker on");
+      const fallback = run(fallbackScore, false, "Stage marker off");
+      expect(fallback).toBeCloseTo(scrollPosition(3700, 3734)!, 1);
+      expect(marked).toBeLessThan(fallback - 1);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("lets a scroll below the pinned range interrupt the running tour", async () => {
+    const project = getProject("MemoGrad Scroll Interrupt", { state });
+    await project.ready;
+    const score = bindScore(project, types);
+    const controller = new AbortController();
+    const stage = Object.assign(new EventTarget(), {
+      offsetHeight: 4400, getBoundingClientRect: () => ({ top: -scrollY }),
+    }) as HTMLElement;
+    const viewport = Object.assign(new EventTarget(), {
+      scrollTo: vi.fn(), matchMedia: () => ({ matches: false }),
+    });
+    const onPlaying = vi.fn();
+    vi.useFakeTimers();
+    vi.stubGlobal("window", viewport);
+    vi.stubGlobal("document", new EventTarget());
+    vi.stubGlobal("Element", class {});
+    vi.stubGlobal("navigator", { platform: "Linux", maxTouchPoints: 0, userAgent: "Chrome" });
+    vi.stubGlobal("location", { hash: "" });
+    vi.stubGlobal("scrollY", 0);
+    try {
+      const surface = { clientHeight: 666, closest: () => ({ clientHeight: 800 }) };
+      const controls = bindPlayback(stage, surface as unknown as HTMLCanvasElement, score,
+        createRafDriver({ name: "Scroll interrupt" }), {} as HTMLAudioElement, onPlaying, controller.signal, vi.fn(), { state: "ready" });
+      for (let step = 0; step < 100; step++) controls.tick(step * 16, .016);
+      controls.toggle();
+      expect(controls.touring()).toBe(true);
+      controls.tick(2000, .016);
+      const frozen = score.sequence.position;
+      // 钉住区间到 3600 结束，3700 已是未钉住尾部。
+      viewport.scrollTo.mockClear();
+      vi.stubGlobal("scrollY", 3700);
+      viewport.dispatchEvent(new Event("scroll"));
+      expect(controls.touring()).toBe(false);
+      expect(onPlaying).toHaveBeenLastCalledWith(false);
+      for (let step = 0; step < 120; step++) controls.tick(3000 + step * 16, .016);
+      expect(score.sequence.position).toBeCloseTo(frozen, 3);
+      expect(viewport.scrollTo).not.toHaveBeenCalled();
     } finally {
       controller.abort();
       vi.useRealTimers();
