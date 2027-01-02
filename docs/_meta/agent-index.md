@@ -27,7 +27,7 @@ python3 scripts/docs/kb.py check --strict
 - [认证、身份与账号安全](../topics/auth.md) — 主题导航，更新于 2026-12-31。安全边界以代码、当前授权和专项 auth 记录为准
 - [后端、API 与数据库](../topics/backend-data.md) — 主题导航，更新于 2026-12-29。路由/字段的最终事实是代码与运行时 OpenAPI；本文只负责找入口
 - [小程序、用户 Web 与 UI](../topics/clients.md) — 主题导航，更新于 2026-12-29。小程序和 Web 共享后端，但页面/渲染/交互规则不同，不要互相套用
-- [部署、环境与数据安全](../topics/deployment-data.md) — 主题导航，更新于 2027-01-01。生产操作必须单独授权；本文不是执行授权
+- [部署、环境与数据安全](../topics/deployment-data.md) — 主题导航，更新于 2027-01-02。生产操作必须单独授权；本文不是执行授权
 - [公式、函数图、知识图谱与导出](../topics/formula-export.md) — 主题导航，更新于 2026-12-29。公式与导出是独立内容域，不要混入刷题/复习核心链路
 - [治理、规则与协作](../topics/governance.md) — 主题导航，更新于 2026-12-31。本页不复制规则正文；改动前以根 AGENTS.md、项目规则、当前源码/环境开关和当前授权为准
 - [OCR、AI 与导入](../topics/import-ai.md) — 主题导航，更新于 2026-12-29。OCR/AI 是辅助能力；不可用时核心刷题必须继续工作
@@ -74,8 +74,8 @@ python3 scripts/docs/kb.py check --strict
 | [客户端协议版本与登录发布检查](../operations/client-consent-release.md) | active | 适用于小程序、用户 Web、Admin 共用前端工程和后端的发布、回退与登录排障。每次发布都核对协议兼容性；只有协议内容或明确的同意要求发生变化时才评审升级协议版本，不随应用 tag、发布日期或普通 UI 修改自动更新 |
 | [GitHub Actions 发布单节点 K3s](../operations/k3s-github-actions.md) | reference | .github/workflows/deploy.yml 的 Deploy 工作流提供按 release tag 手动发布镜像的入口，不再调用 Compose，不在生产主机构建，不公开 Kubernetes API，也不执行数据库 Schema 迁移 |
 | [单节点 K3s 迁移运行手册](../operations/k3s-single-node-migration.md) | reference | 决策日期：2026-12-27。已复用现有 4 vCPU / 约 3.57 GiB / 40 GB 单机，迁移到一个 K3s server 与内置 SQLite。生产已于当日 18:40（UTC+8）恢复公网访问；本次实际执行与验收见文末记录。以下分阶段命令作为迁移步骤保留，不代表需要再次执行 |
-| [当前实现快照（2027-01-01）](../project/CURRENT_STATE.md) | active | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 f2029fecaea75e5f975715dfacf3062d691e3fd8（annotated tag v5.6.6，Deploy 53075717209，releaseid 53075717209-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 v5.6.3 已部署基线。2… |
-| [部署方案：K3s 当前入口与旧 Compose 回退参考](../project/DEPLOY_PLAN.md) | reference | 更新时间：2027-01-01（当前生产入口与迁移 head；历史发布条目保留原日期） 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 operations/README.md、GitHub Actions 发布单节点 K3s 和单节点 K3s 迁移运行手册。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／deploy.sh 命令仅在明确回退时使用。 当前迁移事实（2027-01-01 仓库与生产核验）：Alembic… |
+| [当前实现快照（2027-01-01）](../project/CURRENT_STATE.md) | active | 用途：给新成员、维护者和 Agent 一个“现在到底有什么”的起点，减少从历史文档和旧索引中拼凑事实。 版本边界：生产运行 revision 为 1560a2167336a568d938bca1754e973a76f874eb（annotated tag v5.6.7，Deploy 53244973429，releaseid 53244973429-1）；健康检查、role health、OCR readiness 与 K3s 发布协议 1 沿用 v5.6.3 已部署基线。2… |
+| [部署方案：K3s 当前入口与旧 Compose 回退参考](../project/DEPLOY_PLAN.md) | reference | 更新时间：2027-01-02（当前生产入口、运行版本与迁移 head；历史发布条目保留原日期） 当前生产入口（2026-12-27 起）：单节点 K3s。运行、发布与回退见 operations/README.md、GitHub Actions 发布单节点 K3s 和单节点 K3s 迁移运行手册。本文保留生产架构、环境变量与旧 Compose 回退流程；Compose／deploy.sh 命令仅在明确回退时使用。 当前迁移事实（2027-01-02 仓库与生产核验）：Ale… |
 | [项目规则](../project/PROJECT_RULES.md) | reference | 2026-12-27 已按用户授权将现有 4 核 / 约 4 GB 单机部署迁移到 K3s v1.37.4+k3s1，18:40（UTC+8）恢复公网访问。采用单 server / SQLite，保留现有业务角色和身份域，不扩大为微服务或三节点高可用。后续生产变更仍按维护窗口单独授权。执行、备份与验收见 迁移运行手册。原 Docker 运行时已停用，旧容器和源卷保留作迁移前副本；ACTIVE 标记拦截旧 Compose 发布入口，新写入后回退必须以新数据为准 |
 | [项目路线图](../project/ROADMAP.md) | plan | 2026-09-23 重写，2026-12-29 按 v5.6.2、通知中心和单节点 K3s 现状校正。旧版仍写着「MVP 完成 + 导入管线开发中」，和现行代码不符。 能力细节以仓库根目录 README.md、docs/project/CHANGELOG.md 和代码为准。本文件只说明现在做到哪，以及哪些旧文档不能再当施工单 |
 | [web / worker / scheduler 角色拆分部署指南](../project/ROLE_DEPLOYMENT.md) | reference | 范围更新（2026-12-27）：生产已迁移到单节点 K3s，角色拆分、并发与安全边界继续适用；当前运行、发布与回退见 operations/README.md。下文 Compose、deploy.sh、systemd 与 supervisor 仅保留作旧 Compose 回退或裸机参考 |
